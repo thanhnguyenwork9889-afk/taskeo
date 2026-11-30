@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { getAuthMode, missingAuthEnvVars } from "@/config/env";
-import { GOOGLE_SCOPES } from "@/server/google/scopes";
+import type { GoogleConnections } from "@/server/google/granted-scopes";
 
 export interface Viewer {
   name: string;
@@ -10,9 +10,20 @@ export interface Viewer {
   isDemo: boolean;
   /** Đã cấp scope drive.file hay chưa (chỉ boolean; chuỗi scope không ra client). */
   driveConnected: boolean;
+  /** Đã cấp scope calendar.readonly hay chưa (chỉ boolean; chuỗi scope không ra client). */
+  calendarConnected: boolean;
 }
 
-const DEMO_VIEWER: Viewer = { name: "Bạn", email: null, image: null, isDemo: true, driveConnected: false };
+const DEMO_VIEWER: Viewer = {
+  name: "Bạn",
+  email: null,
+  image: null,
+  isDemo: true,
+  driveConnected: false,
+  calendarConnected: false,
+};
+
+const NO_CONNECTIONS: GoogleConnections = { driveConnected: false, calendarConnected: false };
 
 /** Đủ biến môi trường để bật đăng nhập Google thật hay chưa. */
 export function isAuthConfigured(): boolean {
@@ -41,21 +52,26 @@ export async function getViewer(): Promise<Viewer | null> {
   const { auth } = await import("@/server/auth/auth");
   const session = await auth();
   if (!session?.user) return null;
+  const connections = await readGoogleConnections(session.user.id);
   return {
     name: session.user.name ?? session.user.email ?? "Bạn",
     email: session.user.email ?? null,
     image: session.user.image ?? null,
     isDemo: false,
-    driveConnected: await isDriveConnected(session.user.id),
+    driveConnected: connections.driveConnected,
+    calendarConnected: connections.calendarConnected,
   };
 }
 
-/** Lỗi DB không bị nuốt (giống auth()), để trang báo lỗi thay vì hiện sai trạng thái. */
-async function isDriveConnected(userId: string | undefined): Promise<boolean> {
-  if (!userId) return false;
+/**
+ * Hai cờ quyền Google của user trong một truy vấn Account; không có userId thì không truy vấn.
+ * Lỗi DB không bị nuốt (giống auth()), để trang báo lỗi thay vì hiện sai trạng thái.
+ */
+async function readGoogleConnections(userId: string | undefined): Promise<GoogleConnections> {
+  if (!userId) return NO_CONNECTIONS;
   // Import động: granted-scopes nạp Prisma, chế độ demo không được khởi tạo nó.
-  const { hasGoogleScope } = await import("@/server/google/granted-scopes");
-  return hasGoogleScope(userId, GOOGLE_SCOPES.drive);
+  const { getGoogleConnections } = await import("@/server/google/granted-scopes");
+  return getGoogleConnections(userId);
 }
 
 export type ApiUserResult = { ok: true; userId: string } | { ok: false; status: 401 | 503 };

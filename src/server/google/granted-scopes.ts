@@ -45,6 +45,25 @@ export async function hasGoogleScope(userId: string, scope: GoogleScope): Promis
   return hasScope(await readGrantedScopeString(userId), scope);
 }
 
+/** Các quyền Google user đã cấp, dạng cờ cho UI; chỉ boolean, chuỗi scope không ra khỏi server. */
+export interface GoogleConnections {
+  driveConnected: boolean;
+  calendarConnected: boolean;
+}
+
+/**
+ * Đã cấp Drive (drive.file) và Calendar (calendar.readonly) hay chưa, đọc `Account.scope`
+ * **một lần**: getViewer() cần cả hai cờ ở mỗi lần render layout, gọi hasGoogleScope hai lượt
+ * sẽ thành hai truy vấn Account cho cùng một dữ liệu.
+ */
+export async function getGoogleConnections(userId: string): Promise<GoogleConnections> {
+  const granted = await readGrantedScopeString(userId);
+  return {
+    driveConnected: hasScope(granted, GOOGLE_SCOPES.drive),
+    calendarConnected: hasScope(granted, GOOGLE_SCOPES.calendarRead),
+  };
+}
+
 export async function requireGoogleScope(userId: string, scope: GoogleScope): Promise<void> {
   if (!(await hasGoogleScope(userId, scope))) {
     throw new GoogleScopeMissingError(scope);

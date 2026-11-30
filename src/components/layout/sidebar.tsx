@@ -8,7 +8,7 @@ import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/config/app";
 import { useWorkspace } from "@/store/workspace-store";
 import { SpaceIcon } from "@/components/ui/space-icon";
 import { control, cx } from "@/components/ui/styles";
-import { driveStatus } from "./drive-status";
+import { googleStatus } from "./drive-status";
 import { DriveStorageMeter } from "./drive-storage-meter";
 import { DriveSwitch } from "./drive-switch";
 import { isNavActive, NAV_ITEMS } from "./navigation";
@@ -133,16 +133,23 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
 
 function SessionStatus() {
   const viewer = useViewer();
-  const drive = driveStatus(viewer);
+  const google = googleStatus(viewer);
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 px-2 text-xs text-[#737380]">
         <span className="h-1.5 w-1.5 rounded-full bg-brand" />
         {viewer.isDemo ? "Chế độ demo · Dữ liệu mẫu trên trình duyệt" : "Đã đăng nhập Google"}
       </div>
-      {/* key: đổi trạng thái thì dựng lại để hộp xác nhận cũ không còn mở. */}
-      {drive !== "hidden" && <DriveSwitch key={drive} connected={drive === "connected"} />}
-      {drive === "connected" && <DriveStorageMeter />}
+      {/* key: đổi quyền thì dựng lại để hộp xác nhận cũ không còn mở (Calendar → cả hai cũng là đổi). */}
+      {google !== "hidden" && (
+        <DriveSwitch
+          key={`${viewer.driveConnected}-${viewer.calendarConnected}`}
+          driveConnected={viewer.driveConnected}
+          calendarConnected={viewer.calendarConnected}
+        />
+      )}
+      {/* Khối dung lượng gọi Drive API nên chỉ theo drive.file, không theo công tắc. */}
+      {viewer.driveConnected && <DriveStorageMeter />}
     </div>
   );
 }

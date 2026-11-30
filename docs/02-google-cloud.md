@@ -41,11 +41,11 @@ Cả `refresh` và `access` phải là `true`.
 
 Khai báo ở `src/server/google/scopes.ts`. Đăng nhập lần đầu chỉ xin scope cơ bản; scope Drive / Calendar xin thêm khi cần (incremental authorization).
 
-| Scope | Giai đoạn |
-|---|---|
-| `drive.file` | 3 |
-| `calendar.readonly` | 4 |
-| `calendar.events` | 4 (tuỳ chọn) |
+| Scope | Giai đoạn | Đã dùng |
+|---|---|---|
+| `drive.file` | 3 | T010 |
+| `calendar.readonly` | 4 | T020 |
+| `calendar.events` | 4 (tuỳ chọn) | chưa (T39) |
 
 Trước giai đoạn 3–4, đối chiếu lại phân loại (non-sensitive / sensitive / restricted) trên Google Cloud Console.
 
@@ -147,7 +147,44 @@ Taskeo/                      appProperties.taskeoRole = "root"
 - Liệt kê: Drive `q` không lọc được theo `shortcutDetails.targetMimeType`, nên lọc loại dùng `appProperties.taskeoTargetKind` (với `drive.file`, mọi lối tắt app thấy đều do app tạo): `(mimeType='<loại>' or (mimeType='<shortcut>' and appProperties has { key='taskeoTargetKind' and value='<loại>' }))`; server lọc lại theo `targetMimeType` sau khi ánh xạ. URL mở = `docs.google.com/{document|spreadsheets|presentation}/d/<targetId>/edit`; item có `shortcut: true`, `modifiedAt` là lúc gắn. Giao diện ghi nhãn "Đã gắn".
 - Giới hạn đã biết: tên lối tắt không đổi theo file gốc; hai lần gắn đồng thời có thể tạo trùng; quá hạn sau khi đã tạo → gắn lại báo 409; trình chặn quảng cáo chặn `apis.google.com` → thông báo không tải được Picker. CSP cho `apis.google.com` / `docs.google.com` làm cùng T73.
 
+### Lịch hôm nay từ Google Calendar (T020)
+
+**Người dùng tự làm một lần (mỗi project Cloud):**
+
+1. **APIs & Services → Library → Google Calendar API → Enable.** Thiếu bước này mọi `events.list` trả 403 `accessNotConfigured`: thẻ hiện khối lỗi và log một dòng, app không sập.
+2. **OAuth consent screen → Data Access → Add or remove scopes**, thêm `https://www.googleapis.com/auth/calendar.readonly`, lưu. Thiếu scope ở consent screen → vòng OAuth của `connectGoogleCalendar` báo `invalid_scope`.
+
+**Luồng xin quyền:**
+
+- Thẻ "Lịch làm việc hôm nay" ở Tổng quan hiện nút **Kết nối Google Calendar** khi chưa có scope (`CalendarConnectPrompt`, `src/features/dashboard/today-calendar-states.tsx`). Sidebar **không** có công tắc Calendar riêng: Google không thu hồi riêng một scope, hai công tắc sẽ cùng tắt một lúc nên dễ gây nhầm.
+- Nút gửi form tới server action `connectGoogleCalendar` (`src/server/auth/actions.ts`), cùng khuôn `connectGoogleDrive`: `buildIncrementalAuthorizationParams([calendarRead])` → `scope` gửi đi là `openid email profile …/calendar.readonly`, giữ `access_type=offline`, `prompt=consent`, `include_granted_scopes=true`; `login_hint` = email trong phiên; `redirectTo` chỉ nhận đường dẫn nội bộ.
+- `getViewer()` trả `calendarConnected` (chỉ boolean). Hai cờ `driveConnected` / `calendarConnected` đọc `Account.scope` **một lần** qua `getGoogleConnections` (`src/server/google/granted-scopes.ts`) — layout cần cả hai ở mỗi lần render.
+- **Granular consent:** bỏ tick ô Calendar ở màn đồng ý → `Account.scope` không có scope → thẻ vẫn hiện lời mời, không lỗi.
+- **Ngắt kết nối:** một công tắc duy nhất ở sidebar cho **mọi** quyền Google (`drive-switch.tsx`), vì Google không thu hồi riêng từng scope — `disconnectGoogleDrive` gỡ tất cả. Công tắc ở dạng "ngắt" khi đã cấp `drive.file` **hoặc** `calendar.readonly`, nên người chỉ bật Calendar từ thẻ lịch vẫn rút lại được ngay trong app (quyết định của người dùng khi review T020; trước đó công tắc chỉ theo `driveConnected` và họ phải tự gỡ ở trang Tài khoản Google). Nhãn và chữ hộp xác nhận theo đúng quyền đang có — hàm thuần `googleStatus` / `googleSwitchRow` / `googleDisconnectCopy` ở `drive-status.ts`:
+
+  | Quyền đang có | Tên hàng | Hộp xác nhận |
+  |---|---|---|
+  | chưa có gì | "Google Drive" (tắt, bấm → `connectGoogleDrive`) | — |
+  | chỉ Drive | "Google Drive" | "Ngắt kết nối Google Drive?" |
+  | chỉ Calendar | "Google Calendar" | "Ngắt kết nối Google Calendar?" |
+  | cả hai | "Google Drive · Lịch" | "Ngắt kết nối Google?" |
+
+  Khi chưa cấp quyền nào, công tắc vẫn là nút kết nối **Drive** như cũ; lời mời Calendar nằm ở thẻ lịch, không chuyển vào sidebar. Khối "Dung lượng Google" đọc riêng `driveConnected` (nó gọi Drive API).
+- Chọn nhầm tài khoản: `guardSignIn` chặn và chuyển về `/?drive=wrong-account` — thông báo mang chữ "Drive" dù người dùng vừa bấm kết nối Calendar. Việc để sau (`drive-notice.ts`).
+
+**Cách chạy:**
+
+- `GET /api/calendar/today?tz=` → `getTodayCalendarEvents` (`src/server/google/calendar-events.ts`): `events.list` với `calendarId: "primary"`, `singleEvents: true`, `orderBy: "startTime"` (**`orderBy` chỉ hợp lệ khi `singleEvents: true`**, lệch thì Google trả 400), `showDeleted: false`, `maxResults = TODAY_EVENTS_LIMIT` (20), `fields` = `CALENDAR_EVENT_FIELDS`. Cùng khuôn Drive: kiểm scope trước (chưa có → 403 `calendar_not_connected`, **không** nạp `googleapis`), hạn tổng 10 s có huỷ request, lỗi / quá hạn → 502, log đúng một dòng `{ userId, error, status }`.
+- **Biên ngày "hôm nay" theo múi giờ thiết bị**, không theo đồng hồ server (Vercel chạy UTC): client gửi tên múi giờ IANA (`Intl.DateTimeFormat().resolvedOptions().timeZone`) qua `?tz=`, server dựng cửa sổ 00:00 hôm nay → 00:00 hôm sau bằng `dayRangeInTimeZone` (`src/domain/time-zone.ts`) và truyền `timeZone` cho `events.list`. Ngày chuyển giờ mùa hè chỉ dài 23 h, ngày quay lại 25 h — hàm suy offset tại chính mốc nửa đêm nên không giả định 24 h. `tz` thiếu / không dùng được / gửi lặp → `Asia/Ho_Chi_Minh`, route **không bao giờ** trả 400 (một múi giờ sai không đáng làm vỡ thẻ).
+- Phương án bị loại: `calendars.get("primary")` lấy múi giờ lịch trước (2 request Google mỗi lần tải thẻ) và cửa sổ ±26 h rồi lọc theo `Schema$Events.timeZone` (1 request nhưng "hôm nay" vẫn tính theo đồng hồ server).
+- **Chỉ lịch `primary`** và chỉ trang đầu (`nextPageToken` bị bỏ qua — thẻ cũng chỉ hiện 20 dòng). Không chọn lịch phụ.
+- **Màu sự kiện là xấp xỉ:** `EVENT_COLOR_BY_ID` (`src/domain/calendar-events.ts`) map 11 `colorId` chuẩn của Google sang hex; `colorId` vắng (sự kiện theo màu lịch) → màu brand. Khớp tuyệt đối thì phải gọi `colors.get` — thêm một request và một điểm lỗi 502 mỗi lần tải thẻ, trong khi màu chỉ dùng làm viền trái. Để sau.
+- Sự kiện cả ngày (`start.date`) → cột giờ in nhãn "Cả ngày"; sự kiện đã huỷ (`status: "cancelled"`), thiếu `id` hay thiếu mốc bắt đầu bị bỏ.
+- Giao diện: thẻ ở Tổng quan (`src/features/dashboard/today-calendar.tsx`), TanStack Query `staleTime` 5 phút, query key mang múi giờ + ngày nên sang ngày mới là key khác. Chỉ gọi API khi `configured` + đã cấp quyền; chế độ demo giữ `SAMPLE_EVENTS`. Chưa cache phía server, chưa rate limit (T73): mỗi lần tải lại trang Tổng quan (quá 5 phút hoặc QueryClient mới) là một `events.list`.
+- Trang `/calendar` vẫn dùng dữ liệu mẫu — dòng T38.
+
 ## Bảo mật token
 
 - Token Google được mã hoá AES-256-GCM (`src/server/crypto.ts`) trước khi ghi DB, bằng cách bọc `linkAccount` của Prisma adapter.
-- Client không cầm token. Ngoại lệ có chủ đích (T018): Google Picker chạy trên trình duyệt nên `GET /api/drive/picker-token` trả access token hiện tại (~1 giờ). Token này mang **mọi scope đã cấp** cho app (hiện `openid email profile drive.file`; khi thêm Calendar thì có cả Calendar), không chỉ `drive.file`. Giảm thiểu: chỉ cấp khi đã có `drive.file`, chỉ lấy khi người dùng bấm "Chọn từ Google Drive", `Cache-Control: no-store`, không log, không lưu phía client.
+- Client không cầm token. Ngoại lệ có chủ đích (T018): Google Picker chạy trên trình duyệt nên `GET /api/drive/picker-token` trả access token hiện tại (~1 giờ). Token này mang **mọi scope đã cấp** cho app (sau T020: `openid email profile drive.file calendar.readonly` nếu người dùng đã bật cả hai), không chỉ `drive.file`. Giảm thiểu: chỉ cấp khi đã có `drive.file`, chỉ lấy khi người dùng bấm "Chọn từ Google Drive", `Cache-Control: no-store`, không log, không lưu phía client.
+- **Rủi ro T020 làm rộng thêm, đã cân nhắc và chấp nhận:** trước T020, token đó đọc được các file do app tạo (`drive.file`); sau T020, nếu người dùng đã bật Calendar thì nó đọc được **toàn bộ lịch** (`calendar.readonly`) trong ~1 giờ. Route `picker-token` chỉ gác theo `drive.file`, và **Google không cho thu hẹp scope của một token đã cấp**, nên các giảm thiểu ở trên không làm hẹp token. Sửa thật phải tách Calendar sang OAuth client / dòng `Account` riêng, hoặc bỏ việc xuất token ra trình duyệt — ngoài phạm vi T020, xem lại ở T73 cùng CSP.

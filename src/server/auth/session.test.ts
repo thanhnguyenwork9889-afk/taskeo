@@ -5,10 +5,10 @@ const mocks = vi.hoisted(() => ({
   missingAuthEnvVars: vi.fn(() => [] as string[]),
   auth: vi.fn(),
   connection: vi.fn(async () => undefined),
-  hasGoogleScope: vi.fn(async () => false),
+  getGoogleConnections: vi.fn(async () => ({ driveConnected: false, calendarConnected: false })),
 }));
 
-vi.mock("@/server/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/server/google/granted-scopes", () => ({ getGoogleConnections: mocks.getGoogleConnections }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 
@@ -89,10 +89,14 @@ describe("getViewer", () => {
   it("returns the demo viewer in demo mode without connection() or auth", async () => {
     mocks.getAuthMode.mockReturnValue("demo");
 
-    await expect(getViewer()).resolves.toMatchObject({ isDemo: true, driveConnected: false });
+    await expect(getViewer()).resolves.toMatchObject({
+      isDemo: true,
+      driveConnected: false,
+      calendarConnected: false,
+    });
     expect(mocks.connection).not.toHaveBeenCalled();
     expect(mocks.auth).not.toHaveBeenCalled();
-    expect(mocks.hasGoogleScope).not.toHaveBeenCalled();
+    expect(mocks.getGoogleConnections).not.toHaveBeenCalled();
   });
 
   it("returns null in misconfigured mode without auth", async () => {
@@ -122,6 +126,7 @@ describe("getViewer", () => {
       image: null,
       isDemo: false,
       driveConnected: false,
+      calendarConnected: false,
     });
     expect(order).toEqual(["connection", "auth"]);
   });
@@ -132,50 +137,64 @@ describe("getViewer", () => {
 
     await expect(getViewer()).resolves.toBeNull();
     expect(mocks.connection).toHaveBeenCalledTimes(1);
-    expect(mocks.hasGoogleScope).not.toHaveBeenCalled();
+    expect(mocks.getGoogleConnections).not.toHaveBeenCalled();
   });
 
-  it("sets driveConnected from the drive.file scope of the signed-in user", async () => {
+  it.each([
+    [{ driveConnected: true, calendarConnected: false }],
+    [{ driveConnected: false, calendarConnected: true }],
+    [{ driveConnected: true, calendarConnected: true }],
+    [{ driveConnected: false, calendarConnected: false }],
+  ])("sets the two flags from the granted scopes of the signed-in user (%o)", async (connections) => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
-    mocks.hasGoogleScope.mockResolvedValueOnce(true);
+    mocks.getGoogleConnections.mockResolvedValueOnce(connections);
 
-    await expect(getViewer()).resolves.toMatchObject({ driveConnected: true });
-    expect(mocks.hasGoogleScope).toHaveBeenCalledWith("user-7", "https://www.googleapis.com/auth/drive.file");
+    await expect(getViewer()).resolves.toMatchObject(connections);
   });
 
-  it("sets driveConnected false when the scope is missing", async () => {
+  it("reads both flags with a single scope lookup for the right user", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
-    mocks.hasGoogleScope.mockResolvedValueOnce(false);
 
-    await expect(getViewer()).resolves.toMatchObject({ driveConnected: false });
+    await getViewer();
+
+    expect(mocks.getGoogleConnections).toHaveBeenCalledTimes(1);
+    expect(mocks.getGoogleConnections).toHaveBeenCalledWith("user-7");
   });
 
-  it("sets driveConnected false without a scope query when the session user has no id", async () => {
+  it("sets both flags false without a scope query when the session user has no id", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { name: "An" }, expires: "2099-01-01" });
 
-    await expect(getViewer()).resolves.toMatchObject({ driveConnected: false });
-    expect(mocks.hasGoogleScope).not.toHaveBeenCalled();
+    await expect(getViewer()).resolves.toMatchObject({ driveConnected: false, calendarConnected: false });
+    expect(mocks.getGoogleConnections).not.toHaveBeenCalled();
   });
 
-  it("exposes only the five viewer fields (no scope string or tokens)", async () => {
+  it("exposes only the six viewer fields (no scope string or tokens)", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({
       user: { id: "user-7", name: "An", email: "an@example.com", image: null, scope: "x", access_token: "t" },
       expires: "2099-01-01",
     });
-    mocks.hasGoogleScope.mockResolvedValueOnce(true);
+    mocks.getGoogleConnections.mockResolvedValueOnce({ driveConnected: true, calendarConnected: true });
 
     const viewer = await getViewer();
-    expect(Object.keys(viewer ?? {}).sort()).toEqual(["driveConnected", "email", "image", "isDemo", "name"]);
+    expect(Object.keys(viewer ?? {}).sort()).toEqual([
+      "calendarConnected",
+      "driveConnected",
+      "email",
+      "image",
+      "isDemo",
+      "name",
+    ]);
+    expect(JSON.stringify(viewer)).not.toContain("googleapis.com");
   });
 
   it("propagates scope lookup errors like auth() errors", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
-    mocks.hasGoogleScope.mockRejectedValueOnce(new Error("db down"));
+    mocks.getGoogleConnections.mockRejectedValueOnce(new Error("db down"));
 
     await expect(getViewer()).rejects.toThrow("db down");
   });

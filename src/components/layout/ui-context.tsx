@@ -10,6 +10,8 @@ export interface ViewerInfo {
   isDemo: boolean;
   /** Đã cấp quyền Google Drive (drive.file) hay chưa. */
   driveConnected: boolean;
+  /** Đã cấp quyền Google Calendar (calendar.readonly) hay chưa. */
+  calendarConnected: boolean;
 }
 
 export type CreateRequest =
@@ -40,7 +42,14 @@ export function useUI(): UIContextValue {
   return value;
 }
 
-const SIGNED_OUT: ViewerInfo = { name: "Bạn", email: null, image: null, isDemo: false, driveConnected: false };
+const SIGNED_OUT: ViewerInfo = {
+  name: "Bạn",
+  email: null,
+  image: null,
+  isDemo: false,
+  driveConnected: false,
+  calendarConnected: false,
+};
 
 /** Người dùng hiện tại. Component gọi hook này phải nằm trong <Suspense>. */
 export function useViewer(): ViewerInfo {

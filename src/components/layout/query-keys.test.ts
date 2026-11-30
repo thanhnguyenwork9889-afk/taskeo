@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { API_SPACES_QUERY_KEY, DRIVE_FILES_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
+import {
+  API_SPACES_QUERY_KEY,
+  DRIVE_FILES_QUERY_KEY,
+  apiProjectsQueryKey,
+  driveFilesQueryKey,
+} from "./query-keys";
 
 describe("query keys", () => {
   it("DRIVE_FILES_QUERY_KEY là tiền tố của key danh sách file", () => {

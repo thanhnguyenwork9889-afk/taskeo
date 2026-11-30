@@ -35,9 +35,10 @@ vi.mock("@/server/google/revoke", async (importOriginal) => {
   return { ...actual, revokeGoogleToken: mocks.revokeGoogleToken };
 });
 
-import { connectGoogleDrive, disconnectGoogleDrive, signInWithGoogle } from "./actions";
+import { connectGoogleCalendar, connectGoogleDrive, disconnectGoogleDrive, signInWithGoogle } from "./actions";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 
 function form(redirectTo?: string): FormData {
   const data = new FormData();
@@ -111,6 +112,82 @@ describe("connectGoogleDrive", () => {
     signedIn();
 
     await connectGoogleDrive(form());
+
+    expect(mocks.signIn).toHaveBeenCalledWith("google", { redirectTo: "/" }, expect.any(Object));
+  });
+});
+
+describe("connectGoogleCalendar", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("redirects to / without signIn when auth is not configured (demo / misconfigured)", async () => {
+    mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
+
+    await expect(connectGoogleCalendar(form("/"))).rejects.toThrow("NEXT_REDIRECT:/");
+    expect(mocks.redirect).toHaveBeenCalledWith("/");
+    expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+
+  it("redirects to /login without signIn when signed out", async () => {
+    mocks.getApiUserId.mockResolvedValue({ ok: false, status: 401 });
+
+    await expect(connectGoogleCalendar(form("/"))).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(mocks.redirect).toHaveBeenCalledWith("/login");
+    expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+
+  it("asks Google for calendar.readonly on top of the sign-in scopes, with offline + consent and login_hint", async () => {
+    signedIn();
+
+    await connectGoogleCalendar(form("/?tab=today"));
+
+    expect(mocks.signIn).toHaveBeenCalledTimes(1);
+    expect(mocks.signIn).toHaveBeenCalledWith(
+      "google",
+      { redirectTo: "/?tab=today" },
+      {
+        scope: `openid email profile ${CALENDAR_SCOPE}`,
+        access_type: "offline",
+        prompt: "consent",
+        include_granted_scopes: "true",
+        login_hint: "an@example.com",
+      },
+    );
+  });
+
+  it("does not ask for drive.file (one scope at a time)", async () => {
+    signedIn();
+
+    await connectGoogleCalendar(form("/"));
+
+    const params = mocks.signIn.mock.calls[0]?.[2] as Record<string, string>;
+    expect(params.scope).not.toContain(DRIVE_SCOPE);
+  });
+
+  it("omits login_hint when the session has no email", async () => {
+    signedIn(null);
+
+    await connectGoogleCalendar(form("/"));
+
+    const params = mocks.signIn.mock.calls[0]?.[2] as Record<string, string>;
+    expect(params).not.toHaveProperty("login_hint");
+    expect(params.scope).toContain(CALENDAR_SCOPE);
+  });
+
+  it.each(["https://evil.com", "//evil.com", "/\\evil.com"])("replaces external redirectTo %s with /", async (value) => {
+    signedIn();
+
+    await connectGoogleCalendar(form(value));
+
+    expect(mocks.signIn).toHaveBeenCalledWith("google", { redirectTo: "/" }, expect.any(Object));
+  });
+
+  it("defaults redirectTo to / when the form has none", async () => {
+    signedIn();
+
+    await connectGoogleCalendar(form());
 
     expect(mocks.signIn).toHaveBeenCalledWith("google", { redirectTo: "/" }, expect.any(Object));
   });

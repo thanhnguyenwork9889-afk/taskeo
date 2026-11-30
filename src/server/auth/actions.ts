@@ -52,6 +52,37 @@ export async function connectGoogleDrive(formData: FormData) {
   );
 }
 
+/**
+ * Xin thêm quyền Google Calendar (calendar.readonly) cho người dùng đang đăng nhập
+ * (incremental authorization). Đi qua một lượt đăng nhập Google; events.signIn lưu scope mới
+ * vào Account.scope.
+ * - Demo / cấu hình thiếu → về "/"; chưa đăng nhập → "/login"; không gọi Google.
+ * - login_hint = email trong phiên chỉ để Google chọn sẵn đúng tài khoản. Nếu người dùng vẫn
+ *   chọn tài khoản khác, callback signIn (guardSignIn) từ chối, không ghi DB, và chuyển về
+ *   "/?drive=wrong-account".
+ * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
+ * - Không có công tắc ngắt riêng cho Calendar (Google không thu hồi riêng một scope).
+ *   `disconnectGoogleDrive` thu hồi **mọi** quyền Google của app, gồm cả Calendar. Công tắc ở
+ *   sidebar (components/layout/drive-switch.tsx) ở dạng "ngắt" khi đã cấp drive.file **hoặc**
+ *   calendar.readonly, nên người chỉ bật Calendar từ thẻ lịch vẫn rút lại được ngay trong app;
+ *   nhãn và chữ hộp xác nhận theo đúng quyền đang có (drive-status.ts).
+ */
+export async function connectGoogleCalendar(formData: FormData) {
+  const user = await getApiUserId();
+  if (!user.ok) redirect(user.status === 401 ? "/login" : "/");
+
+  const { auth, signIn } = await import("@/server/auth/auth");
+  const email = (await auth())?.user?.email;
+  await signIn(
+    "google",
+    { redirectTo: toSafeRedirectPath(formData.get("redirectTo")) },
+    {
+      ...buildIncrementalAuthorizationParams([GOOGLE_SCOPES.calendarRead]),
+      ...(email ? { login_hint: email } : {}),
+    },
+  );
+}
+
 // Mã `?drive=` báo kết quả ngắt kết nối; phải khớp DRIVE_NOTICES ở components/layout/drive-notice.ts
 // (không import chéo lớp, test khoá literal).
 const DRIVE_NOTICE_DISCONNECTED = "disconnected";

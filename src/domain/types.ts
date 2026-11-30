@@ -74,6 +74,8 @@ export interface CalendarEvent {
   title: string;
   subtitle: string;
   color: string;
+  /** `true` khi là sự kiện cả ngày (`start` là nhãn, `end` rỗng). Tuỳ chọn: dữ liệu mẫu không có. */
+  allDay?: boolean;
 }
 
 export interface WorkspaceState {
@@ -139,4 +141,9 @@ export interface DriveStorage {
 /** Phần `data` của `GET /api/drive/storage`. */
 export interface DriveStorageResponse {
   storage: DriveStorage;
+}
+
+/** Phần `data` của `GET /api/calendar/today`: sự kiện hôm nay của lịch `primary`. */
+export interface TodayEventsResponse {
+  events: CalendarEvent[];
 }

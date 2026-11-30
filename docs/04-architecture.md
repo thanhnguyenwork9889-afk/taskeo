@@ -21,20 +21,21 @@ src/
 │   ├── auth/
 │   │   ├── auth.ts       Cấu hình Auth.js
 │   │   ├── google-tokens.ts  Tham số đăng nhập Google (offline, consent) + tham số xin thêm scope · mã hoá token trước linkAccount · dữ liệu cập nhật token khi đăng nhập lại (hàm thuần, có test)
-│   │   ├── session.ts    getViewer(): người dùng hiện tại + driveConnected (configured: chờ connection() trước auth(), không chạy lúc prerender) · getApiUserId(): userId cho API route
+│   │   ├── session.ts    getViewer(): người dùng hiện tại + driveConnected / calendarConnected (một truy vấn Account qua getGoogleConnections; configured: chờ connection() trước auth(), không chạy lúc prerender) · getApiUserId(): userId cho API route
 │   │   ├── redirect-path.ts  toSafeRedirectPath: chỉ nhận đường dẫn nội bộ làm đích chuyển hướng · withQueryParam
 │   │   ├── account-link.ts  shouldBlockAccountLink: hàm thuần, một user chỉ một tài khoản Google
 │   │   ├── account-link-data.ts  guardSignIn (callback signIn): đọc phiên từ cookie + bảng Session, một truy vấn Account, chặn → /?drive=wrong-account
 │   │   ├── session-callback.ts  Dựng phiên trả cho client (chỉ id, name, email, image)
-│   │   └── actions.ts    Server action đăng nhập (tuỳ chọn kèm Drive) / đăng xuất / connectGoogleDrive / disconnectGoogleDrive
+│   │   └── actions.ts    Server action đăng nhập (tuỳ chọn kèm Drive) / đăng xuất / connectGoogleDrive / connectGoogleCalendar / disconnectGoogleDrive (thu hồi mọi quyền Google, chỉ hiện khi đã cấp drive.file)
 │   └── google/
 │       ├── client.ts     OAuth client theo user (timeout refresh; listener "tokens" không ghi lại sau khi ngắt kết nối)
-│       ├── granted-scopes.ts  Scope user đã cấp (Account.scope): hasGoogleScope, requireGoogleScope, GoogleScopeMissingError · GOOGLE_ACCOUNT_ORDER (thứ tự chọn Account google, dùng chung với client.ts)
+│       ├── granted-scopes.ts  Scope user đã cấp (Account.scope): hasGoogleScope, requireGoogleScope, GoogleScopeMissingError · getGoogleConnections (hai cờ Drive / Calendar trong một truy vấn) · GOOGLE_ACCOUNT_ORDER (thứ tự chọn Account google, dùng chung với client.ts)
 │       ├── drive-folders.ts  Drive cấp thấp: ensureRootFolder (thư mục gốc "Taskeo" tìm qua appProperties), createFolder, DriveFilesClient (chỉ import type googleapis)
 │       ├── drive-provision.ts  provisionSpaceFolder / provisionProjectFolder: best-effort, hạn tổng 10 s, không bao giờ ném, chỉ import động client + googleapis khi đã có drive.file
 │       ├── drive-shortcuts.ts  attachDriveShortcut: đọc file đích, kiểm đã gắn, tạo lối tắt Drive (appProperties taskeoTargetKind); hạn 10 s, không ném (T018)
 │       ├── picker-token.ts  getPickerAccessToken: access token cho Google Picker trên trình duyệt, kiểm drive.file trước, không log token (T018)
 │       ├── drive-storage.ts  getDriveStorageQuota: Drive `about.get` (`fields=storageQuota`), cùng khuôn kiểm scope / hạn 10 s / log an toàn như drive-files.ts
+│       ├── calendar-events.ts getTodayCalendarEvents: Calendar `events.list` lịch `primary` (singleEvents + orderBy=startTime, maxResults 20), cùng khuôn kiểm scope `calendar.readonly` trước khi nạp googleapis / hạn 10 s / log an toàn; chỉ `import type` từ googleapis
 │       ├── drive-files.ts  listDriveFiles: files.list song song theo từng q · createDriveFile: files.create file Google trống trong một thư mục; cả hai kiểm scope trước, hạn tổng 10 s, log an toàn
 │       ├── deadline.ts   runWithDeadline: hạn tổng + AbortController, bỏ kết quả muộn (dùng chung cho drive-provision / drive-files)
 │       ├── drive-query.ts  Thoát chuỗi q của Drive, rootFolderQuery, DRIVE_FOLDER_MIME
@@ -49,6 +50,8 @@ src/
 │   ├── task-record.ts           Bản ghi DB → Task phía client
 │   ├── drive-folder-name.ts     toDriveFolderName: tên không gian / dự án → tên thư mục Drive
 │   ├── drive-storage.ts         parseStorageQuota (int64 dạng chuỗi → byte), storagePercent, storageLevel (75 % / 90 %), formatBytes / formatStorageUsage kiểu vi-VN
+│   ├── time-zone.ts             DEFAULT_TIME_ZONE, normalizeTimeZone (tên canonical; hai cache — tên thô → canonical, và canonical → formatter — đều có trần 64 entry để chuỗi ?tz= của client không làm phình bộ nhớ), isSupportedTimeZone, dayRangeInTimeZone (cửa sổ 00:00 → 00:00 theo múi giờ IANA, ngày DST ra 23 h / 25 h), formatTimeInZone (HH:mm 24 h). Chỉ Intl, không thư viện ngoài
+│   ├── calendar-events.ts       toTodayCalendarEvents (sự kiện thô Google → CalendarEvent, bỏ đã huỷ / thiếu id / thiếu mốc, cả ngày lên trước, cắt TODAY_EVENTS_LIMIT), CALENDAR_EVENT_FIELDS, EVENT_COLOR_BY_ID (xấp xỉ) + isEventColor (guard client kiểm màu thuộc bảng), ALL_DAY_LABEL, CALENDAR_NOT_CONNECTED_CODE. Bỏ sự kiện có giờ mà không đọc được mốc; limit không phải số nguyên → TODAY_EVENTS_LIMIT
 │   ├── drive-files.ts           mimeType ↔ DocKind, chuỗi q liệt kê file, ánh xạ parents → không gian / dự án, gộp Tài liệu gần đây, escapeDriveQueryValue, toDriveFileName, DRIVE_FILE_CREATE_FIELDS · lối tắt (T018): DRIVE_SHORTCUT_MIME, driveEditUrl, buildShortcutLookupQuery, isDriveFileItem dùng chung với client
 │   ├── task-completion.ts       completedAtFor: quy tắc completedAt dùng chung cho server và store demo
 │   ├── activity-record.ts       Bản ghi DB → Activity phía client; taskActivityTypes, activityRows (dòng activity cần ghi)
@@ -60,9 +63,10 @@ src/
 │   └── workspace-store.ts       Store chế độ demo (localStorage)
 ├── components/        5. UI dùng chung
 │   ├── ui/                      Badge, modal, checkbox, SpaceIcon, SpaceStylePicker... + styles.ts
-│   └── layout/                  App shell (bọc QueryProvider: query-provider.tsx): sidebar (kèm công tắc Google Drive: drive-switch.tsx), topbar, mobile nav, hộp thoại tạo mới, UI context, drive-status.ts, drive-notice.ts (thông báo ?drive=wrong-account | disconnected | disconnect-failed), khối dung lượng Google dưới công tắc Drive (drive-storage-meter.tsx; drive-storage-api.ts gọi /api/drive/storage, drive-storage-query.ts tuỳ chọn TanStack Query, use-drive-storage.ts, drive-storage-state.ts chọn trạng thái hidden / loading / error / ready), hộp thoại tạo tài liệu chế độ configured (create-doc-dialog.tsx; create-doc-api.ts gọi /api/spaces, /api/spaces/[id]/projects, POST /api/files với hạn 45 s; create-doc-state.ts chọn trạng thái + thông báo lỗi + requestedProjectWait; use-create-doc-data.ts, use-create-doc-submit.ts; pending-tab.ts mở tab trước để tránh chặn popup; doc-kind-field.tsx dùng chung với form demo), query-keys.ts (khoá TanStack Query dùng chung, DRIVE_FILES_QUERY_KEY), drive-connect-prompt.tsx (lời mời kết nối Drive, features/docs re-export), ô chọn không gian / dự án dùng chung (drive-placement-fields.tsx, use-drive-placement.ts), hộp thoại gắn file bằng Google Picker chế độ configured (attach-doc-dialog.tsx, use-attach-doc.ts; google-picker.ts nạp script apis.google.com khi bấm, dựng / mở Picker, parse kết quả; attach-doc-api.ts gọi /api/drive/picker-token và POST /api/files/attach; attach-doc-state.ts trạng thái + thông báo lỗi), mở qua openCreate({ kind: "attach" })
+│   └── layout/                  App shell (bọc QueryProvider: query-provider.tsx): sidebar (kèm công tắc Google: drive-switch.tsx — bật khi đã cấp Drive *hoặc* Calendar, nhãn + chữ hộp xác nhận theo quyền đang có), topbar, mobile nav, hộp thoại tạo mới, UI context, drive-status.ts (googleStatus / googleSwitchRow / googleDisconnectCopy + currentLocation), drive-notice.ts (thông báo ?drive=wrong-account | disconnected | disconnect-failed), khối dung lượng Google dưới công tắc Drive (drive-storage-meter.tsx; drive-storage-api.ts gọi /api/drive/storage, drive-storage-query.ts tuỳ chọn TanStack Query, use-drive-storage.ts, drive-storage-state.ts chọn trạng thái hidden / loading / error / ready), hộp thoại tạo tài liệu chế độ configured (create-doc-dialog.tsx; create-doc-api.ts gọi /api/spaces, /api/spaces/[id]/projects, POST /api/files với hạn 45 s; create-doc-state.ts chọn trạng thái + thông báo lỗi + requestedProjectWait; use-create-doc-data.ts, use-create-doc-submit.ts; pending-tab.ts mở tab trước để tránh chặn popup; doc-kind-field.tsx dùng chung với form demo), query-keys.ts (khoá TanStack Query dùng chung giữa layout và features: DRIVE_FILES_QUERY_KEY, API_SPACES_QUERY_KEY — khoá nào chỉ một feature dùng thì đặt trong feature đó), drive-connect-prompt.tsx (lời mời kết nối Drive, features/docs re-export), ô chọn không gian / dự án dùng chung (drive-placement-fields.tsx, use-drive-placement.ts), hộp thoại gắn file bằng Google Picker chế độ configured (attach-doc-dialog.tsx, use-attach-doc.ts; google-picker.ts nạp script apis.google.com khi bấm, dựng / mở Picker, parse kết quả; attach-doc-api.ts gọi /api/drive/picker-token và POST /api/files/attach; attach-doc-state.ts trạng thái + thông báo lỗi), mở qua openCreate({ kind: "attach" })
 ├── features/          6. Màn hình theo nghiệp vụ
 │   ├── dashboard/  tasks/  spaces/  projects/  docs/  calendar/
+│   │   (dashboard/: today-calendar.tsx thẻ Lịch làm việc hôm nay — today-calendar-api.ts gọi /api/calendar/today, today-calendar-query.ts tuỳ chọn TanStack Query + khoá CALENDAR_TODAY_QUERY_KEY (chỉ bật khi configured + đã cấp quyền Calendar; key mang múi giờ + ngày), today-calendar-state.ts chọn trạng thái demo / connect / loading / error / empty / list, use-today-calendar.ts hook, today-calendar-states.tsx lời mời kết nối Calendar / khung chờ / khối lỗi)
 │   │   (docs/: drive-files-api.ts gọi /api/files, use-drive-files.ts hook TanStack Query, drive-files-state.ts chọn trạng thái demo / connect / loading / error / empty / list, drive-files-states.tsx lời mời kết nối Drive / khung chờ / khối lỗi; attach-drive-button.tsx + attach-entry.ts nút "Gắn file từ Drive": demo mở hộp thoại dán liên kết, configured mở hộp thoại Picker; docs-params.ts parseDocKindParam / docsPageTitle / DOCS_LIBRARY_TITLE — parser `?type=` và tiêu đề trang, hàm thuần có test, dùng chung cho server (generateMetadata ở app/(app)/docs/page.tsx đọc searchParams ra string | string[]) và client (docs-view.tsx đọc useSearchParams().getAll) để <title> không lệch <h1>, nên không "use client" cũng không server-only)
 ├── app/               7. Chỉ routing (Next.js App Router), mỏng nhất có thể
 │   ├── (auth)/login/            Trang đăng nhập
@@ -76,7 +80,8 @@ src/
 │   ├── api/activities/          Nhật ký hoạt động (gọi server/activities)
 │   ├── api/files/               Liệt kê (GET) + tạo (POST) file Drive; attach/ gắn file có sẵn bằng lối tắt (gọi server/drive-files)
 │   ├── api/drive/storage/       Dung lượng Google Drive (gọi server/google/drive-storage)
-│   └── api/drive/picker-token/  Access token + developer key + app ID cho Google Picker (gọi server/google/picker-token)
+│   ├── api/drive/picker-token/  Access token + developer key + app ID cho Google Picker (gọi server/google/picker-token)
+│   └── api/calendar/today/      Sự kiện hôm nay của lịch primary (gọi server/google/calendar-events)
 └── proxy.ts           Chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth)
 
 scripts/

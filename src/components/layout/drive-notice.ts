@@ -8,17 +8,22 @@ export const DRIVE_NOTICE_PARAM = "drive";
  * Mã `?drive=` → câu thông báo. Phía server dùng cùng các chuỗi literal này (không import chéo lớp);
  * test khoá từng mã để hai bên giữ khớp.
  * - `wrong-account`: callback signIn từ chối vì chọn tài khoản Google khác (T011).
- * - `disconnected`: ngắt kết nối Drive thành công, đã thu hồi quyền ở Google (T012).
+ * - `disconnected`: ngắt kết nối thành công, đã thu hồi quyền ở Google (T012).
  * - `disconnect-failed`: ngắt kết nối thất bại, chưa xoá gì (T012).
  * - `disconnected-local`: đã xoá kết nối ở Taskeo nhưng không thu hồi được quyền ở Google
  *   (ví dụ token không giải mã được), người dùng phải tự gỡ quyền ở trang tài khoản Google (T012).
+ *
+ * Ba câu cuối nói "quyền Google" chứ không nêu tên Drive: từ T020 người chỉ cấp `calendar.readonly`
+ * cũng ngắt kết nối được, và một câu ghi cứng "Google Drive" sẽ khiến họ tưởng nhắc tới quyền mình
+ * chưa từng cấp — nguy nhất ở `disconnected-local`, nơi câu này là thứ duy nhất dẫn họ ra trang
+ * Google để gỡ phần đồng ý còn treo.
  */
 const DRIVE_NOTICES: Readonly<Record<string, string>> = {
   "wrong-account": "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.",
-  disconnected: "Đã ngắt kết nối Google Drive.",
-  "disconnect-failed": "Không ngắt kết nối được Google Drive. Hãy thử lại.",
+  disconnected: "Đã thu hồi quyền Google của Taskeo.",
+  "disconnect-failed": "Không thu hồi được quyền Google. Hãy thử lại.",
   "disconnected-local":
-    "Đã xoá kết nối Google Drive khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
+    "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
 };
 
 /** Đủ cho cả URLSearchParams lẫn ReadonlyURLSearchParams của next/navigation. */
