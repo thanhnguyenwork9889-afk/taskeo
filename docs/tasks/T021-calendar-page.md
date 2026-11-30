@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T021-calendar-page` |
 | Tạo từ | `develop` @ `27fc87a` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo tuần/tháng)" (ghi chú: "calendar-view dùng SAMPLE_EVENTS. Backlog B7"). Dòng đã ở `Đang làm` từ trước, giữ nguyên.
@@ -100,15 +100,29 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-11-30) 
 | P1 | `eb5d809` | +28 (`time-zone`: biên cửa sổ trùng mốc DST ở cả hai đầu, mốc lịch sử 2025) | ✅ | ✅ | ✅ | ✅ |
 | P2 | `7ca9ee7` | +40 (`calendar-window`, có vòng lặp đổi `process.env.TZ` để chứng minh độc lập múi giờ máy) | ✅ | ✅ | ✅ | ✅ |
 | P10 | `ad336f5` | 0 — vitest chỉ nhận `src/**/*.test.ts` (`environment: node`), không test `.tsx` | ✅ | ✅ | ✅ | ✅ |
+| P3 | `e55e823` | +27 (`calendar-grid`, có ca 250 sự kiện × 42 ngày và kiểm không mutate input) | ✅ | ✅ | ✅ | ✅ |
+| P4 | `e241738` | +40 (`calendar-events` 27 · `seed` 13) | ✅ | ✅ | ✅ | ✅ |
+| P5 | `c2b075b` | +28 (`validation`) | ✅ | ✅ | ✅ | ✅ |
+| P8 | `f6fc334` | +93 (`calendar-params`, có mutation-check và bất biến chuỗi vs mảng-1-phần-tử) | ✅ | ✅ | ✅ | ✅ |
+| P6 | `826aa13` | +18 (`calendar-events` server, có bản kiểm log không chứa token) | ✅ | ✅ | ✅ | ✅ |
+| P9 | `8b733db` | +103 (api 63 · query 12 · state 28) | ✅ | ✅ | ✅ | ✅ |
+| P11 | `0e940bd` | 0 — không test `.tsx` | ✅ | ✅ | ✅ | ✅ |
+| P7 | `5b61f52` | +29 (`route.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P12 | `cff26a6` | 0 — không test `.tsx`; kiểm tay 10 URL + mở thật ở chế độ demo | ✅ | ✅ | ✅ | ✅ |
+| P13 | (commit này) | 0 — chỉ tài liệu | — | — | — | — |
 
-Số test: 2181 (trước T021) → **2249**.
+Số test: 2181 (trước T021) → **2587**, +406.
 
-Bốn lệnh chạy bằng `verifier` sau mốc gộp P1 + P2 + P10 (ba phần độc lập, khác file hoàn toàn): cả bốn xanh, 79/79 file, 2249/2249 test.
+Bốn lệnh chạy bằng `verifier` sau mỗi mốc gộp song song: P1+P2+P10 (2249 test), P3+P4+P5+P8 (2437), P6+P9+P11 (2558), P7 (2587), P12 (2587 — P12 không thêm test tự động). Mốc nào cũng xanh cả bốn lệnh. Trong build cuối, `/api/calendar/events` là `ƒ` và `/calendar` vẫn `◐ Partial Prerender`, không có cảnh báo `blocking-prerender-metadata-runtime`.
 
 Ghi chú khi làm:
 - P1 kiểm chứng thêm ngoài bộ test (theo đúng cách T020 đóng R1): so `rangeInTimeZone(d, d, zone)` với một cài đặt tham chiếu độc lập trên 418 múi giờ × mọi ngày 2024–2026 (~458.000 cửa sổ) — 0 ca lệch. File quét là file tạm, đã xoá.
 - `deviceTimeZone()` **không** re-export từ `features/dashboard`: grep cho thấy chỉ có một nơi gọi, nên P12 import thẳng từ `@/domain/time-zone`.
 - `rangeInTimeZone` là hàm total: `to` trước `from` → cửa sổ một ngày; ngày sai dạng → lấy đầu còn lại, cả hai sai → `1970-01-01`. Việc báo lỗi vẫn thuộc Zod ở P5, hàm domain chỉ là lưới an toàn.
+- P5 chọn **không** `.strict()` cho `listCalendarEventsQuerySchema`, đúng lệ ba schema query sẵn có trong `validation.ts` (chỉ schema **body** mới strict); hàng bảo vệ thật là `queryToObject` ở route.
+- P7 giữ được bất đối xứng "`tz` lặp → 200, `from`/`to` lặp → 400" bằng cách gọi `queryToObject` **hai lần** với hai tập key rời nhau. Hệ quả: nhánh `tz` của schema không bao giờ được dùng tới (giá trị `tz` không đi qua Zod) — giữ lại cho tài liệu và cho client.
+- P12 tách hook làm hai (`useCalendarWindow` ngoài `<Suspense>`, `useCalendarEvents` trong) để tiêu đề và thanh điều hướng không nháy khi đổi cửa sổ; cả hai nói về cùng một cửa sổ vì hook thứ hai **nhận** tham số chứ không đọc URL lần nữa.
+- Chưa kiểm được trên trình duyệt ở chế độ `configured`: lời mời kết nối, khung chờ, khối lỗi và cửa sổ trống mới chỉ có unit test của `calendarViewState` bảo đảm (xem mục 7).
 
 ## 4. Review code
 
