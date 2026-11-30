@@ -24,6 +24,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T017 | [Tạo Doc / Sheet / Slide trong thư mục Drive, mở tab mới](T017-drive-create-file.md) | `feat/T017-drive-create-file` | done | `a4b9f71` |
 | T018 | [Google Picker: gắn file có sẵn trên Drive vào dự án](T018-drive-picker.md) | `feat/T018-drive-picker` | done | `f970e4b` |
 | T019 | [Tiêu đề trang theo loại tài liệu (đóng dòng T36)](T019-docs-type-pages.md) | `feat/T019-docs-type-pages` | done | `6366974` |
+| T020 | [Thẻ Lịch làm việc hôm nay lấy từ Google Calendar](T020-calendar-today.md) | `feat/T020-calendar-today` | 1-docs | — |
 
 ## Việc chờ làm (backlog)
 
