@@ -9,6 +9,7 @@ vi.mock("@/server/db", () => ({ prisma: db }));
 import {
   GOOGLE_ACCOUNT_ORDER,
   GoogleScopeMissingError,
+  getGoogleConnections,
   getGrantedGoogleScopes,
   hasGoogleScope,
   requireGoogleScope,
@@ -17,6 +18,7 @@ import { GOOGLE_SCOPES } from "./scopes";
 
 const USER = "user-1";
 const DRIVE = GOOGLE_SCOPES.drive;
+const CALENDAR = GOOGLE_SCOPES.calendarRead;
 const BASE = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile";
 
 function mockScope(scope: string | null) {
@@ -89,6 +91,47 @@ describe("hasGoogleScope", () => {
   it("luôn lọc theo đúng userId", async () => {
     mockScope(DRIVE);
     await hasGoogleScope("user-other", DRIVE);
+    expectQueriedFor("user-other");
+  });
+});
+
+describe("getGoogleConnections", () => {
+  it.each([
+    ["chỉ drive.file", `${BASE} ${DRIVE}`, { driveConnected: true, calendarConnected: false }],
+    ["chỉ calendar.readonly", `${BASE} ${CALENDAR}`, { driveConnected: false, calendarConnected: true }],
+    ["cả hai", `${BASE} ${DRIVE} ${CALENDAR}`, { driveConnected: true, calendarConnected: true }],
+    ["chỉ scope đăng nhập", BASE, { driveConnected: false, calendarConnected: false }],
+  ])("%s", async (_label, scope, expected) => {
+    mockScope(scope);
+    await expect(getGoogleConnections(USER)).resolves.toEqual(expected);
+  });
+
+  it("chỉ một truy vấn Account cho cả hai cờ, đúng GOOGLE_ACCOUNT_ORDER và provider google", async () => {
+    mockScope(`${BASE} ${DRIVE} ${CALENDAR}`);
+    await getGoogleConnections(USER);
+    expectQueriedFor(USER);
+  });
+
+  it("scope null → cả hai false", async () => {
+    mockScope(null);
+    await expect(getGoogleConnections(USER)).resolves.toEqual({ driveConnected: false, calendarConnected: false });
+    expectQueriedFor(USER);
+  });
+
+  it("không có account → cả hai false", async () => {
+    db.account.findFirst.mockResolvedValue(null);
+    await expect(getGoogleConnections(USER)).resolves.toEqual({ driveConnected: false, calendarConnected: false });
+    expectQueriedFor(USER);
+  });
+
+  it("không khớp tiền tố (calendar.readonly.extra) → false", async () => {
+    mockScope(`${BASE} ${CALENDAR}.extra`);
+    await expect(getGoogleConnections(USER)).resolves.toMatchObject({ calendarConnected: false });
+  });
+
+  it("luôn lọc theo đúng userId", async () => {
+    mockScope(CALENDAR);
+    await getGoogleConnections("user-other");
     expectQueriedFor("user-other");
   });
 });
