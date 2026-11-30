@@ -1,0 +1,135 @@
+# T021 · Trang Lịch làm việc: xem theo tuần / tháng từ Google Calendar
+
+| | |
+|---|---|
+| Nhánh | `feat/T021-calendar-page` |
+| Tạo từ | `develop` @ `27fc87a` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-11-30 |
+
+Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo tuần/tháng)" (ghi chú: "calendar-view dùng SAMPLE_EVENTS. Backlog B7"). Dòng đã ở `Đang làm` từ trước, giữ nguyên.
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Trang `/calendar` hiện lịch thật từ Google Calendar theo **tuần** và **tháng**, thay thẻ "Sự kiện hôm nay" đang vẽ `SAMPLE_EVENTS`. Cửa sổ đang xem nằm trong URL để chia sẻ / tải lại được, và `<title>` tab khớp tiêu đề trang. T020 đã mở đường: scope `calendar.readonly`, `server/google/calendar-events.ts`, `domain/calendar-events.ts`, `domain/time-zone.ts` — nhiệm vụ này mở rộng từ "một ngày" sang "một khoảng ngày".
+
+**Phạm vi:**
+- `domain/`: hàm thuần cho cửa sổ tuần / tháng theo múi giờ thiết bị (tuần bắt đầu **thứ Hai**), sinh lưới ô ngày (tuần: 7 ô; tháng: 6×7 ô gồm ngày tràn của tháng trước / sau), rải sự kiện vào từng ngày nó phủ (sự kiện cả ngày nhiều ngày xuất hiện ở mỗi ngày trong cửa sổ), và parser `?view=` / `?date=` dùng chung server + client (khuôn `features/docs/docs-params.ts`).
+- Kiểu dữ liệu: sự kiện có khoảng ngày (`date`, `endDate` dạng `YYYY-MM-DD`) bên cạnh `CalendarEvent` hiện có; `CalendarEvent` của thẻ Tổng quan **không đổi hình dạng**.
+- `server/google/calendar-events.ts`: thêm hàm đọc sự kiện trong một khoảng `timeMin → timeMax` bất kỳ (cùng khuôn kiểm scope trước khi nạp `googleapis`, hạn tổng 10 s, log an toàn, không bao giờ ném). Chỉ lịch `primary`, chỉ trang đầu.
+- API route mới `GET /api/calendar/events?from=&to=&tz=`: 200 danh sách sự kiện trong khoảng; 400 `from` / `to` thiếu / sai / quá rộng / gửi lặp; 401; 403 `calendar_not_connected`; 502 Google lỗi / quá hạn; 503 demo.
+- `features/calendar/`: lưới tuần + lưới tháng, thanh điều hướng (Trước / Sau / Hôm nay, chuyển Tuần ⇄ Tháng ghi vào URL), các trạng thái đang tải / rỗng / lỗi + Thử lại / mời kết nối Calendar, TanStack Query với key theo cửa sổ + múi giờ.
+- Chế độ demo: dữ liệu mẫu rải quanh tuần hiện tại, **không** gọi API, có dòng chân nói rõ chưa kết nối (như thẻ Tổng quan).
+- `CalendarConnectPrompt` (đang ở `features/dashboard/today-calendar-states.tsx`) chuyển sang `components/layout/` để hai feature dùng chung, `features/dashboard` re-export — theo tiền lệ `drive-connect-prompt.tsx`.
+- `generateMetadata` ở `app/(app)/calendar/page.tsx` cho tiêu đề tab theo cửa sổ đang xem, dùng cùng parser với view.
+- Giữ nguyên khối "Hạn chót hôm nay" (store demo) trên trang; chỉ không để nó vỡ.
+- Cập nhật `docs/04-architecture.md`, `docs/06-api.md`, `docs/tasks/README.md`.
+
+**Ngoài phạm vi:**
+- Lưới theo giờ (time grid có hàng 00:00–23:00), kéo thả, đổi kích thước sự kiện, xem theo ngày.
+- Tạo / sửa / xoá sự kiện (`calendar.events` — dòng T39).
+- Lịch phụ ngoài `primary`, chọn lịch, màu theo lịch; phân trang `nextPageToken`.
+- Hiện hạn chót công việc **trên lưới** lịch và nối hạn chót với Calendar (T60 / T39).
+- Cache phía server, rate limit, CSP (T73); nối giao diện vào API dữ liệu (T59).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Chế độ `configured` + đã cấp `calendar.readonly`: `/calendar` vẽ lưới **tuần hiện tại** với sự kiện thật từ Google Calendar; bấm "Tháng" vẽ lưới 6×7 của tháng hiện tại.
+- [ ] URL mang trạng thái: `/calendar?view=month&date=2026-03-15` vẽ đúng tháng 3/2026; `?view=` / `?date=` thiếu, rác (`?view=year`, `?date=2026-13-40`) hoặc gửi lặp → về mặc định tuần + hôm nay, không lỗi; `<title>` tab khớp tiêu đề `<h1>` ở cả 10 URL kiểm thử.
+- [ ] Nút "Trước" / "Sau" / "Hôm nay" đổi cửa sổ và URL; mỗi cửa sổ là một query key riêng (đổi qua lại không gọi lại API trong thời gian `staleTime`).
+- [ ] Sự kiện cả ngày kéo dài nhiều ngày hiện ở **mỗi** ngày nó phủ trong cửa sổ; sự kiện ngoài cửa sổ không hiện; sự kiện có giờ hiện giờ bắt đầu theo múi giờ thiết bị.
+- [ ] Chế độ demo: hiện dữ liệu mẫu, Network **không** có request `/api/calendar/events`, có dòng chân "Chưa kết nối Google Calendar".
+- [ ] Chưa cấp quyền Calendar: trang hiện lời mời "Kết nối Google Calendar", bấm vào chạy `connectGoogleCalendar` và quay lại đúng `/calendar` kèm `?view=`/`?date=` đang xem.
+- [ ] `GET /api/calendar/events`: 200 `{ events }` trong khoảng; 400 khi thiếu / sai `from`,`to`, `to` trước `from`, khoảng quá trần, hoặc một tham số gửi lặp; 403 `code: "calendar_not_connected"`; 502 khi Google lỗi / quá hạn; 503 ở chế độ demo. Có test cho từng mã.
+- [ ] Trạng thái đang tải (khung chờ), lỗi (có nút "Thử lại" cho lỗi tạm) và cửa sổ không có sự kiện đều vẽ được, kiểm bằng dữ liệu rỗng / lỗi giả.
+- [ ] Logic mới trong `domain/` có unit test; 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc · 06 API (02 Google: **không** — không thêm scope mới, `calendar.readonly` đã có từ T020)
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Múi giờ: thêm `dayInTimeZone(iso, tz)` (ngày lịch của một mốc), `rangeInTimeZone(from, to, tz)` (00:00 ngày `from` → 00:00 ngày sau `to`, dùng lại `instantForWallClock`), chuyển `deviceTimeZone()` từ `features/dashboard` xuống domain. `dayRangeInTimeZone` viết lại thành `rangeInTimeZone(today, today, tz)`, **giữ nguyên hành vi + test T020** | sửa `src/domain/time-zone.ts` + `.test.ts`; sửa `src/features/dashboard/use-today-calendar.ts` | `feature-builder` | `rangeInTimeZone`: 1 ngày trùng khít `dayRangeInTimeZone` cũ; 7 và 42 ngày ở UTC / Asia/Saigon / America/New_York; biên trùng mốc DST (Asia/Beirut 29/03, Africa/Cairo 24/04, America/Havana 01/11, Atlantic/Azores 25/10, Australia/Lord_Howe) → lệch đúng ±1 h / ±30 ph; tz rác → mặc định. `dayInTimeZone`: 17:30Z → 00:30 ngày sau giờ VN; biên 00:00 / 23:59; ISO rác → `null`; không phụ thuộc `process.env.TZ` |
+| P2 | Kiểu + số học ngày + cửa sổ: `CalendarView`, `WEEK_START_DAY = 1` (thứ Hai), `addIsoDays` / `isoWeekday` tính bằng `Date.UTC`, `startOfWeek`, `calendarWindow(view, anchor)` cho `{ view, anchor, from, to }` (inclusive hai đầu; tuần 7 ngày, tháng **42 ngày** từ thứ Hai của tuần chứa ngày 1), `shiftCalendarWindow(±1)`, `isoDaysBetween`, `CALENDAR_RANGE_MAX_DAYS = 42`. `types.ts`: `CalendarRangeEvent extends CalendarEvent { date; endDate }` + `RangeEventsResponse`; `CalendarEvent` **không đổi** | tạo `src/domain/calendar-window.ts` + `.test.ts`; sửa `src/domain/types.ts` | `feature-builder` | `startOfWeek` cả 7 thứ (Chủ nhật lùi 6 ngày); `calendarWindow` tuần 7 / tháng đúng 42 ô kể cả tháng 2/2026; `shiftCalendarWindow` qua biên tháng, biên năm, 31/01 → 28/02, 31/03 → 30/04, 29/02/2028; `addIsoDays` / `isoWeekday` cho cùng kết quả với `TZ=UTC` và `TZ=Pacific/Kiritimati` |
+| P3 | Lưới ô ngày + rải sự kiện: `calendarCells(window, today)` cho các ô `{ date, inCurrentMonth, isToday }` (tuần 7, tháng 6×7 cố định), `eventsByDay(events, window)` — sự kiện xuất hiện ở **mọi** ngày từ `date` đến `endDate` còn trong cửa sổ, cả ngày lên trước rồi theo `start` rồi `title`; `CELL_EVENT_LIMIT = 3` + `hiddenCount` | tạo `src/domain/calendar-grid.ts` + `.test.ts` | `feature-builder` | `calendarCells`: `inCurrentMonth` theo tháng của `anchor`, số ô tràn đầu / cuối, `isToday` nhiều nhất một ô. `eventsByDay`: cả ngày 3 ngày → 3 ô; tràn ra ngoài cửa sổ → cắt; ngoài hẳn → không ô nào; `endDate < date` → chỉ `date`; thứ tự trong ô; quá `CELL_EVENT_LIMIT` → cắt + `hiddenCount`; không sửa mảng đầu vào |
+| P4 | Map sự kiện thô sang `CalendarRangeEvent`: `toRangeCalendarEvents(raw, { timeZone, limit })`, `RANGE_EVENTS_LIMIT = 250`. Cả ngày: `endDate = addIsoDays(end.date, -1)` — **quy `end.date` exclusive của Google về inclusive đúng tại đây**; thiếu / nhỏ hơn `start` → `endDate = date`. Có giờ: `date` / `endDate` theo `dayInTimeZone`, kết thúc đúng 00:00 địa phương → lùi một ngày. Dùng lại `toRawCalendarEvent` / `eventColor` / `formatTimeInZone` / `CALENDAR_EVENT_FIELDS`. Thêm `sampleRangeEvents(today)` cho demo (màu trong bảng `EVENT_COLORS`) | sửa `src/domain/calendar-events.ts` + `.test.ts`; sửa `src/domain/seed.ts` | `feature-builder` | cả ngày 1 ngày / 3 ngày / thiếu `end` / `end` nhỏ hơn `start`; có giờ trong ngày, qua nửa đêm, kết thúc đúng 00:00; múi giờ phía đông; `cancelled` / thiếu `id` / `start` rỗng bị bỏ; `limit` không nguyên → `RANGE_EVENTS_LIMIT`, không dương → `[]`; input rác không ném. `sampleRangeEvents`: nằm trong tuần của `today`, màu thuộc bảng, tất định |
+| P5 | Schema query route mới: `listCalendarEventsQuerySchema` (`from`, `to` bắt buộc, `YYYY-MM-DD` có thật, năm 1900–2100 theo khuôn `projectDueDateSchema`; `tz` optional, dài tối đa 64) + refine `to` không trước `from` **và** số ngày không quá `CALENDAR_RANGE_MAX_DAYS`; `LIST_CALENDAR_EVENTS_QUERY_KEYS` | sửa `src/domain/validation.ts` + `.test.ts` | `feature-builder` | thiếu `from` / `to`; `2026-13-40`, `2026-02-30`, `26-1-1`, rỗng; năm 1899 / 2101; `to` trước `from`; đúng 42 ngày pass, 43 fail; `from` bằng `to` pass; `tz` vắng pass; key lạ bị bỏ |
+| P6 | `getCalendarEventsInRange(userId, window, deps)` trong cùng file T020: tách phần dùng chung (kiểm scope → `getCalendar` → `events.list`) để `getTodayCalendarEvents` **không đổi hành vi**; bản mới dùng `maxResults = RANGE_EVENTS_LIMIT` + `toRangeCalendarEvents`. Giữ khuôn: kiểm scope trước khi nạp `googleapis`, `runWithDeadline` 10 s, `singleEvents` + `orderBy`, chỉ `primary`, chỉ trang đầu, log an toàn, không bao giờ ném | sửa `src/server/google/calendar-events.ts` + `.test.ts` | `google-integrator` | chưa có scope → `not_connected`, không gọi `getCalendar`; tham số `events.list` đúng (kiểu `Params$Resource$Events$List`, không `as unknown as`); `GoogleScopeMissingError` → `not_connected` không log; 403 / 500 → `error` + log một dòng không chứa token; quá hạn → `error` + abort; `items` vắng / sai kiểu → `ok` + `[]`; **test cũ của `getTodayCalendarEvents` xanh nguyên** |
+| P7 | Route `GET /api/calendar/events?from=&to=&tz=`: `await connection()` → `getApiUserId()` (401 / 503) → `queryToObject` (key lặp → 400) → `safeParse` (400) → `tz` qua `isSupportedTimeZone` (rác → mặc định, **không** 400) → `rangeInTimeZone` → `import()` động `getCalendarEventsInRange` → 200 `{ events }` / 403 `calendar_not_connected` / 502; `handleUnexpected` | tạo `src/app/api/calendar/events/route.ts` + `route.test.ts` | `api-builder` | khuôn `api/calendar/today/route.test.ts`: `connection()` trước khi đọc phiên; 401 / 503 / 400 không nạp module Google; 200 body + hàm server nhận đúng userId / cửa sổ / tz; 400 cho thiếu `from`, thiếu `to`, `from` rác, `to` trước `from`, 43 ngày, `from` lặp, `to` lặp; `tz` rác / lặp vẫn 200; 403 kèm `code`; 502; 500 khi ném |
+| P8 | Parser URL dùng chung server + client (khuôn `docs-params.ts`, không `"use client"`): `parseCalendarViewParam` (mặc định `week`; mảng khác 1 phần tử, rỗng, `year` → mặc định), `parseCalendarDateParam` (ngày có thật 1900–2100; thiếu / rác / lặp → `null`), `calendarPageTitle({ view, date })` **không đọc đồng hồ** (`date` null → "Lịch tuần này" / "Lịch tháng này"; có `date` → "Tuần 10/11 – 16/11/2026" / "Tháng 11/2026"), `calendarHref` | tạo `src/features/calendar/calendar-params.ts` + `.test.ts` | `feature-builder` | `?view=` 7 ca; `?date=` 6 ca; `calendarPageTitle` 4 tổ hợp + tuần vắt qua 2 tháng / 2 năm; **bất biến: chuỗi và mảng-1-phần-tử ra cùng tiêu đề**; `calendarHref` encode đúng, `date` null → không có `?date=` |
+| P9 | Lớp dữ liệu client (khuôn `today-calendar-*`): `calendar-events-api.ts` (`calendarEventsUrl`, `fetchCalendarEvents`, guard hình dạng kèm `isEventColor` + kiểm `date` / `endDate`, `CalendarEventsRequestError`, `shouldRetryCalendarEvents`), `calendar-events-query.ts` (key `["calendar-range", { tz, from, to }]`, `staleTime` 5 phút, `enabled` chỉ khi không demo và đã cấp quyền), `calendar-events-state.ts` (6 trạng thái `demo / connect / loading / error / empty / list`, 403 `calendar_not_connected` → `connect`; `calendarErrorInfo`) | tạo `src/features/calendar/calendar-events-api.ts`, `calendar-events-query.ts`, `calendar-events-state.ts` + 3 `.test.ts` | `feature-builder` | api: URL 3 tham số đã encode; 403 giữ `status` + `code`; JSON hỏng / `events` sai kiểu / `color` lạ / `date` sai định dạng → lỗi hình dạng; abort ném lại `signal.reason`; `shouldRetry`. query: demo / chưa cấp quyền → `enabled` false; hai cửa sổ ra hai key, cùng cửa sổ ra key bằng nhau; tz nằm trong key. state: 6 trạng thái + refetch nền lỗi còn dữ liệu cũ → `list`; `canRetry` false với 401 / 4xx |
+| P10 | Chuyển `CalendarConnectPrompt` sang `components/layout/calendar-connect-prompt.tsx` (nhận `title` / `description` optional như `DriveConnectPrompt`), `features/dashboard/today-calendar-states.tsx` re-export — tiền lệ `drive-connect-prompt.tsx`. Không đổi `today-calendar.tsx` | tạo `src/components/layout/calendar-connect-prompt.tsx`; sửa `src/features/dashboard/today-calendar-states.tsx` | `feature-builder` | không có test tự động cho `.tsx`; chịu trách nhiệm typecheck / lint / build xanh + grep không còn import đường dẫn cũ |
+| P11 | Lưới (thuần trình bày, nhận props, không gọi hook dữ liệu): `event-chip.tsx` (vạch màu + giờ hoặc `ALL_DAY_LABEL` + tiêu đề 1 dòng), `day-cell.tsx` (số ngày, mờ khi không thuộc tháng, viền khi là hôm nay, `+N` khi còn sự kiện ẩn), `week-grid.tsx` / `month-grid.tsx` (7 cột, nhãn `T2…CN`; tháng 6 hàng cố định). **Key React ghép `cell.date` với `event.id`** | tạo `src/features/calendar/event-chip.tsx`, `day-cell.tsx`, `week-grid.tsx`, `month-grid.tsx` | `feature-builder` | không có test tự động; quyết định đã nằm ở P3. Chịu trách nhiệm 4 lệnh xanh |
+| P12 | Nối dây: `use-calendar-events.ts` (`useSearchParams().getAll` → P8, neo ngày là `?date=` hoặc `useUI().today`, `calendarWindow`, `deviceTimeZone()`, `useQuery`, `calendarCells` + `eventsByDay`, chọn trạng thái), `calendar-toolbar.tsx` (Trước / Sau / Hôm nay + Tuần ⇄ Tháng, tất cả là `<Link href={calendarHref(...)}>`; "Hôm nay" trỏ URL không có `?date=`), `calendar-states.tsx` (khung chờ + khối lỗi có Thử lại + `CalendarConnectPrompt`), viết lại `calendar-view.tsx` (`<h1>` lấy `calendarPageTitle` + dòng phụ ghi cửa sổ thật, nhánh demo dùng `sampleRangeEvents` không gọi API + dòng chân, **giữ khối "Hạn chót hôm nay"**, bỏ `SAMPLE_EVENTS` và bỏ import chéo `EventList`), `generateMetadata` ở `page.tsx` dùng cùng `calendarPageTitle` | tạo `src/features/calendar/use-calendar-events.ts`, `calendar-toolbar.tsx`, `calendar-states.tsx`; sửa `src/features/calendar/calendar-view.tsx`, `src/app/(app)/calendar/page.tsx` | `feature-builder` | không có test tự động; **kiểm tay 10 URL** so `<title>` với `<h1>` và Network không có `/api/calendar/events` ở demo. Chịu trách nhiệm 4 lệnh xanh, `build` không ra `blocking-prerender-metadata-runtime` |
+| P13 | Tài liệu: `04` (hai module domain mới, hàm mới của `time-zone` / `calendar-events`, nhánh `features/calendar/`, `components/layout/calendar-connect-prompt.tsx`, route mới), `06` (hàng `GET /api/calendar/events`: query, trần 42 ngày, 5 mã lỗi, ghi rõ `tz` không bao giờ 400 còn `from` / `to` thì có; `RangeEventsResponse`), `README.md`, mục 3 + đánh dấu tiêu chí mục 1 | sửa `docs/04-architecture.md`, `docs/06-api.md`, `docs/tasks/README.md`, `docs/tasks/T021-calendar-page.md` | tự làm | — |
+
+**Thứ tự:** (P1 ∥ P2 ∥ P10) → (P3 ∥ P4 ∥ P5 ∥ P8) → (P6 ∥ P9 ∥ P11) → P7 → P12 → P13.
+
+Ràng buộc cứng: P2 là phần duy nhất sửa `src/domain/types.ts`; P4 là phần duy nhất sửa `src/domain/calendar-events.ts`; P6 xong trước P7; P8 + P9 + P10 + P11 xong trước P12.
+
+**Quyết định thiết kế đã chốt:**
+
+- **D1 kiểu dữ liệu:** `CalendarRangeEvent extends CalendarEvent { date; endDate }`, `endDate` inclusive — kế thừa nên `CalendarEvent`, `SAMPLE_EVENTS` và thẻ Tổng quan không phải sửa.
+- **D2 trần khoảng:** route nhận `from` / `to` dạng `YYYY-MM-DD`; trần `CALENDAR_RANGE_MAX_DAYS = 42` (đúng lưới tháng), rộng hơn thì 400. `RANGE_EVENTS_LIMIT = 250` cho cả `maxResults` lẫn lát cắt domain; chỉ trang đầu nên lịch quá dày sẽ mất phần đuôi cửa sổ (ghi vào `06`).
+- **D3 `end.date` exclusive:** quy về inclusive **một chỗ duy nhất** (`toRangeCalendarEvents`); route, lưới và client không biết tới quy ước exclusive.
+- **D4 lưới tháng 6 hàng cố định (42 ô):** chiều cao trang không nhảy khi đổi tháng, trần route trùng khít, hàm thuần đơn giản. Giá phải trả: tháng 2 bắt đầu đúng thứ Hai có một hàng toàn ngày tràn.
+- **D5 `view` / `date` + tiêu đề:** mặc định `view=week`, neo ngày là hôm nay; tham số gửi lặp coi như không gửi (client dùng `getAll`). `calendarPageTitle` **không đọc đồng hồ**: `?date=` vắng thì tiêu đề là "Lịch tuần này" / "Lịch tháng này", có `?date=` mới ra tiêu đề cụ thể — nhờ vậy `<title>` khớp `<h1>` mà server không phải đoán múi giờ thiết bị. Cửa sổ thật hiện ở dòng phụ dưới `<h1>`.
+- **D6 không dùng lại `EventList`:** nó là danh sách dọc có cột giờ, không nhét được vào ô lưới; vẽ `event-chip.tsx` riêng và bỏ luôn import chéo `calendar-view.tsx` sang `features/dashboard` hiện có.
+- **D7 tuần bắt đầu thứ Hai:** nằm trong `startOfWeek` (`WEEK_START_DAY = 1`), tính bằng `Date.UTC` nên không phụ thuộc `TZ` của máy / CI.
+- **D8 chép hay chia sẻ:** `CalendarEventsRequestError` + `calendarErrorInfo` chép lại trong `features/calendar` (tiền lệ ghi trong `today-calendar-state.ts`); `deviceTimeZone()` chuyển xuống `domain/time-zone.ts` vì đã có người gọi thứ hai.
+- **D9 query key:** `["calendar-range", { tz, from, to }]` — không đưa `view` vào key (view chỉ đổi cách vẽ), nên tuần ⇄ tháng tự là hai key khác.
+
+Rủi ro / phụ thuộc:
+- **DST ở biên tuần / tháng:** cửa sổ 7 / 42 ngày không bằng n×24 h; `rangeInTimeZone` phải dùng `instantForWallClock` cho **cả hai** đầu. Zone nhảy giờ đúng 00:00 (Asia/Beirut, Africa/Cairo) từng là R1 của T020 nên P1 phải ghim test ở cả `from` và `to`. `addIsoDays` / `isoWeekday` tính bằng `Date.UTC`, **không** dùng `addDays` của `domain/dates.ts` (hàm đó đi qua giờ địa phương).
+- **`cacheComponents` + `searchParams` trong `generateMetadata`:** `DynamicMarker` ở `app/(app)/layout.tsx` đã khai cho cả nhóm nên không sửa layout; vẫn phải chạy `next build` ở P12 và xác nhận không có `blocking-prerender-metadata-runtime`.
+- **Key React trùng:** một sự kiện nhiều ngày xuất hiện ở nhiều ô với cùng `event.id`.
+- **Chế độ demo không chạm Prisma / googleapis:** hai lớp chặn (`enabled` ở query, nhánh demo ở view); màu dữ liệu mẫu hiện có (`#4C91C9`, `#CB9840`) không nằm trong `EVENT_COLORS` nên `sampleRangeEvents` phải dùng màu trong bảng.
+- **`<title>` lệch `<h1>`:** chỉ an toàn khi hai bên gọi cùng hàm với cùng input và hàm không đọc đồng hồ, nên P8 phải có test bất biến.
+- **`<Suspense>`:** `use-calendar-events.ts` gọi `useViewer()`, trang `/calendar` không bọc sẵn nên `calendar-view.tsx` phải tự bọc phần thân.
+- **Không hồi quy T020:** P1 và P6 đụng đường code của thẻ Tổng quan, nên điều kiện nội bộ là toàn bộ test cũ của `time-zone`, `calendar-events` (domain + server) và `api/calendar/today` xanh **không sửa một dòng**.
+- **Không có test tự động cho `.tsx`** (`vitest.config.ts` chỉ lấy `*.test.ts`, môi trường node) nên mọi quyết định phải nằm trong hàm thuần P2 / P3 / P8 / P9.
+- **Chưa cache / rate limit (T73):** mỗi lần đổi cửa sổ ngoài `staleTime` là một `events.list` thật.
+- **Bất đối xứng mã lỗi có chủ ý:** `tz` sai thì im lặng về mặc định, `from` / `to` sai thì 400. Ghi rõ trong `06`.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T38 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
