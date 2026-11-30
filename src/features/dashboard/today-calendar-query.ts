@@ -1,0 +1,30 @@
+import { calendarTodayQueryKey } from "@/components/layout/query-keys";
+import type { CalendarEvent, ISODate } from "@/domain/types";
+import { fetchTodayEvents, shouldRetryTodayCalendar } from "./today-calendar-api";
+
+// Tuỳ chọn TanStack Query cho thẻ "Lịch làm việc hôm nay" (T020). Tách khỏi hook để test được
+// "demo / chưa kết nối Calendar thì không gọi API" mà không cần React.
+
+/** Lịch hôm nay ít đổi trong một lượt xem; 5 phút để không gọi lại mỗi lần đổi trang. */
+export const TODAY_CALENDAR_STALE_TIME_MS = 5 * 60_000;
+
+export interface TodayCalendarQueryInput {
+  isDemo: boolean;
+  calendarConnected: boolean;
+  /** Tên múi giờ IANA của thiết bị, gửi qua `?tz=`. */
+  timeZone: string;
+  /** Ngày đang hiển thị: sang ngày mới là key khác nên dữ liệu cũ không bị dùng lại. */
+  today: ISODate;
+}
+
+/** Chỉ bật (`enabled`) khi configured + đã cấp quyền Calendar; server đã trả lời thì không retry. */
+export function todayCalendarQueryOptions({ isDemo, calendarConnected, timeZone, today }: TodayCalendarQueryInput) {
+  return {
+    queryKey: calendarTodayQueryKey({ tz: timeZone, today }),
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<CalendarEvent[]> =>
+      fetchTodayEvents({ tz: timeZone }, signal),
+    retry: shouldRetryTodayCalendar,
+    staleTime: TODAY_CALENDAR_STALE_TIME_MS,
+    enabled: !isDemo && calendarConnected,
+  };
+}
