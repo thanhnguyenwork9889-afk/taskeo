@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALENDAR_EVENT_FIELDS, TODAY_EVENTS_LIMIT } from "@/domain/calendar-events";
-import type { CalendarEvent } from "@/domain/types";
+import { CALENDAR_EVENT_FIELDS, RANGE_EVENTS_LIMIT, TODAY_EVENTS_LIMIT } from "@/domain/calendar-events";
+import type { CalendarEvent, CalendarRangeEvent } from "@/domain/types";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -15,9 +15,11 @@ vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
 import {
   CALENDAR_TOTAL_TIMEOUT_MS,
+  getCalendarEventsInRange,
   getTodayCalendarEvents,
   type CalendarEventsClient,
   type CalendarEventsDeps,
+  type CalendarWindow,
   type TodayEventsWindow,
 } from "./calendar-events";
 import { GOOGLE_SCOPES } from "./scopes";
@@ -148,10 +150,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function expectSafeSingleLog(expected: Record<string, unknown>) {
+/** Đúng một dòng log, đúng thông báo, chỉ các trường an toàn, và tuyệt đối không có token / URL. */
+function expectSafeLog(expectedMessage: string, expected: Record<string, unknown>) {
   expect(errorSpy).toHaveBeenCalledTimes(1);
   const [message, fields] = errorSpy.mock.calls[0] as [string, Record<string, unknown>];
-  expect(message).toBe("[google/calendar] Không lấy được sự kiện hôm nay");
+  expect(message).toBe(expectedMessage);
   expect(fields).toEqual(expected);
   expect(fields).not.toHaveProperty("message");
   const json = JSON.stringify(errorSpy.mock.calls);
@@ -160,6 +163,13 @@ function expectSafeSingleLog(expected: Record<string, unknown>) {
   expect(json).not.toContain("googleapis.com");
   expect(json).not.toContain("Bearer");
   expect(json).not.toContain("access_token");
+}
+
+const TODAY_LOG_MESSAGE = "[google/calendar] Không lấy được sự kiện hôm nay";
+const RANGE_LOG_MESSAGE = "[google/calendar] Không lấy được sự kiện trong khoảng";
+
+function expectSafeSingleLog(expected: Record<string, unknown>) {
+  expectSafeLog(TODAY_LOG_MESSAGE, expected);
 }
 
 describe("getTodayCalendarEvents", () => {
@@ -338,6 +348,283 @@ describe("getTodayCalendarEvents", () => {
     late.resolve(calendar);
     await vi.advanceTimersByTimeAsync(0);
     expect(list).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Cửa sổ rộng 42 ngày (trần `CALENDAR_RANGE_MAX_DAYS`, đúng lưới tháng 11/2026):
+ * 26/10/2026 → 06/12/2026 theo giờ VN (UTC+7), nên `timeMax` là 00:00 ngày 07/12 địa phương.
+ */
+const RANGE_WINDOW: CalendarWindow = {
+  timeZone: "Asia/Ho_Chi_Minh",
+  timeMin: "2026-10-25T17:00:00Z",
+  timeMax: "2026-12-06T17:00:00Z",
+};
+
+/** Một sự kiện cả ngày kéo dài nhiều ngày (`end.date` exclusive) và một sự kiện có giờ. */
+const RANGE_RAW_ITEMS = [
+  {
+    id: "evt-hop",
+    summary: "Họp đánh giá",
+    location: "Phòng 3",
+    colorId: "7",
+    start: { dateTime: "2026-11-11T07:30:00Z" },
+    end: { dateTime: "2026-11-11T08:30:00Z" },
+  },
+  {
+    id: "evt-nghi",
+    summary: "Nghỉ phép",
+    start: { date: "2026-11-10" },
+    // Exclusive: sự kiện phủ 10/11 → 12/11, nên `endDate` phải là `2026-11-12`.
+    end: { date: "2026-11-13" },
+  },
+];
+
+/**
+ * Kỳ vọng viết tay cho `RANGE_RAW_ITEMS` (không gọi lại `toRangeCalendarEvents`):
+ * cả ngày lên trước, giờ theo UTC+7, `endDate` đã quy về inclusive.
+ */
+const RANGE_EXPECTED: CalendarRangeEvent[] = [
+  {
+    id: "evt-nghi",
+    title: "Nghỉ phép",
+    subtitle: "",
+    color: "#7960CE",
+    start: "Cả ngày",
+    end: "",
+    allDay: true,
+    date: "2026-11-10",
+    endDate: "2026-11-12",
+  },
+  {
+    id: "evt-hop",
+    title: "Họp đánh giá",
+    subtitle: "Phòng 3",
+    color: "#039BE5",
+    start: "14:30",
+    end: "15:30",
+    date: "2026-11-11",
+    endDate: "2026-11-11",
+  },
+];
+
+/** `config` / `response.config` mang token ở nhiều dạng header: không được rò ra log. */
+function tokenCarryingError(status: number) {
+  const error = new Error(`Request failed ${SECRET_URL}`);
+  const config = { url: SECRET_URL, headers: { authorization: `Bearer ${SECRET_TOKEN}` } };
+  return Object.assign(error, {
+    status,
+    config,
+    response: { status, config, data: { error: { message: `token ${SECRET_TOKEN}` } } },
+  });
+}
+
+describe("getCalendarEventsInRange", () => {
+  it("chưa có calendar.readonly → not_connected, không gọi getCalendar, không log", async () => {
+    const { calendar, list } = fakeCalendar();
+    const { deps, hasCalendarScope, getCalendar } = fakeDeps(calendar);
+    hasCalendarScope.mockResolvedValue(false);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
+      status: "not_connected",
+    });
+    expect(hasCalendarScope).toHaveBeenCalledWith(USER);
+    expect(getCalendar).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("gọi events.list đúng tham số cửa sổ 42 ngày, maxResults = RANGE_EVENTS_LIMIT", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValue({ data: { items: [] } });
+    const { deps, getCalendar } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
+      status: "ok",
+      events: [],
+    });
+    expect(getCalendar).toHaveBeenCalledWith(USER);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith(
+      {
+        calendarId: "primary",
+        singleEvents: true,
+        orderBy: "startTime",
+        showDeleted: false,
+        timeMin: RANGE_WINDOW.timeMin,
+        timeMax: RANGE_WINDOW.timeMax,
+        timeZone: RANGE_WINDOW.timeZone,
+        maxResults: RANGE_EVENTS_LIMIT,
+        fields: CALENDAR_EVENT_FIELDS,
+      },
+      { signal: expect.any(AbortSignal) },
+    );
+    const [params, options] = list.mock.calls[0] ?? [];
+    expect(params?.maxResults).toBe(RANGE_EVENTS_LIMIT);
+    expect(RANGE_EVENTS_LIMIT).toBe(250);
+    // `orderBy: "startTime"` chỉ hợp lệ khi `singleEvents: true` (nếu không Google trả 400).
+    expect(params?.singleEvents).toBe(true);
+    expect(params?.orderBy).toBe("startTime");
+    expect(params?.showDeleted).toBe(false);
+    expect(params?.fields).toBe(CALENDAR_EVENT_FIELDS);
+    expect(options?.signal?.aborted).toBe(false);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("hai hàm dùng cùng tham số events.list, chỉ khác maxResults", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValue({ data: { items: [] } });
+    const { deps } = fakeDeps(calendar);
+
+    await getTodayCalendarEvents(USER, RANGE_WINDOW, deps);
+    await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+
+    const [todayParams, rangeParams] = list.mock.calls.map(([params]) => params);
+    expect({ ...todayParams, maxResults: undefined }).toEqual({ ...rangeParams, maxResults: undefined });
+    expect(todayParams?.maxResults).toBe(TODAY_EVENTS_LIMIT);
+    expect(rangeParams?.maxResults).toBe(RANGE_EVENTS_LIMIT);
+  });
+
+  it("items có dữ liệu → ok với khoảng ngày inclusive, cả ngày lên trước", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValue({ data: { timeZone: RANGE_WINDOW.timeZone, items: RANGE_RAW_ITEMS } });
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(result.status === "ok" ? result.events.map((event) => event.id) : null).toEqual([
+      "evt-nghi",
+      "evt-hop",
+    ]);
+    expect(result).toEqual({ status: "ok", events: RANGE_EXPECTED });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["items vắng", {}],
+    ["items null", { items: null }],
+    ["items là object", { items: { id: "x" } }],
+    ["data rỗng", undefined],
+  ])("%s → ok với danh sách rỗng, không log", async (_label, data) => {
+    const { calendar, list } = fakeCalendar();
+    mockRawData(list, data ?? {});
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
+      status: "ok",
+      events: [],
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(["GoogleScopeMissingError", "GoogleNotConnectedError"])(
+    "getCalendar ném %s → not_connected, không log",
+    async (name) => {
+      const { calendar, list } = fakeCalendar();
+      const { deps, getCalendar } = fakeDeps(calendar);
+      getCalendar.mockRejectedValue(namedError(name));
+
+      await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
+        status: "not_connected",
+      });
+      expect(list).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([403, 500])("lỗi gaxios %i → error, đúng một dòng log an toàn", async (status) => {
+    const { calendar, list } = fakeCalendar();
+    list.mockRejectedValue(fakeGaxiosError(status));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "GaxiosError", status });
+  });
+
+  it("lỗi mang token trong config.headers.authorization / response.config → không đối số log nào chứa token", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockRejectedValue(tokenCarryingError(403));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    // Từng đối số một: không chỉ dòng thông báo mà cả object trường kèm theo.
+    const loggedArgs: unknown[] = errorSpy.mock.calls.flat();
+    for (const arg of loggedArgs) {
+      const text = typeof arg === "string" ? arg : JSON.stringify(arg);
+      expect(text).not.toContain(SECRET_TOKEN);
+      expect(text).not.toContain(SECRET_URL);
+      expect(text).not.toContain("Bearer");
+      expect(text).not.toContain("authorization");
+    }
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "GaxiosError", status: 403 });
+  });
+
+  it("lỗi lạ mang token trong message → log chỉ có tên lỗi", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockRejectedValue(namedError("TypeError"));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "TypeError" });
+  });
+
+  it("quá hạn tổng → error, request đang bay bị abort, dọn timer", async () => {
+    vi.useFakeTimers();
+    const { calendar, list } = fakeCalendar();
+    const late = deferred<EventsListResult>();
+    list.mockReturnValue(late.promise);
+    const { deps } = fakeDeps(calendar, { totalTimeoutMs: 50 });
+
+    const pending = getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    await vi.advanceTimersByTimeAsync(49);
+    expect(errorSpy).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    const signal = list.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(true);
+    expect(signal?.reason).toMatchObject({ name: "TimeoutError" });
+    expect(vi.getTimerCount()).toBe(0);
+
+    // Kết quả muộn bị bỏ qua: không đổi kết quả, không log thêm.
+    late.resolve({ data: { items: RANGE_RAW_ITEMS } });
+    await vi.advanceTimersByTimeAsync(0);
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "TimeoutError" });
+  });
+
+  it("hạn tổng mặc định vẫn là 10 s khi deps không ghi đè", async () => {
+    vi.useFakeTimers();
+    const { calendar, list } = fakeCalendar();
+    list.mockReturnValue(neverResolves());
+    const { deps } = fakeDeps(calendar);
+
+    const pending = getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    await vi.advanceTimersByTimeAsync(CALENDAR_TOTAL_TIMEOUT_MS - 1);
+    expect(errorSpy).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(list.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "TimeoutError" });
+  });
+
+  it("hasCalendarScope ném → error, log an toàn, không gọi getCalendar", async () => {
+    const { calendar } = fakeCalendar();
+    const { deps, hasCalendarScope, getCalendar } = fakeDeps(calendar);
+    hasCalendarScope.mockRejectedValue(namedError("PrismaClientKnownRequestError"));
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
+    expect(getCalendar).not.toHaveBeenCalled();
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "PrismaClientKnownRequestError" });
+  });
+
+  it("thiếu calendar.readonly ở defaultDeps → không nạp client / googleapis", async () => {
+    mocks.hasGoogleScope.mockResolvedValue(false);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW)).resolves.toEqual({ status: "not_connected" });
+    expect(mocks.hasGoogleScope).toHaveBeenCalledWith(USER, GOOGLE_SCOPES.calendarRead);
+    expect(mocks.getGoogleAuth).not.toHaveBeenCalled();
+    expect(mocks.googleCalendar).not.toHaveBeenCalled();
   });
 });
 
