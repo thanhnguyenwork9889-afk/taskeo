@@ -1,0 +1,120 @@
+import { isEventColor } from "@/domain/calendar-events";
+import type { CalendarRangeEvent, ISODate } from "@/domain/types";
+
+// Gọi `GET /api/calendar/events` từ trình duyệt (T021). Không import server/: dạng phản hồi
+// `{ data, error }` được kiểm lại ở đây, theo khuôn `features/dashboard/today-calendar-api.ts`.
+//
+// `CalendarEventsRequestError` là bản chép của `CalendarRequestError` bên `features/dashboard`
+// chứ không import chéo feature (quyết định D8, theo tiền lệ đã ghi trong `today-calendar-state.ts`):
+// hai lớp dữ liệu gọi hai route khác nhau và được phép tiến hoá riêng.
+
+export const CALENDAR_EVENTS_PATH = "/api/calendar/events";
+const FALLBACK_MESSAGE = "Không tải được lịch";
+const MALFORMED_MESSAGE = "Phản hồi lịch không hợp lệ";
+const MAX_NETWORK_RETRIES = 1;
+
+/** Ngày lịch trong phản hồi phải đúng `YYYY-MM-DD`: lưới ghép sự kiện vào ô theo đúng chuỗi này. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lỗi khi API trả mã không OK hoặc phản hồi sai hình dạng. */
+export class CalendarEventsRequestError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "CalendarEventsRequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface CalendarEventsParams {
+  /** Ngày đầu cửa sổ (inclusive), `YYYY-MM-DD`. */
+  from: ISODate;
+  /** Ngày cuối cửa sổ (inclusive), `YYYY-MM-DD`. */
+  to: ISODate;
+  /** Tên múi giờ IANA của thiết bị; rỗng → không gửi, server dùng mặc định. */
+  tz: string;
+}
+
+/** URL `GET /api/calendar/events`: `from` / `to` luôn gửi, `tz` rỗng thì bỏ; tất cả đã encode. */
+export function calendarEventsUrl({ from, to, tz }: CalendarEventsParams): string {
+  const search = new URLSearchParams({ from, to });
+  const zone = tz.trim();
+  if (zone) search.set("tz", zone);
+  return `${CALENDAR_EVENTS_PATH}?${search.toString()}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isIsoDate(value: unknown): value is ISODate {
+  return typeof value === "string" && ISO_DATE.test(value);
+}
+
+/**
+ * 5 trường chuỗi bắt buộc của `CalendarEvent`, `allDay` nếu có phải boolean, `color` phải là một
+ * màu trong bảng của `domain/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không
+ * nhận chuỗi lạ), và `date` / `endDate` phải đúng `YYYY-MM-DD`.
+ */
+function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {
+  if (!isRecord(value)) return false;
+  const texts = [value.id, value.start, value.end, value.title, value.subtitle];
+  if (!texts.every((field) => typeof field === "string")) return false;
+  if (!isEventColor(value.color)) return false;
+  if (!isIsoDate(value.date) || !isIsoDate(value.endDate)) return false;
+  return value.allDay === undefined || typeof value.allDay === "boolean";
+}
+
+/** `{ data: { events: CalendarRangeEvent[] } }` → danh sách; một phần tử sai → cả phản hồi sai (`null`). */
+function eventsFromBody(body: unknown): CalendarRangeEvent[] | null {
+  if (!isRecord(body) || !isRecord(body.data)) return null;
+  const { events } = body.data;
+  if (!Array.isArray(events)) return null;
+  const items: unknown[] = events;
+  return items.every(isCalendarRangeEvent) ? items : null;
+}
+
+function errorFromBody(body: unknown, status: number): CalendarEventsRequestError {
+  const error = isRecord(body) && isRecord(body.error) ? body.error : {};
+  const message = typeof error.message === "string" && error.message.trim() ? error.message : FALLBACK_MESSAGE;
+  const code = typeof error.code === "string" ? error.code : undefined;
+  return new CalendarEventsRequestError(message, status, code);
+}
+
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  try {
+    return { ok: true, value: await response.json() };
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason ?? error;
+    return { ok: false };
+  }
+}
+
+/**
+ * Tải sự kiện trong một cửa sổ ngày qua API. Mã không OK, JSON hỏng hoặc sai hình dạng →
+ * `CalendarEventsRequestError`.
+ */
+export async function fetchCalendarEvents(
+  params: CalendarEventsParams,
+  signal?: AbortSignal,
+): Promise<CalendarRangeEvent[]> {
+  const response = await fetch(calendarEventsUrl(params), { signal, headers: { Accept: "application/json" } });
+  const body = await readBody(response, signal);
+  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+  const events = body.ok ? eventsFromBody(body.value) : null;
+  if (!events) throw new CalendarEventsRequestError(MALFORMED_MESSAGE, response.status);
+  return events;
+}
+
+/**
+ * Predicate `retry` của TanStack Query: server đã trả lời (`CalendarEventsRequestError`, mọi mã) →
+ * không thử lại, vì server đã có hạn chờ Google riêng; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ */
+export function shouldRetryCalendarEvents(failureCount: number, error: unknown): boolean {
+  if (error instanceof CalendarEventsRequestError) return false;
+  return failureCount < MAX_NETWORK_RETRIES;
+}
