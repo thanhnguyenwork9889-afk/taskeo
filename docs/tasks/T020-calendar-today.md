@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T020-calendar-today` |
 | Tạo từ | `develop` @ `87d443a` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T37** "Thêm scope calendar.readonly + thẻ Lịch làm việc hôm nay" (đã ở `Đang làm` từ trước, giữ nguyên).
@@ -145,11 +145,37 @@ Ghi chú khi làm:
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy trên `git diff develop...HEAD`:
+
+- `layer-reviewer` (agent của repo).
+- **`typescript-reviewer` và `security-reviewer` không tồn tại** trong `.claude/agents/` của repo, nên hai vai đó chạy bằng `general-purpose` với brief tương ứng. Cả hai được phép chạy `typecheck` / `vitest` / script thử ở scratchpad để tự kiểm giả thuyết, và đều đã làm (reviewer TypeScript quét vét cạn `dayRangeInTimeZone` trên toàn bộ `Intl.supportedValuesOf("timeZone")` × mỗi ngày 2024–2027 = 610.698 cặp, so với một cài đặt tham chiếu).
+
+Không có CRITICAL hay HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/domain/time-zone.ts:83-91` (`instantForWallClock`) | **Lỗi logic đã xác nhận.** Ở múi giờ chuyển DST **đúng 00:00** (nửa đêm không tồn tại), vòng fixpoint dao động giữa hai giá trị và dừng ở sai phía → cửa sổ ngày lệch **1 giờ**. `dayRangeInTimeZone(2026-03-29T10:00Z, "Asia/Beirut")` → `timeMin = 2026-03-28T21:00Z` (23:00 hôm trước) thay vì `22:00Z` (01:00 ngày 29). Hậu quả: sự kiện 23:30 ngày 28/03 không hiện ở thẻ ngày 28, lại hiện ở thẻ ngày 29. Quét vét cạn: đúng 8 ngày sai / 4 năm (`Asia/Beirut`, `Africa/Cairo`, mỗi zone 1 ngày/năm). Đổi số lượt không cứu được (1 lượt → 14 ngày sai, 3 lượt → 14) | typescript |
+| R2 | MEDIUM | `src/domain/time-zone.ts:17-35` (`partFormatters`) | Cache `Map` cấp module **không giới hạn**, khoá là chuỗi `?tz=` **thô**. ICU không phân biệt hoa thường nên `isSupportedTimeZone` nhận mọi biến thể (`asia/ho_chi_minh`, `ASIA/HO_CHI_MINH`, `+07`, `utc`, `US/Pacific`…), mỗi chuỗi thành một entry sống suốt đời process. Đo được **~34 KB RSS/entry, gần hết là bộ nhớ native ngoài heap V8** (8192 biến thể → RSS +271 MB, `heapUsed` chỉ +1,6 MB → GC và `--max-old-space-size` không can thiệp). Người dùng đã đăng nhập gọi lặp với biến thể khác nhau → RSS phình → OOM, ảnh hưởng mọi người dùng. **Không thuộc T73**: entry không bao giờ được thu hồi nên rỉ dưới mọi ngưỡng rate limit vẫn tích tụ | security + typescript |
+| R3 | LOW | `src/domain/calendar-events.ts:123-131` + `src/features/dashboard/today-calendar.tsx:16-19` | Sự kiện **có giờ** mà ISO không parse được vẫn được giữ với `start: ""`, `end: ""`, không có `allDay` → `EventTime` rơi vào nhánh `event.start \|\| ALL_DAY_LABEL` → **in "Cả ngày" cho một sự kiện có giờ**. Đã tự tái hiện bằng script | typescript + tự kiểm |
+| R4 | LOW | `src/domain/calendar-events.ts:121` | `EVENT_COLOR_BY_ID[raw.colorId ?? ""] ?? DEFAULT_EVENT_COLOR` tra chỉ số vào object literal mà không `Object.hasOwn` → `colorId: "__proto__"` trả `Object.prototype` (không nullish nên không rơi về màu mặc định) → `color` thành object dù kiểu khai là `string`; guard client loại cả mảng → thẻ lỗi vĩnh viễn với status 200 nên "Thử lại" không cứu được. Google chỉ nhận `colorId` 1–11 nên coi là độ bền, không phải lỗ hổng | security |
+| R5 | MEDIUM | `docs/02-google-cloud.md` mục Calendar + `src/server/auth/actions.ts` doc comment `connectGoogleCalendar` | **Tài liệu nói quá.** Cả hai nói công tắc "Ngắt kết nối Google Drive" thu hồi cả Calendar, nhưng `drive-switch.tsx` chỉ hiện nhánh "ngắt" khi `driveConnected` là true. Người **chỉ** bật Calendar (không có `drive.file`) thấy công tắc ở trạng thái tắt và **không có đường nào** để ngắt Calendar | layer |
+| R6 | MEDIUM | `docs/04-architecture.md:29` | Dòng `actions.ts` trong cây vẫn chỉ liệt kê đăng nhập / đăng xuất / `connectGoogleDrive` / `disconnectGoogleDrive`, thiếu `connectGoogleCalendar` mới thêm | layer |
+| R7 | MEDIUM | `docs/02-google-cloud.md` mục "Bảo mật token" + `src/app/api/drive/picker-token/route.ts` | T020 thêm `calendar.readonly` vào grant, nên access token mà app **chủ ý** trả ra trình duyệt cho Google Picker giờ mang luôn quyền đọc **toàn bộ lịch**; route đó chỉ gác theo `drive.file`. Các giảm thiểu đang nêu (`no-store`, chỉ cấp khi có `drive.file`, không log) không làm hẹp token. Google không cho thu hẹp scope của token đã cấp → sửa thật phải tách OAuth client / dòng `Account` riêng, ngoài phạm vi T020 | security |
+| R8 | LOW | `src/app/api/calendar/today/route.test.ts:48-50` | **Test có thể đỏ ngẫu nhiên.** `expectedWindow()` gọi `dayRangeInTimeZone(new Date(), tz)` lúc assert, route gọi `new Date()` lúc chạy; nửa đêm rơi giữa hai lần gọi → 8 test fail và không tái hiện được | typescript |
+| R9 | LOW | `src/domain/time-zone.test.ts:62-72` | Bộ test DST chỉ dùng `America/New_York` (chuyển lúc 02:00, nửa đêm vẫn bình thường) nên **không khoá** đúng ba ca khó mà comment khẳng định đã xử lý: nửa đêm không tồn tại (chính là R1), nửa đêm lặp hai lần, zone lệch 30/45 phút | typescript |
+| R10 | LOW | `src/server/google/calendar-events.test.ts:171-176` | Test "lặp lại code": kỳ vọng tính bằng chính `toTodayCalendarEvents(RAW_ITEMS, …)` nên lỗi map / sắp xếp sẽ không bị bắt; chỉ `expect(expected.length).toBe(3)` là khẳng định thật | typescript |
+| R11 | LOW | `src/server/google/calendar-events.test.ts:61, 159-162, 257, 277` | Kiểu không an toàn trong test: `as unknown as CalendarEventsClient` + `vi.fn()` không khai kiểu → `mock.calls[0]?.[0]` là `any`, tham số `events.list` không được kiểm kiểu. Cùng file đã dùng `vi.fn<…>()` đúng cách ở chỗ khác | typescript |
+| R12 | LOW | `src/domain/calendar-events.ts:64` | `RawCalendarEvent.status` khai `string \| null` nhưng `toRawCalendarEvent` **không bao giờ gán** → kiểu không khớp dữ liệu hàm thật trả. `RawEventDateTime` / `RawCalendarEvent` cũng `export` dù không dùng ngoài file | typescript |
+| R13 | LOW | `src/domain/calendar-events.ts:143-144` | `limit: NaN` → `NaN <= 0` là false rồi `slice(0, NaN)` → mảng rỗng, trái với docstring ("mặc định `TODAY_EVENTS_LIMIT`"). Không caller nào truyền NaN | typescript |
+| R14 | LOW | `src/features/dashboard/today-calendar-api.ts:43-45` | Guard client chỉ kiểm `typeof color === "string"`, không kiểm màu thuộc bảng — nếu sau này hợp đồng server đổi, một chuỗi do Google (hay người mời họp) kiểm soát sẽ chảy thẳng vào `style={{ background: color-mix(… ${event.color} …) }}`. Hôm nay **không** khai thác được (xem kết luận dưới bảng) | security |
+| R15 | LOW | `src/components/layout/query-keys.ts:11-23` | `CALENDAR_TODAY_QUERY_KEY` chỉ `features/dashboard` dùng. Các khoá khác ở file này tồn tại vì `components/layout` **cũng** dùng để invalidate (`use-create-doc-submit`, `use-attach-doc`…); khoá lịch không có bên dùng ở layout nên không đúng lệ của file | layer |
+| R16 | LOW | `src/app/api/calendar/today/route.test.ts:122-126` | `expect(json.error.code).toBe(...)` ngay sau `toEqual` của cả object → assert trùng | typescript |
+| R17 | LOW · có trước T020 | `src/server/http.ts:69-76` (`handleUnexpected`) | Log `error.message` + `error.stack`, ngược quy ước "không bao giờ log `message`" mà `drive-errors.ts` dựng lên. Hôm nay không có lỗi gaxios nào tới được đây, nhưng lỗi Prisma mang host/port (có lớp mang cả connection string) thì vào log. Không rò ra phản hồi HTTP | security |
+| R18 | LOW · có trước T020 | `src/server/google/granted-scopes.ts:39-42` | `getGrantedGoogleScopes` trả **chuỗi scope thô** và không có nơi gọi nào ngoài test — đúng thứ mà quy ước "chuỗi scope không ra khỏi server" muốn giữ lại | security |
+
+**Kết luận bảo mật (đã kiểm thật, không phải phát hiện):** không rò token (`driveErrorLogFields` chỉ trả `{ error, status }`; lỗi gaxios **không có đường nào** tới `handleUnexpected` vì mọi thứ trong `getTodayCalendarEvents` nằm trong `runWithDeadline` không bao giờ ném); không rò chuỗi scope ra client; `userId` chỉ từ phiên; demo / misconfigured → 503 không nạp Prisma hay `googleapis`; chưa cấp scope → 403 không chạm token; `calendarId` là hằng `"primary"` (không SSRF); `redirectTo` qua `toSafeRedirectPath` (không open redirect); scope xin đúng mức tối thiểu (`calendar.readonly`, không `calendar.events`); **không CSS injection** — `colorId` chỉ làm khoá tra cứu, giá trị `color` luôn từ bảng hằng; hạn 10 s huỷ request thật qua `AbortSignal`.
+
+**Kết luận TypeScript (đã kiểm thật):** không `any`, không `as` nào trong `src/` ngoài test; `items.every(isCalendarEvent)` thu hẹp kiểu thật; `google.calendar(...)` gán được theo cấu trúc cho `CalendarEventsClient` không cần cast; **không có nguy cơ lệch hydration** — `AppShell` trả `ShellSkeleton` khi `workspace`/`value` là `null` và `getServerSnapshot` trả `null`, nên server và lượt hydrate đầu đều không render thẻ này; `<Suspense>` bọc đúng component dùng `use()`; `shouldRetryTodayCalendar` khớp cách `@tanstack/query-core` gọi `retry` (kiểm trong `node_modules`); `dayRangeInTimeZone` đúng ở biên tháng / năm, zone lệch 30/45 phút, DST 30 phút, nửa đêm lặp, `Etc/GMT±n` và mọi zone còn lại trong 4 năm.
 
 ## 5. Fix bug
 
