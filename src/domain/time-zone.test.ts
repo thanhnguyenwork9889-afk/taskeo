@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TIME_ZONE,
+  dayInTimeZone,
   dayRangeInTimeZone,
+  deviceTimeZone,
   formatTimeInZone,
   isSupportedTimeZone,
   normalizeTimeZone,
+  rangeInTimeZone,
 } from "./time-zone";
 
 const HOUR = 3_600_000;
@@ -291,5 +294,311 @@ describe("formatTimeInZone", () => {
     // Mốc đầu ngày 29/03 ở Beirut là 01:00 vì 00:00 không tồn tại.
     expect(formatTimeInZone("2026-03-28T22:00:00.000Z", "Asia/Beirut")).toBe("01:00");
     expect(formatTimeInZone("2026-03-28T21:59:00.000Z", "Asia/Beirut")).toBe("23:59");
+  });
+});
+
+/** +n ngày lịch cho YYYY-MM-DD, tính bằng `Date.UTC` nên không phụ thuộc TZ của máy chạy test. */
+function addUtcDays(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+}
+
+/** Các ngày lịch từ `from` tới `to` (inclusive hai đầu). */
+function daysBetween(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let date = from; date <= to; date = addUtcDays(date, 1)) days.push(date);
+  return days;
+}
+
+describe("rangeInTimeZone", () => {
+  // Cửa sổ một ngày phải trùng khít hợp đồng T020 của `dayRangeInTimeZone`, vì hàm đó giờ
+  // chỉ là ca đặc biệt của hàm này.
+  it("cửa sổ một ngày trùng khít dayRangeInTimeZone (nhiều múi giờ)", () => {
+    const now = new Date("2025-05-07T06:00:00.000Z");
+    for (const zone of [
+      "UTC",
+      "Asia/Ho_Chi_Minh",
+      "America/New_York",
+      "Australia/Lord_Howe",
+      "Asia/Kathmandu",
+    ]) {
+      expect(dayInTimeZone(now.toISOString(), zone)).toBe("2025-05-07");
+      expect(rangeInTimeZone("2025-05-07", "2025-05-07", zone)).toEqual(dayRangeInTimeZone(now, zone));
+    }
+  });
+
+  it("ghim cửa sổ một ngày ở từng múi giờ", () => {
+    expect(rangeInTimeZone("2025-05-07", "2025-05-07", "UTC")).toEqual({
+      timeMin: "2025-05-07T00:00:00Z",
+      timeMax: "2025-05-08T00:00:00Z",
+    });
+    expect(rangeInTimeZone("2025-05-07", "2025-05-07", "Asia/Ho_Chi_Minh")).toEqual({
+      timeMin: "2025-05-06T17:00:00Z",
+      timeMax: "2025-05-07T17:00:00Z",
+    });
+    expect(rangeInTimeZone("2025-05-07", "2025-05-07", "America/New_York")).toEqual({
+      timeMin: "2025-05-07T04:00:00Z",
+      timeMax: "2025-05-08T04:00:00Z",
+    });
+    expect(rangeInTimeZone("2025-05-07", "2025-05-07", "Australia/Lord_Howe")).toEqual({
+      timeMin: "2025-05-06T13:30:00Z",
+      timeMax: "2025-05-07T13:30:00Z",
+    });
+    expect(rangeInTimeZone("2025-05-07", "2025-05-07", "Asia/Kathmandu")).toEqual({
+      timeMin: "2025-05-06T18:15:00Z",
+      timeMax: "2025-05-07T18:15:00Z",
+    });
+  });
+
+  it("cửa sổ một ngày trùng khít dayRangeInTimeZone cả ở ngày chuyển DST", () => {
+    const beirut = new Date("2025-03-30T10:00:00.000Z");
+    expect(rangeInTimeZone("2025-03-30", "2025-03-30", "Asia/Beirut")).toEqual(
+      dayRangeInTimeZone(beirut, "Asia/Beirut"),
+    );
+    expect(rangeInTimeZone("2025-03-30", "2025-03-30", "Asia/Beirut")).toEqual({
+      timeMin: "2025-03-29T22:00:00Z",
+      timeMax: "2025-03-30T21:00:00Z",
+    });
+    const havana = new Date("2025-11-02T17:00:00.000Z");
+    expect(rangeInTimeZone("2025-11-02", "2025-11-02", "America/Havana")).toEqual(
+      dayRangeInTimeZone(havana, "America/Havana"),
+    );
+    expect(rangeInTimeZone("2025-11-02", "2025-11-02", "America/Havana")).toEqual({
+      timeMin: "2025-11-02T04:00:00Z",
+      timeMax: "2025-11-03T05:00:00Z",
+    });
+  });
+
+  it("cửa sổ 7 ngày không có mốc DST dài đúng 168 h", () => {
+    const utc = rangeInTimeZone("2025-05-05", "2025-05-11", "UTC");
+    expect(utc).toEqual({ timeMin: "2025-05-05T00:00:00Z", timeMax: "2025-05-12T00:00:00Z" });
+    expect(windowHours(utc)).toBe(168);
+
+    const saigon = rangeInTimeZone("2025-05-05", "2025-05-11", "Asia/Ho_Chi_Minh");
+    expect(saigon).toEqual({ timeMin: "2025-05-04T17:00:00Z", timeMax: "2025-05-11T17:00:00Z" });
+    expect(windowHours(saigon)).toBe(168);
+
+    const newYork = rangeInTimeZone("2025-05-05", "2025-05-11", "America/New_York");
+    expect(newYork).toEqual({ timeMin: "2025-05-05T04:00:00Z", timeMax: "2025-05-12T04:00:00Z" });
+    expect(windowHours(newYork)).toBe(168);
+  });
+
+  it("cửa sổ 42 ngày không có mốc DST dài đúng 1008 h", () => {
+    const utc = rangeInTimeZone("2025-04-28", "2025-06-08", "UTC");
+    expect(utc).toEqual({ timeMin: "2025-04-28T00:00:00Z", timeMax: "2025-06-09T00:00:00Z" });
+    expect(windowHours(utc)).toBe(1008);
+
+    const saigon = rangeInTimeZone("2025-04-28", "2025-06-08", "Asia/Ho_Chi_Minh");
+    expect(saigon).toEqual({ timeMin: "2025-04-27T17:00:00Z", timeMax: "2025-06-08T17:00:00Z" });
+    expect(windowHours(saigon)).toBe(1008);
+
+    const newYork = rangeInTimeZone("2025-04-28", "2025-06-08", "America/New_York");
+    expect(newYork).toEqual({ timeMin: "2025-04-28T04:00:00Z", timeMax: "2025-06-09T04:00:00Z" });
+    expect(windowHours(newYork)).toBe(1008);
+  });
+
+  it("cửa sổ 42 ngày chứa mốc DST lệch đúng ±1 h so với 1008 h", () => {
+    // Lưới tháng 11/2025 ở New York: 02/11 dài 25 h (chuyển lúc 02:00, nửa đêm bình thường).
+    const newYork = rangeInTimeZone("2025-10-27", "2025-12-07", "America/New_York");
+    expect(newYork).toEqual({ timeMin: "2025-10-27T04:00:00Z", timeMax: "2025-12-08T05:00:00Z" });
+    expect(windowHours(newYork)).toBe(1009);
+
+    // Lưới tháng 3/2025 ở Beirut: 30/03 dài 23 h và nửa đêm hôm đó KHÔNG tồn tại.
+    const beirut = rangeInTimeZone("2025-02-24", "2025-04-06", "Asia/Beirut");
+    expect(beirut).toEqual({ timeMin: "2025-02-23T22:00:00Z", timeMax: "2025-04-06T21:00:00Z" });
+    expect(windowHours(beirut)).toBe(1007);
+  });
+
+  // Ca khó nhất, chính là lỗi R1 của T020: múi giờ nhảy giờ ĐÚNG 00:00. Cửa sổ 7 / 42 ngày
+  // không bằng n×24 h nên cả hai đầu đều phải đi qua `instantForWallClock`.
+  it("nửa đêm không tồn tại ở ĐẦU cửa sổ (Asia/Beirut 30/03, Africa/Cairo 25/04)", () => {
+    const beirut = rangeInTimeZone("2025-03-30", "2025-04-05", "Asia/Beirut");
+    expect(beirut).toEqual({ timeMin: "2025-03-29T22:00:00Z", timeMax: "2025-04-05T21:00:00Z" });
+    expect(windowHours(beirut)).toBe(167);
+
+    const cairo = rangeInTimeZone("2025-04-25", "2025-05-01", "Africa/Cairo");
+    expect(cairo).toEqual({ timeMin: "2025-04-24T22:00:00Z", timeMax: "2025-05-01T21:00:00Z" });
+    expect(windowHours(cairo)).toBe(167);
+  });
+
+  it("nửa đêm không tồn tại ở CUỐI cửa sổ (Asia/Beirut 30/03, Africa/Cairo 25/04)", () => {
+    const beirut = rangeInTimeZone("2025-03-24", "2025-03-30", "Asia/Beirut");
+    expect(beirut).toEqual({ timeMin: "2025-03-23T22:00:00Z", timeMax: "2025-03-30T21:00:00Z" });
+    expect(windowHours(beirut)).toBe(167);
+
+    const cairo = rangeInTimeZone("2025-04-19", "2025-04-25", "Africa/Cairo");
+    expect(cairo).toEqual({ timeMin: "2025-04-18T22:00:00Z", timeMax: "2025-04-25T21:00:00Z" });
+    expect(windowHours(cairo)).toBe(167);
+  });
+
+  it("nửa đêm lặp hai lần ở ĐẦU cửa sổ (America/Havana 02/11, Atlantic/Azores 26/10)", () => {
+    const havana = rangeInTimeZone("2025-11-02", "2025-11-08", "America/Havana");
+    expect(havana).toEqual({ timeMin: "2025-11-02T04:00:00Z", timeMax: "2025-11-09T05:00:00Z" });
+    expect(windowHours(havana)).toBe(169);
+
+    const azores = rangeInTimeZone("2025-10-26", "2025-11-01", "Atlantic/Azores");
+    expect(azores).toEqual({ timeMin: "2025-10-26T00:00:00Z", timeMax: "2025-11-02T01:00:00Z" });
+    expect(windowHours(azores)).toBe(169);
+  });
+
+  it("nửa đêm lặp hai lần ở CUỐI cửa sổ (America/Havana 02/11, Atlantic/Azores 26/10)", () => {
+    const havana = rangeInTimeZone("2025-10-27", "2025-11-02", "America/Havana");
+    expect(havana).toEqual({ timeMin: "2025-10-27T04:00:00Z", timeMax: "2025-11-03T05:00:00Z" });
+    expect(windowHours(havana)).toBe(169);
+
+    const azores = rangeInTimeZone("2025-10-20", "2025-10-26", "Atlantic/Azores");
+    expect(azores).toEqual({ timeMin: "2025-10-20T00:00:00Z", timeMax: "2025-10-27T01:00:00Z" });
+    expect(windowHours(azores)).toBe(169);
+  });
+
+  it("nhảy 30 phút (Australia/Lord_Howe) lệch đúng ±30 ph ở cả hai đầu cửa sổ", () => {
+    const start = rangeInTimeZone("2025-10-05", "2025-10-11", "Australia/Lord_Howe");
+    expect(start).toEqual({ timeMin: "2025-10-04T13:30:00Z", timeMax: "2025-10-11T13:00:00Z" });
+    expect(windowHours(start)).toBe(167.5);
+
+    const end = rangeInTimeZone("2025-03-31", "2025-04-06", "Australia/Lord_Howe");
+    expect(end).toEqual({ timeMin: "2025-03-30T13:00:00Z", timeMax: "2025-04-06T13:30:00Z" });
+    expect(windowHours(end)).toBe(168.5);
+  });
+
+  // Bất biến chống hồi quy: cửa sổ dài bằng đúng tổng các cửa sổ một ngày trong khoảng, kể cả
+  // khi có mốc DST ở giữa — tức không chỗ nào giả định ngày dài 24 h.
+  it("cửa sổ dài bằng tổng các cửa sổ một ngày trong khoảng", () => {
+    const windows: Array<[string, string, string]> = [
+      ["2025-02-24", "2025-04-06", "Asia/Beirut"],
+      ["2025-10-20", "2025-11-09", "America/Havana"],
+      ["2025-09-29", "2025-11-09", "Australia/Lord_Howe"],
+      ["2025-12-29", "2026-01-04", "Asia/Ho_Chi_Minh"],
+    ];
+    for (const [from, to, zone] of windows) {
+      const range = rangeInTimeZone(from, to, zone);
+      expect(range.timeMin).toBe(rangeInTimeZone(from, from, zone).timeMin);
+      expect(range.timeMax).toBe(rangeInTimeZone(to, to, zone).timeMax);
+      const dayHours = daysBetween(from, to).reduce(
+        (sum, day) => sum + windowHours(rangeInTimeZone(day, day, zone)),
+        0,
+      );
+      expect(windowHours(range)).toBe(dayHours);
+    }
+  });
+
+  it("vượt biên tháng và năm", () => {
+    expect(rangeInTimeZone("2025-12-29", "2026-01-04", "Asia/Ho_Chi_Minh")).toEqual({
+      timeMin: "2025-12-28T17:00:00Z",
+      timeMax: "2026-01-04T17:00:00Z",
+    });
+    expect(rangeInTimeZone("2024-02-26", "2024-03-03", "UTC")).toEqual({
+      timeMin: "2024-02-26T00:00:00Z",
+      timeMax: "2024-03-04T00:00:00Z",
+    });
+  });
+
+  it("to trước from thì coi như to = from: cửa sổ một ngày", () => {
+    const oneDay = rangeInTimeZone("2025-05-07", "2025-05-07", "Asia/Ho_Chi_Minh");
+    expect(rangeInTimeZone("2025-05-07", "2025-05-06", "Asia/Ho_Chi_Minh")).toEqual(oneDay);
+    expect(rangeInTimeZone("2025-05-07", "2024-01-01", "Asia/Ho_Chi_Minh")).toEqual(oneDay);
+    expect(windowHours(rangeInTimeZone("2025-05-07", "2025-05-06", "Asia/Ho_Chi_Minh"))).toBe(24);
+    // Không ném, và cũng không trả cửa sổ âm.
+    expect(windowHours(rangeInTimeZone("2025-03-30", "2025-03-01", "Asia/Beirut"))).toBe(23);
+  });
+
+  it("múi giờ không dùng được thì tính theo mặc định", () => {
+    const expected = rangeInTimeZone("2025-05-05", "2025-05-11", DEFAULT_TIME_ZONE);
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", "Mars/Olympus")).toEqual(expected);
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", "")).toEqual(expected);
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", "A".repeat(100))).toEqual(expected);
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", "Asia/Ho Chi Minh")).toEqual(expected);
+  });
+
+  it("biến thể hoa thường của cùng một múi giờ cho cùng cửa sổ", () => {
+    const expected = rangeInTimeZone("2025-05-05", "2025-05-11", "Asia/Ho_Chi_Minh");
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", "asia/ho_chi_minh")).toEqual(expected);
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", "ASIA/HO_CHI_MINH")).toEqual(expected);
+  });
+
+  it("trả RFC3339 UTC không có millisecond", () => {
+    const range = rangeInTimeZone("2025-05-05", "2025-06-15", "Asia/Kathmandu");
+    expect(range.timeMin).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(range.timeMax).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  });
+
+  it("ngày không đúng dạng YYYY-MM-DD không làm hàm ném", () => {
+    const oneDay = rangeInTimeZone("2025-05-07", "2025-05-07", "UTC");
+    expect(rangeInTimeZone("2025-05-07", "hôm nay", "UTC")).toEqual(oneDay);
+    expect(rangeInTimeZone("", "2025-05-07", "UTC")).toEqual(oneDay);
+    expect(() => rangeInTimeZone("", "", "UTC")).not.toThrow();
+    expect(rangeInTimeZone("", "", "UTC")).toEqual({
+      timeMin: "1970-01-01T00:00:00Z",
+      timeMax: "1970-01-02T00:00:00Z",
+    });
+  });
+});
+
+describe("dayInTimeZone", () => {
+  it("cắt ngày theo UTC+7 chứ không theo UTC", () => {
+    // 17:30Z ngày 07/05 đã là 00:30 ngày 08/05 ở Việt Nam.
+    expect(dayInTimeZone("2025-05-07T17:30:00.000Z", "Asia/Ho_Chi_Minh")).toBe("2025-05-08");
+    expect(dayInTimeZone("2025-05-07T17:30:00.000Z", "UTC")).toBe("2025-05-07");
+  });
+
+  it("biên 00:00 và 23:59 của múi giờ", () => {
+    expect(dayInTimeZone("2025-05-07T17:00:00.000Z", "Asia/Ho_Chi_Minh")).toBe("2025-05-08");
+    expect(dayInTimeZone("2025-05-07T16:59:59.999Z", "Asia/Ho_Chi_Minh")).toBe("2025-05-07");
+    expect(dayInTimeZone("2025-05-07T00:00:00.000Z", "UTC")).toBe("2025-05-07");
+    expect(dayInTimeZone("2025-05-07T23:59:59.999Z", "UTC")).toBe("2025-05-07");
+  });
+
+  it("cùng một mốc ra hai ngày khác nhau ở hai múi giờ", () => {
+    const iso = "2025-05-07T02:00:00.000Z";
+    expect(dayInTimeZone(iso, "UTC")).toBe("2025-05-07");
+    expect(dayInTimeZone(iso, "America/New_York")).toBe("2025-05-06");
+    expect(dayInTimeZone(iso, "Asia/Ho_Chi_Minh")).toBe("2025-05-07");
+  });
+
+  it("đệm 0 cho tháng và ngày một chữ số", () => {
+    expect(dayInTimeZone("2025-01-05T05:00:00.000Z", "UTC")).toBe("2025-01-05");
+    expect(dayInTimeZone("2025-12-31T23:30:00.000Z", "UTC")).toBe("2025-12-31");
+  });
+
+  it("nhận mọi dạng ISO mà Date.parse đọc được", () => {
+    expect(dayInTimeZone("2025-05-07T02:00:00+07:00", "Asia/Ho_Chi_Minh")).toBe("2025-05-07");
+    expect(dayInTimeZone("2025-05-07", "UTC")).toBe("2025-05-07");
+  });
+
+  it("ngày đầu tiên sau mốc nhảy giờ lúc nửa đêm", () => {
+    // 2025-03-29T22:00Z là 01:00 ngày 30/03 ở Beirut (00:00 không tồn tại).
+    expect(dayInTimeZone("2025-03-29T22:00:00.000Z", "Asia/Beirut")).toBe("2025-03-30");
+    expect(dayInTimeZone("2025-03-29T21:59:59.999Z", "Asia/Beirut")).toBe("2025-03-29");
+  });
+
+  it("ISO không đọc được trả null", () => {
+    expect(dayInTimeZone("", "UTC")).toBeNull();
+    expect(dayInTimeZone("hôm nay", "UTC")).toBeNull();
+    expect(dayInTimeZone("2025-13-45T99:99:99Z", "UTC")).toBeNull();
+  });
+
+  it("múi giờ không dùng được trả null", () => {
+    expect(dayInTimeZone("2025-05-07T02:00:00.000Z", "Mars/Olympus")).toBeNull();
+    expect(dayInTimeZone("2025-05-07T02:00:00.000Z", "")).toBeNull();
+    expect(dayInTimeZone("2025-05-07T02:00:00.000Z", "A".repeat(100))).toBeNull();
+  });
+});
+
+describe("deviceTimeZone", () => {
+  it("trả tên múi giờ runtime hiểu được", () => {
+    const zone = deviceTimeZone();
+    expect(typeof zone).toBe("string");
+    expect(zone.trim()).toBe(zone);
+    expect(isSupportedTimeZone(zone)).toBe(true);
+  });
+
+  it("dùng được ngay làm tham số cho các hàm múi giờ", () => {
+    const zone = deviceTimeZone();
+    expect(dayInTimeZone("2025-05-07T02:00:00.000Z", zone)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(rangeInTimeZone("2025-05-05", "2025-05-11", zone).timeMin).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+    );
   });
 });

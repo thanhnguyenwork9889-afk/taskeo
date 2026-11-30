@@ -1,6 +1,9 @@
 // Hàm thuần cho múi giờ thiết bị (T020): client gửi tên IANA qua `?tz=`, server cần
 // cửa sổ "00:00 hôm nay → 00:00 hôm sau" theo múi giờ đó để gọi Calendar `events.list`,
-// rồi hiển thị giờ sự kiện dạng HH:mm trong cùng múi giờ. Chỉ dùng `Intl`, không I/O.
+// rồi hiển thị giờ sự kiện dạng HH:mm trong cùng múi giờ. T021 mở rộng sang một khoảng
+// ngày (tuần 7 ngày, lưới tháng 42 ngày). Chỉ dùng `Intl`, không I/O.
+
+import type { ISODate } from "@/domain/types";
 
 /** Múi giờ mặc định khi client không gửi hoặc gửi tên không dùng được. */
 export const DEFAULT_TIME_ZONE = "Asia/Ho_Chi_Minh";
@@ -14,8 +17,15 @@ const MAX_TIME_ZONE_LENGTH = 64;
 /** Giờ (ms) để đổi offset ra số nguyên. */
 const SECOND = 1000;
 
-/** Một ngày (ms): chỉ dùng để lấy mốc lùi / tiến một ngày quanh mốc chuyển DST. */
+/**
+ * Một ngày (ms). Chỉ cộng vào **giờ treo tường** (lịch UTC, không có DST nên nửa đêm + 24 h
+ * luôn là nửa đêm hôm sau) và để lấy mốc lùi / tiến một ngày quanh mốc chuyển DST — **không**
+ * bao giờ cộng vào mốc thật, vì ngày thật ở múi giờ có DST dài 23 h / 25 h.
+ */
 const DAY = 86_400_000;
+
+/** Giờ treo tường 00:00 ngày 1970-01-01: mốc dự phòng khi không đọc được ngày nào. */
+const EPOCH_DAY_WALL = 0;
 
 /**
  * Trần số entry cho hai cache dưới. Một server thật chỉ gặp vài chục múi giờ, nhưng khoá
@@ -144,27 +154,79 @@ function toRfc3339(time: number): string {
   return `${new Date(time).toISOString().slice(0, 19)}Z`;
 }
 
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** Ngày lịch `YYYY-MM-DD` của một giờ treo tường (dạng `wallClockAt`). */
+function isoDayFromWall(wall: number): ISODate {
+  const day = new Date(wall);
+  return `${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`;
+}
+
+/** Dạng ngày lịch duy nhất hàm dưới nhận. */
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 /**
- * Cửa sổ một ngày theo múi giờ `timeZone`: RFC3339 UTC của 00:00 hôm nay → 00:00 hôm sau.
- * Ngày chuyển giờ mùa hè chỉ dài 23 h, ngày quay lại giờ mùa đông dài 25 h (nhảy 30 phút như
- * Australia/Lord_Howe ra 23,5 h / 24,5 h). Múi giờ nhảy giờ đúng lúc nửa đêm: ngày bắt đầu ở
- * mốc nhảy (01:00 địa phương) khi 00:00 không tồn tại, và ở lần 00:00 đầu tiên khi nửa đêm
- * lặp hai lần — xem `instantForWallClock`.
- * `timeZone` không dùng được → tính theo `DEFAULT_TIME_ZONE`.
+ * `YYYY-MM-DD` → giờ treo tường lúc 00:00 ngày đó, `null` nếu chuỗi không đúng dạng.
+ * Thành phần ngoài phạm vi được `Date.UTC` quy về ngày thật ("2025-02-30" → 02/03).
  */
-export function dayRangeInTimeZone(now: Date, timeZone: string): { timeMin: string; timeMax: string } {
+function wallMidnight(date: string): number | null {
+  const parts = ISO_DAY.exec(date);
+  if (parts === null) return null;
+  return Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+}
+
+/**
+ * Cửa sổ RFC3339 UTC phủ trọn khoảng ngày `[from, to]` (inclusive hai đầu) theo múi giờ
+ * `timeZone`: 00:00 ngày `from` → 00:00 của ngày **sau** `to`.
+ *
+ * Cửa sổ 7 / 42 ngày **không** bằng n×24 h, nên cả hai đầu đều đi qua `instantForWallClock`
+ * (hai ứng viên rồi kiểm lại) thay vì cộng `n * DAY` vào mốc đầu: ngày chuyển giờ mùa hè chỉ
+ * dài 23 h, ngày quay lại giờ mùa đông dài 25 h (zone nhảy 30 phút như Australia/Lord_Howe ra
+ * 23,5 h / 24,5 h). Múi giờ nhảy giờ đúng lúc nửa đêm: cửa sổ bắt đầu ở mốc nhảy (01:00 địa
+ * phương) khi 00:00 không tồn tại, và ở lần 00:00 đầu tiên khi nửa đêm lặp hai lần.
+ *
+ * Hợp đồng ở các đầu vào lệch:
+ * - `to` **trước** `from` → coi như `to = from`, tức cửa sổ một ngày; không ném, không trả cửa
+ *   sổ âm (route kiểm `to >= from` và trả 400 trước khi tới đây, nên đây chỉ là lưới an toàn);
+ * - một đầu không đúng dạng `YYYY-MM-DD` → lấy ngày của đầu còn lại; cả hai đầu sai → cửa sổ
+ *   một ngày của `1970-01-01`;
+ * - `timeZone` không dùng được → tính theo `DEFAULT_TIME_ZONE`.
+ */
+export function rangeInTimeZone(
+  from: ISODate,
+  to: ISODate,
+  timeZone: string,
+): { timeMin: string; timeMax: string } {
   const zone = safeTimeZone(timeZone);
-  const wallNow = wallClockAt(now.getTime(), zone);
-  const start = new Date(wallNow);
-  const midnight = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
-  const nextMidnight = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + 1);
+  const start = wallMidnight(from) ?? wallMidnight(to) ?? EPOCH_DAY_WALL;
+  const end = Math.max(wallMidnight(to) ?? start, start);
   return {
-    timeMin: toRfc3339(instantForWallClock(midnight, zone)),
-    timeMax: toRfc3339(instantForWallClock(nextMidnight, zone)),
+    timeMin: toRfc3339(instantForWallClock(start, zone)),
+    timeMax: toRfc3339(instantForWallClock(end + DAY, zone)),
   };
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
+/**
+ * Cửa sổ một ngày theo múi giờ `timeZone`: RFC3339 UTC của 00:00 hôm nay → 00:00 hôm sau.
+ * Ca đặc biệt của `rangeInTimeZone` với ngày lịch của `now` ở cả hai đầu — xem hàm đó cho
+ * cách xử lý DST và múi giờ không dùng được.
+ */
+export function dayRangeInTimeZone(now: Date, timeZone: string): { timeMin: string; timeMax: string } {
+  const zone = safeTimeZone(timeZone);
+  const today = isoDayFromWall(wallClockAt(now.getTime(), zone));
+  return rangeInTimeZone(today, today, timeZone);
+}
+
+/**
+ * Ngày lịch (`YYYY-MM-DD`) của một mốc ISO theo múi giờ `timeZone` — 2025-05-07T17:30Z đã là
+ * ngày 08/05 ở Việt Nam. ISO không đọc được hoặc múi giờ không dùng được → `null`.
+ */
+export function dayInTimeZone(iso: string, timeZone: string): ISODate | null {
+  const time = Date.parse(iso);
+  const zone = normalizeTimeZone(timeZone);
+  if (Number.isNaN(time) || zone === null) return null;
+  return isoDayFromWall(wallClockAt(time, zone));
+}
 
 /**
  * Giờ của một mốc ISO theo múi giờ `timeZone`, dạng 24 h "HH:mm" (vd "09:05", "13:00").
@@ -176,4 +238,15 @@ export function formatTimeInZone(iso: string, timeZone: string): string {
   if (Number.isNaN(time) || zone === null) return "";
   const wall = new Date(wallClockAt(time, zone));
   return `${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}`;
+}
+
+/**
+ * Múi giờ IANA của thiết bị, gửi lên server qua `?tz=` để biên "hôm nay" / cửa sổ tuần, tháng
+ * trùng đồng hồ trình duyệt. Giá trị chỉ đi vào query key và URL fetch, **không** in ra HTML,
+ * nên không gây lệch hydration. Runtime không có dữ liệu múi giờ (trả rỗng) → dùng cùng mặc
+ * định với server. Chỉ đọc `Intl`, không đọc `window`, nên nằm được ở `domain/`.
+ */
+export function deviceTimeZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && zone.trim() ? zone.trim() : DEFAULT_TIME_ZONE;
 }
