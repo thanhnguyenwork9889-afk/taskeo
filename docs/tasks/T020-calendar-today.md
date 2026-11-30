@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T020-calendar-today` |
 | Tạo từ | `develop` @ `87d443a` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T37** "Thêm scope calendar.readonly + thẻ Lịch làm việc hôm nay" (đã ở `Đang làm` từ trước, giữ nguyên).
@@ -45,24 +45,24 @@ Calendar của người dùng, thay `SAMPLE_EVENTS`. Quyền `calendar.readonly`
 - Thêm scope vào OAuth consent screen trên Google Cloud Console (việc người dùng tự làm, ghi trong 02).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `connectGoogleCalendar` gửi scope gộp `openid email profile …/calendar.readonly` kèm
+- [x] `connectGoogleCalendar` gửi scope gộp `openid email profile …/calendar.readonly` kèm
       `access_type=offline`, `prompt=consent`, `include_granted_scopes=true` (test đơn vị).
-- [ ] Chưa cấp `calendar.readonly` → `GET /api/calendar/today` trả 403 với
+- [x] Chưa cấp `calendar.readonly` → `GET /api/calendar/today` trả 403 với
       `error.code = "calendar_not_connected"` và không gọi Google (test route).
-- [ ] Chế độ demo / cấu hình thiếu → 503; đã cấu hình mà chưa đăng nhập → 401 (test route).
-- [ ] Google lỗi hoặc quá hạn tổng 10 s → 502, log đúng một dòng chỉ gồm `userId`, tên lỗi đã
+- [x] Chế độ demo / cấu hình thiếu → 503; đã cấu hình mà chưa đăng nhập → 401 (test route).
+- [x] Google lỗi hoặc quá hạn tổng 10 s → 502, log đúng một dòng chỉ gồm `userId`, tên lỗi đã
       phân loại và mã HTTP (không `message` / `config` / URL / token) (test).
-- [ ] Hàm thuần đổi sự kiện: sự kiện có giờ → `start`/`end` dạng `HH:mm` theo múi giờ truyền vào
+- [x] Hàm thuần đổi sự kiện: sự kiện có giờ → `start`/`end` dạng `HH:mm` theo múi giờ truyền vào
       (test có cả ngày DST, không phụ thuộc `TZ` của máy chạy test); sự kiện cả ngày → nhãn cả ngày;
       sự kiện `status: "cancelled"` bị bỏ; thứ tự theo giờ bắt đầu (test domain).
-- [ ] Thẻ "Lịch làm việc hôm nay" ở configured: chưa cấp quyền → nút "Kết nối Google Calendar";
+- [x] Thẻ "Lịch làm việc hôm nay" ở configured: chưa cấp quyền → nút "Kết nối Google Calendar";
       đang tải → khung chờ; lỗi → khối lỗi có "Thử lại"; không có sự kiện → "Lịch trống hôm nay";
       có sự kiện → danh sách (test hàm chọn trạng thái thuần).
-- [ ] Chế độ demo giữ `SAMPLE_EVENTS` và query `enabled: false` (test tuỳ chọn query).
-- [ ] Dòng "Dữ liệu mẫu · Chưa kết nối Google Calendar" không còn hiện khi đã kết nối ở configured.
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
-- [ ] Kiểm thật trên dev ở chế độ configured: cấp quyền Calendar, thẻ hiện đúng sự kiện hôm nay
-      của tài khoản, console sạch.
+- [x] Chế độ demo giữ `SAMPLE_EVENTS` và query `enabled: false` (test tuỳ chọn query).
+- [x] Dòng "Dữ liệu mẫu · Chưa kết nối Google Calendar" không còn hiện khi đã kết nối ở configured.
+- [x] 4 lệnh (typecheck, lint, test, build) xanh.
+- [~] Kiểm thật trên dev ở chế độ configured: cấp quyền Calendar, thẻ hiện đúng sự kiện hôm nay
+      của tài khoản, console sạch. **Đạt một phần** — xem mục 7.
 
 **Tài liệu bị ảnh hưởng:** 02 Google (bảng scope theo giai đoạn + mục Calendar), 06 API (route mới).
 
@@ -208,19 +208,110 @@ Thêm: `src/domain/time-zone.test.ts` + `src/app/api/calendar` chạy hai lần 
 
 ## 6. Review lại
 
-Vòng 1:
+### Vòng 1 — trên `git diff b315d26..HEAD` (diff của bước 5)
+
+Chạy lại đúng ba reviewer của bước 4. **Không còn CRITICAL / HIGH.** R1–R16 đều **đạt**; R17, R18 giữ nguyên là "bỏ qua, có trước T020".
+
+Hai reviewer được yêu cầu **tự đo lại** thay vì tin số của agent đã sửa, và cả hai đều tự dựng cài đặt tham chiếu riêng:
+
+- **R1** — reviewer TypeScript quét 2.442.792 ca (418 zone × mọi ngày 2024–2027 × 4 mốc `now`) + 56.160 ca quanh mọi mốc chuyển 2019–2033 + 10 ca hình dạng cực đoan (Apia / Kiritimati mất trọn một ngày lịch, `Antarctica/Troll` nhảy 2 h, Gaza, São Paulo bỏ DST): **0 sai**. Tự dựng lại thuật toán pre-fix rồi phân xử bằng tham chiếu của mình: 16 / 28 / 28 ngày sai với 2 / 1 / 3 lượt — **trùng khít** số của agent sửa. Hai giả định của bản sửa cũng được đo: không zone nào có hai mốc chuyển cách nhau dưới 36 h (nên thăm dò `wall ± 1 ngày` là đủ), và khoảng trống **luôn** bắt đầu đúng 00:00 (0/103 ca ngược lại trong 2019–2033).
+- **R2** — reviewer bảo mật tự đo bộ nhớ: nhồi biến thể hoa thường qua `?tz=`, `b315d26` **+274 MB rỉ tuyến tính không trần** (8k → 20k vẫn đi thẳng), HEAD **+21 MB rồi phẳng thật**. Trần 64 chặn **cả hai** Map (kiểm size sau *mỗi* lần chèn: cao nhất đúng 64). Bộ nhớ native của formatter bị evict **được GC thu** (41.800 lượt quay vòng 418 zone plateau ở +55 MB thay vì ~1,4 GB). Và **không** đổi DoS bộ nhớ lấy DoS CPU: thrash tệ nhất 524 µs/request, vẫn **rẻ hơn 5×** bản cũ (2.652 µs).
+
+Phát hiện mới ở vòng 1, tất cả LOW (ghi vào "việc để sau" trừ ba cái đã sửa ngay):
+- Hai dòng `docs/04` chưa nhắc `isEventColor` và nói "cache formatter" trong khi có hai cache → **đã sửa**.
+- `normalizeTimeZone` trả **bí danh cũ** của ICU, JSDoc không cảnh báo → **đã sửa** (thêm cảnh báo + 2 test ghim, xem F1 commit).
+- Test `time-zone` ghim mốc tzdata **tương lai** (2026); nên đổi sang mốc lịch sử 2024 đã đóng băng → để sau.
+- Thiếu ca nhảy **2 h** (`Antarctica/Troll`: ngày 22 h / 26 h) → để sau.
+- `remember` là FIFO chứ không LRU (chỉ ảnh hưởng hit-rate, không ảnh hưởng đúng/sai) → không cần đổi, ghi lại để không ai nhầm.
+- Allow-list màu ghép cứng bundle client với bảng màu server; một màu lạ làm hỏng **cả** danh sách thay vì rơi về màu mặc định → để sau.
+- `getTodayCalendarEvents` hỏng **im lặng** nếu `window.timeZone` không dùng được (mọi sự kiện có giờ bị bỏ → thẻ hiện "Lịch trống"); hiện không tới được vì route đã lọc, nhưng nên ghi ràng buộc vào JSDoc của `TodayEventsWindow` → để sau.
+- Reviewer TypeScript cũng **đồng ý quyết định hoàn nguyên R19**, và chỉ ra thêm: `timeZone` của `events.list` chỉ đổi *cách Google trình bày* dateTime trong phản hồi, mà code không đọc tới (giờ hiển thị suy từ offset trong chính chuỗi RFC3339 của từng sự kiện) — nên rủi ro còn lại càng hẹp. Gợi ý phương án thứ ba cho sau: **bỏ hẳn** `timeZone` khỏi params.
+
+### Vòng 2 — F1, trên `git diff cb9d157..HEAD`
+
+Reviewer bảo mật vòng 1 nâng một phát hiện lên **MEDIUM (F1)**: lời mời Calendar nằm trong thẻ nên một cú bấm là tới trạng thái "chỉ có `calendar.readonly`", mà công tắc sidebar khi đó vẫn ở dạng *kết nối* → **không có đường rút lại quyền đọc lịch từ trong app**. Bước 5 vòng 1 mới chỉ sửa *lời văn* tài liệu cho khớp code. **Người dùng quyết định sửa thật trong T020** (2026-11-30), chấp nhận đụng vào sidebar mà trước đó đã chốt "không đổi".
+
+Bản sửa: công tắc bật khi `driveConnected || calendarConnected`; nhãn hàng và chữ hộp xác nhận theo đúng quyền đang có (`googleStatus` / `googleSwitchRow` / `googleDisconnectCopy`, hàm thuần có test); khối dung lượng đọc riêng `driveConnected`; chưa cấp gì thì vẫn là nút kết nối Drive như cũ.
+
+Chạy `layer-reviewer` + `security-reviewer` trên đúng diff đó (bỏ `typescript-reviewer`: diff không đụng logic kiểu nào mới, chỉ hàm thuần đã có test và một lần đổi tên export).
+
+- `layer-reviewer`: **đạt**. Một LOW: tên file `drive-switch.tsx` / export `DriveSwitch` vẫn mang chữ "Drive" dù nay đại diện cả Calendar — nên gộp vào một task dọn tên riêng cùng `drive-status.ts`, đổi lẻ chỉ làm lệch thêm. Grep xác nhận đổi tên `driveStatus` → `googleStatus` không sót nơi gọi; bảng nhãn trong `docs/02` khớp từng dòng với `SWITCH_NAME` / `DISCONNECT_COPY`.
+- `security-reviewer`: **F1 đã đóng**. Bốn tổ hợp cờ đều có đường rút lại; các ca rìa (`isDemo`, phiên hết hạn, granular consent, nhiều dòng `Account`) không ca nào kẹt. Chữ hộp xác nhận trung thực với từng `kind`. Không hồi quy: nút khi chưa cấp gì vẫn submit `connectGoogleDrive`, `redirectTo` vẫn qua `toSafeRedirectPath`, `disconnectGoogleDrive` không đổi, không cờ nào rò thêm ra client. `DriveStorageMeter` có **ba** lớp chặn theo `driveConnected` nên không có 403 vô ích.
+
+Hai phát hiện của vòng 2 **do chính bản sửa F1 làm lệch, đã sửa ngay trong cùng bước**:
+
+| Phát hiện | Xử lý |
+|---|---|
+| LOW · `drive-notice.ts` — ba câu thông báo sau khi ngắt ghi cứng "Google Drive", mà từ F1 người **chỉ** cấp Calendar cũng tới được. Nặng nhất là `disconnected-local`: câu đó là thứ **duy nhất** dẫn người dùng ra trang Google gỡ phần đồng ý còn treo, mà nó lại nhắc một quyền họ chưa từng cấp → họ có thể bỏ qua | **đã sửa**: ba câu dùng chữ trung tính "quyền Google"; test khoá literal cập nhật theo; ghi lý do vào doc comment |
+| LOW · `actions.ts` — JSDoc `connectGoogleCalendar` vẫn khẳng định "không có đường ngắt nào trong app… để sau", sai sau F1 | **đã sửa**: mô tả đúng hành vi mới |
+
+Một INFO không sửa: nhánh `disconnected-local` ghi scope về mức đăng nhập nên hai cờ thành `false` và công tắc quay lại dạng "kết nối" **trong khi đồng ý ở Google vẫn còn** — ca duy nhất còn lại mà app không có đường rút; có từ T012, nay thêm người chỉ-Calendar cũng gặp. Thông báo (vừa sửa chữ) là thứ dẫn người dùng ra trang Google. Ghi vào việc để sau.
+
+**Kết thúc bước 6: không còn CRITICAL / HIGH, F1 đã đóng.** Dùng 2 vòng 5↔6, đúng giới hạn.
 
 ## 7. Final
 
 **Tóm tắt:**
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+Thẻ "Lịch làm việc hôm nay" ở trang Tổng quan lấy sự kiện thật từ Google Calendar (`events.list`
+lịch `primary`) ở chế độ configured, thay `SAMPLE_EVENTS`. Quyền `calendar.readonly` xin thêm theo
+từng bước; người dùng bật quyền bằng nút ngay trong thẻ. 8 phần P1–P8, cộng hai vòng sửa sau review.
 
-**Tài liệu đã cập nhật:**
+Những chỗ đáng nhớ:
+- **Biên ngày theo múi giờ thiết bị** (client gửi `?tz=`), không theo đồng hồ server — Vercel chạy
+  UTC nên sẽ lệch 7 h với người dùng VN. Chỉ tốn một request Google.
+- `dayRangeInTimeZone` suy offset tại **chính mốc nửa đêm**, nên ngày chuyển giờ ra 23 h / 25 h.
+  Review tìm ra bản đầu vẫn sai 16 ngày/4 năm ở múi giờ nhảy giờ **đúng 00:00** (Beirut, Cairo);
+  bản sửa dùng hai ứng viên + kiểm lại, quét vét cạn 2,4 triệu ca còn **0 sai**.
+- Cache formatter từng khoá theo chuỗi `?tz=` **thô**, mà ICU nhận mọi biến thể hoa thường → người
+  dùng đã đăng nhập làm phình RSS vô hạn (GC không thu vì là bộ nhớ native). Nay khoá theo tên
+  canonical + trần 64 entry: +274 MB rỉ tuyến tính → +21 MB rồi phẳng, và còn nhanh hơn 5×.
+- **Rút lại đồng ý (F1):** lời mời Calendar trong thẻ đưa người dùng tới trạng thái "chỉ có
+  Calendar" chỉ bằng một cú bấm, mà công tắc sidebar khi đó vẫn ở dạng *kết nối* → không có đường
+  gỡ quyền đọc lịch từ trong app. Người dùng quyết định sửa thật: công tắc nay bật khi có Drive
+  **hoặc** Calendar, nhãn và chữ hộp xác nhận theo đúng quyền đang có.
+
+**Tiêu chí nghiệm thu:** 9/10 đạt (đánh dấu ở mục 1). Tiêu chí cuối — kiểm thật trên dev — **đạt một phần**:
+
+| Đã kiểm thật | Chưa kiểm được |
+|---|---|
+| Thẻ chạy với Google thật ở chế độ configured: `GET /api/calendar/today?tz=Asia%2FSaigon` → **200**, console sạch | **Nút "Kết nối Google Calendar"** và vòng OAuth `connectGoogleCalendar` chưa chạy lần nào — tài khoản dev đã có sẵn `calendar.readonly` nên thẻ không bao giờ vào trạng thái mời kết nối |
+| Lịch hôm nay trống → thẻ hiện đúng "Lịch trống hôm nay" | **Sự kiện thật render ra sao** — lịch `primary` của tài khoản dev không có sự kiện nào hôm nay |
+| Công tắc sidebar (F1) hiện "Google Drive · Lịch"; hộp xác nhận ra "Ngắt kết nối Google?" liệt kê đúng hai quyền. Bấm Huỷ, không ngắt | |
+
+Ghi nhận thêm từ lần kiểm thật: trình duyệt trả `Intl…resolvedOptions().timeZone` là **`Asia/Saigon`**
+(bí danh ICU), không phải `Asia/Ho_Chi_Minh` — và Google nhận bình thường. Đúng cái tên đã làm R19
+phải hoàn nguyên, nên quyết định đó được thực tế xác nhận.
+
+**Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (bảng scope; mục "Lịch hôm nay từ Google Calendar":
+việc tự làm trên Cloud Console, luồng `connectGoogleCalendar`, bảng nhãn công tắc, quyết định múi giờ
+và hai phương án bị loại, màu xấp xỉ, chỉ lịch `primary`; mục "Bảo mật token" ghi rủi ro token Picker
+nay mang cả scope Calendar), `docs/06-api.md` (route mới + mã `calendar_not_connected`),
+`docs/04-architecture.md` (file mới trong cây, hai cờ của viewer, công tắc Google).
 
 **Merge vào develop:** commit `<hash>`, ngày
 
 **Sheet nhiệm vụ:** dòng T37 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- **Người dùng tự làm trên Google Cloud Console** (nếu chưa): bật **Google Calendar API** ở Library, và
+  thêm `calendar.readonly` vào OAuth consent screen → Data Access. Tài khoản dev đã có scope nên bước
+  này có vẻ đã xong ở dev; cần kiểm lại cho **production** trước khi deploy.
+- Trang `/calendar` còn dùng `SAMPLE_EVENTS` (dòng **T38**); `calendar.events` / đẩy hạn chót lên lịch (**T39**).
+- Thông báo `?drive=wrong-account` mang chữ "Drive" dù người dùng vừa bấm kết nối Calendar (`drive-notice.ts`).
+- Nhánh `disconnected-local` đưa hai cờ về `false` nên công tắc quay lại dạng "kết nối" **trong khi đồng
+  ý ở Google vẫn còn** — ca duy nhất app không có đường rút; có từ T012.
+- Đổi tên `drive-switch.tsx` / `DriveSwitch` / `drive-status.ts` cho đúng phạm vi (nay là công tắc Google),
+  gộp thành một task dọn tên riêng.
+- Test `time-zone` đang ghim mốc tzdata **tương lai** (2026, Beirut / Cairo đã đổi luật gấp trong quá khứ);
+  nên đổi sang mốc lịch sử 2024 đã đóng băng, và thêm ca nhảy **2 h** (`Antarctica/Troll`: ngày 22 h / 26 h).
+- Allow-list màu ghép cứng bundle client với bảng màu server: một màu lạ làm hỏng **cả** danh sách thay vì
+  rơi về màu mặc định — hỏng thẻ khi deploy cuốn chiếu.
+- `getTodayCalendarEvents` hỏng **im lặng** nếu `window.timeZone` không dùng được (mọi sự kiện có giờ bị bỏ
+  → thẻ hiện "Lịch trống"); hiện không tới được vì route đã lọc, nên ghi ràng buộc vào JSDoc của `TodayEventsWindow`.
+- Cân nhắc **bỏ hẳn** `timeZone` khỏi params `events.list`: nó chỉ đổi cách Google trình bày dateTime trong
+  phản hồi, mà code không đọc tới — bỏ đi thì hết nguy cơ 400 vì tên múi giờ lạ (xem R19).
+- `handleUnexpected` log `message` + `stack`, ngược quy ước của `drive-errors.ts` (có trước T020, dùng chung
+  mọi route); `getGrantedGoogleScopes` là export chết trả chuỗi scope thô.
+- Cache / rate limit / CSP cho route mới: dòng **T73**. Mỗi lần tải trang Tổng quan (quá `staleTime` 5 phút)
+  là một `events.list`.

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DRIVE_NOTICE_PARAM, cleanedLocation, driveNoticeFromParams, searchWithout } from "./drive-notice";
 
 const WRONG_ACCOUNT_MESSAGE = "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.";
-const DISCONNECTED_MESSAGE = "Đã ngắt kết nối Google Drive.";
-const DISCONNECT_FAILED_MESSAGE = "Không ngắt kết nối được Google Drive. Hãy thử lại.";
+const DISCONNECTED_MESSAGE = "Đã thu hồi quyền Google của Taskeo.";
+const DISCONNECT_FAILED_MESSAGE = "Không thu hồi được quyền Google. Hãy thử lại.";
 const DISCONNECTED_LOCAL_MESSAGE =
-  "Đã xoá kết nối Google Drive khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).";
+  "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).";
 
 describe("driveNoticeFromParams", () => {
   it("uses the drive query param", () => {
