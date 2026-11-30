@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T020-calendar-today` |
 | Tạo từ | `develop` @ `87d443a` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T37** "Thêm scope calendar.readonly + thẻ Lịch làm việc hôm nay" (đã ở `Đang làm` từ trước, giữ nguyên).
@@ -111,13 +111,37 @@ Rủi ro / phụ thuộc:
 - Không cache / không rate limit (T73): mỗi lần tải trang chủ (hoặc sau `staleTime`) là một `events.list`.
 - P7 không có test tự động → toàn bộ logic trạng thái phải nằm trong hàm thuần của P6.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-11-30) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `cd44cb1` | +21 (`actions`, `granted-scopes`, `session`) | ✅ | ✅ | ✅ | ✅ |
+| P2 | `d91c68a` | +20 (`time-zone`, có ca DST 23 h / 25 h) | ✅ | ✅ | ✅ | ✅ |
+| P3 | `fc2b4fe` | +27 (`calendar-events` domain) | ✅ | ✅ | ✅ | ✅ |
+| P4 | `5c0821e` | +19 (`calendar-events` server) | ✅ | ✅ | ✅ | ✅ |
+| P6 | `d5e543c` | +74 (api 40 · query 8 · state 24 · query-keys 2) | ✅ | ✅ | ✅ | ✅ |
+| P5 | `5c1812a` | +16 (`route.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P7 | `9916201` | 0 — vitest chỉ nhận `src/**/*.test.ts` (`environment: "node"`), không test `.tsx`; logic trạng thái đã test ở P6 | ✅ | ✅ | ✅ | ✅ |
+| P8 | (commit này) | 0 — chỉ tài liệu | — | — | — | — |
+
+Số test: 1960 (trước T020) → **2137**, +177.
+
+Bốn lệnh chạy bằng `verifier` sau hai mốc gộp song song: sau P1+P2 (2001 test) và sau P4+P6 (2121 test),
+cả hai lần đều xanh. P3, P5 và P7 do agent thực hiện tự chạy đủ bốn lệnh và báo xanh (P7 có cả `build`,
+thấy `/api/calendar/today` trong bảng route); `verifier` sẽ chạy lại lần cuối ở bước 7.
+
+Ghi chú khi làm:
+- P1 gộp hai lần đọc scope thành `getGoogleConnections` để `getViewer()` không thành hai truy vấn Account.
+- P2 suy offset tại chính mốc nửa đêm (không phải tại `now`), nên ngày chuyển giờ ra 23 h / 25 h;
+  test chạy lại với bốn giá trị `TZ` khác nhau để không phụ thuộc máy.
+- P3 xếp sự kiện cả ngày thành nhóm riêng: so trực tiếp mốc UTC của `date` với instant của sự kiện
+  có giờ sẽ sai ở múi giờ phía đông (00:30 giờ VN = 17:30Z hôm trước).
+- P5 chốt `?tz=a&tz=b` → về mặc định chứ không lấy giá trị đầu (các route khác trả 400 cho ca này,
+  nhưng thẻ lịch không nên vỡ vì một múi giờ sai).
+- P7: trang Tổng quan không bọc `<Suspense>` sẵn nên thẻ tự bọc phần gọi `useViewer()`, theo đúng
+  cách `recent-docs-card.tsx` làm.
 
 ## 4. Review code
 
