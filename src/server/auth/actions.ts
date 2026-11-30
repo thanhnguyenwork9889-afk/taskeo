@@ -61,9 +61,12 @@ export async function connectGoogleDrive(formData: FormData) {
  *   chọn tài khoản khác, callback signIn (guardSignIn) từ chối, không ghi DB, và chuyển về
  *   "/?drive=wrong-account".
  * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
- * - Không có công tắc ngắt kết nối riêng cho Calendar: Google không thu hồi riêng một scope, nên
- *   công tắc "Ngắt kết nối Google Drive" hiện có (disconnectGoogleDrive) thu hồi cả quyền Calendar
- *   này — hộp xác nhận của nó đã nói rõ là gỡ mọi quyền Google.
+ * - Chưa có công tắc ngắt kết nối riêng cho Calendar (Google không thu hồi riêng một scope).
+ *   `disconnectGoogleDrive` thu hồi **mọi** quyền Google của app, gồm cả Calendar — hộp xác nhận
+ *   của nó đã nói rõ vậy. Nhưng công tắc đó (components/layout/drive-switch.tsx) chỉ ở dạng "ngắt"
+ *   khi đã cấp drive.file; `!connected` thì nó là form **kết nối**. Nên người chỉ bật Calendar mà
+ *   chưa bật Drive hiện **không có đường ngắt nào trong app**: phải tự gỡ quyền của app ở trang
+ *   tài khoản Google. Đã biết, để sau.
  */
 export async function connectGoogleCalendar(formData: FormData) {
   const user = await getApiUserId();

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
 import { DEFAULT_TIME_ZONE, dayRangeInTimeZone } from "@/domain/time-zone";
 import type { CalendarEvent } from "@/domain/types";
@@ -31,6 +31,16 @@ const EVENTS: CalendarEvent[] = [
 const OTHER_TIME_ZONE = "America/New_York";
 
 /**
+ * Mốc "bây giờ" cố định cho cả file. Route gọi `new Date()` lúc chạy còn test tính cửa sổ mong
+ * đợi lúc assert: nếu nửa đêm (theo múi giờ đang kiểm) rơi vào khoảng giữa hai lần đó thì test đỏ
+ * ngẫu nhiên và không tái hiện được, nên đóng băng đồng hồ rồi so với chính mốc này.
+ * 12:00 UTC ngày 15/06/2026 là giữa ngày ở mọi múi giờ dùng trong file — `DEFAULT_TIME_ZONE`
+ * 19:00, `America/New_York` 08:00, `Etc/GMT+7` 05:00, `UTC` 12:00 — nên không ca nào nằm sát mốc
+ * chuyển ngày, và cách xa hai mốc chuyển giờ mùa hè của New York (tháng 3 và tháng 11).
+ */
+const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
+
+/**
  * Nạp lại route với module cache sạch: factory `vi.mock("@/server/google/calendar-events")` chạy
  * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
@@ -46,14 +56,22 @@ function request(query = ""): Request {
 
 /** Đối số cửa sổ mà route phải truyền xuống hàm server cho `timeZone`. */
 function expectedWindow(timeZone: string): { timeZone: string; timeMin: string; timeMax: string } {
-  return { timeZone, ...dayRangeInTimeZone(new Date(), timeZone) };
+  return { timeZone, ...dayRangeInTimeZone(FIXED_NOW, timeZone) };
 }
 
 beforeEach(() => {
+  // Chỉ giả `Date`: route và `dayRangeInTimeZone` không dùng timer, mà `setTimeout` giả thì có thể
+  // làm treo phần đọc body của `Response`.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXED_NOW);
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.getApiUserId.mockResolvedValue({ ok: true, userId: "user_1" });
   mocks.getTodayCalendarEvents.mockResolvedValue({ status: "ok", events: EVENTS });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("GET /api/calendar/today — phiên", () => {
@@ -123,7 +141,6 @@ describe("GET /api/calendar/today — kết quả", () => {
       data: null,
       error: { message: "Bạn chưa kết nối Google Calendar", code: CALENDAR_NOT_CONNECTED_CODE },
     });
-    expect(json.error.code).toBe(CALENDAR_NOT_CONNECTED_CODE);
   });
 
   it("trả 502 khi Google lỗi / quá hạn", async () => {

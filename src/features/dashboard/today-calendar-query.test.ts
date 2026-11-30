@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_TODAY_QUERY_KEY } from "@/components/layout/query-keys";
 import type { CalendarEvent } from "@/domain/types";
 import { shouldRetryTodayCalendar } from "./today-calendar-api";
 import {
+  CALENDAR_TODAY_QUERY_KEY,
   TODAY_CALENDAR_STALE_TIME_MS,
+  calendarTodayQueryKey,
   todayCalendarQueryOptions,
   type TodayCalendarQueryInput,
 } from "./today-calendar-query";
@@ -26,6 +27,22 @@ const EVENT: CalendarEvent = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("calendarTodayQueryKey", () => {
+  it("CALENDAR_TODAY_QUERY_KEY là tiền tố của key lịch hôm nay", () => {
+    const params = { tz: "Asia/Ho_Chi_Minh", today: "2026-11-30" };
+    const key = calendarTodayQueryKey(params);
+    expect(CALENDAR_TODAY_QUERY_KEY).toEqual(["calendar-today"]);
+    expect(key).toEqual(["calendar-today", params]);
+    expect(key.slice(0, CALENDAR_TODAY_QUERY_KEY.length)).toEqual([...CALENDAR_TODAY_QUERY_KEY]);
+  });
+
+  it("key lịch hôm nay đổi theo ngày và múi giờ", () => {
+    const key = calendarTodayQueryKey({ tz: "UTC", today: "2026-11-30" });
+    expect(key).not.toEqual(calendarTodayQueryKey({ tz: "UTC", today: "2026-12-01" }));
+    expect(key).not.toEqual(calendarTodayQueryKey({ tz: "Asia/Ho_Chi_Minh", today: "2026-11-30" }));
+  });
 });
 
 describe("todayCalendarQueryOptions", () => {

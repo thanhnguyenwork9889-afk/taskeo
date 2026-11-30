@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALENDAR_EVENT_FIELDS, TODAY_EVENTS_LIMIT, toTodayCalendarEvents } from "@/domain/calendar-events";
+import { CALENDAR_EVENT_FIELDS, TODAY_EVENTS_LIMIT } from "@/domain/calendar-events";
+import type { CalendarEvent } from "@/domain/types";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -56,10 +57,46 @@ const RAW_ITEMS = [
   { id: "evt-huy", status: "cancelled", start: { dateTime: "2026-12-01T01:00:00Z" } },
 ];
 
+/**
+ * Kỳ vọng viết tay cho `RAW_ITEMS` (cố tình **không** gọi lại `toTodayCalendarEvents`, nếu không
+ * lỗi map / sắp xếp trong `getTodayCalendarEvents` sẽ tự khớp với chính nó):
+ * sự kiện cả ngày lên trước, phần còn lại theo giờ bắt đầu, sự kiện `cancelled` bị bỏ.
+ * Giờ là HH:mm theo `WINDOW.timeZone` (UTC+7); màu lấy theo `colorId` (7 = Peacock), vắng thì màu brand.
+ */
+const EXPECTED_EVENTS: CalendarEvent[] = [
+  {
+    id: "evt-ca-ngay",
+    title: "Nghỉ phép",
+    subtitle: "",
+    color: "#7960CE",
+    start: "Cả ngày",
+    end: "",
+    allDay: true,
+  },
+  { id: "evt-sang", title: "Daily", subtitle: "", color: "#7960CE", start: "09:00", end: "09:15" },
+  {
+    id: "evt-chieu",
+    title: "Họp đánh giá",
+    subtitle: "Phòng 3",
+    color: "#039BE5",
+    start: "14:30",
+    end: "15:30",
+  },
+];
+
+/** Chữ ký `events.list` thật: mock khai đúng kiểu này nên `params` / `options` được kiểm kiểu. */
+type EventsList = CalendarEventsClient["events"]["list"];
+type EventsListResult = Awaited<ReturnType<EventsList>>;
+
 function fakeCalendar() {
-  const list = vi.fn();
-  const calendar = { events: { list } } as unknown as CalendarEventsClient;
+  const list = vi.fn<EventsList>();
+  const calendar: CalendarEventsClient = { events: { list } };
   return { calendar, list };
+}
+
+/** Phản hồi cố tình sai kiểu (`items` null / object / chuỗi): vượt khỏi `Schema$Events` nên phải ép kiểu. */
+function mockRawData(list: ReturnType<typeof fakeCalendar>["list"], data: unknown) {
+  list.mockResolvedValue({ data } as EventsListResult);
 }
 
 function fakeDeps(calendar: CalendarEventsClient, overrides: Partial<CalendarEventsDeps> = {}) {
@@ -67,6 +104,11 @@ function fakeDeps(calendar: CalendarEventsClient, overrides: Partial<CalendarEve
   const getCalendar = vi.fn<CalendarEventsDeps["getCalendar"]>().mockResolvedValue(calendar);
   const deps: CalendarEventsDeps = { hasCalendarScope, getCalendar, ...overrides };
   return { deps, hasCalendarScope, getCalendar };
+}
+
+/** Promise treo mãi, đúng kiểu trả về của `events.list`. */
+function neverResolves(): Promise<EventsListResult> {
+  return new Promise<EventsListResult>(() => {});
 }
 
 function deferred<T>() {
@@ -156,24 +198,27 @@ describe("getTodayCalendarEvents", () => {
       { signal: expect.any(AbortSignal) },
     );
     // `orderBy: "startTime"` chỉ hợp lệ khi `singleEvents: true` (nếu không Google trả 400).
-    const params = list.mock.calls[0]?.[0];
-    expect(params.singleEvents).toBe(true);
-    expect(params.fields).toBe(CALENDAR_EVENT_FIELDS);
-    expect(list.mock.calls[0]?.[1].signal.aborted).toBe(false);
+    const [params, options] = list.mock.calls[0] ?? [];
+    expect(params?.singleEvents).toBe(true);
+    expect(params?.orderBy).toBe("startTime");
+    expect(params?.fields).toBe(CALENDAR_EVENT_FIELDS);
+    expect(options?.signal?.aborted).toBe(false);
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("items có dữ liệu → đúng kết quả của toTodayCalendarEvents", async () => {
+  it("items có dữ liệu → map đúng, cả ngày lên trước, bỏ sự kiện đã huỷ", async () => {
     const { calendar, list } = fakeCalendar();
     list.mockResolvedValue({ data: { timeZone: WINDOW.timeZone, items: RAW_ITEMS } });
     const { deps } = fakeDeps(calendar);
 
-    const expected = toTodayCalendarEvents(RAW_ITEMS, { timeZone: WINDOW.timeZone });
-    expect(expected.length).toBe(3); // sự kiện đã huỷ bị bỏ, phần còn lại được xếp lại
-    await expect(getTodayCalendarEvents(USER, WINDOW, deps)).resolves.toEqual({
-      status: "ok",
-      events: expected,
-    });
+    const result = await getTodayCalendarEvents(USER, WINDOW, deps);
+    // Thứ tự id khẳng định riêng: lỗi sắp xếp hiện ngay trong thông báo lỗi.
+    expect(result.status === "ok" ? result.events.map((event) => event.id) : null).toEqual([
+      "evt-ca-ngay",
+      "evt-sang",
+      "evt-chieu",
+    ]);
+    expect(result).toEqual({ status: "ok", events: EXPECTED_EVENTS });
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
@@ -185,7 +230,7 @@ describe("getTodayCalendarEvents", () => {
     ["data rỗng", undefined],
   ])("%s → ok với danh sách rỗng, không log", async (_label, data) => {
     const { calendar, list } = fakeCalendar();
-    list.mockResolvedValue({ data: data ?? {} });
+    mockRawData(list, data ?? {});
     const { deps } = fakeDeps(calendar);
 
     await expect(getTodayCalendarEvents(USER, WINDOW, deps)).resolves.toEqual({ status: "ok", events: [] });
@@ -242,7 +287,7 @@ describe("getTodayCalendarEvents", () => {
   it("quá hạn tổng mặc định → error, signal huỷ bằng TimeoutError, dọn timer", async () => {
     vi.useFakeTimers();
     const { calendar, list } = fakeCalendar();
-    const late = deferred<{ data: unknown }>();
+    const late = deferred<EventsListResult>();
     list.mockReturnValue(late.promise);
     const { deps } = fakeDeps(calendar);
 
@@ -254,9 +299,9 @@ describe("getTodayCalendarEvents", () => {
     await expect(pending).resolves.toEqual({ status: "error" });
     expect(CALENDAR_TOTAL_TIMEOUT_MS).toBe(10_000);
     expect(vi.getTimerCount()).toBe(0);
-    const signal: AbortSignal = list.mock.calls[0]?.[1].signal;
-    expect(signal.aborted).toBe(true);
-    expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+    const signal = list.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(true);
+    expect(signal?.reason).toMatchObject({ name: "TimeoutError" });
 
     // Kết quả muộn bị bỏ qua: không đổi kết quả, không log thêm.
     late.resolve({ data: { items: RAW_ITEMS } });
@@ -267,14 +312,14 @@ describe("getTodayCalendarEvents", () => {
   it("totalTimeoutMs nhỏ + events.list treo → error, signal bị abort", async () => {
     vi.useFakeTimers();
     const { calendar, list } = fakeCalendar();
-    list.mockReturnValue(new Promise(() => {}));
+    list.mockReturnValue(neverResolves());
     const { deps } = fakeDeps(calendar, { totalTimeoutMs: 50 });
 
     const pending = getTodayCalendarEvents(USER, WINDOW, deps);
     await vi.advanceTimersByTimeAsync(50);
 
     await expect(pending).resolves.toEqual({ status: "error" });
-    expect(list.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    expect(list.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     expectSafeSingleLog({ userId: USER, error: "TimeoutError" });
   });

@@ -7,6 +7,7 @@ import {
   EVENT_COLOR_BY_ID,
   TODAY_EVENTS_LIMIT,
   UNTITLED_EVENT_TITLE,
+  isEventColor,
   toTodayCalendarEvents,
 } from "./calendar-events";
 
@@ -138,10 +139,26 @@ describe("toTodayCalendarEvents · bỏ sự kiện không dùng được", () =
     expect(toTodayCalendarEvents(raw, { timeZone: VN })).toEqual([]);
   });
 
-  it("múi giờ lạ không ném, chỉ mất giờ", () => {
+  it("múi giờ lạ không ném: giữ sự kiện cả ngày, bỏ sự kiện có giờ", () => {
     const events = toTodayCalendarEvents([timed(), allDay()], { timeZone: "Mars/Olympus" });
-    expect(events).toHaveLength(2);
-    expect(events.map((event) => event.start)).toEqual([ALL_DAY_LABEL, ""]);
+    expect(events.map((event) => event.id)).toEqual(["ev-all"]);
+    expect(events[0].start).toBe(ALL_DAY_LABEL);
+  });
+
+  it("bỏ sự kiện có giờ mà ISO không đọc được (không in được giờ nào)", () => {
+    expect(toTodayCalendarEvents([timed({ start: { dateTime: "khong-phai-ngay" } })], { timeZone: VN })).toEqual([]);
+    expect(toTodayCalendarEvents([timed({ start: { dateTime: "   " } })], { timeZone: VN })).toEqual([]);
+  });
+
+  it("sự kiện cả ngày có `date` rác vẫn giữ (nhãn Cả ngày là đủ để vẽ)", () => {
+    const [event] = toTodayCalendarEvents([allDay({ start: { date: "khong-phai-ngay" } })], { timeZone: VN });
+    expect(event).toMatchObject({ id: "ev-all", start: ALL_DAY_LABEL, allDay: true });
+  });
+
+  it("`end` không đọc được chỉ mất giờ kết thúc, không bỏ sự kiện", () => {
+    const [event] = toTodayCalendarEvents([timed({ end: { dateTime: "khong-phai-ngay" } })], { timeZone: VN });
+    expect(event).toMatchObject({ id: "ev-1", start: "09:00", end: "" });
+    expect(event.allDay).toBeUndefined();
   });
 });
 
@@ -191,6 +208,19 @@ describe("toTodayCalendarEvents · limit", () => {
     expect(toTodayCalendarEvents(many(3), { timeZone: VN, limit: 0 })).toEqual([]);
     expect(toTodayCalendarEvents(many(3), { timeZone: VN, limit: -2 })).toEqual([]);
   });
+
+  it("limit không phải số nguyên (NaN, ∞, 2.5) → dùng TODAY_EVENTS_LIMIT", () => {
+    for (const limit of [Number.NaN, Number.POSITIVE_INFINITY, 2.5]) {
+      expect(toTodayCalendarEvents(many(3), { timeZone: VN, limit })).toHaveLength(3);
+      expect(toTodayCalendarEvents(many(TODAY_EVENTS_LIMIT + 5), { timeZone: VN, limit })).toHaveLength(
+        TODAY_EVENTS_LIMIT,
+      );
+    }
+  });
+
+  it("limit undefined → cũng dùng TODAY_EVENTS_LIMIT", () => {
+    expect(toTodayCalendarEvents(many(3), { timeZone: VN, limit: undefined })).toHaveLength(3);
+  });
 });
 
 describe("toTodayCalendarEvents · tiêu đề và địa điểm", () => {
@@ -221,5 +251,37 @@ describe("toTodayCalendarEvents · màu", () => {
     for (const colorId of ["99", "", "0", undefined, null, 5]) {
       expect(toTodayCalendarEvents([timed({ colorId })], { timeZone: VN })[0].color).toBe(DEFAULT_EVENT_COLOR);
     }
+  });
+
+  it("colorId trùng tên thuộc tính của Object.prototype → màu mặc định, vẫn là chuỗi", () => {
+    for (const colorId of ["__proto__", "constructor", "toString", "valueOf", "hasOwnProperty"]) {
+      const { color } = toTodayCalendarEvents([timed({ colorId })], { timeZone: VN })[0];
+      expect(color).toBe(DEFAULT_EVENT_COLOR);
+      expect(typeof color).toBe("string");
+    }
+  });
+
+  it("mọi màu hàm trả ra đều qua được isEventColor", () => {
+    const raw = ["1", "11", "__proto__", undefined].map((colorId, index) => timed({ id: `ev-${index}`, colorId }));
+    const events = toTodayCalendarEvents(raw, { timeZone: VN });
+    expect(events).toHaveLength(4);
+    for (const event of events) expect(isEventColor(event.color)).toBe(true);
+  });
+});
+
+describe("isEventColor", () => {
+  it("nhận 11 màu trong bảng và màu mặc định", () => {
+    expect(isEventColor(DEFAULT_EVENT_COLOR)).toBe(true);
+    for (const color of Object.values(EVENT_COLOR_BY_ID)) expect(isEventColor(color)).toBe(true);
+  });
+
+  it("từ chối hex lạ, chuỗi tiêm CSS, kiểu không phải chuỗi", () => {
+    for (const value of ["#123456", "red; background: url(x)", "", "  #7960CE  ", null, undefined, 7, {}]) {
+      expect(isEventColor(value)).toBe(false);
+    }
+  });
+
+  it("từ chối tên thuộc tính của Object.prototype", () => {
+    for (const value of ["__proto__", "constructor", "toString"]) expect(isEventColor(value)).toBe(false);
   });
 });

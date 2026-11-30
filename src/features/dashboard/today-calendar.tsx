@@ -12,15 +12,18 @@ import { card, cx } from "@/components/ui/styles";
 import { CalendarConnectPrompt, TodayCalendarError, TodayCalendarSkeleton } from "./today-calendar-states";
 import { useTodayCalendar } from "./use-today-calendar";
 
-/** Cột giờ: sự kiện cả ngày chỉ in một nhãn, không in dòng giờ kết thúc rỗng. */
+/**
+ * Cột giờ: chỉ sự kiện `allDay` in nhãn "Cả ngày". Sự kiện có giờ luôn in giờ bắt đầu,
+ * còn dòng giờ kết thúc chỉ hiện khi Google trả `end` (thiếu `end` là ca hợp lệ).
+ */
 function EventTime({ event }: { event: CalendarEvent }) {
-  if (event.allDay || !event.end) {
+  if (event.allDay) {
     return <div className="w-11 shrink-0 pt-2 text-xs font-medium leading-5">{event.start || ALL_DAY_LABEL}</div>;
   }
   return (
     <div className="w-11 shrink-0 pt-2 text-sm font-medium">
       {event.start}
-      <span className="mt-1 block text-xs font-normal text-muted">{event.end}</span>
+      {event.end ? <span className="mt-1 block text-xs font-normal text-muted">{event.end}</span> : null}
     </div>
   );
 }

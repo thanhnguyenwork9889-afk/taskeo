@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T020-calendar-today` |
 | Tạo từ | `develop` @ `87d443a` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T37** "Thêm scope calendar.readonly + thẻ Lịch làm việc hôm nay" (đã ở `Đang làm` từ trước, giữ nguyên).
@@ -179,11 +179,32 @@ Không có CRITICAL hay HIGH.
 
 ## 5. Fix bug
 
+Commit trước bước 5: `b315d26`. Sửa R1–R16; R17, R18 là chuyện có trước T020 nên ghi vào "việc để sau".
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: bỏ vòng fixpoint, dùng **hai ứng viên + kiểm lại** (lấy offset ở mốc cách một ngày về hai phía, rồi `wallClockAt` xác nhận từng ứng viên) — khuôn `Temporal.getPossibleInstantsFor`. Hai ứng viên hợp lệ → mốc sớm nhất (nửa đêm lặp, giữ hành vi cũ đã đúng); không ứng viên nào hợp lệ → mốc muộn hơn (khoảng trống = đúng mốc nhảy giờ). **Quét vét cạn 418 zone × mỗi ngày 2024–2027 × 3 mốc `now` = 1.832.094 ca, so với một cài đặt tham chiếu độc lập: 0 ngày sai** (code cũ: 16 ngày sai; 1 lượt hay 3 lượt đều 28) | bước 5 |
+| R2 | đã sửa: thêm `normalizeTimeZone` trả tên canonical qua `resolvedOptions().timeZone`, nên mọi biến thể hoa thường gộp về **một** entry; hai `Map` (`canonicalNames`, `partFormatters`) cùng đi qua helper có **trần 64 entry**, quá trần thì xoá entry cũ nhất (vượt trần vẫn đúng kết quả, chỉ mất cache). Đo lại với 8192 biến thể: RSS **+263 MB rỉ tuyến tính → +21 MB rồi phẳng dần**. Kèm lợi về tốc độ: một lần tải thẻ (1 cửa sổ + 40 mốc giờ) **6,18 ms → 0,38 ms** vì không còn dựng formatter cho từng mốc | bước 5 |
+| R3 | đã sửa hai đầu: `EventTime` phân nhánh **chỉ theo `event.allDay`**, dòng giờ kết thúc chỉ render khi `event.end` khác rỗng (sự kiện có giờ mà thiếu `end` là ca hợp lệ); `toSortable` trả `null` cho sự kiện **có giờ** mà `formatTimeInZone` ra `""` nên nó bị bỏ thay vì vẽ nhầm. Sự kiện cả ngày vẫn giữ dù `start.date` là rác | bước 5 |
+| R4 | đã sửa: hàm `eventColor` dùng `Object.hasOwn` (cùng lệ với `config/app.ts`, `drive-notice.ts`, `domain/drive-files.ts`); `colorId` trùng tên thành viên `Object.prototype` → màu mặc định | bước 5 |
+| R5 | đã sửa cả hai chỗ: doc comment `connectGoogleCalendar` và `docs/02-google-cloud.md` giờ nói đúng giới hạn — `disconnectGoogleDrive` thu hồi mọi quyền Google **nhưng** công tắc chỉ ở dạng "ngắt" khi đã cấp `drive.file`, nên người chỉ bật Calendar phải tự gỡ ở trang Tài khoản Google; ghi thành việc để sau | bước 5 |
+| R6 | đã sửa: `docs/04-architecture.md` dòng `actions.ts` thêm `connectGoogleCalendar` và ghi rõ điều kiện hiện công tắc ngắt | bước 5 |
+| R7 | đã sửa (tài liệu): mục "Bảo mật token" trong 02 ghi rõ đây là **rủi ro T020 làm rộng thêm, đã cân nhắc và chấp nhận** — token Picker nay đọc được cả lịch; Google không cho thu hẹp scope của token đã cấp nên sửa thật phải tách OAuth client riêng hoặc bỏ việc xuất token, xem lại ở T73. Không đổi code | bước 5 |
+| R8 | đã sửa: `vi.useFakeTimers({ toFake: ["Date"] })` + `vi.setSystemTime(2026-06-15T12:00:00Z)` (giữa ngày ở mọi múi giờ dùng trong file, xa mốc DST của New York), `expectedWindow()` tính từ chính mốc đó. Agent kiểm bằng **mutation test**: đổi `setSystemTime` sang ngày khác → đúng 8 test cửa sổ fail, tức assert thật sự so với đồng hồ đã đóng băng. Dùng `toFake: ["Date"]` chứ không mặc định, vì route đọc body qua `Response.json()` của undici và có `await import()` | bước 5 |
+| R9 | đã sửa: +18 test. Nửa đêm **không tồn tại** (`Asia/Beirut` 29/03/2026, `Africa/Cairo` 24/04/2026, 23 h); nửa đêm **lặp hai lần thật** (`America/Havana` 01/11/2026, `Atlantic/Azores` 25/10/2026, 25 h); lệch 30/45 phút (`Asia/Kathmandu`, `Australia/Eucla`, `Pacific/Chatham`, `Australia/Lord_Howe` 23,5 h và 24,5 h); `normalizeTimeZone` gộp biến thể và bí danh; nhồi 200 zone quá trần cache vẫn đúng kết quả. **Đính chính đề bài:** `Asia/Beirut` 24/10 và `America/Santiago` 04/04 **không** phải nửa đêm lặp — hai zone đó lùi giờ lúc 24:00 nên nửa đêm vẫn duy nhất; test được giữ với nhãn đúng bản chất | bước 5 |
+| R10 | đã sửa: bỏ import `toTodayCalendarEvents` khỏi file test, viết `EXPECTED_EVENTS` literal đầy đủ (gồm literal màu và nhãn, cố ý không import hằng — import lại chính là kiểu tự-khẳng-định mà R10 phàn nàn), khẳng định thứ tự `id` riêng rồi `toEqual` cả kết quả. Agent kiểm "test có bite" bằng cách tạm đảo hai id → ca fail đúng mong đợi, rồi hoàn nguyên | bước 5 |
+| R11 | đã sửa: `vi.fn<CalendarEventsClient["events"]["list"]>()`, bỏ `as unknown as`; `params?.singleEvents` / `orderBy` / `fields` giờ được kiểm kiểu theo `Params$Resource$Events$List` thật, và thêm hẳn một assert cho `orderBy`. Còn **một** chỗ ép kiểu cố ý, gói trong helper `mockRawData` có comment — ca test đó mô phỏng Google trả dữ liệu sai kiểu nên không diễn tả được bằng kiểu đúng | bước 5 |
+| R12 | đã sửa: bỏ `status` khỏi `RawCalendarEvent` (`CALENDAR_EVENT_FIELDS` vẫn xin `status` như cũ, nó chỉ dùng để loại sự kiện `cancelled`); bỏ `export` của `RawCalendarEvent` / `RawEventDateTime` sau khi grep xác nhận không nơi nào ngoài file dùng | bước 5 |
+| R13 | đã sửa: `Number.isInteger` quyết định "limit dùng được", nên `NaN` / `Infinity` / `2.5` → `TODAY_EVENTS_LIMIT`; giữ hợp đồng cũ "limit 0 hoặc âm → mảng rỗng" (đã có test, caller có thể dựa vào) và viết lại docstring cho đúng cả hai ca | bước 5 |
+| R14 | đã sửa: `domain/calendar-events.ts` xuất `isEventColor` (Set gồm `DEFAULT_EVENT_COLOR` + 11 giá trị của bảng, so khớp chính xác); guard client dùng nó thay cho `typeof === "string"`, **không** chép danh sách hex sang client. Hex lạ hay chuỗi tiêm CSS → phản hồi bị coi là sai hình dạng | bước 5 |
+| R15 | đã sửa: `CALENDAR_TODAY_QUERY_KEY` / `calendarTodayQueryKey` chuyển sang `features/dashboard/today-calendar-query.ts`, bỏ khỏi `query-keys.ts` + test (test tương ứng chuyển theo); grep xác nhận không còn nơi nào import từ `@/components/layout/query-keys`. `docs/04` đã sửa theo | bước 5 |
+| R16 | đã sửa: bỏ `expect(json.error.code)` trùng với `toEqual` ngay trên nó | bước 5 |
+| R17 | **bỏ qua: có trước T020, ngoài phạm vi.** `handleUnexpected` log `message` / `stack` là quy ước dùng chung cho **mọi** route của repo; đổi nó là việc riêng. Hôm nay không có lỗi gaxios nào tới được đây (mọi thứ trong `getTodayCalendarEvents` nằm trong `runWithDeadline` không bao giờ ném), và không rò ra phản hồi HTTP. Ghi vào việc để sau | — |
+| R18 | **bỏ qua: có trước T020.** `getGrantedGoogleScopes` là export chết từ trước, T020 không thêm cũng không dùng. Ghi vào việc để sau | — |
+| R19 | **đã thử rồi bỏ qua.** Agent R1/R2 nêu thêm: route gửi **chuỗi thô** của client xuống tham số `timeZone` của Google, mà ICU nhận tên sai hoa thường còn Google có thể không. Tôi đã đổi route sang `normalizeTimeZone(value) ?? DEFAULT_TIME_ZONE` và **test đỏ ngay**: tên canonical của ICU cho `Asia/Ho_Chi_Minh` là **`Asia/Saigon`** (bí danh tzdata). Tức "làm chặt" ấy sẽ đổi tên múi giờ gửi cho Google trong **ca thường gặp nhất** sang một tên tôi không kiểm được là Google có nhận hay không → đổi hành vi thật, không phải làm chặt. **Đã hoàn nguyên.** Rủi ro còn lại rất hẹp: client của app luôn gửi `Intl…resolvedOptions().timeZone` (đã canonical); chỉ ai cố tình gửi tên sai hoa thường mới có thể bị Google trả 400 → route 502 → thẻ hiện khối lỗi có "Thử lại". Ghi vào việc để sau | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa (`verifier`): typecheck ✅ · lint ✅ · test ✅ **78 file / 2170 test** (+33 so với trước bước 5) · build ✅.
+Thêm: `src/domain/time-zone.test.ts` + `src/app/api/calendar` chạy hai lần với `TZ=UTC` và `TZ=America/New_York`, cả bốn lần 54/54 — hai bộ test tất định, không phụ thuộc múi giờ máy.
 
 ## 6. Review lại
 

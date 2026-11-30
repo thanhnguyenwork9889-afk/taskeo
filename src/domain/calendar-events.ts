@@ -47,20 +47,38 @@ export const EVENT_COLOR_BY_ID: Record<string, string> = {
   "11": "#D50000", // Tomato
 };
 
+/** Mọi màu viền hợp lệ: 11 màu Google cộng màu mặc định. */
+const EVENT_COLORS: ReadonlySet<string> = new Set([DEFAULT_EVENT_COLOR, ...Object.values(EVENT_COLOR_BY_ID)]);
+
+/**
+ * `value` có đúng là một màu trong bảng trên không. Client dùng để kiểm phản hồi
+ * `/api/calendar/today`: `color` chảy vào `style` nên không nhận chuỗi lạ, kể cả từ Google.
+ */
+export function isEventColor(value: unknown): value is string {
+  return typeof value === "string" && EVENT_COLORS.has(value);
+}
+
+/** `colorId` của Google → hex trong bảng; không có trong bảng (kể cả tên của `Object.prototype`) → màu mặc định. */
+function eventColor(colorId: string): string {
+  return Object.hasOwn(EVENT_COLOR_BY_ID, colorId) ? EVENT_COLOR_BY_ID[colorId] : DEFAULT_EVENT_COLOR;
+}
+
 /** Mốc bắt đầu / kết thúc như Google trả (`Schema$EventDateTime`). */
-export interface RawEventDateTime {
+interface RawEventDateTime {
   /** RFC3339 khi sự kiện có giờ. */
   dateTime?: string | null;
   /** YYYY-MM-DD khi sự kiện cả ngày. */
   date?: string | null;
 }
 
-/** Hình dạng tối thiểu của một sự kiện Google mà `toTodayCalendarEvents` cần. */
-export interface RawCalendarEvent {
+/**
+ * Hình dạng tối thiểu của một sự kiện Google mà `toTodayCalendarEvents` cần. Không có `status`:
+ * `toRawCalendarEvent` dùng `status` để loại sự kiện đã huỷ rồi bỏ luôn, không mang theo.
+ */
+interface RawCalendarEvent {
   id?: string | null;
   summary?: string | null;
   location?: string | null;
-  status?: string | null;
   colorId?: string | null;
   start?: RawEventDateTime | null;
   end?: RawEventDateTime | null;
@@ -113,39 +131,44 @@ interface SortableEvent {
   value: number;
 }
 
-function toSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent {
+/** `null` khi sự kiện có giờ mà không ra được giờ nào: thẻ không vẽ nổi một dòng giờ rỗng. */
+function toSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent | null {
   const base = {
     id: raw.id ?? "",
     title: (raw.summary ?? "").trim() || UNTITLED_EVENT_TITLE,
     subtitle: (raw.location ?? "").trim(),
-    color: EVENT_COLOR_BY_ID[raw.colorId ?? ""] ?? DEFAULT_EVENT_COLOR,
+    color: eventColor(raw.colorId ?? ""),
   };
   const startAt = raw.start?.dateTime;
   if (!startAt) {
     const date = raw.start?.date ?? "";
     return { event: { ...base, start: ALL_DAY_LABEL, end: "", allDay: true }, group: 0, value: startValue(date) };
   }
-  const endAt = raw.end?.dateTime;
   const start = formatTimeInZone(startAt, timeZone);
+  if (!start) return null;
+  const endAt = raw.end?.dateTime;
   const end = endAt ? formatTimeInZone(endAt, timeZone) : "";
   return { event: { ...base, start, end }, group: 1, value: startValue(startAt) };
 }
 
 /**
  * Sự kiện thô của Google → danh sách thẻ vẽ được: xếp theo mốc bắt đầu thật (sự kiện cả ngày
- * lên trước), rồi cắt còn `limit` (mặc định `TODAY_EVENTS_LIMIT`). `raw` là dữ liệu từ mạng
- * nên tự thu hẹp kiểu bằng guard: phần tử lạ chỉ bị bỏ, không ném. Không sửa `raw`.
+ * lên trước), rồi cắt còn `limit`. `limit` vắng hoặc không phải số nguyên (NaN, ∞, 2.5) →
+ * `TODAY_EVENTS_LIMIT`; `limit` 0 hoặc âm → mảng rỗng. `raw` là dữ liệu từ mạng nên tự thu hẹp
+ * kiểu bằng guard: phần tử lạ chỉ bị bỏ, không ném. Không sửa `raw`.
  */
 export function toTodayCalendarEvents(
   raw: readonly unknown[],
   options: { timeZone: string; limit?: number },
 ): CalendarEvent[] {
-  const limit = options.limit ?? TODAY_EVENTS_LIMIT;
+  const requested = options.limit;
+  const limit = requested !== undefined && Number.isInteger(requested) ? requested : TODAY_EVENTS_LIMIT;
   if (limit <= 0) return [];
   return raw
     .map(toRawCalendarEvent)
     .filter((event): event is RawCalendarEvent => event !== null)
     .map((event) => toSortable(event, options.timeZone))
+    .filter((sortable): sortable is SortableEvent => sortable !== null)
     .sort((a, b) => a.group - b.group || a.value - b.value)
     .slice(0, limit)
     .map((sortable) => sortable.event);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
+import { CALENDAR_NOT_CONNECTED_CODE, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/domain/calendar-events";
 import { DEFAULT_TIME_ZONE } from "@/domain/time-zone";
 import type { CalendarEvent } from "@/domain/types";
 import {
@@ -112,11 +112,25 @@ describe("fetchTodayEvents", () => {
     ["allDay là chuỗi", { data: { events: [{ ...ALL_DAY, allDay: "true" }] }, error: null }],
     ["allDay là số", { data: { events: [{ ...ALL_DAY, allDay: 1 }] }, error: null }],
     ["một phần tử trong nhiều phần tử bị sai", { data: { events: [EVENT, { id: "e3" }] }, error: null }],
+    ["color là hex ngoài bảng màu", { data: { events: [{ ...EVENT, color: "#123456" }] }, error: null }],
+    ["color là chuỗi tiêm CSS", { data: { events: [{ ...EVENT, color: "red; background: url(x)" }] }, error: null }],
+    ["color có khoảng trắng kèm", { data: { events: [{ ...EVENT, color: "  #7960CE " }] }, error: null }],
+    ["color là tên thuộc tính Object.prototype", { data: { events: [{ ...EVENT, color: "__proto__" }] }, error: null }],
   ])("200 sai hình dạng (%s) → lỗi hình dạng", async (_label, body) => {
     stubFetch(jsonResponse(body));
     const error = await rejection(fetchTodayEvents({ tz: "UTC" }));
     expect(error.status).toBe(200);
     expect(error.message.trim().length).toBeGreaterThan(0);
+  });
+
+  it("200 với mọi màu trong bảng màu của domain → hợp lệ", async () => {
+    const events = [DEFAULT_EVENT_COLOR, ...Object.values(EVENT_COLOR_BY_ID)].map((color, index) => ({
+      ...EVENT,
+      id: `e${index}`,
+      color,
+    }));
+    stubFetch(jsonResponse({ data: { events }, error: null }));
+    await expect(fetchTodayEvents({ tz: "UTC" })).resolves.toEqual(events);
   });
 
   it("200 với allDay = false → hợp lệ", async () => {

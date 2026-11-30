@@ -1,3 +1,4 @@
+import { isEventColor } from "@/domain/calendar-events";
 import type { CalendarEvent } from "@/domain/types";
 
 // Gọi `GET /api/calendar/today` từ trình duyệt (T020). Không import server/: dạng phản hồi
@@ -37,11 +38,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 6 trường bắt buộc đều là chuỗi, `allDay` nếu có phải boolean. */
+/**
+ * 5 trường chuỗi bắt buộc, `allDay` nếu có phải boolean, và `color` phải là một màu trong bảng
+ * của `domain/calendar-events`: `color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ.
+ */
 function isCalendarEvent(value: unknown): value is CalendarEvent {
   if (!isRecord(value)) return false;
-  const texts = [value.id, value.start, value.end, value.title, value.subtitle, value.color];
+  const texts = [value.id, value.start, value.end, value.title, value.subtitle];
   if (!texts.every((field) => typeof field === "string")) return false;
+  if (!isEventColor(value.color)) return false;
   return value.allDay === undefined || typeof value.allDay === "boolean";
 }
 
