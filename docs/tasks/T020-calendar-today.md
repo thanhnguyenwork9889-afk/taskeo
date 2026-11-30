@@ -289,7 +289,7 @@ và hai phương án bị loại, màu xấp xỉ, chỉ lịch `primary`; mục
 nay mang cả scope Calendar), `docs/06-api.md` (route mới + mã `calendar_not_connected`),
 `docs/04-architecture.md` (file mới trong cây, hai cờ của viewer, công tắc Google).
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `628e7a1`, ngày 2026-11-30
 
 **Sheet nhiệm vụ:** dòng T37 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
