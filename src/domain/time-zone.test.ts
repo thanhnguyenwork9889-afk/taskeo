@@ -55,6 +55,19 @@ describe("normalizeTimeZone", () => {
     expect(normalizeTimeZone(DEFAULT_TIME_ZONE)).toBe(canonical);
   });
 
+  // Ghim sự thật đã làm T020 phải hoàn nguyên một thay đổi ở route: "canonical" của ICU là bí
+  // danh cũ, nên kết quả KHÔNG an toàn để gửi cho dịch vụ ngoài (xem JSDoc của hàm).
+  it("trả bí danh cũ của ICU, không phải tên IANA hiện đại", () => {
+    expect(normalizeTimeZone(DEFAULT_TIME_ZONE)).not.toBe(DEFAULT_TIME_ZONE);
+    expect(normalizeTimeZone("Asia/Ho_Chi_Minh")).toBe("Asia/Saigon");
+    expect(normalizeTimeZone("Asia/Kolkata")).toBe("Asia/Calcutta");
+  });
+
+  it("không idempotent với dạng offset: kết quả bị chính regex tên từ chối", () => {
+    expect(normalizeTimeZone("+07")).toBe("+07:00");
+    expect(normalizeTimeZone("+07:00")).toBeNull();
+  });
+
   it("giữ tên đã canonical và nhận bí danh", () => {
     expect(normalizeTimeZone("UTC")).toBe("UTC");
     expect(normalizeTimeZone("utc")).toBe("UTC");

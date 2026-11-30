@@ -160,7 +160,16 @@ Taskeo/                      appProperties.taskeoRole = "root"
 - Nút gửi form tới server action `connectGoogleCalendar` (`src/server/auth/actions.ts`), cùng khuôn `connectGoogleDrive`: `buildIncrementalAuthorizationParams([calendarRead])` → `scope` gửi đi là `openid email profile …/calendar.readonly`, giữ `access_type=offline`, `prompt=consent`, `include_granted_scopes=true`; `login_hint` = email trong phiên; `redirectTo` chỉ nhận đường dẫn nội bộ.
 - `getViewer()` trả `calendarConnected` (chỉ boolean). Hai cờ `driveConnected` / `calendarConnected` đọc `Account.scope` **một lần** qua `getGoogleConnections` (`src/server/google/granted-scopes.ts`) — layout cần cả hai ở mỗi lần render.
 - **Granular consent:** bỏ tick ô Calendar ở màn đồng ý → `Account.scope` không có scope → thẻ vẫn hiện lời mời, không lỗi.
-- **Ngắt kết nối:** không có nút riêng cho Calendar. Công tắc "Ngắt kết nối Google Drive" thu hồi **mọi** quyền Google (xem "Ngắt kết nối Drive"), nên `calendarConnected` cũng về false — **nhưng** công tắc đó chỉ hiện ở dạng "ngắt" khi đã cấp `drive.file` (`drive-switch.tsx` render form *kết nối* khi `driveConnected` là false). Người **chỉ** bật Calendar mà chưa bật Drive vì vậy **không có đường ngắt trong app**: họ phải tự gỡ quyền ở trang Tài khoản Google → Bảo mật → Ứng dụng bên thứ ba. Việc để sau: cho phép ngắt khi chỉ có Calendar (T020).
+- **Ngắt kết nối:** một công tắc duy nhất ở sidebar cho **mọi** quyền Google (`drive-switch.tsx`), vì Google không thu hồi riêng từng scope — `disconnectGoogleDrive` gỡ tất cả. Công tắc ở dạng "ngắt" khi đã cấp `drive.file` **hoặc** `calendar.readonly`, nên người chỉ bật Calendar từ thẻ lịch vẫn rút lại được ngay trong app (quyết định của người dùng khi review T020; trước đó công tắc chỉ theo `driveConnected` và họ phải tự gỡ ở trang Tài khoản Google). Nhãn và chữ hộp xác nhận theo đúng quyền đang có — hàm thuần `googleStatus` / `googleSwitchRow` / `googleDisconnectCopy` ở `drive-status.ts`:
+
+  | Quyền đang có | Tên hàng | Hộp xác nhận |
+  |---|---|---|
+  | chưa có gì | "Google Drive" (tắt, bấm → `connectGoogleDrive`) | — |
+  | chỉ Drive | "Google Drive" | "Ngắt kết nối Google Drive?" |
+  | chỉ Calendar | "Google Calendar" | "Ngắt kết nối Google Calendar?" |
+  | cả hai | "Google Drive · Lịch" | "Ngắt kết nối Google?" |
+
+  Khi chưa cấp quyền nào, công tắc vẫn là nút kết nối **Drive** như cũ; lời mời Calendar nằm ở thẻ lịch, không chuyển vào sidebar. Khối "Dung lượng Google" đọc riêng `driveConnected` (nó gọi Drive API).
 - Chọn nhầm tài khoản: `guardSignIn` chặn và chuyển về `/?drive=wrong-account` — thông báo mang chữ "Drive" dù người dùng vừa bấm kết nối Calendar. Việc để sau (`drive-notice.ts`).
 
 **Cách chạy:**

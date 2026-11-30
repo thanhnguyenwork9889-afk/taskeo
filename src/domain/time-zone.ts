@@ -60,6 +60,12 @@ function partFormatter(timeZone: string): Intl.DateTimeFormat {
  * Tên canonical của một múi giờ runtime hiểu được, hoặc `null`. Chuẩn hoá vì ICU nhận cả
  * `"asia/ho_chi_minh"`, `"ASIA/HO_CHI_MINH"`, `"US/Pacific"`… — gộp hết về một tên để hai
  * cache trên không nở theo số biến thể client gửi lên.
+ *
+ * **Chỉ dùng trong nội bộ module này (khoá cache), đừng gửi kết quả ra ngoài.** "Canonical" của
+ * ICU là **bí danh cũ**, không phải tên IANA hiện đại: `Asia/Ho_Chi_Minh` → `"Asia/Saigon"`,
+ * `Asia/Kolkata` → `"Asia/Calcutta"`, `Europe/Kyiv` → `"Europe/Kiev"`, `"+07"` → `"+07:00"`
+ * (chuỗi mà chính `TIME_ZONE_NAME` ở trên từ chối, nên hàm này không idempotent). T020 đã thử
+ * cho route gửi tên canonical xuống `events.list` của Google rồi hoàn nguyên vì lý do đó.
  */
 export function normalizeTimeZone(value: unknown): string | null {
   if (typeof value !== "string") return null;
