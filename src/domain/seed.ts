@@ -1,5 +1,18 @@
+import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/domain/calendar-events";
+import { addIsoDays, isoWeekday, startOfWeek } from "@/domain/calendar-window";
 import { addDays, toISODate } from "@/domain/dates";
-import type { Activity, CalendarEvent, Priority, Space, Task, TaskStatus, WorkspaceFile, WorkspaceState } from "@/domain/types";
+import type {
+  Activity,
+  CalendarEvent,
+  CalendarRangeEvent,
+  ISODate,
+  Priority,
+  Space,
+  Task,
+  TaskStatus,
+  WorkspaceFile,
+  WorkspaceState,
+} from "@/domain/types";
 
 // Dữ liệu mẫu cho chế độ demo, lấy từ prototype. Ngày tháng tính tương đối theo hôm nay.
 
@@ -58,6 +71,50 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
   { id: "ev-2", start: "14:00", end: "15:30", title: "Review thiết kế website", subtitle: "Website redesign", color: "#4C91C9" },
   { id: "ev-3", start: "19:00", end: "20:00", title: "Luyện IELTS Speaking", subtitle: "Road to 7.0", color: "#CB9840" },
 ];
+
+/**
+ * Một sự kiện mẫu của trang Lịch, đặt theo **số ngày lệch so với thứ Hai** của tuần đang xem
+ * nên dữ liệu luôn rơi đúng tuần người dùng mở. `start` rỗng nghĩa là sự kiện cả ngày.
+ * Màu lấy từ bảng `EVENT_COLORS` của `domain/calendar-events.ts` để `isEventColor` nhận —
+ * `#4C91C9` / `#CB9840` của `SAMPLE_EVENTS` không thuộc bảng đó nên không dùng lại ở đây.
+ */
+type RangeEventSeed = [
+  id: string,
+  dayOffset: number,
+  spanDays: number,
+  start: string,
+  end: string,
+  title: string,
+  subtitle: string,
+  color: string,
+];
+
+const RANGE_EVENTS: RangeEventSeed[] = [
+  ["ev-w1", 0, 1, "09:00", "10:00", "Họp kế hoạch tuần", "Viewix Factory", DEFAULT_EVENT_COLOR],
+  ["ev-w2", 1, 1, "14:00", "15:30", "Review thiết kế website", "Website redesign", EVENT_COLOR_BY_ID["7"]],
+  ["ev-w3", 2, 3, "", "", "Tuần ra mắt bộ nhận diện", "Brand identity", EVENT_COLOR_BY_ID["3"]],
+  ["ev-w4", 2, 1, "08:30", "09:30", "Chốt lịch bảo trì khách hàng", "Vận hành dịch vụ", EVENT_COLOR_BY_ID["2"]],
+  ["ev-w5", 3, 1, "19:00", "20:00", "Luyện IELTS Speaking", "Road to 7.0", EVENT_COLOR_BY_ID["5"]],
+  ["ev-w6", 4, 1, "10:00", "11:00", "Duyệt nội dung blog tháng", "Viewix Content (Blog)", EVENT_COLOR_BY_ID["10"]],
+];
+
+/**
+ * Sự kiện mẫu cho chế độ demo của trang Lịch, rải quanh **tuần chứa `today`** (thứ Hai → Chủ
+ * nhật) để lưới tuần và lưới tháng đều có gì mà vẽ. Tất định: chỉ phụ thuộc `today`, không đọc
+ * đồng hồ, không random — mọi ngày trong cùng một tuần cho cùng một danh sách.
+ * `today` không phải `YYYY-MM-DD` → mảng rỗng (không có tuần nào để rải vào).
+ */
+export function sampleRangeEvents(today: ISODate): CalendarRangeEvent[] {
+  if (isoWeekday(today) === 0) return [];
+  const monday = startOfWeek(today);
+  return RANGE_EVENTS.map(([id, dayOffset, spanDays, start, end, title, subtitle, color]) => {
+    const date = addIsoDays(monday, dayOffset);
+    const range = { date, endDate: addIsoDays(date, Math.max(spanDays, 1) - 1) };
+    return start
+      ? { id, start, end, title, subtitle, color, ...range }
+      : { id, start: ALL_DAY_LABEL, end: "", title, subtitle, color, allDay: true, ...range };
+  });
+}
 
 function pastActivities(now: Date): Activity[] {
   return PAST_COMPLETIONS.flatMap((count, index) => {
