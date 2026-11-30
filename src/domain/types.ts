@@ -78,6 +78,16 @@ export interface CalendarEvent {
   allDay?: boolean;
 }
 
+/**
+ * Sự kiện kèm khoảng ngày nó phủ, cho lưới tuần / tháng (T021). `endDate` **inclusive**: sự
+ * kiện cả ngày 3 ngày có `endDate` là ngày cuối thật, không phải mốc exclusive của Google.
+ * Kế thừa `CalendarEvent` nên thẻ Tổng quan, `SAMPLE_EVENTS` và `TodayEventsResponse` không đổi.
+ */
+export interface CalendarRangeEvent extends CalendarEvent {
+  date: ISODate;
+  endDate: ISODate;
+}
+
 export interface WorkspaceState {
   version: 1;
   spaces: Space[];
@@ -146,4 +156,9 @@ export interface DriveStorageResponse {
 /** Phần `data` của `GET /api/calendar/today`: sự kiện hôm nay của lịch `primary`. */
 export interface TodayEventsResponse {
   events: CalendarEvent[];
+}
+
+/** Phần `data` của `GET /api/calendar/events`: sự kiện lịch `primary` trong một khoảng ngày. */
+export interface RangeEventsResponse {
+  events: CalendarRangeEvent[];
 }
