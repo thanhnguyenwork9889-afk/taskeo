@@ -91,13 +91,24 @@ Rủi ro / phụ thuộc:
 - **Chưa cache / rate limit (T73):** mỗi lần đổi cửa sổ ngoài `staleTime` là một `events.list` thật.
 - **Bất đối xứng mã lỗi có chủ ý:** `tz` sai thì im lặng về mặc định, `from` / `to` sai thì 400. Ghi rõ trong `06`.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-11-30) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `eb5d809` | +28 (`time-zone`: biên cửa sổ trùng mốc DST ở cả hai đầu, mốc lịch sử 2025) | ✅ | ✅ | ✅ | ✅ |
+| P2 | `7ca9ee7` | +40 (`calendar-window`, có vòng lặp đổi `process.env.TZ` để chứng minh độc lập múi giờ máy) | ✅ | ✅ | ✅ | ✅ |
+| P10 | `ad336f5` | 0 — vitest chỉ nhận `src/**/*.test.ts` (`environment: node`), không test `.tsx` | ✅ | ✅ | ✅ | ✅ |
+
+Số test: 2181 (trước T021) → **2249**.
+
+Bốn lệnh chạy bằng `verifier` sau mốc gộp P1 + P2 + P10 (ba phần độc lập, khác file hoàn toàn): cả bốn xanh, 79/79 file, 2249/2249 test.
+
+Ghi chú khi làm:
+- P1 kiểm chứng thêm ngoài bộ test (theo đúng cách T020 đóng R1): so `rangeInTimeZone(d, d, zone)` với một cài đặt tham chiếu độc lập trên 418 múi giờ × mọi ngày 2024–2026 (~458.000 cửa sổ) — 0 ca lệch. File quét là file tạm, đã xoá.
+- `deviceTimeZone()` **không** re-export từ `features/dashboard`: grep cho thấy chỉ có một nơi gọi, nên P12 import thẳng từ `@/domain/time-zone`.
+- `rangeInTimeZone` là hàm total: `to` trước `from` → cửa sổ một ngày; ngày sai dạng → lấy đầu còn lại, cả hai sai → `1970-01-01`. Việc báo lỗi vẫn thuộc Zod ở P5, hàm domain chỉ là lưới an toàn.
 
 ## 4. Review code
 
