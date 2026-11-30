@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CALENDAR_RANGE_MAX_DAYS, isoDaysBetween } from "@/domain/calendar-window";
 import {
   ACTIVITY_TYPES,
   DEFAULT_SPACE_ICON,
@@ -95,10 +96,18 @@ function isDueYearInRange(value: string): boolean {
   return year >= PROJECT_DUE_YEAR_MIN && year <= PROJECT_DUE_YEAR_MAX;
 }
 
+/**
+ * Ngày lịch ở input API: chuỗi `YYYY-MM-DD` là ngày có thật, năm 1900–2100.
+ * Dùng chung cho hạn dự án / công việc (`projectDueDateSchema`, thêm `null`) và cho `from` / `to`
+ * của `GET /api/calendar/events` (bắt buộc, không nhận `null`).
+ */
+const calendarDateSchema = isoDate.refine(
+  (value) => isRealIsoDate(value) && isDueYearInRange(value),
+  "Ngày không hợp lệ",
+);
+
 /** Hạn dự án ở input API: ngày `YYYY-MM-DD` có thật, năm 1900–2100, hoặc `null` để xoá hạn. */
-export const projectDueDateSchema = isoDate
-  .refine((value) => isRealIsoDate(value) && isDueYearInRange(value), "Ngày không hợp lệ")
-  .nullable();
+export const projectDueDateSchema = calendarDateSchema.nullable();
 
 const projectName = z
   .string()
@@ -271,6 +280,39 @@ export const attachFileInputSchema = z.strictObject({
 });
 
 export type AttachFileInput = z.infer<typeof attachFileInputSchema>;
+
+/** Độ dài tối đa của `?tz=`: tên múi giờ IANA dài nhất chưa tới 40 ký tự, 64 là dư dả. */
+export const TIME_ZONE_MAX_LENGTH = 64;
+
+/**
+ * Query đọc sự kiện lịch trong một khoảng ngày (`GET /api/calendar/events`). Không strict như các
+ * schema query khác trong file: key lạ bị bỏ qua, vì route đã lọc trước bằng `queryToObject` +
+ * `LIST_CALENDAR_EVENTS_QUERY_KEYS`.
+ *
+ * `from` / `to` bắt buộc và inclusive hai đầu; khoảng rộng nhất là một lưới tháng
+ * (`CALENDAR_RANGE_MAX_DAYS` = 42 ngày inclusive ⇒ `isoDaysBetween` tối đa 41) — quyết định D2.
+ * `tz` chỉ bị chặn độ dài: tên múi giờ sai **không** làm route 400, route tự về `DEFAULT_TIME_ZONE`
+ * qua `isSupportedTimeZone` (bất đối xứng có chủ ý, như `GET /api/calendar/today`).
+ */
+export const listCalendarEventsQuerySchema = z
+  .object({
+    from: calendarDateSchema,
+    to: calendarDateSchema,
+    tz: emptyToUndefined(z.string().max(TIME_ZONE_MAX_LENGTH, `Múi giờ tối đa ${TIME_ZONE_MAX_LENGTH} ký tự`)),
+  })
+  .refine((query) => isoDaysBetween(query.from, query.to) >= 0, {
+    message: "Ngày kết thúc không được trước ngày bắt đầu",
+    path: ["to"],
+  })
+  .refine((query) => isoDaysBetween(query.from, query.to) <= CALENDAR_RANGE_MAX_DAYS - 1, {
+    message: `Khoảng ngày tối đa ${CALENDAR_RANGE_MAX_DAYS} ngày`,
+    path: ["to"],
+  });
+
+/** Danh sách key query mà `GET /api/calendar/events` đọc. */
+export const LIST_CALENDAR_EVENTS_QUERY_KEYS = ["from", "to", "tz"] as const;
+
+export type ListCalendarEventsQuery = z.infer<typeof listCalendarEventsQuerySchema>;
 
 export type QueryObjectResult = { ok: true; value: Record<string, string> } | { ok: false; key: string };
 
