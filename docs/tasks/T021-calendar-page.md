@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T021-calendar-page` |
 | Tạo từ | `develop` @ `27fc87a` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo tuần/tháng)" (ghi chú: "calendar-view dùng SAMPLE_EVENTS. Backlog B7"). Dòng đã ở `Đang làm` từ trước, giữ nguyên.
@@ -126,11 +126,31 @@ Ghi chú khi làm:
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (song song trên `git diff develop...HEAD`): `layer-reviewer`, `typescript-reviewer`, `security-reviewer`.
+Cả ba đều kết luận **không có CRITICAL, không có HIGH**. 18 phát hiện sau khi gộp và bỏ trùng.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `domain/calendar-events.ts` `timedRange` | Phép "kết thúc đúng 00:00 địa phương thì lùi một ngày" so **nhãn** `formatTimeInZone(...) === "00:00"` nên sai ở ngày DST. Asia/Beirut 2025-03-30 (ngày bắt đầu lúc 01:00 vì 00:00 không tồn tại): sự kiện kết thúc `2025-03-29T22:00:00Z` đúng lúc ngày 30/03 bắt đầu nhưng nhãn là "01:00" → không lùi → hiện thừa ở ô 30/03. America/Havana 2025-11-02 (nửa đêm lặp): sự kiện kết thúc `2025-11-02T05:00:00Z` có nhãn "00:00" → lùi → **mất** khỏi ô 02/11 dù nó phủ 00:00–01:00 của ngày đó | typescript |
+| R2 | MEDIUM | `features/calendar/calendar-params.ts:29` | `CALENDAR_VIEW_LABEL` ("Tuần" / "Tháng") nằm trong feature, trong khi quy ước là nhãn theo enum lấy từ `domain/labels.ts` (tiền lệ: `docs-params.ts` import `DOC_KIND_LABEL`) | layer |
+| R3 | MEDIUM | `domain/calendar-grid.ts` `eventsByDay`, `features/calendar/event-chip.tsx` | Sự kiện **có giờ** kéo dài nhiều ngày hiện ở ô giữa với nhãn giờ bắt đầu ("22:00") dù hôm đó nó chạy cả ngày, và bị xếp theo chuỗi "22:00" nên rơi xuống dưới các sự kiện buổi sáng. Ô giữa không biết mình ở phần nào của sự kiện | typescript |
+| R4 | MEDIUM | `app/api/calendar/events/route.ts`, `server/google/calendar-events.ts` | Chưa rate limit, chưa cache: mỗi request hợp lệ tốn 1 truy vấn scope + 1 lần lấy / refresh token + 1 `events.list`. Route không truyền `request.signal` xuống nên request bị client huỷ vẫn chạy hết (tối đa 10 s). Quota Google là của project chung nên một user lạm dụng có thể làm 502 lan sang `/api/calendar/today` | security |
+| R5 | LOW | `features/calendar/day-cell.tsx:20`, `calendar-states.tsx:26` | `CELL_MIN_HEIGHT` và `SKELETON_CELL_HEIGHT` là hai bản chép chuỗi class giống hệt, chỉ có comment giữ đồng bộ; lệch một bên thì lưới giật chiều cao khi dữ liệu về | layer (P12 cũng tự ghi nhận) |
+| R6 | LOW | `domain/validation.ts:285`, `domain/time-zone.ts:15` | Số 64 có hai hằng: `TIME_ZONE_MAX_LENGTH` (mới) và `MAX_TIME_ZONE_LENGTH` (sẵn có, không export) | layer |
+| R7 | LOW | `features/calendar/use-calendar-events.ts` | `deviceTimeZone()` chạy mỗi lần render, dựng một `Intl.DateTimeFormat` mới (~34 KB native mỗi cái theo chính ghi chú của `time-zone.ts`) chỉ để làm query key | typescript |
+| R8 | LOW | `features/calendar/calendar-events-api.ts:62-69` | Guard `isIsoDate` chỉ kiểm regex nên `"2026-99-99"` lọt qua; lưới chuẩn hoá bằng `Date.UTC` nên sự kiện rơi vào ngày lạ thay vì bị từ chối | typescript |
+| R9 | LOW | `features/calendar/calendar-states.tsx:38-40` | Khung chờ có `role="status"` nhưng chứa `WeekdayHeader` với `sr-only` "Thứ Hai…Chủ nhật", nên trình đọc màn hình đọc cả bảy thứ mỗi lần vào vùng trạng thái | typescript |
+| R10 | LOW | `features/calendar/calendar-events-query.ts:20` | `calendarRangeQueryKey<P>` không ràng buộc `P`, nhận mọi thứ làm phần hai của key | typescript |
+| R11 | LOW | `features/calendar/week-grid.tsx:19`, `calendar-toolbar.tsx:19`, `calendar-states.tsx:70` | Chữ tiếng Việt theo `CalendarView` viết cứng rải rác: `CALENDAR_WEEKDAYS`, `DIRECTION_LABEL`, `EMPTY_WINDOW_MESSAGE` | layer |
+| R12 | LOW | `docs/04-architecture.md` dòng `seed.ts` và dòng `features/dashboard` | Dòng `seed.ts` chưa nhắc `sampleRangeEvents`; mô tả `today-calendar-states.tsx` vẫn nói "lời mời kết nối Calendar" trong khi file giờ chỉ re-export | layer |
+| R13 | LOW | `features/calendar/calendar-params.ts`, `domain/validation.ts` | `?date=` nhận tới 2100 nhưng cửa sổ dựng từ nó có thể vượt biên và bị route trả 400: `?view=month&date=2100-12-15` → `to=2101-01-09` → 400, giao diện hiện "Yêu cầu không hợp lệ" không có nút thử lại | typescript |
+| R14 | LOW | `app/api/calendar/events/route.ts` `timeZoneFromQuery`, `domain/time-zone.ts` | `?tz=` được gửi **nguyên chuỗi client** (không canonical) xuống `events.list`; `asia/saigon` hay `US/Pacific` qua được `isSupportedTimeZone` nhưng Google có thể từ chối → 502 thay vì về mặc định. T020 đã biết và cố ý (canonical của ICU là bí danh cũ) | security + typescript |
+| R15 | LOW | `domain/calendar-events.ts` `toSortable`, `features/calendar/event-chip.tsx` | `summary` / `location` do người mời đặt, ra client không giới hạn độ dài và không lọc ký tự điều khiển hai chiều (U+202E…) — gây phình phản hồi và đánh lừa thị giác, **không** phải XSS (React escape cả text lẫn thuộc tính) | security |
+| R16 | LOW | `domain/calendar-events.ts` `timedRange` | Nhãn chỉ có phút nên `end = 00:00:30` cũng bị lùi một ngày (hệ quả cùng gốc với R1) | typescript |
+| R17 | LOW | `server/http.ts:66-73` (ngoài diff) | `handleUnexpected` log cả `message` và `stack`; hiện không có đường nào đưa lỗi gaxios tới đó, nhưng là điểm cần nhớ nếu sau này thêm bước gọi Google ngoài `readCalendarEvents` | security |
+| R18 | LOW | `features/calendar/calendar-events-{api,query,state}.ts` | Mức chép từ `features/dashboard/today-calendar-*` (lỗi, thông điệp, `shouldRetry`) — reviewer đánh giá **còn chấp nhận được** (mới 2 bản, có tiền lệ ghi trong `today-calendar-state.ts`, không có lớp trung gian hợp lệ để đặt chung), nhưng chưa có mốc nào nói khi nào phải tách | layer |
+
+**Đính chính của người gom:** mục 3 ghi "test cũ xanh không sửa một dòng". Đúng với `time-zone.test.ts` và `calendar-events.test.ts` (domain), nhưng `server/google/calendar-events.test.ts` có đổi một helper (`expectSafeSingleLog` nay bọc `expectSafeLog`) — nội dung kiểm tra không đổi, song lời ghi ban đầu chặt hơn thực tế.
 
 ## 5. Fix bug
 
