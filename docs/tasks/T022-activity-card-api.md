@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T022-activity-card-api` |
 | Tạo từ | `develop` @ `2f17e8d` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T41** "Thẻ Hoạt động: % hoàn thành, 4 số đếm, quá hạn, biểu đồ 7 ngày" (đang `Đang làm`; UI + `domain/stats.ts` + biểu đồ Recharts đã xong từ trước, phần còn lại là nối thẻ vào dữ liệu thật).
@@ -123,7 +123,7 @@ Không có CRITICAL / HIGH. Sửa toàn bộ MEDIUM trừ R1 (cách sửa đúng
 | R1 trần `limit` vs bộ lọc sau `take` | **bỏ qua: cần đổi server.** Chỉ chắc chắn được khi server có `?from=` hoặc cờ `hasMore`; đã ghi "Hạn chế đã biết" vào JSDoc `activityWindowComplete`, logic không đổi | `21841df` |
 | R2 phản hồi 200 sai hình dạng | **đã sửa**: thêm nhánh `status < 400` trong `activityCardErrorInfo` → câu riêng "Dữ liệu trả về không đúng định dạng…", giữ `canRetry: true` vì mạng đứt giữa lúc đọc body cũng rơi vào nhánh này. +3 test | `21841df` |
 | R3 `taskSchema.title` chặt hơn DB | **đã sửa**: `taskReadSchema = taskSchema.extend({ title: z.string() })` cho đường **đọc**; schema gốc vẫn là schema ghi. Hết cả việc `.trim()` âm thầm sửa dữ liệu. +4 test, −1 (ca "title rỗng → sai hình dạng" không còn đúng vì DB cho phép). Đã kiểm `activitySchema`: không có trường nào chặt hơn DB | `21841df` |
-| R4 `enabled: !isDemo` là code chết | **đã sửa**: `ActivityCardBody` gọi `useActivityCard()` vô điều kiện rồi rẽ theo `state` (khuôn `TodayCalendarBody`), bỏ `ApiActivity`. `enabled` nay là lá chắn thật và 5 test `enabled` có nghĩa; `useWorkspace()` vẫn chỉ ở `DemoActivity` | `21841df` |
+| R4 `enabled: !isDemo` là code chết | **đã sửa**: `ActivityCardBody` gọi `useActivityCard()` vô điều kiện rồi rẽ theo `state` (khuôn `TodayCalendarBody`), bỏ `ApiActivity`. `enabled` nay là lá chắn thật và 4 test `enabled` có nghĩa; `useWorkspace()` vẫn chỉ ở `DemoActivity` | `21841df` |
 | R5 thiếu test khoá cửa sổ ↔ số ngày | **đã sửa**: thêm `src/domain/stats.test.ts` với đúng một bất biến (`history[0].date === addDays(today, -(COMPLETION_HISTORY_DAYS - 1))`) | `21841df` |
 | R6 hằng số ngày hai nguồn | **đã sửa**: `domain/stats.ts` export `COMPLETION_HISTORY_DAYS = 7` và dùng làm mặc định; thẻ import thay cho hằng cục bộ | `21841df` |
 | R7 chú thích in hằng thay vì `limit` | **đã sửa**: gộp hai prop thành `truncatedAtLimit: number \| null` (`null` = cửa sổ đủ, số = trần đã cắt và in đúng số đó), tránh tổ hợp prop vô nghĩa ở nhánh demo | `21841df` |
@@ -140,7 +140,28 @@ Thay đổi test: **+9 / −2 (net +7)**. Kết quả 4 lệnh sau khi sửa: `t
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1: chạy lại đúng ba reviewer của bước 4 trên diff bước sửa (`git diff cfe9c63..HEAD`).
+
+**Không còn CRITICAL / HIGH / MEDIUM.** Cả ba xác nhận từng phát hiện đã sửa là **đúng và không hồi quy**:
+
+- R4 — `useActivityCard()` nay mount ở mọi chế độ, `enabled: !isDemo` là lá chắn thật; phép thử "xoá một dòng" làm test đỏ. `QueryProvider` bọc vô điều kiện nên nhánh demo không thể ném "No QueryClient set". `useWorkspace()` vẫn chỉ ở `DemoActivity`.
+- R3 — `taskReadSchema` cho output trùng khít `Task`; `.extend` của Zod bất biến nên `taskSchema` gốc không đổi; mọi ràng buộc khác (enum, `dueDate`, strip key lạ) giữ nguyên. Đã truy: `title` đúng là **trường duy nhất** mà client kiểm chặt hơn DB (`domain/task-record.ts` chuẩn hoá hết các trường còn lại). `title` không render ở đâu nên nới lỏng không mở đường XSS; chuỗi dài không gây DoS mới vì `response.json()` đã nạp body **trước** khi schema chạy.
+- R2 — thứ tự nhánh đúng, 5xx giữ nguyên hành vi cũ, câu mới là hằng tĩnh nên không lộ thông tin nội bộ; không tạo vòng thử lại (`shouldRetryActivityCard` vẫn chặn mọi `ActivityCardRequestError`, `refetchOnWindowFocus: false`).
+- R5/R6/R7/R8/R9/R10 — đạt. Test chạy thử với `TZ` = UTC / Asia/Bangkok / Pacific/Kiritimati / America/Los_Angeles / Pacific/Niue đều xanh, không flake.
+
+Phát hiện mới, **toàn bộ LOW** (F5 trùng phát hiện của `layer-reviewer`):
+
+| # | Mức | File | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| F1 | LOW | `domain/stats.test.ts`, `activity-card.tsx` | Test R5 chỉ khoá một phía: công thức `windowStart` ở thẻ vẫn là bản chép thứ hai, sửa thành `-COMPLETION_HISTORY_DAYS` thì test vẫn xanh. Giá trị kỳ vọng lại chính là biểu thức của cài đặt | **đã sửa**: export `completionWindowStart(today, days)` từ `domain/stats.ts`, thẻ gọi hàm đó thay vì chép phép tính; test ghim ngày viết cứng (`2026-11-25`) và thêm ca `days = 14`. +2 test |
+| F2 | LOW | `activity-card.tsx` | `COMPLETION_HISTORY_DAYS` mới gom ở phần logic; chữ hiển thị vẫn viết cứng "7 ngày qua" ở `<h3>` và `aria-label` → đổi hằng thành 14 thì biểu đồ 14 cột mà nhãn vẫn nói 7 | **đã sửa**: cả hai chỗ in từ hằng |
+| F3 | LOW | `activity-card-state.test.ts` | Ca biên múi giờ không flake, nhưng vì kỳ vọng tính bằng chính `toISODate` nên chỉ phân biệt được đúng/sai ở vùng offset ≥ +6; trên CI (UTC) nó vô hiệu | **bỏ qua: để sau.** Sửa đúng cần ghim `TZ` trong `vitest.config.ts`, ảnh hưởng toàn bộ suite — không làm ở cuối vòng review |
+| F4 | LOW | `activity-card-api.ts` | Chú thích gọi sai tên hằng: `taskSchema.title` bị chặn bởi `SPACE_NAME_MAX` (schema `name` dùng chung), không phải `TASK_TITLE_MAX`; hai hằng tình cờ cùng bằng 200 | **đã sửa**: chú thích gọi đúng tên |
+| F5 | LOW | `docs/04-architecture.md` | Dòng kiến trúc viết ở P7 vẫn ghi "kiểm hình dạng bằng taskSchema / activitySchema", lệch sau khi R3 đưa `taskReadSchema` vào | **đã sửa**: ghi rõ `taskReadSchema` và lý do |
+
+Nit đã sửa kèm: mục 5 ghi "5 test `enabled`", thực tế là **4** (demo / configured × 2 query).
+
+Bốn lệnh sau vòng sửa LOW: `typecheck` ✅ · `lint` ✅ · test `src/domain` + `src/features/dashboard` ✅ (25 file / 1079 test). Bộ đầy đủ chạy lại ở bước 7.
 
 ## 7. Final
 

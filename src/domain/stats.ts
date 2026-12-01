@@ -17,6 +17,15 @@ export interface DailyCount {
 export const COMPLETION_HISTORY_DAYS = 7;
 
 /**
+ * Ngày đầu cửa sổ mà `completionsByDay(..., today, days)` vẽ (cửa sổ gồm cả hôm nay).
+ * Bên gọi cần cùng cửa sổ đó phải gọi hàm này thay vì chép lại phép tính: giữ một nguồn duy nhất
+ * nên không thể lệch với biểu đồ thật.
+ */
+export function completionWindowStart(today: ISODate, days = COMPLETION_HISTORY_DAYS): ISODate {
+  return addDays(today, -(days - 1));
+}
+
+/**
  * Số công việc hoàn thành mỗi ngày trong `days` ngày gần nhất (tính cả hôm nay).
  * Mỗi công việc chỉ tính một lần mỗi ngày, và bỏ những việc đã bị mở lại (không còn DONE).
  * Bản ghi không gắn công việc (entityId null, dữ liệu lịch sử) được tính nguyên.

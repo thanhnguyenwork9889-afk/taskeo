@@ -4,10 +4,10 @@ import { Suspense } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useUI } from "@/components/layout/ui-context";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { addDays } from "@/domain/dates";
 import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
+  completionWindowStart,
   summarizeTasks,
   type DailyCount,
   type TaskSummary,
@@ -49,9 +49,8 @@ function ActivityCardBody() {
   if (state === "demo") return <DemoActivity />;
   if (state === "loading") return <ActivityCardSkeleton />;
   if (state === "error") return <ActivityCardError onRetry={retry} retrying={retrying} error={error} />;
-  // Cửa sổ của `completionsByDay` gồm cả hôm nay, nên ngày đầu là `today - (COMPLETION_HISTORY_DAYS - 1)`.
-  const windowStart = addDays(today, -(COMPLETION_HISTORY_DAYS - 1));
-  const complete = activityWindowComplete(activities, limit, windowStart);
+  // Ngày đầu cửa sổ lấy từ `domain/stats` chứ không chép lại phép tính, để không lệch với biểu đồ.
+  const complete = activityWindowComplete(activities, limit, completionWindowStart(today));
   return (
     <ActivityBody
       summary={summarizeTasks(tasks, today)}
@@ -121,8 +120,8 @@ function ActivityBody({ summary, history, truncatedAtLimit }: ActivityBodyProps)
           </div>
         ))}
       </div>
-      <h3 className="mb-2 mt-5 text-sm font-medium">Hoàn thành 7 ngày qua</h3>
-      <div className="h-36 w-full" role="img" aria-label={`Số công việc hoàn thành 7 ngày qua: ${history.map((d) => `${d.label} ${d.count}`).join(", ")}`}>
+      <h3 className="mb-2 mt-5 text-sm font-medium">Hoàn thành {COMPLETION_HISTORY_DAYS} ngày qua</h3>
+      <div className="h-36 w-full" role="img" aria-label={`Số công việc hoàn thành ${COMPLETION_HISTORY_DAYS} ngày qua: ${history.map((d) => `${d.label} ${d.count}`).join(", ")}`}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
             <CartesianGrid stroke="#EDEAF2" strokeDasharray="3 3" vertical={false} />

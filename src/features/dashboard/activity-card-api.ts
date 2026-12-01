@@ -76,8 +76,9 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
 
 /**
  * Schema **đọc** của công việc: `taskSchema` là schema **ghi / lưu trữ** (dùng cho localStorage và
- * dữ liệu do app tự tạo) nên `title` của nó là `.trim().min(1).max(TASK_TITLE_MAX)`. Cột `Task.title`
- * ở Postgres chỉ là `String` không giới hạn (`prisma/schema.prisma`), trần 200 ký tự chỉ được
+ * dữ liệu do app tự tạo) nên `title` của nó dùng schema tên dùng chung `name` (`.trim().min(1).max(SPACE_NAME_MAX)`,
+ * `domain/validation.ts`). Cột `Task.title`
+ * ở Postgres chỉ là `String` không giới hạn (`prisma/schema.prisma`), trần `TASK_TITLE_MAX` chỉ được
  * `createTaskInputSchema` áp lúc **ghi** — bản ghi cũ hoặc tạo bằng đường khác có thể dài hơn hoặc
  * có khoảng trắng hai đầu. Client đọc mà chặt hơn DB thì một hàng "lạ" sẽ giết cả thẻ, và `.trim()`
  * còn khiến hàm "kiểm hình dạng" âm thầm sửa dữ liệu. Vì vậy nới **đúng** trường này về `z.string()`;
