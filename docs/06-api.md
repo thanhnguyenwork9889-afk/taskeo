@@ -51,13 +51,13 @@
   - Phản hồi: kiểu `Activity` `{ id, type, entityId, message, createdAt }`; `type` lạ trong DB bị bỏ (có thể trả ít hơn `limit`). Sắp `createdAt` giảm dần rồi `id` giảm dần.
   - Không atomic, chấp nhận: đọc status rồi ghi — hai PATCH `DONE` đồng thời có thể ghi 2 `task_done` (`completionsByDay` vẫn đếm mỗi công việc một lần).
 - Chưa có: rate limit, giới hạn kích thước body, kiểm tra `Content-Type` / `Origin` (T73).
-- Giao diện vẫn dùng store demo; nối vào API ở T59.
+- Giao diện phần lớn vẫn dùng store demo; nối nốt vào API ở T59. Đã nối: thẻ "Hoạt động của tôi" ở Tổng quan (T022) gọi `GET /api/tasks` (không lọc) + `GET /api/activities?limit=200` từ `src/features/dashboard/activity-card-api.ts`, chế độ demo không gửi request nào. Vì `limit` tối đa là 200 và route trả **mọi** loại hoạt động trong khi biểu đồ chỉ đếm `task_done`, cửa sổ 7 ngày có thể bị cắt mất các ngày đầu; thẻ tự phát hiện và ghi chú, cách chữa đúng là thêm `?from=` cho route (chưa làm).
 
 `src/proxy.ts` chỉ kiểm tra lạc quan (có cookie phiên hay không). Kiểm tra thật nằm ở `getViewer()` và ở từng API route (`auth()`).
 
 ## Giai đoạn 2 (chưa làm)
 
-- Đã có API `spaces`, `projects`, `tasks` (T004–T006) và nhật ký `activities` (T008). Còn lại: phân trang, gắn file Drive vào công việc, nối card Hoạt động vào API (T41).
+- Đã có API `spaces`, `projects`, `tasks` (T004–T006) và nhật ký `activities` (T008). Còn lại: phân trang, gắn file Drive vào công việc. Card Hoạt động đã nối vào API (T022, dòng sheet T41).
 - Logic truy vấn đặt ở `src/server/`, route trong `src/app/api/` chỉ parse input, gọi hàm server và trả kết quả.
 - Thay `src/store/workspace-store.ts` bằng TanStack Query gọi API. Giao diện chỉ phụ thuộc `useWorkspace()` / `updateWorkspace()`, nên các file trong `features/` không phải sửa.
 - Khi trang render từ dữ liệu server, đổi `experimental.instantInsights.validationLevel` trong `next.config.ts` về `"warning"`.

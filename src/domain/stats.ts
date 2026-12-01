@@ -10,11 +10,32 @@ export interface DailyCount {
 }
 
 /**
+ * Độ dài mặc định (số ngày, tính cả hôm nay) của cửa sổ `completionsByDay`.
+ * Bên gọi cần dựng lại cùng cửa sổ đó — vd. thẻ "Hoạt động của tôi" tính ngày đầu cửa sổ để
+ * cảnh báo trần hoạt động — phải dùng hằng này thay vì chép số 7.
+ */
+export const COMPLETION_HISTORY_DAYS = 7;
+
+/**
+ * Ngày đầu cửa sổ mà `completionsByDay(..., today, days)` vẽ (cửa sổ gồm cả hôm nay).
+ * Bên gọi cần cùng cửa sổ đó phải gọi hàm này thay vì chép lại phép tính: giữ một nguồn duy nhất
+ * nên không thể lệch với biểu đồ thật.
+ */
+export function completionWindowStart(today: ISODate, days = COMPLETION_HISTORY_DAYS): ISODate {
+  return addDays(today, -(days - 1));
+}
+
+/**
  * Số công việc hoàn thành mỗi ngày trong `days` ngày gần nhất (tính cả hôm nay).
  * Mỗi công việc chỉ tính một lần mỗi ngày, và bỏ những việc đã bị mở lại (không còn DONE).
  * Bản ghi không gắn công việc (entityId null, dữ liệu lịch sử) được tính nguyên.
  */
-export function completionsByDay(activities: Activity[], tasks: Task[], today: ISODate, days = 7): DailyCount[] {
+export function completionsByDay(
+  activities: Activity[],
+  tasks: Task[],
+  today: ISODate,
+  days = COMPLETION_HISTORY_DAYS,
+): DailyCount[] {
   const doneIds = new Set(tasks.filter((t) => t.status === "DONE").map((t) => t.id));
   const seen = new Set<string>();
   const counts = new Map<ISODate, number>();
