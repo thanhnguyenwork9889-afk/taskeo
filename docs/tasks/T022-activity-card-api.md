@@ -120,17 +120,17 @@ Không có CRITICAL / HIGH. Sửa toàn bộ MEDIUM trừ R1 (cách sửa đúng
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 trần `limit` vs bộ lọc sau `take` | **bỏ qua: cần đổi server.** Chỉ chắc chắn được khi server có `?from=` hoặc cờ `hasMore`; đã ghi "Hạn chế đã biết" vào JSDoc `activityWindowComplete`, logic không đổi | `6463ed8` |
-| R2 phản hồi 200 sai hình dạng | **đã sửa**: thêm nhánh `status < 400` trong `activityCardErrorInfo` → câu riêng "Dữ liệu trả về không đúng định dạng…", giữ `canRetry: true` vì mạng đứt giữa lúc đọc body cũng rơi vào nhánh này. +3 test | `6463ed8` |
-| R3 `taskSchema.title` chặt hơn DB | **đã sửa**: `taskReadSchema = taskSchema.extend({ title: z.string() })` cho đường **đọc**; schema gốc vẫn là schema ghi. Hết cả việc `.trim()` âm thầm sửa dữ liệu. +4 test, −1 (ca "title rỗng → sai hình dạng" không còn đúng vì DB cho phép). Đã kiểm `activitySchema`: không có trường nào chặt hơn DB | `6463ed8` |
-| R4 `enabled: !isDemo` là code chết | **đã sửa**: `ActivityCardBody` gọi `useActivityCard()` vô điều kiện rồi rẽ theo `state` (khuôn `TodayCalendarBody`), bỏ `ApiActivity`. `enabled` nay là lá chắn thật và 5 test `enabled` có nghĩa; `useWorkspace()` vẫn chỉ ở `DemoActivity` | `6463ed8` |
-| R5 thiếu test khoá cửa sổ ↔ số ngày | **đã sửa**: thêm `src/domain/stats.test.ts` với đúng một bất biến (`history[0].date === addDays(today, -(COMPLETION_HISTORY_DAYS - 1))`) | `6463ed8` |
-| R6 hằng số ngày hai nguồn | **đã sửa**: `domain/stats.ts` export `COMPLETION_HISTORY_DAYS = 7` và dùng làm mặc định; thẻ import thay cho hằng cục bộ | `6463ed8` |
-| R7 chú thích in hằng thay vì `limit` | **đã sửa**: gộp hai prop thành `truncatedAtLimit: number \| null` (`null` = cửa sổ đủ, số = trần đã cắt và in đúng số đó), tránh tổ hợp prop vô nghĩa ở nhánh demo | `6463ed8` |
-| R8 skeleton thiếu `flex-1` | **đã sửa** | `6463ed8` |
-| R9 test tautology | **đã sửa**: bỏ ca `it.each` trùng khít và ba assertion so hằng với chính định nghĩa của nó; giữ các dòng ghim giá trị thật (`200`, `60_000`) | `6463ed8` |
-| R10 thiếu ca biên múi giờ | **đã sửa**: thêm ca mốc `…T18:00:00.000Z`, ngày kỳ vọng tính bằng `toISODate` nên không phụ thuộc múi giờ máy chạy | `6463ed8` |
-| R11 demo đổi giao diện | **đã sửa một phần**: dòng chân đổi thành "Dữ liệu mẫu · Chế độ demo" (câu cũ dễ hiểu nhầm là lỗi kết nối). Giữ dòng "Chưa có công việc nào" ở cả hai chế độ và **sửa mục 1 cho khớp**: demo giữ nguyên *nguồn dữ liệu và số liệu*, phần trình bày có thêm hai dòng chữ | `6463ed8` |
+| R1 trần `limit` vs bộ lọc sau `take` | **bỏ qua: cần đổi server.** Chỉ chắc chắn được khi server có `?from=` hoặc cờ `hasMore`; đã ghi "Hạn chế đã biết" vào JSDoc `activityWindowComplete`, logic không đổi | `21841df` |
+| R2 phản hồi 200 sai hình dạng | **đã sửa**: thêm nhánh `status < 400` trong `activityCardErrorInfo` → câu riêng "Dữ liệu trả về không đúng định dạng…", giữ `canRetry: true` vì mạng đứt giữa lúc đọc body cũng rơi vào nhánh này. +3 test | `21841df` |
+| R3 `taskSchema.title` chặt hơn DB | **đã sửa**: `taskReadSchema = taskSchema.extend({ title: z.string() })` cho đường **đọc**; schema gốc vẫn là schema ghi. Hết cả việc `.trim()` âm thầm sửa dữ liệu. +4 test, −1 (ca "title rỗng → sai hình dạng" không còn đúng vì DB cho phép). Đã kiểm `activitySchema`: không có trường nào chặt hơn DB | `21841df` |
+| R4 `enabled: !isDemo` là code chết | **đã sửa**: `ActivityCardBody` gọi `useActivityCard()` vô điều kiện rồi rẽ theo `state` (khuôn `TodayCalendarBody`), bỏ `ApiActivity`. `enabled` nay là lá chắn thật và 5 test `enabled` có nghĩa; `useWorkspace()` vẫn chỉ ở `DemoActivity` | `21841df` |
+| R5 thiếu test khoá cửa sổ ↔ số ngày | **đã sửa**: thêm `src/domain/stats.test.ts` với đúng một bất biến (`history[0].date === addDays(today, -(COMPLETION_HISTORY_DAYS - 1))`) | `21841df` |
+| R6 hằng số ngày hai nguồn | **đã sửa**: `domain/stats.ts` export `COMPLETION_HISTORY_DAYS = 7` và dùng làm mặc định; thẻ import thay cho hằng cục bộ | `21841df` |
+| R7 chú thích in hằng thay vì `limit` | **đã sửa**: gộp hai prop thành `truncatedAtLimit: number \| null` (`null` = cửa sổ đủ, số = trần đã cắt và in đúng số đó), tránh tổ hợp prop vô nghĩa ở nhánh demo | `21841df` |
+| R8 skeleton thiếu `flex-1` | **đã sửa** | `21841df` |
+| R9 test tautology | **đã sửa**: bỏ ca `it.each` trùng khít và ba assertion so hằng với chính định nghĩa của nó; giữ các dòng ghim giá trị thật (`200`, `60_000`) | `21841df` |
+| R10 thiếu ca biên múi giờ | **đã sửa**: thêm ca mốc `…T18:00:00.000Z`, ngày kỳ vọng tính bằng `toISODate` nên không phụ thuộc múi giờ máy chạy | `21841df` |
+| R11 demo đổi giao diện | **đã sửa một phần**: dòng chân đổi thành "Dữ liệu mẫu · Chế độ demo" (câu cũ dễ hiểu nhầm là lỗi kết nối). Giữ dòng "Chưa có công việc nào" ở cả hai chế độ và **sửa mục 1 cho khớp**: demo giữ nguyên *nguồn dữ liệu và số liệu*, phần trình bày có thêm hai dòng chữ | `21841df` |
 | R12 nút "Đang thử lại…" quay khi chưa bấm | **bỏ qua: để sau.** Thuần thẩm mỹ, chỉ xảy ra trong lúc query thứ hai chưa settle | — |
 | R13 phiên hỏng vẫn bắn 2 request | **bỏ qua: để sau (T59).** `SessionGuard` vẫn chuyển về `/login`; chặn đúng cần cổng thứ hai kiểu `calendarConnected` mà thẻ này không có | — |
 | R14 chưa có hạn chờ tuyệt đối | **bỏ qua: để sau (T73).** Giống `today-calendar-api.ts`; T73 đã gom việc rate limit / cache / hạn chờ cho các route đọc | — |
