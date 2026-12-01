@@ -13,6 +13,7 @@
 | `DELETE /api/spaces/[id]` | `src/app/api/spaces/[id]/route.ts` | Xoá không gian, kéo theo dự án và công việc (cascade) → 204 / 404 |
 | `GET /api/spaces/[id]/projects` | `src/app/api/spaces/[id]/projects/route.ts` | Dự án của không gian (tối đa 200) → 200 / 404 không gian lạ |
 | `POST /api/spaces/[id]/projects` | `src/app/api/spaces/[id]/projects/route.ts` | Tạo dự án. Body `{ name, description?, status?, dueDate? }` → 201; 404 không gian lạ; 409 trùng tên trong không gian hoặc đã có 200 dự án (giới hạn xét trước trùng tên). Đã kết nối Drive → tạo thư mục con, lưu `Project.driveFolderId` (không trả ra client); Drive lỗi vẫn 201 (T013) |
+| `GET /api/projects` | `src/app/api/projects/route.ts` | Mọi dự án của người dùng, không phân biệt không gian (tối đa 1000, `MAX_PROJECTS_PER_USER`), sắp `createdAt` rồi `id`. Không nhận query: tham số lạ / gửi lặp bị bỏ qua, vẫn 200 → 200 / 401 / 503 (T023) |
 | `GET /api/projects/[id]` | `src/app/api/projects/[id]/route.ts` | Một dự án → 200 / 404 |
 | `PATCH /api/projects/[id]` | `src/app/api/projects/[id]/route.ts` | Sửa các trường gửi lên (≥ 1 trường) → 200 / 404 / 409 đổi tên trùng. Không đổi được `spaceId` |
 | `DELETE /api/projects/[id]` | `src/app/api/projects/[id]/route.ts` | Xoá dự án; công việc giữ lại trong không gian với `projectId = null` (`onDelete: SetNull`) → 204 / 404 |
