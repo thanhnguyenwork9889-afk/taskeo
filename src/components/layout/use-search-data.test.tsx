@@ -3,10 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { Suspense, useMemo, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchGroupId } from "@/domain/search";
+import type { DriveFileItem, Task } from "@/domain/types";
 import { createTask } from "@/domain/workspace-actions";
 import { updateWorkspace } from "@/store/workspace-store";
 import { nextNavigationMock, resetMockRouter } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, RENDER_NOW } from "@/test/render";
+import type { NamedOption } from "./create-doc-api";
 import { SearchDialog } from "./search-dialog";
 import { UIContext, useUI, type ViewerInfo } from "./ui-context";
 import { useApiSearchResults, useDemoSearchResults } from "./use-search-data";
@@ -102,19 +104,27 @@ describe("lớp 1 · cổng searchQueryGates trong useApiSearchResults", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("chế độ demo: hộp thoại chưa mở cũng không gửi request nào", async () => {
+  // Cổng `open` phải được kiểm ở chế độ **configured** (review R1): đặt `isDemo: true` ở đây là
+  // test rỗng — `isDemo` đã tắt cả bốn cổng nên `open` không tham gia, và hardcode `open: true`
+  // trong `searchQueryGates` vẫn xanh. Cặp ca này (`open: false` ↔ ca đối chiếu `open` ngay dưới)
+  // chỉ khác nhau đúng một cờ, nên nó là chỗ duy nhất giữ cổng `open`.
+  it("chế độ configured: hộp thoại chưa mở thì không gửi request nào", async () => {
     const fetchSpy = stubFetch();
 
-    await renderSuspendedInShell(<ApiProbe query={UNIQUE_KEYWORD} open={false} />, { isDemo: true, driveConnected: true });
+    await renderSuspendedInShell(<ApiProbe query={UNIQUE_KEYWORD} open={false} />, {
+      isDemo: false,
+      driveConnected: true,
+    });
 
     expect(await screen.findByTestId("api-state")).toBeInTheDocument();
 
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  // Đối chiếu: nếu không có test này thì test trên có thể xanh vì hook chưa bao giờ chạy (viewer
-  // treo mãi, provider sai…) chứ không phải vì cổng demo đang chắn.
-  it("chế độ configured: cùng hook đó **có** gửi request", async () => {
+  // Đối chiếu cho **cả hai** ca trên: nếu không có test này thì chúng có thể xanh vì hook chưa bao
+  // giờ chạy (viewer treo mãi, provider sai…) chứ không phải vì cổng đang chắn. Khác ca ngay trên
+  // đúng một cờ `open`, khác ca đầu describe đúng một cờ `isDemo`.
+  it("chế độ configured, hộp thoại đã mở: cùng hook đó **có** gửi request", async () => {
     const fetchSpy = stubFetch();
 
     await renderSuspendedInShell(<ApiProbe query={UNIQUE_KEYWORD} open />, { isDemo: false, driveConnected: true });
@@ -199,8 +209,13 @@ const MATCH_ALL_KEYWORD = "ZZ";
 /** `GET /api/files?limit=100` của hộp thoại — viết thẳng để test khoá luôn cả hình dạng URL. */
 const FILES_URL = "/api/files?limit=100";
 
-/** Một công việc hợp `taskSchema` (đường đọc); chỉ `title` mang tên độc nhất. */
-function apiTask(): unknown {
+/**
+ * Một công việc hợp `taskSchema` (đường đọc); chỉ `title` mang tên độc nhất.
+ *
+ * Kiểu trả về khai **thật** (`Task`), không `unknown` (review R12): thêm field bắt buộc vào schema
+ * thì đây là lỗi biên dịch, chứ không phải một lỗi parse khó đọc lúc chạy.
+ */
+function apiTask(): Task {
   return {
     id: "task-zz",
     spaceId: null,
@@ -219,7 +234,7 @@ function apiTask(): unknown {
 }
 
 /** Một hàng `{ id, name, description }` cho `/api/spaces` và `/api/projects` (`NamedOption`). */
-function apiNamed(id: string, name: string): unknown {
+function apiNamed(id: string, name: string): NamedOption {
   return { id, name, description: "" };
 }
 
@@ -227,7 +242,7 @@ function apiNamed(id: string, name: string): unknown {
  * Một file Drive hợp `isDriveFileItem`. Phụ đề (`projectName` / `spaceName`) **không** chứa `ZZ`:
  * nếu có, file sẽ khớp từ khoá qua phụ đề và test không còn kiểm được chính `name`.
  */
-function apiFile(): unknown {
+function apiFile(): DriveFileItem {
   return {
     id: "file-zz",
     name: API_NAMES.file,

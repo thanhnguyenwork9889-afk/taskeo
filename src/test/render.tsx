@@ -143,10 +143,13 @@ export async function renderSuspendedInShell(
   ui: ReactElement,
   options: RenderInShellOptions = {},
 ): Promise<RenderInShellResult> {
-  let result: RenderInShellResult | null = null;
+  // `let result!: RenderInShellResult`, **không** `… | null`: TS không biết callback của `act` đã
+  // chạy, nên với kiểu `| null` nó thu hẹp `result` thành `never` ngay sau `if (!result) throw` và
+  // `return result` không còn được kiểm kiểu gì cả — đổi `RenderInShellResult` cũng không ai báo.
+  // `act` gọi callback đồng bộ, nên biến chắc chắn đã được gán khi tới `return`.
+  let result!: RenderInShellResult;
   await act(async () => {
     result = renderInShell(ui, options);
   });
-  if (!result) throw new Error("renderSuspendedInShell: render không trả về kết quả");
   return result;
 }

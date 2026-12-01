@@ -85,6 +85,10 @@ describe("Modal · trả focus khi đóng", () => {
     expect(document.body).not.toHaveFocus();
   });
 
+  // ⚠️ Ca này **không** chặn M4: ô nhập ở đây cố ý không `autoFocus`, nên bản lỗi (chụp `previous`
+  // trong effect, đọc `document.activeElement` trước `first?.focus()`) vẫn chụp đúng nút "Mở" và ca
+  // này xanh ở cả hai bên. Nó chỉ phủ đường đóng **bằng nút X**. Ca có `autoFocus` ở trên là ca duy
+  // nhất giữ M4 — đừng "đơn giản hoá" bằng cách bỏ `autoFocus` khỏi nó rồi tưởng ca này gánh thay.
   it("trả focus về nút đã mở khi đóng bằng nút X", async () => {
     const user = userEvent.setup();
     render(
@@ -232,7 +236,10 @@ describe("Modal · giữ Tab trong hộp thoại", () => {
 
     for (let step = 0; step < 6; step += 1) {
       await user.tab();
-      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      // `dialog.contains(...)` thay cho `toContainElement(document.activeElement as HTMLElement)`:
+      // `activeElement` là `Element | null`, cast nó sang `HTMLElement` chỉ để vừa chữ ký matcher
+      // là che đi đúng chỗ có thể sai (focus rơi về `null` / một phần tử không phải HTML).
+      expect(dialog.contains(document.activeElement)).toBe(true);
     }
   });
 });

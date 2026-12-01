@@ -12,4 +12,8 @@ afterEach(() => {
 // jsdom không cài đặt scrollIntoView (không có layout). Chỉ stub đúng API mà code đang dùng:
 // hiện là `search-dialog.tsx` cuộn dòng đang chọn vào tầm nhìn.
 // Đừng thêm stub "cho chắc": matchMedia / ResizeObserver / IntersectionObserver không chỗ nào dùng.
-Element.prototype.scrollIntoView = function scrollIntoView() {};
+// Có điều kiện: jsdom 31 chưa cài đặt hàm này, nhưng nếu bản sau có thì đừng âm thầm ghi đè mất
+// hành vi thật của nó (test sẽ kiểm một stub rỗng thay vì thứ trình duyệt giả thật sự làm).
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = function scrollIntoView() {};
+}

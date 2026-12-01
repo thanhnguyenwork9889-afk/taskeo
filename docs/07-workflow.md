@@ -57,6 +57,10 @@ Quy tắc viết test:
 - Đừng đặt `vi.mock("next/navigation")` vào `setupFiles`: mock toàn cục làm mọi test sau này ngầm
   chạy với router giả mà không ai thấy. Factory dùng chung ở `src/test/next-navigation.ts`, lời gọi
   `vi.mock` khai ở **từng file test**.
+- `vi.mock("@/server/**")` trong `.test.tsx` chỉ để chặn Prisma và `next/server` lọt vào graph
+  jsdom. **Mock tới đâu thì phần đó không còn được test**: mọi luật quyền (scope Google, lọc theo
+  `userId`, chặn liên kết tài khoản…) phải có `.test.ts` riêng ở project `node`, và đừng coi một
+  `.test.tsx` xanh là bằng chứng cho lớp đã bị mock.
 - Đường lỗi trong test chỉ dùng **401 / 403**. Nhiều query đặt `retry` ở *từng query* nên
   `retry: false` của `QueryClient` không thắng, và 500 sẽ bị retry làm test chập chờn.
 - Không dùng `vi.useFakeTimers()` chung với `@testing-library/user-event` v14.

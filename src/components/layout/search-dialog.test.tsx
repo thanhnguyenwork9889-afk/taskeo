@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { FILE_NO_URL_REASON } from "@/domain/search-entries";
+import type { DriveFileItem, Task } from "@/domain/types";
 import { nextNavigationMock, resetMockRouter } from "@/test/next-navigation";
 import {
   renderInShell,
@@ -10,6 +11,7 @@ import {
   SUSPENSE_FALLBACK_TEXT,
   type RenderInShellOptions,
 } from "@/test/render";
+import type { NamedOption } from "./create-doc-api";
 import { SearchDialog } from "./search-dialog";
 import { SEARCH_DETAIL_DEMO_DATA_NOTICE } from "./search-dialog-parts";
 import type { ViewerInfo } from "./ui-context";
@@ -51,11 +53,16 @@ interface ApiFailure {
   message: string;
 }
 
+/**
+ * Dữ liệu giả của bốn route, khai bằng **kiểu thật** chứ không `unknown[]` (review R12): thêm một
+ * field bắt buộc vào `Task` / `NamedOption` / `DriveFileItem` thì fixture dưới đây là lỗi biên
+ * dịch, không phải một lỗi parse khó đọc lúc chạy.
+ */
 interface ApiSeed {
-  tasks?: unknown[];
-  projects?: unknown[];
-  spaces?: unknown[];
-  files?: unknown[];
+  tasks?: Task[];
+  projects?: NamedOption[];
+  spaces?: NamedOption[];
+  files?: DriveFileItem[];
   failures?: Partial<Record<ApiSource, ApiFailure>>;
 }
 
@@ -87,7 +94,7 @@ function stubApi(seed: ApiSeed = {}) {
 type WindowOpen = (url?: string | URL, target?: string, features?: string) => Window | null;
 
 /** Một công việc đúng hình dạng `GET /api/tasks` (schema đọc của `search-api.ts`). */
-function apiTask(id: string, title: string) {
+function apiTask(id: string, title: string): Task {
   return {
     id,
     spaceId: null,
@@ -106,12 +113,12 @@ function apiTask(id: string, title: string) {
 }
 
 /** Một hàng `{ id, name, description }` cho `/api/spaces` và `/api/projects`. */
-function apiNamed(id: string, name: string) {
+function apiNamed(id: string, name: string): NamedOption {
   return { id, name, description: "" };
 }
 
 /** Một file Drive đúng hình dạng `DriveFileItem`; `url: null` = file chưa có liên kết Drive. */
-function apiFile(id: string, name: string, url: string | null) {
+function apiFile(id: string, name: string, url: string | null): DriveFileItem {
   return {
     id,
     name,
@@ -142,10 +149,12 @@ function seedAllGroups(docUrl: string | null = DOC_URL): ApiSeed {
 let openSpy: Mock<WindowOpen>;
 
 beforeEach(() => {
-  // `workspace-store.ts` giữ state cấp module và đọc localStorage một lần: xoá để không test nào
-  // thừa hưởng dữ liệu của test trước (chế độ configured không đọc store, nhưng đừng để nó thành
-  // một biến ẩn).
-  window.localStorage.clear();
+  // Không gọi `window.localStorage.clear()` ở đây (review R11): nó **không dọn gì**, vì
+  // `workspace-store.ts` giữ `let state` cấp module và `load()` chỉ chạy đúng một lần — xoá
+  // localStorage sau đó không đổi state đang nằm trong bộ nhớ. Muốn dọn thật thì phải clear **rồi**
+  // `updateWorkspace(() => state rỗng)` như `use-search-data.test.tsx`. Cả file này chạy ở chế độ
+  // configured (`SearchDialogBranch` → `ApiSearchBody`) nên không đường nào đọc store; thêm một
+  // dòng không dọn gì chỉ làm người sau tin là đã có vệ sinh.
   resetMockRouter();
   openSpy = vi.fn<WindowOpen>(() => null);
   vi.stubGlobal("open", openSpy);
@@ -303,6 +312,53 @@ describe("SearchDialog · Enter mở đích của kết quả đang chọn", () 
     expect(notify).toHaveBeenCalledWith(expect.stringContaining("chưa có liên kết Google Drive"));
     expect(openSpy).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SearchDialog · chuột", () => {
+  // Đường chuột của hộp thoại trước đây **không có test nào** (review R2): xoá `onClick` của
+  // `SearchOption`, đổi chỗ `onPick` ↔ `onHover`, hay lệch chỉ số hover thì cả bộ test vẫn xanh vì
+  // P5 chỉ gửi bàn phím. Hai ca dưới đây chia nhau ba đột biến đó:
+  //   - ca bấm chuột: `onClick` bị xoá → không `push` nào; `onPick` nhận dòng **đang chọn** thay vì
+  //     dòng vừa bấm → `push` sai href (bấm dòng 2 lúc dòng 1 đang chọn).
+  //   - ca hover: đổi chỗ hai handler → hover tự điều hướng (nên có `not.toHaveBeenCalled`); lệch
+  //     chỉ số → dòng đang chọn sai, và Enter sau đó mở sai đích.
+  it("bấm chuột vào dòng thứ hai: mở đích của **dòng đã bấm** rồi đóng hộp thoại", async () => {
+    stubApi(seedAllGroups());
+    const { user, input, router, onClose } = await openDialog();
+
+    await typeKeyword(user, input);
+    expectActiveOption(input, 0);
+
+    // `fireEvent.click` chứ không `user.click`: `user-event` gửi `mouseover` / `mouseenter` **trước**
+    // click, nên `onHover` đã kéo dòng đang chọn về dòng vừa bấm và cả hai đột biến (đổi chỗ hai
+    // handler, hoặc `onPick` đọc dòng đang chọn) vẫn xanh. Tách riêng cú click để khẳng định đúng
+    // việc của `onClick`; đường chuột thật (hover rồi bấm) do ca hover ngay dưới phủ.
+    fireEvent.click(screen.getAllByRole("option")[1]);
+
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/projects/project-1");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it("hover dòng thứ ba đổi dòng đang chọn, không điều hướng; Enter sau đó mở đúng dòng đó", async () => {
+    stubApi(seedAllGroups());
+    const { user, input, router, onClose } = await openDialog();
+
+    await typeKeyword(user, input);
+    expectActiveOption(input, 0);
+
+    await user.hover(screen.getAllByRole("option")[2]);
+
+    expectActiveOption(input, 2);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+
+    expect(router.push).toHaveBeenCalledWith("/spaces/space-1");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

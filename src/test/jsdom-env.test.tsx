@@ -14,6 +14,9 @@ function Greeting({ name }: { name: string }) {
   );
 }
 
+/** Ca `cleanup()` chỉ có nghĩa khi ca render ngay trước nó vừa chạy; biến này canh đúng điều đó. */
+let renderedInPreviousTest = false;
+
 describe("hạ tầng test jsdom", () => {
   it("chạy trong jsdom: có document và window thật", () => {
     expect(typeof document).toBe("object");
@@ -27,10 +30,18 @@ describe("hạ tầng test jsdom", () => {
     expect(screen.getByRole("heading", { name: "Xin chào Thanh" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bấm vào đây" })).toBeEnabled();
     expect(screen.queryByText("Xin chào Ai Đó")).not.toBeInTheDocument();
+
+    // Gieo cho ca `cleanup()` ngay dưới, và cho nó biết là ca này **đã** chạy.
+    renderedInPreviousTest = true;
   });
 
   it("cleanup() của setup tháo cây DOM giữa các test", () => {
-    // Test trước đã render <Greeting>; nếu afterEach(cleanup) không chạy thì nút vẫn còn đây.
+    // ⚠️ Ca này **cố ý phụ thuộc ca ngay trên**: chỉ `afterEach` mới quan sát được `cleanup()`, nên
+    // một test đơn lẻ không tự kiểm được. Cái chốt là `renderedInPreviousTest`: chạy riêng ca này
+    // (`vitest run -t "cleanup"` lúc ca trên bị lọc mất) thì nó **đỏ** ở khẳng định đầu, thay vì
+    // xanh rỗng trên một DOM chưa bao giờ render (review R4).
+    expect(renderedInPreviousTest).toBe(true);
+
     expect(screen.queryByRole("button", { name: "Bấm vào đây" })).not.toBeInTheDocument();
     expect(document.body.textContent).toBe("");
   });
@@ -46,7 +57,10 @@ describe("hạ tầng test jsdom", () => {
   });
 });
 
-describe("vi.stubGlobal với fetch", () => {
+// Ca dưới đây là **tự kiểm hạ tầng**, không tính vào vùng phủ của repo: nó chứng minh `vi.stubGlobal`
+// + `Response` của jsdom hoạt động như các file test khác đang giả định, chứ không chặn đột biến nào
+// trong `src/` (xoá nó đi thì chỉ mất một lời giải thích, không mất lớp chắn nào).
+describe("vi.stubGlobal với fetch (tự kiểm hạ tầng)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

@@ -42,9 +42,12 @@ const SEARCH_DIALOG_NAME = "Tìm kiếm (giả)";
 /** Nhãn của một hộp thoại **khác** đang mở sẵn, đóng vai sáu chỗ render `<Modal>` ở `features/`. */
 const OTHER_DIALOG_NAME = "Hộp thoại đang mở (giả)";
 
+// Hộp thoại giả **phơi prop `open` ra DOM** (review R1): `AppShell` mount hộp thoại có điều kiện
+// *và* truyền cờ `open` xuống cổng `searchQueryGates`, nên nếu chỉ đếm `[role="dialog"]` thì truyền
+// `open={false}` vẫn xanh — mà bản đó không tải gì và hộp thoại kẹt ở "không có kết quả" mãi.
 vi.mock("./search-dialog", () => ({
-  SearchDialog: ({ onClose }: { open: boolean; onClose: () => void }) => (
-    <div role="dialog" aria-modal="true" aria-label={SEARCH_DIALOG_NAME}>
+  SearchDialog: ({ open, onClose }: { open: boolean; onClose: () => void }) => (
+    <div role="dialog" aria-modal="true" aria-label={SEARCH_DIALOG_NAME} data-open={String(open)}>
       <button type="button" onClick={onClose}>
         Đóng (giả)
       </button>
@@ -68,11 +71,14 @@ const VIEWER: ViewerInfo = {
  * hàng chờ render không được xả.
  */
 async function renderShell(children: ReactNode = <p>Nội dung trang</p>): Promise<RenderResult> {
-  let result: RenderResult | null = null;
+  // `let result!: RenderResult`, không `RenderResult | null`: với kiểu `| null`, TS không biết
+  // callback đã chạy nên sau `if (!result) throw` nó thu hẹp `result` thành `never` và `return`
+  // không còn được kiểm kiểu gì cả (xem cùng ghi chú ở `src/test/render.tsx`). `act` luôn gọi
+  // callback đồng bộ, nên biến chắc chắn đã được gán khi tới `return`.
+  let result!: RenderResult;
   await act(async () => {
     result = render(<AppShell viewerPromise={Promise.resolve(VIEWER)}>{children}</AppShell>);
   });
-  if (!result) throw new Error("renderShell: render không trả về kết quả");
   return result;
 }
 
@@ -89,10 +95,24 @@ function searchDialog(): HTMLElement | null {
   return screen.queryByRole("dialog", { name: SEARCH_DIALOG_NAME });
 }
 
+/**
+ * Hộp thoại tìm kiếm có trên màn hình **và** đang nhận `open={true}`.
+ *
+ * Khẳng định `data-open` là chỗ duy nhất giữ cờ `open` ở tầng này: `AppShell` mount hộp thoại có
+ * điều kiện, nên chỉ đếm dialog thì truyền `open={false}` vẫn xanh (review R1).
+ */
+function expectSearchDialogOpen(): void {
+  const dialog = searchDialog();
+  expect(dialog).toBeInTheDocument();
+  expect(dialog).toHaveAttribute("data-open", "true");
+}
+
 beforeEach(() => {
-  // `workspace-store.ts` giữ state cấp module và đọc localStorage lần đầu; đừng để dữ liệu của
-  // test khác quyết định `AppShell` qua được `ShellSkeleton` hay không.
-  window.localStorage.clear();
+  // Không gọi `window.localStorage.clear()` ở đây (review R11): nó **không dọn gì** — store giữ
+  // `let state` cấp module và `load()` chỉ chạy đúng một lần, nên xoá localStorage sau đó không đổi
+  // state đang nằm trong bộ nhớ. Muốn dọn thật thì clear **rồi** `updateWorkspace(…)` như
+  // `use-search-data.test.tsx`. Các ca ở đây chỉ cần state khác `null` để `AppShell` qua khỏi
+  // `ShellSkeleton` (dữ liệu mẫu là đủ) và không ca nào ghi vào store, nên không có gì phải dọn.
   resetMockRouter();
 });
 
@@ -111,7 +131,7 @@ describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
     await user.keyboard("{Control>}k{/Control}");
 
     expect(await screen.findAllByRole("dialog")).toHaveLength(1);
-    expect(searchDialog()).toBeInTheDocument();
+    expectSearchDialogOpen();
   });
 
   it("Cmd+K (metaKey) cũng mở", async () => {
@@ -121,7 +141,7 @@ describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
     await user.keyboard("{Meta>}k{/Meta}");
 
     expect(await screen.findAllByRole("dialog")).toHaveLength(1);
-    expect(searchDialog()).toBeInTheDocument();
+    expectSearchDialogOpen();
   });
 
   it("bấm Ctrl+K lần nữa lúc đang mở không nhân bản hộp thoại", async () => {
@@ -138,7 +158,7 @@ describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
 });
 
 describe("AppShell · tổ hợp không được bắt", () => {
-  // Hai ca dưới đây đều **kết** bằng một cú Ctrl+K thật: nếu không, một lỗi ở lớp gửi phím của
+  // Cả ba ca dưới đây đều **kết** bằng một cú Ctrl+K thật: nếu không, một lỗi ở lớp gửi phím của
   // `user-event` (gửi sai `key`, không tới `window`) cũng làm test xanh mà chẳng chặn gì.
 
   it("Ctrl+Shift+K không mở (phím mở Console của Chrome)", async () => {
@@ -172,6 +192,10 @@ describe("AppShell · tổ hợp không được bắt", () => {
     await user.keyboard("k");
 
     expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+
+    // Kết bằng một cú Ctrl+K thật, như hai ca trên: giữ đúng luật của chính file này.
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
   });
 });
 
@@ -220,5 +244,7 @@ describe("AppShell · tháo hộp thoại", () => {
     await user.keyboard("{Control>}k{/Control}");
 
     expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+    // Lần mount thứ hai cũng phải nhận `open={true}`, không chỉ "có mặt".
+    expectSearchDialogOpen();
   });
 });
