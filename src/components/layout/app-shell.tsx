@@ -8,6 +8,8 @@ import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "./drive-notice";
 import { MobileNav } from "./mobile-nav";
 import { QueryProvider } from "./query-provider";
+import { SearchDialog } from "./search-dialog";
+import { isSearchShortcut } from "./search-hotkey";
 import { Sidebar } from "./sidebar";
 import { MobileHeader, Topbar } from "./topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "./ui-context";
@@ -60,6 +62,22 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [createRequest, setCreateRequest] = useState<CreateRequest | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+
+  // Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. `preventDefault` để trình duyệt
+  // không nhảy vào ô tìm kiếm của nó (Firefox). Listener đặt một lần, không phụ thuộc `searchOpen`:
+  // bấm lại lúc đang mở chỉ là mở lại cái đang mở.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSearchShortcut(event)) return;
+      event.preventDefault();
+      openSearch();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openSearch]);
 
   useEffect(() => {
     if (!toast) return;
@@ -83,8 +101,11 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   }, []);
 
   const value = useMemo<UIContextValue | null>(
-    () => (now ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify: setToast, openCreate: setCreateRequest } : null),
-    [viewerPromise, now, query],
+    () =>
+      now
+        ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify: setToast, openCreate: setCreateRequest, openSearch }
+        : null,
+    [viewerPromise, now, query, openSearch],
   );
 
   if (!workspace || !value) return <ShellSkeleton />;
@@ -121,6 +142,16 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
             </div>
           )}
           {createRequest && <CreateDialog request={createRequest} onClose={() => setCreateRequest(null)} />}
+          {/*
+            Mount **có điều kiện**: hộp thoại truyền `open: true` cho hook dữ liệu, nên mount
+            thường trực là bốn query `/api/*` bật lúc hộp thoại còn đóng. <Suspense> vì hộp thoại
+            gọi `useViewer()` và `AppShell` render ngoài Suspense — quên là cả shell trắng lúc tải.
+          */}
+          {searchOpen && (
+            <Suspense fallback={null}>
+              <SearchDialog onClose={() => setSearchOpen(false)} />
+            </Suspense>
+          )}
         </div>
       </UIContext.Provider>
     </QueryProvider>

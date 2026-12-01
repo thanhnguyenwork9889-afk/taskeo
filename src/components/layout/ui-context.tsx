@@ -33,6 +33,11 @@ export interface UIContextValue {
   setQuery: (value: string) => void;
   notify: (message: string) => void;
   openCreate: (request: CreateRequest) => void;
+  /**
+   * Mở hộp thoại tìm kiếm Ctrl+K (T023). Có mặt ở context vì ngoài phím tắt còn hai nút bấm mở
+   * nó (nút `Ctrl K` ở topbar, nút trên mobile) — Ctrl+K không tồn tại trên điện thoại.
+   */
+  openSearch: () => void;
 }
 
 export const UIContext = createContext<UIContextValue | null>(null);
