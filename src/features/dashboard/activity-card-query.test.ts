@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_TASKS_QUERY_KEY } from "@/components/layout/query-keys";
 import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { shouldRetryActivityCard } from "./activity-card-api";
 import {
   ACTIVITY_CARD_ACTIVITY_LIMIT,
   API_ACTIVITIES_QUERY_KEY,
-  API_TASKS_QUERY_KEY,
   activitiesQueryKey,
   activitiesQueryOptions,
   tasksQueryOptions,

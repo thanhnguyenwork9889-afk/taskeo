@@ -1,13 +1,13 @@
+import { API_TASKS_QUERY_KEY } from "@/components/layout/query-keys";
 import type { Activity, Task } from "@/domain/types";
 import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { fetchActivities, fetchTasks, shouldRetryActivityCard } from "./activity-card-api";
 
 // Tuỳ chọn TanStack Query cho thẻ "Hoạt động của tôi" (T022). Tách khỏi hook để test được
 // "chế độ demo thì không gọi API" mà không cần React.
-// Key nằm ngay đây (không ở `components/layout/query-keys.ts`) vì hiện chỉ thẻ này dùng:
-// không có bên nào ngoài `features/dashboard` cần invalidate công việc / hoạt động.
-// Khi T59 có bên thứ hai cần invalidate (vd. tạo công việc ở chế độ configured), chuyển
-// `API_TASKS_QUERY_KEY` / `API_ACTIVITIES_QUERY_KEY` sang `src/components/layout/query-keys.ts`.
+// `API_ACTIVITIES_QUERY_KEY` nằm ngay đây vì chỉ thẻ này dùng `GET /api/activities` — đúng luật
+// ghi ở đầu `components/layout/query-keys.ts`. `API_TASKS_QUERY_KEY` thì đã chuyển sang đó (T023):
+// hộp thoại tìm kiếm Ctrl+K là bên thứ hai gọi `GET /api/tasks`, hai bên phải chung một cache.
 //
 // Key **không** chứa ngày: hai route trả toàn bộ dữ liệu của người dùng, `today` chỉ tham gia lúc
 // tính ở client — nhét ngày vào key sẽ tải lại cùng một dữ liệu mỗi khi sang ngày mới.
@@ -24,9 +24,6 @@ export const ACTIVITY_CARD_STALE_TIME_MS = 60_000;
  * khác có thể bị cắt mất các ngày đầu của cửa sổ 7 ngày; P3 có hàm phát hiện trường hợp đó.
  */
 export const ACTIVITY_CARD_ACTIVITY_LIMIT = ACTIVITY_LIST_MAX;
-
-/** Tiền tố key danh sách công việc (`GET /api/tasks`). */
-export const API_TASKS_QUERY_KEY = ["api-tasks"] as const;
 
 /** Tiền tố key nhật ký hoạt động (`GET /api/activities`). */
 export const API_ACTIVITIES_QUERY_KEY = ["api-activities"] as const;
