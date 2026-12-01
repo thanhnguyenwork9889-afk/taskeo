@@ -45,7 +45,7 @@ function createMockRouter(): MockRouter {
 //
 // **Không có hàm reset nào ở đây, và đừng thêm lại** (phát hiện N4 của T024, vòng review 2): số lần
 // gọi của sáu spy dưới đây do `clearMocks: true` của project `jsdom` xoá trước từng test — khai một
-// lần ở `vitest.config.ts`, áp cho mọi file `.test.tsx`. Bản đầu có `resetMockRouter()` và dặn gọi
+// lần ở `vitest.config.mts`, áp cho mọi file `.test.tsx`. Bản đầu có `resetMockRouter()` và dặn gọi
 // nó trong `beforeEach`; sau khi bật `clearMocks` thì xoá cả ba lời gọi đó đi mà 53 test vẫn xanh,
 // tức lời dặn không còn gì giữ. Nếu có ngày bỏ `clearMocks` thì **đó** là chỗ phải sửa, không phải
 // thêm kỷ luật tay vào từng file test.

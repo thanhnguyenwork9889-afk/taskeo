@@ -1,12 +1,16 @@
+// Đuôi **`.mts`**, không phải `.ts` (T025): repo không đặt `"type": "module"` trong `package.json`,
+// nên vite 8 (do vitest 4 kéo theo) nạp một `vitest.config.ts` như CommonJS và `configLoader: "native"`
+// cảnh báo ở mỗi lần chạy. `.mts` luôn là ESM nên hết cảnh báo mà không đổi kiểu module của cả repo.
+// Hệ quả: trong file này không có `__dirname`, dùng `import.meta.dirname`.
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
+      "@": path.resolve(import.meta.dirname, "src"),
       // Gói "server-only" ném lỗi ngoài React Server Components; test server dùng stub rỗng.
-      "server-only": path.resolve(__dirname, "src/test/server-only-stub.ts"),
+      "server-only": path.resolve(import.meta.dirname, "src/test/server-only-stub.ts"),
     },
   },
   test: {

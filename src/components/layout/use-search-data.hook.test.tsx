@@ -72,7 +72,7 @@ function seedUniqueTask() {
 }
 
 // Chỉ dọn store: số lần gọi của mọi spy (router giả, `fetch`) do `clearMocks: true` của project
-// `jsdom` xoá trước từng test (xem `vitest.config.ts`), nên reset tay là thứ không gì giữ (N4).
+// `jsdom` xoá trước từng test (xem `vitest.config.mts`), nên reset tay là thứ không gì giữ (N4).
 beforeEach(() => {
   resetWorkspace();
 });

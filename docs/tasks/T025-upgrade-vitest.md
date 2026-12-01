@@ -1,4 +1,4 @@
-# T025 · Nâng Vitest 3 → 5 (dọn advisory devDependency)
+# T025 · Nâng Vitest 3 → 4 (dọn advisory devDependency)
 
 | | |
 |---|---|
@@ -52,7 +52,11 @@ Prisma 7): **chỉ vitest, không prisma.**
 - Viết thêm test mới. T025 chỉ giữ cho 3160 test hiện có còn xanh.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `vitest` ở **5.1.2**, `@testing-library/jest-dom` ở **8.x**, cả hai trong `devDependencies`.
+- [x] **Phạm vi thu hẹp giữa chừng, người dùng quyết (2026-12-02):** `vitest` ở **4.1.12**, dừng
+      ở đó. **Không** lên 5.1.2, **không** nâng `jest-dom` lên 8. Lý do: vitest 4 đã dọn **toàn bộ**
+      advisory của vitest (`tinypool` biến khỏi cây, `@vitest/mocker` lên bản vá), nên P3 mất hết
+      động cơ bảo mật và chỉ còn mục đích mở khoá `jest-dom` 8 — một bản nâng không mang lại gì cụ
+      thể, đổi lấy ba mặc định đổi của v5 trong đó `clearMocks` chạm 3106 test của project `node`.
 - [ ] `npm audit` **không còn** advisory nào thuộc `vitest` (`tinypool`, `@vitest/mocker`) hay
       `cross-spawn`. Còn đúng 2 advisory của chuỗi `prisma` (`deepmerge-ts`, `effect`) — ghi số thật
       trước / sau vào mục 3.
@@ -61,14 +65,14 @@ Prisma 7): **chỉ vitest, không prisma.**
 - [ ] **3160 test còn xanh**, phân đúng hai project (node 3106, jsdom 54), không file nào chạy hai lần.
 - [ ] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
 - [ ] `npm test` ≤ **30 s** (ngưỡng từ T024); ghi số trước / sau vào mục 3.
-- [ ] Ba giá trị mặc định đổi ở v5 được xử lý **tường minh**, không để mặc định mới âm thầm đổi hành
+- [~] **Không còn áp dụng** sau khi cắt P3. Ba giá trị mặc định đổi ở v5 được xử lý **tường minh**, không để mặc định mới âm thầm đổi hành
       vi: `clearMocks` (v5 mặc định `true` — repo đang đặt tay cho project `jsdom`), `extends` của
       project inline (v5 mặc định `true` — repo đang đặt tay), `sharedViteServer`. Với mỗi cái, nói rõ
       ở mục 3 là giữ nguyên khai báo tay hay bỏ đi vì đã trùng mặc định, và vì sao.
-- [ ] Nếu bỏ một khai báo vì trùng mặc định mới: **chứng minh bằng đột biến** rằng hành vi không đổi
+- [~] **Không còn áp dụng** sau khi cắt P3. Nếu bỏ một khai báo vì trùng mặc định mới: **chứng minh bằng đột biến** rằng hành vi không đổi
       (vd. bỏ `clearMocks` khỏi config thì test vẫn xanh, và xoá nó **cùng với** việc hạ vitest về 4
       thì đỏ) — theo đúng quy tắc "một test chỉ có giá trị khi nó đỏ được" ở `docs/07`.
-- [ ] Hai bước nâng là **hai commit riêng** (3→4, rồi 4→5), mỗi commit 4 lệnh xanh, để bisect được.
+- [x] Mỗi bước một commit riêng, mỗi commit 4 lệnh xanh, để bisect được (`9527240` audit fix, `395e053` vitest 4).
 
 **Tài liệu bị ảnh hưởng:** 07 quy trình (mục "Hai tầng test" — quy tắc viết test có thể đổi theo mặc
 định mới của v5). 04 kiến trúc chỉ nhắc `vitest.config.ts` chung chung, nhiều khả năng không phải sửa.
@@ -111,7 +115,7 @@ ghi ra file thay vì stdout · không còn tìm config ở thư mục cha.
 |---|---|---|---|---|
 | P1 | `npm audit fix` **thường** (không `--force`) cho `cross-spawn`, commit riêng để tách khỏi phần nâng major | `package-lock.json` | `feature-builder` | — (chạy lại 3160 test) |
 | P2 | Nâng `vitest` 3.2.7 → **4.1.12**, rà theo danh sách v3→v4 ở trên, sửa chỗ thật sự dính. Đặc biệt soi `sequence.hooks` (đổi thứ tự hook) và `exclude` mặc định | `package.json`, `package-lock.json`, `vitest.config.ts` nếu cần, file test nếu cần | `feature-builder` | — (3160 test phải xanh; nếu phải sửa test thì nói rõ vì sao) |
-| P3 | Nâng `vitest` 4 → **5.1.2** + `@testing-library/jest-dom` 7 → **8.x**. Xử lý **tường minh** ba mặc định đổi: với mỗi cái, quyết giữ khai báo tay hay bỏ, và **chứng minh bằng đột biến** nếu bỏ. Rà `vi.mock` lồng trong hàm | như trên | `feature-builder` | — |
+| ~~P3~~ | **ĐÃ CẮT** (người dùng quyết sau P2, xem mục 1). Nâng `vitest` 4 → **5.1.2** + `@testing-library/jest-dom` 7 → **8.x**. Xử lý **tường minh** ba mặc định đổi: với mỗi cái, quyết giữ khai báo tay hay bỏ, và **chứng minh bằng đột biến** nếu bỏ. Rà `vi.mock` lồng trong hàm | như trên | `feature-builder` | — |
 | P4 | Chạy `npm audit` và ghi số thật trước / sau; cập nhật `docs/07-workflow.md` nếu quy tắc viết test đổi theo mặc định mới của v5 | `docs/07-workflow.md`, file nhiệm vụ | tự làm | — |
 
 **Thứ tự: P1 → P2 → P3 → P4, tuần tự.** Không phần nào chạy song song được — cả ba phần đầu đều sửa
@@ -137,7 +141,48 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 `npm audit fix` cross-spawn | `9527240` | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 17,1 s | ✅ |
+| P2 vitest 3.2.7 → 4.1.12 | `395e053` | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 12,1 s | ✅ |
+| ~~P3~~ vitest 5 + jest-dom 8 | **ĐÃ CẮT** (người dùng quyết sau P2, lý do ở mục 1) | — | — | — | — | — |
+| P4 dọn cảnh báo + sổ sách | chưa commit | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 12,1 s | ✅ |
+
+**Advisory (`npm audit`), số thật:**
+
+| Mốc | Tổng gói | Mức | Còn lại là gì |
+|---|---|---|---|
+| Trước | 8 | 3 critical, 4 high, 1 moderate | `tinypool` ×2, `@vitest/mocker`, `cross-spawn`, chuỗi `prisma` |
+| Sau P1 | 7 | critical 3 → 2 | như trên, trừ `cross-spawn` |
+| Sau P2 / P4 | **4 gói = 2 advisory gốc** | 4 high | `deepmerge-ts` + `effect`, cộng hai gói chỉ *phụ thuộc* chúng (`@prisma/config`, `prisma`). **Không còn** advisory nào của vitest |
+
+Hai advisory còn lại là chuỗi `prisma` CLI (dev), **cố ý để lại** — xem *Ngoài phạm vi* ở mục 1.
+`npm test`: **17,9 s → 12,1 s**, dưới ngưỡng 30 s. 106 file / 3160 test, không đổi qua cả ba phần.
+
+**P2 không phải sửa một dòng config hay test nào.** Hai mục đáng ngờ của v3→v4 được kiểm **bằng số và
+bằng cách đọc code**, không phải bằng lập luận "test xanh nên chắc ổn":
+- `exclude` mặc định đổi → đếm lại bằng `vitest list`: vẫn đúng 101 file node + 5 file jsdom,
+  3106 + 54 test; không file lạ bị nuốt, không file nào chạy hai lần.
+- `beforeEach`/`afterEach` sang thứ tự stack → quét toàn repo: chỉ 7 file khai nhiều hơn một hook và
+  **không** file nào có `afterEach` ở hai cấp `describe` lồng nhau, nên không đặt `sequence.hooks: 'list'`.
+
+Lý do đầy đủ ở thông điệp commit `395e053`.
+
+**P4 — `vitest.config.ts` → `vitest.config.mts`.** vite 8.4.0 (do vitest 4 kéo theo; vite 7 không có)
+in **3 lần** mỗi lần chạy: *"Your Vite config uses features that are unsupported by
+`configLoader: 'native'` — ESM syntax in a file loaded as CommonJS"*. Nguyên nhân: repo không đặt
+`"type": "module"`, nên một file config đuôi `.ts` bị nạp như CommonJS. Đổi đuôi sang `.mts`
+(luôn là ESM) và `__dirname` → `import.meta.dirname`; **không** đặt `"type": "module"` vào
+`package.json` — đó là thay đổi kiểu module của cả repo, quá rộng cho một dòng cảnh báo.
+`tsconfig.json` đã `include` `**/*.mts` từ trước nên typecheck vẫn phủ file này.
+Tên file được gọi thẳng trong 8 file khác (`docs/04-architecture.md`, `eslint.config.mjs`,
+`src/test/{setup-jsdom,server-only-stub,next-navigation}.ts`, 3 file `.test.tsx` ở
+`src/components/layout/`) — đã sửa hết; file nhiệm vụ T004…T024 giữ nguyên vì là sổ ghi thời điểm đó.
+Nghiệm thu: `npm test` **không in cảnh báo nào**, `vitest list --project=node --filesOnly` vẫn **101**
+và `--project=jsdom` vẫn **5** → đổi tên config không làm mất dấu project nào.
+
+`docs/07-workflow.md` mục "Hai tầng test": **không có gì sai sau khi nâng** nên không sửa. Mục đó
+không nêu tên file config và không khẳng định gì về các mặc định mà v4 đổi (`exclude`, thứ tự hook,
+`poolOptions`, reporter); hai luật dễ nghi — `.test.tsx` ngoài `src/` bị bỏ qua im lặng, và `include`
+viết tay để một project không nuốt file của project kia — vẫn đúng vì repo khai `include` tường minh.
 
 ## 4. Review code
 

@@ -157,7 +157,7 @@ beforeEach(() => {
   // dòng không dọn gì chỉ làm người sau tin là đã có vệ sinh.
   //
   // Cũng không reset router giả bằng tay: `clearMocks: true` của project `jsdom` xoá số lần gọi của
-  // mọi spy trước từng test (xem `vitest.config.ts`), nên một lời gọi reset thêm là thứ không gì
+  // mọi spy trước từng test (xem `vitest.config.mts`), nên một lời gọi reset thêm là thứ không gì
   // giữ — xoá đi thì cả bộ test vẫn xanh (phát hiện N4 của vòng review 2).
   openSpy = vi.fn<WindowOpen>(() => null);
   vi.stubGlobal("open", openSpy);
