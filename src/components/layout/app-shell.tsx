@@ -66,18 +66,23 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
 
   const openSearch = useCallback(() => setSearchOpen(true), []);
 
-  // Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. `preventDefault` để trình duyệt
-  // không nhảy vào ô tìm kiếm của nó (Firefox). Listener đặt một lần, không phụ thuộc `searchOpen`:
-  // bấm lại lúc đang mở chỉ là mở lại cái đang mở.
+  /** Đã có một `Modal` trên màn hình (hộp thoại tạo mới hoặc chính hộp thoại tìm kiếm). */
+  const dialogOpen = createRequest !== null || searchOpen;
+
+  // Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. `preventDefault` kể cả khi không
+  // mở gì, để trình duyệt không nhảy vào ô tìm kiếm của nó (Firefox) và kéo focus ra khỏi hộp thoại
+  // đang mở. Đang có hộp thoại thì **không** mở thêm: hai `Modal` xếp lớp là hai `aria-modal` cùng
+  // lúc, trùng `id="modal-title"`, và Esc đóng cả hai rồi focus rơi về `<body>`.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isSearchShortcut(event)) return;
       event.preventDefault();
+      if (dialogOpen) return;
       openSearch();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSearch]);
+  }, [openSearch, dialogOpen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -143,13 +148,13 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
           )}
           {createRequest && <CreateDialog request={createRequest} onClose={() => setCreateRequest(null)} />}
           {/*
-            Mount **có điều kiện**: hộp thoại truyền `open: true` cho hook dữ liệu, nên mount
-            thường trực là bốn query `/api/*` bật lúc hộp thoại còn đóng. <Suspense> vì hộp thoại
-            gọi `useViewer()` và `AppShell` render ngoài Suspense — quên là cả shell trắng lúc tải.
+            Hai lớp chắn cho "chỉ gọi API khi đã mở": mount **có điều kiện** ở đây, và cờ `open`
+            truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> vì hộp thoại gọi
+            `useViewer()` và `AppShell` render ngoài Suspense — quên là cả shell trắng lúc tải.
           */}
           {searchOpen && (
             <Suspense fallback={null}>
-              <SearchDialog onClose={() => setSearchOpen(false)} />
+              <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
             </Suspense>
           )}
         </div>

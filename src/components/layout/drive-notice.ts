@@ -53,8 +53,18 @@ export function searchWithout(params: ReadableSearchParams, key: string): string
  * trả về "/" + query còn lại thay vì `pathname`. Luôn trả chuỗi bắt đầu bằng đúng một "/". Không sửa `params`.
  */
 export function cleanedLocation(pathname: string, params: ReadableSearchParams): string {
-  const rest = searchWithout(params, DRIVE_NOTICE_PARAM);
-  return `${isSafeInternalPath(pathname) ? pathname : "/"}${rest}`;
+  return internalLocation(pathname, searchWithout(params, DRIVE_NOTICE_PARAM));
+}
+
+/**
+ * `pathname` (đã qua guard) + `search` cho sẵn ("" hoặc chuỗi bắt đầu bằng "?") → đường dẫn nội bộ
+ * an toàn để đưa vào `router.replace` / `router.push`. Luôn bắt đầu bằng đúng một "/".
+ *
+ * Mọi chỗ dựng URL nội bộ từ `usePathname()` đều phải đi qua đây để cùng một luật phòng vệ:
+ * `cleanedLocation` (bỏ `?drive=`) và `features/tasks/tasks-view.tsx` (bỏ `?task=`, T023).
+ */
+export function internalLocation(pathname: string, search: string): string {
+  return `${isSafeInternalPath(pathname) ? pathname : "/"}${search}`;
 }
 
 function isSafeInternalPath(pathname: string): boolean {

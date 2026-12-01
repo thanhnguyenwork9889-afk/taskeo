@@ -28,10 +28,11 @@ export const CREATE_DOC_TIMEOUT_CODE = "timeout";
 /**
  * Một lựa chọn trong ô không gian / dự án, kèm mô tả.
  *
- * `description` ở đây vì hộp thoại tìm kiếm (T023) và hộp thoại tạo tài liệu **dùng chung** khoá
- * `API_SPACES_QUERY_KEY`: TanStack chỉ giữ một bản cache cho một khoá, nên hai bên phải cùng hình
- * dạng (nếu không, bên nạp sau thắng và việc tìm theo mô tả âm thầm chết). Form tạo tài liệu bỏ qua
- * trường này.
+ * `description` ở đây vì hộp thoại tìm kiếm (T023) tìm cả theo mô tả không gian / dự án và dùng
+ * **chính** parser này (`namedOptionsFromBody`) cho `GET /api/spaces` + `GET /api/projects`. Hai hộp
+ * thoại **không** chia khoá cache (hộp thoại tìm kiếm có khoá riêng `["search", …]` — chia khoá mà
+ * khác `queryFn` / lớp lỗi là bug, xem `query-keys.ts`), nên đây chỉ là chuyện dùng lại một parser.
+ * Form tạo tài liệu bỏ qua trường này.
  */
 export interface NamedOption {
   id: string;
@@ -67,8 +68,8 @@ function toNamedOption(item: unknown): NamedOption | null {
  *
  * Đường **đọc**, nên không chặt hơn DB: `name` chỉ cần là chuỗi (không `trim` / `min` / `max`), và
  * `description` thiếu hoặc sai kiểu chỉ thành `""` chứ không làm cả phản hồi sai hình dạng — một
- * hàng lạ không được giết cả hộp thoại (bài học T022). Dùng chung với `search-api.ts` để hai bên
- * cùng khoá cache `API_SPACES_QUERY_KEY` không bao giờ lệch hình dạng.
+ * hàng lạ không được giết cả hộp thoại (bài học T022). `search-api.ts` dùng lại đúng hàm này, nên
+ * hai hộp thoại không bao giờ lệch hình dạng `NamedOption`.
  */
 export function namedOptionsFromBody(body: unknown): NamedOption[] | null {
   if (!isRecord(body) || !Array.isArray(body.data)) return null;

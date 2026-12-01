@@ -93,8 +93,8 @@ describe("fetchApiSpaces", () => {
     expect(fake.mock.calls[0][0]).toBe("/api/spaces");
   });
 
-  // `description` có mặt vì hộp thoại tìm kiếm (T023) dùng chung khoá cache `API_SPACES_QUERY_KEY`;
-  // một hàng thiếu / sai kiểu mô tả **không** được làm cả phản hồi thành sai hình dạng.
+  // `description` có mặt vì hộp thoại tìm kiếm (T023) tìm cả theo mô tả và dùng lại đúng parser
+  // này; một hàng thiếu / sai kiểu mô tả **không** được làm cả phản hồi thành sai hình dạng.
   it("description thiếu / null / sai kiểu → chuỗi rỗng, phản hồi vẫn hợp lệ", async () => {
     stubFetch(
       jsonResponse({

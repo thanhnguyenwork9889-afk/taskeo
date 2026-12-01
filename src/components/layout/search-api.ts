@@ -11,12 +11,13 @@ import { namedOptionsFromBody, withSafeUrl, type NamedOption } from "./create-do
 // `components/layout/` không được import `features/` hay `server/` → phần gọi chung lấy từ
 // `api-envelope.ts`, phần hình dạng dùng lại đúng hàm của `create-doc-api.ts` (xem ghi chú dưới).
 //
-// Hình dạng phải **khớp đúng bên dùng chung khoá cache** (TanStack giữ một bản cache cho một khoá):
-// - `/api/tasks` dùng chung `API_TASKS_QUERY_KEY` với thẻ Hoạt động (`features/dashboard`) → trả
-//   `Task[]` đầy đủ, không phải bản rút gọn.
-// - `/api/spaces` dùng chung `API_SPACES_QUERY_KEY` với hộp thoại tạo tài liệu → `NamedOption[]`
-//   qua **chính** `namedOptionsFromBody` của hộp thoại đó, không viết lại parser thứ hai.
-// - `/api/files` dùng chung tiền tố `DRIVE_FILES_QUERY_KEY` với trang `/docs` → `DriveFileItem[]`.
+// Hộp thoại **không** chia khoá cache với ai (khoá riêng `["search", …]`, xem `search-query.ts`:
+// chia khoá mà khác `queryFn` / `retry` / lớp lỗi là bug, phát hiện review R1). Hình dạng trả về
+// thì vẫn dùng lại đúng parser của bên khác — một hình dạng một parser, không viết lại cái thứ hai:
+// - `/api/tasks` → `Task[]` đầy đủ (`taskSchema` của `domain/`), không phải bản rút gọn.
+// - `/api/spaces`, `/api/projects` → `NamedOption[]` qua **chính** `namedOptionsFromBody` của hộp
+//   thoại tạo tài liệu.
+// - `/api/files` → `DriveFileItem[]` qua `isDriveFileItem` của `domain/`.
 
 const TASKS_PATH = "/api/tasks";
 const SPACES_PATH = "/api/spaces";

@@ -1,13 +1,7 @@
 import { hashKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import {
-  API_PROJECTS_QUERY_KEY,
-  API_SPACES_QUERY_KEY,
-  API_TASKS_QUERY_KEY,
-  DRIVE_FILES_QUERY_KEY,
-  apiProjectsQueryKey,
-  driveFilesQueryKey,
-} from "./query-keys";
+import { API_SPACES_QUERY_KEY, DRIVE_FILES_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
+import { SEARCH_FILES_QUERY_KEY, SEARCH_SPACES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY } from "./search-query";
 
 /** `a` là tiền tố của `b`? So từng phần tử qua JSON để không phụ thuộc kiểu tham chiếu. */
 function isPrefixOf(a: readonly unknown[], b: readonly unknown[]): boolean {
@@ -29,59 +23,63 @@ describe("query keys", () => {
   });
 });
 
-describe("API_TASKS_QUERY_KEY", () => {
-  // T023 chỉ đổi **chỗ khai** (từ `features/dashboard/activity-card-query.ts` sang đây) để thẻ
-  // Hoạt động và hộp thoại tìm kiếm chung một cache. Giá trị key phải y nguyên, nếu không thì
-  // bản cache cũ của người dùng mất trắng và `GET /api/tasks` bị gọi lại từ đầu.
-  it("vẫn đúng là [\"api-tasks\"] sau khi chuyển chỗ khai", () => {
-    expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
-    expect(hashKey(API_TASKS_QUERY_KEY)).toBe(hashKey(["api-tasks"]));
+describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm kiếm", () => {
+  // Ca cũ của P5 ở chỗ này khẳng định **sự trùng khoá** là chủ ý: hộp thoại tìm kiếm gọi
+  // `driveFilesQueryKey({ limit: 100 })` để chung một bản cache với trang `/docs`, và
+  // `API_TASKS_QUERY_KEY` được chuyển sang file này để chung cache với thẻ Hoạt động.
+  // Review R1 cho thấy đó là bug: TanStack giữ **một** bản options cho mỗi khoá, nên hai bên khác
+  // `queryFn` / `retry` / lớp lỗi thì fetcher nào chạy là không xác định và `error` chảy sang cả
+  // hai bên (mọi `instanceof` bắt chéo thành `false`). Nay khẳng định điều ngược lại.
+  it("khoá của hộp thoại tìm kiếm không trùng khoá nào ở đây", () => {
+    const docsFiles = driveFilesQueryKey({ kind: undefined, limit: 100 });
+    expect(hashKey(SEARCH_FILES_QUERY_KEY)).not.toBe(hashKey(docsFiles));
+    expect(isPrefixOf([...DRIVE_FILES_QUERY_KEY], SEARCH_FILES_QUERY_KEY)).toBe(false);
+    expect(hashKey(SEARCH_SPACES_QUERY_KEY)).not.toBe(hashKey(API_SPACES_QUERY_KEY));
+    expect(isPrefixOf([...API_SPACES_QUERY_KEY], SEARCH_SPACES_QUERY_KEY)).toBe(false);
+    // Khoá của thẻ Hoạt động đã trả về `features/dashboard`, nên không còn export ở đây nữa.
+    expect(hashKey(SEARCH_TASKS_QUERY_KEY)).not.toBe(hashKey(["api-tasks"]));
+  });
+
+  it("file này không còn export khoá của một feature duy nhất", async () => {
+    const queryKeys: Record<string, unknown> = await import("./query-keys");
+    expect(Object.keys(queryKeys).sort()).toEqual([
+      "API_SPACES_QUERY_KEY",
+      "DRIVE_FILES_QUERY_KEY",
+      "apiProjectsQueryKey",
+      "driveFilesQueryKey",
+    ]);
   });
 });
 
-describe("API_PROJECTS_QUERY_KEY", () => {
-  it("là [\"api-projects\"] cho GET /api/projects", () => {
-    expect(API_PROJECTS_QUERY_KEY).toEqual(["api-projects"]);
+describe("driveFilesQueryKey — băm ổn định giữa các dạng tham số", () => {
+  // `hashKey` sắp khoá rồi `JSON.stringify`, nên thuộc tính `undefined` bị bỏ: `/docs` gọi
+  // `{ kind: kind ?? undefined, limit: 100 }` khi chưa chọn loại nào và vẫn trúng đúng một bản
+  // cache với mọi bên khác gọi `{ limit: 100 }`. Nếu TanStack đổi cách băm, test này đỏ.
+  it("{ limit: 100 } băm ra cùng khoá với { kind: undefined, limit: 100 }", () => {
+    expect(hashKey(driveFilesQueryKey({ limit: 100 }))).toBe(hashKey(driveFilesQueryKey({ kind: undefined, limit: 100 })));
+    expect(hashKey(driveFilesQueryKey({ limit: 100 }))).toBe('["drive-files",{"limit":100}]');
   });
 
-  // Hai key tên gần giống nhau nhưng là hai route khác nhau: toàn bộ dự án của người dùng
-  // (`GET /api/projects`) và dự án của một không gian (`GET /api/spaces/[id]/projects`, T017).
-  // Trùng cache là bug thật: danh sách toàn bộ sẽ hiện ra trong combobox của một không gian.
-  it("không đụng cache của apiProjectsQueryKey(spaceId)", () => {
-    const perSpace = apiProjectsQueryKey("s1");
-    expect(API_PROJECTS_QUERY_KEY).not.toEqual(perSpace);
-    expect(JSON.stringify(API_PROJECTS_QUERY_KEY)).not.toBe(JSON.stringify(perSpace));
-    expect(hashKey(API_PROJECTS_QUERY_KEY)).not.toBe(hashKey(perSpace));
+  it("chọn một loại tài liệu → khoá khác", () => {
+    expect(hashKey(driveFilesQueryKey({ limit: 100 }))).not.toBe(hashKey(driveFilesQueryKey({ kind: "doc", limit: 100 })));
   });
 
-  it("không bên nào là tiền tố của bên kia (invalidate bên này không quét bên kia)", () => {
-    for (const spaceId of ["s1", "api-projects", ""]) {
-      const perSpace = apiProjectsQueryKey(spaceId);
-      expect(isPrefixOf(API_PROJECTS_QUERY_KEY, perSpace)).toBe(false);
-      expect(isPrefixOf(perSpace, API_PROJECTS_QUERY_KEY)).toBe(false);
-    }
-  });
-});
-
-describe("driveFilesQueryKey — chia cache giữa /docs và hộp thoại tìm kiếm", () => {
-  // Chủ ý, không tình cờ: hộp thoại tìm kiếm (T023) gọi `{ limit: 100 }` còn trang `/docs` gọi
-  // `{ kind: kind ?? undefined, limit: 100 }` khi chưa chọn loại nào. `hashKey` của TanStack sắp
-  // khoá rồi `JSON.stringify`, nên thuộc tính `undefined` bị bỏ → hai bên dùng chung một bản cache
-  // và `GET /api/files?limit=100` chỉ chạy một lần. Nếu TanStack đổi cách băm, test này đỏ.
-  it("{ limit: 100 } băm ra cùng key với { kind: undefined, limit: 100 }", () => {
-    const fromSearch = driveFilesQueryKey({ limit: 100 });
-    const fromDocs = driveFilesQueryKey({ kind: undefined, limit: 100 });
-    expect(hashKey(fromSearch)).toBe(hashKey(fromDocs));
-    expect(hashKey(fromSearch)).toBe('["drive-files",{"limit":100}]');
-  });
-
-  it("nhưng chọn một loại tài liệu thì là key khác (không dùng chung cache với hộp thoại)", () => {
-    const fromSearch = driveFilesQueryKey({ limit: 100 });
-    const fromDocs = driveFilesQueryKey({ kind: "doc", limit: 100 });
-    expect(hashKey(fromSearch)).not.toBe(hashKey(fromDocs));
-  });
-
-  it("đổi limit → key khác (thẻ Tài liệu gần đây dùng limit 20)", () => {
+  it("đổi limit → khoá khác (thẻ Tài liệu gần đây dùng limit 20)", () => {
     expect(hashKey(driveFilesQueryKey({ limit: 100 }))).not.toBe(hashKey(driveFilesQueryKey({ limit: 20 })));
+  });
+});
+
+describe("apiProjectsQueryKey", () => {
+  // Hai khoá dễ lẫn: dự án **của một không gian** (`GET /api/spaces/[id]/projects`, T017) nằm dưới
+  // tiền tố `api-spaces`, còn toàn bộ dự án của người dùng (`GET /api/projects`, T023) là khoá
+  // riêng của hộp thoại tìm kiếm. Trùng cache là bug thật: danh sách toàn bộ sẽ hiện ra trong
+  // combobox của một không gian.
+  it("không đụng khoá dự án của hộp thoại tìm kiếm", () => {
+    for (const spaceId of ["s1", "projects", ""]) {
+      const perSpace = apiProjectsQueryKey(spaceId);
+      expect(hashKey(perSpace)).not.toBe(hashKey(["search", "projects"]));
+      expect(isPrefixOf(perSpace, ["search", "projects"])).toBe(false);
+      expect(isPrefixOf(["search", "projects"], perSpace)).toBe(false);
+    }
   });
 });

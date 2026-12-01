@@ -1,13 +1,15 @@
-import { API_TASKS_QUERY_KEY } from "@/components/layout/query-keys";
 import type { Activity, Task } from "@/domain/types";
 import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { fetchActivities, fetchTasks, shouldRetryActivityCard } from "./activity-card-api";
 
 // Tuỳ chọn TanStack Query cho thẻ "Hoạt động của tôi" (T022). Tách khỏi hook để test được
 // "chế độ demo thì không gọi API" mà không cần React.
-// `API_ACTIVITIES_QUERY_KEY` nằm ngay đây vì chỉ thẻ này dùng `GET /api/activities` — đúng luật
-// ghi ở đầu `components/layout/query-keys.ts`. `API_TASKS_QUERY_KEY` thì đã chuyển sang đó (T023):
-// hộp thoại tìm kiếm Ctrl+K là bên thứ hai gọi `GET /api/tasks`, hai bên phải chung một cache.
+// `API_ACTIVITIES_QUERY_KEY` và `API_TASKS_QUERY_KEY` nằm ngay đây vì chỉ thẻ này dùng hai key đó —
+// đúng luật ghi ở đầu `components/layout/query-keys.ts`. T023 có chuyển `API_TASKS_QUERY_KEY` sang
+// `components/layout` để chia cache với hộp thoại tìm kiếm Ctrl+K, rồi **hoàn nguyên**: hai bên
+// khác `queryFn`, khác `retry` và khác **lớp lỗi**, mà TanStack chỉ giữ một bản options cho mỗi key
+// → `instanceof` của cả hai phía bắt chéo thành `false` (xem ghi chú ở `query-keys.ts`). Hộp thoại
+// tìm kiếm dùng key riêng `["search", …]`; key dưới đây là của riêng thẻ Hoạt động.
 //
 // Key **không** chứa ngày: hai route trả toàn bộ dữ liệu của người dùng, `today` chỉ tham gia lúc
 // tính ở client — nhét ngày vào key sẽ tải lại cùng một dữ liệu mỗi khi sang ngày mới.
@@ -27,6 +29,9 @@ export const ACTIVITY_CARD_ACTIVITY_LIMIT = ACTIVITY_LIST_MAX;
 
 /** Tiền tố key nhật ký hoạt động (`GET /api/activities`). */
 export const API_ACTIVITIES_QUERY_KEY = ["api-activities"] as const;
+
+/** Toàn bộ công việc của người dùng từ `GET /api/tasks` (chỉ thẻ Hoạt động dùng key này). */
+export const API_TASKS_QUERY_KEY = ["api-tasks"] as const;
 
 /** Key đầy đủ của nhật ký hoạt động theo tham số (`limit` khác là key khác). */
 export function activitiesQueryKey<P>(params: P): readonly [...typeof API_ACTIVITIES_QUERY_KEY, P] {

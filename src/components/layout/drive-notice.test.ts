@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRIVE_NOTICE_PARAM, cleanedLocation, driveNoticeFromParams, searchWithout } from "./drive-notice";
+import { DRIVE_NOTICE_PARAM, cleanedLocation, driveNoticeFromParams, internalLocation, searchWithout } from "./drive-notice";
 
 const WRONG_ACCOUNT_MESSAGE = "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.";
 const DISCONNECTED_MESSAGE = "Đã thu hồi quyền Google của Taskeo.";
@@ -96,5 +96,30 @@ describe("cleanedLocation", () => {
     const params = new URLSearchParams("type=task&drive=wrong-account");
     cleanedLocation("//evil.com", params);
     expect(params.toString()).toBe("type=task&drive=wrong-account");
+  });
+});
+
+// Guard dùng chung cho mọi chỗ dựng URL nội bộ rồi đưa vào router.replace / push
+// (`cleanedLocation` ở đây và `?task=` của features/tasks/tasks-view.tsx, T023 · R11).
+describe("internalLocation", () => {
+  it("keeps a normal pathname and appends the search string", () => {
+    expect(internalLocation("/tasks", "?due=overdue")).toBe("/tasks?due=overdue");
+    expect(internalLocation("/tasks", "")).toBe("/tasks");
+    expect(internalLocation("/", "")).toBe("/");
+  });
+
+  it("falls back to / for pathnames that could be read as an external URL", () => {
+    expect(internalLocation("//evil.com/x", "?q=1")).toBe("/?q=1");
+    expect(internalLocation("/\\evil", "")).toBe("/");
+  });
+
+  it("falls back to / for empty or relative pathnames", () => {
+    expect(internalLocation("", "")).toBe("/");
+    expect(internalLocation("evil.com", "?q=1")).toBe("/?q=1");
+  });
+
+  it("is the guard cleanedLocation uses", () => {
+    const params = new URLSearchParams("type=task&drive=wrong-account");
+    expect(cleanedLocation("//evil.com/x", params)).toBe(internalLocation("//evil.com/x", searchWithout(params, DRIVE_NOTICE_PARAM)));
   });
 });

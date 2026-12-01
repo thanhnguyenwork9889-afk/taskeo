@@ -1,12 +1,18 @@
 import { hashKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shouldRetryApiQuery } from "./api-envelope";
-import { driveFilesQueryKey } from "./query-keys";
+import { API_SPACES_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
 import {
+  SEARCH_FILES_QUERY_KEY,
+  SEARCH_PROJECTS_QUERY_KEY,
+  SEARCH_QUERY_KEY_PREFIX,
+  SEARCH_SPACES_QUERY_KEY,
   SEARCH_STALE_TIME_MS,
+  SEARCH_TASKS_QUERY_KEY,
   searchFilesQueryOptions,
   searchProjectsQueryOptions,
   searchQueryGates,
+  searchQueryPlan,
   searchSpacesQueryOptions,
   searchTasksQueryOptions,
   type SearchQueryGates,
@@ -30,13 +36,44 @@ interface SearchQueryOptionsLike {
 
 type OptionsFactory = (input: { enabled: boolean }) => SearchQueryOptionsLike;
 
-/** `[tên cổng, hàm options, URL route, body hợp lệ của route đó]` cho cả bốn nguồn. */
-const QUERY_CASES: [keyof SearchQueryGates, OptionsFactory, string, unknown][] = [
-  ["tasks", searchTasksQueryOptions, "/api/tasks", { data: [], error: null }],
-  ["spaces", searchSpacesQueryOptions, "/api/spaces", { data: [], error: null }],
-  ["projects", searchProjectsQueryOptions, "/api/projects", { data: [], error: null }],
-  ["files", searchFilesQueryOptions, "/api/files?limit=100", { data: { files: [] }, error: null }],
+/** `[tên cổng, hàm options, URL route, body hợp lệ, khoá riêng của nguồn]` cho cả bốn nguồn. */
+const QUERY_CASES: [keyof SearchQueryGates, OptionsFactory, string, unknown, readonly unknown[]][] = [
+  ["tasks", searchTasksQueryOptions, "/api/tasks", { data: [], error: null }, SEARCH_TASKS_QUERY_KEY],
+  ["spaces", searchSpacesQueryOptions, "/api/spaces", { data: [], error: null }, SEARCH_SPACES_QUERY_KEY],
+  ["projects", searchProjectsQueryOptions, "/api/projects", { data: [], error: null }, SEARCH_PROJECTS_QUERY_KEY],
+  [
+    "files",
+    searchFilesQueryOptions,
+    "/api/files?limit=100",
+    { data: { files: [] }, error: null },
+    SEARCH_FILES_QUERY_KEY,
+  ],
 ];
+
+/**
+ * Khoá của **bên khác** đang nằm trong repo, viết thẳng giá trị chứ không import: `["api-tasks"]`
+ * là của `features/dashboard/activity-card-query.ts` mà `components/layout` không được import
+ * (ranh giới ở `docs/04`). Giá trị lệch đi thì test này vẫn đỏ ở chính file kia.
+ */
+const FOREIGN_KEYS: [string, readonly unknown[]][] = [
+  ["thẻ Hoạt động — GET /api/tasks", ["api-tasks"]],
+  ["hộp thoại tạo tài liệu — GET /api/spaces", [...API_SPACES_QUERY_KEY]],
+  ["dự án của một không gian — GET /api/spaces/[id]/projects", apiProjectsQueryKey("s1")],
+  ["trang /docs — GET /api/files?limit=100", driveFilesQueryKey({ kind: undefined, limit: 100 })],
+  ["thẻ Tài liệu gần đây — GET /api/files?limit=20", driveFilesQueryKey({ limit: 20 })],
+];
+
+/** `a` là tiền tố của `b`? (invalidate / so khoá của TanStack chạy theo tiền tố). */
+function isPrefixOf(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length <= b.length && a.every((part, index) => JSON.stringify(part) === JSON.stringify(b[index]));
+}
+
+/** Bộ cổng mà mọi cờ bằng `rest`, trừ `flag` bằng `value`. */
+function gatesWith(flag: keyof SearchQueryGates, value: boolean, rest: boolean): SearchQueryGates {
+  const gates: SearchQueryGates = { tasks: rest, spaces: rest, projects: rest, files: rest };
+  gates[flag] = value;
+  return gates;
+}
 
 const CONFIGURED_OPEN = { isDemo: false, open: true, driveConnected: true };
 
@@ -168,17 +205,67 @@ describe("queryKey không mang từ khoá người dùng gõ", () => {
 });
 
 describe("queryKey của từng nguồn", () => {
-  it("tasks / spaces / projects dùng đúng khoá dùng chung", () => {
-    expect(searchTasksQueryOptions({ enabled: true }).queryKey).toEqual(["api-tasks"]);
-    expect(searchSpacesQueryOptions({ enabled: true }).queryKey).toEqual(["api-spaces"]);
-    expect(searchProjectsQueryOptions({ enabled: true }).queryKey).toEqual(["api-projects"]);
+  it.each(QUERY_CASES)("%s: dùng đúng khoá riêng của nguồn đó", (_key, factory, _url, _body, expectedKey) => {
+    expect(factory({ enabled: true }).queryKey).toEqual([...expectedKey]);
   });
 
-  // Chia chung một bản cache với trang `/docs` (`DOCS_LIMIT = 100`) là chủ ý: cùng `limit` thì
-  // `GET /api/files?limit=100` chỉ chạy một lần. `query-keys.test.ts` đã chốt giá trị băm.
-  it("files dùng đúng driveFilesQueryKey({ limit: 100 })", () => {
-    const { queryKey } = searchFilesQueryOptions({ enabled: true });
-    expect(hashKey(queryKey)).toBe(hashKey(driveFilesQueryKey({ limit: 100 })));
-    expect(hashKey(queryKey)).toBe('["drive-files",{"limit":100}]');
+  it("cả bốn khoá nằm dưới tiền tố ['search'] và khác nhau từng đôi", () => {
+    const keys = QUERY_CASES.map(([, , , , key]) => key);
+    for (const key of keys) expect(isPrefixOf([...SEARCH_QUERY_KEY_PREFIX], key)).toBe(true);
+    expect(new Set(keys.map((key) => hashKey(key))).size).toBe(keys.length);
+  });
+});
+
+// Lá chắn của phát hiện review R1: bản đầu của T023 **chia** khoá với thẻ Hoạt động và trang
+// `/docs`, và test cũ ở đây còn khẳng định sự trùng đó là chủ ý. Nó là bug: một khoá chỉ giữ được
+// một bản options, nên hai bên khác `queryFn` / `retry` / lớp lỗi thì `instanceof` của cả hai phía
+// bắt chéo thành `false`. Nay khẳng định điều ngược lại — khoá hộp thoại phải **không đụng** khoá
+// nào khác, kể cả theo quan hệ tiền tố (invalidate bên này không được quét bên kia).
+describe("khoá hộp thoại không đụng khoá của bên nào khác", () => {
+  it.each(QUERY_CASES)("%s: khác mọi khoá đang có trong repo", (_key, _factory, _url, _body, searchKey) => {
+    for (const [name, foreign] of FOREIGN_KEYS) {
+      expect(hashKey(searchKey), name).not.toBe(hashKey(foreign));
+      expect(isPrefixOf(searchKey, foreign), name).toBe(false);
+      expect(isPrefixOf(foreign, searchKey), name).toBe(false);
+    }
+  });
+
+  it("tiền tố ['search'] không trùng tiền tố nào của bên khác", () => {
+    for (const [name, foreign] of FOREIGN_KEYS) {
+      expect(isPrefixOf([...SEARCH_QUERY_KEY_PREFIX], foreign), name).toBe(false);
+    }
+  });
+});
+
+// Phần nối dây cuối cùng còn thuần được (phát hiện review R2): đổi chỗ hai cờ ở đây là test đỏ.
+describe("searchQueryPlan — mỗi nguồn nối đúng cờ cổng của nó", () => {
+  it.each(QUERY_CASES)("%s: queryKey đúng nguồn, enabled lấy đúng cờ cùng tên", (key, _f, _url, _body, expectedKey) => {
+    const gates = searchQueryGates({ isDemo: false, open: true, driveConnected: true });
+    expect(searchQueryPlan(gates)[key].queryKey).toEqual([...expectedKey]);
+    for (const [other] of QUERY_CASES) {
+      // Chỉ cờ `other` bật → chỉ nguồn cùng tên được bật; chỉ cờ `other` tắt → chỉ nguồn đó tắt.
+      expect(searchQueryPlan(gatesWith(other, true, false))[key].enabled, `cờ ${other} bật`).toBe(other === key);
+      expect(searchQueryPlan(gatesWith(other, false, true))[key].enabled, `cờ ${other} tắt`).toBe(other !== key);
+    }
+  });
+
+  it("demo / chưa mở → cả bốn options trong plan đều enabled false", () => {
+    for (const gates of [
+      searchQueryGates({ isDemo: true, open: true, driveConnected: true }),
+      searchQueryGates({ isDemo: false, open: false, driveConnected: true }),
+    ]) {
+      const plan = searchQueryPlan(gates);
+      expect(QUERY_CASES.map(([key]) => plan[key].enabled)).toEqual([false, false, false, false]);
+    }
+  });
+
+  it("chưa kết nối Drive → chỉ options của nguồn files tắt", () => {
+    const plan = searchQueryPlan(searchQueryGates({ isDemo: false, open: true, driveConnected: false }));
+    expect(QUERY_CASES.map(([key]) => [key, plan[key].enabled])).toEqual([
+      ["tasks", true],
+      ["spaces", true],
+      ["projects", true],
+      ["files", false],
+    ]);
   });
 });

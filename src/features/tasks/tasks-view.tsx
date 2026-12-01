@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
-import { searchWithout } from "@/components/layout/drive-notice";
+import { internalLocation, searchWithout } from "@/components/layout/drive-notice";
 import { useUI } from "@/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "@/domain/task-filters";
 import type { Task } from "@/domain/types";
@@ -48,7 +48,9 @@ function useTaskParam(tasks: Task[]) {
   const router = useRouter();
   const values = params.getAll(TASK_QUERY_PARAM);
   const paramId = selectedTaskId(parseTaskParam(values), tasks);
-  const target = `${pathname}${searchWithout(params, TASK_QUERY_PARAM)}`;
+  // `pathname` đi qua `internalLocation` (guard `isSafeInternalPath` của drive-notice.ts): cùng
+  // một luật cho mọi URL nội bộ đưa vào router, không dựa vào việc Next đã chuẩn hoá đường dẫn.
+  const target = internalLocation(pathname, searchWithout(params, TASK_QUERY_PARAM));
   const present = values.length > 0;
 
   return {
@@ -68,6 +70,8 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   // Vào trang sẵn có `?task=<id>` thì drawer mở ngay từ lượt render đầu.
   const [selectedId, setSelectedId] = useState<string | null>(paramId);
   const trigger = useRef<HTMLElement | null>(null);
+  // Mốc trả focus khi không có phần tử kích hoạt: xem `close()`.
+  const heading = useRef<HTMLHeadingElement>(null);
 
   // `?task=<id>` đổi → mở drawer công việc đó (mẫu "điều chỉnh state khi dữ liệu đổi" ngay trong
   // lúc render, không qua useEffect). Phải theo dõi cả lượt đổi về `null` (lúc `clearParam` xoá
@@ -89,7 +93,15 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   };
   const close = () => {
     setSelectedId(null);
-    trigger.current?.focus();
+    // Drawer mở từ `?task=` (đường của hộp thoại tìm kiếm Ctrl+K) không có phần tử kích hoạt nào
+    // trên trang này, và phần tử chụp được lúc mở bằng chuột có thể đã rời DOM (đổi bộ lọc, đổi
+    // chế độ xem, công việc bị xoá). Cả hai trường hợp `focus()` rơi về `<body>` → trả focus về
+    // tiêu đề trang, mốc ổn định đầu vùng nội dung (T023 · R8).
+    const back = trigger.current?.isConnected ? trigger.current : heading.current;
+    back?.focus();
+    // Quên phần tử cũ: lượt mở sau có thể đến từ `?task=` (công việc khác), lúc đó trả focus về
+    // hàng của công việc **trước** là sai chỗ. Gán trong handler, không gán lúc render.
+    trigger.current = null;
     clearParam();
   };
   const create = () => openCreate({ kind: "task", spaceId: filters.spaceId || undefined, projectId: filters.projectId || undefined });
@@ -100,7 +112,10 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="mb-2 text-xs text-muted">{APP_NAME} / Công việc</p>
-          <h1 className="text-[28px] font-semibold tracking-tight">Công việc</h1>
+          {/* `tabIndex={-1}`: không vào thứ tự Tab, chỉ để `close()` gọi `.focus()` được. */}
+          <h1 ref={heading} tabIndex={-1} className="text-[28px] font-semibold tracking-tight">
+            Công việc
+          </h1>
           <p className="mt-2 text-sm text-muted">Từ ý tưởng đến hoàn thành, từng việc một.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

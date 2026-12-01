@@ -3,6 +3,7 @@ import {
   SEARCH_GROUP_LIMIT,
   SEARCH_GROUP_ORDER,
   flattenSearchHits,
+  matchesQuery,
   normalizeSearchText,
   searchEntries,
   searchTier,
@@ -64,6 +65,56 @@ describe("normalizeSearchText", () => {
   it("khớp đúng hành vi chuẩn hoá cũ của matchesQuery", () => {
     const samples = ["", "   ", "Ra Mắt", "  HỌP   ", "Đặng ĐỨC", "ĐiỆn Thoại", "ABC-123", "\tTài liệu\n"];
     for (const sample of samples) expect(normalizeSearchText(sample)).toBe(legacyNormalize(sample));
+  });
+});
+
+// `matchesQuery` lọc danh sách của **trang đang mở** (9 file feature gọi nó qua re-export ở
+// `components/layout/ui-context.tsx`). Luật của nó **trái ngược** `searchEntries` một cách có chủ
+// ý: từ khoá rỗng → `true` ("chưa lọc gì thì hiện hết"), còn `searchEntries` trả 0 kết quả (hộp
+// thoại Ctrl+K không được đổ cả workspace ra màn hình). Đừng "sửa" cho giống nhau.
+describe("matchesQuery", () => {
+  it.each([
+    ["rỗng", ""],
+    ["chỉ khoảng trắng", "   "],
+    ["tab và xuống dòng", "\t\n"],
+  ])("từ khoá %s → true, kể cả khi không có field nào", (_label, query) => {
+    expect(matchesQuery(query, "Họp tuần")).toBe(true);
+    expect(matchesQuery(query, null, undefined)).toBe(true);
+    expect(matchesQuery(query)).toBe(true);
+  });
+
+  it("không có field nào mà có từ khoá → false", () => {
+    expect(matchesQuery("họp")).toBe(false);
+  });
+
+  it("field null / undefined / không phải chuỗi → không ném, không khớp", () => {
+    expect(matchesQuery("họp", null, undefined)).toBe(false);
+    const dirty = [42, true, {}, [], Symbol("x")] as unknown as (string | null | undefined)[];
+    expect(() => matchesQuery("họp", ...dirty)).not.toThrow();
+    expect(matchesQuery("họp", ...dirty)).toBe(false);
+  });
+
+  it("không phân biệt hoa thường tiếng Việt", () => {
+    expect(matchesQuery("HỌP", "lịch họp tuần")).toBe(true);
+    expect(matchesQuery("họp", "Lịch HỌP tuần")).toBe(true);
+    expect(matchesQuery("ra mắt", "RA MẮT sản phẩm")).toBe(true);
+    expect(matchesQuery("đức", "Đặng ĐỨC")).toBe(true);
+  });
+
+  it("khớp ở giữa chuỗi, không chỉ đầu chuỗi (khác searchTier)", () => {
+    expect(matchesQuery("mắt", "Ra mắt sản phẩm")).toBe(true);
+    expect(matchesQuery("xyz", "Ra mắt sản phẩm")).toBe(false);
+  });
+
+  it("nhiều field: khớp ở field thứ hai cũng tính", () => {
+    expect(matchesQuery("họp", "Ra mắt", "ghi chú họp")).toBe(true);
+    expect(matchesQuery("họp", "Ra mắt", null, undefined, "chuẩn bị HỌP")).toBe(true);
+    expect(matchesQuery("họp", "Ra mắt", "ghi chú")).toBe(false);
+  });
+
+  it("field có khoảng trắng hai đầu vẫn khớp", () => {
+    expect(matchesQuery("họp", "  Họp tuần  ")).toBe(true);
+    expect(matchesQuery("  họp  ", "\tHọp tuần\n")).toBe(true);
   });
 });
 
@@ -253,6 +304,63 @@ describe("searchEntries", () => {
     searchEntries("họp", entries);
     expect(entries).toEqual(snapshot);
     expect(entries[0].id).toBe("t2");
+  });
+});
+
+// `searchEntries` nhớ bản đã chuẩn hoá của mỗi entry trong một `WeakMap` theo chính object entry
+// (bên gọi `useMemo` mảng entries nên qua các lần gõ vẫn là cùng object). Khoá là object → bản ghi
+// tự biến mất cùng entry, cache không bao giờ phình. Các test dưới giữ cho bộ nhớ đó không bao giờ
+// trả nhầm giữa hai từ khoá hay giữ lại nội dung cũ.
+describe("searchEntries · nhớ bản chuẩn hoá giữa các lần gõ", () => {
+  it("cùng một mảng entries, nhiều từ khoá khác nhau → mỗi lần vẫn đúng", () => {
+    const entries = [
+      entry({ id: "t1", title: "Họp tuần", subtitle: "chuẩn bị tài liệu" }),
+      entry({ id: "t2", title: "Ra mắt sản phẩm", subtitle: "cần họp trước" }),
+      entry({ id: "p1", title: "Dự án HỌP nội bộ", group: "project" }),
+    ];
+    // Gõ dần từng ký tự rồi xoá bớt: cùng object entries đi qua nhiều từ khoá liên tiếp.
+    expect(idsOf(searchEntries("h", entries), "task")).toEqual(["t1", "t2"]);
+    expect(idsOf(searchEntries("họp", entries), "task")).toEqual(["t1", "t2"]);
+    expect(idsOf(searchEntries("họp", entries), "project")).toEqual(["p1"]);
+    expect(idsOf(searchEntries("ra", entries), "task")).toEqual(["t2"]);
+    expect(idsOf(searchEntries("tài liệu", entries), "task")).toEqual(["t1"]);
+    expect(idsOf(searchEntries("xyz", entries), "task")).toEqual([]);
+    // Quay lại từ khoá đã gõ trước đó phải ra đúng kết quả cũ, không phải kết quả của lần giữa.
+    expect(idsOf(searchEntries("họp", entries), "task")).toEqual(["t1", "t2"]);
+  });
+
+  it("gọi lại với cùng từ khoá và cùng mảng → kết quả y nguyên", () => {
+    const entries = [
+      entry({ id: "t1", title: "Họp tuần" }),
+      entry({ id: "t2", title: "Chuẩn bị họp" }),
+    ];
+    const first = searchEntries("họp", entries);
+    expect(searchEntries("họp", entries)).toEqual(first);
+    expect(searchEntries("họp", [...entries])).toEqual(first);
+  });
+
+  it("đổi nội dung bằng object mới → kết quả cập nhật theo", () => {
+    const stale = entry({ id: "t1", title: "Họp tuần" });
+    expect(idsOf(searchEntries("ra mắt", [stale]), "task")).toEqual([]);
+    const fresh = entry({ id: "t1", title: "Ra mắt sản phẩm" });
+    expect(idsOf(searchEntries("ra mắt", [fresh]), "task")).toEqual(["t1"]);
+    expect(idsOf(searchEntries("họp", [fresh]), "task")).toEqual([]);
+    // Object cũ vẫn khớp từ khoá cũ: hai bản ghi rời nhau, không ghi đè lẫn nhau.
+    expect(idsOf(searchEntries("họp", [stale]), "task")).toEqual(["t1"]);
+  });
+
+  it("entry có title / subtitle undefined, null hoặc không phải chuỗi: gọi nhiều lần vẫn không ném", () => {
+    const entries = [
+      { group: "task", id: "t1", title: undefined, target: { kind: "none", reason: "x" } },
+      { group: "task", id: "t2", title: null, subtitle: null, target: { kind: "none", reason: "x" } },
+      { group: "task", id: "t3", title: 42, subtitle: {}, target: { kind: "none", reason: "x" } },
+      { group: "task", id: "t4", title: "Họp", subtitle: 7, target: { kind: "none", reason: "x" } },
+    ] as unknown as SearchEntry[];
+    for (const query of ["h", "họp", "42", "7"]) {
+      expect(() => searchEntries(query, entries)).not.toThrow();
+    }
+    expect(idsOf(searchEntries("họp", entries), "task")).toEqual(["t4"]);
+    expect(idsOf(searchEntries("42", entries), "task")).toEqual([]);
   });
 });
 

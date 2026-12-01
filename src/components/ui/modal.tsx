@@ -18,7 +18,15 @@ interface ModalProps {
 const ENABLED_FIELDS = "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])";
 const FOCUSABLE = `button:not([disabled]), [href], ${ENABLED_FIELDS}, [tabindex]:not([tabindex='-1'])`;
 
-/** Hộp thoại có giữ focus bên trong, đóng bằng Esc hoặc bấm ra ngoài, trả focus khi đóng. */
+/**
+ * Hộp thoại có giữ focus bên trong, đóng bằng Esc hoặc bấm ra ngoài, trả focus khi đóng.
+ *
+ * **Điều kiện dùng:** phải mount **có điều kiện**, đúng lúc mở (`{open && <Modal …>}`), không render
+ * sẵn rồi mới cho hiện (ẩn bằng CSS / prop `open`). Phần tử nhận lại focus lúc đóng được chụp từ
+ * `document.activeElement` ngay ở lượt render đầu (xem `previous` bên dưới), nên mount sớm sẽ chụp
+ * sai: khi hộp thoại thật sự mở, focus trả về phần tử đang focus lúc **trang dựng**, không phải lúc
+ * người dùng bấm mở.
+ */
 export function Modal({ title, onClose, children, size = "md", initialFocusRef, dismissible = true }: ModalProps) {
   const dialog = useRef<HTMLDivElement>(null);
   // Phần tử đang focus **trước khi** hộp thoại mở, để trả focus về đó lúc đóng. Phải chụp ngay

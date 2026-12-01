@@ -5,14 +5,7 @@ import { useMemo } from "react";
 import { flattenSearchHits, searchEntries, type SearchEntry, type SearchGroupResult } from "@/domain/search";
 import { searchEntriesFromApi, searchEntriesFromWorkspace } from "@/domain/search-entries";
 import { useWorkspace } from "@/store/workspace-store";
-import {
-  searchFilesQueryOptions,
-  searchProjectsQueryOptions,
-  searchQueryGates,
-  searchSpacesQueryOptions,
-  searchTasksQueryOptions,
-  type SearchQueryGates,
-} from "./search-query";
+import { searchQueryGates, searchQueryPlan, type SearchQueryGates } from "./search-query";
 import {
   pickSearchError,
   searchDialogState,
@@ -142,10 +135,13 @@ export function useDemoSearchResults(query: string): SearchResultsData {
 export function useApiSearchResults(query: string, { open }: { open: boolean }): SearchResultsData {
   const { isDemo, driveConnected } = useViewer();
   const gates = searchQueryGates({ isDemo, open, driveConnected });
-  const tasks = useQuery(searchTasksQueryOptions({ enabled: gates.tasks }));
-  const projects = useQuery(searchProjectsQueryOptions({ enabled: gates.projects }));
-  const spaces = useQuery(searchSpacesQueryOptions({ enabled: gates.spaces }));
-  const files = useQuery(searchFilesQueryOptions({ enabled: gates.files }));
+  // Cặp cổng ↔ nguồn do `searchQueryPlan` nối (hàm thuần, có test): ở đây không còn chỗ nào viết
+  // tay `enabled` nên không thể nối lẫn hai cờ mà cả bộ test vẫn xanh (phát hiện review R2).
+  const plan = searchQueryPlan(gates);
+  const tasks = useQuery(plan.tasks);
+  const projects = useQuery(plan.projects);
+  const spaces = useQuery(plan.spaces);
+  const files = useQuery(plan.files);
   const entries = useMemo(
     () =>
       searchEntriesFromApi({

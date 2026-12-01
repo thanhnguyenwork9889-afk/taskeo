@@ -1,9 +1,7 @@
 import type { DriveFileItem, Task } from "@/domain/types";
 import { shouldRetryApiQuery } from "./api-envelope";
 import type { NamedOption } from "./create-doc-api";
-import { API_PROJECTS_QUERY_KEY, API_SPACES_QUERY_KEY, API_TASKS_QUERY_KEY, driveFilesQueryKey } from "./query-keys";
 import {
-  SEARCH_FILE_LIMIT,
   fetchSearchFiles,
   fetchSearchProjects,
   fetchSearchSpaces,
@@ -21,11 +19,34 @@ import {
 //
 // Khoá query **không** chứa từ khoá người dùng gõ: lọc / xếp hạng làm hoàn toàn trong bộ nhớ
 // (`domain/search.ts`). Khoá mang từ khoá thì mỗi ký tự gõ là một khoá mới, tức một request mới,
-// mà `GET /api/tasks` có thể trả tới 2000 công việc. Khoá cố định còn để chia chung cache với thẻ
-// Hoạt động (`api-tasks`), hộp thoại tạo tài liệu (`api-spaces`) và trang `/docs` (`drive-files`).
+// mà `GET /api/tasks` có thể trả tới 2000 công việc.
+//
+// **Khoá riêng, không chia cache với ai.** Bản đầu của T023 dùng chung `API_TASKS_QUERY_KEY`,
+// `API_SPACES_QUERY_KEY` và `driveFilesQueryKey({ limit: 100 })` với thẻ Hoạt động / hộp thoại tạo
+// tài liệu / trang `/docs` để mỗi route chỉ chạy một lần; review bắt đúng lỗi: TanStack giữ **một**
+// bản options cho mỗi khoá, nên hai observer khác `queryFn`, khác `retry` và khác **lớp lỗi** thì
+// fetcher nào chạy là không xác định và object `error` chảy sang cả hai bên — mọi nhánh `instanceof`
+// ở cả hai phía bắt chéo thành `false` (mất xử lý 401, mất nhánh 403 `drive_not_connected`).
+// Giá của khoá riêng: `/api/tasks` và `/api/files` có thể được gọi hai lần khi hộp thoại và bên kia
+// cùng mount — `staleTime` 60 s chặn phần lớn, và mỗi khoá chỉ còn một `queryFn` / một lớp lỗi.
 
 /** Dữ liệu đã tải cho hộp thoại đổi chậm; 60 s đủ để mở / đóng liên tục không gọi lại API. */
 export const SEARCH_STALE_TIME_MS = 60_000;
+
+/** Tiền tố khoá của riêng hộp thoại tìm kiếm; không khoá nào khác trong repo dùng tiền tố này. */
+export const SEARCH_QUERY_KEY_PREFIX = ["search"] as const;
+
+/** `GET /api/tasks` cho hộp thoại tìm kiếm (thẻ Hoạt động có khoá `["api-tasks"]` riêng). */
+export const SEARCH_TASKS_QUERY_KEY = ["search", "tasks"] as const;
+
+/** `GET /api/spaces` cho hộp thoại tìm kiếm (hộp thoại tạo tài liệu có `["api-spaces"]` riêng). */
+export const SEARCH_SPACES_QUERY_KEY = ["search", "spaces"] as const;
+
+/** `GET /api/projects` cho hộp thoại tìm kiếm (toàn bộ dự án, mọi không gian). */
+export const SEARCH_PROJECTS_QUERY_KEY = ["search", "projects"] as const;
+
+/** `GET /api/files?limit=100` cho hộp thoại tìm kiếm (trang `/docs` có `["drive-files", …]` riêng). */
+export const SEARCH_FILES_QUERY_KEY = ["search", "files"] as const;
 
 export interface SearchQueryGatesInput {
   /** Chế độ demo: hộp thoại đọc store nên không được gửi request nào. */
@@ -55,10 +76,10 @@ export interface SearchQueryInput {
   enabled: boolean;
 }
 
-/** Toàn bộ công việc của người dùng (`GET /api/tasks`); chung cache với thẻ Hoạt động. */
+/** Toàn bộ công việc của người dùng (`GET /api/tasks`); khoá riêng của hộp thoại. */
 export function searchTasksQueryOptions({ enabled }: SearchQueryInput) {
   return {
-    queryKey: API_TASKS_QUERY_KEY,
+    queryKey: SEARCH_TASKS_QUERY_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<Task[]> => fetchSearchTasks(signal),
     staleTime: SEARCH_STALE_TIME_MS,
     retry: shouldRetryApiQuery,
@@ -66,10 +87,10 @@ export function searchTasksQueryOptions({ enabled }: SearchQueryInput) {
   };
 }
 
-/** Toàn bộ không gian (`GET /api/spaces`); chung cache với hộp thoại tạo tài liệu. */
+/** Toàn bộ không gian (`GET /api/spaces`); khoá riêng của hộp thoại. */
 export function searchSpacesQueryOptions({ enabled }: SearchQueryInput) {
   return {
-    queryKey: API_SPACES_QUERY_KEY,
+    queryKey: SEARCH_SPACES_QUERY_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<NamedOption[]> => fetchSearchSpaces(signal),
     staleTime: SEARCH_STALE_TIME_MS,
     retry: shouldRetryApiQuery,
@@ -80,7 +101,7 @@ export function searchSpacesQueryOptions({ enabled }: SearchQueryInput) {
 /** Toàn bộ dự án của người dùng, mọi không gian (`GET /api/projects`). */
 export function searchProjectsQueryOptions({ enabled }: SearchQueryInput) {
   return {
-    queryKey: API_PROJECTS_QUERY_KEY,
+    queryKey: SEARCH_PROJECTS_QUERY_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<NamedOption[]> => fetchSearchProjects(signal),
     staleTime: SEARCH_STALE_TIME_MS,
     retry: shouldRetryApiQuery,
@@ -88,13 +109,39 @@ export function searchProjectsQueryOptions({ enabled }: SearchQueryInput) {
   };
 }
 
-/** File Drive mới sửa gần nhất (`GET /api/files?limit=100`); cùng khoá với trang `/docs`. */
+/**
+ * File Drive mới sửa gần nhất (`GET /api/files?limit=100`); khoá riêng của hộp thoại.
+ * Vì không còn nằm dưới tiền tố `DRIVE_FILES_QUERY_KEY`, hộp thoại tạo / gắn tài liệu invalidate
+ * danh sách file **không** làm mới danh sách này — `staleTime` 60 s là độ trễ tối đa.
+ */
 export function searchFilesQueryOptions({ enabled }: SearchQueryInput) {
   return {
-    queryKey: driveFilesQueryKey({ limit: SEARCH_FILE_LIMIT }),
+    queryKey: SEARCH_FILES_QUERY_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<DriveFileItem[]> => fetchSearchFiles(signal),
     staleTime: SEARCH_STALE_TIME_MS,
     retry: shouldRetryApiQuery,
     enabled,
+  };
+}
+
+/** Bốn object options của hộp thoại, mỗi nguồn nối đúng cờ cổng của nó. */
+export interface SearchQueryPlan {
+  tasks: ReturnType<typeof searchTasksQueryOptions>;
+  spaces: ReturnType<typeof searchSpacesQueryOptions>;
+  projects: ReturnType<typeof searchProjectsQueryOptions>;
+  files: ReturnType<typeof searchFilesQueryOptions>;
+}
+
+/**
+ * Cổng → bốn object options, đúng cặp cờ ↔ nguồn. Mảnh **thuần** cuối cùng của phần nối dây: hook
+ * chỉ còn `useQuery(plan.tasks)`…, nên việc nối lẫn cờ (`enabled: gates.files` cho nguồn `tasks`)
+ * bị `search-query.test.ts` bắt chứ không chờ nghiệm thu tay (phát hiện review R2).
+ */
+export function searchQueryPlan(gates: SearchQueryGates): SearchQueryPlan {
+  return {
+    tasks: searchTasksQueryOptions({ enabled: gates.tasks }),
+    spaces: searchSpacesQueryOptions({ enabled: gates.spaces }),
+    projects: searchProjectsQueryOptions({ enabled: gates.projects }),
+    files: searchFilesQueryOptions({ enabled: gates.files }),
   };
 }

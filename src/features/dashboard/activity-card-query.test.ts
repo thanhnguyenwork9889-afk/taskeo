@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_TASKS_QUERY_KEY } from "@/components/layout/query-keys";
 import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { shouldRetryActivityCard } from "./activity-card-api";
 import {
   ACTIVITY_CARD_ACTIVITY_LIMIT,
   API_ACTIVITIES_QUERY_KEY,
+  API_TASKS_QUERY_KEY,
   activitiesQueryKey,
   activitiesQueryOptions,
   tasksQueryOptions,
@@ -58,10 +58,14 @@ describe("tasksQueryOptions", () => {
     expect(tasksQueryOptions(TASKS_BASE).enabled).toBe(true);
   });
 
-  it("queryKey đúng tiền tố api-tasks", () => {
+  // T023 chuyển key này sang `components/layout/query-keys.ts` rồi **hoàn nguyên** (chia key với
+  // hộp thoại tìm kiếm là bug: một key chỉ giữ được một `queryFn` / một lớp lỗi). Giá trị key
+  // không đổi qua cả hai lượt, nếu không thì bản cache cũ của người dùng mất trắng.
+  it("queryKey đúng tiền tố api-tasks (giá trị không đổi dù khai ở đâu)", () => {
     const { queryKey } = tasksQueryOptions(TASKS_BASE);
     expect(queryKey).toEqual(["api-tasks"]);
     expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
+    expect(queryKey).toBe(API_TASKS_QUERY_KEY);
   });
 
   it("queryKey không chứa ngày / chuỗi ISO", () => {

@@ -3,8 +3,9 @@
 // một kết quả có thể rỗng, `undefined` hoặc `null` (dữ liệu API / store không luôn đủ).
 //
 // Hai luật trái ngược nhau phải nhớ:
-//   - `matchesQuery` (lọc trang đang mở, `components/layout/ui-context.tsx`) trả `true` khi từ
-//     khoá rỗng — "chưa lọc gì thì hiện hết".
+//   - `matchesQuery` (lọc trang đang mở; khai ở đây, `components/layout/ui-context.tsx` re-export
+//     dưới đúng tên cũ cho 9 file `features/`) trả `true` khi từ khoá rỗng — "chưa lọc gì thì
+//     hiện hết".
 //   - `searchEntries` ở đây trả **0 kết quả** khi từ khoá rỗng — palette không được đổ cả
 //     workspace ra màn hình.
 // Hai bên dùng chung đúng một cách chuẩn hoá: `normalizeSearchText`.
@@ -60,6 +61,23 @@ function normalizeField(value: string | null | undefined): string {
 }
 
 /**
+ * So khớp không phân biệt hoa thường theo tiếng Việt, dùng để lọc danh sách của **trang đang mở**
+ * (9 file trong `features/` gọi nó qua re-export ở `components/layout/ui-context.tsx`).
+ *
+ * **Luật trái ngược `searchEntries`, có chủ ý:** từ khoá rỗng ở đây trả `true` ("chưa lọc gì thì
+ * hiện hết"), còn `searchEntries` trả 0 kết quả (hộp thoại Ctrl+K không được đổ cả workspace ra
+ * màn hình). Đừng sửa cho hai bên giống nhau. Khác nữa: ở đây chỉ cần chuỗi **chứa** từ khoá,
+ * không xếp hạng đầu / giữa chuỗi.
+ *
+ * Field vắng hoặc sai kiểu được coi là chuỗi rỗng, không ném.
+ */
+export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const needle = normalizeSearchText(query);
+  if (!needle) return true;
+  return fields.some((field) => normalizeField(field).includes(needle));
+}
+
+/**
  * Mức khớp của một kết quả, nhỏ hơn là xếp trước:
  * `0` tên khớp từ đầu chuỗi · `1` tên khớp ở giữa · `2` chỉ mô tả khớp · `null` không khớp.
  * Từ khoá rỗng hoặc chỉ khoảng trắng → `null` (không khớp gì cả).
@@ -71,10 +89,50 @@ export function searchTier(
 ): number | null {
   const needle = normalizeSearchText(query);
   if (!needle) return null;
-  const index = normalizeField(title).indexOf(needle);
+  return tierOf(needle, { title: normalizeField(title), subtitle: normalizeField(subtitle) });
+}
+
+/** Một entry đã chuẩn hoá: cả hai trường đã qua `normalizeField`. */
+interface NormalizedText {
+  title: string;
+  subtitle: string;
+}
+
+/**
+ * Lõi xếp hạng, nhận **từ khoá đã chuẩn hoá** (khác rỗng) và entry **đã chuẩn hoá**.
+ * `searchTier` chuẩn hoá tại chỗ (đường chậm, cho chuỗi rời); `searchEntries` đi qua bản có nhớ.
+ */
+function tierOf(needle: string, text: NormalizedText): number | null {
+  const index = text.title.indexOf(needle);
   if (index === 0) return 0;
   if (index > 0) return 1;
-  return normalizeField(subtitle).includes(needle) ? 2 : null;
+  return text.subtitle.includes(needle) ? 2 : null;
+}
+
+/**
+ * Bản đã chuẩn hoá của mỗi entry, nhớ theo **chính object entry**.
+ *
+ * Vì sao cần: `toLocaleLowerCase("vi")` đi qua ICU, không rẻ, mà trần thật của repo là 2000 công
+ * việc (mô tả tới 5000 ký tự) + 1000 dự án + 200 không gian ⇒ cỡ 10⁷ ký tự. Không nhớ thì **mỗi
+ * ký tự người dùng gõ** hạ chữ thường lại toàn bộ khối đó.
+ *
+ * Vì sao `WeakMap` chứ không `Map`: khoá là object entry nên bản ghi tự biến mất cùng entry và
+ * cache **không bao giờ phình** (T020 từng bị RSS phình vì một cache `Map` không trần). Bên gọi
+ * (`use-search-data.ts`) `useMemo` mảng entries theo dữ liệu, nên qua các lần gõ vẫn là cùng
+ * object → trúng nhớ; dữ liệu đổi thì mapper tạo object mới → bản ghi mới, không bao giờ cũ.
+ */
+const normalizedText = new WeakMap<SearchEntry, NormalizedText>();
+
+/** Bản chuẩn hoá của một entry, tính một lần cho mỗi object. */
+function normalizedTextOf(entry: SearchEntry): NormalizedText {
+  const cached = normalizedText.get(entry);
+  if (cached !== undefined) return cached;
+  const text: NormalizedText = {
+    title: normalizeField(entry.title),
+    subtitle: normalizeField(entry.subtitle),
+  };
+  normalizedText.set(entry, text);
+  return text;
 }
 
 /** Trần thực tế: `limit` phải là số nguyên, ngược lại dùng `SEARCH_GROUP_LIMIT`. */
@@ -112,11 +170,12 @@ export function searchEntries(
   entries: readonly SearchEntry[],
   limit: number = SEARCH_GROUP_LIMIT,
 ): SearchGroupResult[] {
-  if (!normalizeSearchText(query)) return emptyGroups();
+  const needle = normalizeSearchText(query);
+  if (!needle) return emptyGroups();
   const max = groupLimit(limit);
   const buckets = new Map<SearchGroupId, { tier: number; entry: SearchEntry }[]>();
   for (const entry of entries) {
-    const tier = searchTier(query, entry.title, entry.subtitle);
+    const tier = tierOf(needle, normalizedTextOf(entry));
     if (tier === null) continue;
     const bucket = buckets.get(entry.group);
     if (bucket === undefined) buckets.set(entry.group, [{ tier, entry }]);

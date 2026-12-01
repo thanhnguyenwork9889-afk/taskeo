@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, use, useContext } from "react";
-import { normalizeSearchText } from "@/domain/search";
 import type { DocKind, ISODate } from "@/domain/types";
 
 export interface ViewerInfo {
@@ -63,14 +62,13 @@ export function useViewer(): ViewerInfo {
 }
 
 /**
- * So khớp không phân biệt hoa thường theo tiếng Việt, dùng để lọc danh sách của trang đang mở.
+ * `matchesQuery` lọc danh sách của trang đang mở. Hàm thuần nên nó **ở `@/domain/search`** cạnh
+ * `normalizeSearchText` (một nguồn chuẩn hoá duy nhất, dùng chung với hộp thoại Ctrl+K) và có test
+ * ở `search.test.ts` — trước T023 nó nằm trong file `.tsx` này, ngoài `include` của vitest (chỉ
+ * `.test.ts`), nên không test nào chạy qua nó.
  *
- * Chuẩn hoá đi qua `normalizeSearchText` của `@/domain/search` (một nguồn duy nhất, dùng chung
- * với hộp thoại tìm kiếm Ctrl+K). Chữ ký và hành vi giữ nguyên — **từ khoá rỗng trả `true`**
- * ("chưa lọc gì thì hiện hết"), ngược với `searchEntries` của palette vốn trả 0 kết quả.
+ * Re-export ở đây dưới **đúng tên cũ** nên 9 file `features/` đang
+ * `import { matchesQuery } from "@/components/layout/ui-context"` không phải sửa dòng nào — cùng
+ * khuôn mà `create-doc-api.ts` dùng cho `api-envelope.ts` (quyết định D2).
  */
-export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
-  const needle = normalizeSearchText(query);
-  if (!needle) return true;
-  return fields.some((field) => field !== null && field !== undefined && normalizeSearchText(field).includes(needle));
-}
+export { matchesQuery } from "@/domain/search";
