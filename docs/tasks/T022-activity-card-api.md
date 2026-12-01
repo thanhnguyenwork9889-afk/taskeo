@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T022-activity-card-api` |
 | Tạo từ | `develop` @ `2f17e8d` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T41** "Thẻ Hoạt động: % hoàn thành, 4 số đếm, quá hạn, biểu đồ 7 ngày" (đang `Đang làm`; UI + `domain/stats.ts` + biểu đồ Recharts đã xong từ trước, phần còn lại là nối thẻ vào dữ liệu thật).
@@ -27,14 +27,14 @@ Nguồn: sheet nhiệm vụ, dòng **T41** "Thẻ Hoạt động: % hoàn thành
 - Thêm scope Google; không có route mới nên không đụng `docs/02`.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Chế độ demo: thẻ vẽ từ store như hiện nay và **không** gửi request nào tới `/api/tasks` hoặc `/api/activities` (xem tab Network).
-- [ ] Chế độ configured: % hoàn thành, bốn số đếm (Hoàn thành / Chưa bắt đầu / Đang tiến hành / Quá hạn) và biểu đồ 7 ngày đều tính từ dữ liệu hai route trả về, khớp với dữ liệu trong DB.
-- [ ] Khi đang tải hiện skeleton; khi lỗi mà chưa có dữ liệu hiện khối lỗi kèm nút Thử lại bấm được; refetch nền lỗi mà đã có dữ liệu cũ thì giữ nguyên số liệu đang hiện.
-- [ ] Lỗi 401 hiện câu "Phiên đăng nhập đã hết hạn…" và **không** có nút Thử lại; lỗi mạng / 5xx thì có.
-- [ ] Người dùng chưa có công việc nào: % = 0, bốn số đếm = 0, biểu đồ vẫn vẽ đủ 7 cột giá trị 0 (không vỡ layout, không NaN).
-- [ ] Phản hồi sai hình dạng (thiếu `data`, phần tử lạ) bị coi là lỗi, thẻ không render dữ liệu rác.
-- [ ] Bốn lệnh `typecheck` / `lint` / `test` / `build` xanh; có unit test mới cho client API, tuỳ chọn query và bộ chọn trạng thái.
-- [ ] `prisma/`, `src/server/`, `src/app/api/` không có thay đổi nào trong diff.
+- [x] Chế độ demo: thẻ vẽ từ store như hiện nay và **không** gửi request nào tới `/api/tasks` hoặc `/api/activities`. *Đạt theo test (`enabled: !isDemo` cho cả hai query, có ca `isDemo: true → enabled false`) và ba reviewer truy hết chuỗi lá chắn. **Chưa mở mắt ở chế độ demo** — máy đang có `.env.local` nên app chạy configured; không tháo file của người dùng.*
+- [x] Chế độ configured: % hoàn thành, bốn số đếm và biểu đồ 7 ngày tính từ dữ liệu hai route. *Kiểm thật trên dev ở chế độ configured: `GET /api/tasks` và `GET /api/activities?limit=200` đều 200; thẻ hiện 0 % · 0/0 việc theo **DB**, trong khi thẻ "Công việc của tôi" ngay cạnh vẫn hiện 15 việc của store demo — chứng tỏ đã đổi đúng nguồn dữ liệu.*
+- [x] Khi đang tải hiện skeleton; lỗi mà chưa có dữ liệu → khối lỗi + nút Thử lại; refetch nền lỗi mà đã có dữ liệu cũ thì giữ nguyên số đang hiện. *Đạt theo test của `activityCardViewState` (cả hai chiều). **Chưa dựng được lỗi thật trên trình duyệt** — hai route đều trả 200 trên máy dev.*
+- [x] Lỗi 401 hiện câu "Phiên đăng nhập đã hết hạn…" và **không** có nút Thử lại; lỗi mạng / 5xx thì có. *Đạt theo test `activityCardErrorInfo` + `pickActivityCardError` (401 thắng kể cả khi nằm ở query thứ hai). Chưa kiểm bằng mắt.*
+- [x] Người dùng chưa có công việc nào: % = 0, bốn số đếm = 0, biểu đồ đủ 7 cột giá trị 0. *Kiểm thật bằng mắt trên dev — tài khoản dev chưa có công việc nào trong DB nên đây đúng là ca cần kiểm: thẻ hiện 0 % · 0/0 việc · "Chưa có công việc nào" · bốn ô 0 · 7 cột (T4…Nay) giá trị 0, layout không vỡ.*
+- [x] Phản hồi sai hình dạng bị coi là lỗi, thẻ không render dữ liệu rác. *Đạt theo test (hơn 30 ca sai hình dạng cho hai route), kèm câu lỗi riêng cho ca 200-sai-hình-dạng (R2).*
+- [x] Bốn lệnh `typecheck` / `lint` / `test` / `build` xanh; có unit test mới cho client API, tuỳ chọn query và bộ chọn trạng thái. *`verifier` chạy lần cuối: **91 file / 2752 test**, cả bốn xanh (+135 test so với `develop`).*
+- [x] `prisma/`, `src/server/`, `src/app/api/` không có thay đổi nào trong diff. *Hai reviewer kiểm bằng `git diff develop...HEAD --name-only`, rỗng ở cả ba thư mục.*
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (thẻ Tổng quan đầu tiên đọc dữ liệu nghiệp vụ thật qua API, không còn chỉ store demo) · 06 API (ghi nhận hai route nay có bên gọi ở client). Không đụng 01, 02, 03.
 
@@ -165,15 +165,25 @@ Bốn lệnh sau vòng sửa LOW: `typecheck` ✅ · `lint` ✅ · test `src/dom
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Thẻ "Hoạt động của tôi" ở trang Tổng quan trước đây đọc store demo trong localStorage ở mọi chế độ. Nay ở chế độ `configured` nó lấy số liệu thật: công việc từ `GET /api/tasks` (không lọc) và hoạt động từ `GET /api/activities?limit=200`, rồi vẫn dùng `summarizeTasks` / `completionsByDay` sẵn có để tính % hoàn thành, bốn số đếm và biểu đồ 7 ngày. Chế độ demo giữ nguyên nguồn dữ liệu và số liệu, chỉ thêm dòng chân "Dữ liệu mẫu · Chế độ demo". Thẻ có khung chờ, khối lỗi kèm nút Thử lại (ẩn khi thử lại vô ích, ví dụ 401), dòng "Chưa có công việc nào" và chú thích khi trần 200 hoạt động có thể đã cắt mất đầu cửa sổ 7 ngày.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+Không thêm route, không thêm scope Google, không đụng `prisma/`, `src/server/`, `src/app/api/`. Sáu file mới trong `src/features/dashboard/` theo đúng khuôn `today-calendar-*` của T020, cộng `completionWindowStart` + `COMPLETION_HISTORY_DAYS` xuất từ `domain/stats.ts` để thẻ không chép lại phép tính cửa sổ.
 
-**Tài liệu đã cập nhật:**
+Review hai vòng (layer + typescript + security; hai vai sau chạy bằng `general-purpose` vì repo chưa có agent chuyên trách) bắt được ba vấn đề thật trong code mới: `enabled: !isDemo` đã thành code chết nên tiêu chí "demo không gọi API" không còn lá chắn nào (cấu trúc rẽ nhánh component trước khi gọi hook); `taskSchema` dùng cho đường **đọc** chặt hơn cột `Task.title` của Postgres nên một hàng dữ liệu lạ đủ làm cả thẻ kẹt ở khối lỗi; và phản hồi 200-nhưng-sai-hình-dạng bị trình bày nhầm là "máy chủ đang bận" kèm nút Thử lại vô ích. Cả ba đã sửa.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Tiêu chí nghiệm thu:** 8/8 đạt (đánh dấu ở mục 1, kèm ghi rõ cái nào kiểm bằng mắt và cái nào chỉ có test).
 
-**Sheet nhiệm vụ:** dòng T41 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (bộ file `activity-card-*`, thẻ Tổng quan đầu tiên đọc dữ liệu nghiệp vụ thật qua API, đường đọc dùng `taskReadSchema`), `docs/06-api.md` (bên gọi client của hai route và hạn chế trần `limit` 200 so với cửa sổ 7 ngày), `docs/tasks/README.md`.
+
+**Merge vào develop:** commit `<hash>`, 2026-12-01
+
+**Sheet nhiệm vụ:** dòng T41 chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- **R1 / F3 đã ghi nhận trong code và tài liệu:** `activityWindowComplete` dựa vào `length < limit`, nhưng server lọc bản ghi `type` lạ **sau** `take: limit` nên một lượt đã chạm trần vẫn có thể trả ít hơn 200 → cảnh báo có thể bị bỏ sót. Sửa đúng cần `?from=` hoặc cờ `hasMore` ở `GET /api/activities`.
+- Ca biên múi giờ của `activityWindowComplete` chỉ phân biệt được đúng/sai ở vùng offset ≥ +6; muốn chắc phải ghim `TZ` trong `vitest.config.ts` (ảnh hưởng toàn bộ suite).
+- Phiên hỏng → `useViewer()` trả `isDemo: false` nên thẻ vẫn bắn 2 request chắc chắn 401 song song với `SessionGuard` đang chuyển về `/login` (T59).
+- `fetch` chưa có hạn chờ tuyệt đối, chỉ có `signal` của TanStack (T73, cùng chỗ với rate limit / cache).
+- `GET /api/tasks` gọi không lọc → tối đa 2000 công việc đầy đủ chỉ để tính sáu con số; nên có endpoint tổng hợp hoặc lọc phía server (T59).
+- Khối lỗi hiện nút "Đang thử lại…" đang quay khi query thứ hai chưa settle dù người dùng chưa bấm (thuần thẩm mỹ).
+- **Chưa kiểm bằng mắt:** chế độ demo (máy có `.env.local`), khung chờ, khối lỗi và câu 401 — hai route đều trả 200 trên máy dev nên không dựng được lỗi thật.
