@@ -1,9 +1,14 @@
 import type { SearchEntry, SearchGroupId, SearchGroupResult } from "@/domain/search";
 
-// Các mảnh **thuần** của hộp thoại tìm kiếm Ctrl+K (T023 · P9). `search-dialog.tsx` là `.tsx` nên
-// không có test nào chạy trên nó (`vitest.config.ts` chỉ include `src/**/*.test.ts`); mọi thứ ở
-// đây tách ra để vẫn kiểm được bằng unit test: id DOM cho `aria-activedescendant`, chỉ số bắt đầu
-// của từng nhóm trong dãy phẳng, và câu nhắc trước khi điều hướng.
+// Các mảnh **thuần** của hộp thoại tìm kiếm Ctrl+K (T023 · P9). Tách khỏi `search-dialog.tsx` để
+// kiểm bằng unit test ở project `node` (`search-dialog-parts.test.ts`): id DOM cho
+// `aria-activedescendant`, chỉ số bắt đầu của từng nhóm trong dãy phẳng, và câu nhắc trước khi
+// điều hướng.
+//
+// T024 đã thêm project `jsdom` cho `*.test.tsx`, nên bản thân hộp thoại **cũng** có test
+// (`search-dialog.test.tsx`) — việc tách này vẫn đáng giữ. Ranh giới giữa hai tầng: logic thuần ở
+// `.test.ts` chạy ở `node` (nhanh, không cần DOM, duyệt được từng ca biên), còn `.test.tsx` lo
+// phần nối dây, bàn phím, focus và các trạng thái chỉ thấy được khi render thật.
 //
 // Không React, không DOM, không I/O.
 

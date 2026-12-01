@@ -34,7 +34,9 @@ import { useApiSearchResults, useDemoSearchResults, type SearchResultsData } fro
 // Hộp thoại tìm kiếm Ctrl+K (T023 · P9). Mọi logic đã nằm ở lớp dưới: lọc / xếp hạng
 // (`domain/search.ts`), đích nhảy tới (`domain/search-entries.ts`), chọn trạng thái
 // (`search-state.ts`), nguồn dữ liệu (`use-search-data.ts`), id DOM + câu nhắc
-// (`search-dialog-parts.ts`, có test). File này chỉ vẽ.
+// (`search-dialog-parts.ts`) — mỗi mảnh có `.test.ts` riêng ở project `node`. File này chỉ vẽ, và
+// phần vẽ đó có test component ở `search-dialog.test.tsx` (project `jsdom`, T024 · P5): bàn phím,
+// đích nhảy tới, Esc trả focus, lời mời kết nối Drive — những thứ chỉ thấy khi render thật.
 //
 // **Hai nhánh component riêng** cho demo / configured: mỗi nhánh gọi **một** hook dữ liệu vô điều
 // kiện, nên ở chế độ demo không có đường nào dẫn tới `useQuery` (lớp chắn thứ hai bên cạnh
