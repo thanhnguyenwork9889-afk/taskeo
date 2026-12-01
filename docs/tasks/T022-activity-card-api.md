@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T022-activity-card-api` |
 | Tạo từ | `develop` @ `2f17e8d` |
-| Trạng thái | 2-plan |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T41** "Thẻ Hoạt động: % hoàn thành, 4 số đếm, quá hạn, biểu đồ 7 ngày" (đang `Đang làm`; UI + `domain/stats.ts` + biểu đồ Recharts đã xong từ trước, phần còn lại là nối thẻ vào dữ liệu thật).
@@ -72,13 +72,23 @@ Rủi ro / phụ thuộc:
 - **Múi giờ**: `completionsByDay` quy `createdAt` (ISO UTC) về ngày địa phương, `today` cũng từ giờ máy — nhất quán, không cần `?tz=`.
 - **Nhảy layout**: thẻ nằm trong grid `items-stretch`; skeleton và khối lỗi phải giữ chiều cao gần thẻ thật.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-01) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 client API | `5901c03` | 66 (`activity-card-api.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P2 query options | `f4d529c` | 17 (`activity-card-query.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P3 bộ chọn trạng thái | `09a5374` | 43 (`activity-card-state.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P4 khung chờ / khối lỗi | `1137aff` | — (`.tsx`, vitest không include) | ✅ | ✅ | ✅ | ✅ |
+| P5 hook | `777bf5c` | — (hook React; logic ở P2 / P3) | ✅ | ✅ | ✅ | ✅ |
+| P6 nối thẻ | `673d9fe` | — (component) | ✅ | ✅ | ✅ | ✅ |
+| P7 tài liệu | (commit này) | — | ✅ | ✅ | ✅ | ✅ |
+
+Ghi chú cách kiểm: P1 chạy đủ bốn lệnh ngay sau khi làm xong. P2 và P3 chạy song song nên mỗi bên chỉ chạy `typecheck` + test của chính mình, rồi `verifier` chạy đủ bốn lệnh một lần cho cả P1–P3 (**xanh, 90 file / 2743 test**). P4 và P5 cũng chạy song song (typecheck + eslint từng file, hai phần này không thêm test). P6 chạy lại đủ bốn lệnh (**xanh, 2743 test**). Tổng test mới: **126** (2617 → 2743).
+
+Thực hiện bởi agent `feature-builder` (mỗi phần một lượt), P7 tự làm.
 
 ## 4. Review code
 
