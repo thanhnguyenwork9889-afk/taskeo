@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T021-calendar-page` |
 | Tạo từ | `develop` @ `27fc87a` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo tuần/tháng)" (ghi chú: "calendar-view dùng SAMPLE_EVENTS. Backlog B7"). Dòng đã ở `Đang làm` từ trước, giữ nguyên.
@@ -33,15 +33,15 @@ Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo t
 - Cache phía server, rate limit, CSP (T73); nối giao diện vào API dữ liệu (T59).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Chế độ `configured` + đã cấp `calendar.readonly`: `/calendar` vẽ lưới **tuần hiện tại** với sự kiện thật từ Google Calendar; bấm "Tháng" vẽ lưới 6×7 của tháng hiện tại.
-- [ ] URL mang trạng thái: `/calendar?view=month&date=2026-03-15` vẽ đúng tháng 3/2026; `?view=` / `?date=` thiếu, rác (`?view=year`, `?date=2026-13-40`) hoặc gửi lặp → về mặc định tuần + hôm nay, không lỗi; `<title>` tab khớp tiêu đề `<h1>` ở cả 10 URL kiểm thử.
-- [ ] Nút "Trước" / "Sau" / "Hôm nay" đổi cửa sổ và URL; mỗi cửa sổ là một query key riêng (đổi qua lại không gọi lại API trong thời gian `staleTime`).
-- [ ] Sự kiện cả ngày kéo dài nhiều ngày hiện ở **mỗi** ngày nó phủ trong cửa sổ; sự kiện ngoài cửa sổ không hiện; sự kiện có giờ hiện giờ bắt đầu theo múi giờ thiết bị.
-- [ ] Chế độ demo: hiện dữ liệu mẫu, Network **không** có request `/api/calendar/events`, có dòng chân "Chưa kết nối Google Calendar".
-- [ ] Chưa cấp quyền Calendar: trang hiện lời mời "Kết nối Google Calendar", bấm vào chạy `connectGoogleCalendar` và quay lại đúng `/calendar` kèm `?view=`/`?date=` đang xem.
-- [ ] `GET /api/calendar/events`: 200 `{ events }` trong khoảng; 400 khi thiếu / sai `from`,`to`, `to` trước `from`, khoảng quá trần, hoặc một tham số gửi lặp; 403 `code: "calendar_not_connected"`; 502 khi Google lỗi / quá hạn; 503 ở chế độ demo. Có test cho từng mã.
-- [ ] Trạng thái đang tải (khung chờ), lỗi (có nút "Thử lại" cho lỗi tạm) và cửa sổ không có sự kiện đều vẽ được, kiểm bằng dữ liệu rỗng / lỗi giả.
-- [ ] Logic mới trong `domain/` có unit test; 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
+- [ ] ⏳ Chế độ `configured` + đã cấp `calendar.readonly`: `/calendar` vẽ lưới **tuần hiện tại** với sự kiện thật từ Google Calendar; bấm "Tháng" vẽ lưới 6×7 của tháng hiện tại.
+- [x] URL mang trạng thái: `/calendar?view=month&date=2026-03-15` vẽ đúng tháng 3/2026; `?view=` / `?date=` thiếu, rác (`?view=year`, `?date=2026-13-40`) hoặc gửi lặp → về mặc định tuần + hôm nay, không lỗi; `<title>` tab khớp tiêu đề `<h1>` ở cả 10 URL kiểm thử.
+- [x] Nút "Trước" / "Sau" / "Hôm nay" đổi cửa sổ và URL; mỗi cửa sổ là một query key riêng (đổi qua lại không gọi lại API trong thời gian `staleTime`).
+- [x] Sự kiện cả ngày kéo dài nhiều ngày hiện ở **mỗi** ngày nó phủ trong cửa sổ; sự kiện ngoài cửa sổ không hiện; sự kiện có giờ hiện giờ bắt đầu theo múi giờ thiết bị.
+- [x] Chế độ demo: hiện dữ liệu mẫu, Network **không** có request `/api/calendar/events`, có dòng chân "Chưa kết nối Google Calendar".
+- [ ] ⏳ Chưa cấp quyền Calendar: trang hiện lời mời "Kết nối Google Calendar", bấm vào chạy `connectGoogleCalendar` và quay lại đúng `/calendar` kèm `?view=`/`?date=` đang xem.
+- [x] `GET /api/calendar/events`: 200 `{ events }` trong khoảng; 400 khi thiếu / sai `from`,`to`, `to` trước `from`, khoảng quá trần, hoặc một tham số gửi lặp; 403 `code: "calendar_not_connected"`; 502 khi Google lỗi / quá hạn; 503 ở chế độ demo. Có test cho từng mã.
+- [x] Trạng thái đang tải (khung chờ), lỗi (có nút "Thử lại" cho lỗi tạm) và cửa sổ không có sự kiện đều vẽ được, kiểm bằng dữ liệu rỗng / lỗi giả.
+- [x] Logic mới trong `domain/` có unit test; 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc · 06 API (02 Google: **không** — không thêm scope mới, `calendar.readonly` đã có từ T020)
 
@@ -160,22 +160,22 @@ khác file hoàn toàn: nhóm `domain/` (R1, R16, R6, R3) và nhóm `labels.ts` 
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | **đã sửa.** Tái hiện được cả hai ca trước khi sửa (TDD, test đỏ thật): Beirut ra `endDate = 2025-03-30` (đúng phải `03-29`), Havana ra `2025-11-01` (đúng phải `11-02`). `domain/time-zone.ts` xuất thêm `startOfDayInTimeZone(date, tz)` và gom việc quy nửa đêm về **một** hàm private mà `rangeInTimeZone` / `dayRangeInTimeZone` cùng dùng; `timedRange` nay so **mốc thật** (`endsWhenDayBegins`) thay vì so nhãn `"00:00"` | `fix(T021)` |
-| R2 | **đã sửa.** `CALENDAR_VIEW_LABEL` chuyển sang `domain/labels.ts` (`labels.ts` import type `CalendarView` từ `domain/calendar-window.ts` — domain → domain, không tạo vòng) | `fix(T021)` |
-| R3 | **ghi hạn chế, không đổi hành vi.** JSDoc của `eventsByDay` nay nói rõ ô giữa / ô cuối của sự kiện **có giờ** nhiều ngày vẫn mang giờ bắt đầu của ngày đầu và được xếp theo chuỗi đó. Sửa đúng cần một kiểu riêng "sự kiện trong một ô" → việc để sau | `fix(T021)` |
+| R1 | **đã sửa.** Tái hiện được cả hai ca trước khi sửa (TDD, test đỏ thật): Beirut ra `endDate = 2025-03-30` (đúng phải `03-29`), Havana ra `2025-11-01` (đúng phải `11-02`). `domain/time-zone.ts` xuất thêm `startOfDayInTimeZone(date, tz)` và gom việc quy nửa đêm về **một** hàm private mà `rangeInTimeZone` / `dayRangeInTimeZone` cùng dùng; `timedRange` nay so **mốc thật** (`endsWhenDayBegins`) thay vì so nhãn `"00:00"` | `3d1d9e4` |
+| R2 | **đã sửa.** `CALENDAR_VIEW_LABEL` chuyển sang `domain/labels.ts` (`labels.ts` import type `CalendarView` từ `domain/calendar-window.ts` — domain → domain, không tạo vòng) | `3d1d9e4` |
+| R3 | **ghi hạn chế, không đổi hành vi.** JSDoc của `eventsByDay` nay nói rõ ô giữa / ô cuối của sự kiện **có giờ** nhiều ngày vẫn mang giờ bắt đầu của ngày đầu và được xếp theo chuỗi đó. Sửa đúng cần một kiểu riêng "sự kiện trong một ô" → việc để sau | `3d1d9e4` |
 | R4 | **bỏ qua: thuộc T73.** Rate limit + cache cho cả hai route calendar đã nằm trong phạm vi T73; reviewer cũng kết luận rủi ro không cao hơn mức "để sau". Ghi vào việc để sau kèm ý truyền `request.signal` xuống `runWithDeadline` | — |
-| R5 | **đã sửa.** `CELL_MIN_HEIGHT` ở `day-cell.tsx` nay export, khung chờ dùng lại; bỏ bản chép `SKELETON_CELL_HEIGHT` | `fix(T021)` |
-| R6 | **đã sửa.** `MAX_TIME_ZONE_LENGTH` của `time-zone.ts` nay export và `validation.ts` dùng lại; bỏ hằng trùng. Thông điệp Zod không đổi | `fix(T021)` |
-| R7 | **đã sửa.** `const [timeZone] = useState(deviceTimeZone)` — `useState` chứ không `useMemo` vì `useMemo` chỉ là gợi ý, không bảo đảm giữ nguyên chuỗi dùng làm query key | `fix(T021)` |
-| R8 | **đã sửa.** Guard dùng `projectDueDateSchema` thay cho regex, nên chặn cả ngày không có thật lẫn năm ngoài 1900–2100 (trùng khít luật `from`/`to` của route) | `fix(T021)` |
-| R9 | **đã sửa.** `WeekdayHeader` nhận `decorative?: boolean`; khung chờ dùng `<WeekdayHeader decorative />` nên trình đọc màn hình không đọc lại bảy thứ trong vùng `role="status"` | `fix(T021)` |
-| R10 | **đã sửa.** Bỏ generic, thêm `CalendarRangeKey { tz, from, to }`; giá trị key không đổi | `fix(T021)` |
-| R11 | **đã sửa một phần, có chủ ý.** Chuyển sang `labels.ts`: `CALENDAR_WEEKDAYS`, `CALENDAR_DIRECTION_LABEL`. Giữ tại chỗ: `CALENDAR_CURRENT_WINDOW_TITLE` và `EMPTY_WINDOW_MESSAGE` (câu văn của riêng một màn hình, đúng tiền lệ `DOCS_LIBRARY_TITLE` ở `docs-params.ts`), `CALENDAR_VIEWS` / `DEFAULT_CALENDAR_VIEW` (không phải nhãn mà là tập giá trị `?view=` hợp lệ) | `fix(T021)` |
-| R12 | **đã sửa.** Hai dòng lỗi thời trong `docs/04-architecture.md` (`seed.ts` chưa nhắc `sampleRangeEvents`; mô tả `today-calendar-states.tsx` vẫn nói "lời mời kết nối" thay vì "re-export") | `docs(T021)` |
+| R5 | **đã sửa.** `CELL_MIN_HEIGHT` ở `day-cell.tsx` nay export, khung chờ dùng lại; bỏ bản chép `SKELETON_CELL_HEIGHT` | `3d1d9e4` |
+| R6 | **đã sửa.** `MAX_TIME_ZONE_LENGTH` của `time-zone.ts` nay export và `validation.ts` dùng lại; bỏ hằng trùng. Thông điệp Zod không đổi | `3d1d9e4` |
+| R7 | **đã sửa.** `const [timeZone] = useState(deviceTimeZone)` — `useState` chứ không `useMemo` vì `useMemo` chỉ là gợi ý, không bảo đảm giữ nguyên chuỗi dùng làm query key | `3d1d9e4` |
+| R8 | **đã sửa.** Guard dùng `projectDueDateSchema` thay cho regex, nên chặn cả ngày không có thật lẫn năm ngoài 1900–2100 (trùng khít luật `from`/`to` của route) | `3d1d9e4` |
+| R9 | **đã sửa.** `WeekdayHeader` nhận `decorative?: boolean`; khung chờ dùng `<WeekdayHeader decorative />` nên trình đọc màn hình không đọc lại bảy thứ trong vùng `role="status"` | `3d1d9e4` |
+| R10 | **đã sửa.** Bỏ generic, thêm `CalendarRangeKey { tz, from, to }`; giá trị key không đổi | `3d1d9e4` |
+| R11 | **đã sửa một phần, có chủ ý.** Chuyển sang `labels.ts`: `CALENDAR_WEEKDAYS`, `CALENDAR_DIRECTION_LABEL`. Giữ tại chỗ: `CALENDAR_CURRENT_WINDOW_TITLE` và `EMPTY_WINDOW_MESSAGE` (câu văn của riêng một màn hình, đúng tiền lệ `DOCS_LIBRARY_TITLE` ở `docs-params.ts`), `CALENDAR_VIEWS` / `DEFAULT_CALENDAR_VIEW` (không phải nhãn mà là tập giá trị `?view=` hợp lệ) | `3d1d9e4` |
+| R12 | **đã sửa.** Hai dòng lỗi thời trong `docs/04-architecture.md` (`seed.ts` chưa nhắc `sampleRangeEvents`; mô tả `today-calendar-states.tsx` vẫn nói "lời mời kết nối" thay vì "re-export") | `3d1d9e4` |
 | R13 | **bỏ qua: để sau.** Thu hẹp năm của `?date=` hoặc nới `from`/`to` cho riêng route. Chỉ xảy ra sát biên 2100, chưa đáng đánh đổi | — |
-| R14 | **ghi tài liệu.** `?tz=` không canonical (`asia/saigon`, `US/Pacific`) có thể bị Google từ chối → 502. T020 đã cố ý không canonical hoá (canonical của ICU là bí danh cũ). Ghi vào `docs/06-api.md` | `docs(T021)` |
+| R14 | **ghi tài liệu.** `?tz=` không canonical (`asia/saigon`, `US/Pacific`) có thể bị Google từ chối → 502. T020 đã cố ý không canonical hoá (canonical của ICU là bí danh cũ). Ghi vào `docs/06-api.md` | `3d1d9e4` |
 | R15 | **bỏ qua: để sau.** Cắt độ dài `title` / `subtitle` và lọc ký tự hai chiều — phải làm ở `toSortable`, tức đụng cả đường code của thẻ T020, nên tách ra khỏi nhiệm vụ này. Không phải XSS (React escape cả text lẫn thuộc tính) | — |
-| R16 | **đã sửa** theo R1: `end = 00:00:30` không còn bị lùi một ngày, có test ghim | `fix(T021)` |
+| R16 | **đã sửa** theo R1: `end = 00:00:30` không còn bị lùi một ngày, có test ghim | `3d1d9e4` |
 | R17 | **bỏ qua: ngoài phạm vi.** `server/http.ts` không nằm trong diff; hiện không có đường nào đưa lỗi gaxios tới `handleUnexpected` | — |
 | R18 | **chấp nhận, có đặt mốc.** Mức chép từ `features/dashboard/today-calendar-*` còn hợp lý (2 bản, có tiền lệ). Mốc tách: khi có bản thứ ba, hoặc khi một lần sửa lỗi phải chạm cả hai bản | — |
 
@@ -185,19 +185,87 @@ Kết quả 4 lệnh sau khi sửa (`verifier`): cả bốn xanh — 87 file tes
 
 ## 6. Review lại
 
-Vòng 1:
+**Vòng 1** — cùng ba reviewer của bước 4, chạy lại trên đúng diff của bước 5 (`git diff 0b84d30..HEAD`, một commit `3d1d9e4`).
+Kết quả: **không còn CRITICAL / HIGH, và cũng không có MEDIUM mới**. Chỉ còn 5 phát hiện LOW, ghi lại dưới đây và đưa sang "việc để sau".
+
+| Reviewer | Kết luận |
+|---|---|
+| `typescript-reviewer` | Bản sửa R1 **đúng**. Tự kiểm chứng độc lập: `startOfDayInTimeZone` quét vét cạn mọi zone của `Intl.supportedValuesOf("timeZone")` × mỗi ngày 2024–2026 (**458.128 ca**) — với mọi ngày D, mốc trả về nằm trong D và 1 giây trước đó nằm trong D−1: **0 ca sai**. Hai ca gốc kiểm lại: Beirut 30/03/2025 → `2025-03-29T22:00:00Z` (mốc nhảy giờ), Havana 02/11/2025 → `2025-11-02T04:00:00Z` (lần 00:00 đầu). R7, R8, R10, R5, R9, R2, R11, R6 đều đúng; không hồi quy T020 |
+| `layer-reviewer` | Chiều lớp đúng, **không vòng import** (`labels.ts` chỉ `import type` từ `calendar-window.ts`); không còn bản chép nào của `CELL_MIN_HEIGHT` / `TIME_ZONE_MAX_LENGTH`; tài liệu `04` / `06` khớp code sau khi sửa; `git diff --stat` trên `features/dashboard`, `app/`, `components/` **rỗng** (không hồi quy ngoài ý muốn) |
+| `security-reviewer` | **Không phát hiện mới.** Guard mới chặt hơn regex cũ (tập con thật sự); `MAX_TIME_ZONE_LENGTH` dùng chung không nới lỏng gì; `Date.parse` trên chuỗi Google không ném / không treo; `import type` không kéo runtime vào bundle; không `console.log`, không scope, route hay xử lý token mới |
+
+5 phát hiện LOW còn lại (không chặn merge, đưa sang mục 7):
+
+| # | Mức | Nội dung |
+|---|---|---|
+| R19 | LOW | Guard của `calendar-events-api.ts` dùng `projectDueDateSchema` — tên gây hiểu nhầm trong feature lịch, và nó chặn luôn năm ngoài 1900–2100 nên một sự kiện sát rìa lịch làm **cả** phản hồi bị coi là sai hình dạng. Không có hồi quy thật vì route cũng dùng chính schema đó cho `from`/`to`. Nên export `calendarDateSchema` rồi dùng tên đó |
+| R20 | LOW | Múi giờ thiết bị nay chốt một lần mỗi lần mount ở trang Lịch (`useState`) nhưng thẻ T020 vẫn đọc mỗi render — đổi múi giờ máy giữa phiên mà không tải lại trang thì hai chỗ lệch nhau |
+| R21 | LOW | `CELL_MIN_HEIGHT` là hằng export từ một file `.tsx` có component (Fast Refresh trong dev có thể reload cả trang khi sửa file đó); `CalendarGridSize` và `CalendarView` là hai tên cho cùng một union |
+| R22 | LOW | Ranh giới "nhãn của control" (đi `labels.ts`) và "câu của một màn hình" (ở lại feature) hợp lý nhưng mong manh — nên ghi tiêu chí thành một câu trong comment của `labels.ts` |
+| R23 | LOW | Cột "Commit" ở mục 5 ban đầu ghi hai loại commit trong khi thực tế chỉ có một — **đã sửa** thành `3d1d9e4` |
 
 ## 7. Final
 
 **Tóm tắt:**
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+Trang `/calendar` nay vẽ lưới **tuần** (7 ô, bắt đầu thứ Hai) và **tháng** (6×7 = 42 ô cố định) với sự kiện thật từ
+Google Calendar, thay `SAMPLE_EVENTS`. Cửa sổ đang xem nằm hết trong URL (`?view=` / `?date=`) nên chia sẻ, tải lại
+và nút Lùi của trình duyệt đều đúng; `<title>` tab luôn khớp `<h1>` nhờ một parser dùng chung cho server và client
+và một hàm tiêu đề **không đọc đồng hồ**. Route mới `GET /api/calendar/events` đọc lịch `primary` trong khoảng tối
+đa 42 ngày; không thêm scope Google nào (`calendar.readonly` đã có từ T020), không đụng Prisma.
 
-**Tài liệu đã cập nhật:**
+17 commit, 43 file, +5373 / −159 dòng. Số test 2181 → **2617** (+436).
+
+Ba việc đáng ghi lại:
+1. **Lỗi DST do review bắt được (R1).** Phép "sự kiện kết thúc đúng 00:00 thì không tính sang ngày sau" ban đầu so
+   **nhãn** `"00:00"`. Nhãn sai ở ngày chuyển giờ: Asia/Beirut 30/03/2025 bắt đầu lúc nhãn "01:00" (00:00 không tồn
+   tại) nên sự kiện bị hiện thừa một ô; America/Havana 02/11/2025 có **hai** mốc mang nhãn "00:00" nên sự kiện bị
+   **mất** một ô. Bản sửa so mốc thật qua `startOfDayInTimeZone`, và gom việc quy nửa đêm về một đường dùng chung
+   với `rangeInTimeZone`. Kiểm chứng độc lập: quét vét cạn mọi múi giờ × mỗi ngày 2024–2026 (458.128 ca), 0 ca sai.
+   Đây là cùng một họ lỗi với R1 của T020 — lần thứ hai liên tiếp, nên mọi phép so giờ ở vùng này từ nay nên so mốc.
+2. **Tiêu đề không đọc đồng hồ (D5).** Server không biết múi giờ thiết bị, nên khi URL chưa có `?date=` thì tiêu đề
+   chỉ nói "Lịch tuần này" / "Lịch tháng này"; cửa sổ ngày cụ thể hiện ở dòng phụ dưới `<h1>`. Đó là cách duy nhất
+   giữ `<title>` khớp `<h1>` ở cả 10 URL kiểm thử mà không phải đoán "hôm nay".
+3. **Bất đối xứng mã lỗi có chủ ý.** `?tz=` sai / gửi lặp → về `Asia/Ho_Chi_Minh` và vẫn 200 (giữ lệ T020); `from` /
+   `to` sai / gửi lặp → 400. Route gọi `queryToObject` hai lần với hai tập key rời nhau để làm được điều đó.
+
+**Tiêu chí nghiệm thu:** 7/9 đạt (đánh dấu ở mục 1). Hai tiêu chí ⏳ **chưa kiểm được**, không phải không đạt:
+
+- "configured + đã cấp `calendar.readonly` → lưới tuần vẽ sự kiện thật" và "chưa cấp quyền → lời mời kết nối":
+  cả hai đòi một **phiên Google thật** trên trình duyệt. Tài khoản dev đã có sẵn scope nên không dựng được trạng
+  thái "chưa cấp quyền", và agent không đi vòng OAuth. Những gì **đã** kiểm thay cho chúng: 29 test route (đủ 200 /
+  400 / 401 / 403 / 502 / 503), 28 test chọn trạng thái, và mở thật ở chế độ demo (lưới tuần 7 ô, lưới tháng 42 ô,
+  Trước / Sau / Hôm nay / Tuần / Tháng đổi đúng URL và cửa sổ, console sạch, 0 request tới `/api`).
+  Giống hệt tình huống cuối T020.
+
+**Tài liệu đã cập nhật:** `04-architecture.md` (hai module domain mới, hàm mới của `time-zone` / `calendar-events`,
+nhánh `features/calendar/`, `calendar-connect-prompt.tsx`, route mới, nhãn lịch trong `labels.ts`),
+`06-api.md` (hàng `GET /api/calendar/events`), `docs/tasks/README.md`. Không đụng `02-google-cloud.md`: không thêm scope.
 
 **Merge vào develop:** commit `<hash>`, ngày
 
 **Sheet nhiệm vụ:** dòng T38 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm trên trình duyệt ở chế độ `configured` với phiên Google thật: lưới tuần / tháng vẽ sự kiện thật, lời mời kết
+  nối khi chưa cấp quyền, khung chờ và khối lỗi (hai tiêu chí ⏳ ở trên).
+- **R3** — sự kiện **có giờ** kéo dài nhiều ngày: ô giữa / ô cuối vẫn mang giờ bắt đầu của ngày đầu và được xếp theo
+  chuỗi đó. Sửa đúng cần một kiểu riêng "sự kiện trong một ô" (ô đầu / giữa / cuối). Hạn chế đã ghi trong JSDoc của
+  `eventsByDay`.
+- **R4** — rate limit + cache cho **cả hai** route calendar (T73); kèm ý truyền `request.signal` xuống
+  `runWithDeadline` để request bị client huỷ không chạy hết 10 s trên server.
+- **R19** — export `calendarDateSchema` rồi dùng thay `projectDueDateSchema` trong guard của `calendar-events-api.ts`
+  (tên đúng ngữ nghĩa hơn; hiện nó cũng chặn năm ngoài 1900–2100 nên một sự kiện sát rìa lịch làm cả phản hồi bị coi
+  là sai hình dạng).
+- **R20** — `features/dashboard/use-today-calendar.ts` vẫn gọi `deviceTimeZone()` mỗi render (đúng lỗi R7 đã sửa ở
+  trang Lịch); hai nơi nay dùng hai chính sách khác nhau.
+- **R13** — `?date=` sát biên 2100 dựng ra cửa sổ vượt 1900–2100 và bị route trả 400, giao diện hiện "Yêu cầu không
+  hợp lệ" không có nút thử lại.
+- **R15** — cắt độ dài và lọc ký tự điều khiển hai chiều cho `title` / `subtitle` của sự kiện (phải làm ở `toSortable`
+  nên đụng cả đường code thẻ T020).
+- **R21 / R22** — dọn nhỏ: `CELL_MIN_HEIGHT` nên ra file riêng thay vì export từ file có component; gộp
+  `CalendarGridSize` với `CalendarView`; ghi tiêu chí "nhãn đi `labels.ts`, câu của màn hình ở lại feature".
+- **R18** — mốc tách phần chép giữa `features/calendar/*` và `features/dashboard/today-calendar-*`: khi có bản thứ ba,
+  hoặc khi một lần sửa lỗi phải chạm cả hai bản.
+- Lịch quá dày: chỉ trang đầu (`maxResults = 250`, bỏ `nextPageToken`) nên mất các ngày **cuối** cửa sổ.
+- Chưa có xem theo ngày, chưa bấm được vào sự kiện để mở trên Google Calendar, `+N` mới chỉ là con số.
