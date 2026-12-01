@@ -163,13 +163,38 @@ Rủi ro / phụ thuộc:
   Mọi mảnh tách thuần được đã tách (`search-hotkey.ts`, `task-param.ts`, `search-state.ts`,
   `search-query.ts`) đúng để không mất vùng phủ.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-01) · ☐ bỏ qua (`--yes`)
+
+Người dùng duyệt nguyên kế hoạch, gồm cả đề xuất xử lý chỗ mục 1 bỏ sót ở trên (giữ điều hướng, thêm
+`notify` ở chế độ `configured`, ghi ba nhóm vào "Việc để sau" cùng lý do T59).
 
 ## 3. Thực hiện + kiểm thử
 
+4 lệnh chạy một lượt cho cả đợt A sau khi bốn phần xong (chúng sửa các file rời nhau, `npm run
+typecheck` lại chạy cả project nên chạy riêng từng phần giữa lúc song song chỉ thấy lỗi dở dang của
+nhau): **xanh cả 4, 94 file / 2864 test** (trước T023: 2752).
+
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 lõi thuần `domain/search.ts` | `6d8d720` | 27 (`search.test.ts` 25, `labels.test.ts` 2) | ✅ | ✅ | ✅ | ✅ |
+| P3 `GET /api/projects` | `2590319` | 20 (`projects.test.ts` 9, `api/projects/route.test.ts` 11) | ✅ | ✅ | ✅ | ✅ |
+| P4 `api-envelope.ts` + `search-api.ts` | `dd21198` | 58 (`search-api.test.ts` 57, `create-doc-api.test.ts` 1) | ✅ | ✅ | ✅ | ✅ |
+| P5 khoá TanStack dùng chung | `25e1967` | 7 (`query-keys.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+
+Ghi chú đợt A:
+- **Sửa ngoài báo cáo agent:** P4 đặt lớp mới tên `ApiRequestError`, trùng đúng tên một lớp **khác**
+  đã có ở `features/docs/drive-files-api.ts`. Hai lớp buộc phải rời nhau (layout không được import
+  `features/`), nên trùng tên là bẫy `instanceof` bắt chéo luôn `false` mà không báo gì → đổi thành
+  `ApiEnvelopeError` trước khi commit, alias `CreateDocRequestError` giữ nguyên để T017 / T018 không
+  phải sửa.
+- P3 thêm luôn dòng route vào `docs/06-api.md` (vốn là việc P12) → P12 chỉ bổ sung phần bên gọi
+  client, không thêm dòng route lần hai.
+- P4 cho `fetchSearchTasks` trả `Task[]` **đầy đủ** chứ không rút gọn, vì palette dùng chung
+  `API_TASKS_QUERY_KEY` với thẻ Hoạt động: cùng khoá mà khác hình dạng thì thẻ Hoạt động sẽ đọc được
+  object thiếu `status` / `dueDate` — tệ hơn chính bug mà D3 phòng.
+- Còn để lại cho vòng review bước 4 cân: `ApiEnvelopeError` vẫn đặt `this.name =
+  "CreateDocRequestError"` (chuỗi đã vào test T017 và có thể nằm trong log; `.name` không được dùng
+  trong logic nào nên đổi được, nhưng là việc dọn riêng).
 
 ## 4. Review code
 
