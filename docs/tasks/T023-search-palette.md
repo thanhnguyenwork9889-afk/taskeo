@@ -419,7 +419,7 @@ chạy trên DB dev thật** — khác với T006 / T013 / T022 vốn có kiểm
 route, việc chỉ gọi khi đã mở, khoá riêng và cái giá của nó), `docs/tasks/README.md`.
 Không đổi 01 (không có biến môi trường mới), 02 (không thêm scope), 03 (không đổi schema).
 
-**Merge vào develop:** commit `<hash>`, 2026-12-01
+**Merge vào develop:** commit `1b3806f`, 2026-12-01
 
 **Sheet nhiệm vụ:** dòng T44 chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
