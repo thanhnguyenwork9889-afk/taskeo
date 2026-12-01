@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T025-upgrade-vitest` |
 | Tạo từ | `develop` @ `751935b` |
-| Trạng thái | 3-build |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: **không có dòng trong sheet**. Việc này do review bảo mật của T024 nêu ra và người dùng yêu cầu
@@ -13,30 +13,42 @@ việc **tự động hoá** việc theo dõi, còn đây là một lần dọn 
 
 ## 1. Docs – yêu cầu
 
-**Mục tiêu:** dọn các advisory `npm audit` đến từ `vitest`, bằng cách nâng Vitest **3.2.7 → 5.1.2**
-(đi qua 4 trước), rồi nâng `@testing-library/jest-dom` **7 → 8** mà vitest 5 mở khoá, cộng một
-`npm audit fix` thường cho `cross-spawn`. **3160 test phải còn xanh.**
+**Mục tiêu:** dọn các advisory `npm audit` đến từ `vitest`, bằng cách nâng Vitest **3.2.7 → 4.1.12**
+cộng một `npm audit fix` thường cho `cross-spawn`. **3160 test phải còn xanh.**
+
+*(Mục tiêu ban đầu là lên 5.1.2 + `jest-dom` 8. **Cắt giữa chừng, người dùng quyết** — xem tiêu chí đầu
+tiên ở dưới: vitest 4 đã dọn xong toàn bộ advisory của vitest nên P3 mất hết động cơ.)*
 
 **Bối cảnh đã xác minh — đọc trước khi đánh giá mức độ gấp:**
-`npm audit` báo 8 lỗ (3 critical, 4 high, 1 moderate), nhưng **cả 8 đều chỉ ở `devDependencies`**:
+`npm audit` báo **8 node gói** (3 critical, 4 high, 1 moderate) = **7 advisory gốc** trên **5 gói nguồn**.
+Ba cách đếm này hay bị lẫn; dưới đây liệt theo **gói nguồn**:
 
 | Gói | Mức | Bị kéo bởi | Chạm production? |
 |---|---|---|---|
 | `tinypool` | critical ×2 | `vitest` (dev) | không |
-| `@vitest/mocker` | moderate | `vitest` (dev) | không |
+| `vitest` | critical | (chính nó, vì phụ thuộc `tinypool`) | không |
+| `@vitest/mocker` | moderate ×2 | `vitest` (dev) | không |
 | `cross-spawn` | critical | `eslint` (dev) | không |
 | `deepmerge-ts`, `effect` | high | `@prisma/config` ← `prisma` CLI (dev) | không |
 
-`@prisma/client` (gói runtime, nằm trong `dependencies`) **không** kéo `@prisma/config` — đã kiểm bằng
-`npm ls`. Nên bundle đang chạy trên Vercel không dính gì; đây là vệ sinh máy dev và CI.
+**Đính chính (review bảo mật bắt được, lập luận ban đầu của Claude sai):** `@prisma/client` khai
+`peerDependencies: { prisma: "*" }` dạng **optional**, và vì `prisma` có trong cây nên npm xếp nó vào
+**nhánh production** — lockfile ghi `dev = false` cho cả bốn gói (`prisma`, `@prisma/config`,
+`deepmerge-ts`, `effect`), và `npm audit --omit=dev` **vẫn** báo đủ. Nói "`@prisma/client` không kéo
+`@prisma/config`" là **sai**.
+
+Kết luận "production không dính" **vẫn đúng**, nhưng vì lý do khác và phải nêu đúng lý do đó:
+`@prisma/config` nằm trong `devDependencies` của **chính gói `@prisma/client` đã publish** (gói cài về
+không có `dependencies` nào), và **không file runtime nào** trong `@prisma/client/runtime/*.js` thật sự
+`require("@prisma/config")` — chuỗi đó chỉ nằm trong metadata nhúng của bundle. Tức mã dễ tổn thương
+**không bao giờ được nạp lúc chạy**; nó chỉ đi cùng CLI `prisma`.
 
 **Phạm vi người dùng đã chọn** (sau khi biết hai dữ kiện trên và việc Prisma 8 RC sẽ bỏ các lệnh của
 Prisma 7): **chỉ vitest, không prisma.**
-- Nâng `vitest` 3.2.7 → **4.1.12** trước, chạy đủ 4 lệnh, rồi mới → **5.1.2**. Không nhảy thẳng: v4
-  đổi `poolOptions` / `exclude` / mock, còn v5 đổi **ba giá trị mặc định** (`clearMocks`, `extends`,
-  `sharedViteServer`) có thể làm test sai âm thầm — tách hai bước để biết cái nào gây ra cái gì.
-- Nâng `@testing-library/jest-dom` 7.0.1 → **8.x** (bản 8 đòi peer `vitest >=5 <6`, nên T024 phải pin
-  7; vitest 5 mở khoá nó).
+- Nâng `vitest` 3.2.7 → **4.1.12**. ~~Rồi → 5.1.2~~ và ~~`jest-dom` → 8~~: **đã cắt**.
+- Phát sinh sau P2, không có trong kế hoạch duyệt ban đầu: đổi `vitest.config.ts` → **`.mts`**, vì
+  vitest 4 kéo theo vite 8 và vite 8 in cảnh báo `configLoader` **ba lần mỗi lần `npm test`**. Không
+  để một nhiệm vụ dọn dẹp làm repo ồn hơn lúc nhận.
 - `npm audit fix` **thường** (không `--force`) cho `cross-spawn`.
 - Rà `vitest.config.ts` và toàn bộ file test theo danh sách breaking change đã tra từ tài liệu chính
   thức (chép vào mục 2), sửa chỗ nào thật sự dính.
@@ -57,14 +69,14 @@ Prisma 7): **chỉ vitest, không prisma.**
       advisory của vitest (`tinypool` biến khỏi cây, `@vitest/mocker` lên bản vá), nên P3 mất hết
       động cơ bảo mật và chỉ còn mục đích mở khoá `jest-dom` 8 — một bản nâng không mang lại gì cụ
       thể, đổi lấy ba mặc định đổi của v5 trong đó `clearMocks` chạm 3106 test của project `node`.
-- [ ] `npm audit` **không còn** advisory nào thuộc `vitest` (`tinypool`, `@vitest/mocker`) hay
+- [x] `npm audit` **không còn** advisory nào thuộc `vitest` (`tinypool`, `@vitest/mocker`) hay
       `cross-spawn`. Còn đúng 2 advisory của chuỗi `prisma` (`deepmerge-ts`, `effect`) — ghi số thật
       trước / sau vào mục 3.
-- [ ] Không dùng `--force` / `--legacy-peer-deps` ở bất kỳ bước nào; `npm ls --all` không có dòng
+- [x] Không dùng `--force` / `--legacy-peer-deps` ở bất kỳ bước nào; `npm ls --all` không có dòng
       `invalid`; lockfile do npm sinh (khớp `node_modules/.package-lock.json`).
-- [ ] **3160 test còn xanh**, phân đúng hai project (node 3106, jsdom 54), không file nào chạy hai lần.
-- [ ] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
-- [ ] `npm test` ≤ **30 s** (ngưỡng từ T024); ghi số trước / sau vào mục 3.
+- [x] **3160 test còn xanh**, phân đúng hai project (node 3106, jsdom 54), không file nào chạy hai lần.
+- [x] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
+- [x] `npm test` ≤ **30 s** (ngưỡng từ T024); ghi số trước / sau vào mục 3.
 - [~] **Không còn áp dụng** sau khi cắt P3. Ba giá trị mặc định đổi ở v5 được xử lý **tường minh**, không để mặc định mới âm thầm đổi hành
       vi: `clearMocks` (v5 mặc định `true` — repo đang đặt tay cho project `jsdom`), `extends` của
       project inline (v5 mặc định `true` — repo đang đặt tay), `sharedViteServer`. Với mỗi cái, nói rõ
@@ -72,11 +84,11 @@ Prisma 7): **chỉ vitest, không prisma.**
 - [~] **Không còn áp dụng** sau khi cắt P3. Nếu bỏ một khai báo vì trùng mặc định mới: **chứng minh bằng đột biến** rằng hành vi không đổi
       (vd. bỏ `clearMocks` khỏi config thì test vẫn xanh, và xoá nó **cùng với** việc hạ vitest về 4
       thì đỏ) — theo đúng quy tắc "một test chỉ có giá trị khi nó đỏ được" ở `docs/07`.
-- [x] Mỗi bước một commit riêng, mỗi commit 4 lệnh xanh, để bisect được (`9527240` audit fix, `395e053` vitest 4).
+- [x] Mỗi bước một commit riêng, mỗi commit 4 lệnh xanh, để bisect được (`9527240` audit fix, `395e053` vitest 4, `ed6d28b` đổi `.mts`).
 
-**Tài liệu bị ảnh hưởng:** 07 quy trình (mục "Hai tầng test" — quy tắc viết test có thể đổi theo mặc
-định mới của v5). 04 kiến trúc chỉ nhắc `vitest.config.ts` chung chung, nhiều khả năng không phải sửa.
-Không đổi 01, 02, 03, 06.
+**Tài liệu bị ảnh hưởng:** **04 kiến trúc** — đã sửa (tên file config thành `.mts`). **07 quy trình** —
+**không** phải sửa: mục "Hai tầng test" không nêu tên file config và không khẳng định gì về các mặc
+định mà v4 đổi (đã kiểm, ghi ở mục 3). Không đổi 01, 02, 03, 06.
 
 ## 2. Kế hoạch từng phần
 
@@ -186,19 +198,54 @@ viết tay để một project không nuốt file của project kia — vẫn đ
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Hai vai: `layer-reviewer` và `security-reviewer` (chạy bằng `general-purpose`). **Không** gọi vai
+TypeScript — nhiệm vụ không đụng một dòng code chạy thật, nên không có gì cho vai đó soi. Lần này
+**security là vai chính**, vì cả nhiệm vụ là một bản nâng phiên bản.
 
-| # | Mức | File:dòng | Vấn đề | Reviewer |
+**Không có CRITICAL, không có HIGH.** Tất cả phát hiện đều là **sổ sách và lập luận**, không chỗ nào
+đòi sửa code.
+
+| # | Mức | Chỗ | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| **R1** | MEDIUM | mục 1, bảng advisory | **Lập luận "production không dính" của Claude SAI.** Claude viết `@prisma/client` "không kéo `@prisma/config`". Thực tế `@prisma/client` khai `peerDependencies: { prisma: "*" }` **optional**, và vì `prisma` có trong cây nên npm xếp cả bốn gói vào **nhánh production**: lockfile ghi `dev = false`, `npm audit --omit=dev` vẫn báo đủ 4 high. **Claude đã tự kiểm lại: đúng, lập luận cũ sai.** Kết luận thì vẫn đúng nhưng vì lý do khác — `@prisma/config` nằm trong `devDependencies` của chính gói `@prisma/client` đã publish, và không file runtime nào `require` nó | security |
+| R2 | MEDIUM | mục 1 "Mục tiêu", "Phạm vi", "Tài liệu bị ảnh hưởng"; `docs/tasks/README.md` | Claude thu hẹp phần **tiêu chí nghiệm thu** khi cắt P3 nhưng **để nguyên phần văn xuôi** vẫn mô tả vitest 5 + jest-dom 8. Ai đọc từ đầu mục 1 sẽ hiểu sai phạm vi. README còn tên "3 → 5". Và "`docs/04` nhiều khả năng không phải sửa" — thực tế đã sửa ở `ed6d28b` | layer |
+| R3 | MEDIUM | mục 2, dòng P4 | Mô tả P4 trong kế hoạch là "ghi số audit + sửa `docs/07`", còn P4 **thật sự** làm là đổi `vitest.config.ts` → `.mts`. Việc đó **không có trong kế hoạch người dùng đã duyệt** — hợp lý và nhỏ, nhưng sổ ghi không nói nó là phần phát sinh sau | layer |
+| R4 | LOW | mục 1 bảng advisory, mục 3 hàng "Trước" | Quy advisory về gói không khớp npm: ba node critical là `tinypool`, `cross-spawn` **và `vitest`** (bản thân nó cũng là node critical vì phụ thuộc `tinypool`), không phải như bảng ghi; `@vitest/mocker` có **2** advisory moderate chứ không phải 1. Và hai hàng "Trước"/"Sau" dùng hai đơn vị đếm khác nhau | security |
+| R5 | LOW | mục 3 dòng P4, dòng tiêu chí commit | Ghi "chưa commit" trong khi `ed6d28b` đã có; dòng tiêu chí chỉ liệt hai hash | layer |
+| R6 | LOW | mục 1 | Câu "Prisma 8 RC sẽ bỏ các lệnh của Prisma 7" là lý do chính để hoãn prisma, nhưng không nêu nguồn | layer |
+| R7 | LOW | toàn repo | Không có `.github/workflows`, nên hai advisory prisma còn lại **không có gì canh tự động** — theo dõi hoàn toàn bằng tay. Không phải thiếu sót của T025 (đó là T68), chỉ ghi để lời hứa "cố ý để lại" không trôi mất | security |
+
+**Đã kiểm và đạt** (vai security chạy thật, không đọc mắt): advisory sau nâng đúng **4 node / 2 gói
+nguồn / 2 advisory gốc**, toàn bộ thuộc chuỗi prisma; baseline "Trước" đo độc lập bằng
+`npm audit --package-lock-only` trên lockfile của `develop` ra đúng 8 node như ghi · lockfile 34 thêm
+/ 66 xoá / 15 đổi, **34/34 entry mới đều `dev: true`**, 648/648 entry có `resolved` + `integrity` và
+đều từ registry chính thức, **không gói mới nào có install script** · **không** `--force`: không
+`.npmrc`, không `overrides`, `npm install --dry-run` không ERESOLVE, và giải lại cây **từ
+`package.json` trần không lockfile** cũng không ERESOLVE — tức lockfile là thứ npm tự giải ra được
+· **vite 7 → 8** (major bị kéo theo) không kéo gói lạ: đổi bundler nội bộ sang rolldown, `lightningcss`
+của Tailwind ở top-level **không đổi**, `next` không khai `vite` ở đâu nên `next build` không dính ·
+**`.mts` không làm lệch alias**: import thẳng config bằng node và in ra alias đã resolve, cả `@` lẫn
+`server-only` đều trỏ đúng; và kịch bản "hỏng mà vẫn xanh" **không xảy ra được** vì
+`import.meta.dirname` sai sẽ làm `path.resolve` ném ngay lúc nạp config, còn alias sai sẽ làm 8 file
+test nạp gói `server-only` thật vốn ném lỗi ngoài RSC — cả hai đều đỏ ồn ào · hai tầng test còn
+nguyên (101 + 5 file, không chồng lấn), `clearMocks`/`unstubGlobals` của T024 còn nguyên, luật ESLint
+chỉ đổi đúng một dòng comment.
 
 ## 5. Fix bug
 
-| Phát hiện | Xử lý | Commit |
-|---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+Toàn bộ là sửa **chữ**, không một dòng code nào — đúng như mục 4 kết luận.
 
-Kết quả 4 lệnh sau khi sửa:
+| Phát hiện | Xử lý |
+|---|---|
+| **R1** | **Đã sửa, và đây là chỗ đáng nhớ nhất của nhiệm vụ.** Mục 1 nay ghi thẳng rằng lập luận ban đầu **sai**, nêu đúng bằng chứng ngược (lockfile `dev = false`, `npm audit --omit=dev` vẫn báo), rồi mới nêu lý do thật khiến kết luận vẫn đúng (`@prisma/config` nằm trong `devDependencies` của chính `@prisma/client` đã publish; không file runtime nào `require` nó). Giữ lại cả câu sai lẫn lý do nó sai, vì lập luận đó đã được dùng để thuyết phục người dùng hoãn prisma — xoá đi là giấu mất cơ sở của một quyết định |
+| R2 | Đã sửa: viết lại "Mục tiêu", "Phạm vi", "Tài liệu bị ảnh hưởng" theo phạm vi thật; đổi tên trong `docs/tasks/README.md` thành "3 → 4"; ghi rõ `docs/04` **đã** sửa còn `docs/07` **không** phải sửa |
+| R3 | Đã sửa: mục 1 và mục 2 nay nói rõ việc đổi `.mts` là **phát sinh sau P2**, không có trong kế hoạch duyệt ban đầu, kèm lý do (vite 8 in cảnh báo 3 lần mỗi lần chạy test) |
+| R4 | Đã sửa: bảng advisory ở mục 1 nay liệt đúng theo **gói nguồn**, thêm hàng `vitest` (bản thân nó cũng là node critical) và sửa `@vitest/mocker` thành moderate ×2; nói rõ ba cách đếm hay bị lẫn (node gói / gói nguồn / advisory gốc) |
+| R5 | Đã sửa: điền `ed6d28b` cho P4 |
+| R6 | Đã sửa: ghi rõ nguồn của câu "Prisma 8 RC bỏ lệnh của Prisma 7" là release notes rc.24 mà agent web-fetch đọc được, chứ không phải tài liệu nâng cấp chính thức (trang đó **404** — cũng đã ghi) |
+| R7 | **Ghi vào "Việc để sau"**, không sửa trong T025: hai advisory prisma còn lại không có gì canh tự động vì repo chưa có CI — đó là T68 |
+
+Kết quả 4 lệnh sau khi sửa: xem mục 7 (lượt `verifier` cuối).
 
 ## 6. Review lại
 
