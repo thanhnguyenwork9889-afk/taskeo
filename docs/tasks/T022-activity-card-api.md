@@ -1,0 +1,114 @@
+# T022 · Thẻ Hoạt động lấy số liệu thật từ API
+
+| | |
+|---|---|
+| Nhánh | `feat/T022-activity-card-api` |
+| Tạo từ | `develop` @ `2f17e8d` |
+| Trạng thái | 2-plan |
+| Ngày tạo | 2026-12-01 |
+
+Nguồn: sheet nhiệm vụ, dòng **T41** "Thẻ Hoạt động: % hoàn thành, 4 số đếm, quá hạn, biểu đồ 7 ngày" (đang `Đang làm`; UI + `domain/stats.ts` + biểu đồ Recharts đã xong từ trước, phần còn lại là nối thẻ vào dữ liệu thật).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ở chế độ `configured`, thẻ "Hoạt động của tôi" trên trang Tổng quan hiển thị số liệu thật của người dùng — công việc lấy từ `GET /api/tasks`, hoạt động lấy từ `GET /api/activities` — thay vì đọc store demo trong localStorage. Chế độ demo giữ nguyên hành vi cũ.
+
+**Phạm vi:**
+- Client API cho hai route sẵn có: `GET /api/tasks` (không lọc) và `GET /api/activities?limit=`, theo khuôn `features/dashboard/today-calendar-api.ts` (kiểm lại hình dạng `{ data, error }`, lớp lỗi riêng có `status` / `code`).
+- Tuỳ chọn TanStack Query + bộ chọn trạng thái cho thẻ, tách khỏi React để test được (khuôn `today-calendar-query.ts` / `today-calendar-state.ts`).
+- `ActivityCard`: bọc `<Suspense>` riêng (thẻ gọi `useViewer()`, trang Tổng quan không bọc sẵn); demo → store như cũ; configured → dữ liệu API; có skeleton khi tải, khối lỗi + nút Thử lại, và trạng thái 0 công việc.
+- Unit test cho client API, tuỳ chọn query và bộ chọn trạng thái.
+
+**Ngoài phạm vi:**
+- Chuyển các thẻ / trang còn lại khỏi store demo (T59 / backlog B3).
+- Sửa server: route, `src/server/`, Prisma, schema — hai route đã có từ T006 / T008 và dùng nguyên trạng.
+- Thêm tham số `?from=` cho `GET /api/activities` để cắt đúng cửa sổ 7 ngày (xem *Việc để sau*).
+- Hiển thị dòng thời gian hoạt động dạng danh sách; ghi thêm loại `Activity` mới.
+- Thêm scope Google; không có route mới nên không đụng `docs/02`.
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Chế độ demo: thẻ vẽ từ store như hiện nay và **không** gửi request nào tới `/api/tasks` hoặc `/api/activities` (xem tab Network).
+- [ ] Chế độ configured: % hoàn thành, bốn số đếm (Hoàn thành / Chưa bắt đầu / Đang tiến hành / Quá hạn) và biểu đồ 7 ngày đều tính từ dữ liệu hai route trả về, khớp với dữ liệu trong DB.
+- [ ] Khi đang tải hiện skeleton; khi lỗi mà chưa có dữ liệu hiện khối lỗi kèm nút Thử lại bấm được; refetch nền lỗi mà đã có dữ liệu cũ thì giữ nguyên số liệu đang hiện.
+- [ ] Lỗi 401 hiện câu "Phiên đăng nhập đã hết hạn…" và **không** có nút Thử lại; lỗi mạng / 5xx thì có.
+- [ ] Người dùng chưa có công việc nào: % = 0, bốn số đếm = 0, biểu đồ vẫn vẽ đủ 7 cột giá trị 0 (không vỡ layout, không NaN).
+- [ ] Phản hồi sai hình dạng (thiếu `data`, phần tử lạ) bị coi là lỗi, thẻ không render dữ liệu rác.
+- [ ] Bốn lệnh `typecheck` / `lint` / `test` / `build` xanh; có unit test mới cho client API, tuỳ chọn query và bộ chọn trạng thái.
+- [ ] `prisma/`, `src/server/`, `src/app/api/` không có thay đổi nào trong diff.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (thẻ Tổng quan đầu tiên đọc dữ liệu nghiệp vụ thật qua API, không còn chỉ store demo) · 06 API (ghi nhận hai route nay có bên gọi ở client). Không đụng 01, 02, 03.
+
+## 2. Kế hoạch từng phần
+
+Lập bởi agent `Plan` (repo không có agent `planner`; `Plan` là agent kiến trúc tương đương). Khuôn bắt buộc: bộ file `today-calendar-*` của T020.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Client API hai route: lớp lỗi `ActivityCardRequestError` (`status`, `code`), `fetchTasks(signal)`, `fetchActivities({ limit }, signal)`, `activitiesUrl`, `shouldRetryActivityCard` (server đã trả lời → không thử lại; lỗi mạng tối đa 1 lần). Kiểm hình dạng bằng `z.array(taskSchema)` / `z.array(activitySchema)` trên `body.data` — **`data` là mảng trực tiếp**, không bọc thêm key như `/api/calendar/today` | mới `src/features/dashboard/activity-card-api.ts` | `feature-builder` | mới `activity-card-api.test.ts`: 200 đúng hình dạng (URL, `Accept`, `signal`), `data: []` → `[]`, bảng `it.each` các kiểu sai hình dạng (body không phải object, `data` null / là object, phần tử null / thiếu `status` / `type` lạ / `linkedFileIds` sai kiểu, một phần tử sai giữa nhiều phần tử đúng), JSON hỏng, 400 / 401 / 500 / 503 giữ `status` + `message`, body lỗi không phải JSON → câu mặc định, `code` sai kiểu bị bỏ, huỷ giữa chừng → ném lại `signal.reason`, `activitiesUrl` encode `limit`, `shouldRetryActivityCard` |
+| P2 | Tuỳ chọn TanStack Query: `ACTIVITY_CARD_STALE_TIME_MS`, khoá `["api-tasks"]` / `["api-activities", { limit }]`, `ACTIVITY_CARD_ACTIVITY_LIMIT = ACTIVITY_LIST_MAX` (200), `tasksQueryOptions({ isDemo })` và `activitiesQueryOptions({ isDemo, limit })` — cả hai `enabled: !isDemo`, `retry: shouldRetryActivityCard`. Khoá **không** chứa ngày (hai route trả toàn bộ dữ liệu, `today` chỉ dùng lúc tính ở client) | mới `src/features/dashboard/activity-card-query.ts` | `feature-builder` | mới `activity-card-query.test.ts`: demo → `enabled === false` cho **cả hai**, configured → `true`, khoá đúng tiền tố + `{ limit }`, đổi `limit` → khoá khác, khoá không chứa ngày, `staleTime` / `retry` đúng, `queryFn` gọi đúng URL và truyền `signal`, `ACTIVITY_CARD_ACTIVITY_LIMIT === ACTIVITY_LIST_MAX` |
+| P3 | Bộ chọn trạng thái thuần: `ActivityCardViewState = "demo" \| "loading" \| "error" \| "ready"`; `activityCardViewState` theo thứ tự demo → lỗi khi **chưa đủ** dữ liệu (`hasData` là **AND** của hai query) → đang tải → `ready`; `pickActivityCardError` **ưu tiên lỗi 401** rồi mới tới lỗi của tasks; `activityCardErrorInfo` chép ba câu + quy tắc `canRetry` của `today-calendar-state.ts`. Thêm `activityWindowComplete(activities, limit, windowStartISO)` cho cảnh báo trần 200 (quyết định Q3) | mới `src/features/dashboard/activity-card-state.ts` | `feature-builder` | mới `activity-card-state.test.ts`: demo thắng mọi trạng thái; một query lỗi khi chưa có dữ liệu → `error` (cả hai chiều); **cả hai đã có dữ liệu + refetch nền lỗi → `ready`**; một `pending` → `loading`; cả hai `success` kể cả rỗng → `ready`; `pickActivityCardError` chọn 401 dù nó ở query thứ hai; `activityCardErrorInfo` cho 401 / 4xx khác / 5xx / lỗi mạng / message rỗng; `activityWindowComplete` đủ / thiếu / chưa chạm trần |
+| P4 | Khung chờ + khối lỗi (chỉ phần thân, khung `card` do thẻ giữ), theo khuôn `today-calendar-states.tsx`. Skeleton cao xấp xỉ thân thật (dòng %, thanh tiến trình, lưới 2×2, khối biểu đồ `h-36`) để không nhảy layout; `role="status"`. `ActivityCardError` dùng `activityCardErrorInfo`, nút "Thử lại" `disabled={retrying}`, ẩn khi `canRetry` false, `role="alert"` | mới `src/features/dashboard/activity-card-states.tsx` | `feature-builder` | không (`.tsx` không nằm trong `include` của vitest; logic đã phủ ở P3) |
+| P5 | Hook `useActivityCard()`: `useViewer()` → `isDemo`; hai `useQuery` từ P2; gom bằng `activityCardViewState` + `pickActivityCardError`; `retry()` refetch **cả hai**; `retrying = tasks.isFetching \|\| activities.isFetching`; trả `tasks: Task[]`, `activities: Activity[]` (`?? []`) để thẻ tự gọi `summarizeTasks` / `completionsByDay` | mới `src/features/dashboard/use-activity-card.ts` | `feature-builder` | không (hook React; logic thuần ở P2 / P3, như `use-today-calendar.ts`) |
+| P6 | Viết lại `ActivityCard`: khung `<section>` giữ nguyên lớp CSS (thêm `flex flex-col`) + `<h2>` + `<Suspense fallback={<ActivityCardSkeleton />}>`. Thân rẽ nhánh: demo → component riêng gọi `useWorkspace()` (hành vi cũ, thêm dòng chân "Dữ liệu mẫu"), configured → component gọi `useActivityCard()`. Tách phần trình bày thành `ActivityBody({ summary, history, windowComplete })` dùng chung; thêm dòng mờ "Chưa có công việc nào" khi `total === 0` và chú thích trần 200. `useWorkspace()` **chỉ** gọi ở nhánh demo | sửa `src/features/dashboard/activity-card.tsx` | `feature-builder` | không (component) — kiểm tay theo tiêu chí nghiệm thu |
+| P7 | Tài liệu: `docs/04-architecture.md` (bộ file mới của `features/dashboard`), `docs/06-api.md` (ghi bên gọi client cho `GET /api/tasks` + `GET /api/activities`, sửa dòng "Giao diện vẫn dùng store demo; nối vào API ở T59" và mục *Giai đoạn 2* đang nói "còn lại … nối card Hoạt động vào API (T41)") | sửa `docs/04-architecture.md`, `docs/06-api.md` | tự làm | không |
+
+Thứ tự: P1 → (P2 ∥ P3) → (P4 ∥ P5) → P6 → P7.
+
+**Quyết định thiết kế** (planner nêu 5 câu hỏi, chốt như sau):
+
+- Q1 tên lớp lỗi → `ActivityCardRequestError` riêng cho thẻ, không mượn `ApiRequestError` của `features/docs` (tránh phụ thuộc chéo feature chỉ vì một lớp lỗi).
+- Q2 kiểm hình dạng → dùng `taskSchema` / `activitySchema` có sẵn trong `domain/validation.ts` (đúng vai trò của file đó, ít code hơn guard thủ công). Đã đối chiếu: hai schema khớp đúng kiểu `Task` / `Activity` mà route trả về.
+- Q3 trần 200 hoạt động → phương án (b): hàm thuần `activityWindowComplete` có test, thiếu thì hiện chú thích mờ "Chỉ tính 200 hoạt động gần nhất" dưới biểu đồ. Không im lặng đếm thiếu, cũng không đụng server.
+- Q4 trạng thái 0 công việc → không thêm state `empty`; vẫn vẽ thẻ (0 % / 4 số 0 / 7 cột 0) kèm dòng mờ "Chưa có công việc nào".
+- Q5 vị trí khoá query → để trong `activity-card-query.ts`; chuyển sang `components/layout/query-keys.ts` khi T59 có bên thứ hai cần invalidate.
+
+Rủi ro / phụ thuộc:
+- **Trần `limit = 200`**: `/api/activities` trả mọi loại hoạt động mới-nhất-trước nhưng biểu đồ chỉ đếm `task_done`, nên người dùng nhiều hoạt động có thể bị đếm thiếu ở các ngày đầu cửa sổ. Xử lý theo Q3; cách đúng hẳn là thêm `?from=` cho route — ngoài phạm vi, để lại cho T59.
+- **`hasData` phải là AND của hai query**: nếu OR, activities lỗi ngay lần đầu sẽ vẽ biểu đồ rỗng như thể là dữ liệu thật.
+- **Ưu tiên 401 khi chọn lỗi hiển thị**: lấy "lỗi của tasks trước" một cách máy móc sẽ làm trường hợp tasks lỗi mạng + activities 401 hiện nút Thử lại, vi phạm tiêu chí nghiệm thu.
+- **`useViewer()` cần `<Suspense>`**: trang Tổng quan render `<ActivityCard />` trần trong grid; quên bọc thì cả grid biến mất lúc tải.
+- **Chế độ demo**: hai lớp chặn — `enabled: !isDemo` (có test) và nhánh demo là component riêng không gọi hook query.
+- **Recharts**: `vitest.config.ts` chỉ include `src/**/*.test.ts` ở `environment: node`, cả repo không có test component — rủi ro thật là vô tình đặt tên `.test.tsx` (sẽ không chạy mà tưởng xanh). Giữ nguyên cấu hình, không thêm jsdom.
+- **Múi giờ**: `completionsByDay` quy `createdAt` (ISO UTC) về ngày địa phương, `today` cũng từ giờ máy — nhất quán, không cần `?tz=`.
+- **Nhảy layout**: thẻ nằm trong grid `items-stretch`; skeleton và khối lỗi phải giữ chiều cao gần thẻ thật.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T41 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
