@@ -28,7 +28,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T021 | [Trang Lịch làm việc: xem theo tuần / tháng từ Google Calendar](T021-calendar-page.md) | `feat/T021-calendar-page` | done | `6dd6117` |
 | T022 | [Thẻ Hoạt động lấy số liệu thật từ API](T022-activity-card-api.md) | `feat/T022-activity-card-api` | done | `da6648e` |
 | T023 | [Hộp thoại tìm kiếm Ctrl+K (công việc, dự án, không gian, tên file Drive)](T023-search-palette.md) | `feat/T023-search-palette` | done | `1b3806f` |
-| T024 | [Hạ tầng test component (vitest project dùng jsdom)](T024-jsdom-component-tests.md) | `test/T024-jsdom-component-tests` | 6-rereview | — |
+| T024 | [Hạ tầng test component (vitest project dùng jsdom)](T024-jsdom-component-tests.md) | `test/T024-jsdom-component-tests` | done | `<hash>` |
 
 ## Việc chờ làm (backlog)
 

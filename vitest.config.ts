@@ -29,7 +29,7 @@ export default defineConfig({
           setupFiles: ["./src/test/setup-jsdom.ts"],
           // Vệ sinh giữa các test là **bảo đảm của cấu hình**, không phải kỷ luật tay (review R10):
           // `clearMocks` xoá số lần gọi của mọi spy trước từng test (`next-navigation.ts` giữ một
-          // router cấp module cho cả file, quên `resetMockRouter()` là số đếm rò sang test sau),
+          // router cấp module cho cả file, quên `reset tay` là số đếm rò sang test sau),
           // `unstubGlobals` trả lại `fetch` / `open` thật khi test kết thúc dù có `afterEach` hay
           // không. Hai cờ này **không** xoá implementation của `vi.fn(impl)` và không chạm các stub
           // gán thẳng vào prototype (`scrollIntoView` ở `setup-jsdom.ts`).

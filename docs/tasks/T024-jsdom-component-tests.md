@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T024-jsdom-component-tests` |
 | Tạo từ | `develop` @ `965a0cb` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: **không có dòng trong sheet**. Người dùng yêu cầu ngay sau T023, khi báo cáo cuối của T023 chỉ
@@ -64,30 +64,30 @@ những lỗ mà ba nhiệm vụ gần nhất đã chỉ ra, thay vì để nó 
 - Đụng vào test `.test.ts` hiện có: 3106 test phải còn xanh **nguyên**, không sửa một dòng.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `npm test` chạy **cả hai** project trong một lệnh; 3106 test cũ còn xanh không sửa dòng nào.
-- [ ] File `.test.tsx` **trong `src/`** chạy ở `jsdom`, file `.test.ts` vẫn chạy ở `node`; hai
+- [x] `npm test` chạy **cả hai** project trong một lệnh; 3106 test cũ còn xanh không sửa dòng nào.
+- [x] File `.test.tsx` **trong `src/`** chạy ở `jsdom`, file `.test.ts` vẫn chạy ở `node`; hai
       `include` rời nhau nên không file nào chạy hai lần hay chạy nhầm môi trường. Chỉ bảo đảm
       được chừng đó: file `.test.tsx` đặt **ngoài** `src/` vẫn bị bỏ qua **im lặng** — chống đặt
       sai chỗ là việc **chưa làm** (vào "Việc để sau"), hiện chỉ có quy ước ghi ở `docs/04` + `07`.
-- [ ] `npm run typecheck` và `npm run lint` xanh với các file `.test.tsx` mới.
-- [ ] Test nối dây `use-search-data.ts`: tạm đổi chỗ **`plan.projects` ↔ `plan.spaces`** thì test
+- [x] `npm run typecheck` và `npm run lint` xanh với các file `.test.tsx` mới.
+- [x] Test nối dây `use-search-data.ts`: tạm đổi chỗ **`plan.projects` ↔ `plan.spaces`** thì test
       đỏ (chứng minh bằng cách thử thật, ghi vào mục 3). Phải đúng cặp này: mọi cặp khác đều bị
       `tsc` bắt ngay (kiểu dữ liệu khác nhau) nên chứng minh bằng chúng là tự lừa mình.
-- [ ] Test "chế độ demo không gửi request" phải chặn **cả hai** lớp, vì khẳng định trên `fetch`
+- [x] Test "chế độ demo không gửi request" phải chặn **cả hai** lớp, vì khẳng định trên `fetch`
       chỉ giết được lớp thứ hai:
       - [ ] bỏ `!isDemo` trong `searchQueryGates` → test đỏ (`fetch` spy bị gọi);
       - [ ] bỏ nhánh `isDemo ?` ở `SearchDialogBranch` → test đỏ (kết quả gieo vào store không hiện).
       Chỉ khẳng định trên `fetch` là lặp lại đúng hình thái lỗi T022 ở một tầng cao hơn.
-- [ ] Test `Modal` trả focus: **tạm hoàn nguyên bản sửa `7486801` thì test đỏ** (chứng minh thật).
-- [ ] Test hộp thoại tìm kiếm phủ: ↑/↓ + Enter, Esc trả focus, lời mời kết nối Drive, câu 401
+- [x] Test `Modal` trả focus: **tạm hoàn nguyên bản sửa `7486801` thì test đỏ** (chứng minh thật).
+- [x] Test hộp thoại tìm kiếm phủ: ↑/↓ + Enter, Esc trả focus, lời mời kết nối Drive, câu 401
       không có nút Thử lại. (Phím tắt Ctrl+K nằm ở `app-shell.tsx`, không ở hộp thoại — tiêu chí
       riêng ở dưới.)
-- [ ] Test `AppShell`: Ctrl+K và Cmd+K mở; Ctrl+Shift+K / Ctrl+Alt+K không mở; đã có một
+- [x] Test `AppShell`: Ctrl+K và Cmd+K mở; Ctrl+Shift+K / Ctrl+Alt+K không mở; đã có một
       `[role="dialog"]` thì Ctrl+K **không** mở thêm cái thứ hai (ca N1 của T023, nay chưa test nào
       giữ). Nếu phần này sa lầy quá một lượt thì **cắt** và ghi vào "Việc để sau" — không viết
       harness tự dựng lại effect của `AppShell`, đó là test tautology.
-- [ ] `npm test` ≤ **30 s** wall clock (baseline đo được: 14,20 s / 101 file / 3106 test); ghi số thật vào mục 3.
-- [ ] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
+- [x] `npm test` ≤ **30 s** wall clock (baseline đo được: 14,20 s / 101 file / 3106 test); ghi số thật vào mục 3.
+- [x] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (hai tầng test), 07 quy trình (quy tắc viết test cho phần
 nào). Không đổi 01, 02, 03, 06.
@@ -105,9 +105,9 @@ Baseline đo được: `npm test` = **14,20 s**, 101 file, 3106 test.
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
 | P1 | Dựng hai vitest project (`node` / `jsdom`) bằng `test.projects`, thêm 5 devDependency, file setup, một test khói | `vitest.config.ts`, `package.json`; mới `src/test/setup-jsdom.ts`, `src/test/jsdom-env.test.tsx` | `feature-builder` | Test khói: chạy trong jsdom, matcher jest-dom hoạt động, `scrollIntoView` đã stub, `fetch` stub được. **Nghiệm thu bằng lệnh**: `vitest list --project=node` = 101 file / 3106 test, `--project=jsdom` = 1 file; ghi thời gian trước / sau |
-| P2 | Helper render dùng chung + mock `next/navigation`, và người dùng đầu tiên: test chế độ demo | mới `src/test/render.tsx`, `src/test/next-navigation.ts`, `src/components/layout/use-search-data.test.tsx` | `feature-builder` | `fetch` spy **chưa bao giờ** được gọi; task gieo bằng `updateWorkspace` hiện đúng nhóm; `docsState` demo là `ready`. **Chứng minh M2 + M3** |
+| P2 | Helper render dùng chung + mock `next/navigation`, và người dùng đầu tiên: test chế độ demo | mới `src/test/render.tsx`, `src/test/next-navigation.ts`, `src/components/layout/use-search-data.hook.test.tsx` | `feature-builder` | `fetch` spy **chưa bao giờ** được gọi; task gieo bằng `updateWorkspace` hiện đúng nhóm; `docsState` demo là `ready`. **Chứng minh M2 + M3** |
 | P3 | Test `Modal` trả focus về phần tử đã mở nó | mới `src/components/ui/modal.test.tsx` | `feature-builder` | Nút "Mở" → `<Modal>` chứa `<input autoFocus>` → Esc → `expect(openButton).toHaveFocus()`. Thêm `initialFocusRef`, `dismissible={false}`, `trapTab`. **Chứng minh M4** |
-| P4 | Test phần nối dây bốn `useQuery` của `useApiSearchResults` | sửa `use-search-data.test.tsx`; sửa comment lỗi thời ở `use-search-data.test.ts` | `feature-builder` | `fetch` giả rẽ theo URL, mỗi nguồn một tên độc nhất → phải ra **đúng nhóm**; `driveConnected: false` → không gọi `/api/files` + ra lời mời; ngắt Drive giữa phiên → tên file cũ biến mất (ca S1 của T023); `retry()` chỉ gọi nguồn đang bật. **Chứng minh M1** |
+| P4 | Test phần nối dây bốn `useQuery` của `useApiSearchResults` | sửa `use-search-data.hook.test.tsx`; sửa comment lỗi thời ở `use-search-data.test.ts` | `feature-builder` | `fetch` giả rẽ theo URL, mỗi nguồn một tên độc nhất → phải ra **đúng nhóm**; `driveConnected: false` → không gọi `/api/files` + ra lời mời; ngắt Drive giữa phiên → tên file cũ biến mất (ca S1 của T023); `retry()` chỉ gọi nguồn đang bật. **Chứng minh M1** |
 | P5 | Test hộp thoại tìm kiếm: bàn phím, Esc trả focus, lời mời Drive, câu 401 | mới `src/components/layout/search-dialog.test.tsx` | `feature-builder` | ↑/↓ đổi `aria-activedescendant`, Enter gọi `router.push` đúng href, `window.open` cho target external; Esc trả focus; `driveConnected: false` → lời mời chứ không phải khối lỗi; 401 → câu hết phiên và **không** có nút Thử lại; Enter lúc `isComposing` không điều hướng |
 | P6 | Test phím tắt Ctrl+K ở `AppShell`, gồm guard không xếp lớp hai `Modal` | mới `src/components/layout/app-shell.test.tsx` | `feature-builder` | Ctrl+K → đúng **1** `[role="dialog"]`; Cmd+K mở; Ctrl+Shift+K / Ctrl+Alt+K không mở; `children` chứa sẵn `<div role="dialog">` → không mở thêm. **Chứng minh M5.** Phần rủi ro nhất |
 | P7 | Quét các comment trong `src/` nay đã sai vì repo có test component | `search-dialog-parts.ts`, `search-hotkey.ts`, `ui-context.tsx`, `search-dialog.tsx` | `feature-builder` | Không test mới |
@@ -282,38 +282,126 @@ Tất cả trong một commit `18a120c` (hai agent, hai vùng file rời nhau).
 
 | Phát hiện | Xử lý |
 |---|---|
-| **R1** HIGH | **Đã sửa.** Ca "chưa mở cũng không gửi request" đổi từ `isDemo: true` sang `isDemo: false, driveConnected: true, open: false`, nên cặp ca giờ chỉ khác nhau **đúng một cờ `open`**. Mock `SearchDialog` ở `app-shell.test.tsx` phơi prop ra DOM (`data-open`) + helper `expectSearchDialogOpen()` dùng ở 3 chỗ. **Đã thử:** hardcode `open: true` → **đỏ 1 ca** (`fetch` bị gọi 4 lần); `open={false}` ở `AppShell` → **đỏ 3 ca** |
+| **R1** HIGH | **Đã sửa, nhưng chỉ ở hai trong ba tầng** (vòng review 2 bắt tiếp, phát hiện N2). Ca "chưa mở cũng không gửi request" đổi từ `isDemo: true` sang `isDemo: false, driveConnected: true, open: false`, nên cặp ca giờ chỉ khác nhau **đúng một cờ `open`**. Mock `SearchDialog` ở `app-shell.test.tsx` phơi prop ra DOM (`data-open`) + helper `expectSearchDialogOpen()` dùng ở 3 chỗ. **Đã thử:** hardcode `open: true` → **đỏ 1 ca** (`fetch` bị gọi 4 lần); `open={false}` ở `AppShell` → **đỏ 3 ca**. Tầng **giữa** (`search-dialog.tsx`) vẫn tự do sau vòng 1: không ca nào render `SearchDialog` với `open={false}`, nên hardcode `open={true}` ở `SearchDialogBranch` hoặc `{ open: true }` ở `ApiSearchBody` thì 3159 test vẫn xanh → **N2** đóng nốt |
 | **R2** HIGH | **Đã sửa**, thêm 2 ca chuột. **Đáng ghi:** bản sửa đầu dùng `user.click` **không bắt được** đột biến — `user-event` gửi `mouseenter` **trước** click nên `onHover` kéo dòng đang chọn về đúng dòng vừa bấm, che mất việc đổi chỗ handler. Đổi sang `fireEvent.click` (có comment giải thích) mới đỏ. **Đã thử:** đổi chỗ `onPick` ↔ `onHover` → **đỏ cả 2 ca**; xoá riêng `onClick` → đỏ đúng 1 ca (đúng phân vai) |
 | R3 | Đã sửa cùng R1 — ca `:105` nay đỏ dưới đột biến `open` mà ca demo vẫn xanh, không còn trùng lặp |
 | R4 | Đã sửa: biến cấp module `renderedInPreviousTest`, ca `cleanup()` mở đầu bằng khẳng định ca trước đã render, kèm comment nói rõ nó **cố ý** phụ thuộc thứ tự. **Đã thử:** chạy riêng `-t "cleanup"` nay **đỏ**, trước là xanh rỗng |
 | R5 · R6 | Đã sửa (chỉ comment). `app-shell.tsx`: `<Suspense>` ngoài là **phòng xa**, boundary thật nằm trong `Modal` — giữ nguyên code, chỉ sửa lý do. `use-search-data.ts`: `searchQueryPlan` giữ cặp **cờ ↔ options**, còn cặp **dòng `useQuery` ↔ nguồn** thì `tsc` không giữ, chỉ test mới giữ |
 | R7 | Đã sửa: `docs/07-workflow.md` thêm luật — mock `@/server/**` chỉ để chặn Prisma lọt vào graph jsdom; **mock tới đâu thì phần đó không còn được test**, nên luật quyền phải có `.test.ts` riêng ở project `node` |
-| **R8** | **Đã sửa, và lộ ra một điều về ESLint:** `no-restricted-imports` bị config khớp sau **ghi đè hẳn**, không gộp `patterns`. Nên cách làm hiển nhiên (một config `files: ["src/**"]` chặn `@/test/*`) sẽ **âm thầm xoá mọi luật lớp** nếu đặt sau, hoặc bị xoá nếu đặt trước. Builder đổi sang `flatMap`, sinh hai config cho mỗi lớp. **Kiểm bằng 4 file probe tạm** (đã xoá): import `@/server/db` từ `src/test/` → đỏ; import `@/test/render` từ `components/layout/` và từ `app/` → đỏ; file `.test.ts` import `@/test/render` → **không** đỏ nhưng vẫn giữ luật lớp (đỏ ở dòng `react`) |
+| **R8** | **Đã sửa, và lộ ra một điều về ESLint:** `no-restricted-imports` bị config khớp sau **ghi đè hẳn**, không gộp `patterns`. **Vòng 1 chưa dùng hết phát hiện đó** (N3): cùng cơ chế này làm hàng `components/ui/**` xoá mất luật `server/` + `app/` của hàng `components/**` — lỗi **có sẵn từ trước T024**, chưa file nào vi phạm, nhưng bảng quy tắc import ở `docs/04` thì đang hứa sai → N3 nhập `UI_SERVER_PATTERN` vào hàng `ui/`. Nên cách làm hiển nhiên (một config `files: ["src/**"]` chặn `@/test/*`) sẽ **âm thầm xoá mọi luật lớp** nếu đặt sau, hoặc bị xoá nếu đặt trước. Builder đổi sang `flatMap`, sinh hai config cho mỗi lớp. **Kiểm bằng 4 file probe tạm** (đã xoá): import `@/server/db` từ `src/test/` → đỏ; import `@/test/render` từ `components/layout/` và từ `app/` → đỏ; file `.test.ts` import `@/test/render` → **không** đỏ nhưng vẫn giữ luật lớp (đỏ ở dòng `react`) |
 | R9 | Đã sửa **tiêu chí nghiệm thu của chính mục 1** cho khỏi nói quá: chỉ hứa hai `include` rời nhau, và nói rõ chống đặt `.test.tsx` ngoài `src/` là việc **chưa làm** → "Việc để sau" |
-| R10 · R11 · R12 | Đã sửa: bật `clearMocks` + `unstubGlobals` cho project `jsdom` (biến vệ sinh tay thành bảo đảm); bỏ hai dòng `localStorage.clear()` **không dọn gì** và thay bằng comment nói đúng sự thật; fixture khai kiểu thật (`Task`, `NamedOption`, `DriveFileItem`) nên schema đổi là **lỗi biên dịch** chứ không phải lỗi runtime khó đọc |
+| R10 · R11 · R12 | Đã sửa: bật `clearMocks` + `unstubGlobals` cho project `jsdom` (biến vệ sinh tay thành bảo đảm — vòng 1 còn để lại `resetMockRouter()` thành thứ không gì giữ, N4 xoá hẳn helper + ba lời gọi và dồn lời giải thích về `vitest.config.ts`); bỏ hai dòng `localStorage.clear()` **không dọn gì** và thay bằng comment nói đúng sự thật; fixture khai kiểu thật (`Task`, `NamedOption`, `DriveFileItem`) nên schema đổi là **lỗi biên dịch** chứ không phải lỗi runtime khó đọc — nhưng câu đó **chỉ đúng với `search-dialog.test.tsx`** cho tới khi N1 được sửa: file test kia trùng basename với `use-search-data.test.ts` nên `tsc` loại nó **im lặng** và fixture mới khai kiểu ở đó không được kiểm gì cả. Sau khi đổi tên thành `use-search-data.hook.test.tsx` (N1) thì probe `probeRequired: string` thêm vào `Task` làm **cả hai** file đỏ |
 | LOW đã làm | Comment ⚠️ ở ca "đóng bằng nút X" nói rõ nó **không** chặn M4 (để người sau không bỏ `autoFocus` ở ca kia) · ca "chỉ bấm K" kết bằng Ctrl+K thật cho nhất quán · `let result!: T` thay cho chỗ TS thu hẹp thành `never` · bỏ cast `as HTMLElement` · gắn nhãn ca `stubGlobal` là tự kiểm hạ tầng, không tính vùng phủ · stub `scrollIntoView` bọc điều kiện · `docs/04` thêm `jsdom-env.test.tsx` và ghi rõ `server-only-stub.ts` có từ trước T024 |
 | LOW chưa làm | Khẳng định `== n` trong `waitFor`; chốt sẵn sàng nhận cả `loading`; hai `fetch` giả xử lý URL lạ ngược nhau; bề mặt `RenderInShellResult` chưa ai dùng; `aria-expanded` / `aria-controls` không có gì chặn; `useSearchParams` tạo object mới mỗi lần gọi → **"Việc để sau"** |
 | R13–R26 còn lại, và `npm audit` | Ghi lại, không sửa trong T024 (xem mục 4 và "Việc để sau") |
 
-Kết quả 4 lệnh sau khi sửa: **xanh cả 4** — 106 file / **3159 test** (node 101/3106, jsdom 5/53),
-`npm test` 19 s. `git status` không còn file probe nào; `app-shell.tsx` và `use-search-data.ts` chỉ
+Kết quả 4 lệnh sau **vòng 1**: xanh cả 4 — 106 file / 3159 test (jsdom 5/53), 19 s.
+Sau **vòng 2** (xem mục 6): xanh cả 4 — 106 file / **3160 test** (node 101/3106, jsdom 5/**54**), 18,7 s. `git status` không còn file probe nào; `app-shell.tsx` và `use-search-data.ts` chỉ
 thay **comment** (đã đọc từng dòng diff để xác nhận), `search-dialog.tsx` và `modal.tsx` không đổi.
 
 ## 6. Review lại
 
-Vòng 1:
+### Vòng 1 — `git diff 42570ea..HEAD`
+
+Hai vai (`layer`, `typescript`). Không gọi vai security: bước 5 không đụng gói, lockfile, auth hay
+token; phần bảo mật của nó là luật ESLint, vốn là địa hạt của vai layer.
+
+`layer`: **không CRITICAL / HIGH.** Nó dựng **26 file probe** khắp các lớp và xác nhận **không luật
+lớp nào bị mất hay nới ra** sau khi builder đổi sang `flatMap` — `config/`, `domain/`, `store/`,
+`features/`, `components/ui/` đều đỏ đúng như cũ, ngoại lệ `server/auth/actions` còn nguyên.
+
+`typescript`: **còn 1 HIGH mới (N1)** cùng 4 phát hiện khác.
+
+| # | Mức | Vấn đề | Xử lý (vòng 2, commit `4cd82c1`) |
+|---|---|---|---|
+| **N1** | **HIGH** | **`use-search-data.test.tsx` không hề được `tsc` kiểm.** `tsconfig` dùng `include: ["**/*.ts","**/*.tsx"]`, mà TypeScript áp **thứ tự ưu tiên đuôi file**: đã có `use-search-data.test.ts` cùng tên thì bản `.tsx` bị loại **im lặng**. Hệ quả: file 10 test đó — nơi đặt bản sửa R1 và R12 — không được kiểm kiểu gì cả; lời hứa R12 "schema đổi là lỗi biên dịch" chỉ đúng với file kia; và tiêu chí nghiệm thu "`typecheck` xanh với các `.test.tsx` mới" xanh **vì một file không được xét**. **Claude đã tự kiểm lại bằng `tsc --listFilesOnly`: đúng** | Đổi tên thành `use-search-data.hook.test.tsx` (`git mv`). Nay `tsc` đọc cả ba file, và probe thêm field bắt buộc vào `Task` làm **cả hai** file test đỏ. Thêm **luật** vào `docs/07`: đừng để `.test.ts` trùng tên gốc `.test.tsx` — bẫy này do chính quy ước tách theo đuôi file của T024 sinh ra |
+| N2 | MEDIUM | **R1 vòng 1 mới đóng 2 trong 3 tầng.** Tầng giữa (`search-dialog.tsx`) không ai giữ: hardcode `open` ở một trong hai hop thì 3159 test vẫn xanh. ESLint chỉ ra *warning* `no-unused-vars`, mà `npm run lint` không có `--max-warnings` nên vẫn exit 0 | Thêm ca `<SearchDialog open={false}>`. Vòng 2 xác nhận **cả 5 hop** của chuỗi `open` nay đều có người giữ |
+| N3 | MEDIUM | `components/ui/**` **không** bị chặn import `server/` — cùng cơ chế ghi đè, lỗi **có sẵn từ trước T024**. Nhưng `docs/04` vừa ghi cơ chế đó nên bảng đang **hứa sai** | Nhập `UI_SERVER_PATTERN` vào hàng `ui/`, giữ ngoại lệ `server/auth/actions` |
+| N4 | LOW | Bật `clearMocks` làm `resetMockRouter()` thành thứ không gì giữ — xoá cả ba lời gọi vẫn xanh | **Xoá hẳn** helper: giữ một hàm mà xoá đi vẫn xanh chính là thứ T024 sinh ra để diệt |
+| N5 | LOW | jsdom có thói quen **định nghĩa** API chưa làm xong rồi gọi `notImplemented()` (đúng cách `window.open` đang chạy), nên `if (!Element.prototype.scrollIntoView)` có ngày thành truthy và bỏ mất stub | Thêm comment cảnh báo ở `setup-jsdom.ts` |
+
+### Vòng 2 — `git diff 8ebd8ab..HEAD`
+
+**Không CRITICAL, không HIGH** → đủ điều kiện sang bước 7, không phải dừng hỏi người dùng.
+
+Reviewer tự chạy lại từng đột biến thay vì suy luận:
+- **N1 đóng thật**: `tsc --listFilesOnly` in cả ba file; probe field bắt buộc làm đỏ cả hai file test.
+  Quét lại toàn repo: **không còn cặp `.ts`/`.tsx` trùng tên gốc cùng thư mục** nào. Luật mới trong
+  `docs/07` được tái hiện bằng một cặp file probe và đúng từng chữ.
+- **N2 đóng kín cả chuỗi**: 5 hop của cổng `open`, mỗi hop phá riêng đều có ca đỏ (1, 1, 1, 2, 10 ca).
+- **N3 không làm mất luật nào**: 20 file probe × 12 specifier, chạy ESLint hai lần (config HEAD và
+  config trước đó) rồi so hai bảng — **đúng 2 dòng đổi**, là hai dòng N3 nhắm vào; 18 dòng y nguyên.
+- **N4**: xoá `clearMocks` khỏi config → **đỏ 5 ca**, chứng minh nó thật sự gánh việc chứ không phải
+  bật cho đẹp.
+
+Năm phát hiện mới, **tất cả LOW**, đều là tài liệu / sổ sách: comment ở `vitest.config.ts` còn gọi tên
+hàm vừa xoá (N6); mục 2 còn tên file cũ (N7); mục 5 thiếu hàng cho N5 và số liệu lệch sau vòng 2 (N8);
+luật trùng tên gốc chỉ có văn xuôi canh chứ chưa có chốt máy (N9 → "Việc để sau"); một tên ca hứa hơn
+những gì nó khẳng định (N10). **N6, N7, N8 đã sửa**; N9, N10 vào "Việc để sau".
 
 ## 7. Final
 
 **Tóm tắt:**
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+Repo nay chạy **hai** vitest project trong một lệnh: `node` cho `src/**/*.test.ts` (logic thuần, như
+cũ) và `jsdom` cho `src/**/*.test.tsx` (component / hook). **+54 test** ở tầng mới, 3106 test cũ xanh
+nguyên không sửa một dòng. `npm test` 19 s, ngưỡng đã chốt 30 s.
 
-**Tài liệu đã cập nhật:**
+Nhưng giá trị của T024 không nằm ở con số đó, mà ở chỗ hạ tầng mới **được dùng ngay để đóng những lỗ
+đã biết**, và mỗi lần đóng đều phải chứng minh bằng cách **tạm phá lại chỗ vừa sửa**:
 
-**Merge vào develop:** commit `<hash>`, ngày
+- **12 đột biến** đã chạy thật trong cả ba bước (7 ở bước 3, 2 + 3 ở bước 5 hai vòng). Mỗi cái đều đỏ
+  đúng ca cần đỏ, không đỏ lan man.
+- Chính việc đó **bắt được 5 trường hợp "xanh mà không chặn gì"** mà trực giác nói là đã phủ:
+  khẳng định trên `fetch` không chặn được việc bỏ nhánh demo · test `Modal` thiếu `<input autoFocus>`
+  xanh ở cả bản đúng lẫn bản lỗi · ca click dùng `user.click` bị `mouseenter` che mất đột biến ·
+  ca cổng `open` đặt `isDemo: true` nên canh nhầm cổng · và ca `cleanup()` xanh khi chạy riêng.
 
-**Sheet nhiệm vụ:** không có dòng trong sheet (xem dòng *Nguồn*)
+**Ba thứ T024 làm lộ ra mà không nhiệm vụ nào trước thấy:**
+
+1. **`tsc` loại file `.tsx` trùng tên gốc với một file `.ts`, hoàn toàn im lặng** (N1). File 10 test
+   quan trọng nhất của nhiệm vụ không được kiểm kiểu một dòng nào, và `npm run typecheck` vẫn xanh.
+   Bẫy này do **chính quy ước tách theo đuôi file của T024** sinh ra nên đã thành một luật trong 07.
+2. **`no-restricted-imports` bị config khớp sau ghi đè hẳn, không gộp `patterns`.** Cách làm hiển
+   nhiên khi thêm luật mới sẽ **âm thầm xoá** mọi luật lớp. Và chính cơ chế đó đã giấu một lỗ trong
+   hàng rào kiến trúc từ trước T024: `components/ui/**` import được `server/` — nay đã bịt.
+3. **Một cổng có thể chết ở từng hop riêng lẻ.** Cổng `open` đi qua 5 hop; vòng 1 đóng 2, vòng 2 mới
+   đóng hết. ESLint có báo `no-unused-vars` ở hop giữa, nhưng `npm run lint` không đặt
+   `--max-warnings` nên vẫn exit 0.
+
+**Tiêu chí nghiệm thu:** 10/10 đạt (đánh dấu ở mục 1). Đáng nói là tiêu chí "`typecheck` xanh với các
+file `.test.tsx` mới" **từng xanh một cách sai** — vì một file không được xét; nay có chốt thật: số
+file `.test.tsx` trong `src/` = số file `tsc` đọc = **5**.
+
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (thư mục `src/test/`, hai dòng "Đặt file mới ở
+đâu", hai dòng bảng quy tắc import cho `test/`, và giải thích cơ chế ghi đè của ESLint),
+`docs/07-workflow.md` (mục "Hai tầng test": bảng hai project, 5 quy tắc viết test, luật **không để
+`.test.ts` trùng tên gốc `.test.tsx`**, luật **mock tới đâu thì phần đó không còn được test**, và quy
+tắc **một test chỉ có giá trị khi nó đỏ được**), `docs/tasks/README.md`.
+Không đổi 01, 02, 03, 06.
+
+**Merge vào develop:** commit `<hash>`, 2026-12-02
+
+**Sheet nhiệm vụ:** không có dòng trong sheet (xem dòng *Nguồn*). Dòng gần nhất là **T61** "Test tích
+hợp cho API route + e2e" — tầng khác, không sửa. Người dùng có thể muốn thêm một dòng mới cho hạ tầng
+test component.
 
 **Việc để sau:**
--
+- **Chốt máy cho hai cái bẫy im lặng** (hiện chỉ có văn xuôi trong docs canh): `.test.tsx` đặt **ngoài**
+  `src/` bị bỏ qua không báo gì, và `.test.ts` trùng tên gốc `.test.tsx` bị `tsc` loại. Một
+  `.test.ts` ba dòng ở project `node` quét `src/` là đủ cho cả hai.
+- **Nâng `vitest` (hiện 3.2.7) và `prisma`**: `npm audit` có 3 critical / 4 high, **toàn bộ có sẵn từ
+  trước T024** trong chuỗi `tinypool`, `@vitest/mocker`, `cross-spawn`, `effect`. Không gói nào trong
+  48 gói T024 thêm vào có advisory. Nâng vitest mở luôn đường nâng `@testing-library/jest-dom` lên 8
+  (bản 8 đòi peer `vitest >=5 <6`, nên T024 phải pin `^7.0.1`). Đây là **một nhiệm vụ riêng**.
+- **Cân `--max-warnings 0` cho `npm run lint`**: hop giữa của cổng `open` có sinh warning
+  `no-unused-vars` nhưng lint vẫn exit 0, nên warning đó không chặn được gì.
+- LOW chưa làm, mỗi cái kèm đột biến đã biết để lần sau khỏi tìm lại: `SessionGuard → /login` 0 test ·
+  toàn bộ UI "Thử lại" không bao giờ render trong test (hệ quả của luật chỉ dùng 401/403; chữa bằng
+  `retryDelay: 0` rồi dùng lỗi 2xx sai hình dạng) · `ShellSkeleton` và `DriveNotice` 0 test ·
+  `openSearch` của context 0 test (hai nút mở hộp thoại ở topbar / mobile) · `aria-expanded` /
+  `aria-controls` không có gì chặn · khẳng định `== n` trong `waitFor` · chốt sẵn sàng nhận cả
+  `loading` · hai `fetch` giả xử lý URL lạ ngược nhau · bề mặt `RenderInShellResult` chưa ai dùng ·
+  `useSearchParams` tạo object mới mỗi lần gọi · một tên ca hứa hơn những gì nó khẳng định (N10).
+- Dùng tầng `jsdom` mới để đóng nốt phần T020 / T021 từng phải nghiệm thu bằng tay (khung chờ, khối
+  lỗi, lời mời kết nối của thẻ Lịch và trang Lịch).
