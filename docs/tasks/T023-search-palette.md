@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T023-search-palette` |
 | Tạo từ | `develop` @ `743ec1b` |
-| Trạng thái | 3-build (chờ người dùng duyệt kế hoạch ở mục 2) |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T44** "Tìm kiếm Ctrl+K (task, dự án, tên file)".
@@ -180,6 +180,16 @@ nhau): **xanh cả 4, 94 file / 2864 test** (trước T023: 2752).
 | P3 `GET /api/projects` | `2590319` | 20 (`projects.test.ts` 9, `api/projects/route.test.ts` 11) | ✅ | ✅ | ✅ | ✅ |
 | P4 `api-envelope.ts` + `search-api.ts` | `dd21198` | 58 (`search-api.test.ts` 57, `create-doc-api.test.ts` 1) | ✅ | ✅ | ✅ | ✅ |
 | P5 khoá TanStack dùng chung | `25e1967` | 7 (`query-keys.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P2 `domain/search-entries.ts` | `e298c32` | 45 | ✅ | ✅ | ✅ | ✅ |
+| P6 `search-query.ts` | `0016b04` | 39 | ✅ | ✅ | ✅ | ✅ |
+| P7 `search-state.ts` | `3448784` | 74 | ✅ | ✅ | ✅ | ✅ |
+| P8 `use-search-data.ts` | `cb3e495` | 5 (phần thuần `searchQueryStates`) | ✅ | ✅ | ✅ | ✅ |
+| P11 `?task=` mở drawer | `d0a6e85` | 19 | ✅ | ✅ | ✅ | ✅ |
+| P9 hộp thoại | `a98e747` | 17 (`search-dialog-parts.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| P10 phím tắt + nối dây | `e6cd553` | 12 (`search-hotkey.test.ts`) | ✅ | ✅ | ✅ | ✅ |
+| Sửa lỗi `Modal` (ngoài kế hoạch, xem dưới) | `7486801` | 0 — repo không có test component | ✅ | ✅ | ✅ | ✅ |
+
+Tổng sau bước 3: **101 file / 3075 test** (trước T023: 2752, tức +323).
 
 Ghi chú đợt A:
 - **Sửa ngoài báo cáo agent:** P4 đặt lớp mới tên `ApiRequestError`, trùng đúng tên một lớp **khác**
@@ -195,6 +205,58 @@ Ghi chú đợt A:
 - Còn để lại cho vòng review bước 4 cân: `ApiEnvelopeError` vẫn đặt `this.name =
   "CreateDocRequestError"` (chuỗi đã vào test T017 và có thể nằm trong log; `.name` không được dùng
   trong logic nào nên đổi được, nhưng là việc dọn riêng).
+
+Ghi chú đợt sau:
+- P11 lệch kế hoạch một chỗ: kế hoạch ghi "effect" cho việc mở drawer theo `?task=`, nhưng lint chặn
+  (`react-hooks/set-state-in-effect`) nên dùng mẫu "điều chỉnh state khi dữ liệu đổi" ngay trong
+  render. Phải theo dõi cả lượt đổi **về `null`**, nếu không chọn lại đúng công việc đó từ hộp thoại
+  sẽ không mở lại được.
+- P10 đổi nhãn ô lọc ở topbar: `aria-label` "Tìm kiếm trong workspace" → "Lọc danh sách trên trang
+  này", placeholder → "Lọc trên trang này...". Chức năng không đổi một dòng. Lý do: để một ô mang
+  nhãn "Tìm kiếm trong workspace" ngay cạnh nút mới "Tìm toàn workspace" là nói sai việc nó làm.
+  Hoàn nguyên chỉ là đổi lại hai chuỗi.
+
+### Lỗi tìm được khi nghiệm thu tay, đã sửa trong bước 3 (`7486801`)
+
+Bốn lệnh **không** bắt được lỗi này; chỉ nghiệm thu bằng trình duyệt mới thấy.
+
+`Modal` chụp `document.activeElement` trong `useEffect` để trả focus lúc đóng. Nhưng `autoFocus` của
+ô nhập trong `SearchDialog` chạy ngay lúc **commit**, tức **trước** mọi `useEffect` — nên "phần tử
+trước đó" chụp được lại chính ô nhập ấy, và lúc đóng `.focus()` gọi trên node đã rời DOM: focus rơi
+về `<body>`. Tiêu chí nghiệm thu "Esc đóng và trả focus về phần tử trước đó" không đạt.
+
+Sửa ở `src/components/ui/modal.tsx` (chụp lúc render đầu bằng lazy initializer của `useState`, có
+guard SSR) chứ không chữa riêng trong hộp thoại tìm kiếm, vì mọi hộp thoại khác cũng dính nếu sau
+này thêm `autoFocus`. **Đây là file dùng chung ngoài phạm vi mục 1** → reviewer cần soi riêng.
+Repo không có test component nên thay đổi này **chưa có test bao phủ**; bằng chứng là nghiệm thu tay
+trước / sau (trước: `activeElement` là `BODY`; sau: đúng nút "Tìm toàn workspace").
+
+### Nghiệm thu bằng tay — chế độ demo (Claude tự chạy, trình duyệt trong app)
+
+Cách dựng: dev server của người dùng đang chiếm cổng 3000 ở chế độ `configured`, mà `next dev` từ
+chối tiến trình thứ hai trong **cùng thư mục** (bất kể cổng). Nên chép cây làm việc sang scratchpad
+(không kèm `.env*`) và chạy ở cổng 3101 → thiếu cả 5 biến auth → chế độ demo. Không đụng dev server
+của người dùng.
+
+| # | Mục | Kết quả |
+|---|---|---|
+| 1 | Ctrl+K mở hộp thoại, ô nhập `role="combobox"` được focus | ✅ |
+| 2 | Esc đóng, trả focus về nút đã mở | ❌ trước khi sửa `Modal` → ✅ sau `7486801` |
+| 3 | Tab chỉ chạy vòng ô nhập ↔ nút Đóng, không ra ngoài hộp thoại | ✅ |
+| 4 | ↑ / ↓ chạy xuyên nhóm và cuộn vòng hai đầu; Enter mở; click mở | ✅ |
+| 5 | Xếp hạng: "**Thiết kế** hình ảnh…" (khớp đầu) trước hai việc khớp giữa, rồi dự án khớp qua mô tả | ✅ |
+| 6 | **Demo: DevTools → Network không có request `/api` nào** | ✅ |
+| 7 | Chọn công việc → `/tasks?task=t-1`, drawer mở đúng việc | ✅ |
+| 8 | Đóng drawer → `?task=` biến khỏi URL (giữ tham số khác) | ✅ |
+| 9 | Chọn file mẫu (`url: null`) → toast "Tài liệu này chưa có liên kết Google Drive nên chưa mở được." | ✅ |
+| 10 | Nút `Ctrl K` ở topbar mở hộp thoại | ✅ |
+| 11 | Mobile 375px: nút "Tìm toàn workspace" mở được, hộp thoại không tràn ngang | ✅ |
+| 12 | Ô lọc topbar vẫn lọc trang (15 / 15 → 1 / 15), gõ vào đó không mở hộp thoại | ✅ |
+
+**Chưa kiểm được (chuyển sang mục 7):** toàn bộ chế độ `configured` (cần phiên Google thật của người
+dùng trên máy họ) — gồm bốn route trả dữ liệu thật, câu nhắc khi chọn Không gian / Dự án, lời mời kết
+nối khi chưa cấp Drive, mở file Drive thật ở tab mới; và các ca lỗi API (khối lỗi, nút Thử lại, lỗi
+một phần, 401 không có nút Thử lại).
 
 ## 4. Review code
 
