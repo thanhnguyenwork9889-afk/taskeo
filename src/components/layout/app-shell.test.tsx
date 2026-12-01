@@ -1,0 +1,224 @@
+import type { ReactNode } from "react";
+import { act, render, screen, type RenderResult } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextNavigationMock, resetMockRouter } from "@/test/next-navigation";
+import { AppShell } from "./app-shell";
+import type { ViewerInfo } from "./ui-context";
+
+// Phím tắt Ctrl+K của `AppShell` (T024 · P6). Thứ đang test là **effect phím tắt + mount có điều
+// kiện của hộp thoại**, không phải nội dung hộp thoại (đó là `search-dialog.test.tsx`) và không
+// phải luật "tổ hợp nào được bắt" (đó là hàm thuần `search-hotkey.test.ts`). Ở đây chỉ hỏi một
+// câu: bấm tổ hợp này thì trên màn hình có đúng **mấy** `[role="dialog"]`.
+//
+// Ca chịu lực là đột biến **M5**: bỏ `if (document.querySelector('[role="dialog"]') !== null)
+// return;` trong `app-shell.tsx` thì Ctrl+K xếp lớp hộp thoại thứ hai lên một hộp thoại đang mở —
+// hai `aria-modal` cùng lúc, trùng `id="modal-title"`, Esc đóng cả hai rồi focus rơi về `<body>`.
+//
+// ⚠️ File này render **`AppShell` thật**, không dựng lại effect trong một harness: một harness tự
+// gắn `window.addEventListener("keydown", …)` rồi tự đếm dialog chỉ test chính nó (tautology) và
+// vẫn xanh sau khi xoá guard khỏi `app-shell.tsx`. Vì vậy cũng **không** dùng `renderInShell`:
+// helper đó bọc sẵn `QueryClientProvider` + `UIContext`, còn `AppShell` phải tự dựng hai lớp đó.
+//
+// Các component con bị thay bằng bản tối giản: `Sidebar` / `Topbar` / `MobileNav` kéo `next/link`,
+// `drive-switch`, `drive-storage-meter` vào graph mà không liên quan gì tới phím tắt; `topbar.tsx`
+// và `drive-connect-prompt.tsx` (qua `create-dialog`) còn import **tĩnh** server action → kéo cả
+// Prisma và `next/server` vào jsdom. `SearchDialog` giả chỉ cần mang `role="dialog"`: câu hỏi của
+// file này là *có mở hay không*.
+
+vi.mock("next/navigation", () => nextNavigationMock());
+
+vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
+
+vi.mock("./sidebar", () => ({ Sidebar: () => <nav aria-label="Điều hướng (giả)" /> }));
+
+vi.mock("./topbar", () => ({ Topbar: () => null, MobileHeader: () => null }));
+
+vi.mock("./mobile-nav", () => ({ MobileNav: () => null }));
+
+/** Nhãn của hộp thoại tìm kiếm giả; dùng để phân biệt nó với hộp thoại có sẵn trong `children`. */
+const SEARCH_DIALOG_NAME = "Tìm kiếm (giả)";
+
+/** Nhãn của một hộp thoại **khác** đang mở sẵn, đóng vai sáu chỗ render `<Modal>` ở `features/`. */
+const OTHER_DIALOG_NAME = "Hộp thoại đang mở (giả)";
+
+vi.mock("./search-dialog", () => ({
+  SearchDialog: ({ onClose }: { open: boolean; onClose: () => void }) => (
+    <div role="dialog" aria-modal="true" aria-label={SEARCH_DIALOG_NAME}>
+      <button type="button" onClick={onClose}>
+        Đóng (giả)
+      </button>
+    </div>
+  ),
+}));
+
+const VIEWER: ViewerInfo = {
+  name: "Thanh",
+  email: "thanh@example.com",
+  image: null,
+  isDemo: true,
+  driveConnected: false,
+  calendarConnected: false,
+};
+
+/**
+ * `SessionGuard` gọi `use(viewerPromise)` trong một `<Suspense>` **bên trong** `AppShell`, nên lượt
+ * render đầu treo một tick kể cả với promise đã resolve → phải `await act(...)`, nếu không React in
+ * cảnh báo "A component suspended inside an `act` scope, but the `act` call was not awaited" và
+ * hàng chờ render không được xả.
+ */
+async function renderShell(children: ReactNode = <p>Nội dung trang</p>): Promise<RenderResult> {
+  let result: RenderResult | null = null;
+  await act(async () => {
+    result = render(<AppShell viewerPromise={Promise.resolve(VIEWER)}>{children}</AppShell>);
+  });
+  if (!result) throw new Error("renderShell: render không trả về kết quả");
+  return result;
+}
+
+/** Một hộp thoại khác đang mở sẵn lúc người dùng bấm Ctrl+K (ca M5). */
+function OpenDialogChild() {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={OTHER_DIALOG_NAME}>
+      <input aria-label="Tên công việc" />
+    </div>
+  );
+}
+
+function searchDialog(): HTMLElement | null {
+  return screen.queryByRole("dialog", { name: SEARCH_DIALOG_NAME });
+}
+
+beforeEach(() => {
+  // `workspace-store.ts` giữ state cấp module và đọc localStorage lần đầu; đừng để dữ liệu của
+  // test khác quyết định `AppShell` qua được `ShellSkeleton` hay không.
+  window.localStorage.clear();
+  resetMockRouter();
+});
+
+describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
+  it("chưa bấm gì thì không có hộp thoại nào", async () => {
+    await renderShell();
+
+    expect(screen.getByText("Nội dung trang")).toBeInTheDocument();
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+  });
+
+  it("Ctrl+K mở đúng một hộp thoại", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+    expect(searchDialog()).toBeInTheDocument();
+  });
+
+  it("Cmd+K (metaKey) cũng mở", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+    expect(searchDialog()).toBeInTheDocument();
+  });
+
+  it("bấm Ctrl+K lần nữa lúc đang mở không nhân bản hộp thoại", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+});
+
+describe("AppShell · tổ hợp không được bắt", () => {
+  // Hai ca dưới đây đều **kết** bằng một cú Ctrl+K thật: nếu không, một lỗi ở lớp gửi phím của
+  // `user-event` (gửi sai `key`, không tới `window`) cũng làm test xanh mà chẳng chặn gì.
+
+  it("Ctrl+Shift+K không mở (phím mở Console của Chrome)", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("{Control>}{Shift>}k{/Shift}{/Control}");
+
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("Ctrl+Alt+K không mở (AltGr trên bàn phím Việt / EU)", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("{Control>}{Alt>}k{/Alt}{/Control}");
+
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("chỉ bấm K (không Ctrl / Cmd) không mở", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("k");
+
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+  });
+});
+
+describe("AppShell · không xếp lớp hai hộp thoại", () => {
+  // ⚠️ Ca chịu lực của cả file (đột biến M5). `children` mang sẵn một `[role="dialog"]` — đúng
+  // hình thái của sáu chỗ render `<Modal>` ở `features/` và `drive-switch.tsx`, nơi state cục bộ
+  // mà `AppShell` không thấy được, nên guard phải hỏi DOM chứ không liệt kê state.
+  it("đã có một hộp thoại trên màn hình thì Ctrl+K không mở thêm cái thứ hai", async () => {
+    const user = userEvent.setup();
+    await renderShell(<OpenDialogChild />);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: OTHER_DIALOG_NAME })).toBeInTheDocument();
+    expect(searchDialog()).not.toBeInTheDocument();
+  });
+
+  it("vẫn preventDefault lúc không mở gì, để trình duyệt không kéo focus ra khỏi hộp thoại", async () => {
+    await renderShell(<OpenDialogChild />);
+
+    // Dispatch tay vì `user-event` không cho đọc lại chính `KeyboardEvent` đã gửi; đây là cách duy
+    // nhất kiểm được `defaultPrevented` (`preventDefault` phải chạy **trước** nhánh `return` của
+    // guard — xem comment ở `app-shell.tsx`).
+    const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(searchDialog()).not.toBeInTheDocument();
+  });
+});
+
+describe("AppShell · tháo hộp thoại", () => {
+  it("đóng hộp thoại rồi Ctrl+K mở lại được", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(await screen.findByRole("button", { name: "Đóng (giả)" }));
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+  });
+});
