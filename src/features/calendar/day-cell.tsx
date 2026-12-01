@@ -16,8 +16,11 @@ export type CalendarGridSize = "week" | "month";
  * Chiều cao tối thiểu của ô. Ô tháng đủ chỗ cho `CELL_EVENT_LIMIT` chip + dòng `+N` từ `sm`
  * trở lên; trên mobile ô thấp hơn và lưới tự cao thêm theo nội dung (ưu tiên không tràn ngang,
  * không bao giờ cắt mất sự kiện).
+ *
+ * Export vì khung chờ (`calendar-states.tsx`) vẽ ô giả phải cao đúng bằng ô thật, nếu không lưới
+ * giật chiều cao lúc dữ liệu về. Một hằng duy nhất, không hai bản chép phải nhớ sửa cùng nhau.
  */
-const CELL_MIN_HEIGHT: Record<CalendarGridSize, string> = {
+export const CELL_MIN_HEIGHT: Record<CalendarGridSize, string> = {
   week: "min-h-[8rem] sm:min-h-[10rem]",
   month: "min-h-[4.5rem] sm:min-h-[6.5rem]",
 };

@@ -3,9 +3,10 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { CalendarConnectPrompt } from "@/components/layout/calendar-connect-prompt";
 import type { CalendarView } from "@/domain/calendar-window";
+import { CALENDAR_VIEW_LABEL } from "@/domain/labels";
 import { card, cx, secondaryButton } from "@/components/ui/styles";
 import { calendarErrorInfo } from "./calendar-events-state";
-import { CALENDAR_VIEW_LABEL } from "./calendar-params";
+import { CELL_MIN_HEIGHT } from "./day-cell";
 import { WeekdayHeader } from "./week-grid";
 
 // Các trạng thái phụ của lưới trang Lịch (T021 · P12): khung chờ, lỗi + Thử lại, cửa sổ trống,
@@ -17,30 +18,25 @@ import { WeekdayHeader } from "./week-grid";
 /** Số ô khung chờ: khớp số ô `calendarCells` trả về (tuần 7, tháng 6×7 cố định — quyết định D4). */
 const SKELETON_CELLS: Record<CalendarView, number> = { week: 7, month: 42 };
 
-/**
- * Chiều cao tối thiểu của ô giả, **phải trùng `CELL_MIN_HEIGHT` của `day-cell.tsx`** để lưới
- * không giật chiều cao lúc dữ liệu về (hằng bên đó không export; nếu sửa một bên thì sửa cả hai).
- */
-const SKELETON_CELL_HEIGHT: Record<CalendarView, string> = {
-  week: "min-h-[8rem] sm:min-h-[10rem]",
-  month: "min-h-[4.5rem] sm:min-h-[6.5rem]",
-};
-
 /** Khối chữ giữa thẻ (lỗi / lời mời), cao bằng khoảng một lưới tuần để trang không co lại. */
 const blockCard = cx(card, "flex min-h-[18rem] flex-col items-center justify-center p-5 text-center");
 
 /**
  * Khung chờ lưới: dùng lại hàng nhãn thứ thật (`WeekdayHeader`) rồi vẽ các ô xám cùng chiều cao
- * ô thật. Không dùng `CalendarGridFrame` vì nó cần `cells` — lúc này chưa biết sự kiện nhưng
- * cửa sổ thì đã biết, nên số ô là số thật của cách xem.
+ * ô thật (`CELL_MIN_HEIGHT` của `day-cell.tsx`, một hằng duy nhất nên lưới không giật chiều cao
+ * lúc dữ liệu về). Không dùng `CalendarGridFrame` vì nó cần `cells` — lúc này chưa biết sự kiện
+ * nhưng cửa sổ thì đã biết, nên số ô là số thật của cách xem.
+ *
+ * Hàng nhãn thứ ở đây là `decorative`: cả vùng đã có `role="status"` + `aria-label`, nếu hàng
+ * nhãn còn đọc được thì trình đọc màn hình đọc thêm "Thứ Hai…Chủ nhật" mỗi lần khung chờ hiện.
  */
 export function CalendarGridSkeleton({ view }: { view: CalendarView }) {
   return (
     <div role="status" aria-label={`Đang tải lịch ${CALENDAR_VIEW_LABEL[view].toLowerCase()}`} className={cx(card, "overflow-hidden")}>
-      <WeekdayHeader />
+      <WeekdayHeader decorative />
       <div className="grid grid-cols-7 gap-px border-t border-line bg-line" aria-hidden>
         {Array.from({ length: SKELETON_CELLS[view] }, (_, index) => (
-          <div key={index} className={cx("flex flex-col gap-1.5 bg-white p-1 sm:p-1.5", SKELETON_CELL_HEIGHT[view])}>
+          <div key={index} className={cx("flex flex-col gap-1.5 bg-white p-1 sm:p-1.5", CELL_MIN_HEIGHT[view])}>
             <span className="h-6 w-6 animate-pulse rounded-full bg-brand-faint" />
             <span className="h-4 animate-pulse rounded bg-brand-faint" />
           </div>
@@ -75,7 +71,12 @@ export function CalendarRangeError({ onRetry, retrying, error }: CalendarRangeEr
   );
 }
 
-/** Câu cho cửa sổ không có sự kiện nào; đứng **dưới lưới rỗng**, không thay lưới. */
+/**
+ * Câu cho cửa sổ không có sự kiện nào; đứng **dưới lưới rỗng**, không thay lưới.
+ *
+ * Ở lại đây, không về `domain/labels.ts`: đây là câu văn của riêng một trạng thái trên trang
+ * Lịch, không phải nhãn của giá trị `CalendarView` (nhãn đó là `CALENDAR_VIEW_LABEL`).
+ */
 const EMPTY_WINDOW_MESSAGE: Record<CalendarView, string> = {
   week: "Không có sự kiện nào trong tuần này.",
   month: "Không có sự kiện nào trong tháng này.",

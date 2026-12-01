@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { shiftCalendarWindow, type CalendarView } from "@/domain/calendar-window";
+import { shiftCalendarWindow } from "@/domain/calendar-window";
+import { CALENDAR_DIRECTION_LABEL, CALENDAR_VIEW_LABEL } from "@/domain/labels";
 import { control, cx, secondaryButton } from "@/components/ui/styles";
-import { calendarHref, CALENDAR_VIEWS, CALENDAR_VIEW_LABEL } from "./calendar-params";
+import { calendarHref, CALENDAR_VIEWS } from "./calendar-params";
 import type { CalendarWindowParams } from "./use-calendar-events";
 
 // Thanh điều hướng trang Lịch (T021 · P12). **Mọi nút là `<Link>`**, không `onClick` đổi state:
@@ -11,12 +12,6 @@ import type { CalendarWindowParams } from "./use-calendar-events";
 //
 // Thuần trình bày (không hook dữ liệu, không đọc đồng hồ): nhận cửa sổ đang xem từ
 // `useCalendarWindow()` ở `calendar-view.tsx`.
-
-/** Nhãn hướng cho trình đọc màn hình: "Trước" một mình không nói rõ trước cái gì. */
-const DIRECTION_LABEL: Record<CalendarView, { previous: string; next: string }> = {
-  week: { previous: "Tuần trước", next: "Tuần sau" },
-  month: { previous: "Tháng trước", next: "Tháng sau" },
-};
 
 const stepButton = cx(secondaryButton, "px-3");
 const viewButton = cx(control, "inline-flex items-center justify-center px-4 text-sm font-medium");
@@ -31,7 +26,7 @@ const viewButton = cx(control, "inline-flex items-center justify-center px-4 tex
  * - Tuần / Tháng: giữ nguyên `date` đang xem, chỉ đổi cách xem.
  */
 export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
-  const direction = DIRECTION_LABEL[view];
+  const direction = CALENDAR_DIRECTION_LABEL[view];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <nav aria-label="Đổi cửa sổ lịch" className="flex items-center gap-2">

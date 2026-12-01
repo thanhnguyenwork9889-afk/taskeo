@@ -11,8 +11,12 @@ export const DEFAULT_TIME_ZONE = "Asia/Ho_Chi_Minh";
 /** Lệ tên IANA: chữ, số và `/ _ + -` (vd "Asia/Ho_Chi_Minh", "Etc/GMT+7"). */
 const TIME_ZONE_NAME = /^[A-Za-z0-9/_+-]+$/;
 
-/** Tên múi giờ dài nhất trong dữ liệu IANA chỉ ~33 ký tự; dài hơn 64 là rác. */
-const MAX_TIME_ZONE_LENGTH = 64;
+/**
+ * Tên múi giờ dài nhất trong dữ liệu IANA chỉ ~33 ký tự; dài hơn 64 là rác. Cũng là trần độ
+ * dài của `?tz=` trong `listCalendarEventsQuerySchema` — một hằng cho một giới hạn, để Zod
+ * không bao giờ nhận một chuỗi mà `normalizeTimeZone` ở đây đã từ chối vì quá dài.
+ */
+export const MAX_TIME_ZONE_LENGTH = 64;
 
 /** Giờ (ms) để đổi offset ra số nguyên. */
 const SECOND = 1000;
@@ -176,6 +180,35 @@ function wallMidnight(date: string): number | null {
 }
 
 /**
+ * Mốc thật (ms) lúc ngày có nửa đêm treo tường `wall` **bắt đầu** ở `zone` (tên đã canonical).
+ *
+ * Đường quy nửa đêm **duy nhất** của module: `startOfDayInTimeZone`, `rangeInTimeZone` và
+ * `dayRangeInTimeZone` đều đi qua đây, nên không có hai cách tính nửa đêm song song lệch nhau.
+ * Ngữ nghĩa ở zone nhảy giờ đúng nửa đêm do `instantForWallClock` quyết định: 00:00 không tồn
+ * tại → mốc nhảy giờ (01:00 địa phương); 00:00 lặp hai lần → lần xảy ra đầu tiên.
+ */
+function startOfDayInstant(wall: number, zone: string): number {
+  return instantForWallClock(wall, zone);
+}
+
+/**
+ * RFC3339 UTC của **mốc bắt đầu** ngày `date` ở `timeZone` — cùng mốc mà `rangeInTimeZone`
+ * dùng làm `timeMin`. Ngày không đúng dạng `YYYY-MM-DD` hoặc múi giờ không dùng được → `null`
+ * (không im lặng về mặc định, giống `dayInTimeZone`). Không bao giờ ném.
+ *
+ * Dùng để trả lời "mốc này có đúng là lúc ngày đó bắt đầu không" bằng **mốc thật** chứ không
+ * bằng nhãn "HH:mm": ở ngày chuyển DST nhãn và mốc không tương ứng một-một (Asia/Beirut
+ * 30/03/2025 bắt đầu lúc nhãn "01:00"; America/Havana 02/11/2025 có hai mốc mang nhãn "00:00"
+ * mà chỉ mốc đầu là đầu ngày).
+ */
+export function startOfDayInTimeZone(date: ISODate, timeZone: string): string | null {
+  const wall = wallMidnight(date);
+  const zone = normalizeTimeZone(timeZone);
+  if (wall === null || zone === null) return null;
+  return toRfc3339(startOfDayInstant(wall, zone));
+}
+
+/**
  * Cửa sổ RFC3339 UTC phủ trọn khoảng ngày `[from, to]` (inclusive hai đầu) theo múi giờ
  * `timeZone`: 00:00 ngày `from` → 00:00 của ngày **sau** `to`.
  *
@@ -201,8 +234,8 @@ export function rangeInTimeZone(
   const start = wallMidnight(from) ?? wallMidnight(to) ?? EPOCH_DAY_WALL;
   const end = Math.max(wallMidnight(to) ?? start, start);
   return {
-    timeMin: toRfc3339(instantForWallClock(start, zone)),
-    timeMax: toRfc3339(instantForWallClock(end + DAY, zone)),
+    timeMin: toRfc3339(startOfDayInstant(start, zone)),
+    timeMax: toRfc3339(startOfDayInstant(end + DAY, zone)),
   };
 }
 

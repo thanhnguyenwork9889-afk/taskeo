@@ -1,5 +1,5 @@
 import type { CalendarEvent, CalendarRangeEvent, ISODate } from "@/domain/types";
-import { dayInTimeZone, formatTimeInZone } from "@/domain/time-zone";
+import { dayInTimeZone, formatTimeInZone, startOfDayInTimeZone } from "@/domain/time-zone";
 import { addIsoDays } from "@/domain/calendar-window";
 
 // Hàm thuần cho thẻ "Lịch làm việc hôm nay" (T020): đổi sự kiện thô của Google Calendar
@@ -235,11 +235,28 @@ function allDayRange(raw: RawCalendarEvent): DayRange {
 }
 
 /**
+ * Mốc `endAt` có trùng **đúng mốc bắt đầu** của ngày `endDay` ở `timeZone` không — tức sự kiện
+ * kết thúc ngay khi ngày đó bắt đầu nên không phủ một giây nào của nó.
+ *
+ * So **mốc thật** (`startOfDayInTimeZone`), không so nhãn `formatTimeInZone(...) === "00:00"`:
+ * nhãn sai ở hai chỗ. (1) Ngày DST — Asia/Beirut 30/03/2025 bắt đầu lúc nhãn "01:00" vì 00:00
+ * không tồn tại, còn America/Havana 02/11/2025 có hai mốc mang nhãn "00:00" mà chỉ mốc đầu là
+ * đầu ngày. (2) Nhãn chỉ có phút nên `00:00:30` cũng thành "00:00" dù nó đã phủ ngày mới.
+ * Không đọc được mốc nào thì trả `false`: thà để sự kiện phủ thêm một ô còn hơn mất một ô.
+ */
+function endsWhenDayBegins(endAt: string, endDay: ISODate, timeZone: string): boolean {
+  const dayStart = startOfDayInTimeZone(endDay, timeZone);
+  if (dayStart === null) return false;
+  return Date.parse(endAt) === Date.parse(dayStart);
+}
+
+/**
  * Khoảng ngày của sự kiện có giờ, theo ngày lịch ở `timeZone` (17:30Z đã là hôm sau ở Việt Nam).
- * Mốc kết thúc rơi **đúng 00:00 giờ địa phương** thì lùi một ngày: sự kiện 22:00 → 00:00 chỉ
- * thuộc ngày hôm nay, không được hiện thêm ở ô hôm sau. Thiếu / không đọc được `end.dateTime` →
- * `endDate = date`; `start.dateTime` không đọc được (hoặc múi giờ không dùng được) → bỏ sự kiện,
- * giống cách `toSortable` bỏ sự kiện có giờ mà không ra được giờ nào.
+ * Mốc kết thúc rơi **đúng lúc ngày kết thúc bắt đầu** thì lùi một ngày: sự kiện 22:00 → 00:00
+ * chỉ thuộc ngày hôm nay, không được hiện thêm ở ô hôm sau (xem `endsWhenDayBegins`).
+ * Thiếu / không đọc được `end.dateTime` → `endDate = date`; `start.dateTime` không đọc được
+ * (hoặc múi giờ không dùng được) → bỏ sự kiện, giống cách `toSortable` bỏ sự kiện có giờ mà
+ * không ra được giờ nào.
  */
 function timedRange(raw: RawCalendarEvent, timeZone: string): DayRange {
   const date = dayInTimeZone(raw.start?.dateTime ?? "", timeZone);
@@ -247,7 +264,7 @@ function timedRange(raw: RawCalendarEvent, timeZone: string): DayRange {
   const endAt = raw.end?.dateTime ?? "";
   const endDay = endAt ? dayInTimeZone(endAt, timeZone) : null;
   if (endDay === null) return dayRange(date, null);
-  return dayRange(date, formatTimeInZone(endAt, timeZone) === "00:00" ? addIsoDays(endDay, -1) : endDay);
+  return dayRange(date, endsWhenDayBegins(endAt, endDay, timeZone) ? addIsoDays(endDay, -1) : endDay);
 }
 
 /** `null` khi `toSortable` bỏ sự kiện, hoặc khi không ra được ngày bắt đầu của khoảng. */

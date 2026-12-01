@@ -138,6 +138,14 @@ function collectByDay(
  *
  * Map **chỉ có key cho ngày có sự kiện**: ngày trống không có key, nơi vẽ dùng
  * `?? EMPTY_DAY_EVENTS`. Không sửa `events` và không sửa phần tử nào của nó.
+ *
+ * **Hạn chế đã biết (để sau, ngoài phạm vi T021):** mọi ô nhận đúng cùng một object sự kiện,
+ * nên ô không biết mình là ngày đầu / ngày giữa / ngày cuối của sự kiện. Với sự kiện **có giờ**
+ * kéo dài nhiều ngày, ô giữa và ô cuối vẫn mang `start` là giờ bắt đầu của **ngày đầu** (một
+ * sự kiện 22:00 → hết tuần hiện "22:00" ở mọi ô) và `compareCellEvents` cũng xếp theo chuỗi đó,
+ * nên nó rơi xuống dưới các sự kiện buổi sáng của những ngày sau. Sửa đúng cần một kiểu riêng
+ * cho "sự kiện trong một ô" (vị trí trong khoảng + nhãn theo vị trí), kéo theo `event-chip.tsx`
+ * và thứ tự trong ô — chưa làm ở nhiệm vụ này.
  */
 export function eventsByDay(
   events: readonly CalendarRangeEvent[],

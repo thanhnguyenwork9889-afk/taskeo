@@ -8,6 +8,7 @@ import {
   isSupportedTimeZone,
   normalizeTimeZone,
   rangeInTimeZone,
+  startOfDayInTimeZone,
 } from "./time-zone";
 
 const HOUR = 3_600_000;
@@ -533,6 +534,70 @@ describe("rangeInTimeZone", () => {
       timeMin: "1970-01-01T00:00:00Z",
       timeMax: "1970-01-02T00:00:00Z",
     });
+  });
+});
+
+describe("startOfDayInTimeZone", () => {
+  it("ghim mốc bắt đầu ngày ở từng múi giờ", () => {
+    expect(startOfDayInTimeZone("2025-05-07", "UTC")).toBe("2025-05-07T00:00:00Z");
+    expect(startOfDayInTimeZone("2025-05-07", "Asia/Ho_Chi_Minh")).toBe("2025-05-06T17:00:00Z");
+    expect(startOfDayInTimeZone("2025-05-07", "America/New_York")).toBe("2025-05-07T04:00:00Z");
+    expect(startOfDayInTimeZone("2025-05-07", "Asia/Kathmandu")).toBe("2025-05-06T18:15:00Z");
+    expect(startOfDayInTimeZone("2025-05-07", "Australia/Lord_Howe")).toBe("2025-05-06T13:30:00Z");
+  });
+
+  it("zone nhảy giờ đúng 00:00: ngày bắt đầu ở mốc nhảy, không phải ở 00:00 không tồn tại", () => {
+    // Asia/Beirut 30/03/2025: 00:00 không có thật, ngày bắt đầu lúc 01:00 địa phương = 22:00Z hôm trước.
+    expect(startOfDayInTimeZone("2025-03-30", "Asia/Beirut")).toBe("2025-03-29T22:00:00Z");
+    // Africa/Cairo 25/04/2025 và Atlantic/Azores 30/03/2025 cũng nhảy đúng nửa đêm.
+    expect(startOfDayInTimeZone("2025-04-25", "Africa/Cairo")).toBe("2025-04-24T22:00:00Z");
+    expect(startOfDayInTimeZone("2025-03-30", "Atlantic/Azores")).toBe("2025-03-30T01:00:00Z");
+  });
+
+  it("zone có nửa đêm lặp hai lần: lấy lần xảy ra đầu tiên", () => {
+    // America/Havana 02/11/2025: 00:00 có hai lần (04:00Z rồi 05:00Z); ngày bắt đầu ở lần đầu.
+    expect(startOfDayInTimeZone("2025-11-02", "America/Havana")).toBe("2025-11-02T04:00:00Z");
+  });
+
+  it("trùng khít timeMin của rangeInTimeZone ở mọi zone × ngày thử", () => {
+    const zones = [
+      "UTC",
+      "Asia/Ho_Chi_Minh",
+      "America/New_York",
+      "Asia/Beirut",
+      "America/Havana",
+      "Africa/Cairo",
+      "Atlantic/Azores",
+      "Australia/Lord_Howe",
+    ];
+    const dates = ["2025-03-29", "2025-03-30", "2025-04-25", "2025-10-25", "2025-11-01", "2025-11-02"];
+    for (const zone of zones) {
+      for (const date of dates) {
+        expect(startOfDayInTimeZone(date, zone)).toBe(rangeInTimeZone(date, date, zone).timeMin);
+      }
+    }
+  });
+
+  it("thành phần ngày ngoài phạm vi được quy về ngày thật", () => {
+    expect(startOfDayInTimeZone("2025-02-30", "UTC")).toBe("2025-03-02T00:00:00Z");
+  });
+
+  it("ngày không đúng dạng YYYY-MM-DD → null", () => {
+    for (const date of ["", "   ", "hôm nay", "2025-5-7", "07/05/2025", "2025-05-07T00:00:00Z"]) {
+      expect(startOfDayInTimeZone(date, "UTC")).toBeNull();
+    }
+  });
+
+  it("múi giờ không dùng được → null, không im lặng về mặc định", () => {
+    for (const zone of ["", "Mars/Olympus", "Asia/Ho Chi Minh", "A".repeat(100)]) {
+      expect(startOfDayInTimeZone("2025-05-07", zone)).toBeNull();
+    }
+  });
+
+  it("trả RFC3339 UTC không có millisecond", () => {
+    expect(startOfDayInTimeZone("2025-05-07", "Asia/Kathmandu")).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+    );
   });
 });
 

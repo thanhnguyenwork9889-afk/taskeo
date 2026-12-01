@@ -405,6 +405,78 @@ describe("toRangeCalendarEvents · sự kiện có giờ", () => {
     expect([event.date, event.endDate]).toEqual(["2026-03-10", "2026-03-10"]);
   });
 
+  it("kết thúc một giây sau nửa đêm → vẫn phủ ngày hôm sau (nhãn giờ không có giây)", () => {
+    const raw = timed({
+      start: { dateTime: "2026-03-10T15:00:00Z" },
+      end: { dateTime: "2026-03-10T17:00:30Z" },
+    });
+    const [event] = toRangeCalendarEvents([raw], { timeZone: VN });
+    expect([event.date, event.endDate, event.end]).toEqual(["2026-03-10", "2026-03-11", "00:00"]);
+  });
+
+  it("kết thúc ngay trước và ngay sau nửa đêm → đúng một ngày / hai ngày", () => {
+    const before = timed({
+      start: { dateTime: "2026-03-10T15:00:00Z" },
+      end: { dateTime: "2026-03-10T16:59:00Z" },
+    });
+    const [early] = toRangeCalendarEvents([before], { timeZone: VN });
+    expect([early.date, early.endDate, early.end]).toEqual(["2026-03-10", "2026-03-10", "23:59"]);
+
+    const after = timed({
+      start: { dateTime: "2026-03-10T15:00:00Z" },
+      end: { dateTime: "2026-03-10T17:01:00Z" },
+    });
+    const [late] = toRangeCalendarEvents([after], { timeZone: VN });
+    expect([late.date, late.endDate, late.end]).toEqual(["2026-03-10", "2026-03-11", "00:01"]);
+  });
+
+  // R1: phép lùi một ngày phải so **mốc thật** với mốc bắt đầu ngày ở múi giờ đó, không so
+  // nhãn "HH:mm" — ở ngày chuyển DST nhãn và mốc không còn tương ứng một-một.
+  it("zone nhảy giờ đúng 00:00: kết thúc đúng lúc ngày mới bắt đầu thì không phủ ngày mới", () => {
+    // Asia/Beirut 30/03/2025 bắt đầu lúc 01:00 (00:00 không tồn tại) = 2025-03-29T22:00:00Z.
+    const raw = timed({
+      start: { dateTime: "2025-03-29T20:00:00Z" },
+      end: { dateTime: "2025-03-29T22:00:00Z" },
+    });
+    const [event] = toRangeCalendarEvents([raw], { timeZone: "Asia/Beirut" });
+    expect([event.date, event.endDate, event.start, event.end]).toEqual([
+      "2025-03-29",
+      "2025-03-29",
+      "22:00",
+      "01:00",
+    ]);
+  });
+
+  it("zone có nửa đêm lặp hai lần: lần 00:00 thứ hai vẫn thuộc ngày mới", () => {
+    // America/Havana 02/11/2025: ngày bắt đầu ở 04:00Z (00:00 lần đầu); mốc 05:00Z là 00:00
+    // lần hai, tức sự kiện đã phủ 00:00–01:00 của ngày 02/11 nên ô 02/11 phải có nó.
+    const raw = timed({
+      start: { dateTime: "2025-11-02T03:00:00Z" },
+      end: { dateTime: "2025-11-02T05:00:00Z" },
+    });
+    const [event] = toRangeCalendarEvents([raw], { timeZone: "America/Havana" });
+    expect([event.date, event.endDate, event.start, event.end]).toEqual([
+      "2025-11-01",
+      "2025-11-02",
+      "23:00",
+      "00:00",
+    ]);
+  });
+
+  it("zone không có DST: kết thúc đúng mốc nửa đêm vẫn lùi một ngày", () => {
+    const raw = timed({
+      start: { dateTime: "2025-11-01T14:00:00Z" },
+      end: { dateTime: "2025-11-01T17:00:00Z" },
+    });
+    const [event] = toRangeCalendarEvents([raw], { timeZone: VN });
+    expect([event.date, event.endDate, event.start, event.end]).toEqual([
+      "2025-11-01",
+      "2025-11-01",
+      "21:00",
+      "00:00",
+    ]);
+  });
+
   it("kết thúc trước mốc bắt đầu → endDate bằng date, không bao giờ lùi", () => {
     const raw = timed({ start: { dateTime: "2026-03-10T02:00:00Z" }, end: { dateTime: "2026-03-01T02:00:00Z" } });
     const [event] = toRangeCalendarEvents([raw], { timeZone: VN });

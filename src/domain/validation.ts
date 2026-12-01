@@ -10,6 +10,7 @@ import {
   SPACE_PALETTE,
   TASK_STATUSES,
 } from "@/domain/labels";
+import { MAX_TIME_ZONE_LENGTH } from "@/domain/time-zone";
 
 // Schema dùng chung: kiểm tra dữ liệu đọc từ localStorage (chế độ demo)
 // và sau này kiểm tra input của các API route.
@@ -281,9 +282,6 @@ export const attachFileInputSchema = z.strictObject({
 
 export type AttachFileInput = z.infer<typeof attachFileInputSchema>;
 
-/** Độ dài tối đa của `?tz=`: tên múi giờ IANA dài nhất chưa tới 40 ký tự, 64 là dư dả. */
-export const TIME_ZONE_MAX_LENGTH = 64;
-
 /**
  * Query đọc sự kiện lịch trong một khoảng ngày (`GET /api/calendar/events`). Không strict như các
  * schema query khác trong file: key lạ bị bỏ qua, vì route đã lọc trước bằng `queryToObject` +
@@ -291,14 +289,16 @@ export const TIME_ZONE_MAX_LENGTH = 64;
  *
  * `from` / `to` bắt buộc và inclusive hai đầu; khoảng rộng nhất là một lưới tháng
  * (`CALENDAR_RANGE_MAX_DAYS` = 42 ngày inclusive ⇒ `isoDaysBetween` tối đa 41) — quyết định D2.
- * `tz` chỉ bị chặn độ dài: tên múi giờ sai **không** làm route 400, route tự về `DEFAULT_TIME_ZONE`
- * qua `isSupportedTimeZone` (bất đối xứng có chủ ý, như `GET /api/calendar/today`).
+ * `tz` chỉ bị chặn độ dài — cùng một trần với `normalizeTimeZone` (`MAX_TIME_ZONE_LENGTH` của
+ * `domain/time-zone.ts`), nên Zod không bao giờ nhận một tên mà múi giờ đã từ chối vì quá dài.
+ * Tên múi giờ sai **không** làm route 400, route tự về `DEFAULT_TIME_ZONE` qua
+ * `isSupportedTimeZone` (bất đối xứng có chủ ý, như `GET /api/calendar/today`).
  */
 export const listCalendarEventsQuerySchema = z
   .object({
     from: calendarDateSchema,
     to: calendarDateSchema,
-    tz: emptyToUndefined(z.string().max(TIME_ZONE_MAX_LENGTH, `Múi giờ tối đa ${TIME_ZONE_MAX_LENGTH} ký tự`)),
+    tz: emptyToUndefined(z.string().max(MAX_TIME_ZONE_LENGTH, `Múi giờ tối đa ${MAX_TIME_ZONE_LENGTH} ký tự`)),
   })
   .refine((query) => isoDaysBetween(query.from, query.to) >= 0, {
     message: "Ngày kết thúc không được trước ngày bắt đầu",

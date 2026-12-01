@@ -40,6 +40,11 @@ describe("calendarRangeQueryKey", () => {
     expect(key).toEqual(["calendar-range", params]);
     expect(key.slice(0, CALENDAR_RANGE_QUERY_KEY.length)).toEqual([...CALENDAR_RANGE_QUERY_KEY]);
   });
+
+  it("phần hai của key chỉ gồm tz, from, to — không nhận thêm thứ gì khác", () => {
+    const [, params] = calendarRangeQueryKey({ tz: "Asia/Ho_Chi_Minh", from: "2026-11-30", to: "2026-12-06" });
+    expect(Object.keys(params).sort()).toEqual(["from", "to", "tz"]);
+  });
 });
 
 describe("calendarEventsQueryOptions", () => {

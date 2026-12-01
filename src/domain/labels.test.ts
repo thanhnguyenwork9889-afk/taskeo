@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { WEEK_START_DAY, type CalendarView } from "@/domain/calendar-window";
+import { CALENDAR_DIRECTION_LABEL, CALENDAR_VIEW_LABEL, CALENDAR_WEEKDAYS } from "@/domain/labels";
+
+// Nhãn tiếng Việt theo `CalendarView` + nhãn thứ trong tuần (T021 · R2 / R11): chúng từ
+// `features/calendar/*` chuyển về đây, nên ghim lại đúng chuỗi đang hiện trên giao diện —
+// `calendarPageTitle` ghép `CALENDAR_VIEW_LABEL` vào `<title>` và `<h1>`, đổi chuỗi là đổi
+// tiêu đề trang.
+
+const VIEWS: readonly CalendarView[] = ["week", "month"];
+
+describe("CALENDAR_VIEW_LABEL", () => {
+  it("đúng nhãn của hai cách xem", () => {
+    expect(CALENDAR_VIEW_LABEL).toEqual({ week: "Tuần", month: "Tháng" });
+  });
+
+  it("có nhãn không rỗng cho mọi cách xem", () => {
+    for (const view of VIEWS) expect(CALENDAR_VIEW_LABEL[view].trim().length).toBeGreaterThan(0);
+  });
+});
+
+describe("CALENDAR_DIRECTION_LABEL", () => {
+  it("nhãn hướng nói rõ trước / sau cái gì", () => {
+    expect(CALENDAR_DIRECTION_LABEL).toEqual({
+      week: { previous: "Tuần trước", next: "Tuần sau" },
+      month: { previous: "Tháng trước", next: "Tháng sau" },
+    });
+  });
+
+  it("mỗi hướng của mỗi cách xem đều có nhãn riêng, không rỗng", () => {
+    for (const view of VIEWS) {
+      const { previous, next } = CALENDAR_DIRECTION_LABEL[view];
+      expect(previous.trim().length).toBeGreaterThan(0);
+      expect(next.trim().length).toBeGreaterThan(0);
+      expect(previous).not.toBe(next);
+    }
+  });
+});
+
+describe("CALENDAR_WEEKDAYS", () => {
+  it("7 thứ, bắt đầu thứ Hai (trùng WEEK_START_DAY)", () => {
+    expect(WEEK_START_DAY).toBe(1);
+    expect(CALENDAR_WEEKDAYS).toHaveLength(7);
+    expect(CALENDAR_WEEKDAYS[0]).toEqual({ short: "T2", full: "Thứ Hai" });
+    expect(CALENDAR_WEEKDAYS[6]).toEqual({ short: "CN", full: "Chủ nhật" });
+  });
+
+  it("nhãn ngắn hiện trên lưới, nhãn đầy đủ cho trình đọc màn hình", () => {
+    expect(CALENDAR_WEEKDAYS.map((day) => day.short)).toEqual(["T2", "T3", "T4", "T5", "T6", "T7", "CN"]);
+    expect(CALENDAR_WEEKDAYS.map((day) => day.full)).toEqual([
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
+      "Chủ nhật",
+    ]);
+  });
+
+  it("nhãn ngắn là key React của hàng nhãn thứ nên phải đôi một khác nhau", () => {
+    expect(new Set(CALENDAR_WEEKDAYS.map((day) => day.short)).size).toBe(CALENDAR_WEEKDAYS.length);
+  });
+});

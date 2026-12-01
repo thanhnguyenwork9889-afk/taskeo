@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T021-calendar-page` |
 | Tạo từ | `develop` @ `27fc87a` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo tuần/tháng)" (ghi chú: "calendar-view dùng SAMPLE_EVENTS. Backlog B7"). Dòng đã ở `Đang làm` từ trước, giữ nguyên.
@@ -154,11 +154,34 @@ Cả ba đều kết luận **không có CRITICAL, không có HIGH**. 18 phát h
 
 ## 5. Fix bug
 
+Không có CRITICAL / HIGH nên không có gì bắt buộc. Sửa cả 4 MEDIUM trong phạm vi (R1 sửa code, R2 sửa code,
+R3 ghi hạn chế, R4 chuyển T73) và 7 LOW nhỏ; 7 LOW còn lại ghi vào "việc để sau". Hai nhóm chạy song song,
+khác file hoàn toàn: nhóm `domain/` (R1, R16, R6, R3) và nhóm `labels.ts` + `features/calendar/` (R2, R5, R7–R11).
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | **đã sửa.** Tái hiện được cả hai ca trước khi sửa (TDD, test đỏ thật): Beirut ra `endDate = 2025-03-30` (đúng phải `03-29`), Havana ra `2025-11-01` (đúng phải `11-02`). `domain/time-zone.ts` xuất thêm `startOfDayInTimeZone(date, tz)` và gom việc quy nửa đêm về **một** hàm private mà `rangeInTimeZone` / `dayRangeInTimeZone` cùng dùng; `timedRange` nay so **mốc thật** (`endsWhenDayBegins`) thay vì so nhãn `"00:00"` | `fix(T021)` |
+| R2 | **đã sửa.** `CALENDAR_VIEW_LABEL` chuyển sang `domain/labels.ts` (`labels.ts` import type `CalendarView` từ `domain/calendar-window.ts` — domain → domain, không tạo vòng) | `fix(T021)` |
+| R3 | **ghi hạn chế, không đổi hành vi.** JSDoc của `eventsByDay` nay nói rõ ô giữa / ô cuối của sự kiện **có giờ** nhiều ngày vẫn mang giờ bắt đầu của ngày đầu và được xếp theo chuỗi đó. Sửa đúng cần một kiểu riêng "sự kiện trong một ô" → việc để sau | `fix(T021)` |
+| R4 | **bỏ qua: thuộc T73.** Rate limit + cache cho cả hai route calendar đã nằm trong phạm vi T73; reviewer cũng kết luận rủi ro không cao hơn mức "để sau". Ghi vào việc để sau kèm ý truyền `request.signal` xuống `runWithDeadline` | — |
+| R5 | **đã sửa.** `CELL_MIN_HEIGHT` ở `day-cell.tsx` nay export, khung chờ dùng lại; bỏ bản chép `SKELETON_CELL_HEIGHT` | `fix(T021)` |
+| R6 | **đã sửa.** `MAX_TIME_ZONE_LENGTH` của `time-zone.ts` nay export và `validation.ts` dùng lại; bỏ hằng trùng. Thông điệp Zod không đổi | `fix(T021)` |
+| R7 | **đã sửa.** `const [timeZone] = useState(deviceTimeZone)` — `useState` chứ không `useMemo` vì `useMemo` chỉ là gợi ý, không bảo đảm giữ nguyên chuỗi dùng làm query key | `fix(T021)` |
+| R8 | **đã sửa.** Guard dùng `projectDueDateSchema` thay cho regex, nên chặn cả ngày không có thật lẫn năm ngoài 1900–2100 (trùng khít luật `from`/`to` của route) | `fix(T021)` |
+| R9 | **đã sửa.** `WeekdayHeader` nhận `decorative?: boolean`; khung chờ dùng `<WeekdayHeader decorative />` nên trình đọc màn hình không đọc lại bảy thứ trong vùng `role="status"` | `fix(T021)` |
+| R10 | **đã sửa.** Bỏ generic, thêm `CalendarRangeKey { tz, from, to }`; giá trị key không đổi | `fix(T021)` |
+| R11 | **đã sửa một phần, có chủ ý.** Chuyển sang `labels.ts`: `CALENDAR_WEEKDAYS`, `CALENDAR_DIRECTION_LABEL`. Giữ tại chỗ: `CALENDAR_CURRENT_WINDOW_TITLE` và `EMPTY_WINDOW_MESSAGE` (câu văn của riêng một màn hình, đúng tiền lệ `DOCS_LIBRARY_TITLE` ở `docs-params.ts`), `CALENDAR_VIEWS` / `DEFAULT_CALENDAR_VIEW` (không phải nhãn mà là tập giá trị `?view=` hợp lệ) | `fix(T021)` |
+| R12 | **đã sửa.** Hai dòng lỗi thời trong `docs/04-architecture.md` (`seed.ts` chưa nhắc `sampleRangeEvents`; mô tả `today-calendar-states.tsx` vẫn nói "lời mời kết nối" thay vì "re-export") | `docs(T021)` |
+| R13 | **bỏ qua: để sau.** Thu hẹp năm của `?date=` hoặc nới `from`/`to` cho riêng route. Chỉ xảy ra sát biên 2100, chưa đáng đánh đổi | — |
+| R14 | **ghi tài liệu.** `?tz=` không canonical (`asia/saigon`, `US/Pacific`) có thể bị Google từ chối → 502. T020 đã cố ý không canonical hoá (canonical của ICU là bí danh cũ). Ghi vào `docs/06-api.md` | `docs(T021)` |
+| R15 | **bỏ qua: để sau.** Cắt độ dài `title` / `subtitle` và lọc ký tự hai chiều — phải làm ở `toSortable`, tức đụng cả đường code của thẻ T020, nên tách ra khỏi nhiệm vụ này. Không phải XSS (React escape cả text lẫn thuộc tính) | — |
+| R16 | **đã sửa** theo R1: `end = 00:00:30` không còn bị lùi một ngày, có test ghim | `fix(T021)` |
+| R17 | **bỏ qua: ngoài phạm vi.** `server/http.ts` không nằm trong diff; hiện không có đường nào đưa lỗi gaxios tới `handleUnexpected` | — |
+| R18 | **chấp nhận, có đặt mốc.** Mức chép từ `features/dashboard/today-calendar-*` còn hợp lý (2 bản, có tiền lệ). Mốc tách: khi có bản thứ ba, hoặc khi một lần sửa lỗi phải chạm cả hai bản | — |
 
-Kết quả 4 lệnh sau khi sửa:
+**Phát sinh khi sửa (chưa xử lý, ngoài phạm vi file được sửa):** `features/dashboard/use-today-calendar.ts` có **đúng** lỗi R7 — `deviceTimeZone()` gọi thẳng trong thân hook. Đây là hai nơi gọi duy nhất của hàm đó trong repo. Ghi vào việc để sau.
+
+Kết quả 4 lệnh sau khi sửa (`verifier`): cả bốn xanh — 87 file test, **2617** test (2587 → 2617, +30: `time-zone` +8, `calendar-events` +5, `labels` +7 (file mới), `calendar-events-api` +9, `calendar-events-query` +1). `/api/calendar/events` là `ƒ`, `/calendar` vẫn `◐ Partial Prerender`, không có cảnh báo `blocking-prerender-metadata-runtime`.
 
 ## 6. Review lại
 

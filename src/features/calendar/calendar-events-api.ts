@@ -1,5 +1,6 @@
 import { isEventColor } from "@/domain/calendar-events";
 import type { CalendarRangeEvent, ISODate } from "@/domain/types";
+import { projectDueDateSchema } from "@/domain/validation";
 
 // Gọi `GET /api/calendar/events` từ trình duyệt (T021). Không import server/: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây, theo khuôn `features/dashboard/today-calendar-api.ts`.
@@ -12,9 +13,6 @@ export const CALENDAR_EVENTS_PATH = "/api/calendar/events";
 const FALLBACK_MESSAGE = "Không tải được lịch";
 const MALFORMED_MESSAGE = "Phản hồi lịch không hợp lệ";
 const MAX_NETWORK_RETRIES = 1;
-
-/** Ngày lịch trong phản hồi phải đúng `YYYY-MM-DD`: lưới ghép sự kiện vào ô theo đúng chuỗi này. */
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Lỗi khi API trả mã không OK hoặc phản hồi sai hình dạng. */
 export class CalendarEventsRequestError extends Error {
@@ -50,8 +48,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Ngày lịch trong phản hồi: đúng khuôn `YYYY-MM-DD` **và là ngày có thật** (`2026-99-99`,
+ * `2026-02-30`, `2026-02-29` đều bị từ chối; `2028-02-29` thì không). Lưới ghép sự kiện vào ô
+ * theo đúng chuỗi này và chuẩn hoá bằng `Date.UTC`, nên nếu chỉ kiểm khuôn thì một ngày không
+ * tồn tại sẽ lặng lẽ trôi sang ngày khác thay vì bị bắt là phản hồi sai hình dạng.
+ *
+ * Dùng lại `projectDueDateSchema` như `calendar-params.ts`: cùng regex, cùng phép kiểm ngày có
+ * thật, cùng khoảng năm 1900–2100 (`isRealIsoDate` không export). Nó nhận thêm `null` nên phải
+ * chặn kiểu chuỗi trước.
+ */
 function isIsoDate(value: unknown): value is ISODate {
-  return typeof value === "string" && ISO_DATE.test(value);
+  return typeof value === "string" && projectDueDateSchema.safeParse(value).success;
 }
 
 /**

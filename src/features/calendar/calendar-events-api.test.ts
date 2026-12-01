@@ -121,6 +121,18 @@ describe("fetchCalendarEvents", () => {
     await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([event]);
   });
 
+  it("200 với 29/02 của năm nhuận → hợp lệ (phép kiểm ngày thật, không chỉ đếm chữ số)", async () => {
+    const event = { ...EVENT, date: "2028-02-29", endDate: "2028-02-29" };
+    stubFetch(jsonResponse({ data: { events: [event] }, error: null }));
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([event]);
+  });
+
+  it("200 với ngày biên 01/01 và 31/12 → hợp lệ", async () => {
+    const event = { ...EVENT, date: "2026-01-01", endDate: "2026-12-31" };
+    stubFetch(jsonResponse({ data: { events: [event] }, error: null }));
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([event]);
+  });
+
   it("200 với mọi màu trong bảng màu của domain → hợp lệ", async () => {
     const events = [DEFAULT_EVENT_COLOR, ...Object.values(EVENT_COLOR_BY_ID)].map((color, index) => ({
       ...EVENT,
@@ -164,6 +176,16 @@ describe("fetchCalendarEvents", () => {
     ["date rỗng", { data: { events: [{ ...EVENT, date: "" }] }, error: null }],
     ["endDate kiểu dd/MM/yyyy", { data: { events: [{ ...EVENT, endDate: "06/12/2026" }] }, error: null }],
     ["endDate là null", { data: { events: [{ ...EVENT, endDate: null }] }, error: null }],
+    // Đúng khuôn `YYYY-MM-DD` nhưng **không phải ngày có thật**: lưới ghép sự kiện vào ô theo
+    // đúng chuỗi này, nên ngày không tồn tại phải bị từ chối ở guard chứ không được chuẩn hoá
+    // âm thầm sang một ngày khác (`2026-02-30` → `2026-03-02`).
+    ["date tháng 99 ngày 99", { data: { events: [{ ...EVENT, date: "2026-99-99" }] }, error: null }],
+    ["date 30/02", { data: { events: [{ ...EVENT, date: "2026-02-30" }] }, error: null }],
+    ["date 29/02 năm không nhuận", { data: { events: [{ ...EVENT, date: "2026-02-29" }] }, error: null }],
+    ["date 31/04", { data: { events: [{ ...EVENT, date: "2026-04-31" }] }, error: null }],
+    ["date tháng 00", { data: { events: [{ ...EVENT, date: "2026-00-10" }] }, error: null }],
+    ["endDate tháng 99 ngày 99", { data: { events: [{ ...EVENT, endDate: "2026-99-99" }] }, error: null }],
+    ["endDate 29/02 năm không nhuận", { data: { events: [{ ...EVENT, endDate: "2027-02-29" }] }, error: null }],
   ])("200 sai hình dạng (%s) → lỗi hình dạng", async (_label, body) => {
     stubFetch(jsonResponse(body));
     const error = await rejection(fetchCalendarEvents(WINDOW));

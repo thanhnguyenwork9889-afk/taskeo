@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useUI, useViewer } from "@/components/layout/ui-context";
@@ -78,11 +78,16 @@ export interface CalendarEventsGrid {
 export function useCalendarEvents({ window }: CalendarWindowParams): CalendarEventsGrid {
   const { isDemo, calendarConnected } = useViewer();
   const { today } = useUI();
+  // `useState` chứ không `useMemo`: múi giờ thiết bị là thứ đọc **một lần** rồi không đổi trong
+  // vòng đời trang, còn `useMemo` chỉ là gợi ý (React được phép bỏ cache và tính lại). Mỗi lần
+  // tính lại là một `Intl.DateTimeFormat` mới (~34 KB native, xem `domain/time-zone.ts`) và
+  // không có gì bảo đảm chuỗi cũ được giữ cho query key.
+  const [timeZone] = useState(deviceTimeZone);
   const result = useQuery(
     calendarEventsQueryOptions({
       isDemo,
       calendarConnected,
-      timeZone: deviceTimeZone(),
+      timeZone,
       from: window.from,
       to: window.to,
     }),

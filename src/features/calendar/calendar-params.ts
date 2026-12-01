@@ -1,4 +1,5 @@
 import { addIsoDays, calendarWindow, type CalendarView } from "@/domain/calendar-window";
+import { CALENDAR_VIEW_LABEL } from "@/domain/labels";
 import type { ISODate } from "@/domain/types";
 import { projectDueDateSchema } from "@/domain/validation";
 
@@ -24,13 +25,13 @@ export const DEFAULT_CALENDAR_VIEW: CalendarView = "week";
 /** Hai giá trị `?view=` nhận được; cũng là thứ tự nút Tuần / Tháng trên thanh điều hướng. */
 export const CALENDAR_VIEWS: readonly CalendarView[] = ["week", "month"];
 
-/** Nhãn tiếng Việt của cách xem: nút trên thanh điều hướng và tiền tố tiêu đề đều dùng. */
-export const CALENDAR_VIEW_LABEL: Record<CalendarView, string> = {
-  week: "Tuần",
-  month: "Tháng",
-};
-
-/** Tiêu đề khi URL không mang ngày neo (`?date=` vắng hoặc không hợp lệ). */
+/**
+ * Tiêu đề khi URL không mang ngày neo (`?date=` vắng hoặc không hợp lệ).
+ *
+ * Ở lại đây, không về `domain/labels.ts`: đây là tiêu đề của riêng trang `/calendar` (một câu
+ * hoàn chỉnh cho `<h1>` / `<title>`), không phải nhãn của giá trị enum — đúng lệ
+ * `docs-params.ts` giữ `DOCS_LIBRARY_TITLE` tại chỗ và chỉ lấy `DOC_KIND_LABEL` từ `labels.ts`.
+ */
 export const CALENDAR_CURRENT_WINDOW_TITLE: Record<CalendarView, string> = {
   week: "Lịch tuần này",
   month: "Lịch tháng này",

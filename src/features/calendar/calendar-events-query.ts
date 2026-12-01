@@ -12,8 +12,26 @@ export const CALENDAR_RANGE_STALE_TIME_MS = 5 * 60_000;
 /** Tiền tố key sự kiện theo cửa sổ ngày (`GET /api/calendar/events`). */
 export const CALENDAR_RANGE_QUERY_KEY = ["calendar-range"] as const;
 
-/** Key đầy đủ của một cửa sổ lịch theo múi giờ + hai đầu khoảng. */
-export function calendarRangeQueryKey<P>(params: P): readonly [...typeof CALENDAR_RANGE_QUERY_KEY, P] {
+/** Phần hai của key: đúng ba thứ phân biệt một cửa sổ lịch với cửa sổ khác (quyết định D9). */
+export interface CalendarRangeKey {
+  /** Tên múi giờ IANA của thiết bị. */
+  tz: string;
+  /** Ngày đầu cửa sổ (inclusive). */
+  from: ISODate;
+  /** Ngày cuối cửa sổ (inclusive). */
+  to: ISODate;
+}
+
+/**
+ * Key đầy đủ của một cửa sổ lịch theo múi giờ + hai đầu khoảng.
+ *
+ * Tham số có kiểu cố định chứ không generic: key là hợp đồng giữa `queryFn` và mọi chỗ
+ * invalidate, nên hình dạng của nó phải là một thứ duy nhất đã biết — generic không ràng buộc
+ * cho phép đưa bất kỳ thứ gì vào key và hai nơi vẫn "đúng kiểu" mà không bao giờ khớp nhau.
+ */
+export function calendarRangeQueryKey(
+  params: CalendarRangeKey,
+): readonly [...typeof CALENDAR_RANGE_QUERY_KEY, CalendarRangeKey] {
   return [...CALENDAR_RANGE_QUERY_KEY, params];
 }
 

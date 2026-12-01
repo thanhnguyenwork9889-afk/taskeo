@@ -6,27 +6,10 @@
 // sẵn ở `domain/calendar-grid.ts`, không hook dữ liệu, không đọc đồng hồ, không đổi URL.
 
 import { EMPTY_DAY_EVENTS, type CalendarCell, type CalendarDayEvents } from "@/domain/calendar-grid";
+import { CALENDAR_WEEKDAYS } from "@/domain/labels";
 import type { ISODate } from "@/domain/types";
 import { card, cx } from "@/components/ui/styles";
 import { DayCell, type CalendarGridSize } from "./day-cell";
-
-/**
- * Nhãn 7 cột, **tuần bắt đầu thứ Hai** (quyết định D7, trùng `WEEK_START_DAY` của
- * `domain/calendar-window.ts` nên cột 1 luôn là ngày `window.from`).
- *
- * `short` hiện trên màn hình (ô chỉ rộng ~50 px ở mobile 390 px nên "Thứ Hai" sẽ vỡ), `full`
- * nằm trong `sr-only` để trình đọc màn hình đọc đủ. Không dùng `<abbr title>`: nhiều trình đọc
- * bỏ qua `title`, còn `sr-only` thì luôn được đọc.
- */
-export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
-  { short: "T2", full: "Thứ Hai" },
-  { short: "T3", full: "Thứ Ba" },
-  { short: "T4", full: "Thứ Tư" },
-  { short: "T5", full: "Thứ Năm" },
-  { short: "T6", full: "Thứ Sáu" },
-  { short: "T7", full: "Thứ Bảy" },
-  { short: "CN", full: "Chủ nhật" },
-];
 
 /** Props chung của hai lưới: P12 dựng `cells` + `byDay` một lần rồi chọn lưới theo `view`. */
 export interface CalendarGridProps {
@@ -36,10 +19,20 @@ export interface CalendarGridProps {
   byDay: ReadonlyMap<ISODate, CalendarDayEvents>;
 }
 
+interface WeekdayHeaderProps {
+  /**
+   * `true` khi hàng nhãn chỉ còn là hình trang trí: khung chờ (`CalendarGridSkeleton`) đã có
+   * `role="status"` + `aria-label` cho cả vùng, nên nếu hàng nhãn vẫn đọc được thì trình đọc màn
+   * hình đọc thêm cả bảy thứ mỗi lần vào vùng trạng thái. `aria-hidden` ở container ẩn luôn cả
+   * nhãn `sr-only` bên trong mà **không** đổi gì về hình dạng thị giác.
+   */
+  decorative?: boolean;
+}
+
 /** Hàng nhãn thứ. `gap-px` giống vùng ô bên dưới để 7 cột của hai hàng thẳng nhau từng pixel. */
-export function WeekdayHeader() {
+export function WeekdayHeader({ decorative = false }: WeekdayHeaderProps) {
   return (
-    <div className="grid grid-cols-7 gap-px">
+    <div className="grid grid-cols-7 gap-px" aria-hidden={decorative || undefined}>
       {CALENDAR_WEEKDAYS.map((day) => (
         <div key={day.short} className="truncate px-1 py-2 text-center text-xs font-medium text-muted">
           <span aria-hidden>{day.short}</span>
