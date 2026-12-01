@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, use, useContext } from "react";
+import { normalizeSearchText } from "@/domain/search";
 import type { DocKind, ISODate } from "@/domain/types";
 
 export interface ViewerInfo {
@@ -56,9 +57,15 @@ export function useViewer(): ViewerInfo {
   return use(useUI().viewerPromise) ?? SIGNED_OUT;
 }
 
-/** So khớp không phân biệt hoa thường theo tiếng Việt. */
+/**
+ * So khớp không phân biệt hoa thường theo tiếng Việt, dùng để lọc danh sách của trang đang mở.
+ *
+ * Chuẩn hoá đi qua `normalizeSearchText` của `@/domain/search` (một nguồn duy nhất, dùng chung
+ * với hộp thoại tìm kiếm Ctrl+K). Chữ ký và hành vi giữ nguyên — **từ khoá rỗng trả `true`**
+ * ("chưa lọc gì thì hiện hết"), ngược với `searchEntries` của palette vốn trả 0 kết quả.
+ */
 export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
-  const needle = query.trim().toLocaleLowerCase("vi");
+  const needle = normalizeSearchText(query);
   if (!needle) return true;
-  return fields.some((field) => field?.toLocaleLowerCase("vi").includes(needle));
+  return fields.some((field) => field !== null && field !== undefined && normalizeSearchText(field).includes(needle));
 }
