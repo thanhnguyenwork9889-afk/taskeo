@@ -380,7 +380,7 @@ file `.test.tsx` trong `src/` = số file `tsc` đọc = **5**.
 tắc **một test chỉ có giá trị khi nó đỏ được**), `docs/tasks/README.md`.
 Không đổi 01, 02, 03, 06.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-02
+**Merge vào develop:** commit `d1abb40`, 2026-12-02
 
 **Sheet nhiệm vụ:** không có dòng trong sheet (xem dòng *Nguồn*). Dòng gần nhất là **T61** "Test tích
 hợp cho API route + e2e" — tầng khác, không sửa. Người dùng có thể muốn thêm một dòng mới cho hạ tầng
