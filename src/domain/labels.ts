@@ -1,3 +1,4 @@
+import type { CalendarView } from "@/domain/calendar-window";
 import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/domain/types";
 
 export const TASK_STATUSES: readonly TaskStatus[] = ["TODO", "IN_PROGRESS", "PAUSED", "DONE"];
@@ -80,6 +81,39 @@ export const DOC_KIND_STYLE: Record<DocKind, string> = {
   sheet: "bg-emerald-50 text-emerald-700",
   slide: "bg-amber-50 text-amber-700",
 };
+
+/**
+ * Nhãn tiếng Việt của cách xem lịch (T021): nút Tuần / Tháng trên thanh điều hướng, tiền tố
+ * tiêu đề trang ("Tuần 10/11 – 16/11/2026") và nhãn khung chờ đều dùng chung một bảng này.
+ */
+export const CALENDAR_VIEW_LABEL: Record<CalendarView, string> = {
+  week: "Tuần",
+  month: "Tháng",
+};
+
+/** Nhãn hướng của nút Trước / Sau: "Trước" một mình không nói rõ trước cái gì. */
+export const CALENDAR_DIRECTION_LABEL: Record<CalendarView, { previous: string; next: string }> = {
+  week: { previous: "Tuần trước", next: "Tuần sau" },
+  month: { previous: "Tháng trước", next: "Tháng sau" },
+};
+
+/**
+ * Nhãn 7 cột của lưới lịch, **tuần bắt đầu thứ Hai** (quyết định D7, trùng `WEEK_START_DAY` của
+ * `domain/calendar-window.ts` nên cột 1 luôn là ngày `window.from`).
+ *
+ * `short` hiện trên màn hình (ô chỉ rộng ~50 px ở mobile 390 px nên "Thứ Hai" sẽ vỡ), `full`
+ * nằm trong `sr-only` để trình đọc màn hình đọc đủ. Không dùng `<abbr title>`: nhiều trình đọc
+ * bỏ qua `title`, còn `sr-only` thì luôn được đọc.
+ */
+export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
+  { short: "T2", full: "Thứ Hai" },
+  { short: "T3", full: "Thứ Ba" },
+  { short: "T4", full: "Thứ Tư" },
+  { short: "T5", full: "Thứ Năm" },
+  { short: "T6", full: "Thứ Sáu" },
+  { short: "T7", full: "Thứ Bảy" },
+  { short: "CN", full: "Chủ nhật" },
+];
 
 export interface SpacePaletteEntry {
   /** Màu chính (hex). */

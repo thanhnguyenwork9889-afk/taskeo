@@ -2,21 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/components/layout/ui-context";
-import { DEFAULT_TIME_ZONE } from "@/domain/time-zone";
+import { deviceTimeZone } from "@/domain/time-zone";
 import type { CalendarEvent } from "@/domain/types";
 import { todayCalendarQueryOptions } from "./today-calendar-query";
 import { todayCalendarViewState, type TodayCalendarViewState } from "./today-calendar-state";
-
-/**
- * Múi giờ IANA của thiết bị, gửi lên server qua `?tz=` để biên "hôm nay" trùng đồng hồ trình duyệt.
- * Giá trị chỉ đi vào query key và URL fetch, **không** in ra HTML, nên không gây lệch hydration —
- * thêm nữa `AppShell` chỉ render nội dung trang sau khi mount nên server không vẽ thẻ này.
- * Runtime không có dữ liệu múi giờ (trả rỗng) → dùng cùng mặc định với server.
- */
-export function deviceTimeZone(): string {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return zone && zone.trim() ? zone.trim() : DEFAULT_TIME_ZONE;
-}
 
 export interface TodayCalendarList {
   state: TodayCalendarViewState;

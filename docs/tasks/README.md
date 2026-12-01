@@ -25,6 +25,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T018 | [Google Picker: gắn file có sẵn trên Drive vào dự án](T018-drive-picker.md) | `feat/T018-drive-picker` | done | `f970e4b` |
 | T019 | [Tiêu đề trang theo loại tài liệu (đóng dòng T36)](T019-docs-type-pages.md) | `feat/T019-docs-type-pages` | done | `6366974` |
 | T020 | [Thẻ Lịch làm việc hôm nay lấy từ Google Calendar](T020-calendar-today.md) | `feat/T020-calendar-today` | done | `628e7a1` |
+| T021 | [Trang Lịch làm việc: xem theo tuần / tháng từ Google Calendar](T021-calendar-page.md) | `feat/T021-calendar-page` | 7-final | — |
 
 ## Việc chờ làm (backlog)
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CALENDAR_RANGE_MAX_DAYS, addIsoDays, isoDaysBetween } from "./calendar-window";
 import {
   ACTIVITY_MESSAGE,
   ACTIVITY_TYPES,
@@ -12,6 +13,7 @@ import {
   FILE_LIST_DEFAULT,
   FILE_LIST_MAX,
   LIST_ACTIVITIES_QUERY_KEYS,
+  LIST_CALENDAR_EVENTS_QUERY_KEYS,
   LIST_FILES_QUERY_KEYS,
   PROJECT_DESCRIPTION_MAX,
   PROJECT_DUE_YEAR_MAX,
@@ -31,6 +33,7 @@ import {
   activityTypeSchema,
   entityIdSchema,
   listActivitiesQuerySchema,
+  listCalendarEventsQuerySchema,
   listFilesQuerySchema,
   listTasksQuerySchema,
   projectDueDateSchema,
@@ -827,5 +830,130 @@ describe("attachFileInputSchema", () => {
     const input = { ...valid, projectId: "" };
     attachFileInputSchema.parse(input);
     expect(input).toEqual({ ...valid, projectId: "" });
+  });
+});
+
+describe("listCalendarEventsQuerySchema", () => {
+  const VALID = { from: "2026-03-09", to: "2026-03-15" };
+
+  /** Danh sách path + thông điệp của mọi lỗi; dùng để phân biệt hai refine của khoảng ngày. */
+  function issues(query: unknown): { paths: string[]; messages: string[] } {
+    const result = listCalendarEventsQuerySchema.safeParse(query);
+    expect(result.success).toBe(false);
+    const list = result.error?.issues ?? [];
+    return { paths: list.map((issue) => issue.path.join(".")), messages: list.map((issue) => issue.message) };
+  }
+
+  it("exposes the query keys the route reads", () => {
+    expect(LIST_CALENDAR_EVENTS_QUERY_KEYS).toEqual(["from", "to", "tz"]);
+  });
+
+  it("accepts a one-week window", () => {
+    expect(listCalendarEventsQuerySchema.parse(VALID)).toEqual(VALID);
+  });
+
+  it("accepts a window of a single day (from === to)", () => {
+    expect(listCalendarEventsQuerySchema.parse({ from: "2026-03-09", to: "2026-03-09" })).toEqual({
+      from: "2026-03-09",
+      to: "2026-03-09",
+    });
+  });
+
+  it("accepts a window of exactly CALENDAR_RANGE_MAX_DAYS days (inclusive)", () => {
+    // Lưới tháng: 42 ô inclusive ⇒ isoDaysBetween === 41.
+    const from = "2026-01-01";
+    const to = addIsoDays(from, CALENDAR_RANGE_MAX_DAYS - 1);
+    expect(isoDaysBetween(from, to)).toBe(41);
+    expect(to).toBe("2026-02-11");
+    expect(listCalendarEventsQuerySchema.parse({ from, to })).toEqual({ from, to });
+  });
+
+  it("rejects a window one day wider than the cap, naming the 42-day limit", () => {
+    const from = "2026-01-01";
+    const to = addIsoDays(from, CALENDAR_RANGE_MAX_DAYS);
+    expect(to).toBe("2026-02-12");
+    const { paths, messages } = issues({ from, to });
+    expect(paths).toEqual(["to"]);
+    expect(messages).toEqual([`Khoảng ngày tối đa ${CALENDAR_RANGE_MAX_DAYS} ngày`]);
+    expect(messages[0]).toContain("42");
+  });
+
+  it.each([
+    ["one day", { from: "2026-03-10", to: "2026-03-09" }],
+    ["several months", { from: "2026-03-10", to: "2025-11-30" }],
+  ])("rejects `to` before `from` by %s with a different message than the cap", (_label, query) => {
+    const { paths, messages } = issues(query);
+    expect(paths).toEqual(["to"]);
+    expect(messages).toEqual(["Ngày kết thúc không được trước ngày bắt đầu"]);
+  });
+
+  it.each([
+    ["missing from", { to: "2026-03-15" }, ["from"]],
+    ["missing to", { from: "2026-03-09" }, ["to"]],
+    ["missing both", {}, ["from", "to"]],
+  ])("rejects %s", (_label, query, expectedPaths) => {
+    expect(issues(query).paths).toEqual(expectedPaths);
+  });
+
+  it.each([
+    ["empty from", { ...VALID, from: "" }],
+    ["out-of-range month and day", { ...VALID, from: "2026-13-40" }],
+    ["day that does not exist", { ...VALID, from: "2026-02-30" }],
+    ["month and day without zero padding", { ...VALID, from: "2026-2-3" }],
+    ["two-digit year", { ...VALID, from: "26-01-01" }],
+    ["date with a time part", { ...VALID, from: "2026-01-01T00:00:00Z" }],
+    ["year before 1900", { from: "1899-12-31", to: "1900-01-05" }],
+    ["year after 2100", { from: "2100-12-28", to: "2101-01-01" }],
+  ])("rejects %s", (_label, query) => {
+    expect(listCalendarEventsQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it.each(["1900-01-01", "2100-12-31"])("accepts boundary year date %s", (value) => {
+    expect(listCalendarEventsQuerySchema.parse({ from: value, to: value })).toEqual({ from: value, to: value });
+  });
+
+  it("accepts a window without tz", () => {
+    expect(listCalendarEventsQuerySchema.parse(VALID).tz).toBeUndefined();
+  });
+
+  it("treats an empty tz as not sent", () => {
+    expect(listCalendarEventsQuerySchema.parse({ ...VALID, tz: "" }).tz).toBeUndefined();
+  });
+
+  it("accepts a real time zone name", () => {
+    expect(listCalendarEventsQuerySchema.parse({ ...VALID, tz: "Asia/Ho_Chi_Minh" }).tz).toBe("Asia/Ho_Chi_Minh");
+  });
+
+  // Tên múi giờ không được kiểm ở schema: route tự về `DEFAULT_TIME_ZONE` qua `isSupportedTimeZone`,
+  // `tz` sai không bao giờ gây 400 (bất đối xứng có chủ ý của T020 / T021).
+  it("accepts a nonsense time zone name", () => {
+    expect(listCalendarEventsQuerySchema.parse({ ...VALID, tz: "Mars/Olympus" }).tz).toBe("Mars/Olympus");
+  });
+
+  it("accepts tz of 64 characters and rejects 65", () => {
+    expect(listCalendarEventsQuerySchema.parse({ ...VALID, tz: "z".repeat(64) }).tz).toBe("z".repeat(64));
+    expect(issues({ ...VALID, tz: "z".repeat(65) }).paths).toEqual(["tz"]);
+  });
+
+  // Như `listTasksQuerySchema` / `listFilesQuerySchema`: không strict, key lạ bị bỏ qua
+  // (route đã lọc trước bằng `queryToObject` + `LIST_CALENDAR_EVENTS_QUERY_KEYS`).
+  it("ignores unknown keys", () => {
+    expect(listCalendarEventsQuerySchema.parse({ ...VALID, view: "month", _: "1" })).toEqual(VALID);
+  });
+
+  it("works with queryToObject output and flags repeated keys", () => {
+    const result = queryToObject(new URLSearchParams("from=2026-03-09&to=2026-03-15&view=week"), LIST_CALENDAR_EVENTS_QUERY_KEYS);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(listCalendarEventsQuerySchema.parse(result.value)).toEqual(VALID);
+    expect(queryToObject(new URLSearchParams("from=2026-03-09&from=2026-03-10"), LIST_CALENDAR_EVENTS_QUERY_KEYS)).toEqual({
+      ok: false,
+      key: "from",
+    });
+  });
+
+  it("does not modify the input", () => {
+    const query = { ...VALID, tz: "" };
+    listCalendarEventsQuerySchema.parse(query);
+    expect(query).toEqual({ from: "2026-03-09", to: "2026-03-15", tz: "" });
   });
 });

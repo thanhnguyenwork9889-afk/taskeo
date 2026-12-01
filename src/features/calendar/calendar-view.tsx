@@ -1,42 +1,97 @@
 "use client";
 
-import { EventList } from "@/features/dashboard/today-calendar";
+import { Suspense } from "react";
 import { useUI } from "@/components/layout/ui-context";
+import type { CalendarWindowRange } from "@/domain/calendar-window";
+import type { ISODate } from "@/domain/types";
 import { TaskListRow } from "@/features/tasks/task-list-row";
-import { formatLongToday } from "@/domain/dates";
-import { SAMPLE_EVENTS } from "@/domain/seed";
 import { APP_NAME } from "@/config/app";
 import { useWorkspace } from "@/store/workspace-store";
 import { card, cx } from "@/components/ui/styles";
+import { calendarPageTitle } from "./calendar-params";
+import { CalendarEmptyNote, CalendarGridSkeleton, CalendarPageConnectPrompt, CalendarRangeError } from "./calendar-states";
+import { CalendarToolbar } from "./calendar-toolbar";
+import { MonthGrid } from "./month-grid";
+import { WeekGrid, type CalendarGridProps } from "./week-grid";
+import { useCalendarEvents, useCalendarWindow, type CalendarWindowParams } from "./use-calendar-events";
+
+// Trang Lịch làm việc (T021): lưới tuần / tháng từ Google Calendar + khối "Hạn chót hôm nay".
+//
+// Tiêu đề và thanh điều hướng nằm **ngoài** `<Suspense>` (chúng chỉ cần URL + `useUI()`), chỉ
+// phần lưới chờ phiên đăng nhập — nhờ vậy đổi cửa sổ không làm cả trang nháy.
+
+/** "2026-11-10" → "10/11/2026". Cắt chuỗi chứ không qua `formatFullDate` (Intl không đệm 0). */
+function formatWindowDate(date: ISODate): string {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+}
+
+/**
+ * Dòng phụ dưới `<h1>`: **cửa sổ thật** đang vẽ, lấy từ `window.from` / `window.to` chứ không từ
+ * tiêu đề. Cần dòng này vì tiêu đề không đọc đồng hồ (quyết định D5): khi URL chưa có `?date=`,
+ * `<h1>` chỉ nói "Lịch tuần này" còn người dùng vẫn phải thấy chính xác là tuần nào. Ở cách xem
+ * tháng, cửa sổ là trọn 42 ô nên hai đầu gồm cả ngày tràn của tháng trước / sau.
+ */
+function windowRangeLabel(window: CalendarWindowRange): string {
+  return `Đang xem ${formatWindowDate(window.from)} – ${formatWindowDate(window.to)}`;
+}
 
 export function CalendarView() {
-  const { tasks, projects } = useWorkspace();
-  const { now, today } = useUI();
-  const dueToday = tasks.filter((t) => t.dueDate === today);
-
+  const params = useCalendarWindow();
   return (
     <div className="space-y-6">
       <div>
         <p className="mb-2 text-xs text-muted">{APP_NAME} / Lịch làm việc</p>
-        <h1 className="text-[28px] font-semibold tracking-tight">Lịch làm việc</h1>
-        <p className="mt-2 text-sm capitalize text-muted">{formatLongToday(now)}</p>
+        <h1 className="text-[28px] font-semibold tracking-tight">{calendarPageTitle(params)}</h1>
+        <p className="mt-2 text-sm text-muted">{windowRangeLabel(params.window)}</p>
       </div>
-      <div className="grid items-start gap-5 xl:grid-cols-2">
-        <section className={cx(card, "p-5")}>
-          <h2 className="mb-5 text-lg font-semibold">Sự kiện hôm nay</h2>
-          <EventList events={SAMPLE_EVENTS} />
-          <p className="mt-5 text-xs text-muted">Dữ liệu mẫu · Giai đoạn 4 lấy từ Google Calendar (calendar.readonly).</p>
-        </section>
-        <section className={cx(card, "p-5")}>
-          <h2 className="mb-3 text-lg font-semibold">Hạn chót hôm nay</h2>
-          <ul>
-            {dueToday.map((task) => (
-              <TaskListRow key={task.id} task={task} subtitle={projects.find((p) => p.id === task.projectId)?.name} />
-            ))}
-          </ul>
-          {!dueToday.length && <p className="py-10 text-center text-sm text-muted">Không có công việc đến hạn hôm nay.</p>}
-        </section>
-      </div>
+      <CalendarToolbar {...params} />
+      <Suspense fallback={<CalendarGridSkeleton view={params.view} />}>
+        <CalendarBody params={params} />
+      </Suspense>
+      <DueTodayCard />
     </div>
+  );
+}
+
+/** Lưới của cách xem đang chọn; hai lưới nhận cùng props nên chỉ khác chiều cao ô và số hàng. */
+function CalendarGrid({ view, cells, byDay }: CalendarGridProps & Pick<CalendarWindowParams, "view">) {
+  if (view === "month") return <MonthGrid cells={cells} byDay={byDay} />;
+  return <WeekGrid cells={cells} byDay={byDay} />;
+}
+
+/**
+ * Phần lưới: gọi `useCalendarEvents` (dùng `useViewer()`) nên nằm trong `<Suspense>` của
+ * `CalendarView`. Chế độ demo vẽ dữ liệu mẫu + dòng chân nói rõ chưa kết nối; cửa sổ trống vẫn
+ * vẽ lưới, chỉ thêm một dòng chữ.
+ */
+function CalendarBody({ params }: { params: CalendarWindowParams }) {
+  const { state, cells, byDay, error, retry, retrying } = useCalendarEvents(params);
+  if (state === "connect") return <CalendarPageConnectPrompt />;
+  if (state === "loading") return <CalendarGridSkeleton view={params.view} />;
+  if (state === "error") return <CalendarRangeError error={error} onRetry={retry} retrying={retrying} />;
+  return (
+    <div className="space-y-3">
+      <CalendarGrid view={params.view} cells={cells} byDay={byDay} />
+      {state === "demo" && <p className="text-xs text-muted">Dữ liệu mẫu · Chưa kết nối Google Calendar</p>}
+      {state === "empty" && <CalendarEmptyNote view={params.view} />}
+    </div>
+  );
+}
+
+/** Công việc đến hạn hôm nay (dữ liệu store, không liên quan Google Calendar) — giữ như trước T021. */
+function DueTodayCard() {
+  const { tasks, projects } = useWorkspace();
+  const { today } = useUI();
+  const dueToday = tasks.filter((t) => t.dueDate === today);
+  return (
+    <section className={cx(card, "p-5")}>
+      <h2 className="mb-3 text-lg font-semibold">Hạn chót hôm nay</h2>
+      <ul>
+        {dueToday.map((task) => (
+          <TaskListRow key={task.id} task={task} subtitle={projects.find((p) => p.id === task.projectId)?.name} />
+        ))}
+      </ul>
+      {!dueToday.length && <p className="py-10 text-center text-sm text-muted">Không có công việc đến hạn hôm nay.</p>}
+    </section>
   );
 }
