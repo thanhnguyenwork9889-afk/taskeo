@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T023-search-palette` |
 | Tạo từ | `develop` @ `743ec1b` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T44** "Tìm kiếm Ctrl+K (task, dự án, tên file)".
@@ -260,11 +260,49 @@ một phần, 401 không có nút Thử lại).
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy trên `git diff develop...HEAD`: `layer-reviewer` (agent của repo), `typescript-reviewer`
+và `security-reviewer` — hai vai sau chạy bằng `general-purpose` vì repo không có agent chuyên trách
+(cùng cách thay thế T020 / T022 đã ghi nhận).
+
+**Không có CRITICAL.** Một HIGH, bốn MEDIUM đáng sửa, phần còn lại LOW. Đã bỏ trùng; mã R… dùng tiếp
+ở mục 5.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | **HIGH** | `search-query.ts:61,94` ↔ `features/dashboard/activity-card-query.ts:44`, `features/docs/use-drive-files.ts:12` | **Chung `queryKey` nhưng khác `queryFn`, `retry` và lớp lỗi.** P5 / D3 kiểm rất kỹ *hình dạng dữ liệu* khi chia cache nhưng bỏ qua ba thứ còn lại mà TanStack cũng chỉ giữ **một** bản. `["api-tasks"]` có 2 observer (`fetchSearchTasks` → `ApiEnvelopeError` / `fetchTasks` → `ActivityCardRequestError`), `["drive-files",{limit:100}]` cũng 2 (`ApiEnvelopeError` / `ApiRequestError`). Options của observer cập nhật sau cùng thắng → fetcher nào chạy là không xác định, và object `error` chảy sang cả hai bên. Mọi nhánh `instanceof` bắt chéo thành `false`: `search-state.ts:80,109,144`, `activity-card-state.ts:40,72`, `drive-files-state.ts:19,49`. Hậu quả: 401 mất câu "hết phiên" (và `shouldRetryApiQuery` còn retry một con 401), 403 `drive_not_connected` ra khối lỗi thay vì lời mời — **vỡ tiêu chí nghiệm thu**, và **hồi quy T022 + T018**. Đã tự kiểm lại bằng cách đọc code: đúng, ba lớp lỗi rời nhau và cả ba bộ chọn đều dựa `instanceof` | typescript |
+| R2 | MEDIUM | `use-search-data.ts:144-148`, `search-dialog.tsx:107`, `app-shell.tsx:150` | **Đúng loại lỗi T022, vẫn còn.** `search-query.test.ts` chỉ kiểm hàm thuần; phần **nối dây** không test nào chạm — đổi `enabled: gates.tasks` thành `gates.files` hay `true` thì 3075 test vẫn xanh. Và cổng `open` chưa bao giờ nhận `false` trong code thật (`search-dialog.tsx` truyền cứng `open: true`), thứ chắn thật là `{searchOpen && …}` ở `app-shell.tsx` mà dòng đó cũng không test nào giữ | typescript |
+| R3 | MEDIUM | `domain/search.ts:67-78`, gọi ở `:119` | **Gõ mỗi ký tự chuẩn hoá lại toàn bộ dữ liệu.** `searchTier` chạy `toLocaleLowerCase("vi")` (ICU) trên mọi tiêu đề + mọi mô tả mỗi lần đổi từ khoá. Trần thật của repo: 2000 công việc × mô tả tối đa 5000 ký tự + 1000 dự án + 200 không gian ⇒ cỡ 10⁷ ký tự mỗi lần gõ | typescript |
+| R4 | MEDIUM | `ui-context.tsx:72-76` | `matchesQuery` bị **viết lại ruột** ở P1 nhưng **không test nào** chạm (9 file feature đang dùng nó để lọc). Đã rà tay: hành vi tương đương, **không phải bug** — nhưng 0 test chỉ vì hàm nằm trong `.tsx`, ngoài `include` của vitest | typescript |
+| R5 | MEDIUM | `search-dialog.tsx:177-180` | Enter **không loại trừ lúc IME đang soạn** (thiếu `event.nativeEvent.isComposing`). Trong app tiếng Việt không phải ca hiếm: Enter chốt chuỗi đang soạn sẽ bị hiểu là "mở kết quả", điều hướng đi giữa lúc còn gõ dở | typescript |
+| R6 | MEDIUM | `docs/04-architecture.md` khối `features/tasks/` và mô tả `activity-card-query.ts` | Thiếu `features/tasks/task-param.ts` và việc `tasks-view` mở drawer theo `?task=`; mô tả dashboard còn ghi `API_TASKS_QUERY_KEY` khai ở đó, nay đã chuyển | layer |
+| R7 | LOW | `app-shell.tsx:89-100` + `components/ui/modal.tsx:62` | Ctrl+K vẫn bắt khi **hộp thoại khác đang mở** → hai `Modal` xếp lớp, hai `aria-modal`, **trùng `id="modal-title"`** nên `aria-labelledby` cả hai trỏ vào cái đầu, Esc đóng cả hai, focus về `<body>` | typescript |
+| R8 | LOW | `features/tasks/tasks-view.tsx:92` | Drawer mở **từ `?task=`** (đường của hộp thoại) thì `trigger.current` là `null` → đóng xong focus rơi về `<body>`. Cùng loại lỗi vừa sửa cho `Modal` ở `7486801`, nhưng ở drawer | typescript |
+| R9 | LOW | `search-dialog.tsx:218` ↔ `:267` | `aria-controls` luôn trỏ `#search-dialog-results`, nhưng phần tử đó chỉ tồn tại ở trạng thái `results` → trình đọc màn hình thấy một `aria-controls` treo | typescript |
+| R10 | LOW | `api/projects/route.test.ts:63,72` | Hai khẳng định "không nạp `@/server/projects`" **phụ thuộc thứ tự test trong file**: `beforeEach` gọi `vi.clearAllMocks()` nên đổi chỗ hai ca này xuống dưới thì chúng **vẫn xanh một cách rỗng** | typescript |
+| R11 | LOW | `features/tasks/tasks-view.tsx:56` | `pathname` thô vào `router.replace` không qua `isSafeInternalPath`, trong khi `drive-notice.ts` (chính file xuất `searchWithout`) có sẵn guard đó. **Không khai thác được** hiện tại (Next chuẩn hoá đường dẫn, `TasksView` chỉ render ở `/tasks`) — là lệch tiền lệ phòng vệ | security |
+| R12 | LOW | `search-dialog.tsx:160` | `window.open(url, "_blank", "noreferrer")` — spec cho `noreferrer` kéo theo `noopener` nên **đã đủ**, nhưng `create-doc-dialog.tsx:193` viết `"noopener noreferrer"`, hai chỗ không cùng chuỗi | security |
+| R13 | LOW | `api-envelope.ts` | `ApiEnvelopeError` vẫn đặt `this.name = "CreateDocRequestError"` | layer |
+| R14 | LOW | `components/ui/modal.tsx:26-28` | Bản sửa đọc `document.activeElement` **trong lúc render** — đúng với mọi chỗ dùng hiện tại (Modal luôn mount ngay sau tương tác) nhưng là điều kiện ngầm chưa ghi ở đâu | typescript |
+| R15 | LOW | `search-dialog.tsx:41-42` vs `:80-84` | Comment nói `<Suspense>` đặt vậy "để khung + **ô nhập** không biến mất", nhưng `SearchInput` nằm **bên trong** boundary nên lúc suspend không có ô nhập. Chỉ ở lần mở đầu phiên; comment nói sai cấu trúc | typescript |
+| R16 | LOW | `server/projects.test.ts:186-197`, `search.test.ts:229-239`, `search-entries.test.ts:263-273` | Vài khẳng định **rỗng** (đúng bất kể hàm làm gì, vì mock trả `[]`) hoặc chạm nhánh phòng thủ **không gọi tới được** từ chỗ dùng thật — làm số test đẹp lên chứ không chặn hồi quy nào | typescript |
+| R17 | LOW | `domain/search-entries.ts:113-117` | Nhánh `FILE_NOT_DRIVE_URL_REASON` không tới được lúc chạy thật (cả hai nguồn đã bảo đảm `url` là `null` hoặc Drive hợp lệ). Code phòng thủ hợp lý | typescript |
+
+**Không phải phát hiện, đã kiểm và đúng** (ghi lại để vòng sau khỏi soi lại): ranh giới
+`components/layout` ↛ `features/` đạt (ESLint không chặn luật này, đã grep tay); `domain/` không
+import trái luật và không mutate đầu vào; `GET /api/projects` lọc `userId`, không rò cột nhạy cảm
+(`it.each` khoá 4 cột), demo không nạp Prisma, lỗi không lộ chi tiết nội bộ, trần 1000; luật mở file
+có **ba** lớp kiểm trùng nhau và `isDriveUrl` chặn hết `javascript:`, `data:`, host giả, userinfo,
+Cyrillic, dấu chấm cuối, URL tương đối — `new URL` và `window.open` dùng **cùng** bộ phân tích nên
+không có parser differential; href encode kín (`//evil.example`, `../`, `?x=1#y`, `&task=` đều vô
+hại); không thêm scope Google, không đổi schema; không `console.*` trong code chạy thật; không
+`dangerouslySetInnerHTML` trong cả repo; `queryKey` không mang từ khoá người dùng gõ (test chốt bằng
+`hashKey`); không có cache nào không trần; mẫu "điều chỉnh state khi render" ở `tasks-view.tsx` đúng
+mẫu chính thức và không lặp vô hạn; schema đường đọc đã hết chỗ chặt hơn DB.
+
+**MEDIUM của security không sửa trong T023:** mỗi lần mở hộp thoại là 4 request (tối đa 2000 + 1000 +
+200 bản ghi + 1 lệnh Drive), route mới **không có rate limit** và không nhận tham số lọc; `refetch()`
+của nút Thử lại bỏ qua `staleTime`. Mục 1 đã đẩy rate limit / cache sang **T73** — chỉ cần T73 phủ cả
+`/api/projects` (route mới, chưa nằm trong danh sách T73 cũ).
 
 ## 5. Fix bug
 
