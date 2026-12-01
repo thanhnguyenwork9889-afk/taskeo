@@ -175,7 +175,7 @@ Review hai vòng (layer + typescript + security; hai vai sau chạy bằng `gene
 
 **Tài liệu đã cập nhật:** `docs/04-architecture.md` (bộ file `activity-card-*`, thẻ Tổng quan đầu tiên đọc dữ liệu nghiệp vụ thật qua API, đường đọc dùng `taskReadSchema`), `docs/06-api.md` (bên gọi client của hai route và hạn chế trần `limit` 200 so với cửa sổ 7 ngày), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-01
+**Merge vào develop:** commit `da6648e`, 2026-12-01
 
 **Sheet nhiệm vụ:** dòng T41 chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
