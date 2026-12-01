@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T024-jsdom-component-tests` |
 | Tạo từ | `develop` @ `965a0cb` |
-| Trạng thái | 3-build (chờ người dùng duyệt kế hoạch ở mục 2) |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: **không có dòng trong sheet**. Người dùng yêu cầu ngay sau T023, khi báo cáo cuối của T023 chỉ
@@ -153,7 +153,10 @@ Rủi ro / phụ thuộc:
   **không** viết harness tự dựng lại effect của `AppShell` — đó đúng là kiểu test tautology mà T022 và
   T023 đã bị bắt.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-01) · ☐ bỏ qua (`--yes`)
+
+Người dùng duyệt nguyên kế hoạch, gồm cả hai điều Claude tự chốt: ngưỡng `npm test` ≤ 30 s,
+và cắt P6 sang "Việc để sau" nếu nó sa lầy quá một lượt.
 
 ## 3. Thực hiện + kiểm thử
 
