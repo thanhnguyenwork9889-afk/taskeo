@@ -63,6 +63,11 @@ src/
 │   ├── task-filters.ts stats.ts dates.ts
 │   ├── seed.ts                  Dữ liệu mẫu cho chế độ demo; sampleRangeEvents(today) rải sự kiện quanh tuần chứa today cho lưới trang Lịch (T021)
 │   └── *.test.ts
+├── test/              Hạ tầng test dùng chung (T024, không phải code chạy thật)
+│   ├── setup-jsdom.ts    setupFiles của project `jsdom`: jest-dom, cleanup(), stub `scrollIntoView`
+│   ├── render.tsx        renderInShell: QueryClientProvider ngoài → UIContext trong → Suspense, đúng thứ tự AppShell; đặt được isDemo / driveConnected; trả spy notify / openCreate / openSearch / router
+│   ├── next-navigation.ts  factory mock `next/navigation` (useRouter() thật **ném** nếu không có AppRouterContext); `vi.mock` phải khai ở **từng file test**, không ở setupFiles
+│   └── server-only-stub.ts
 ├── store/             4. State phía client
 │   └── workspace-store.ts       Store chế độ demo (localStorage)
 ├── components/        5. UI dùng chung
@@ -117,6 +122,8 @@ Lớp trên được import lớp dưới, **không có chiều ngược lại**
 | Màn hình, card, bảng cho một nghiệp vụ | `src/features/<nghiệp-vụ>/` |
 | Component dùng ở nhiều feature, không biết gì về nghiệp vụ | `src/components/ui/` |
 | Hàm tính toán, lọc, validate | `src/domain/` (kèm `*.test.ts`) |
+| Test cho logic thuần | `*.test.ts` cạnh file nó kiểm → project **`node`**. Vẫn là lựa chọn mặc định: nhanh, không cần DOM. Tách được thành hàm thuần thì vẫn nên tách |
+| Test cho component / hook | `*.test.tsx` cạnh file nó kiểm → project **`jsdom`** (T024). Dành cho thứ chỉ thấy được khi render thật: phần **nối dây** (hook nào gọi query nào), bàn phím, focus, các trạng thái tải / lỗi / lời mời. **Phải nằm trong `src/`** — đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ qua **im lặng** |
 | Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`) |
 | API route mới | `src/app/api/<resource>/route.ts`: `getApiUserId()` → validate bằng Zod → `import()` động hàm trong `src/server/<resource>.ts` (để chế độ demo không khởi tạo Prisma); GET gọi `await connection()` ở dòng đầu |
 | Biến môi trường mới | `src/config/env.ts` + cả ba file `.env*.example` + [01-environment.md](01-environment.md) |

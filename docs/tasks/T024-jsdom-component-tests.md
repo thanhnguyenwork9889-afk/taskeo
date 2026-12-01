@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T024-jsdom-component-tests` |
 | Tạo từ | `develop` @ `965a0cb` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: **không có dòng trong sheet**. Người dùng yêu cầu ngay sau T023, khi báo cáo cuối của T023 chỉ
@@ -162,7 +162,75 @@ và cắt P6 sang "Việc để sau" nếu nó sa lầy quá một lượt.
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 hai vitest project | `25a1533` | 5 (`jsdom-env.test.tsx`) | ✅ | ✅ | ✅ | ✅ |
+| P2 helper + test demo | `9fddf19` | 6 | ✅ | ✅ | ✅ | ✅ |
+| P3 `Modal` trả focus | `c6c7da4` | 12 | ✅ | ✅ | ✅ | ✅ |
+| P4 nối dây bốn `useQuery` | `c3b2fc6` | 4 | ✅ | ✅ | ✅ | — |
+| P5 hộp thoại tìm kiếm | `79ebd1b` | 14 | ✅ | ✅ | ✅ | — |
+| P6 phím tắt Ctrl+K | `3a07627` | 10 | ✅ | ✅ | ✅ | — |
+| P7 sửa comment đã sai | `9b005b5` | 0 (chỉ comment) | ✅ | ✅ | ✅ | ✅ |
+| P8 tài liệu | `a978bf0` | 0 | ✅ | ✅ | ✅ | ✅ |
+
+Tổng sau P6: **106 file / 3157 test** (trước T024: 101 / 3106, tức **+51**), `npm test` **16,9 s**
+— ngưỡng đã chốt là ≤ 30 s, baseline 101 file chạy ~14–19 s tuỳ lúc. Thêm project `jsdom` **không**
+làm chậm đáng kể: môi trường jsdom chỉ tốn ~0,85 s.
+
+### Bảng đột biến — tất cả đã chạy thật, đỏ đúng chỗ
+
+Đây là phần quyết định T024 có giá trị hay chỉ là thêm một lớp test chạy qua.
+
+| Mã | Tạm phá | Kết quả | Ai chạy |
+|---|---|---|---|
+| M1 | đổi chỗ `useQuery(plan.projects)` ↔ `useQuery(plan.spaces)` | **đỏ 1 ca**, 9 ca xanh — và `typecheck` **vẫn xanh** (cùng kiểu `NamedOption[]`), tức chỉ test bắt được | P4 |
+| M2 | bỏ `!isDemo` trong `searchQueryGates` | **đỏ 1 ca**, `fetch` bị gọi 4 lần | P2 |
+| M3 | bỏ nhánh `isDemo ?` ở `SearchDialogBranch` | **đỏ 2 ca** của `SearchDialog`; ba ca `fetch` **vẫn xanh** | P2 |
+| M4 | hoàn nguyên `7486801` (chụp `previous` về lại trong effect) | **đỏ đúng ca có `<input autoFocus>`**; ca đóng bằng nút X **vẫn xanh** | P3 |
+| M5 | bỏ guard `document.querySelector('[role="dialog"]')` | **đỏ 2 ca**, 8 ca xanh | P6 |
+| — | bỏ guard `isComposing` ở `search-dialog.tsx` | **đỏ 2 ca IME** | Claude |
+| — | bỏ nhánh `!driveConnected` ở `searchDocsGroupState` | **đỏ 3 ca** ở hai file | Claude |
+
+**Hai dòng "vẫn xanh" ở trên mới là phần đáng giá**, vì chúng chứng minh hai trực giác sai:
+
+1. **M3 — khẳng định trên `fetch` không chặn được việc bỏ nhánh demo.** Kế hoạch (mục 2) của tôi
+   viết rằng `fetch` spy sẽ chặn M2 ở cấp hộp thoại. Sai: ở chế độ demo, `SearchDialogBranch` chọn
+   `DemoSearchBody` nên hook **không hề gọi `useQuery`** — bỏ `!isDemo` vẫn 0 request và test vẫn
+   xanh. P2 phải tách làm hai: lớp cổng kiểm bằng component gọi **thẳng** `useApiSearchResults`
+   (chỗ M2 chết), lớp nhánh kiểm bằng `SearchDialog` thật (chỗ M3 chết). Và thêm một ca **đối
+   chiếu** (configured → `fetch` **có** gọi), để "không gọi" không xanh một cách rỗng vì hook chưa
+   bao giờ chạy.
+2. **M4 — test `Modal` thiếu `<input autoFocus>` là test rỗng.** Ca "đóng bằng nút X" xanh ở **cả**
+   bản đúng lẫn bản lỗi, vì `previous` đọc ở đầu effect, trước `first?.focus()`. Chỉ ca có ô nhập
+   `autoFocus` mới tái hiện được lỗi thật.
+
+Và chọn đột biến cũng phải cẩn thận: **M1 chỉ dùng được cặp `projects ↔ spaces`** — mọi cặp khác có
+kiểu dữ liệu khác nên `tsc` bắt trước, chứng minh bằng chúng là tự lừa mình.
+
+### Ghi chú thực hiện
+
+- `@testing-library/jest-dom` pin **^7.0.1** chứ không phải 8.x: bản 8 khai peer `vitest ">=5 <6"`
+  nên `npm i -D` đòi nâng vitest lên 5. **Không** dùng `--force` / `--legacy-peer-deps`; nâng được
+  khi nào repo nâng vitest. Các gói khác: `jsdom` 31.0.1, `@testing-library/react` 16.3.3,
+  `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.13.
+- **Không** thêm `@vitejs/plugin-react` (đã kiểm: `tsconfig` có `"jsx": "react-jsx"`, Vite chuyển
+  vào `tsconfigRaw` của esbuild nên JSX tự chạy automatic runtime).
+- `setup-jsdom.ts` stub **đúng một** API: `scrollIntoView`. `matchMedia` / `ResizeObserver` /
+  `IntersectionObserver` grep ra 0 chỗ dùng nên không thêm sẵn.
+- **Cái bẫy `act` + Suspense**, gặp thật ở cả P2, P4 và P5: `render()` / `user.click` chạy trong một
+  `act` **đồng bộ**; nếu lượt render đó suspend thì React xả hàng chờ của act ngoài cùng rồi **bỏ**
+  phần còn lại, nên `findBy…` chờ mãi ở fallback. Với component có boundary **bên trong** (như
+  `SearchDialog` trong `Modal`) thì test **vẫn xanh** nhưng đang gõ vào ô nhập của fallback. Cách
+  sạch: `await act(async () => { fireEvent.click(…) })` — act đồng bộ lồng trong một act được await.
+  Đã ghi vào comment của `src/test/render.tsx` và các file test liên quan.
+- P5 cố ý **không** chạy đột biến lúc đang làm, vì P4/P6 chạy test song song và sửa tạm file
+  production sẽ làm lượt chạy của họ đỏ oan. Hai đột biến của P5 do Claude chạy sau khi hai phần kia
+  xong (hai dòng cuối bảng trên).
+- P6 **không bị cắt** như dự phòng trong kế hoạch. Nó render `AppShell` thật và chỉ mock component
+  con; hai ca phủ định (Ctrl+Shift+K, Ctrl+Alt+K) kết bằng một cú Ctrl+K thật rồi khẳng định mở
+  được — nếu không, một lỗi ở lớp gửi phím của `user-event` cũng làm test xanh mà chẳng chặn gì.
+- P3 phải **bỏ một khẳng định**: focus sau khi bấm lớp phủ. `user-event` dọn focus **sau** khi
+  dispatch `mousedown`, còn `act` đã tháo `Modal` **ngay trong lúc** dispatch, nên thứ tự ngược với
+  trình duyệt thật. Giới hạn môi trường test, không phải lỗi `Modal`; đường trả focus vẫn có hai ca
+  Esc và nút X giữ. Để reviewer soi lại.
 
 ## 4. Review code
 
