@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T025-upgrade-vitest` |
 | Tạo từ | `develop` @ `751935b` |
-| Trạng thái | 3-build (chờ duyệt kế hoạch) |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: **không có dòng trong sheet**. Việc này do review bảo mật của T024 nêu ra và người dùng yêu cầu
@@ -131,7 +131,7 @@ Rủi ro / phụ thuộc:
 - Hai advisory của chuỗi `prisma` **sẽ vẫn còn** sau nhiệm vụ này. Đó là chủ ý, không phải thiếu sót.
 - `npm test` có thể chậm đi; ngưỡng 30 s của T024 vẫn áp.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
