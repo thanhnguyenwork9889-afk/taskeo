@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T023-search-palette` |
 | Tạo từ | `develop` @ `743ec1b` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T44** "Tìm kiếm Ctrl+K (task, dự án, tên file)".
@@ -308,9 +308,32 @@ của nút Thử lại bỏ qua `staleTime`. Mục 1 đã đẩy rate limit / ca
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| **R1** HIGH | **Đã sửa — bỏ chia cache, hộp thoại dùng khoá riêng** `["search","tasks"\|"spaces"\|"projects"\|"files"]`. Hoàn nguyên P5: `API_TASKS_QUERY_KEY` về lại `features/dashboard/activity-card-query.ts` (giá trị khoá không đổi), bỏ `API_PROJECTS_QUERY_KEY` khỏi `query-keys.ts`. Comment đầu `query-keys.ts` ghi rõ T023 **đã thử rồi hoàn nguyên** và vì sao: chia khoá chỉ an toàn khi **toàn bộ** options giống nhau, không chỉ hình dạng dữ liệu. Test chốt không tái diễn: cả bốn khoá của hộp thoại khác `hashKey` với `["api-tasks"]`, `API_SPACES_QUERY_KEY`, `apiProjectsQueryKey("s1")`, `driveFilesQueryKey({kind:undefined,limit:100})`, `driveFilesQueryKey({limit:20})`, và không bên nào là tiền tố bên kia. **Cân nhắc phương án khác:** reviewer đề xuất trước hết là gộp options về một chỗ cho ba bên dùng chung — không chọn vì phải đổi lớp lỗi của `activity-card-state` / `drive-files-state` cùng test của chúng, tức sửa sâu vào code đã xong của T022 / T018 ngay trong bước fix. **Cái giá đã chấp nhận:** `/api/tasks` và `/api/files` có thể được gọi hai lần khi cả hai bên cùng mount (chặn bởi `staleTime` 60 s), và invalidate `DRIVE_FILES_QUERY_KEY` sau khi tạo / gắn tài liệu không làm mới danh sách của hộp thoại (trễ tối đa 60 s) | `9fe7f46` |
+| **R2** MEDIUM | Đã sửa. Thêm hàm thuần `searchQueryPlan(gates)` trả đủ bốn object options theo đúng cặp cổng ↔ nguồn; `use-search-data.ts` chỉ còn `useQuery(plan.tasks)`… nên không còn chỗ nào viết tay `enabled`. Test bằng ma trận "chỉ cờ X bật" / "chỉ cờ X tắt" cho mọi cặp → **đổi chỗ hai cờ là test đỏ** (agent đã kiểm chứng: tạm đổi `gates.tasks` → `gates.files` ⇒ 2 test đỏ). Bỏ `open: true` hardcode: `SearchDialog` nhận prop `open`, `AppShell` truyền `open={searchOpen}`, **vẫn giữ** mount có điều kiện (hai lớp chắn) | `9fe7f46` |
+| **R3** MEDIUM | Đã sửa. `WeakMap<SearchEntry, …>` ở phạm vi module trong `domain/search.ts` nhớ bản đã chuẩn hoá của từng entry — `WeakMap` chứ không `Map` nên bản ghi tự biến mất cùng entry, **không bao giờ phình** (T020 từng bị RSS phình vì cache không trần). Chữ ký công khai không đổi, bên gọi không sửa gì, **25 test cũ xanh nguyên không sửa một dòng**. Đo trên 3200 entry (2000 công việc mô tả ~5000 ký tự): mỗi ký tự gõ **37 ms → 3–8 ms**, ký tự đầu trả tiền một lần ~64 ms | `9fe7f46` |
+| **R4** MEDIUM | Đã sửa. Chuyển `matchesQuery` sang `domain/search.ts` (cạnh `normalizeSearchText`) và re-export từ `ui-context.tsx` dưới đúng tên cũ — **9 file feature không sửa dòng nào**, đúng khuôn D2 đã dùng cho `api-envelope`. Thêm 7 test, gồm ca ghim sự trái ngược có chủ ý với `searchEntries` (rỗng → `true` vs rỗng → 0 kết quả) kèm comment "đừng sửa cho giống nhau" | `9fe7f46` |
+| **R5** MEDIUM | Đã sửa. `if (event.nativeEvent.isComposing) return;` đầu `onKeyDown` → Enter / ↑ / ↓ lúc IME đang soạn thuộc về bộ gõ. Không unit test được → đã thêm vào danh sách nghiệm thu tay | `9fe7f46` |
+| **R6** MEDIUM | Đã sửa `docs/04-architecture.md`: thêm dòng `features/tasks/task-param.ts` + việc `tasks-view` đọc `?task=`; sửa mô tả `query-keys.ts` cho khớp sau khi hoàn nguyên R1 (đây mới là chỗ sai thật, không phải dòng dashboard); thêm `searchWithout` / `internalLocation` vào mô tả `drive-notice.ts` | `9fe7f46` |
+| **R7** LOW | Đã sửa. `app-shell.tsx` tính `dialogOpen = createRequest !== null \|\| searchOpen`, phím tắt vẫn `preventDefault()` (để Firefox không kéo focus khỏi modal) nhưng không mở thêm. **Đã nghiệm thu tay:** mở Tạo mới rồi Ctrl+K → vẫn đúng 1 `[role=dialog]` | `9fe7f46` |
+| **R8** LOW | Đã sửa. `<h1>Công việc</h1>` nhận `tabIndex={-1}` + ref; `close()` trả focus về `trigger.current` nếu còn trong DOM, ngược lại về tiêu đề. **Đã nghiệm thu tay:** mở drawer từ `?task=` rồi Esc → focus là `H1 "Công việc"`, không còn rơi về `<body>` | `9fe7f46` |
+| **R9** LOW | Đã sửa: `aria-controls={expanded ? SEARCH_LISTBOX_ID : undefined}` | `9fe7f46` |
+| **R10** LOW | Đã sửa. Thêm `freshGET()` = `vi.resetModules()` + `vi.doMock(...)` + `await import("./route")`. Agent phát hiện **`vi.resetModules()` một mình là không đủ**: factory của `vi.mock` chỉ chạy một lần cho cả file nên lần nạp mới lấy lại bản mock đã cache và cờ vẫn không được gọi dù route có nạp module. Đã tự kiểm bằng hai bản tạm (đổi thứ tự test → vẫn đúng; bản route bỏ nhánh thoát sớm → đỏ đúng hai ca), file tạm đã xoá. Thêm một ca chốt "nạp đúng một lần" | `9fe7f46` |
+| **R11** LOW | Đã sửa. Xuất `internalLocation(pathname, search)` từ `drive-notice.ts` dùng lại `isSafeInternalPath`; `cleanedLocation` nay gọi nó (hành vi không đổi, test cũ giữ nguyên); `useTaskParam` dùng `internalLocation`. +4 test | `9fe7f46` |
+| **R12** LOW | Đã sửa: `window.open(url, "_blank", "noopener,noreferrer")` cho tường minh và đồng nhất với `create-doc-dialog.tsx` | `9fe7f46` |
+| **R13** LOW | **Bỏ qua, ghi lại:** `ApiEnvelopeError` giữ `this.name = "CreateDocRequestError"`. Chuỗi đã vào test T017 và có thể nằm trong log; `.name` không được dùng trong logic nào. Việc dọn riêng, không chặn merge | — |
+| **R14** LOW | Đã sửa (chỉ JSDoc): `Modal` nay ghi rõ **điều kiện dùng** — phải mount có điều kiện đúng lúc mở, không render sẵn rồi mới hiện, vì `previous` chụp `document.activeElement` ngay lượt render đầu | `9fe7f46` |
+| **R15** LOW | Đã sửa **cấu trúc**, không chỉ comment: `fallback` của `<Suspense>` nay là chính `SearchInput` (state `query` nằm ở `SearchDialog`, **ngoài** boundary) + khung chờ, nên lúc `useViewer()` suspend ô nhập có mặt và gõ được. Agent nêu một hệ quả nhỏ **chưa kiểm bằng trình duyệt**: khi body thật mount, node `<input>` bị thay nên con trỏ nhảy về cuối chuỗi đã gõ (giá trị giữ nguyên) — chỉ ở lần mở đầu phiên, chế độ `configured`. Đã ghi vào "Việc để sau" | `9fe7f46` |
+| **R16** LOW | **Bỏ qua, ghi lại:** vài khẳng định rỗng / chạm nhánh phòng thủ không gọi tới được. Không xoá (vô hại) nhưng không tính là vùng phủ; vùng phủ thật thiếu là R2 / R4 — cả hai đã sửa ở trên | — |
+| **R17** LOW | **Bỏ qua, ghi lại:** nhánh `FILE_NOT_DRIVE_URL_REASON` không tới được lúc chạy thật vì cả hai nguồn đã bảo đảm `url` là `null` hoặc Drive hợp lệ. Giữ làm code phòng thủ — đúng với nguyên tắc ba lớp kiểm mà security review đã khen | — |
+| MEDIUM của security (rate limit / tải trọng) | **Không sửa trong T023** theo đúng khuyến nghị của chính reviewer: mục 1 đã đẩy rate limit / cache sang **T73**. Chỉ ghi thêm vào "Việc để sau" rằng T73 phải phủ cả `/api/projects` — route mới, chưa nằm trong danh sách T73 cũ | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: **xanh cả 4**, 101 file / **3106 test** (trước bước 5: 3075, tức +31).
+
+Nghiệm thu tay lại sau khi sửa (chế độ demo, cùng cách dựng ở mục 3 — hộp thoại đổi cấu trúc khá
+nhiều nên kiểm lại chứ không tin suông): Ctrl+K mở và gõ ra kết quả đúng nhóm ✅ · Ctrl+K lúc hộp
+thoại Tạo mới đang mở không dựng lớp thứ hai (R7) ✅ · Esc trả focus về nút đã mở ✅ · chọn công việc
+→ `/tasks?task=t-1` + drawer ✅ · đóng drawer → focus về `<h1>Công việc</h1>`, URL sạch (R8) ✅ ·
+**không một request `/api` nào** ✅.
 
 ## 6. Review lại
 
