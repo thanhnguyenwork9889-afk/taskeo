@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Bell, ChevronDown, Menu, Plus, Search } from "lucide-react";
 import { signOutAction } from "@/server/auth/actions";
 import { isOverdue } from "@/domain/dates";
@@ -90,16 +90,13 @@ function NotificationsMenu({ open, onToggle, onClose }: { open: boolean; onToggl
 }
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
-  const { query, setQuery, openCreate } = useUI();
-  const search = useRef<HTMLInputElement>(null);
+  const { query, setQuery, openCreate, openSearch } = useUI();
   const [panel, setPanel] = useState<Panel>(null);
 
+  // Chỉ còn Esc đóng panel đang mở. Ctrl+K từ T023 mở hộp thoại tìm kiếm (listener ở `AppShell`),
+  // không còn focus vào ô lọc dưới đây nữa.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        search.current?.focus();
-      }
       if (event.key === "Escape") setPanel(null);
     };
     window.addEventListener("keydown", onKey);
@@ -116,15 +113,22 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       <div className="flex min-w-0 flex-1 items-center gap-3 text-[#7C7B8A]">
         <Search className="h-5 w-5 shrink-0" aria-hidden />
         <input
-          ref={search}
           type="search"
-          aria-label="Tìm kiếm trong workspace"
+          aria-label="Lọc danh sách trên trang này"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Tìm công việc, dự án, tài liệu..."
+          placeholder="Lọc trên trang này..."
           className="min-h-11 w-full min-w-0 max-w-[360px] bg-transparent text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
         />
-        <kbd className="whitespace-nowrap rounded border border-[#E8E8EF] bg-[#FAFAFC] px-1.5 py-1 text-xs">Ctrl K</kbd>
+        {/* Ô trên chỉ lọc trang đang mở; nút này mở hộp thoại tìm cả workspace (T023). */}
+        <button
+          type="button"
+          onClick={openSearch}
+          aria-label="Tìm toàn workspace (Ctrl K)"
+          className={cx(control, "flex shrink-0 items-center px-1 hover:bg-brand-faint")}
+        >
+          <kbd className="whitespace-nowrap rounded border border-[#E8E8EF] bg-[#FAFAFC] px-1.5 py-1 text-xs">Ctrl K</kbd>
+        </button>
       </div>
       <button type="button" onClick={() => openCreate({ kind: "task" })} className={primaryButton}>
         <Plus className="h-4 w-4" aria-hidden />
@@ -156,7 +160,7 @@ function MobileIdentity() {
 }
 
 export function MobileHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
-  const { query, setQuery } = useUI();
+  const { query, setQuery, openSearch } = useUI();
   const overdue = useOverdueCount();
   const [searching, setSearching] = useState(false);
 
@@ -193,12 +197,17 @@ export function MobileHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
           <input
             autoFocus
             type="search"
-            aria-label="Tìm kiếm trong workspace"
+            aria-label="Lọc danh sách trên trang này"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Tìm kiếm trong workspace..."
+            placeholder="Lọc trên trang này..."
             className={field}
           />
+          {/* Đường mở hộp thoại tìm cả workspace trên mobile: Ctrl+K không tồn tại trên điện thoại (T023 · D6). */}
+          <button type="button" onClick={openSearch} className={cx(control, "mt-2 flex w-full items-center gap-2 px-1 text-sm text-brand-ink")}>
+            <Search className="h-4 w-4 shrink-0" aria-hidden />
+            Tìm toàn workspace
+          </button>
         </div>
       )}
     </>

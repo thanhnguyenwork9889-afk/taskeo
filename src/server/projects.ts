@@ -20,6 +20,13 @@ const projectSelect = {
 /** Số dự án tối đa trong một không gian: `createProject` chặn ở đây, `listProjects` cắt ở đây. */
 export const MAX_PROJECTS_PER_SPACE = 200;
 
+/**
+ * Trần cho danh sách **mọi** dự án của một người dùng (`listAllProjects`). Khác
+ * `MAX_PROJECTS_PER_SPACE` (trần mỗi không gian): 200 không gian × 200 dự án vượt xa 1000, nên
+ * đây là trần cắt bớt để không truy vấn không chặn, không phải giới hạn khi tạo.
+ */
+export const MAX_PROJECTS_PER_USER = 1000;
+
 export type CreateProjectResult =
   | { ok: true; project: Project }
   | { ok: false; reason: "not_found" | "conflict" | "limit" };
@@ -137,6 +144,20 @@ export async function listProjects(userId: string, spaceId: string): Promise<Pro
     orderBy: [{ order: "asc" }, { createdAt: "asc" }],
     select: projectSelect,
     take: MAX_PROJECTS_PER_SPACE,
+  });
+  return records.map(projectFromRecord);
+}
+
+/**
+ * Mọi dự án của người dùng, không phân biệt không gian (cho hộp thoại tìm kiếm Ctrl+K).
+ * Sắp `createdAt` rồi `id` để thứ tự tất định (`order` chỉ duy nhất trong một không gian).
+ */
+export async function listAllProjects(userId: string): Promise<Project[]> {
+  const records = await prisma.project.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: projectSelect,
+    take: MAX_PROJECTS_PER_USER,
   });
   return records.map(projectFromRecord);
 }

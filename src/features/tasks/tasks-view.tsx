@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
+import { internalLocation, searchWithout } from "@/components/layout/drive-notice";
 import { useUI } from "@/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "@/domain/task-filters";
+import type { Task } from "@/domain/types";
 import { APP_NAME } from "@/config/app";
 import { useWorkspace } from "@/store/workspace-store";
 import { control, cx, primaryButton } from "@/components/ui/styles";
+import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "./task-param";
 import { TaskDrawer } from "./task-drawer";
 import { TaskFiltersBar } from "./task-filters-bar";
 import { TaskKanban } from "./task-kanban";
@@ -19,10 +22,43 @@ const VIEWS: { id: View; label: string; icon: typeof List }[] = [
   { id: "kanban", label: "Kanban", icon: LayoutGrid },
 ];
 
-/** `?due=overdue` (từ thông báo) đặt bộ lọc ban đầu; đổi URL thì tạo lại bộ lọc. */
+/**
+ * `?due=overdue` (từ thông báo) đặt bộ lọc ban đầu; đổi URL thì tạo lại bộ lọc.
+ *
+ * `?task=` **không** được đưa vào `key`: mỗi lần hộp thoại tìm kiếm mở một công việc,
+ * `TasksBoard` sẽ remount và xoá sạch bộ lọc người dùng đang đặt. Tham số đó xử lý bằng
+ * `useTaskParam` bên trong, không remount gì.
+ */
 export function TasksView() {
   const due = useSearchParams().get("due") === "overdue" ? "overdue" : "";
   return <TasksBoard key={due} initialDue={due} />;
+}
+
+/**
+ * Đồng bộ `?task=<id>` (hộp thoại tìm kiếm Ctrl+K, T023) với drawer chi tiết.
+ *
+ * Trả `paramId` (id cần mở, chỉ khi công việc đó có trong dữ liệu đang hiển thị — ngược lại
+ * `null`, không phải lỗi) và `clearParam()` để xoá tham số khỏi URL. Phải xoá khi đóng drawer:
+ * để tham số lại thì chọn **đúng** công việc đó lần nữa từ hộp thoại sẽ không mở lại được
+ * (URL không đổi → `paramId` không đổi → không có gì kích hoạt mở drawer).
+ */
+function useTaskParam(tasks: Task[]) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const values = params.getAll(TASK_QUERY_PARAM);
+  const paramId = selectedTaskId(parseTaskParam(values), tasks);
+  // `pathname` đi qua `internalLocation` (guard `isSafeInternalPath` của drive-notice.ts): cùng
+  // một luật cho mọi URL nội bộ đưa vào router, không dựa vào việc Next đã chuẩn hoá đường dẫn.
+  const target = internalLocation(pathname, searchWithout(params, TASK_QUERY_PARAM));
+  const present = values.length > 0;
+
+  return {
+    paramId,
+    clearParam: () => {
+      if (present) router.replace(target, { scroll: false });
+    },
+  };
 }
 
 function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
@@ -30,8 +66,21 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const { query, today, openCreate } = useUI();
   const [view, setView] = useState<View>("list");
   const [filters, setFilters] = useState<TaskFilters>({ ...EMPTY_FILTERS, due: initialDue });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { paramId, clearParam } = useTaskParam(tasks);
+  // Vào trang sẵn có `?task=<id>` thì drawer mở ngay từ lượt render đầu.
+  const [selectedId, setSelectedId] = useState<string | null>(paramId);
   const trigger = useRef<HTMLElement | null>(null);
+  // Mốc trả focus khi không có phần tử kích hoạt: xem `close()`.
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // `?task=<id>` đổi → mở drawer công việc đó (mẫu "điều chỉnh state khi dữ liệu đổi" ngay trong
+  // lúc render, không qua useEffect). Phải theo dõi cả lượt đổi về `null` (lúc `clearParam` xoá
+  // tham số), nếu không chọn lại **đúng** công việc đó từ hộp thoại tìm kiếm sẽ không mở lại được.
+  const [syncedParamId, setSyncedParamId] = useState<string | null>(paramId);
+  if (paramId !== syncedParamId) {
+    setSyncedParamId(paramId);
+    if (paramId !== null) setSelectedId(paramId);
+  }
 
   const visible = filterTasks(tasks, filters, { today, globalQuery: query, spaces, projects });
   const selected = tasks.find((t) => t.id === selectedId);
@@ -39,10 +88,21 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const open = (id: string) => {
     trigger.current = document.activeElement as HTMLElement | null;
     setSelectedId(id);
+    // Mở công việc khác bằng chuột: bỏ `?task=` cũ để URL không nói một việc mà drawer hiện việc khác.
+    clearParam();
   };
   const close = () => {
     setSelectedId(null);
-    trigger.current?.focus();
+    // Drawer mở từ `?task=` (đường của hộp thoại tìm kiếm Ctrl+K) không có phần tử kích hoạt nào
+    // trên trang này, và phần tử chụp được lúc mở bằng chuột có thể đã rời DOM (đổi bộ lọc, đổi
+    // chế độ xem, công việc bị xoá). Cả hai trường hợp `focus()` rơi về `<body>` → trả focus về
+    // tiêu đề trang, mốc ổn định đầu vùng nội dung (T023 · R8).
+    const back = trigger.current?.isConnected ? trigger.current : heading.current;
+    back?.focus();
+    // Quên phần tử cũ: lượt mở sau có thể đến từ `?task=` (công việc khác), lúc đó trả focus về
+    // hàng của công việc **trước** là sai chỗ. Gán trong handler, không gán lúc render.
+    trigger.current = null;
+    clearParam();
   };
   const create = () => openCreate({ kind: "task", spaceId: filters.spaceId || undefined, projectId: filters.projectId || undefined });
   const viewProps = { tasks: visible, spaces, projects, selectedId, onOpen: open, onCreate: create };
@@ -52,7 +112,10 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="mb-2 text-xs text-muted">{APP_NAME} / Công việc</p>
-          <h1 className="text-[28px] font-semibold tracking-tight">Công việc</h1>
+          {/* `tabIndex={-1}`: không vào thứ tự Tab, chỉ để `close()` gọi `.focus()` được. */}
+          <h1 ref={heading} tabIndex={-1} className="text-[28px] font-semibold tracking-tight">
+            Công việc
+          </h1>
           <p className="mt-2 text-sm text-muted">Từ ý tưởng đến hoàn thành, từng việc một.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

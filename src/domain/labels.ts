@@ -1,4 +1,5 @@
 import type { CalendarView } from "@/domain/calendar-window";
+import type { SearchGroupId } from "@/domain/search";
 import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/domain/types";
 
 export const TASK_STATUSES: readonly TaskStatus[] = ["TODO", "IN_PROGRESS", "PAUSED", "DONE"];
@@ -114,6 +115,14 @@ export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
   { short: "T7", full: "Thứ Bảy" },
   { short: "CN", full: "Chủ nhật" },
 ];
+
+/** Tiêu đề 4 nhóm kết quả của hộp thoại tìm kiếm Ctrl+K (T023), theo `SEARCH_GROUP_ORDER`. */
+export const SEARCH_GROUP_LABEL: Record<SearchGroupId, string> = {
+  task: "Công việc",
+  project: "Dự án",
+  space: "Không gian",
+  doc: "Tài liệu",
+};
 
 export interface SpacePaletteEntry {
   /** Màu chính (hex). */

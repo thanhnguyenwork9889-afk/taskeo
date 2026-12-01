@@ -24,9 +24,11 @@ describe("createDocDialogState", () => {
   });
 });
 
+// `description` là trường bắt buộc của `NamedOption` từ T023 (dùng chung cache với hộp thoại tìm
+// kiếm); hai hàm dưới chỉ đọc `id`.
 const SPACES = [
-  { id: "s1", name: "A" },
-  { id: "s2", name: "B" },
+  { id: "s1", name: "A", description: "" },
+  { id: "s2", name: "B", description: "" },
 ];
 
 describe("initialSpaceId", () => {
@@ -46,7 +48,7 @@ describe("initialSpaceId", () => {
 });
 
 describe("initialProjectId", () => {
-  const projects = [{ id: "p1", name: "P" }];
+  const projects = [{ id: "p1", name: "P", description: "" }];
 
   it("có trong danh sách → giữ, không có / rỗng → chuỗi rỗng", () => {
     expect(initialProjectId("p1", projects)).toBe("p1");

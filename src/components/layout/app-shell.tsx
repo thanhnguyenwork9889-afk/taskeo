@@ -8,6 +8,8 @@ import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "./drive-notice";
 import { MobileNav } from "./mobile-nav";
 import { QueryProvider } from "./query-provider";
+import { SearchDialog } from "./search-dialog";
+import { isSearchShortcut } from "./search-hotkey";
 import { Sidebar } from "./sidebar";
 import { MobileHeader, Topbar } from "./topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "./ui-context";
@@ -60,6 +62,28 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [createRequest, setCreateRequest] = useState<CreateRequest | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+
+  // Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. `preventDefault` kể cả khi không
+  // mở gì, để trình duyệt không nhảy vào ô tìm kiếm của nó (Firefox) và kéo focus ra khỏi hộp thoại
+  // đang mở. Đang có hộp thoại thì **không** mở thêm: hai `Modal` xếp lớp là hai `aria-modal` cùng
+  // lúc, trùng `id="modal-title"`, và Esc đóng cả hai rồi focus rơi về `<body>`.
+  //
+  // Hỏi DOM chứ không liệt kê state của từng hộp thoại: repo có 10 chỗ render `<Modal>`, trong đó
+  // sáu cái nằm ở `features/` và `drive-switch.tsx` với state cục bộ mà `AppShell` không thấy được
+  // (vòng review lại bắt đúng chỗ này — bản đầu chỉ biết hộp thoại tạo mới và chính nó).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSearchShortcut(event)) return;
+      event.preventDefault();
+      if (document.querySelector('[role="dialog"]') !== null) return;
+      openSearch();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openSearch]);
 
   useEffect(() => {
     if (!toast) return;
@@ -83,8 +107,11 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   }, []);
 
   const value = useMemo<UIContextValue | null>(
-    () => (now ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify: setToast, openCreate: setCreateRequest } : null),
-    [viewerPromise, now, query],
+    () =>
+      now
+        ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify: setToast, openCreate: setCreateRequest, openSearch }
+        : null,
+    [viewerPromise, now, query, openSearch],
   );
 
   if (!workspace || !value) return <ShellSkeleton />;
@@ -121,6 +148,16 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
             </div>
           )}
           {createRequest && <CreateDialog request={createRequest} onClose={() => setCreateRequest(null)} />}
+          {/*
+            Hai lớp chắn cho "chỉ gọi API khi đã mở": mount **có điều kiện** ở đây, và cờ `open`
+            truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> vì hộp thoại gọi
+            `useViewer()` và `AppShell` render ngoài Suspense — quên là cả shell trắng lúc tải.
+          */}
+          {searchOpen && (
+            <Suspense fallback={null}>
+              <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+            </Suspense>
+          )}
         </div>
       </UIContext.Provider>
     </QueryProvider>

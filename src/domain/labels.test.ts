@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { WEEK_START_DAY, type CalendarView } from "@/domain/calendar-window";
-import { CALENDAR_DIRECTION_LABEL, CALENDAR_VIEW_LABEL, CALENDAR_WEEKDAYS } from "@/domain/labels";
+import {
+  CALENDAR_DIRECTION_LABEL,
+  CALENDAR_VIEW_LABEL,
+  CALENDAR_WEEKDAYS,
+  SEARCH_GROUP_LABEL,
+} from "@/domain/labels";
+import { SEARCH_GROUP_ORDER } from "@/domain/search";
 
 // Nhãn tiếng Việt theo `CalendarView` + nhãn thứ trong tuần (T021 · R2 / R11): chúng từ
 // `features/calendar/*` chuyển về đây, nên ghim lại đúng chuỗi đang hiện trên giao diện —
@@ -60,5 +66,23 @@ describe("CALENDAR_WEEKDAYS", () => {
 
   it("nhãn ngắn là key React của hàng nhãn thứ nên phải đôi một khác nhau", () => {
     expect(new Set(CALENDAR_WEEKDAYS.map((day) => day.short)).size).toBe(CALENDAR_WEEKDAYS.length);
+  });
+});
+
+describe("SEARCH_GROUP_LABEL", () => {
+  it("đủ nhãn cho cả 4 nhóm kết quả của hộp thoại tìm kiếm", () => {
+    expect(SEARCH_GROUP_LABEL).toEqual({
+      task: "Công việc",
+      project: "Dự án",
+      space: "Không gian",
+      doc: "Tài liệu",
+    });
+    expect(Object.keys(SEARCH_GROUP_LABEL)).toHaveLength(SEARCH_GROUP_ORDER.length);
+  });
+
+  it("mọi nhóm trong SEARCH_GROUP_ORDER có nhãn không rỗng và đôi một khác nhau", () => {
+    const labels = SEARCH_GROUP_ORDER.map((group) => SEARCH_GROUP_LABEL[group]);
+    for (const label of labels) expect(label.trim().length).toBeGreaterThan(0);
+    expect(new Set(labels).size).toBe(SEARCH_GROUP_ORDER.length);
   });
 });

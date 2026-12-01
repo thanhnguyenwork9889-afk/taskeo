@@ -32,6 +32,11 @@ export interface UIContextValue {
   setQuery: (value: string) => void;
   notify: (message: string) => void;
   openCreate: (request: CreateRequest) => void;
+  /**
+   * Mở hộp thoại tìm kiếm Ctrl+K (T023). Có mặt ở context vì ngoài phím tắt còn hai nút bấm mở
+   * nó (nút `Ctrl K` ở topbar, nút trên mobile) — Ctrl+K không tồn tại trên điện thoại.
+   */
+  openSearch: () => void;
 }
 
 export const UIContext = createContext<UIContextValue | null>(null);
@@ -56,9 +61,14 @@ export function useViewer(): ViewerInfo {
   return use(useUI().viewerPromise) ?? SIGNED_OUT;
 }
 
-/** So khớp không phân biệt hoa thường theo tiếng Việt. */
-export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
-  const needle = query.trim().toLocaleLowerCase("vi");
-  if (!needle) return true;
-  return fields.some((field) => field?.toLocaleLowerCase("vi").includes(needle));
-}
+/**
+ * `matchesQuery` lọc danh sách của trang đang mở. Hàm thuần nên nó **ở `@/domain/search`** cạnh
+ * `normalizeSearchText` (một nguồn chuẩn hoá duy nhất, dùng chung với hộp thoại Ctrl+K) và có test
+ * ở `search.test.ts` — trước T023 nó nằm trong file `.tsx` này, ngoài `include` của vitest (chỉ
+ * `.test.ts`), nên không test nào chạy qua nó.
+ *
+ * Re-export ở đây dưới **đúng tên cũ** nên 9 file `features/` đang
+ * `import { matchesQuery } from "@/components/layout/ui-context"` không phải sửa dòng nào — cùng
+ * khuôn mà `create-doc-api.ts` dùng cho `api-envelope.ts` (quyết định D2).
+ */
+export { matchesQuery } from "@/domain/search";

@@ -32,8 +32,10 @@ import {
   deleteProject,
   escapeLikePattern,
   getProject,
+  listAllProjects,
   listProjects,
   MAX_PROJECTS_PER_SPACE,
+  MAX_PROJECTS_PER_USER,
   updateProject,
 } from "./projects";
 
@@ -133,6 +135,73 @@ describe("listProjects", () => {
 
     expect(await listProjects(USER, "s-other")).toBeNull();
     expect(project.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("listAllProjects", () => {
+  it("lọc theo userId, sắp tất định, có take và select không cột nhạy cảm", async () => {
+    project.findMany.mockResolvedValue([record()]);
+
+    await listAllProjects(USER);
+
+    expect(project.findMany).toHaveBeenCalledTimes(1);
+    const args = project.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ userId: USER });
+    expect(args.orderBy).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
+    expect(args.take).toBe(MAX_PROJECTS_PER_USER);
+    expect(args.select).toEqual({
+      id: true,
+      spaceId: true,
+      name: true,
+      description: true,
+      status: true,
+      dueDate: true,
+    });
+    // Trần mỗi người dùng, không phải trần mỗi không gian.
+    expect(MAX_PROJECTS_PER_USER).toBe(1000);
+    expect(MAX_PROJECTS_PER_USER).not.toBe(MAX_PROJECTS_PER_SPACE);
+    expectAllWhereHaveUserId();
+  });
+
+  it.each(["userId", "order", "driveFolderId", "createdAt"])("không đọc cột %s", async (column) => {
+    project.findMany.mockResolvedValue([]);
+
+    await listAllProjects(USER);
+
+    expect(Object.keys(project.findMany.mock.calls[0][0].select)).not.toContain(column);
+  });
+
+  it("map qua projectFromRecord: dueDate về YYYY-MM-DD, description null → \"\"", async () => {
+    project.findMany.mockResolvedValue([
+      record({ id: "p1", dueDate: new Date("2026-12-31T00:00:00.000Z") }),
+      record({ id: "p2", spaceId: "s2", description: "Mô tả", status: "lạ" }),
+    ]);
+
+    expect(await listAllProjects(USER)).toEqual([
+      { id: "p1", spaceId: SPACE, name: "Dự án", description: "", status: "ACTIVE", dueDate: "2026-12-31" },
+      { id: "p2", spaceId: "s2", name: "Dự án", description: "Mô tả", status: "ACTIVE", dueDate: null },
+    ]);
+  });
+
+  it("không trả dự án của người khác (truy vấn luôn kèm userId)", async () => {
+    project.findMany.mockResolvedValue([]);
+
+    expect(await listAllProjects("user-2")).toEqual([]);
+    expect(project.findMany.mock.calls[0][0].where).toEqual({ userId: "user-2" });
+  });
+
+  it("danh sách rỗng → []", async () => {
+    project.findMany.mockResolvedValue([]);
+
+    expect(await listAllProjects(USER)).toEqual([]);
+  });
+
+  it("không đọc bảng space (không cần kiểm không gian)", async () => {
+    project.findMany.mockResolvedValue([]);
+
+    await listAllProjects(USER);
+
+    expect(space.findFirst).not.toHaveBeenCalled();
   });
 });
 
