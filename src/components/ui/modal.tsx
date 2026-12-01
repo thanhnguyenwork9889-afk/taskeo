@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import { control, cx } from "@/components/ui/styles";
 
@@ -21,6 +21,13 @@ const FOCUSABLE = `button:not([disabled]), [href], ${ENABLED_FIELDS}, [tabindex]
 /** Hộp thoại có giữ focus bên trong, đóng bằng Esc hoặc bấm ra ngoài, trả focus khi đóng. */
 export function Modal({ title, onClose, children, size = "md", initialFocusRef, dismissible = true }: ModalProps) {
   const dialog = useRef<HTMLDivElement>(null);
+  // Phần tử đang focus **trước khi** hộp thoại mở, để trả focus về đó lúc đóng. Phải chụp ngay
+  // trong lượt render đầu, không chụp trong effect: `autoFocus` của một ô nhập bên trong chạy
+  // trong lúc commit, tức **trước** mọi `useEffect`, nên chụp trong effect sẽ ra chính ô nhập đó
+  // và lúc đóng `.focus()` gọi trên node đã rời DOM — không trả focus về đâu cả (T023).
+  const [previous] = useState<HTMLElement | null>(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+  );
   const onCloseRef = useRef(onClose);
   const dismissibleRef = useRef(dismissible);
 
@@ -30,7 +37,6 @@ export function Modal({ title, onClose, children, size = "md", initialFocusRef, 
   }, [onClose, dismissible]);
 
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
     const root = dialog.current;
     const first = initialFocusRef?.current ?? root?.querySelector<HTMLElement>(ENABLED_FIELDS) ?? root?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus();
@@ -44,8 +50,8 @@ export function Modal({ title, onClose, children, size = "md", initialFocusRef, 
       window.removeEventListener("keydown", onKey);
       previous?.focus();
     };
-    // initialFocusRef là object của useRef (ổn định) → effect chỉ chạy khi mở.
-  }, [initialFocusRef]);
+    // initialFocusRef là object của useRef (ổn định), previous là state không đổi → effect chỉ chạy khi mở.
+  }, [initialFocusRef, previous]);
 
   return (
     <div
