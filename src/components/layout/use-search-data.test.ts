@@ -3,9 +3,10 @@ import { ApiEnvelopeError } from "./api-envelope";
 import type { SearchQueryGates } from "./search-query";
 import { searchQueryStates, type SearchQuerySnapshot, type SearchQuerySnapshots } from "./use-search-data";
 
-// `use-search-data.ts` là hook React nên không test được ở đây (`environment: "node"`, không có
-// test component trong repo). Chỉ một mảnh **thuần** được tách ra để kiểm: ánh xạ bốn `useQuery`
-// sang `SearchQueryStates` theo `SearchGroupId`. Mảnh này đáng kiểm vì hai chỗ dễ sai âm thầm:
+// `use-search-data.ts` là hook React nên file này (project `node`, `environment: "node"`) chỉ kiểm
+// mảnh **thuần** của nó: ánh xạ bốn `useQuery` sang `SearchQueryStates` theo `SearchGroupId`. Phần
+// nối dây và phần chạy thật của hook nằm ở `use-search-data.test.tsx` (project `jsdom`, T024).
+// Mảnh thuần ở đây vẫn đáng kiểm riêng vì hai chỗ dễ sai âm thầm:
 //   - tên nguồn (`files`) khác tên nhóm (`doc`) → đổi chỗ hai cờ là bug không ai thấy;
 //   - `hasData` phải là `data !== undefined`, nên **mảng rỗng vẫn là "đã có dữ liệu"** (nếu không
 //     thì tải xong mà 0 kết quả sẽ kẹt ở "đang tải" thay vì "không có kết quả").
