@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T024-jsdom-component-tests` |
 | Tạo từ | `develop` @ `965a0cb` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: **không có dòng trong sheet**. Người dùng yêu cầu ngay sau T023, khi báo cáo cuối của T023 chỉ
@@ -234,11 +234,45 @@ kiểu dữ liệu khác nên `tsc` bắt trước, chứng minh bằng chúng l
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Ba reviewer trên `git diff develop...HEAD`: `layer-reviewer`, `typescript-reviewer`, `security-reviewer`
+(hai vai sau chạy bằng `general-purpose`, như T020 / T022 / T023).
+
+**Không có CRITICAL. Hai HIGH, cả hai do vai TypeScript tìm ra — và cả hai là đúng loại lỗi mà T024
+sinh ra để diệt.** Vai TypeScript được giao thẳng câu hỏi "trong 51 test mới, ca nào là test rỗng?",
+và nó trả lời bằng cách tự chạy đột biến chứ không suy đoán.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| **R1** | **HIGH** | `use-search-data.test.tsx:105`, `app-shell.test.tsx:45` | **Cổng `open` lại thành code chết, ở cả ba tầng.** Hardcode `open: true` trong `use-search-data.ts` → **3157 test vẫn xanh**. Truyền `open={false}` ở `app-shell.tsx` → cũng xanh, dù chế độ configured sẽ không tải gì và hộp thoại ra "không có kết quả" mãi. Nguyên nhân: ca "chưa mở cũng không gửi request" đặt `isDemo: true`, mà `isDemo` đã tắt cả bốn cổng nên `open` không tham gia. **Claude đã tự kiểm lại: đúng, 3157 xanh** | typescript |
+| **R2** | **HIGH** | `search-dialog.tsx:361-362` | **Đường chuột của hộp thoại 0 test.** Xoá `onClick`, hoặc đổi chỗ `onPick` ↔ `onHover`, hoặc lệch chỉ số hover → 3157 test xanh. P5 chỉ gửi bàn phím, không ca nào click vào một `role="option"` | typescript |
+| R3 | MEDIUM | `use-search-data.test.tsx:105` | Test rỗng: không đột biến nào làm ca này đỏ mà không làm ca `:92` đỏ trước (hệ quả của R1) | typescript |
+| R4 | MEDIUM | `jsdom-env.test.tsx:32` | Test rỗng có điều kiện: ca `cleanup()` chỉ có nghĩa nếu ca trước vừa chạy. Đã tái hiện: `vitest run -t "cleanup"` → xanh trên một DOM chưa bao giờ render | typescript |
+| R5 | MEDIUM | `app-shell.tsx:151-155` | **P7 bỏ sót:** comment nói `<Suspense>` bọc ngoài là bắt buộc "quên là cả shell trắng" — nay sai, vì `SearchDialog` tự bọc boundary **trong** `Modal`. Chính ca mới `search-dialog.test.tsx:488` chứng minh điều đó. Xoá lớp ngoài → 3157 xanh | typescript |
+| R6 | MEDIUM | `use-search-data.ts:138` | **P7 bỏ sót:** comment nói "không còn chỗ viết tay `enabled` nên **không thể** nối lẫn hai cờ mà test vẫn xanh" — M1 chứng minh ngược lại. `searchQueryPlan` giữ cặp cờ↔options, còn cặp **dòng `useQuery`**↔nguồn thì do test mới giữ | typescript |
+| R7 | MEDIUM | `docs/07-workflow.md` mục "Hai tầng test" | Tài liệu T024 vừa viết **thiếu một luật**: nó biến `vi.mock("@/server/…")` thành việc thường ngày ở tầng component (3/4 file test mới) mà không nói rằng **mock tới đâu thì phần đó không còn được test**. Lần này vô hại (các luật quyền vẫn có `.test.ts` ở project `node`), nhưng đó là hình thái lỗi T022/T023 dịch lên một tầng, và tài liệu là nơi người sau bắt chước | security |
+| R8 | MEDIUM | `eslint.config.mjs`, `docs/04` bảng quy tắc import | **`src/test/` không có luật nào canh.** Không nằm trong bảng quy tắc import, không khớp `LAYER_RULES`. Nên hiện **không gì ngăn** code chạy thật import `@/test/render` (file này import `vitest` và `@testing-library/react`), và helper test import được cả `@/server/*` | **layer + security** (cả hai cùng chỉ ra) |
+| R9 | MEDIUM | `docs/tasks/T024…md` mục 1 | **Tiêu chí nghiệm thu của Claude nói quá:** "đặt nhầm đuôi thì thấy ngay, `.test.tsx` không bao giờ bị bỏ qua im lặng". Sai — file đặt **ngoài** `src/` vẫn bị bỏ qua im lặng. `docs/04` và `07` ghi đúng, chỉ mục 1 nói quá | layer |
+| R10 | MEDIUM | `vitest.config.ts:24` | Project `jsdom` không bật `clearMocks` / `unstubGlobals` → vệ sinh giữa các test phụ thuộc kỷ luật tay. `next-navigation.ts` giữ **một** router cấp module cho cả file, quên `resetMockRouter()` là số lần gọi rò sang test sau | typescript |
+| R11 | MEDIUM | `app-shell.test.tsx:92`, `search-dialog.test.tsx:144` | `localStorage.clear()` ở hai chỗ này **không dọn gì**: `workspace-store.ts` giữ `let state` cấp module và `load()` chỉ chạy một lần. Xoá hai dòng đó đi → 51 test vẫn xanh. `use-search-data.test.tsx` làm đúng (clear **rồi** `updateWorkspace`) | typescript |
+| R12 | MEDIUM | `use-search-data.test.tsx:203,222,231`, `search-dialog.test.tsx:90` | **`any` trá hình**: fixture khai `: unknown` nên TS không đối chiếu với `Task` / `NamedOption` / `DriveFileItem`. Thêm field bắt buộc vào schema → không được `tsc` nhắc, chỉ đỏ lúc chạy với thông điệp parse khó hiểu | typescript |
+| R13–R26 | LOW | nhiều chỗ | `jsdom-env` ca `stubGlobal` không chặn gì trong repo (tài liệu sống, nên gắn nhãn) · ca "đóng bằng nút X" của `modal.test.tsx` **không** chặn M4 (cần comment để người sau không bỏ `autoFocus` ở ca kia) · ca "chỉ bấm K" phá luật của chính file (không kết bằng Ctrl+K thật) · khẳng định "== n" trong `waitFor` · chốt sẵn sàng nhận cả `loading` · hai `fetch` giả xử lý URL lạ ngược nhau (một `throw`, một im lặng rơi về `files`) · thu hẹp kiểu thành `never` ở `render.tsx:142` · bề mặt helper chưa ai dùng (`openCreate`, `setQuery`, `queryClient`…) · `aria-expanded`/`aria-controls` không có gì chặn · stub `scrollIntoView` gán vô điều kiện · `useSearchParams` tạo object mới mỗi lần gọi · cast `activeElement as HTMLElement` · `docs/04` thiếu `jsdom-env.test.tsx` trong cây thư mục | typescript, layer, security |
+
+**Những chỗ đã kiểm và đúng** (ghi để vòng sau khỏi soi lại): hai `include` rời nhau thật, không file
+nào chạy hai lần (101+5 = 106 file, 3106+51 = 3157 test); `extends: true` có và bắt buộc; `setupFiles`
+chỉ áp cho `jsdom`, không rò sang `node`; chỉ stub một API và stub đó thật sự cần (jsdom 31 không có
+`scrollIntoView`); **5 devDependency đều ở `devDependencies`**, 48 entry lockfile mới đều `dev: true`
+và có `integrity`, **không** `--force` (0 ERESOLVE, `npm ls --all` 0 dòng `invalid`), lockfile khớp
+tuyệt đối với `node_modules/.package-lock.json` nên do npm sinh chứ không sửa tay; **không mảnh test
+nào lọt vào bundle production** (quét output build thật); không token / khoá / email thật trong test;
+cách chữa bẫy `act` + Suspense đúng và không sót (7 lượt chạy liên tiếp, 0 cảnh báo `act`);
+`renderInShell` khai đúng `UIContextValue` nên thiếu field là lỗi biên dịch; `app-shell.test.tsx`
+**không** phải tautology dù mock nhiều — nó vẫn kiểm thật 4 điều, trong đó ca `preventDefault` chạy
+trước nhánh `return` là ca khéo nhất file.
+
+**Ngoài phạm vi T024, cần nhiệm vụ riêng:** `npm audit` có 3 critical / 4 high, **toàn bộ có sẵn từ
+trước** trong chuỗi `vitest` 3.2.7 + `prisma` 6.19.3 (`tinypool`, `@vitest/mocker`, `cross-spawn`,
+`effect`). **Không gói nào trong 48 gói T024 thêm vào có advisory.** Nâng `vitest` sẽ mở luôn đường
+nâng `jest-dom` lên 8.
 
 ## 5. Fix bug
 
