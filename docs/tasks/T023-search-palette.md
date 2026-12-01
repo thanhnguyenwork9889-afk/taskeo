@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T023-search-palette` |
 | Tạo từ | `develop` @ `743ec1b` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T44** "Tìm kiếm Ctrl+K (task, dự án, tên file)".
@@ -55,25 +55,25 @@ và trừ `/docs` thì mọi trang vẫn lọc trên store demo.
 - Rate limit / cache / CSP cho route mới (T73).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Bấm Ctrl+K (và Cmd+K) ở bất kỳ trang nào trong `(app)` mở hộp thoại tìm kiếm với ô nhập đã
+- [x] Bấm Ctrl+K (và Cmd+K) ở bất kỳ trang nào trong `(app)` mở hộp thoại tìm kiếm với ô nhập đã
       được focus; Esc đóng và trả focus về phần tử trước đó.
-- [ ] Trong hộp thoại: ↑ / ↓ đổi kết quả đang chọn, Enter mở kết quả đó, click cũng mở; Tab không đi
+- [x] Trong hộp thoại: ↑ / ↓ đổi kết quả đang chọn, Enter mở kết quả đó, click cũng mở; Tab không đi
       ra ngoài hộp thoại.
-- [ ] Chế độ demo: gõ một từ có trong dữ liệu mẫu ra kết quả ở đúng nhóm (công việc, dự án, không
+- [x] Chế độ demo: gõ một từ có trong dữ liệu mẫu ra kết quả ở đúng nhóm (công việc, dự án, không
       gian, tài liệu) và DevTools → Network không có request nào tới `/api`.
-- [ ] Chế độ `configured`: gõ tên một công việc, một dự án, một không gian và một file Drive thật đều
+- [ ] ❌ **chưa kiểm được** — Chế độ `configured`: gõ tên một công việc, một dự án, một không gian và một file Drive thật đều
       ra kết quả đúng nhóm; `GET /api/tasks`, `/api/spaces`, `/api/projects`, `/api/files` chỉ được
       gọi sau khi hộp thoại mở, không gọi lúc chỉ vào trang.
-- [ ] `GET /api/projects` trả đúng dự án của người đang đăng nhập: không thấy dự án của user khác;
+- [~] (chỉ bằng test, chưa chạy trên DB thật) `GET /api/projects` trả đúng dự án của người đang đăng nhập: không thấy dự án của user khác;
       chưa đăng nhập → 401; chế độ demo → 503.
-- [ ] Chọn một không gian mở `/spaces/<id>`, một dự án mở `/projects/<id>`, một tài liệu mở `url` của
+- [x] Chọn một không gian mở `/spaces/<id>`, một dự án mở `/projects/<id>`, một tài liệu mở `url` của
       nó ở tab mới; chọn một công việc ở chế độ demo mở `/tasks?task=<id>` kèm drawer chi tiết.
-- [ ] Chưa kết nối Drive (chế độ `configured`): ba nhóm còn lại vẫn tìm được, nhóm Tài liệu hiện lời
+- [ ] ❌ **chưa kiểm được** — Chưa kết nối Drive (chế độ `configured`): ba nhóm còn lại vẫn tìm được, nhóm Tài liệu hiện lời
       mời kết nối chứ không hiện lỗi.
-- [ ] Từ khoá không khớp gì → câu "không có kết quả"; API lỗi → khối lỗi có nút Thử lại.
-- [ ] Hàm xếp hạng / nhóm kết quả trong `domain/` có unit test: khớp đầu chuỗi trước khớp giữa chuỗi,
+- [~] Từ khoá không khớp gì → câu "không có kết quả"; API lỗi → khối lỗi có nút Thử lại.
+- [x] Hàm xếp hạng / nhóm kết quả trong `domain/` có unit test: khớp đầu chuỗi trước khớp giữa chuỗi,
       không phân biệt hoa thường tiếng Việt, trần mỗi nhóm + "+N", thứ tự ổn định.
-- [ ] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
+- [x] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (file mới trong `domain/`, `components/layout`, route mới),
 06 API (`GET /api/projects`). Không đổi biến môi trường (01), không đổi scope Google (02), không đổi
@@ -381,13 +381,66 @@ Kết quả 4 lệnh sau đợt dọn LOW: xem mục 7.
 
 **Tóm tắt:**
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+Ctrl+K (Cmd+K) mở một hộp thoại tìm kiếm cho cả workspace, kết quả nhóm theo bốn loại (Công việc ·
+Dự án · Không gian · Tài liệu) và chọn thì nhảy tới chỗ tương ứng. Chế độ demo tìm trên store mẫu và
+**không gửi request nào**; chế độ `configured` lấy dữ liệu thật từ `GET /api/tasks`, `/api/spaces`,
+`/api/projects` (route mới) và `/api/files?limit=100`, **chỉ gọi sau khi hộp thoại mở**. Ô lọc ở
+topbar giữ nguyên việc lọc trang đang mở, chỉ đổi nhãn cho khỏi lẫn với nút mới.
 
-**Tài liệu đã cập nhật:**
+12 phần theo kế hoạch, cộng ba bản sửa ngoài kế hoạch sinh ra từ nghiệm thu và review. **+354 test**
+(2752 → 3106). Không thêm scope Google, không đổi schema DB, không thêm biến môi trường.
 
-**Merge vào develop:** commit `<hash>`, ngày
+Ba điều đáng ghi hơn cả, vì chúng là thứ 4 lệnh xanh **không** bắt được:
 
-**Sheet nhiệm vụ:** dòng T44 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+1. **Lỗi `Modal` trả focus sai** (`7486801`) — chỉ lộ ra khi mở thật bằng trình duyệt. `autoFocus`
+   của ô nhập chạy trong lúc commit, **trước** mọi `useEffect`, nên `Modal` chụp "phần tử trước đó"
+   lại trúng chính ô nhập, và lúc đóng thì `.focus()` gọi trên node đã rời DOM. Sửa ở `Modal` vì mọi
+   hộp thoại khác cũng dính nếu sau này thêm `autoFocus`.
+2. **R1 (HIGH) — chia chung `queryKey` giữa ba tính năng.** P5 kiểm rất kỹ rằng *hình dạng dữ liệu*
+   hai bên giống nhau, nhưng TanStack cũng chỉ giữ **một** `queryFn`, một `retry` và một object
+   `error`; ba nơi dùng ba lớp lỗi rời nhau nên mọi nhánh `instanceof` bắt chéo thành `false` — mất
+   câu 401 "hết phiên", mất nhánh 403 → lời mời kết nối, và **hồi quy T022 + T018**. Đã bỏ chia cache.
+3. **N1 — R7 mới sửa một nửa**, chỉ lộ ra ở vòng review lại: bản sửa đầu chỉ biết hai hộp thoại mà
+   `AppShell` tự render, trong khi repo có 10 chỗ render `<Modal>`.
+
+**Tiêu chí nghiệm thu:** 6/10 đạt, 1 đạt-một-phần, 1 chỉ bằng test, **2 chưa kiểm được** (đánh dấu ở
+mục 1). Hai cái chưa kiểm đều cần **phiên Google thật trên máy người dùng**, Claude không dựng được:
+
+- Chế độ `configured` với dữ liệu thật của bốn nhóm, và việc bốn route chỉ được gọi sau khi mở.
+- Trạng thái "chưa cấp quyền Drive → nhóm Tài liệu hiện lời mời kết nối".
+- Kèm theo: khối lỗi + nút Thử lại, và câu 401, cũng cần dựng được lỗi API thật.
+
+`GET /api/projects` mới chỉ được chứng bằng unit test (lọc `userId`, 401, 503, trần 1000), **chưa
+chạy trên DB dev thật** — khác với T006 / T013 / T022 vốn có kiểm trên DB.
+
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (hai file mới trong `domain/`, bộ `search-*` +
+`api-envelope.ts` của `components/layout`, `features/tasks/task-param.ts`, route `api/projects/`,
+điều kiện ngầm của `WeakMap`), `docs/06-api.md` (dòng `GET /api/projects`; bên gọi client của bốn
+route, việc chỉ gọi khi đã mở, khoá riêng và cái giá của nó), `docs/tasks/README.md`.
+Không đổi 01 (không có biến môi trường mới), 02 (không thêm scope), 03 (không đổi schema).
+
+**Merge vào develop:** commit `<hash>`, 2026-12-01
+
+**Sheet nhiệm vụ:** dòng T44 chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- **Kiểm chế độ `configured`** (việc của người dùng, cần phiên Google thật): bốn nhóm dữ liệu thật,
+  bốn route chỉ gọi sau khi mở hộp thoại, lời mời kết nối khi chưa cấp Drive, mở file Drive ở tab
+  mới, câu 401 và khối lỗi + nút Thử lại. Và chạy `GET /api/projects` trên DB dev.
+- **T59 (nối giao diện vào API)**: ở chế độ `configured`, chọn một kết quả Công việc / Không gian /
+  Dự án sẽ tới trang còn chạy store demo — công việc thì drawer không mở, không gian và dự án thì ra
+  trang "không tìm thấy". Hộp thoại đã `notify` một câu giải thích trước khi điều hướng, nhưng chỉ
+  T59 mới chữa thật.
+- **T73** phải phủ cả `/api/projects` (route mới, chưa có trong danh sách T73 cũ). Thêm hai điều vòng
+  review lại chỉ ra: vì hộp thoại nay có khoá riêng nên **không còn** cách dedup bằng chia khoá ở
+  client ⇒ T73 phải giải bằng rate limit / cache **phía server**; và `/api/tasks` có thể giữ hai bản
+  tới ~10 MB trong cùng một QueryClient.
+- Tạo / gắn tài liệu xong, hộp thoại có thể chưa thấy file mới trong tối đa 60 s (`staleTime`). Chữa
+  gọn: cho `use-create-doc-submit.ts` và `use-attach-doc.ts` invalidate thêm `SEARCH_FILES_QUERY_KEY`.
+- R15: khi `<Suspense>` nhả, node `<input>` bị thay nên **con trỏ nhảy về cuối** chuỗi đã gõ và vùng
+  chọn mất (chỉ lần mở đầu phiên, chế độ `configured`). Chưa kiểm bằng trình duyệt.
+- `ApiEnvelopeError` còn đặt `this.name = "CreateDocRequestError"` (R13) — việc dọn riêng.
+- Bốn dòng `useQuery(plan.x)` ở `use-search-data.ts` vẫn không test nào chặn nếu đổi chỗ hai nguồn,
+  vì repo **không có hạ tầng test component**. Đây là lần thứ ba liên tiếp (T020, T022, T023) lỗ này
+  quyết định chất lượng review — đáng cân thêm một vitest project dùng `jsdom`.
+- Tìm gần đúng / bỏ dấu tiếng Việt, lịch sử tìm kiếm, tìm trong nội dung file: ngoài phạm vi, chưa làm.
