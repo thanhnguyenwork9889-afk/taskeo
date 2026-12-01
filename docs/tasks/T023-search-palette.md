@@ -1,0 +1,207 @@
+# T023 · Hộp thoại tìm kiếm Ctrl+K (công việc, dự án, không gian, tên file Drive)
+
+| | |
+|---|---|
+| Nhánh | `feat/T023-search-palette` |
+| Tạo từ | `develop` @ `743ec1b` |
+| Trạng thái | 3-build (chờ người dùng duyệt kế hoạch ở mục 2) |
+| Ngày tạo | 2026-12-01 |
+
+Nguồn: sheet nhiệm vụ, dòng **T44** "Tìm kiếm Ctrl+K (task, dự án, tên file)".
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ctrl+K (Cmd+K) mở một hộp thoại tìm kiếm nổi cho cả workspace: gõ từ khoá ra danh sách
+kết quả nhóm theo loại (Công việc · Dự án · Không gian · Tài liệu), chọn một kết quả thì nhảy tới chỗ
+tương ứng. Ở chế độ `configured` dữ liệu lấy thật từ API (gồm **tên file Drive thật**, phần ghi chú
+sheet nêu là còn thiếu); ở chế độ demo lấy từ store demo và không gửi request nào.
+
+Hiện trạng trước nhiệm vụ: Ctrl+K chỉ focus vào ô `<input>` ở topbar, ô đó đặt `useUI().query` và mỗi
+trang tự lọc danh sách của mình qua `matchesQuery`. Không có danh sách kết quả, không nhảy tới được,
+và trừ `/docs` thì mọi trang vẫn lọc trên store demo.
+
+**Phạm vi:**
+- Hộp thoại tìm kiếm mới mở bằng Ctrl+K / Cmd+K ở mọi trang trong nhóm `(app)`, trên desktop và
+  mobile. Esc đóng, ↑ / ↓ di chuyển, Enter mở kết quả đang chọn, click cũng mở; đóng thì trả focus về
+  chỗ cũ. Dùng `Modal` sẵn có nếu phù hợp (giữ focus bên trong, `aria-modal`).
+- Bốn nhóm kết quả: Công việc (tên + mô tả), Dự án (tên + mô tả), Không gian (tên + mô tả),
+  Tài liệu (tên file Drive). Mỗi nhóm có trần số kết quả và hiện "+N" khi bị cắt.
+- Hàm thuần xếp hạng + nhóm kết quả đặt trong `src/domain/` kèm test: cùng cách khớp không phân biệt
+  hoa thường như `matchesQuery` (`toLocaleLowerCase("vi")`), khớp từ đầu chuỗi xếp trước khớp giữa
+  chuỗi, thứ tự toàn phần (không phụ thuộc thứ tự đầu vào) để test không mong manh.
+- Nguồn dữ liệu chế độ `configured`, **chỉ gọi khi hộp thoại đã mở** (không nạp sẵn lúc vào app):
+  `GET /api/tasks` (không lọc), `GET /api/spaces`, `GET /api/projects` (route mới), `GET /api/files`
+  (chỉ gọi khi đã kết nối Drive).
+- Route mới `GET /api/projects`: liệt kê toàn bộ dự án của người dùng (lọc `userId`, có trần, query
+  validate bằng Zod nếu có tham số) — hiện chỉ có `GET /api/spaces/[id]/projects` theo từng không gian.
+- Chế độ demo: tìm trên store demo (công việc, dự án, không gian, file mẫu), không gửi request nào.
+- Trạng thái hiển thị: chưa gõ gì (gợi ý / rỗng), đang tải, không có kết quả, lỗi kèm nút Thử lại,
+  và chưa kết nối Drive → vẫn tìm được ba nhóm kia, nhóm Tài liệu nói rõ cần kết nối Drive.
+- Đích nhảy tới: Không gian → `/spaces/<id>`; Dự án → `/projects/<id>`; Tài liệu → mở `file.url` ở tab
+  mới (`url` null → không mở được, không hiện như liên kết); Công việc → `/tasks?task=<id>`, và
+  `TasksView` đọc `?task=` để mở drawer chi tiết khi id có trong dữ liệu nó đang hiển thị.
+- Ô `<input>` tìm kiếm ở topbar giữ nguyên chức năng lọc trang đang mở (người dùng đã chọn phương án
+  này); Ctrl+K từ nay mở hộp thoại thay vì focus vào ô đó.
+
+**Ngoài phạm vi:**
+- Tìm kiếm phía server (`WHERE name ILIKE`) hay full-text: cả bốn nhóm lọc trong bộ nhớ trên dữ liệu
+  đã tải, đúng khuôn `useDriveFileList` đang dùng.
+- Tìm trong nội dung file Drive (chỉ tên file), trong sự kiện lịch, trong nhật ký hoạt động.
+- Bỏ ô lọc ở topbar hay sửa các trang đang dùng `useUI().query`.
+- Nối toàn bộ giao diện công việc / dự án / không gian vào API (việc của T59) — nên ở chế độ
+  `configured`, mở một công việc từ hộp thoại chỉ điều hướng tới `/tasks`, drawer chưa mở được vì
+  trang vẫn chạy store demo. Ghi vào "Việc để sau".
+- Lịch sử tìm kiếm, tìm gần đúng (fuzzy), bỏ dấu tiếng Việt khi khớp.
+- Rate limit / cache / CSP cho route mới (T73).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Bấm Ctrl+K (và Cmd+K) ở bất kỳ trang nào trong `(app)` mở hộp thoại tìm kiếm với ô nhập đã
+      được focus; Esc đóng và trả focus về phần tử trước đó.
+- [ ] Trong hộp thoại: ↑ / ↓ đổi kết quả đang chọn, Enter mở kết quả đó, click cũng mở; Tab không đi
+      ra ngoài hộp thoại.
+- [ ] Chế độ demo: gõ một từ có trong dữ liệu mẫu ra kết quả ở đúng nhóm (công việc, dự án, không
+      gian, tài liệu) và DevTools → Network không có request nào tới `/api`.
+- [ ] Chế độ `configured`: gõ tên một công việc, một dự án, một không gian và một file Drive thật đều
+      ra kết quả đúng nhóm; `GET /api/tasks`, `/api/spaces`, `/api/projects`, `/api/files` chỉ được
+      gọi sau khi hộp thoại mở, không gọi lúc chỉ vào trang.
+- [ ] `GET /api/projects` trả đúng dự án của người đang đăng nhập: không thấy dự án của user khác;
+      chưa đăng nhập → 401; chế độ demo → 503.
+- [ ] Chọn một không gian mở `/spaces/<id>`, một dự án mở `/projects/<id>`, một tài liệu mở `url` của
+      nó ở tab mới; chọn một công việc ở chế độ demo mở `/tasks?task=<id>` kèm drawer chi tiết.
+- [ ] Chưa kết nối Drive (chế độ `configured`): ba nhóm còn lại vẫn tìm được, nhóm Tài liệu hiện lời
+      mời kết nối chứ không hiện lỗi.
+- [ ] Từ khoá không khớp gì → câu "không có kết quả"; API lỗi → khối lỗi có nút Thử lại.
+- [ ] Hàm xếp hạng / nhóm kết quả trong `domain/` có unit test: khớp đầu chuỗi trước khớp giữa chuỗi,
+      không phân biệt hoa thường tiếng Việt, trần mỗi nhóm + "+N", thứ tự ổn định.
+- [ ] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (file mới trong `domain/`, `components/layout`, route mới),
+06 API (`GET /api/projects`). Không đổi biến môi trường (01), không đổi scope Google (02), không đổi
+schema DB (03).
+
+## 2. Kế hoạch từng phần
+
+Lập bởi agent `Plan` (repo không có agent `planner`; cùng kiểu thay thế mà T020 / T022 đã ghi nhận
+cho `typescript-reviewer` / `security-reviewer`).
+
+Hai điều kiện khung đã kiểm chứng và chi phối cả kế hoạch:
+- `vitest.config.ts` chỉ include `src/**/*.test.ts`, `environment: "node"` → **repo không có test
+  component**. Mọi thứ cần kiểm bằng test phải tách được thành `.ts` thuần; không đặt tên
+  `*.test.tsx` (sẽ không chạy mà tưởng xanh).
+- `eslint.config.mjs` chỉ chặn `components/ui/` import `features` / `layout` / `store`; ranh giới
+  "`components/layout` không import `features/`" là **quy ước** trong `docs/04`, lint không bắt được
+  → kế hoạch tự tuân thủ, reviewer soi bằng mắt.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Lõi thuần khớp / xếp hạng / nhóm: `normalizeSearchText` (một nguồn duy nhất — `matchesQuery` ở `ui-context.tsx` gọi lại nó, giữ nguyên chữ ký nên 11 chỗ đang dùng không phải sửa); `searchTier` (0 khớp đầu tên · 1 khớp giữa tên · 2 chỉ khớp mô tả · null không khớp); kiểu `SearchEntry` / `SearchTarget` / `SearchGroupResult`; `SEARCH_GROUP_ORDER` (task → project → space → doc), `SEARCH_GROUP_LIMIT = 5`; `searchEntries()` trả mảng nhóm cố định kèm `hiddenCount`; `flattenSearchHits()` cho thứ tự ↑/↓. Thứ tự **toàn phần**: tier → `localeCompare(title,"vi")` → `id`. `SEARCH_GROUP_LABEL` vào `domain/labels.ts` | mới `src/domain/search.ts`; sửa `src/domain/labels.ts`, `src/components/layout/ui-context.tsx` | `feature-builder` | mới `src/domain/search.test.ts`: **từ khoá rỗng / chỉ khoảng trắng → mọi nhóm rỗng** (ngược `matchesQuery` vốn trả `true`); hoa thường tiếng Việt; khớp đầu trước khớp giữa; chỉ khớp mô tả xếp sau; **xáo trộn thứ tự đầu vào → kết quả y nguyên**; trùng tên khác `id` → xếp theo `id`; trần + `hiddenCount` (6 khớp → 5 + "+1"; đúng 5 → 0); nhóm rỗng vẫn có mặt với `items: []`; `title` / `subtitle` rỗng hoặc `undefined` không ném; `normalizeSearchText` khớp hành vi `matchesQuery` cũ; `SEARCH_GROUP_LABEL` đủ 4 khoá (`labels.test.ts`) |
+| P2 | Mapper thuần dữ liệu → `SearchEntry` + đích nhảy tới: `taskSearchEntry` (`/tasks?task=<id>`, hằng `TASK_QUERY_PARAM` xuất từ đây), `projectSearchEntry` (`/projects/<id>`), `spaceSearchEntry` (`/spaces/<id>`), `driveFileSearchEntry` (phụ đề `projectName · spaceName`), `workspaceFileSearchEntry` (store demo); `searchEntriesFromWorkspace()` + `searchEntriesFromApi()`; đích file qua `isDriveUrl`: hợp lệ → `external`, `null` / không phải Drive → `none` | mới `src/domain/search-entries.ts` | `feature-builder` | mới `src/domain/search-entries.test.ts`: `id` có khoảng trắng / `/` / `?` / `#` được encode đúng; `url: null` → `none`; `http://evil.example` và `https://not-drive.com` → `none` (không bao giờ hiện như liên kết); phụ đề khi `projectName` null, khi file demo trỏ không gian / dự án đã xoá; `description` rỗng → không có `subtitle`; `TASK_QUERY_PARAM` thật là tham số trong href; `searchEntriesFromWorkspace` trả đủ 4 nhóm, state rỗng không ném |
+| P3 | Route mới `GET /api/projects`: `listAllProjects(userId)` trong `src/server/projects.ts` (lọc `userId`, `select` cũ, `orderBy [{createdAt:asc},{id:asc}]`, `take MAX_PROJECTS_PER_USER = 1000`) + route theo khuôn: `await connection()` dòng đầu, `getApiUserId()`, `import()` động, `ok(...)`. **Không nhận query** (như `GET /api/spaces`) → không cần Zod (quyết định D1) | sửa `src/server/projects.ts`; mới `src/app/api/projects/route.ts` | `api-builder` | thêm vào `src/server/projects.test.ts`: `where` có `userId`, `take` = 1000, `select` không có cột nhạy cảm, map qua `projectFromRecord`, rỗng → `[]`. Mới `src/app/api/projects/route.test.ts` (khuôn `api/spaces/[id]/projects/route.test.ts`): 200 `{data,error:null}`; **chưa đăng nhập → 401 và `@/server/projects` không được nạp**; **demo → 503, không nạp Prisma**; `connection()` được gọi; query lạ / gửi lặp → vẫn 200; hàm server ném → 500 thông báo chung |
+| P4 | Tách `requestJson` + lớp lỗi + `shouldRetry…` sang `src/components/layout/api-envelope.ts`, `create-doc-api.ts` **re-export cùng tên** (T017 / T018 không phải sửa dòng nào, kể cả test — quyết định D2); client API cho hộp thoại: `fetchSearchTasks` / `…Spaces` / `…Projects` / `…Files` (+ `SEARCH_FILE_LIMIT = 100`). Schema kiểm hình dạng **không chặt hơn DB** (bài học T022): `title` / `name` là `z.string()` trần, `description: null → ""`; file dùng `isDriveFileItem` của domain. Nới `NamedOption` mang thêm `description` (quyết định D3) | mới `src/components/layout/api-envelope.ts`, `src/components/layout/search-api.ts`; sửa `src/components/layout/create-doc-api.ts` | `feature-builder` | mới `src/components/layout/search-api.test.ts`: URL đúng, `Accept: application/json`, truyền `signal`; `data: []` → `[]`; `it.each` sai hình dạng (body không phải object, `data` null / là object, phần tử null, thiếu `id`, `id` không phải chuỗi, `files` không phải mảng, một phần tử sai giữa nhiều phần tử đúng) → lỗi; **`title` 300 ký tự và có khoảng trắng hai đầu vẫn qua**; `description: null → ""`; 401 / 403 `drive_not_connected` (giữ `code`) / 500 / 503 giữ `status` + `message`; body lỗi không phải JSON → câu mặc định; huỷ giữa chừng → ném lại `signal.reason`. `create-doc-api.test.ts` thêm ca `description` thiếu / sai kiểu → `""`, **không** làm cả phản hồi thành sai hình dạng |
+| P5 | Khoá TanStack dùng chung: **chuyển** `API_TASKS_QUERY_KEY` từ `features/dashboard/activity-card-query.ts` sang `components/layout/query-keys.ts` (đúng việc mà comment T022 đã hẹn "khi có bên thứ hai"; không chuyển thì palette và thẻ Hoạt động gọi `GET /api/tasks` hai lần, hai cache rời nhau); `API_ACTIVITIES_QUERY_KEY` **ở lại** `features/dashboard`; thêm `API_PROJECTS_QUERY_KEY` | sửa `src/components/layout/query-keys.ts` + test, `src/features/dashboard/activity-card-query.ts` + test | `feature-builder` | `query-keys.test.ts`: `API_PROJECTS_QUERY_KEY` ≠ `apiProjectsQueryKey(spaceId)` kể cả sau `JSON.stringify`; `API_TASKS_QUERY_KEY` vẫn `["api-tasks"]` (đổi chỗ khai, không đổi khoá); `driveFilesQueryKey({limit:100})` của palette **băm ra cùng khoá** với `{kind:undefined,limit:100}` của `/docs` (chia cache có ý thức). `activity-card-query.test.ts` chỉ đổi đường import |
+| P6 | Tuỳ chọn TanStack + **cổng bật/tắt thuần**: `searchQueryGates({ isDemo, open, driveConnected })` → bốn cờ (demo → tất cả `false`; chưa mở → tất cả `false`; chưa kết nối Drive → chỉ `files` `false`); `SEARCH_STALE_TIME_MS = 60_000`; bốn hàm `search*QueryOptions({ enabled })`. Khoá **không** chứa từ khoá người dùng gõ | mới `src/components/layout/search-query.ts` | `feature-builder` | mới `src/components/layout/search-query.test.ts` — trả nợ review T022 ("`enabled: !isDemo` thành code chết"): bảng chân lý **đủ 8 dòng** (isDemo × open × driveConnected); **vòng lặp qua mảng cả bốn hàm options** khẳng định `enabled` theo cổng (thêm query thứ năm mà quên cổng là test đỏ); demo + open → cả bốn `false`; configured + **chưa mở** → cả bốn `false`; configured + open + chưa kết nối Drive → ba `true`, `files` `false`; `queryFn` gọi đúng URL + truyền `signal`; `staleTime` 60 s; **`queryKey` không chứa từ khoá** |
+| P7 | Chọn trạng thái thuần: `searchDialogState` (`idle` chưa gõ · `loading` · `error` · `empty` · `results`); `searchDocsGroupState` → `connect` / `loading` / `error` / `ready` (403 `drive_not_connected` giữa phiên cũng → `connect`, theo `driveFilesViewState`); `pickSearchError` ưu tiên 401; `searchErrorInfo` → `{ message, canRetry }`; `moveSelection(index, count, delta)` cuộn vòng; **lỗi một phần**: một nguồn hỏng mà nguồn khác có dữ liệu → vẫn `results` + dòng lỗi riêng cho nhóm đó (quyết định D5) | mới `src/components/layout/search-state.ts` | `feature-builder` | mới `src/components/layout/search-state.test.ts`: từ khoá rỗng → `idle` bất kể query đang pending; đang tải chưa có dữ liệu → `loading`; **mọi query bật đều lỗi và không có dữ liệu → `error`**; **một query lỗi, query khác có dữ liệu → `results`**; refetch nền lỗi còn dữ liệu cũ → giữ `results`; tất cả `success` mà 0 kết quả → `empty`; `searchDocsGroupState` demo → `ready`, chưa kết nối → `connect` (không bao giờ `error`), 403 `drive_not_connected` → `connect`, lỗi khác → `error`; `pickSearchError` chọn 401 dù ở query thứ ba; `searchErrorInfo` cho 401 / 4xx / 5xx / lỗi mạng / `message` rỗng; `moveSelection` với `count = 0` → `-1`, cuộn vòng hai đầu, `index` ngoài biên → kẹp |
+| P8 | Hook dữ liệu, **hai hook tách biệt** để demo không có đường nào gọi `useQuery`: `useDemoSearchResults(query)` chỉ đọc `useWorkspace()`; `useApiSearchResults(query, { open })` gọi `useViewer()` + bốn `useQuery` theo cổng P6, trả thêm `docsState`, `error`, `retry()`, `retrying` | mới `src/components/layout/use-search-data.ts` | `feature-builder` | không (hook React, `environment: node`) — logic đã phủ ở P1 / P2 / P6 / P7 |
+| P9 | Hộp thoại: `<Modal title="Tìm kiếm" size="lg">` + ô nhập `role="combobox"` (`aria-expanded`, `aria-controls`, `aria-activedescendant`) + `role="listbox"` với `role="option"` **không focus được** (↑/↓ chỉ đổi `aria-activedescendant`, nên Tab chỉ đi giữa ô nhập và nút X, `trapTab` vẫn còn ≥ 2 phần tử); tiêu đề nhóm + dòng "+N"; năm trạng thái P7 + khối lỗi có nút Thử lại + lời mời kết nối Drive cho nhóm Tài liệu; chọn: `route` → `router.push`, `external` → `window.open(url,"_blank","noreferrer")`, `none` → `notify(...)` rồi đóng (tiền lệ `FileRow`, quyết định D4) | mới `src/components/layout/search-dialog.tsx` | `feature-builder` | không (`.tsx` ngoài `include`) — nghiệm thu bằng tay theo mục 1 |
+| P10 | Nối dây + phím tắt: `isSearchShortcut(...)`; `ui-context.tsx` thêm `openSearch()`; `app-shell.tsx` giữ state `searchOpen`, listener `keydown` toàn cục, render hộp thoại trong `<Suspense fallback={null}>` (bắt buộc: hộp thoại gọi `useViewer()`, đúng bẫy `CreateDialog` đã gặp); `topbar.tsx` **bỏ** nhánh Ctrl+K focus ô nhập (giữ nhánh Escape), biến `<kbd>Ctrl K</kbd>` thành nút mở hộp thoại, `MobileHeader` thêm một đường mở (quyết định D6) | mới `src/components/layout/search-hotkey.ts`; sửa `ui-context.tsx`, `app-shell.tsx`, `topbar.tsx` | `feature-builder` | mới `src/components/layout/search-hotkey.test.ts`: `ctrl+k`, `cmd+k`, `"K"` hoa → `true`; `"k"` trơn, `ctrl+j`, `ctrl+alt+k` (AltGr bàn phím Việt / EU) và `ctrl+shift+k` (DevTools Console) → `false`; `key` là `"Dead"` / `""` không ném |
+| P11 | `?task=` mở drawer: `parseTaskParam(values)` (mảng từ `getAll`: rỗng / chuỗi trắng / **gửi lặp** → `null`, nhất quán luật "gửi lặp là sai" của API), `selectedTaskId(param, tasks)` (không có trong dữ liệu đang hiển thị → `null`), `TASK_QUERY_PARAM` **nhập từ `domain/search-entries.ts`**; `tasks-view.tsx` mở drawer theo tham số, đóng drawer thì xoá `?task=` bằng `searchWithout` (đã có ở `drive-notice.ts`) + `router.replace(..., { scroll: false })` | mới `src/features/tasks/task-param.ts`; sửa `src/features/tasks/tasks-view.tsx` | `feature-builder` | mới `src/features/tasks/task-param.test.ts`: `[]` / `[""]` / `["   "]` → `null`; `["t1"]` → `"t1"`; `["t1","t2"]` → `null`; id > 64 ký tự vẫn trả nguyên (không tự validate id của server); `selectedTaskId` với `param` null / id lạ / id có thật; `"t1"` không khớp sai với `"t10"` |
+| P12 | Tài liệu: `docs/04-architecture.md`, `docs/06-api.md` (dòng `GET /api/projects` + ghi bên gọi client, nêu rõ hộp thoại chỉ gọi khi đã mở), điền mục 3–7 của file nhiệm vụ | sửa `docs/04-architecture.md`, `docs/06-api.md`, file nhiệm vụ | tự làm | không |
+
+**Thứ tự:** `(P1 ∥ P3 ∥ P4 ∥ P5) → (P2 ∥ P6 ∥ P7) → P11 → P8 → P9 → P10 → P12`.
+Phần song song được là phần không chạm file nhau. Không chạy song song các phần dùng chung một file:
+`ui-context.tsx` (P1 ∩ P10), `create-doc-api.ts` (P4), `query-keys.ts` (P5), `activity-card-query.ts` (P5).
+
+### Quyết định đã chốt trong kế hoạch
+
+| # | Quyết định | Vì sao |
+|---|---|---|
+| D1 | `GET /api/projects` **không nhận query nào**, trần cứng 1000 ở server | Giống `GET /api/spaces` và `/api/drive/storage`; giữ P3 trọn trong vùng `api-builder`. Thêm `?limit=` buộc sửa `domain/validation.ts` (vùng `feature-builder`) để lấy một tham số hiện không ai cần |
+| D2 | Tách `requestJson` + lớp lỗi sang `api-envelope.ts`, `create-doc-api.ts` re-export cùng tên | Bản gốc đã export sẵn và dùng được, nhưng tên `CreateDocRequestError` trong module tìm kiếm là thứ reviewer sẽ bắt. Re-export giữ T017 / T018 **không phải sửa dòng nào** nên rẻ hơn cả hai phương án kia (chép lần thứ ba, hoặc đổi tên khắp nơi) |
+| D3 | Nới `NamedOption` thành `{ id, name, description }` | Hộp thoại tìm kiếm và hộp thoại tạo tài liệu **dùng chung** `API_SPACES_QUERY_KEY`; cùng khoá mà khác hình dạng là bug thật (TanStack giữ một bản cache, bên nạp sau thắng → tìm theo mô tả âm thầm chết). Khoá riêng = gọi cùng route hai lần |
+| D4 | File demo chưa có `url` → `notify(...)` rồi đóng, không im lặng | `domain/seed.ts` đặt `url: null` cho **mọi** file mẫu; Enter "chết" là lỗi. Theo đúng tiền lệ `FileRow` |
+| D5 | Lỗi một phần: nguồn nào tốt vẫn hiện, chỉ `error` toàn hộp thoại khi **mọi** query bật đều lỗi và không có dữ liệu | Palette có 4 nguồn độc lập; luật AND của T022 sẽ để `/api/projects` lỗi xoá sạch cả hộp thoại |
+| D6 | Thêm nút mở: desktop biến `<kbd>Ctrl K</kbd>` thành nút, mobile thêm một đường mở trong khối tìm kiếm của `MobileHeader` | Mục 1 đòi chạy cả trên mobile, mà Ctrl+K trên điện thoại không tồn tại. Không đụng chức năng lọc trang của ô `<input>` |
+
+### Sửa mục 1 — đích Không gian / Dự án ở chế độ `configured`
+
+Kế hoạch phát hiện một chỗ mục 1 **bỏ sót** (đã kiểm chứng trong code):
+`space-detail.tsx:139` và `project-detail.tsx:66` đọc `useWorkspace()` (store demo) rồi gọi `notFound()`
+khi không thấy id. Ở chế độ `configured`, palette trả id **từ DB**, nên `/spaces/<id>` và
+`/projects/<id>` sẽ ra trang không tìm thấy. Mục 1 chỉ miễn trừ trường hợp công việc mà không nói gì
+về hai nhóm này.
+
+**Đề xuất, chờ người dùng duyệt:** giữ hành vi điều hướng như mục 1, nhưng ở chế độ `configured` thì
+`notify` một câu giải thích trước khi điều hướng, và ghi cả ba nhóm (công việc, không gian, dự án) vào
+"Việc để sau" cùng lý do T59. Dòng nghiệm thu "Chọn một không gian mở `/spaces/<id>`, một dự án mở
+`/projects/<id>`" khi đó nghiệm thu ở **chế độ demo**; chế độ `configured` chỉ nghiệm thu tới mức
+"điều hướng đúng URL". Nếu người dùng muốn khác (vd. kéo luôn một phần T59 vào đây để hai trang chi
+tiết đọc API), phạm vi mục 1 phải mở rộng và kế hoạch cần thêm phần.
+
+Rủi ro / phụ thuộc:
+- Demo không được gửi request: hai lớp chắn — cổng `searchQueryGates` (bảng chân lý 8 dòng, P6) **và**
+  nhánh demo là hook / component riêng không hề gọi `useQuery` (P8 / P9). Đúng chỗ T022 bị bắt lỗi.
+- Chỉ tải khi đã mở: cổng `open` nằm chung một hàm thuần với `isDemo` để không thể quên một trong hai.
+- Khoá query không được mang từ khoá gõ vào, nếu không mỗi ký tự là một request (và `/api/tasks` có
+  thể trả tới 2000 công việc). Lọc hoàn toàn trong bộ nhớ, `staleTime` 60 s.
+- Tải trọng mỗi lần mở lần đầu: `/api/tasks` ≤ 2000 + `/api/projects` ≤ 1000 + `/api/spaces` ≤ 200 +
+  `/api/files?limit=100`. Mục 1 đã loại tìm kiếm phía server; cache / rate limit là T73. Chia khoá với
+  thẻ Hoạt động (P5) và trang `/docs` giảm bớt một phần.
+- `useViewer()` suspend → hộp thoại phải nằm trong `<Suspense>` ngay tại `AppShell`; quên là cả shell
+  trắng lúc tải.
+- `Modal.trapTab` cần ≥ 1 phần tử focus được; để kết quả là `<button>` thì Tab lội qua từng kết quả →
+  dùng `role="option"` + `aria-activedescendant` (P9). `Modal` đã tự trả focus khi unmount.
+- Sửa `ui-context.tsx` (P1) chạm file dùng ở 11 chỗ: giữ nguyên chữ ký `matchesQuery`, chỉ đổi ruột.
+- `localeCompare(..., "vi")` phụ thuộc phiên bản ICU của Node; thứ tự toàn phần vẫn ổn định (có `id`
+  chốt hạ), nhưng test tránh khẳng định thứ tự giữa hai tên chỉ khác dấu.
+- `?task=` còn sót trong URL: đóng drawer mà không xoá tham số thì chọn **đúng công việc đó** lần nữa
+  từ palette sẽ không mở lại (URL không đổi → effect không chạy). P11 xử lý bằng `searchWithout`.
+- `TasksBoard key={due}`: **không** nhét `?task=` vào `key`, nếu không mỗi lần mở drawer sẽ remount và
+  xoá bộ lọc người dùng đang đặt.
+- Từ khoá rỗng phải cho 0 kết quả, ngược với `matchesQuery` (trả `true` khi rỗng) — bẫy dễ nhất để
+  palette đổ cả workspace ra màn hình.
+- Không có test component: P9, P10 (phần `.tsx`) và P11 (phần view) chỉ nghiệm thu bằng tay theo mục 1.
+  Mọi mảnh tách thuần được đã tách (`search-hotkey.ts`, `task-param.ts`, `search-state.ts`,
+  `search-query.ts`) đúng để không mất vùng phủ.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T44 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
