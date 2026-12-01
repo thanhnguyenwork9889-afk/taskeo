@@ -37,16 +37,16 @@ export const SEARCH_STALE_TIME_MS = 60_000;
 export const SEARCH_QUERY_KEY_PREFIX = ["search"] as const;
 
 /** `GET /api/tasks` cho hộp thoại tìm kiếm (thẻ Hoạt động có khoá `["api-tasks"]` riêng). */
-export const SEARCH_TASKS_QUERY_KEY = ["search", "tasks"] as const;
+export const SEARCH_TASKS_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "tasks"] as const;
 
 /** `GET /api/spaces` cho hộp thoại tìm kiếm (hộp thoại tạo tài liệu có `["api-spaces"]` riêng). */
-export const SEARCH_SPACES_QUERY_KEY = ["search", "spaces"] as const;
+export const SEARCH_SPACES_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "spaces"] as const;
 
 /** `GET /api/projects` cho hộp thoại tìm kiếm (toàn bộ dự án, mọi không gian). */
-export const SEARCH_PROJECTS_QUERY_KEY = ["search", "projects"] as const;
+export const SEARCH_PROJECTS_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "projects"] as const;
 
 /** `GET /api/files?limit=100` cho hộp thoại tìm kiếm (trang `/docs` có `["drive-files", …]` riêng). */
-export const SEARCH_FILES_QUERY_KEY = ["search", "files"] as const;
+export const SEARCH_FILES_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "files"] as const;
 
 export interface SearchQueryGatesInput {
   /** Chế độ demo: hộp thoại đọc store nên không được gửi request nào. */

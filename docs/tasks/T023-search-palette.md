@@ -319,7 +319,7 @@ của nút Thử lại bỏ qua `staleTime`. Mục 1 đã đẩy rate limit / ca
 | **R9** LOW | Đã sửa: `aria-controls={expanded ? SEARCH_LISTBOX_ID : undefined}` | `9fe7f46` |
 | **R10** LOW | Đã sửa. Thêm `freshGET()` = `vi.resetModules()` + `vi.doMock(...)` + `await import("./route")`. Agent phát hiện **`vi.resetModules()` một mình là không đủ**: factory của `vi.mock` chỉ chạy một lần cho cả file nên lần nạp mới lấy lại bản mock đã cache và cờ vẫn không được gọi dù route có nạp module. Đã tự kiểm bằng hai bản tạm (đổi thứ tự test → vẫn đúng; bản route bỏ nhánh thoát sớm → đỏ đúng hai ca), file tạm đã xoá. Thêm một ca chốt "nạp đúng một lần" | `9fe7f46` |
 | **R11** LOW | Đã sửa. Xuất `internalLocation(pathname, search)` từ `drive-notice.ts` dùng lại `isSafeInternalPath`; `cleanedLocation` nay gọi nó (hành vi không đổi, test cũ giữ nguyên); `useTaskParam` dùng `internalLocation`. +4 test | `9fe7f46` |
-| **R12** LOW | Đã sửa: `window.open(url, "_blank", "noopener,noreferrer")` cho tường minh và đồng nhất với `create-doc-dialog.tsx` | `9fe7f46` |
+| **R12** LOW | Đã sửa: `window.open(url, "_blank", "noopener,noreferrer")` cho tường minh và tường minh (`noreferrer` vốn đã kéo theo `noopener`). Vòng review lại chỉ ra lý lẽ "cùng chuỗi với `create-doc-dialog.tsx`" là **sai** — chỗ kia là `rel` của thẻ `<a>`, ngăn cách bằng khoảng trắng, khác cú pháp `windowFeatures` của `window.open`; comment đã sửa | `9fe7f46` |
 | **R13** LOW | **Bỏ qua, ghi lại:** `ApiEnvelopeError` giữ `this.name = "CreateDocRequestError"`. Chuỗi đã vào test T017 và có thể nằm trong log; `.name` không được dùng trong logic nào. Việc dọn riêng, không chặn merge | — |
 | **R14** LOW | Đã sửa (chỉ JSDoc): `Modal` nay ghi rõ **điều kiện dùng** — phải mount có điều kiện đúng lúc mở, không render sẵn rồi mới hiện, vì `previous` chụp `document.activeElement` ngay lượt render đầu | `9fe7f46` |
 | **R15** LOW | Đã sửa **cấu trúc**, không chỉ comment: `fallback` của `<Suspense>` nay là chính `SearchInput` (state `query` nằm ở `SearchDialog`, **ngoài** boundary) + khung chờ, nên lúc `useViewer()` suspend ô nhập có mặt và gõ được. Agent nêu một hệ quả nhỏ **chưa kiểm bằng trình duyệt**: khi body thật mount, node `<input>` bị thay nên con trỏ nhảy về cuối chuỗi đã gõ (giá trị giữ nguyên) — chỉ ở lần mở đầu phiên, chế độ `configured`. Đã ghi vào "Việc để sau" | `9fe7f46` |
@@ -337,7 +337,45 @@ thoại Tạo mới đang mở không dựng lớp thứ hai (R7) ✅ · Esc tr�
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 — chạy lại đúng ba reviewer của bước 4 trên `git diff fbbe9f3..HEAD` (diff của bước 5).
+
+**Cả ba đều kết luận: không còn CRITICAL, không còn HIGH.** → qua cổng bước 6, không cần vòng 2.
+
+Xác nhận quan trọng (các reviewer tự kiểm, không chỉ đọc lướt):
+- **R1 diệt gốc thật.** Vai TypeScript rà **mọi** `queryKey:` trong repo (11 chỗ): không còn một cặp
+  (khoá chung × options khác nhau) nào, kể cả ngoài T023. `API_SPACES_QUERY_KEY` tuy có hai hộp thoại
+  dùng nhưng đi qua **đúng một hook** `useApiSpaces` nên cùng `queryFn` / `retry` / lớp lỗi;
+  `driveFilesQueryKey` cũng chỉ dựng ở một chỗ. Hai lệnh `invalidateQueries` duy nhất của repo đều
+  nhắm tiền tố `DRIVE_FILES_QUERY_KEY` và bên dùng dưới tiền tố đó vẫn đủ → **không chỗ nào khác ngầm
+  dựa vào lệnh invalidate ấy**.
+- **R2** — nhẩm từng mutation trên `searchQueryPlan`: đổi chỗ hai cờ → ≥ 4 ca đỏ; đổi khoá giữa hai
+  nguồn → 2 ca đỏ; bỏ một nguồn → `tsc` đỏ.
+- **R3 `WeakMap` không thành trạng thái dùng chung phía server.** Module *có* nằm trong graph phía
+  server (import tĩnh từ `app-shell.tsx`), nhưng `searchEntries` chỉ chạy trong thân `SearchDialog`,
+  mà hộp thoại mount có điều kiện với `searchOpen` khởi tạo `false` → không đường nào render lúc SSR.
+  Kể cả nếu chạy cũng không rò: khoá là chính object entry (muốn đọc bản chuẩn hoá của ai thì phải đã
+  có object của họ, vốn chứa sẵn bản thô), giá trị suy hoàn toàn từ field của khoá, và `WeakMap` theo
+  spec **không liệt kê được**.
+- **R4** — khác biệt duy nhất (field sai kiểu lúc chạy: cũ ném, mới coi là rỗng) **an toàn** với cả 11
+  chỗ gọi, và đúng tinh thần "một hàng lạ không được giết cả danh sách" của bài học T022.
+- **Test đổi / xoá không mất vùng phủ thật**: 4 ca của P5 bị thay đều có thứ thay thế chặt hơn.
+
+### Phát hiện của vòng review lại và cách xử lý
+
+| # | Mức | Vấn đề | Xử lý |
+|---|---|---|---|
+| **N1** | LOW — **R7 mới sửa một nửa** | `dialogOpen = createRequest !== null \|\| searchOpen` chỉ biết hai hộp thoại mà `AppShell` tự render; repo có **10** chỗ render `<Modal>`, sáu cái ở `features/` + `drive-switch.tsx` với state cục bộ. Ctrl+K lúc một trong số đó đang mở **vẫn xếp lớp hai `Modal`** — đúng nguyên triệu chứng R7. Nghiệm thu tay ở mục 5 chỉ đi đường "Tạo mới" nên không bắt được | **Đã sửa:** handler hỏi thẳng `document.querySelector('[role="dialog"]')` thay vì liệt kê tên từng hộp thoại — đúng gốc và không cần `AppShell` biết về hộp thoại của `features/`. **Nghiệm thu tay đúng ca review nêu:** `/projects/pj-web` → "Xoá dự án?" → Ctrl+K → vẫn đúng 1 `[role=dialog]` |
+| **S1** | LOW (security) | Ngắt kết nối Drive xong, hộp thoại **vẫn liệt kê tên file cũ**: query tắt (`enabled: false`) nhưng `useQuery` còn trả dữ liệu từ cache tới hết `gcTime`, nên nhóm Tài liệu vừa hiện lời mời kết nối vừa liệt kê file, và Enter vẫn mở được. Vốn đã vậy từ trước, nhưng **quyết định khoá riêng của R1 làm nó hết đường tự lành** (không invalidation nào còn chạm `["search","files"]`) | **Đã sửa:** `useApiSearchResults` bỏ hẳn dữ liệu file khi `driveConnected === false` (điều kiện đặt **trong** `useMemo` để không tạo mảng mới mỗi render) |
+| **N2** | LOW | `preventSubmit` (ô nhập trong `fallback` của `<Suspense>`) thiếu đúng guard mà R5 vừa thêm → Enter chốt chuỗi tiếng Việt đang soạn bị `preventDefault()`. Cùng lớp lỗi R5, ngay trong code mới | **Đã sửa:** thêm `isComposing` cho đồng nhất với `onKeyDown` của danh sách |
+| **N3** | LOW | Comment R12 nói `"noopener,noreferrer"` "cùng chuỗi với `create-doc-dialog.tsx`" — **sai**: chỗ kia là `rel` của thẻ `<a>` (ngăn cách bằng khoảng trắng), đây là `windowFeatures` của `window.open` (dấu phẩy). Hành vi vẫn đúng, chỉ lý lẽ sai | **Đã sửa comment** (và sửa luôn câu chép lại trong mục 5) |
+| **N4** | LOW | `docs/04-architecture.md` dòng `domain/search.ts` còn nói `matchesQuery` khai ở `ui-context` (sau R4 thì ngược lại), và không nói file nay giữ một `WeakMap` cấp module trong khi mục 3 mô tả `domain/` là "logic thuần" | **Đã sửa**, kèm ghi điều kiện ngầm **đừng sửa một `SearchEntry` tại chỗ** |
+| **N5** | LOW (ghi chép) | Mục 5 nói đã ghi hai việc hoãn vào "Việc để sau" nhưng mục 7 còn trống | **Đã xử lý ở bước 7** (mục 7 liệt kê đủ) |
+| **N6 · N7** | nit | `query-keys.test.ts` viết thẳng `["search","projects"]` thay vì dùng hằng; và một comment viện dẫn "bên khác gọi `{limit:100}`" — bên đó không còn tồn tại sau R1 | **Đã sửa cả hai**: dùng hằng thật, và đổi comment thành "chốt cách băm của TanStack" cho trung thực |
+| LOW (layer) | | `SEARCH_QUERY_KEY_PREFIX` export mà ngoài test không ai dùng | **Đã sửa:** bốn khoá nay **dựng từ** hằng đó nên nó gánh việc thật, thay vì xoá |
+| LOW (layer) | | Tạo / gắn tài liệu xong, hộp thoại có thể chưa thấy file mới trong tối đa 60 s | **Không sửa, ghi vào "Việc để sau"** — đây là cái giá đã biết và đã ghi của R1; thêm invalidate là một thay đổi hành vi nhỏ nhưng ngoài phạm vi vòng dọn này |
+| S2 · S3 · "khe còn lại của R2" | INFO | `WeakMap` nhân đôi lượng nội dung dạng rõ trong heap tab; `isSafeInternalPath` không lọc tab/newline (có từ T012, không khai thác được qua `usePathname()`); bốn dòng `useQuery(plan.x)` vẫn không test nào chặn vì repo không có hạ tầng test component | **Ghi lại, không sửa** |
+
+Kết quả 4 lệnh sau đợt dọn LOW: xem mục 7.
 
 ## 7. Final
 

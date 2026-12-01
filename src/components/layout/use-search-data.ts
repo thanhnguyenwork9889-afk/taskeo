@@ -142,15 +142,18 @@ export function useApiSearchResults(query: string, { open }: { open: boolean }):
   const projects = useQuery(plan.projects);
   const spaces = useQuery(plan.spaces);
   const files = useQuery(plan.files);
+  // Ngắt kết nối Drive thì **bỏ hẳn** dữ liệu file, không chỉ tắt query: `useQuery` vẫn trả bản
+  // trong cache sau khi `enabled` thành `false` (cho tới hết `gcTime`), nên nếu không lọc ở đây thì
+  // nhóm Tài liệu vừa hiện lời mời kết nối vừa liệt kê tên file cũ, và Enter vẫn mở được chúng.
   const entries = useMemo(
     () =>
       searchEntriesFromApi({
         tasks: tasks.data ?? [],
         projects: projects.data ?? [],
         spaces: spaces.data ?? [],
-        files: files.data ?? [],
+        files: driveConnected ? (files.data ?? []) : [],
       }),
-    [tasks.data, projects.data, spaces.data, files.data],
+    [tasks.data, projects.data, spaces.data, files.data, driveConnected],
   );
   const { groups, hits } = useSearchGroups(query, entries);
   const queries = searchQueryStates(gates, { tasks, projects, spaces, files });

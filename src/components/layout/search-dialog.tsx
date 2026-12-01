@@ -108,8 +108,13 @@ function SearchLoadingBody({ query, onQueryChange }: Omit<SearchBranchProps, "op
   );
 }
 
-/** Chưa có kết quả nào để mở: Enter chỉ không được làm gì (không submit form nào quanh đó). */
+/**
+ * Chưa có kết quả nào để mở nên Enter không làm gì — nhưng vẫn phải nhường phím cho bộ gõ:
+ * `preventDefault()` lúc IME đang soạn sẽ chặn Enter chốt chuỗi tiếng Việt đang gõ dở.
+ * Cùng luật với `onKeyDown` của danh sách kết quả.
+ */
 function preventSubmit(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.nativeEvent.isComposing) return;
   if (event.key === "Enter") event.preventDefault();
 }
 
@@ -169,8 +174,13 @@ interface SearchDialogBodyProps extends Omit<SearchBranchProps, "open"> {
 }
 
 /**
- * Mở một kết quả rồi đóng hộp thoại: `route` → điều hướng trong app, `external` → tab mới
- * (`noopener,noreferrer` — cùng chuỗi với `create-doc-dialog.tsx`), `none` → chỉ `notify` lý do.
+ * Mở một kết quả rồi đóng hộp thoại: `route` → điều hướng trong app, `external` → tab mới,
+ * `none` → chỉ `notify` lý do.
+ *
+ * `"noopener,noreferrer"` là `windowFeatures` của `window.open` (ngăn cách bằng **dấu phẩy**), khác
+ * cú pháp `rel="noopener noreferrer"` của thẻ `<a>` ở `create-doc-dialog.tsx` (ngăn cách bằng
+ * khoảng trắng) — hai API khác nhau. Theo spec thì `noreferrer` đã kéo theo `noopener`; ghi cả hai
+ * cho tường minh.
  * **Không bao giờ im lặng**: ở chế độ demo mọi file mẫu đều chưa có liên kết Drive, Enter "chết"
  * là lỗi.
  *

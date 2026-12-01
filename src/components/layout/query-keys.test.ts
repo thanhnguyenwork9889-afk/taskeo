@@ -1,7 +1,7 @@
 import { hashKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { API_SPACES_QUERY_KEY, DRIVE_FILES_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
-import { SEARCH_FILES_QUERY_KEY, SEARCH_SPACES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY } from "./search-query";
+import { SEARCH_FILES_QUERY_KEY, SEARCH_PROJECTS_QUERY_KEY, SEARCH_SPACES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY } from "./search-query";
 
 /** `a` là tiền tố của `b`? So từng phần tử qua JSON để không phụ thuộc kiểu tham chiếu. */
 function isPrefixOf(a: readonly unknown[], b: readonly unknown[]): boolean {
@@ -53,8 +53,10 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
 
 describe("driveFilesQueryKey — băm ổn định giữa các dạng tham số", () => {
   // `hashKey` sắp khoá rồi `JSON.stringify`, nên thuộc tính `undefined` bị bỏ: `/docs` gọi
-  // `{ kind: kind ?? undefined, limit: 100 }` khi chưa chọn loại nào và vẫn trúng đúng một bản
-  // cache với mọi bên khác gọi `{ limit: 100 }`. Nếu TanStack đổi cách băm, test này đỏ.
+  // `{ kind: kind ?? undefined, limit: 100 }` khi chưa chọn loại nào, và ca này chốt cách băm đó
+  // để `{ kind: undefined }` không âm thầm tách thành một bản cache thứ hai. Từ T023 **không còn**
+  // bên nào gọi `{ limit: 100 }` trần (hộp thoại tìm kiếm đã chuyển sang khoá riêng `["search",…]`),
+  // nên đây là ca chốt hành vi của TanStack, không phải chốt việc chia cache giữa hai bên.
   it("{ limit: 100 } băm ra cùng khoá với { kind: undefined, limit: 100 }", () => {
     expect(hashKey(driveFilesQueryKey({ limit: 100 }))).toBe(hashKey(driveFilesQueryKey({ kind: undefined, limit: 100 })));
     expect(hashKey(driveFilesQueryKey({ limit: 100 }))).toBe('["drive-files",{"limit":100}]');
@@ -77,9 +79,9 @@ describe("apiProjectsQueryKey", () => {
   it("không đụng khoá dự án của hộp thoại tìm kiếm", () => {
     for (const spaceId of ["s1", "projects", ""]) {
       const perSpace = apiProjectsQueryKey(spaceId);
-      expect(hashKey(perSpace)).not.toBe(hashKey(["search", "projects"]));
-      expect(isPrefixOf(perSpace, ["search", "projects"])).toBe(false);
-      expect(isPrefixOf(["search", "projects"], perSpace)).toBe(false);
+      expect(hashKey(perSpace)).not.toBe(hashKey(SEARCH_PROJECTS_QUERY_KEY));
+      expect(isPrefixOf(perSpace, [...SEARCH_PROJECTS_QUERY_KEY])).toBe(false);
+      expect(isPrefixOf([...SEARCH_PROJECTS_QUERY_KEY], perSpace)).toBe(false);
     }
   });
 });
