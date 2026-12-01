@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { isSearchShortcut, type SearchShortcutEvent } from "./search-hotkey";
 
-// Phím tắt mở hộp thoại tìm kiếm (T023 · P10). `app-shell.tsx` là `.tsx` nên không có test nào
-// chạy trên nó (`vitest.config.ts` chỉ include `src/**/*.test.ts`); phần quyết định "có mở hộp
-// thoại hay không" tách ra đây để kiểm được từng ca, nhất là các tổ hợp **không** được bắt:
-// AltGr (`ctrl` + `alt`) là cách gõ ký tự trên bàn phím Việt / EU, còn `ctrl` + `shift` + `k` là
-// phím mở Console của Chrome — bắt một trong hai là lấy phím của người dùng.
+// Phím tắt mở hộp thoại tìm kiếm (T023 · P10). File này ở project `node` nên chỉ kiểm **bảng
+// luật** thuần: phần quyết định "có mở hộp thoại hay không" tách khỏi `app-shell.tsx` để duyệt
+// được từng ca mà không cần DOM, nhất là các tổ hợp **không** được bắt: AltGr (`ctrl` + `alt`) là
+// cách gõ ký tự trên bàn phím Việt / EU, còn `ctrl` + `shift` + `k` là phím mở Console của Chrome
+// — bắt một trong hai là lấy phím của người dùng.
+//
+// Phần nối dây (listener có gắn thật, `preventDefault`, guard không xếp lớp hộp thoại) nằm ở
+// `app-shell.test.tsx` (project `jsdom`, T024 · P6): hai tầng bù nhau chứ không thay nhau.
 
 function event(overrides: Partial<SearchShortcutEvent> = {}): SearchShortcutEvent {
   return { key: "k", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...overrides };

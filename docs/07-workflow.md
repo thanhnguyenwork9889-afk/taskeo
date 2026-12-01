@@ -39,6 +39,47 @@ Mỗi bước kết thúc bằng một commit trên nhánh nhiệm vụ, ví d�
 
 Khi nhiệm vụ đổi kiến trúc, API, biến môi trường hay scope Google, cập nhật luôn tài liệu đánh số tương ứng (04, 06, 01, 02) trong bước 7.
 
+## Hai tầng test (từ T024)
+
+`npm test` chạy **hai** vitest project trong một lệnh, phân tách theo **đuôi file**:
+
+| Project | File | Môi trường | Dành cho |
+|---|---|---|---|
+| `node` | `src/**/*.test.ts` | `node` | Logic thuần: `domain/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
+| `jsdom` | `src/**/*.test.tsx` | `jsdom` | Component và hook: phần **nối dây**, bàn phím, focus, trạng thái tải / lỗi / lời mời |
+
+Quy tắc viết test:
+
+- **Tách được thành hàm thuần thì vẫn tách**, và test nó ở `.test.ts`. Tầng `jsdom` không làm việc đó
+  thừa — nó chỉ phủ phần **không** tách ra được.
+- `.test.tsx` **phải** nằm trong `src/`. Đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ
+  qua **im lặng** — không có gì báo cho bạn biết.
+- **Đừng để một `.test.ts` và một `.test.tsx` trùng tên gốc trong cùng thư mục.** `tsconfig.json`
+  dùng `include: ["**/*.ts", "**/*.tsx"]`, và TypeScript áp **thứ tự ưu tiên đuôi file**: đã có
+  `x.test.ts` thì `x.test.tsx` bị loại khỏi chương trình **im lặng** — `npm run typecheck` xanh
+  trong khi file đó không được kiểm kiểu một dòng nào (vitest vẫn chạy nó, nên không gì lộ ra).
+  Đây là cái bẫy do chính quy ước tách theo đuôi file ở trên sinh ra: cùng một thứ (`use-search-data.ts`)
+  thường cần **cả hai** tầng test. Thêm một phần phân biệt vào tên tầng `jsdom`, ví dụ
+  `use-search-data.test.ts` + `use-search-data.hook.test.tsx`. Kiểm nhanh:
+  `npx tsc --noEmit --listFilesOnly | grep <tên file>` phải in ra file đó.
+- Đừng đặt `vi.mock("next/navigation")` vào `setupFiles`: mock toàn cục làm mọi test sau này ngầm
+  chạy với router giả mà không ai thấy. Factory dùng chung ở `src/test/next-navigation.ts`, lời gọi
+  `vi.mock` khai ở **từng file test**.
+- `vi.mock("@/server/**")` trong `.test.tsx` chỉ để chặn Prisma và `next/server` lọt vào graph
+  jsdom. **Mock tới đâu thì phần đó không còn được test**: mọi luật quyền (scope Google, lọc theo
+  `userId`, chặn liên kết tài khoản…) phải có `.test.ts` riêng ở project `node`, và đừng coi một
+  `.test.tsx` xanh là bằng chứng cho lớp đã bị mock.
+- Đường lỗi trong test chỉ dùng **401 / 403**. Nhiều query đặt `retry` ở *từng query* nên
+  `retry: false` của `QueryClient` không thắng, và 500 sẽ bị retry làm test chập chờn.
+- Không dùng `vi.useFakeTimers()` chung với `@testing-library/user-event` v14.
+
+**Một test chỉ có giá trị khi nó đỏ được.** Khi viết test cho một bản sửa, hãy **tạm phá lại chỗ vừa
+sửa** và xác nhận đúng ca đó chuyển đỏ, rồi hoàn nguyên; ghi kết quả vào mục 3 của file nhiệm vụ.
+T024 làm vậy cho cả 5 bản sửa và bắt được hai ca mà trực giác nói là đã phủ nhưng thật ra không:
+khẳng định trên `fetch` **không** chặn được việc bỏ nhánh `isDemo` ở `SearchDialogBranch`, và test
+`Modal` thiếu ô nhập `autoFocus` thì xanh ở **cả** bản đúng lẫn bản lỗi. Chọn đột biến cũng phải
+cẩn thận: đổi chỗ hai nguồn khác kiểu nhau thì `tsc` bắt trước, chứng minh bằng nó là tự lừa mình.
+
 ## Sheet nhiệm vụ
 
 Danh sách nhiệm vụ gốc của dự án (mã `T01`…`T75`, khác mã `T001`… của file nhiệm vụ) nằm ở sheet **Danh sách nhiệm vụ – Workspace cá nhân**, một Sheets artifact trên claude.ai: https://claude.ai/artifact/CgmHoabvhVbWtY8JAQsjK1 (tab *Nhiệm vụ*; tab *Review code*, *Test case*, *Release* là hướng dẫn).

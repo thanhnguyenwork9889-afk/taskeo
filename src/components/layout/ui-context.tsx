@@ -64,8 +64,10 @@ export function useViewer(): ViewerInfo {
 /**
  * `matchesQuery` lọc danh sách của trang đang mở. Hàm thuần nên nó **ở `@/domain/search`** cạnh
  * `normalizeSearchText` (một nguồn chuẩn hoá duy nhất, dùng chung với hộp thoại Ctrl+K) và có test
- * ở `search.test.ts` — trước T023 nó nằm trong file `.tsx` này, ngoài `include` của vitest (chỉ
- * `.test.ts`), nên không test nào chạy qua nó.
+ * ở `search.test.ts` — trước T023 nó nằm trong file `.tsx` này, chỗ chỉ kiểm được bằng cách render
+ * cả component. T024 đã thêm project `jsdom` cho `*.test.tsx`, nhưng chỗ của nó vẫn là `domain/`:
+ * logic thuần kiểm ở `.test.ts` chạy ở `node` (nhanh, không cần DOM), `.test.tsx` để dành cho nối
+ * dây và hành vi khi render thật.
  *
  * Re-export ở đây dưới **đúng tên cũ** nên 9 file `features/` đang
  * `import { matchesQuery } from "@/components/layout/ui-context"` không phải sửa dòng nào — cùng

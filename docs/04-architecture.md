@@ -63,6 +63,12 @@ src/
 │   ├── task-filters.ts stats.ts dates.ts
 │   ├── seed.ts                  Dữ liệu mẫu cho chế độ demo; sampleRangeEvents(today) rải sự kiện quanh tuần chứa today cho lưới trang Lịch (T021)
 │   └── *.test.ts
+├── test/              Hạ tầng test dùng chung, **không phải code chạy thật** (chỉ `*.test.ts(x)` được import `@/test/*`)
+│   ├── setup-jsdom.ts    (T024) setupFiles của project `jsdom`: jest-dom, cleanup(), stub `scrollIntoView` khi jsdom chưa có
+│   ├── render.tsx        (T024) renderInShell: QueryClientProvider ngoài → UIContext trong → Suspense, đúng thứ tự AppShell; đặt được isDemo / driveConnected; trả spy notify / openCreate / openSearch / router
+│   ├── next-navigation.ts  (T024) factory mock `next/navigation` (useRouter() thật **ném** nếu không có AppRouterContext); `vi.mock` phải khai ở **từng file test**, không ở setupFiles
+│   ├── jsdom-env.test.tsx  (T024) test khói của project `jsdom`: chạy đúng môi trường, matcher jest-dom, cleanup(), stub `scrollIntoView` / `fetch`
+│   └── server-only-stub.ts  Có **từ trước T024**: stub rỗng mà `vitest.config.ts` alias gói `server-only` về, để test node import được file trong `server/`
 ├── store/             4. State phía client
 │   └── workspace-store.ts       Store chế độ demo (localStorage)
 ├── components/        5. UI dùng chung
@@ -107,6 +113,15 @@ Lớp trên được import lớp dưới, **không có chiều ngược lại**
 | `domain/` | `app`, `server`, `store`, `features`, `components`, `react`, `next/*` |
 | `store/`, `features/`, `components/` | `server/*` (trừ `server/auth/actions`), `app/*` |
 | `components/ui/` | `features`, `components/layout`, `store` |
+| `test/` | `server/*`, `app/*` (hạ tầng test cũng không chạm server; `server-only` bị alias về stub rỗng lúc chạy test nên chỉ ESLint chặn được) |
+| mọi file **không** phải `*.test.ts` / `*.test.tsx` | `test/*` — helper test kéo theo `vitest` + `@testing-library`, code chạy thật không được chạm |
+
+Luật `test/*` được **nhập vào từng luật lớp** trong `eslint.config.mjs`, không đứng riêng một config:
+ESLint giữ **một** cấu hình `no-restricted-imports` cho mỗi file, config khớp sau ghi đè hẳn config
+trước chứ không gộp pattern. Cùng lý do đó, hàng `components/ui/` phải **nhập lại** luật `server/` +
+`app/` của hàng `components/` (hằng `UI_SERVER_PATTERN`): hai hàng cùng khớp file trong `ui/`, hàng
+sau thắng, nên trước khi sửa (T024, vòng review 2) `ui/` là chỗ duy nhất trong `src/` không có gì
+chặn `@/server/*`. Thêm một hàng hẹp hơn vào `LAYER_RULES` thì phải kiểm lại bằng một file probe.
 
 ## Đặt file mới ở đâu
 
@@ -117,6 +132,8 @@ Lớp trên được import lớp dưới, **không có chiều ngược lại**
 | Màn hình, card, bảng cho một nghiệp vụ | `src/features/<nghiệp-vụ>/` |
 | Component dùng ở nhiều feature, không biết gì về nghiệp vụ | `src/components/ui/` |
 | Hàm tính toán, lọc, validate | `src/domain/` (kèm `*.test.ts`) |
+| Test cho logic thuần | `*.test.ts` cạnh file nó kiểm → project **`node`**. Vẫn là lựa chọn mặc định: nhanh, không cần DOM. Tách được thành hàm thuần thì vẫn nên tách |
+| Test cho component / hook | `*.test.tsx` cạnh file nó kiểm → project **`jsdom`** (T024). Dành cho thứ chỉ thấy được khi render thật: phần **nối dây** (hook nào gọi query nào), bàn phím, focus, các trạng thái tải / lỗi / lời mời. **Phải nằm trong `src/`** — đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ qua **im lặng**. Và **không trùng tên gốc** với một `.test.ts` cạnh nó: `tsc` loại bản `.tsx` im lặng (ưu tiên đuôi file), nên thêm một phần phân biệt như `use-search-data.hook.test.tsx` — xem `docs/07-workflow.md` |
 | Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`) |
 | API route mới | `src/app/api/<resource>/route.ts`: `getApiUserId()` → validate bằng Zod → `import()` động hàm trong `src/server/<resource>.ts` (để chế độ demo không khởi tạo Prisma); GET gọi `await connection()` ở dòng đầu |
 | Biến môi trường mới | `src/config/env.ts` + cả ba file `.env*.example` + [01-environment.md](01-environment.md) |

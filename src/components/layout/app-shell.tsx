@@ -150,8 +150,12 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
           {createRequest && <CreateDialog request={createRequest} onClose={() => setCreateRequest(null)} />}
           {/*
             Hai lớp chắn cho "chỉ gọi API khi đã mở": mount **có điều kiện** ở đây, và cờ `open`
-            truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> vì hộp thoại gọi
-            `useViewer()` và `AppShell` render ngoài Suspense — quên là cả shell trắng lúc tải.
+            truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> ở đây là **phòng xa**:
+            boundary thật nằm **bên trong** `SearchDialog` (trong `Modal`, quanh phần gọi
+            `useViewer()`), nên lúc chờ viewer thì khung hộp thoại vẫn hiện và fallback ngoài này
+            không được dùng — ca `search-dialog.test.tsx` "vẫn có ô nhập gõ được, và chữ đã gõ còn
+            nguyên khi phiên về" khẳng định đúng điều đó. Giữ lớp ngoài để một `useViewer()` thêm
+            vào ngoài `Modal` không làm cả shell trắng.
           */}
           {searchOpen && (
             <Suspense fallback={null}>

@@ -9,14 +9,18 @@ import {
   searchSections,
 } from "./search-dialog-parts";
 
-// Những mảnh thuần của hộp thoại tìm kiếm (T023 · P9). Hộp thoại là `.tsx` nên không test được
-// (`vitest.config.ts` chỉ include `src/**/*.test.ts`, `environment: "node"`); ba mảnh dưới đây tách
-// ra đúng để không mất vùng phủ ở chỗ dễ sai âm thầm:
+// Những mảnh thuần của hộp thoại tìm kiếm (T023 · P9). File này ở project `node`
+// (`environment: "node"`) nên không render gì; ba mảnh dưới đây tách khỏi hộp thoại đúng để duyệt
+// hết các ca ở chỗ dễ sai âm thầm:
 //   - `offset` của mỗi nhóm phải trùng chỉ số trong dãy phẳng `flattenSearchHits`, nếu lệch thì ↑/↓
 //     tô sáng dòng này mà Enter mở dòng khác;
 //   - `id` của `role="option"` là thứ `aria-activedescendant` trỏ tới: sai một ký tự là trình đọc
 //     màn hình không đọc gì mà giao diện vẫn trông đúng;
 //   - câu nhắc trước khi điều hướng **chỉ** được hiện ở chế độ configured cho Không gian / Dự án.
+//
+// Hộp thoại render thật là việc của `search-dialog.test.tsx` (project `jsdom`, T024 · P5): bàn
+// phím, focus, đích nhảy tới. Hai tầng bù nhau — logic thuần vẫn nên nằm ở `.test.ts` chạy ở
+// `node` thay vì kiểm gián tiếp qua một lần render.
 
 function entry(group: SearchGroupId, id: string): SearchEntry {
   return { group, id, title: id, target: { kind: "route", href: `/${group}/${id}` } };

@@ -1,6 +1,10 @@
 // Phím tắt mở hộp thoại tìm kiếm Ctrl+K (T023 · P10). Hàm thuần, không DOM: `app-shell.tsx` chỉ
 // việc truyền `KeyboardEvent` vào đây rồi mở hộp thoại, nên luật "tổ hợp nào được bắt" kiểm được
-// bằng unit test (`.tsx` không nằm trong `include` của vitest).
+// bằng unit test ở project `node` (`search-hotkey.test.ts`) — rẻ nên quét đủ các tổ hợp.
+//
+// Tách thuần vẫn là cách đúng dù T024 đã có project `jsdom`: phần nối dây trong `app-shell.tsx`
+// (listener có gắn thật, `preventDefault`, guard không mở hộp thoại thứ hai) là việc của
+// `app-shell.test.tsx`, còn bảng luật thì không cần render mới kiểm được.
 
 /** Phần của `KeyboardEvent` mà phím tắt cần đọc; nhận luôn `KeyboardEvent` thật. */
 export interface SearchShortcutEvent {
