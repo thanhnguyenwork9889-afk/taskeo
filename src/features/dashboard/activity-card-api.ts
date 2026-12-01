@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { Activity, Task } from "@/domain/types";
 import { activitySchema, taskSchema } from "@/domain/validation";
 
@@ -74,7 +74,20 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
   return items;
 }
 
-const taskListSchema = taskSchema.array();
+/**
+ * Schema **đọc** của công việc: `taskSchema` là schema **ghi / lưu trữ** (dùng cho localStorage và
+ * dữ liệu do app tự tạo) nên `title` của nó là `.trim().min(1).max(TASK_TITLE_MAX)`. Cột `Task.title`
+ * ở Postgres chỉ là `String` không giới hạn (`prisma/schema.prisma`), trần 200 ký tự chỉ được
+ * `createTaskInputSchema` áp lúc **ghi** — bản ghi cũ hoặc tạo bằng đường khác có thể dài hơn hoặc
+ * có khoảng trắng hai đầu. Client đọc mà chặt hơn DB thì một hàng "lạ" sẽ giết cả thẻ, và `.trim()`
+ * còn khiến hàm "kiểm hình dạng" âm thầm sửa dữ liệu. Vì vậy nới **đúng** trường này về `z.string()`;
+ * mọi ràng buộc khác (enum status / priority, khuôn `dueDate`, kiểu các trường còn lại) giữ nguyên.
+ */
+const taskReadSchema = taskSchema.extend({ title: z.string() });
+
+const taskListSchema = taskReadSchema.array();
+// `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `server/activities.ts` đã
+// loại bản ghi `type` lạ trước khi trả, `message` luôn được `activityFromRecord` điền sẵn.
 const activityListSchema = activitySchema.array();
 
 /** Tải toàn bộ công việc của người dùng (`GET /api/tasks`, không lọc): thẻ tự tổng hợp số liệu. */

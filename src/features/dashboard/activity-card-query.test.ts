@@ -3,7 +3,6 @@ import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { shouldRetryActivityCard } from "./activity-card-api";
 import {
   ACTIVITY_CARD_ACTIVITY_LIMIT,
-  ACTIVITY_CARD_STALE_TIME_MS,
   API_ACTIVITIES_QUERY_KEY,
   API_TASKS_QUERY_KEY,
   activitiesQueryKey,
@@ -30,8 +29,8 @@ afterEach(() => {
 });
 
 describe("ACTIVITY_CARD_ACTIVITY_LIMIT", () => {
-  it("bằng trần ACTIVITY_LIST_MAX của server", () => {
-    expect(ACTIVITY_CARD_ACTIVITY_LIMIT).toBe(ACTIVITY_LIST_MAX);
+  it("bằng trần ACTIVITY_LIST_MAX của server, tức 200", () => {
+    expect(ACTIVITY_LIST_MAX).toBe(200);
     expect(ACTIVITY_CARD_ACTIVITY_LIMIT).toBe(200);
   });
 });
@@ -69,10 +68,9 @@ describe("tasksQueryOptions", () => {
     expect(flattenKey(tasksQueryOptions(TASKS_BASE).queryKey)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
-  it("staleTime là ACTIVITY_CARD_STALE_TIME_MS, retry là shouldRetryActivityCard", () => {
+  it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {
     const options = tasksQueryOptions(TASKS_BASE);
-    expect(options.staleTime).toBe(ACTIVITY_CARD_STALE_TIME_MS);
-    expect(ACTIVITY_CARD_STALE_TIME_MS).toBe(60_000);
+    expect(options.staleTime).toBe(60_000);
     expect(options.retry).toBe(shouldRetryActivityCard);
   });
 
@@ -111,9 +109,9 @@ describe("activitiesQueryOptions", () => {
     expect(flattenKey(activitiesQueryOptions(ACTIVITIES_BASE).queryKey)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
-  it("staleTime là ACTIVITY_CARD_STALE_TIME_MS, retry là shouldRetryActivityCard", () => {
+  it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {
     const options = activitiesQueryOptions(ACTIVITIES_BASE);
-    expect(options.staleTime).toBe(ACTIVITY_CARD_STALE_TIME_MS);
+    expect(options.staleTime).toBe(60_000);
     expect(options.retry).toBe(shouldRetryActivityCard);
   });
 

@@ -18,10 +18,11 @@ const skeletonBlock = "animate-pulse rounded bg-brand-faint";
  * Khung chờ: các mảng giả xếp đúng bố cục thân thẻ (dòng "% hoàn thành" + "x/y việc", thanh tiến
  * trình, lưới 2×2 ô số liệu, nhãn "Hoàn thành 7 ngày qua", khối biểu đồ `h-36`). Dùng lại đúng
  * các lớp giãn cách của `ActivityCard` để tổng chiều cao xấp xỉ thân thật, tránh nhảy layout.
+ * `flex-1` như `ActivityCardError`: thẻ là flex column nên thiếu nó khung chờ sẽ thấp hơn thân thật.
  */
 export function ActivityCardSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải số liệu hoạt động">
+    <div role="status" aria-label="Đang tải số liệu hoạt động" className="flex-1">
       <div aria-hidden className="flex h-7 items-center justify-between gap-2">
         <span className={cx("block h-5 w-32", skeletonBlock)} />
         <span className={cx("block h-3 w-16", skeletonBlock)} />

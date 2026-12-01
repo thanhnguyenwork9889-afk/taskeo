@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Activity, Task } from "@/domain/types";
-import { ACTIVITY_LIST_MAX } from "@/domain/validation";
+import { ACTIVITY_LIST_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import {
   ACTIVITIES_PATH,
   ActivityCardRequestError,
@@ -129,6 +129,20 @@ describe("fetchTasks", () => {
     await expect(fetchTasks()).resolves.toEqual([]);
   });
 
+  // `Task.title` ở DB là `String` không giới hạn: schema **đọc** không được chặt hơn DB, và không
+  // được tự sửa dữ liệu (trim). Một hàng "lạ" không được giết cả thẻ.
+  it.each<[string, string]>([
+    ["dài hơn TASK_TITLE_MAX", "x".repeat(TASK_TITLE_MAX + 1)],
+    ["có khoảng trắng hai đầu", "   Viết báo cáo tuần   "],
+    ["chỉ gồm khoảng trắng", "   "],
+    ["rỗng", ""],
+  ])("200 với title %s → vẫn qua và giữ nguyên văn", async (_label, title) => {
+    stubFetch(jsonResponse({ data: [{ ...TASK, title }], error: null }));
+    const tasks = await fetchTasks();
+    expect(tasks).toEqual([{ ...TASK, title }]);
+    expect(tasks[0].title).toBe(title);
+  });
+
   it.each([
     ["body không phải object", ["x"]],
     ["body là chuỗi", "data"],
@@ -142,7 +156,6 @@ describe("fetchTasks", () => {
     ["thiếu createdAt", { data: [{ ...TASK, createdAt: undefined }], error: null }],
     ["status lạ", { data: [{ ...TASK, status: "WAITING" }], error: null }],
     ["priority lạ", { data: [{ ...TASK, priority: "CRITICAL" }], error: null }],
-    ["title rỗng", { data: [{ ...TASK, title: "" }], error: null }],
     ["linkedFileIds không phải mảng", { data: [{ ...TASK, linkedFileIds: "f1" }], error: null }],
     ["linkedFileIds chứa số", { data: [{ ...TASK, linkedFileIds: [1] }], error: null }],
     ["addToCalendar là chuỗi", { data: [{ ...TASK, addToCalendar: "true" }], error: null }],

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addDays, toISODate } from "@/domain/dates";
 import type { Activity } from "@/domain/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 import {
@@ -56,11 +57,6 @@ describe("activityCardViewState", () => {
       "loading",
     ],
     ["cả hai xong", {}, "ready"],
-    [
-      "cả hai xong dù danh sách rỗng (hasData vẫn true vì đã có mảng)",
-      { tasks: SUCCESS, activities: SUCCESS },
-      "ready",
-    ],
   ])("%s", (_label, override, expected) => {
     expect(activityCardViewState({ ...BASE, ...override })).toBe(expected);
   });
@@ -94,6 +90,16 @@ describe("pickActivityCardError", () => {
 });
 
 describe("activityCardErrorInfo", () => {
+  it.each([200, 204, 304])(
+    "phản hồi %i sai hình dạng → câu riêng về định dạng, vẫn cho thử lại",
+    (status) => {
+      const info = activityCardErrorInfo(new ActivityCardRequestError("Phản hồi không hợp lệ", status));
+      expect(info.canRetry).toBe(true);
+      expect(info.message).toBe("Dữ liệu trả về không đúng định dạng. Hãy thử lại hoặc tải lại trang.");
+      expect(info.message).not.toMatch(/máy chủ đang bận/);
+    },
+  );
+
   it("401 → báo hết phiên, không cho thử lại", () => {
     const info = activityCardErrorInfo(new ActivityCardRequestError("Chưa đăng nhập", 401));
     expect(info.canRetry).toBe(false);
@@ -185,6 +191,16 @@ describe("activityWindowComplete", () => {
   it.each([0, -1])("limit = %i → đủ (không suy luận được)", (limit) => {
     const list = [activity("a", at("2026-11-30"))];
     expect(activityWindowComplete(list, limit, WINDOW_START)).toBe(true);
+  });
+
+  it("mốc UTC rơi sang ngày khác ở giờ địa phương → so theo **ngày địa phương** của mốc đó", () => {
+    // 18:00Z là 01:00 hôm sau ở UTC+7: ngày kỳ vọng phải tính bằng chính `toISODate`,
+    // viết cứng chuỗi ngày thì test sẽ đỏ / xanh tuỳ múi giờ của máy chạy.
+    const instant = "2026-11-25T18:00:00.000Z";
+    const localDay = toISODate(new Date(instant));
+    const list = [activity("a", at("2026-12-10")), activity("b", instant)];
+    expect(activityWindowComplete(list, 2, localDay)).toBe(true);
+    expect(activityWindowComplete(list, 2, addDays(localDay, -1))).toBe(false);
   });
 
   it("vượt trần (length > limit) vẫn coi là chạm trần", () => {
