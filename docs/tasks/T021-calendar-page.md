@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T021-calendar-page` |
 | Tạo từ | `develop` @ `27fc87a` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-11-30 |
 
 Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo tuần/tháng)" (ghi chú: "calendar-view dùng SAMPLE_EVENTS. Backlog B7"). Dòng đã ở `Đang làm` từ trước, giữ nguyên.
@@ -33,7 +33,7 @@ Nguồn: sheet nhiệm vụ, dòng **T38** "Trang Lịch làm việc (xem theo t
 - Cache phía server, rate limit, CSP (T73); nối giao diện vào API dữ liệu (T59).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] ⏳ Chế độ `configured` + đã cấp `calendar.readonly`: `/calendar` vẽ lưới **tuần hiện tại** với sự kiện thật từ Google Calendar; bấm "Tháng" vẽ lưới 6×7 của tháng hiện tại.
+- [x] Chế độ `configured` + đã cấp `calendar.readonly` (**người dùng tự kiểm trên trình duyệt ngày 2026-12-01 rồi cho merge**; Claude không tự dựng được vì cần phiên Google thật): `/calendar` vẽ lưới **tuần hiện tại** với sự kiện thật từ Google Calendar; bấm "Tháng" vẽ lưới 6×7 của tháng hiện tại.
 - [x] URL mang trạng thái: `/calendar?view=month&date=2026-03-15` vẽ đúng tháng 3/2026; `?view=` / `?date=` thiếu, rác (`?view=year`, `?date=2026-13-40`) hoặc gửi lặp → về mặc định tuần + hôm nay, không lỗi; `<title>` tab khớp tiêu đề `<h1>` ở cả 10 URL kiểm thử.
 - [x] Nút "Trước" / "Sau" / "Hôm nay" đổi cửa sổ và URL; mỗi cửa sổ là một query key riêng (đổi qua lại không gọi lại API trong thời gian `staleTime`).
 - [x] Sự kiện cả ngày kéo dài nhiều ngày hiện ở **mỗi** ngày nó phủ trong cửa sổ; sự kiện ngoài cửa sổ không hiện; sự kiện có giờ hiện giờ bắt đầu theo múi giờ thiết bị.
@@ -229,20 +229,20 @@ Ba việc đáng ghi lại:
 3. **Bất đối xứng mã lỗi có chủ ý.** `?tz=` sai / gửi lặp → về `Asia/Ho_Chi_Minh` và vẫn 200 (giữ lệ T020); `from` /
    `to` sai / gửi lặp → 400. Route gọi `queryToObject` hai lần với hai tập key rời nhau để làm được điều đó.
 
-**Tiêu chí nghiệm thu:** 7/9 đạt (đánh dấu ở mục 1). Hai tiêu chí ⏳ **chưa kiểm được**, không phải không đạt:
+**Tiêu chí nghiệm thu:** 8/9 đạt (đánh dấu ở mục 1).
 
-- "configured + đã cấp `calendar.readonly` → lưới tuần vẽ sự kiện thật" và "chưa cấp quyền → lời mời kết nối":
-  cả hai đòi một **phiên Google thật** trên trình duyệt. Tài khoản dev đã có sẵn scope nên không dựng được trạng
-  thái "chưa cấp quyền", và agent không đi vòng OAuth. Những gì **đã** kiểm thay cho chúng: 29 test route (đủ 200 /
-  400 / 401 / 403 / 502 / 503), 28 test chọn trạng thái, và mở thật ở chế độ demo (lưới tuần 7 ô, lưới tháng 42 ô,
-  Trước / Sau / Hôm nay / Tuần / Tháng đổi đúng URL và cửa sổ, console sạch, 0 request tới `/api`).
-  Giống hệt tình huống cuối T020.
+- Tiêu chí 1 (lưới vẽ sự kiện thật ở chế độ `configured`): **người dùng tự mở `/calendar` kiểm ngày 2026-12-01** rồi
+  cho phép merge. Claude không tự dựng được vì cần một phiên Google thật.
+- Tiêu chí 6 (chưa cấp quyền → lời mời kết nối): ⏳ **chưa kiểm được và sẽ còn tồn lại** — tài khoản dev đã có sẵn
+  scope `calendar.readonly` nên không dựng được trạng thái đó mà không thu hồi quyền. Những gì đã kiểm thay cho nó:
+  29 test route (đủ 200 / 400 / 401 / 403 / 502 / 503), 28 test chọn trạng thái, và chính component lời mời là bản
+  đã chạy thật từ T020, chỉ chuyển chỗ và thêm hai prop. Giống tình huống cuối T020.
 
 **Tài liệu đã cập nhật:** `04-architecture.md` (hai module domain mới, hàm mới của `time-zone` / `calendar-events`,
 nhánh `features/calendar/`, `calendar-connect-prompt.tsx`, route mới, nhãn lịch trong `labels.ts`),
 `06-api.md` (hàng `GET /api/calendar/events`), `docs/tasks/README.md`. Không đụng `02-google-cloud.md`: không thêm scope.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `6dd6117`, ngày 2026-12-01
 
 **Sheet nhiệm vụ:** dòng T38 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
