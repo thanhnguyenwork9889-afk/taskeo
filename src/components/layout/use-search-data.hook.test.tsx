@@ -6,7 +6,7 @@ import type { SearchGroupId } from "@/domain/search";
 import type { DriveFileItem, Task } from "@/domain/types";
 import { createTask } from "@/domain/workspace-actions";
 import { updateWorkspace } from "@/store/workspace-store";
-import { nextNavigationMock, resetMockRouter } from "@/test/next-navigation";
+import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, RENDER_NOW } from "@/test/render";
 import type { NamedOption } from "./create-doc-api";
 import { SearchDialog } from "./search-dialog";
@@ -14,6 +14,14 @@ import { UIContext, useUI, type ViewerInfo } from "./ui-context";
 import { useApiSearchResults, useDemoSearchResults } from "./use-search-data";
 
 // Chế độ demo của hộp thoại tìm kiếm **không gửi request nào** (T024 · P2).
+//
+// **Tên file là `use-search-data.hook.test.tsx`, không phải `use-search-data.test.tsx`** (phát hiện
+// N1 của vòng review 2): bên cạnh đây đã có `use-search-data.test.ts` (logic thuần, T023), và
+// `tsconfig.json` dùng `include: ["**/*.ts", "**/*.tsx"]` — TypeScript áp **thứ tự ưu tiên đuôi
+// file**, nên khi hai file trùng tên gốc thì bản `.tsx` bị **loại im lặng** khỏi chương trình.
+// Đã gặp thật: `tsc --listFilesOnly` không in file này, tức 10 ca dưới đây **không được kiểm kiểu**
+// chút nào (và lời hứa "đổi schema là lỗi biên dịch" thành rỗng). Đừng đổi lại tên;
+// luật chung ghi ở `docs/07-workflow.md`, mục "Hai tầng test".
 //
 // Chắn này có **hai lớp** và một khẳng định trên `fetch` chỉ giết được một lớp:
 //   1. `searchQueryGates({ isDemo, … })` tắt cả bốn `enabled` → `useApiSearchResults` không gọi
@@ -63,9 +71,10 @@ function seedUniqueTask() {
   updateWorkspace((current) => createTask(current, { title: UNIQUE_TASK_TITLE, spaceId: null }, RENDER_NOW));
 }
 
+// Chỉ dọn store: số lần gọi của mọi spy (router giả, `fetch`) do `clearMocks: true` của project
+// `jsdom` xoá trước từng test (xem `vitest.config.ts`), nên reset tay là thứ không gì giữ (N4).
 beforeEach(() => {
   resetWorkspace();
-  resetMockRouter();
 });
 
 afterEach(() => {

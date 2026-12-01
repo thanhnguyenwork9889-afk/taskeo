@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { act, render, screen, type RenderResult } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { nextNavigationMock, resetMockRouter } from "@/test/next-navigation";
+import { describe, expect, it, vi } from "vitest";
+import { nextNavigationMock } from "@/test/next-navigation";
 import { AppShell } from "./app-shell";
 import type { ViewerInfo } from "./ui-context";
 
@@ -107,14 +107,15 @@ function expectSearchDialogOpen(): void {
   expect(dialog).toHaveAttribute("data-open", "true");
 }
 
-beforeEach(() => {
-  // Không gọi `window.localStorage.clear()` ở đây (review R11): nó **không dọn gì** — store giữ
-  // `let state` cấp module và `load()` chỉ chạy đúng một lần, nên xoá localStorage sau đó không đổi
-  // state đang nằm trong bộ nhớ. Muốn dọn thật thì clear **rồi** `updateWorkspace(…)` như
-  // `use-search-data.test.tsx`. Các ca ở đây chỉ cần state khác `null` để `AppShell` qua khỏi
-  // `ShellSkeleton` (dữ liệu mẫu là đủ) và không ca nào ghi vào store, nên không có gì phải dọn.
-  resetMockRouter();
-});
+// File này **không có `beforeEach`**, có chủ ý — hai thứ người đọc dễ tưởng là thiếu:
+//   - Số lần gọi của mọi spy (router giả, `onClose`…) do `clearMocks: true` của project `jsdom` xoá
+//     trước từng test (xem `vitest.config.ts`). Gọi thêm một hàm reset tay là thứ **không gì giữ**:
+//     xoá nó đi thì cả bộ test vẫn xanh (phát hiện N4 của vòng review 2).
+//   - `window.localStorage.clear()` thì **không dọn gì** (review R11): store giữ `let state` cấp
+//     module và `load()` chỉ chạy đúng một lần, nên xoá localStorage sau đó không đổi state đang
+//     nằm trong bộ nhớ. Muốn dọn thật phải clear **rồi** `updateWorkspace(…)` như
+//     `use-search-data.hook.test.tsx`. Các ca ở đây chỉ cần state khác `null` để `AppShell` qua
+//     khỏi `ShellSkeleton` (dữ liệu mẫu là đủ) và không ca nào ghi vào store.
 
 describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
   it("chưa bấm gì thì không có hộp thoại nào", async () => {

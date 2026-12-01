@@ -139,7 +139,7 @@ export function useApiSearchResults(query: string, { open }: { open: boolean }):
   // nào viết tay `enabled` (phát hiện review R2 của T023).
   // Nhưng cặp **dòng `useQuery` ↔ nguồn** ngay dưới thì ESLint và `tsc` không giữ: đổi chỗ
   // `plan.projects` ↔ `plan.spaces` vẫn biên dịch được (cùng kiểu `NamedOption[]`) và cả bộ test
-  // node vẫn xanh (đột biến M1 của T024). Thứ giữ nó là `use-search-data.test.tsx`, ca "mỗi nguồn
+  // node vẫn xanh (đột biến M1 của T024). Thứ giữ nó là `use-search-data.hook.test.tsx`, ca "mỗi nguồn
   // ra đúng nhóm của nó" — sửa bốn dòng này thì chạy project `jsdom` trước khi tin.
   const plan = searchQueryPlan(gates);
   const tasks = useQuery(plan.tasks);

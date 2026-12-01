@@ -54,6 +54,14 @@ Quy tắc viết test:
   thừa — nó chỉ phủ phần **không** tách ra được.
 - `.test.tsx` **phải** nằm trong `src/`. Đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ
   qua **im lặng** — không có gì báo cho bạn biết.
+- **Đừng để một `.test.ts` và một `.test.tsx` trùng tên gốc trong cùng thư mục.** `tsconfig.json`
+  dùng `include: ["**/*.ts", "**/*.tsx"]`, và TypeScript áp **thứ tự ưu tiên đuôi file**: đã có
+  `x.test.ts` thì `x.test.tsx` bị loại khỏi chương trình **im lặng** — `npm run typecheck` xanh
+  trong khi file đó không được kiểm kiểu một dòng nào (vitest vẫn chạy nó, nên không gì lộ ra).
+  Đây là cái bẫy do chính quy ước tách theo đuôi file ở trên sinh ra: cùng một thứ (`use-search-data.ts`)
+  thường cần **cả hai** tầng test. Thêm một phần phân biệt vào tên tầng `jsdom`, ví dụ
+  `use-search-data.test.ts` + `use-search-data.hook.test.tsx`. Kiểm nhanh:
+  `npx tsc --noEmit --listFilesOnly | grep <tên file>` phải in ra file đó.
 - Đừng đặt `vi.mock("next/navigation")` vào `setupFiles`: mock toàn cục làm mọi test sau này ngầm
   chạy với router giả mà không ai thấy. Factory dùng chung ở `src/test/next-navigation.ts`, lời gọi
   `vi.mock` khai ở **từng file test**.

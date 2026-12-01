@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { FILE_NO_URL_REASON } from "@/domain/search-entries";
 import type { DriveFileItem, Task } from "@/domain/types";
-import { nextNavigationMock, resetMockRouter } from "@/test/next-navigation";
+import { nextNavigationMock } from "@/test/next-navigation";
 import {
   renderInShell,
   renderSuspendedInShell,
@@ -17,7 +17,7 @@ import { SEARCH_DETAIL_DEMO_DATA_NOTICE } from "./search-dialog-parts";
 import type { ViewerInfo } from "./ui-context";
 
 // Hộp thoại tìm kiếm Ctrl+K ở chế độ **configured** (T024 · P5). Phần demo đã có ở
-// `use-search-data.test.tsx` (P2); ở đây là bàn phím, đích nhảy tới, Esc trả focus, lời mời kết nối
+// `use-search-data.hook.test.tsx` (P2); ở đây là bàn phím, đích nhảy tới, Esc trả focus, lời mời kết nối
 // Drive và đường lỗi — đúng những thứ T023 chỉ nghiệm thu được bằng tay.
 //
 // Ba luật của hạ tầng test, phá là test xanh vì lý do sai:
@@ -152,10 +152,13 @@ beforeEach(() => {
   // Không gọi `window.localStorage.clear()` ở đây (review R11): nó **không dọn gì**, vì
   // `workspace-store.ts` giữ `let state` cấp module và `load()` chỉ chạy đúng một lần — xoá
   // localStorage sau đó không đổi state đang nằm trong bộ nhớ. Muốn dọn thật thì phải clear **rồi**
-  // `updateWorkspace(() => state rỗng)` như `use-search-data.test.tsx`. Cả file này chạy ở chế độ
+  // `updateWorkspace(() => state rỗng)` như `use-search-data.hook.test.tsx`. Cả file này chạy ở chế độ
   // configured (`SearchDialogBranch` → `ApiSearchBody`) nên không đường nào đọc store; thêm một
   // dòng không dọn gì chỉ làm người sau tin là đã có vệ sinh.
-  resetMockRouter();
+  //
+  // Cũng không reset router giả bằng tay: `clearMocks: true` của project `jsdom` xoá số lần gọi của
+  // mọi spy trước từng test (xem `vitest.config.ts`), nên một lời gọi reset thêm là thứ không gì
+  // giữ — xoá đi thì cả bộ test vẫn xanh (phát hiện N4 của vòng review 2).
   openSpy = vi.fn<WindowOpen>(() => null);
   vi.stubGlobal("open", openSpy);
 });
@@ -207,6 +210,36 @@ function expectActiveOption(input: HTMLElement, index: number) {
     expect(option).toHaveAttribute("aria-selected", String(position === index));
   }
 }
+
+describe("SearchDialog · cổng open ở tầng hộp thoại", () => {
+  /**
+   * Hai hop mà **không gì khác** giữ (phát hiện N2 của vòng review 2): `SearchDialog` chuyển `open`
+   * xuống `SearchDialogBranch`, rồi `ApiSearchBody` chuyển tiếp vào `useApiSearchResults`. Hardcode
+   * `open={true}` ở một trong hai chỗ đó thì cả bộ test còn lại vẫn xanh — mọi ca khác của file này
+   * và của `app-shell.test.tsx` đều render với `open`, còn `use-search-data.hook.test.tsx` gọi hook
+   * **trực tiếp** nên bỏ qua hẳn hai hop này.
+   *
+   * Ca đối chiếu không nằm trong `it` này mà là **mọi ca khác của file**: chúng đi qua `openDialog()`
+   * (tức `open`) và ca "chưa kết nối Drive" khẳng định thẳng rằng `/api/tasks` **có** được gọi. Nên
+   * "không gửi request" ở đây không thể xanh một cách rỗng vì hạ tầng render sai.
+   */
+  it("configured, open={false}: hộp thoại dùng được nhưng không gửi request nào", async () => {
+    const fetchSpy = stubApi(seedAllGroups());
+    const user = userEvent.setup();
+    await renderSuspendedInShell(<SearchDialog open={false} onClose={vi.fn()} />, {
+      isDemo: false,
+      driveConnected: true,
+    });
+
+    // Ra khỏi `fallback` (luật 1 đầu file) = `ApiSearchBody` đã render thật và bốn `useQuery` đã có
+    // cơ hội khởi động; không có chốt này thì khẳng định dưới đây xanh vì hook chưa bao giờ chạy.
+    await screen.findByText(/Gõ từ khoá để tìm/);
+    await user.type(screen.getByRole("combobox", { name: INPUT_LABEL }), KEYWORD);
+
+    expect(screen.queryByRole("listbox", { name: "Kết quả tìm kiếm" })).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
 
 describe("SearchDialog · bàn phím ↑ / ↓", () => {
   it("mặc định chọn kết quả đầu, ↓ chuyển xuống một dòng", async () => {

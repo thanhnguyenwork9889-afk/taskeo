@@ -41,17 +41,19 @@ function createMockRouter(): MockRouter {
 
 // Một router cho mỗi **file** test (vitest nạp lại module graph cho từng file), chứ không phải một
 // object mới cho mỗi lần `useRouter()`: component gọi hook nhiều lần và test phải lấy lại đúng spy
-// đó. Dùng `resetMockRouter()` trong `beforeEach` để số lần gọi không rò rỉ giữa các test.
+// đó.
+//
+// **Không có hàm reset nào ở đây, và đừng thêm lại** (phát hiện N4 của T024, vòng review 2): số lần
+// gọi của sáu spy dưới đây do `clearMocks: true` của project `jsdom` xoá trước từng test — khai một
+// lần ở `vitest.config.ts`, áp cho mọi file `.test.tsx`. Bản đầu có `resetMockRouter()` và dặn gọi
+// nó trong `beforeEach`; sau khi bật `clearMocks` thì xoá cả ba lời gọi đó đi mà 53 test vẫn xanh,
+// tức lời dặn không còn gì giữ. Nếu có ngày bỏ `clearMocks` thì **đó** là chỗ phải sửa, không phải
+// thêm kỷ luật tay vào từng file test.
 const router = createMockRouter();
 
 /** Router giả mà `useRouter()` trả về; dùng để khẳng định `expect(router.push)…`. */
 export function mockRouter(): MockRouter {
   return router;
-}
-
-/** Xoá số lần gọi của cả sáu spy. Gọi trong `beforeEach` của file test. */
-export function resetMockRouter(): void {
-  for (const spy of Object.values(router)) spy.mockClear();
 }
 
 /**

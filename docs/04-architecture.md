@@ -118,7 +118,10 @@ Lớp trên được import lớp dưới, **không có chiều ngược lại**
 
 Luật `test/*` được **nhập vào từng luật lớp** trong `eslint.config.mjs`, không đứng riêng một config:
 ESLint giữ **một** cấu hình `no-restricted-imports` cho mỗi file, config khớp sau ghi đè hẳn config
-trước chứ không gộp pattern.
+trước chứ không gộp pattern. Cùng lý do đó, hàng `components/ui/` phải **nhập lại** luật `server/` +
+`app/` của hàng `components/` (hằng `UI_SERVER_PATTERN`): hai hàng cùng khớp file trong `ui/`, hàng
+sau thắng, nên trước khi sửa (T024, vòng review 2) `ui/` là chỗ duy nhất trong `src/` không có gì
+chặn `@/server/*`. Thêm một hàng hẹp hơn vào `LAYER_RULES` thì phải kiểm lại bằng một file probe.
 
 ## Đặt file mới ở đâu
 
@@ -130,7 +133,7 @@ trước chứ không gộp pattern.
 | Component dùng ở nhiều feature, không biết gì về nghiệp vụ | `src/components/ui/` |
 | Hàm tính toán, lọc, validate | `src/domain/` (kèm `*.test.ts`) |
 | Test cho logic thuần | `*.test.ts` cạnh file nó kiểm → project **`node`**. Vẫn là lựa chọn mặc định: nhanh, không cần DOM. Tách được thành hàm thuần thì vẫn nên tách |
-| Test cho component / hook | `*.test.tsx` cạnh file nó kiểm → project **`jsdom`** (T024). Dành cho thứ chỉ thấy được khi render thật: phần **nối dây** (hook nào gọi query nào), bàn phím, focus, các trạng thái tải / lỗi / lời mời. **Phải nằm trong `src/`** — đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ qua **im lặng** |
+| Test cho component / hook | `*.test.tsx` cạnh file nó kiểm → project **`jsdom`** (T024). Dành cho thứ chỉ thấy được khi render thật: phần **nối dây** (hook nào gọi query nào), bàn phím, focus, các trạng thái tải / lỗi / lời mời. **Phải nằm trong `src/`** — đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ qua **im lặng**. Và **không trùng tên gốc** với một `.test.ts` cạnh nó: `tsc` loại bản `.tsx` im lặng (ưu tiên đuôi file), nên thêm một phần phân biệt như `use-search-data.hook.test.tsx` — xem `docs/07-workflow.md` |
 | Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`) |
 | API route mới | `src/app/api/<resource>/route.ts`: `getApiUserId()` → validate bằng Zod → `import()` động hàm trong `src/server/<resource>.ts` (để chế độ demo không khởi tạo Prisma); GET gọi `await connection()` ở dòng đầu |
 | Biến môi trường mới | `src/config/env.ts` + cả ba file `.env*.example` + [01-environment.md](01-environment.md) |

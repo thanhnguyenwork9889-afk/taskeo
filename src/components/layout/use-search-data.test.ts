@@ -5,7 +5,9 @@ import { searchQueryStates, type SearchQuerySnapshot, type SearchQuerySnapshots 
 
 // `use-search-data.ts` là hook React nên file này (project `node`, `environment: "node"`) chỉ kiểm
 // mảnh **thuần** của nó: ánh xạ bốn `useQuery` sang `SearchQueryStates` theo `SearchGroupId`. Phần
-// nối dây và phần chạy thật của hook nằm ở `use-search-data.test.tsx` (project `jsdom`, T024).
+// nối dây và phần chạy thật của hook nằm ở `use-search-data.hook.test.tsx` (project `jsdom`, T024).
+// Hậu tố `.hook` ở tên file kia là **bắt buộc**, không phải trang trí: trùng tên gốc với file này
+// thì `tsc` loại bản `.tsx` **im lặng** (thứ tự ưu tiên đuôi file) và nó không được kiểm kiểu nữa.
 // Mảnh thuần ở đây vẫn đáng kiểm riêng vì hai chỗ dễ sai âm thầm:
 //   - tên nguồn (`files`) khác tên nhóm (`doc`) → đổi chỗ hai cờ là bug không ai thấy;
 //   - `hasData` phải là `data !== undefined`, nên **mảng rỗng vẫn là "đã có dữ liệu"** (nếu không
