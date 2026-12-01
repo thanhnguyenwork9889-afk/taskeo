@@ -82,12 +82,35 @@ describe("buildCreateFileBody", () => {
 });
 
 describe("fetchApiSpaces", () => {
-  it("trả {id,name} từ data: Space[]", async () => {
+  it("trả {id,name,description} từ data: Space[]", async () => {
     const fake = stubFetch(
-      jsonResponse({ data: [{ id: "s1", name: "Marketing", color: "#000", driveFolderId: null }], error: null }),
+      jsonResponse({
+        data: [{ id: "s1", name: "Marketing", description: "Nhóm marketing", color: "#000", driveFolderId: null }],
+        error: null,
+      }),
     );
-    await expect(fetchApiSpaces()).resolves.toEqual([{ id: "s1", name: "Marketing" }]);
+    await expect(fetchApiSpaces()).resolves.toEqual([{ id: "s1", name: "Marketing", description: "Nhóm marketing" }]);
     expect(fake.mock.calls[0][0]).toBe("/api/spaces");
+  });
+
+  // `description` có mặt vì hộp thoại tìm kiếm (T023) dùng chung khoá cache `API_SPACES_QUERY_KEY`;
+  // một hàng thiếu / sai kiểu mô tả **không** được làm cả phản hồi thành sai hình dạng.
+  it("description thiếu / null / sai kiểu → chuỗi rỗng, phản hồi vẫn hợp lệ", async () => {
+    stubFetch(
+      jsonResponse({
+        data: [
+          { id: "s1", name: "A" },
+          { id: "s2", name: "B", description: null },
+          { id: "s3", name: "C", description: 7 },
+        ],
+        error: null,
+      }),
+    );
+    await expect(fetchApiSpaces()).resolves.toEqual([
+      { id: "s1", name: "A", description: "" },
+      { id: "s2", name: "B", description: "" },
+      { id: "s3", name: "C", description: "" },
+    ]);
   });
 
   it("401 → lỗi kèm status và message từ envelope", async () => {
@@ -108,9 +131,9 @@ describe("fetchApiSpaces", () => {
 });
 
 describe("fetchApiProjects", () => {
-  it("encode spaceId và trả {id,name}", async () => {
+  it("encode spaceId và trả {id,name,description}", async () => {
     const fake = stubFetch(jsonResponse({ data: [{ id: "p1", spaceId: "s/1", name: "Ra mắt" }], error: null }));
-    await expect(fetchApiProjects("s/1")).resolves.toEqual([{ id: "p1", name: "Ra mắt" }]);
+    await expect(fetchApiProjects("s/1")).resolves.toEqual([{ id: "p1", name: "Ra mắt", description: "" }]);
     expect(fake.mock.calls[0][0]).toBe("/api/spaces/s%2F1/projects");
   });
 
