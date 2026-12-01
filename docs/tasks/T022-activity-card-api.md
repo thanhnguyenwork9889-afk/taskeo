@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T022-activity-card-api` |
 | Tạo từ | `develop` @ `2f17e8d` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-01 |
 
 Nguồn: sheet nhiệm vụ, dòng **T41** "Thẻ Hoạt động: % hoàn thành, 4 số đếm, quá hạn, biểu đồ 7 ngày" (đang `Đang làm`; UI + `domain/stats.ts` + biểu đồ Recharts đã xong từ trước, phần còn lại là nối thẻ vào dữ liệu thật).
@@ -92,11 +92,27 @@ Thực hiện bởi agent `feature-builder` (mỗi phần một lượt), P7 t�
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy trên `git diff develop...HEAD`: `layer-reviewer`; vai *typescript-reviewer* và *security-reviewer* chạy bằng `general-purpose` kèm brief tương ứng (repo chưa có hai agent chuyên trách — giống T020 / T021). Không có phát hiện CRITICAL hay HIGH. Đã gộp trùng (3 reviewer cùng nêu trần `limit` và ca phản hồi 200 sai hình dạng) và tự tái hiện lại các phát hiện đáng ngờ bằng cách đọc code.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `activity-card-state.ts:90` | `activityWindowComplete` coi `length < limit` là "chưa chạm trần". Nhưng `src/server/activities.ts:26` lọc bản ghi `type` lạ **sau** `take: limit` (đã đọc lại, đúng; `docs/06-api.md` cũng ghi "có thể trả ít hơn `limit`"), nên danh sách ngắn hơn 200 vẫn có thể đã bị cắt → chú thích cảnh báo tắt đúng lúc cần | typescript + security |
+| R2 | MEDIUM | `activity-card-api.ts:73` + `activity-card-state.ts:65-68` | Phản hồi **200 nhưng sai hình dạng** sinh lỗi `status: 200`, không lọt nhánh 4xx nên hiện câu "Có thể máy chủ đang bận hoặc mạng chập chờn" — sai bản chất. `MALFORMED_MESSAGE` thành chuỗi chết, không bao giờ hiện | typescript + security |
+| R3 | MEDIUM | `activity-card-api.ts:44-48` + `domain/validation.ts:34-38` | `taskSchema.title` dùng `name` = `.trim().min(1).max(200)`, trong khi `Task.title` ở Postgres là `String` không giới hạn (đã đối chiếu `prisma/schema.prisma:141`). Một hàng dữ liệu không đi qua `createTaskInputSchema` (seed, import, sửa tay) làm **cả thẻ** kẹt ở khối lỗi. Kèm theo: `.trim()` khiến "kiểm hình dạng" âm thầm sửa dữ liệu | typescript |
+| R4 | MEDIUM | `activity-card.tsx:42` vs `activity-card-query.test.ts` | `ActivityCardBody` rẽ nhánh component **trước** khi gọi hook, nên ở demo `useActivityCard` không mount và `enabled: !isDemo` không còn quyết định gì. Xoá `isDemo ?` thì toàn bộ 126 test vẫn xanh trong khi demo bắt đầu gọi API — tiêu chí nghiệm thu số 1 không có lá chắn test nào | typescript |
+| R5 | MEDIUM | `activity-card.tsx:19-21, 67-68` | Không có test khoá `addDays(today, -(HISTORY_DAYS-1))` khớp ngày đầu của `completionsByDay(..., HISTORY_DAYS)`. Cả hai đều là hàm thuần, test được | typescript |
+| R6 | LOW | `activity-card.tsx:21` | `HISTORY_DAYS = 7` khai lại trong feature vì `domain/stats.ts` chỉ có tham số mặc định `days = 7` → hai nguồn sự thật | layer |
+| R7 | LOW | `activity-card.tsx:129` | Câu chú thích in hằng `ACTIVITY_CARD_ACTIVITY_LIMIT` trong khi phép tính dùng `limit` từ hook → sẽ nói sai số nếu hai bên lệch | typescript |
+| R8 | LOW | `activity-card-states.tsx` (`ActivityCardSkeleton`) | Thiếu `flex-1` ở gốc trong khi `ActivityCardError` có, nên thẻ thấp hơn một chút lúc Suspense fallback | typescript |
+| R9 | LOW | `activity-card-state.test.ts:58-63`, `activity-card-query.test.ts:34,74` | Test tautology: một ca `it.each` trùng khít ca ngay trên và nhãn hứa kiểm "danh sách rỗng" trong khi hàm không nhận danh sách; hai assertion so hằng với chính định nghĩa của nó | typescript |
+| R10 | LOW | `activity-card-state.test.ts:139-193` | Thiếu ca biên múi giờ cho `activityWindowComplete`: dữ liệu thật là ISO UTC, helper test lại dựng 12:00 giờ địa phương nên không khoá được ca `…T18:00:00Z` rơi sang ngày khác ở UTC+7 | typescript |
+| R11 | MEDIUM | `activity-card.tsx` (`DemoActivity`, `ActivityBody`) | Chế độ demo đổi giao diện (thêm dòng chân "Dữ liệu mẫu · Chưa nối dữ liệu thật" và dòng "Chưa có công việc nào"), trong khi mục 1 viết "demo giữ nguyên hành vi cũ" — cần chốt giữ hay bỏ, và sửa mục 1 cho khớp | layer |
+| R12 | LOW | `activity-card-state.ts:34-35` | Thứ tự `error` trước `loading`: tasks lỗi còn activities đang pending → khối lỗi hiện nút "Đang thử lại…" đang quay dù người dùng chưa bấm gì | typescript |
+| R13 | LOW | `activity-card.tsx:44-47` | Phiên hỏng → `useViewer()` trả `SIGNED_OUT` với `isDemo: false`, thẻ bắn 2 request chắc chắn 401 song song với `SessionGuard` đang chuyển về `/login`. Thẻ Lịch thoát được nhờ cổng thứ hai `calendarConnected`; thẻ này không có | security |
+| R14 | LOW | `activity-card-api.ts:69` | `fetch` chỉ có `signal` của TanStack, **không có hạn chờ tuyệt đối**: kết nối treo thì thẻ nằm mãi ở khung chờ. Repo đã có khuôn `AbortSignal.timeout` ở `create-doc-api.ts` | security |
+| R15 | LOW | `activity-card-api.ts:82` | Gọi `GET /api/tasks` không lọc → tối đa 2000 `Task` đầy đủ (kèm `description` tới 5000 ký tự) chỉ để tính 6 con số | typescript + security |
+
+Ngoài bảng, ba reviewer cùng xác nhận đã soi và **sạch**: ranh giới lớp và quy tắc import; chế độ demo chặn hai tầng; `<Suspense>` đặt đúng; thứ tự hook và không có early return trước hook; `retry` không gây vòng lặp refetch (là hàm module-level); `AbortSignal` xuyên suốt tới `fetch`, phân biệt đúng "JSON hỏng" với "bị huỷ"; không `console.*`, không secret, không `process.env`; không có chuỗi nào từ API chảy vào `style` / `href` / `dangerouslySetInnerHTML` (thẻ chỉ render số đếm, `task.title` và `activity.message` không bao giờ ra màn hình); thông điệp lỗi server đều là hằng cố định nên không lộ thông tin nội bộ; 401 không có vòng lặp thử lại; cửa sổ `today - 6` khớp `days = 7`; `pickActivityCardError` đúng cả khi 401 nằm ở query thứ hai; kiểu `data` không bị mất qua `useQuery`; ca "chưa có công việc nào" không NaN; diff không đụng `prisma/`, `src/server/`, `src/app/api/`.
 
 ## 5. Fix bug
 
