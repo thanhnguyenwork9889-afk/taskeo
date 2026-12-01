@@ -169,7 +169,7 @@ và cắt P6 sang "Việc để sau" nếu nó sa lầy quá một lượt.
 | P5 hộp thoại tìm kiếm | `79ebd1b` | 14 | ✅ | ✅ | ✅ | — |
 | P6 phím tắt Ctrl+K | `3a07627` | 10 | ✅ | ✅ | ✅ | — |
 | P7 sửa comment đã sai | `9b005b5` | 0 (chỉ comment) | ✅ | ✅ | ✅ | ✅ |
-| P8 tài liệu | `a978bf0` | 0 | ✅ | ✅ | ✅ | ✅ |
+| P8 tài liệu | `e5de328` | 0 | ✅ | ✅ | ✅ | ✅ |
 
 Tổng sau P6: **106 file / 3157 test** (trước T024: 101 / 3106, tức **+51**), `npm test` **16,9 s**
 — ngưỡng đã chốt là ≤ 30 s, baseline 101 file chạy ~14–19 s tuỳ lúc. Thêm project `jsdom` **không**
