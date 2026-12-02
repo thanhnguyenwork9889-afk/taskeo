@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -144,7 +144,22 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 132 fi
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (2026-12-02, `git diff 205dce3..HEAD`, cùng 3 reviewer như bước 4). R1–R4, R5, R9, R10, R12, R13 xác nhận đã xử lý. Còn lại:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R16 | HIGH | `src/features/projects/project-delete-dialog.tsx:43,50`, `src/features/spaces/space-delete-dialog.tsx:47,54` | `if (!active()) return` đặt trước `router.replace` + notify. Provider chờ refetch nên thực thể biến khỏi state trước, trang chi tiết `if (deleting) return null` unmount hộp thoại → `active()` false → không điều hướng, không toast, người dùng kẹt ở trang trống. Test hộp thoại render riêng nên không bắt được (đã xác nhận bằng đọc code) | TypeScript |
+| R17 | MEDIUM | `src/components/layout/use-sign-out.ts:24-30` | `catch {}` nuốt mọi lỗi, không chỉ lỗi redirect: mất mạng / server lỗi thì cookie phiên còn nhưng vẫn về `/login`, người dùng tưởng đã đăng xuất. `/login` không kiểm phiên, `proxy.ts` bỏ qua `/login` (đã xác nhận) | Bảo mật, Layer |
+| R18 | MEDIUM | `src/store/workspace-api-provider.tsx:121-147` | R14 mới sửa một nửa: PATCH đồng thời cùng thực thể vẫn song song, server áp sai thứ tự thì giá trị cuối người dùng chọn bị mất | TypeScript |
+| R19 | LOW | `src/store/workspace-api-provider.tsx:125-131` | `writes.begin` + bước lạc quan nằm ngoài `try`; `settle` có thể chạy hai lần → bộ đếm lệch, khoá không bao giờ invalidate | TypeScript |
+| R20 | LOW | `src/features/tasks/task-drawer.tsx:190` | Ghi lại `input.value` sau `await` đè chữ người dùng gõ tiếp trong lúc chờ | TypeScript, Layer |
+| R21 | LOW | `src/components/ui/date-draft-input.tsx:57-59` | Chưa có ngày + gõ dở rồi rời ô: ô vẫn hiện ngày dở (không lưu) | TypeScript |
+| R22 | LOW | `use-sign-out.ts`, `topbar.tsx` | Không chặn bấm đăng xuất hai lần; bfcache có thể khôi phục trang cũ — kiểm Back ở bước 7 | TypeScript, Bảo mật |
+| R23 | LOW | `task-drawer.tsx:21-195`, `create-dialog.tsx:122-196` | `TaskDrawer` ~174 dòng, `StoreCreateDialog` ~75 dòng (đã dài từ trước) | Layer |
+| R24 | LOW | `src/domain/dates.ts:2` | `dates` import `validation` → kéo zod vào mọi nơi dùng `dates` | Layer |
+| R25 | LOW | `workspace-api-provider.tsx` | Refetch do focus / reconnect vẫn có thể đè giá trị lạc quan giữa chừng (nháy) | TypeScript |
+
+Còn HIGH (R16) → quay lại bước 5, vòng 2.
 
 ## 7. Final
 
