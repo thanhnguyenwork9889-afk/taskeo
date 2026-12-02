@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T027-token-decrypt-error` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 4-review |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T026; liên quan dòng **T74** "cất giữ khoá + quy trình đổi khoá" nhưng không phải dòng đó, nên không đổi trạng thái T74).
@@ -27,13 +27,13 @@ Hiện trạng: `decrypt()` (`src/server/crypto.ts`) ném `Error` thường — 
 - Interceptor `invalid_grant` của T026 (không đổi).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `decrypt()` với khoá khác / tag bị sửa / payload sai định dạng ném `TokenDecryptError` (`instanceof` và `name`), message không chứa payload hay phần nào của nó.
-- [ ] `classifyDriveError(new TokenDecryptError())` → `{ kind: "decrypt_failed", name: "TokenDecryptError" }`; `isSilentDriveError("decrypt_failed")` là `false`; `driveErrorLogFields` trả `{ error, kind, hint }` và không chứa token.
-- [ ] Ít nhất một route Google (qua hàm server, ví dụ `drive-storage`) khi `getGoogleAuth` ném lỗi này: không trả `not_connected`, log ghi `kind: "decrypt_failed"`, không có token.
-- [ ] `getGoogleAuth` với token mã hoá bằng khoá khác ném `TokenDecryptError` và không ghi DB (không xoá token).
-- [ ] Ngắt kết nối với token không giải mã được vẫn ra `disconnected-local` (test sẵn có còn xanh).
-- [ ] Tạm phá chỗ sửa → test mới đỏ (ghi lại ở mục 3).
-- [ ] 4 lệnh xanh: typecheck, lint, test, build.
+- [x] `decrypt()` với khoá khác / tag bị sửa / payload sai định dạng ném `TokenDecryptError` (`instanceof` và `name`), message không chứa payload hay phần nào của nó.
+- [x] `classifyDriveError(new TokenDecryptError())` → `{ kind: "decrypt_failed", name: "TokenDecryptError" }`; `isSilentDriveError("decrypt_failed")` là `false`; `driveErrorLogFields` trả `{ error, kind, hint }` và không chứa token.
+- [x] Ít nhất một route Google (qua hàm server, ví dụ `drive-storage`) khi `getGoogleAuth` ném lỗi này: không trả `not_connected`, log ghi `kind: "decrypt_failed"`, không có token.
+- [x] `getGoogleAuth` với token mã hoá bằng khoá khác ném `TokenDecryptError` và không ghi DB (không xoá token).
+- [x] Ngắt kết nối với token không giải mã được vẫn ra `disconnected-local` (test sẵn có còn xanh).
+- [x] Tạm phá chỗ sửa → test mới đỏ (ghi lại ở mục 3).
+- [x] 4 lệnh xanh: typecheck, lint, test, build.
 
 **Tài liệu bị ảnh hưởng:** 02 Google (dòng về phân loại lỗi / token không giải mã được), 04 kiến trúc nếu có liệt kê kind lỗi.
 
@@ -71,35 +71,39 @@ Ghi chú: `getKey()` giờ chạy trước bước kiểm định dạng, nên v
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer` (gồm cả kiểm rò rỉ token). Repo không có agent `typescript-reviewer` / `security-reviewer`; phần bảo mật tự rà: mọi nơi gọi `getGoogleAuth` (picker-token, drive-provision, calendar-events, các route Drive qua deps) đều đi qua `classifyDriveError`; không còn code nào dựa vào message cũ của `decrypt()` (trừ `scripts/dev-create-doc.mjs` có bản sao riêng, định dạng token không đổi nên không ảnh hưởng).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | LOW | `src/server/crypto.ts` (`decrypt`, `const key = getKey()`) | JSDoc chưa nói rõ: thiếu / sai khoá được kiểm trước định dạng, nên payload sai định dạng + khoá lỗi ra lỗi cấu hình | layer-reviewer |
+| R2 | LOW | `src/server/google/drive-errors.ts` (`DriveErrorLogFields`) | Nhánh `{ error: string; status? }` bao trùm nhánh `decrypt_failed`, union không phân biệt được (chạy đúng) | layer-reviewer |
+
+Không có CRITICAL / HIGH / MEDIUM.
 
 ## 5. Fix bug
 
-| Phát hiện | Xử lý | Commit |
-|---|---|---|
-| R1 | | |
-
-Kết quả 4 lệnh sau khi sửa:
+Không có phát hiện cần sửa (R1, R2 là LOW: ghi vào *Việc để sau*).
 
 ## 6. Review lại
 
-Vòng 1:
+Không chạy (bước 5 không sửa gì).
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** `decrypt()` ném `TokenDecryptError` (message cố định, không token, không `cause`) khi payload sai định dạng hoặc giải mã thất bại; `classifyDriveError` xếp vào kind `decrypt_failed`, không silent, không xoá token, route vẫn trả lỗi (502); `driveErrorLogFields` thêm `kind` + `hint` "Không giải mã được token Google — kiểm tra TOKEN_ENCRYPTION_KEY". Ngắt kết nối (`tryDecrypt` → `disconnected-local`) không đổi.
+
+Kiểm cuối: typecheck, lint, test (111 file, 3242 test), build xanh trên nhánh tại `7962a68` (sau đó chỉ đổi docs); typecheck / lint / test chạy lại trên `b31b5fa` trong worktree riêng đều xanh. (Thư mục làm việc chung đã bị session khác chuyển sang `feat/T028-task-drive-files` nên bước 7 làm trong worktree; build trong worktree không chạy được vì Turbopack không nhận `node_modules` symlink ngoài root — giới hạn môi trường, không phải lỗi code.)
 
 **Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 02 (ca token không giải mã được ở route Drive / Calendar), 04 (drive-errors.ts: kind decrypt_failed), `docs/tasks/README.md`.
 
 **Merge vào develop:** commit `<hash>`, ngày
 
 **Sheet nhiệm vụ:** không có dòng (liên quan T74, không đổi)
 
 **Việc để sau:**
--
+- R1: thêm một câu JSDoc về thứ tự kiểm khoá trước định dạng trong `decrypt`.
+- R2: tách `DriveErrorLogFields` thành union phân biệt được (thêm `kind?: never` ở nhánh thường).
+- Kiểm thật trên dev với khoá sai: log route ghi `kind: "decrypt_failed"` (đã có test đơn vị / route, chưa kiểm bằng server thật).
+- Quy trình cất giữ / đổi khoá: dòng T74 của sheet nhiệm vụ.
