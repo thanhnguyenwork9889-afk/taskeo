@@ -7,8 +7,7 @@ import { DueDate, PriorityBadge, StatusBadge } from "@/components/ui/badges";
 import { TaskCheckbox } from "@/components/ui/task-checkbox";
 import { TASK_STATUSES } from "@/domain/labels";
 import type { Project, Space, Task, TaskStatus } from "@/domain/types";
-import { toggleTaskDone } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/store/workspace-store";
 import { card, control, cx } from "@/components/ui/styles";
 
 export interface TaskViewProps {
@@ -24,6 +23,7 @@ const HEADERS = ["Tên công việc", "Dự án", "Không gian", "Ưu tiên", "H
 
 export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreate }: TaskViewProps) {
   const { today } = useUI();
+  const actions = useWorkspaceActions();
   const [collapsed, setCollapsed] = useState<TaskStatus[]>([]);
   const toggleGroup = (status: TaskStatus) =>
     setCollapsed((current) => (current.includes(status) ? current.filter((s) => s !== status) : [...current, status]));
@@ -61,7 +61,7 @@ export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreat
                 group.map((task) => (
                   <tr key={task.id} className={cx("border-b border-[#F0EDF5] hover:bg-[#FAF8FE]", selectedId === task.id && "bg-[#F4F0FC]")}>
                     <td className="px-2">
-                      <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => updateWorkspace((s) => toggleTaskDone(s, task.id, new Date()))} />
+                      <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => void actions.toggleTaskDone(task.id)} />
                     </td>
                     <td className="px-3 py-2">
                       <button

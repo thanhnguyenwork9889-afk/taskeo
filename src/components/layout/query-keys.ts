@@ -1,12 +1,16 @@
+import type { QueryKey } from "@tanstack/react-query";
+import { SEARCH_PROJECTS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX, SEARCH_SPACES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY } from "./search-query";
+
 // Key TanStack Query dùng chung giữa `components/layout` và `features/` (T017).
 // `components/layout` không import `features/`, nên key nằm ở đây để hộp thoại tạo tài liệu
 // invalidate được danh sách file Drive mà `features/docs` đang hiển thị.
 //
-// Luật đặt key: key nào **chỉ một** feature dùng thì khai ngay trong feature đó
-// (vd. `API_ACTIVITIES_QUERY_KEY` và `API_TASKS_QUERY_KEY` ở
-// `features/dashboard/activity-card-query.ts`); key nằm ở đây khi **hai lớp khác nhau** cần đúng
-// cùng một key, như `DRIVE_FILES_QUERY_KEY` mà hộp thoại tạo tài liệu invalidate và `features/docs`
-// hiển thị.
+// Luật đặt key: key nào **chỉ một** feature dùng thì khai ngay trong feature đó; key nằm ở đây khi
+// **hai lớp khác nhau** cần đúng cùng một key, như `DRIVE_FILES_QUERY_KEY` mà hộp thoại tạo tài liệu
+// invalidate và `features/docs` hiển thị. T029 chuyển `API_TASKS_QUERY_KEY` /
+// `API_ACTIVITIES_QUERY_KEY` của thẻ Hoạt động (T022) về đây vì lớp workspace ở layout phải
+// **invalidate** chúng sau mỗi lần ghi; `features/dashboard/activity-card-query.ts` re-export dưới
+// tên cũ. Chỉ chia key để invalidate, **không** để dùng chung cache với fetcher khác (xem dưới).
 //
 // **T023 đã thử rồi hoàn nguyên việc gộp key để chia cache** (hộp thoại tìm kiếm Ctrl+K cũng gọi
 // `GET /api/tasks`, `GET /api/spaces`, `GET /api/files?limit=100`): đừng làm lại. Chia một key chỉ
@@ -32,4 +36,72 @@ export function driveFilesQueryKey<P>(params: P): readonly [...typeof DRIVE_FILE
 /** Danh sách dự án của một không gian từ `GET /api/spaces/[id]/projects`. */
 export function apiProjectsQueryKey(spaceId: string): readonly [...typeof API_SPACES_QUERY_KEY, string, "projects"] {
   return [...API_SPACES_QUERY_KEY, spaceId, "projects"];
+}
+
+/** Tiền tố key nhật ký hoạt động (`GET /api/activities`) của thẻ Hoạt động (T022). */
+export const API_ACTIVITIES_QUERY_KEY = ["api-activities"] as const;
+
+/** Toàn bộ công việc từ `GET /api/tasks` của thẻ Hoạt động (T022). */
+export const API_TASKS_QUERY_KEY = ["api-tasks"] as const;
+
+/**
+ * Bốn danh sách của lớp workspace ở chế độ configured (T029). Key **riêng**, không dùng lại
+ * `API_TASKS_QUERY_KEY` / `API_SPACES_QUERY_KEY` dù cùng route: `queryFn` và lớp lỗi khác thẻ
+ * Hoạt động / hộp thoại tạo tài liệu, mà TanStack chỉ giữ một bản options cho mỗi key.
+ */
+export const WORKSPACE_QUERY_KEYS = {
+  spaces: ["workspace", "spaces"],
+  projects: ["workspace", "projects"],
+  tasks: ["workspace", "tasks"],
+  activities: ["workspace", "activities"],
+} as const;
+
+/**
+ * Loại thao tác ghi workspace, theo phạm vi dữ liệu bị đổi:
+ * - `space` / `project`: tạo hoặc sửa (đổi tên, mô tả…);
+ * - `space-delete`: cascade xoá dự án + công việc, thư mục không còn trong chỉ mục file Drive;
+ * - `project-delete`: công việc rơi về không gian (`SetNull`), file Drive mất `projectId`;
+ * - `task`: tạo / sửa / đổi trạng thái / tick xong.
+ */
+export type WorkspaceWriteKind = "space" | "space-delete" | "project" | "project-delete" | "task";
+
+const W = WORKSPACE_QUERY_KEYS;
+
+/** Danh sách key theo loại; lấy qua `workspaceKeysToInvalidate` để luôn nhận mảng mới. */
+const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
+  space: [W.spaces, W.activities, API_SPACES_QUERY_KEY, SEARCH_SPACES_QUERY_KEY],
+  "space-delete": [
+    W.spaces,
+    W.projects,
+    W.tasks,
+    W.activities,
+    API_TASKS_QUERY_KEY,
+    API_ACTIVITIES_QUERY_KEY,
+    API_SPACES_QUERY_KEY,
+    SEARCH_QUERY_KEY_PREFIX,
+    DRIVE_FILES_QUERY_KEY,
+  ],
+  project: [W.projects, W.activities, API_ACTIVITIES_QUERY_KEY, API_SPACES_QUERY_KEY, SEARCH_PROJECTS_QUERY_KEY],
+  "project-delete": [
+    W.projects,
+    W.tasks,
+    W.activities,
+    API_TASKS_QUERY_KEY,
+    API_ACTIVITIES_QUERY_KEY,
+    API_SPACES_QUERY_KEY,
+    SEARCH_QUERY_KEY_PREFIX,
+    DRIVE_FILES_QUERY_KEY,
+  ],
+  task: [W.tasks, W.activities, API_TASKS_QUERY_KEY, API_ACTIVITIES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY],
+};
+
+/**
+ * Key cần invalidate (theo tiền tố) sau một lần ghi workspace — thành công để thấy dữ liệu mới,
+ * thất bại để khớp lại server. Gồm key workspace bị ảnh hưởng, thẻ Hoạt động (T022), hộp thoại
+ * Ctrl+K (T023), danh sách không gian / dự án của hộp thoại tạo tài liệu (`API_SPACES_QUERY_KEY`
+ * là tiền tố của `apiProjectsQueryKey`) và file Drive khi xoá làm đổi chỉ mục thư mục.
+ * Tên không gian / dự án ở `/docs` lấy từ workspace nên đổi tên không cần làm mới file Drive.
+ */
+export function workspaceKeysToInvalidate(kind: WorkspaceWriteKind): QueryKey[] {
+  return KEYS_BY_KIND[kind].map((key) => [...key]);
 }

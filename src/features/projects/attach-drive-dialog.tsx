@@ -5,8 +5,9 @@ import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import type { Project } from "@/domain/types";
 import { driveUrlSchema } from "@/domain/validation";
-import { createFile, kindFromDriveUrl } from "@/domain/workspace-actions";
-import { updateWorkspace, useWorkspace } from "@/store/workspace-store";
+import { kindFromDriveUrl } from "@/domain/workspace-actions";
+import { usePending } from "@/components/ui/use-pending";
+import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
 
 /**
@@ -16,12 +17,15 @@ import { control, cx, field, primaryButton } from "@/components/ui/styles";
 export function AttachDriveDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const { files } = useWorkspace();
   const { notify } = useUI();
+  const actions = useWorkspaceActions();
+  const { pending, run } = usePending();
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     const parsed = driveUrlSchema.safeParse(link);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Liên kết không hợp lệ.");
@@ -35,11 +39,16 @@ export function AttachDriveDialog({ project, onClose }: { project: Project; onCl
       setError("Tệp hoặc tên này đã được gắn vào dự án.");
       return;
     }
-    updateWorkspace((s) =>
-      createFile(s, { name: displayName, kind: kindFromDriveUrl(url), spaceId: project.spaceId, projectId: project.id, url }, new Date()),
-    );
-    notify("Đã gắn liên kết Drive vào dự án.");
-    onClose();
+    void run(async () => {
+      const input = { name: displayName, kind: kindFromDriveUrl(url), spaceId: project.spaceId, projectId: project.id, url };
+      const created = await actions.createDemoFile(input);
+      if (!created.ok) {
+        setError(created.message);
+        return;
+      }
+      notify("Đã gắn liên kết Drive vào dự án.");
+      onClose();
+    });
   };
 
   return (
@@ -77,7 +86,7 @@ export function AttachDriveDialog({ project, onClose }: { project: Project; onCl
           <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
             Hủy
           </button>
-          <button type="submit" className={primaryButton}>
+          <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
             Gắn liên kết
           </button>
         </div>

@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { actionErrorPlacement } from "@/components/layout/action-error";
 import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import type { Project, WorkspaceState } from "@/domain/types";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/domain/validation";
-import { projectNameExists, updateProject, type ProjectChanges } from "@/domain/workspace-actions";
-import { updateWorkspace, useWorkspace } from "@/store/workspace-store";
+import { projectNameExists, type ProjectChanges } from "@/domain/workspace-actions";
+import { usePending } from "@/components/ui/use-pending";
+import { WORKSPACE_ACTION_MESSAGE } from "@/store/workspace-context";
+import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
@@ -15,8 +18,6 @@ interface Draft {
   name: string;
   description: string;
 }
-
-const DUPLICATE_NAME = "Tên dự án đã tồn tại trong không gian này.";
 
 /** Luôn gửi tên (bắt buộc); mô tả chỉ gửi khi đổi, như một PATCH. */
 function changesFrom(project: Project, draft: Draft): ProjectChanges {
@@ -36,7 +37,7 @@ function validate(state: WorkspaceState, project: Project, changes: ProjectChang
     return { errors };
   }
   const name = parsed.data.name ?? project.name;
-  if (projectNameExists(state, project.spaceId, name, project.id)) return { errors: { name: DUPLICATE_NAME } };
+  if (projectNameExists(state, project.spaceId, name, project.id)) return { errors: { name: WORKSPACE_ACTION_MESSAGE.duplicateProject } };
   return { data: { name, description: parsed.data.description } };
 }
 
@@ -44,19 +45,32 @@ function validate(state: WorkspaceState, project: Project, changes: ProjectChang
 export function ProjectEditDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const state = useWorkspace();
   const { notify } = useUI();
+  const actions = useWorkspaceActions();
+  const { pending, run } = usePending();
   const [draft, setDraft] = useState<Draft>({ name: project.name, description: project.description });
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     const result = validate(state, project, changesFrom(project, draft));
     if ("errors" in result) {
       setErrors(result.errors);
       return;
     }
-    updateWorkspace((s) => updateProject(s, project.id, result.data));
-    notify("Đã lưu thay đổi dự án.");
-    onClose();
+    // Lỗi API: provider đã `notify`; 409 trùng tên gắn thêm vào ô Tên (`actionErrorPlacement`).
+    // Hộp thoại giữ nguyên để sửa rồi lưu lại. Kết quả về sau khi đã unmount → không làm gì.
+    void run(async (active) => {
+      const saved = await actions.updateProject(project.id, result.data);
+      if (!active()) return;
+      if (!saved.ok) {
+        const placement = actionErrorPlacement(saved);
+        if (placement) setErrors({ [placement]: saved.message });
+        return;
+      }
+      notify("Đã lưu thay đổi dự án.");
+      onClose();
+    });
   };
 
   const edit = (next: Partial<Draft>) => {
@@ -65,7 +79,7 @@ export function ProjectEditDialog({ project, onClose }: { project: Project; onCl
   };
 
   return (
-    <Modal title="Sửa dự án" onClose={onClose}>
+    <Modal title="Sửa dự án" onClose={onClose} dismissible={!pending}>
       <form onSubmit={submit} noValidate className="space-y-4">
         <NameField value={draft.name} error={errors.name} onChange={(name) => edit({ name })} />
         <DescriptionField value={draft.description} error={errors.description} onChange={(description) => edit({ description })} />
@@ -75,11 +89,11 @@ export function ProjectEditDialog({ project, onClose }: { project: Project; onCl
           </p>
         )}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
+          <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
             Hủy
           </button>
-          <button type="submit" className={primaryButton}>
-            Lưu
+          <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+            {pending ? "Đang lưu…" : "Lưu"}
           </button>
         </div>
       </form>

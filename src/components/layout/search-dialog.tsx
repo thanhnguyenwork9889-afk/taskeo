@@ -22,7 +22,6 @@ import {
   SEARCH_LISTBOX_ID,
   searchActiveOptionId,
   searchHitKey,
-  searchNavigationNotice,
   searchOptionId,
   searchSections,
   type SearchSection,
@@ -137,13 +136,13 @@ function SearchDialogBranch(props: SearchBranchProps) {
 /** Chế độ demo: chỉ đọc store demo, không gọi `useQuery`, không gửi request nào. */
 function DemoSearchBody({ query, onQueryChange, onClose }: SearchBranchProps) {
   const data = useDemoSearchResults(query);
-  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} isDemo onClose={onClose} />;
+  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} onClose={onClose} />;
 }
 
 /** Chế độ configured: bốn query `/api/*` theo cổng `searchQueryGates`, lọc trong bộ nhớ. */
 function ApiSearchBody({ open, query, onQueryChange, onClose }: SearchBranchProps) {
   const data = useApiSearchResults(query, { open });
-  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} isDemo={false} onClose={onClose} />;
+  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} onClose={onClose} />;
 }
 
 /**
@@ -171,8 +170,6 @@ function useSelectedHit(hits: readonly SearchEntry[]) {
 
 interface SearchDialogBodyProps extends Omit<SearchBranchProps, "open"> {
   data: SearchResultsData;
-  /** Chế độ demo: không nhắc câu "trang chi tiết còn đọc dữ liệu demo". */
-  isDemo: boolean;
 }
 
 /**
@@ -185,11 +182,8 @@ interface SearchDialogBodyProps extends Omit<SearchBranchProps, "open"> {
  * cho tường minh.
  * **Không bao giờ im lặng**: ở chế độ demo mọi file mẫu đều chưa có liên kết Drive, Enter "chết"
  * là lỗi.
- *
- * Ở chế độ configured, Không gian / Dự án được nhắc một câu **trước khi** điều hướng vì hai trang
- * chi tiết còn đọc store demo (`searchNavigationNotice`).
  */
-function useOpenEntry({ isDemo, onClose }: { isDemo: boolean; onClose: () => void }) {
+function useOpenEntry(onClose: () => void) {
   const { notify } = useUI();
   const router = useRouter();
   return (entry: SearchEntry) => {
@@ -199,18 +193,16 @@ function useOpenEntry({ isDemo, onClose }: { isDemo: boolean; onClose: () => voi
       onClose();
       return;
     }
-    const notice = searchNavigationNotice(entry.group, isDemo);
-    if (notice) notify(notice);
     if (target.kind === "external") window.open(target.url, "_blank", "noopener,noreferrer");
     else router.push(target.href);
     onClose();
   };
 }
 
-function SearchDialogBody({ query, onQueryChange, data, isDemo, onClose }: SearchDialogBodyProps) {
+function SearchDialogBody({ query, onQueryChange, data, onClose }: SearchDialogBodyProps) {
   const { hits, state } = data;
   const { activeIndex, move, select } = useSelectedHit(hits);
-  const openEntry = useOpenEntry({ isDemo, onClose });
+  const openEntry = useOpenEntry(onClose);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Bộ gõ tiếng Việt: Enter / ↑ / ↓ lúc IME đang soạn là thao tác **của bộ gõ** (chốt chuỗi, chọn

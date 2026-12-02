@@ -5,10 +5,12 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     instantInsights: {
-      // Chế độ demo: dữ liệu nằm trên trình duyệt, server chỉ render khung chờ nên trang nào
-      // cũng bị báo "dropped". Tạm chỉ kiểm tra segment có khai báo `instant`.
-      // Giai đoạn 2 (dữ liệu từ Prisma, render phía server): đổi lại thành "warning".
-      validationLevel: "manual-warning",
+      // Kiểm tra mọi Page / Default segment (mặc định của Next, chỉ chạy ở `next dev`).
+      // Giai đoạn 2 (T029): dữ liệu lấy từ API qua TanStack Query (chế độ demo vẫn đọc
+      // localStorage), nhưng vẫn render phía client — server chỉ render khung chờ, nên dev có
+      // thể còn báo segment bị "dropped". Đó là cảnh báo đã biết, không chặn build; hết khi
+      // nội dung trang được render / stream từ server.
+      validationLevel: "warning",
     },
   },
   turbopack: {

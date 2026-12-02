@@ -32,9 +32,10 @@ export function parseTaskParam(values: readonly string[]): string | null {
  * Id để mở drawer: chỉ khi công việc đó có trong dữ liệu trang **đang hiển thị**, ngược lại
  * `null`.
  *
- * Ở chế độ `configured` trang vẫn chạy store demo (nối API là T59), nên id thật từ DB không có
- * trong `tasks` và drawer không mở — `null` là hành vi đúng (mục 1 đã miễn trừ), không phải lỗi:
- * không `notFound()`, không thông báo.
+ * Từ T029 (dòng T59), ở chế độ `configured` `tasks` lấy từ API (`ApiWorkspaceProvider`), nên id
+ * thật từ DB (vd. chọn công việc trong Ctrl+K) mở được drawer; ở demo là id của store localStorage.
+ * Id không có trong dữ liệu (đã xoá, của người khác, gõ tay) → `null`, không phải lỗi: không
+ * `notFound()`, không thông báo.
  */
 export function selectedTaskId(param: string | null, tasks: readonly { id: string }[]): string | null {
   if (param === null || param === "") return null;

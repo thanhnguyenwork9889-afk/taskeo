@@ -1,0 +1,184 @@
+import type { ReactNode } from "react";
+import { act, render, screen, waitFor, type RenderResult } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { WorkspaceState } from "@/domain/types";
+import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
+import { useWorkspace } from "@/store/workspace-store";
+import { AppShell } from "./app-shell";
+import type { ViewerInfo } from "./ui-context";
+
+// Cổng workspace của `AppShell` (T029 · P5): `use(viewerPromise)` → demo / api / signed-out.
+// Render **`AppShell` thật** (như `app-shell.test.tsx`) để kiểm đúng thứ tự lớp QueryProvider →
+// UIContext → Suspense → WorkspaceGate; con của shell là `Probe` đọc `useWorkspace()`.
+// Sidebar / Topbar / MobileNav / SearchDialog bị thay bằng bản giả vì cùng lý do ở file kia
+// (kéo server action, Prisma vào jsdom). Đường lỗi chỉ dùng 401 / 403 (docs/07 "Hai tầng test").
+//
+// Store demo là state cấp module, nạp localStorage một lần: gieo ở `beforeAll`.
+
+vi.mock("next/navigation", () => nextNavigationMock());
+
+vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
+
+vi.mock("./sidebar", () => ({ Sidebar: () => <nav aria-label="Điều hướng (giả)" /> }));
+
+vi.mock("./topbar", () => ({ Topbar: () => null, MobileHeader: () => null }));
+
+vi.mock("./mobile-nav", () => ({ MobileNav: () => null }));
+
+vi.mock("./search-dialog", () => ({ SearchDialog: () => null }));
+
+const SKELETON_TEXT = "Đang tải không gian làm việc...";
+const WORKSPACE_PATHS = ["/api/spaces", "/api/projects", "/api/tasks", "/api/activities"];
+
+const DEMO_STATE: WorkspaceState = {
+  version: 1,
+  spaces: [
+    { id: "s-demo", name: "Không gian demo", description: "", color: "#2563eb", tint: "#dbeafe", icon: "briefcase", driveFolderId: null },
+  ],
+  projects: [],
+  tasks: [],
+  files: [],
+  activities: [],
+};
+
+const API_SPACE = {
+  id: "s1",
+  name: "Không gian từ API",
+  description: "",
+  color: "#2563eb",
+  tint: "#dbeafe",
+  icon: "briefcase",
+  driveFolderId: null,
+};
+
+function viewer(isDemo: boolean): ViewerInfo {
+  return { name: "Thanh", email: "thanh@example.com", image: null, isDemo, driveConnected: false, calendarConnected: false };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+/** `status` theo đường dẫn GET; route không nêu trả danh sách rỗng (spaces trả `API_SPACE`). */
+type StatusMap = Partial<Record<string, number>>;
+
+function fakeFetch(statusFor: () => StatusMap = () => ({})) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const path = String(input).split("?")[0];
+    const status = statusFor()[path];
+    if (status) return json({ data: null, error: { message: `Lỗi ${status} ở ${path}` } }, status);
+    return json({ data: path === "/api/spaces" ? [API_SPACE] : [], error: null });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function workspaceCalls(fetchMock: ReturnType<typeof vi.fn>, path?: string) {
+  return fetchMock.mock.calls.filter(([input]) => {
+    const p = String(input).split("?")[0];
+    return path ? p === path : WORKSPACE_PATHS.includes(p);
+  });
+}
+
+function Probe() {
+  const state = useWorkspace();
+  return (
+    <ul aria-label="Không gian">
+      {state.spaces.map((space) => (
+        <li key={space.id}>{space.name}</li>
+      ))}
+    </ul>
+  );
+}
+
+async function renderShell(viewerPromise: Promise<ViewerInfo | null>, children: ReactNode = <Probe />): Promise<RenderResult> {
+  let result!: RenderResult;
+  await act(async () => {
+    result = render(<AppShell viewerPromise={viewerPromise}>{children}</AppShell>);
+  });
+  return result;
+}
+
+beforeAll(() => {
+  window.localStorage.setItem("workspace-next:v1", JSON.stringify(DEMO_STATE));
+});
+
+describe("AppShell · chế độ demo", () => {
+  it("hiện dữ liệu localStorage, không request nào tới 4 route workspace", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(viewer(true)));
+
+    expect(await screen.findByText("Không gian demo")).toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(0);
+  });
+});
+
+describe("AppShell · configured", () => {
+  it("đang chờ phiên (như lúc prerender) → khung chờ, chưa fetch", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(new Promise<ViewerInfo | null>(() => {}));
+
+    expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Không gian" })).not.toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it("GET đang tải → khung chờ, không hiện trang", async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await renderShell(Promise.resolve(viewer(false)));
+
+    await waitFor(() => expect(workspaceCalls(fetchMock)).toHaveLength(4));
+    expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Không gian" })).not.toBeInTheDocument();
+  });
+
+  it("đủ 4 GET → trang đọc dữ liệu API qua useWorkspace(), không phải store demo", async () => {
+    fakeFetch();
+    await renderShell(Promise.resolve(viewer(false)));
+
+    expect(await screen.findByText("Không gian từ API")).toBeInTheDocument();
+    expect(screen.queryByText("Không gian demo")).not.toBeInTheDocument();
+  });
+
+  it("GET bị 403 → khối lỗi có thông điệp; Thử lại gọi lại route lỗi rồi hiện trang", async () => {
+    const user = userEvent.setup();
+    let failTasks = true;
+    const fetchMock = fakeFetch(() => (failTasks ? { "/api/tasks": 403 } : {}));
+    await renderShell(Promise.resolve(viewer(false)));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Lỗi 403 ở /api/tasks");
+    expect(screen.queryByRole("list", { name: "Không gian" })).not.toBeInTheDocument();
+    expect(workspaceCalls(fetchMock, "/api/tasks")).toHaveLength(1);
+
+    failTasks = false;
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    expect(await screen.findByText("Không gian từ API")).toBeInTheDocument();
+    expect(workspaceCalls(fetchMock, "/api/tasks")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("GET bị 401 → về /login, chỉ hiện khung chờ (không khối lỗi)", async () => {
+    fakeFetch(() => ({ "/api/spaces": 401 }));
+    await renderShell(Promise.resolve(viewer(false)));
+
+    await waitFor(() => expect(mockRouter().replace).toHaveBeenCalledWith("/login"));
+    expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("AppShell · chưa có phiên (đã bật đăng nhập)", () => {
+  it("viewer null → về /login, khung chờ, không đọc store demo và không fetch", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(null));
+
+    await waitFor(() => expect(mockRouter().replace).toHaveBeenCalledWith("/login"));
+    expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText("Không gian demo")).not.toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(0);
+  });
+});

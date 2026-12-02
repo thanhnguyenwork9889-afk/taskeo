@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CALENDAR_RANGE_MAX_DAYS, isoDaysBetween } from "@/domain/calendar-window";
+import { DUE_YEAR_MAX, DUE_YEAR_MIN, isValidCalendarDate } from "@/domain/dates";
 import {
   ACTIVITY_TYPES,
   DEFAULT_SPACE_ICON,
@@ -82,30 +83,19 @@ export type UpdateSpaceInput = z.infer<typeof updateSpaceInputSchema>;
 export const PROJECT_NAME_MAX = 200;
 export const PROJECT_DESCRIPTION_MAX = 500;
 
-/** true khi `YYYY-MM-DD` là ngày có thật (chặn 2026-02-31): đổi sang Date UTC rồi đổi ngược phải ra đúng chuỗi. */
-function isRealIsoDate(value: string): boolean {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
 /** Khoảng năm nhận cho hạn dự án (Postgres không có năm 0; chặn ngày vô lý trước khi tới DB). */
-export const PROJECT_DUE_YEAR_MIN = 1900;
-export const PROJECT_DUE_YEAR_MAX = 2100;
-
-function isDueYearInRange(value: string): boolean {
-  const year = Number(value.slice(0, 4));
-  return year >= PROJECT_DUE_YEAR_MIN && year <= PROJECT_DUE_YEAR_MAX;
-}
+export const PROJECT_DUE_YEAR_MIN = DUE_YEAR_MIN;
+export const PROJECT_DUE_YEAR_MAX = DUE_YEAR_MAX;
 
 /**
- * Ngày lịch ở input API: chuỗi `YYYY-MM-DD` là ngày có thật, năm 1900–2100.
- * Dùng chung cho hạn dự án / công việc (`projectDueDateSchema`, thêm `null`) và cho `from` / `to`
- * của `GET /api/calendar/events` (bắt buộc, không nhận `null`).
+ * Ngày lịch ở input API: chuỗi `YYYY-MM-DD` là ngày có thật, năm 1900–2100 (`isValidCalendarDate`
+ * của `dates.ts`, không zod — R24). Dùng chung cho hạn dự án / công việc (`projectDueDateSchema`,
+ * thêm `null`) và cho `from` / `to` của `GET /api/calendar/events` (bắt buộc, không nhận `null`).
  */
-const calendarDateSchema = isoDate.refine(
-  (value) => isRealIsoDate(value) && isDueYearInRange(value),
-  "Ngày không hợp lệ",
-);
+const calendarDateSchema = isoDate.refine(isValidCalendarDate, "Ngày không hợp lệ");
+
+/** Giữ export cũ: ô ngày ở UI và test vẫn import từ đây được. */
+export { isValidCalendarDate };
 
 /** Hạn dự án ở input API: ngày `YYYY-MM-DD` có thật, năm 1900–2100, hoặc `null` để xoá hạn. */
 export const projectDueDateSchema = calendarDateSchema.nullable();
@@ -362,6 +352,17 @@ export const taskSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+// Schema **đọc** dữ liệu từ API (`GET /api/spaces|projects|tasks`). `spaceSchema` / `projectSchema` /
+// `taskSchema` ở trên là schema **ghi / lưu trữ** (localStorage, dữ liệu app tự tạo): `name` / `title`
+// của chúng là schema tên dùng chung (`.trim().min(1).max(SPACE_NAME_MAX)`). Cột Postgres chỉ là
+// `String` không giới hạn (`prisma/schema.prisma`), trần độ dài chỉ được schema input áp lúc **ghi** —
+// bản ghi cũ hoặc tạo bằng đường khác có thể dài hơn hoặc có khoảng trắng hai đầu. Client đọc mà chặt
+// hơn DB thì một hàng "lạ" làm hỏng cả phản hồi, và `.trim()` còn âm thầm sửa dữ liệu. Vì vậy nới
+// **đúng** trường tên về `z.string()`; mọi ràng buộc khác (enum, khuôn ngày, kiểu) giữ nguyên.
+export const spaceReadSchema = spaceSchema.extend({ name: z.string() });
+export const projectReadSchema = projectSchema.extend({ name: z.string() });
+export const taskReadSchema = taskSchema.extend({ title: z.string() });
 
 export const fileSchema = z.object({
   id: z.string(),

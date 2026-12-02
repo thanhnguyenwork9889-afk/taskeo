@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { actionErrorPlacement } from "@/components/layout/action-error";
 import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import { SpaceStylePicker, type SpaceStyle } from "@/components/ui/space-style-picker";
 import type { Space } from "@/domain/types";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX, updateSpaceInputSchema } from "@/domain/validation";
-import { updateSpace, type SpaceChanges } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import type { SpaceChanges } from "@/domain/workspace-actions";
+import { usePending } from "@/components/ui/use-pending";
+import { useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
@@ -40,19 +42,32 @@ function validate(changes: SpaceChanges): { data: SpaceChanges } | { errors: Fie
 /** Sửa tên, mô tả, màu, biểu tượng của không gian. */
 export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () => void }) {
   const { notify } = useUI();
+  const actions = useWorkspaceActions();
+  const { pending, run } = usePending();
   const [draft, setDraft] = useState<Draft>({ name: space.name, description: space.description, color: space.color, icon: space.icon });
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     const result = validate(changesFrom(space, draft));
     if ("errors" in result) {
       setErrors(result.errors);
       return;
     }
-    updateWorkspace((s) => updateSpace(s, space.id, result.data));
-    notify("Đã lưu thay đổi không gian.");
-    onClose();
+    // Lỗi API: provider đã `notify` (409 gắn thêm vào ô Tên, `actionErrorPlacement`); hộp thoại giữ
+    // nguyên để sửa rồi lưu lại. Kết quả về sau khi đã unmount → không làm gì.
+    void run(async (active) => {
+      const saved = await actions.updateSpace(space.id, result.data);
+      if (!active()) return;
+      if (!saved.ok) {
+        const placement = actionErrorPlacement(saved);
+        if (placement) setErrors({ [placement]: saved.message });
+        return;
+      }
+      notify("Đã lưu thay đổi không gian.");
+      onClose();
+    });
   };
 
   const edit = (next: Partial<Draft>) => {
@@ -61,7 +76,7 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
   };
 
   return (
-    <Modal title="Sửa không gian" onClose={onClose} size="lg">
+    <Modal title="Sửa không gian" onClose={onClose} size="lg" dismissible={!pending}>
       <form onSubmit={submit} noValidate className="space-y-4">
         <NameField value={draft.name} error={errors.name} onChange={(name) => edit({ name })} />
         <DescriptionField value={draft.description} error={errors.description} onChange={(description) => edit({ description })} />
@@ -72,11 +87,11 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
           </p>
         )}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
+          <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
             Hủy
           </button>
-          <button type="submit" className={primaryButton}>
-            Lưu
+          <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+            {pending ? "Đang lưu…" : "Lưu"}
           </button>
         </div>
       </form>

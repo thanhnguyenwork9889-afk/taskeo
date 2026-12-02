@@ -3,7 +3,10 @@ import { act, render, type RenderResult } from "@testing-library/react";
 import { Suspense, type ReactElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
 import { UIContext, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/components/layout/ui-context";
+import { WorkspaceLoadError } from "@/components/layout/workspace-load-error";
 import { toISODate } from "@/domain/dates";
+import { DemoWorkspaceProvider } from "@/store/demo-workspace-provider";
+import { ApiWorkspaceProvider } from "@/store/workspace-api-provider";
 import { mockRouter, type MockRouter } from "./next-navigation";
 
 // Helper render dùng chung cho test component (T024 · P2). Dựng lại **đúng** các lớp provider mà
@@ -22,6 +25,13 @@ import { mockRouter, type MockRouter } from "./next-navigation";
 // `shouldRetryApiQuery` không thử lại). Giả lỗi **500** là query sẽ retry một lần và test chập chờn.
 //
 // Router giả: xem `next-navigation.ts`. Helper này **không** gọi `vi.mock` — mỗi file test tự khai.
+//
+// **Provider workspace (T029 · P5).** `AppShell` bọc trang trong `WorkspaceGate` (demo →
+// `DemoWorkspaceProvider`, configured → `ApiWorkspaceProvider`). Helper chọn theo `workspace`:
+// mặc định `"demo"` khi `isDemo` (mặc định), `"none"` khi `isDemo: false` — không provider, các hook
+// rơi về store demo toàn cục như trước T029, để test configured cũ (chỉ test hộp thoại / Drive) không
+// bỗng gọi 4 route GET workspace. Test cần dữ liệu / thao tác ghi qua API truyền `workspace: "api"`
+// và mock `fetch` cho `/api/spaces|projects|tasks|activities`.
 
 /** Thời điểm cố định cho `now` / `today`; test nào cần mốc khác thì truyền `now`. */
 export const RENDER_NOW = new Date("2026-12-01T09:00:00.000Z");
@@ -52,13 +62,23 @@ export interface RenderInShellOptions {
   query?: string;
   /** `fallback` của `<Suspense>` bọc ngoài; mặc định một dòng nhận ra được bằng `getByText`. */
   suspenseFallback?: ReactNode;
+  /**
+   * Provider workspace bọc quanh `ui`: `"demo"` (store localStorage), `"api"` (TanStack Query, cần
+   * mock `fetch`; lỗi ghi → `notify`, 401 → `onUnauthorized`), `"none"` (không provider, hook rơi về
+   * store toàn cục). Mặc định `"demo"` nếu `isDemo !== false`, ngược lại `"none"`.
+   */
+  workspace?: WorkspaceProviderKind;
 }
+
+export type WorkspaceProviderKind = "demo" | "api" | "none";
 
 export interface RenderInShellResult extends RenderResult {
   notify: Mock<(message: string) => void>;
   openCreate: Mock<(request: CreateRequest) => void>;
   openSearch: Mock<() => void>;
   setQuery: Mock<(value: string) => void>;
+  /** `onUnauthorized` truyền cho `ApiWorkspaceProvider` (chỉ được gọi khi `workspace: "api"`). */
+  onUnauthorized: Mock<() => void>;
   queryClient: QueryClient;
   /** Cùng object với `mockRouter()`; chỉ có spy khi file test đã `vi.mock("next/navigation", …)`. */
   router: MockRouter;
@@ -84,6 +104,30 @@ function buildViewerPromise(options: RenderInShellOptions): Promise<ViewerInfo |
   });
 }
 
+interface WorkspaceWrapperProps {
+  kind: WorkspaceProviderKind;
+  fallback: ReactNode;
+  onError: (message: string) => void;
+  onUnauthorized: () => void;
+  children: ReactNode;
+}
+
+/** Lớp provider workspace như `WorkspaceGate` của `AppShell` (khối lỗi dùng đúng `WorkspaceLoadError`). */
+function WorkspaceWrapper({ kind, fallback, onError, onUnauthorized, children }: WorkspaceWrapperProps) {
+  if (kind === "none") return children;
+  if (kind === "demo") return <DemoWorkspaceProvider fallback={fallback}>{children}</DemoWorkspaceProvider>;
+  return (
+    <ApiWorkspaceProvider
+      fallback={fallback}
+      renderError={({ message, retry }) => <WorkspaceLoadError message={message} onRetry={retry} />}
+      onError={onError}
+      onUnauthorized={onUnauthorized}
+    >
+      {children}
+    </ApiWorkspaceProvider>
+  );
+}
+
 /**
  * Render một component của app với đủ provider của `AppShell`.
  *
@@ -97,6 +141,8 @@ export function renderInShell(ui: ReactElement, options: RenderInShellOptions = 
   const openCreate: Mock<(request: CreateRequest) => void> = vi.fn();
   const openSearch: Mock<() => void> = vi.fn();
   const setQuery: Mock<(value: string) => void> = vi.fn();
+  const onUnauthorized: Mock<() => void> = vi.fn();
+  const workspace = options.workspace ?? (options.isDemo === false ? "none" : "demo");
   const queryClient = createTestQueryClient();
   const now = nowOption ?? RENDER_NOW;
 
@@ -117,13 +163,17 @@ export function renderInShell(ui: ReactElement, options: RenderInShellOptions = 
     wrapper: ({ children }) => (
       <QueryClientProvider client={queryClient}>
         <UIContext.Provider value={value}>
-          <Suspense fallback={fallback}>{children}</Suspense>
+          <Suspense fallback={fallback}>
+            <WorkspaceWrapper kind={workspace} fallback={fallback} onError={notify} onUnauthorized={onUnauthorized}>
+              {children}
+            </WorkspaceWrapper>
+          </Suspense>
         </UIContext.Provider>
       </QueryClientProvider>
     ),
   });
 
-  return { ...result, notify, openCreate, openSearch, setQuery, queryClient, router: mockRouter() };
+  return { ...result, notify, openCreate, openSearch, setQuery, onUnauthorized, queryClient, router: mockRouter() };
 }
 
 /**

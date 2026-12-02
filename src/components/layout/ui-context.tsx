@@ -23,7 +23,7 @@ export type CreateRequest =
   | { kind: "attach"; spaceId?: string; projectId?: string };
 
 export interface UIContextValue {
-  /** null = đã bật đăng nhập nhưng chưa có phiên (SessionGuard sẽ chuyển về /login). */
+  /** null = đã bật đăng nhập nhưng chưa có phiên (`WorkspaceGate` chuyển về /login). */
   viewerPromise: Promise<ViewerInfo | null>;
   /** Thời điểm mở app, cố định trong suốt phiên để render ổn định. */
   now: Date;

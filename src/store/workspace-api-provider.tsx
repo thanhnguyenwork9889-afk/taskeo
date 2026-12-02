@@ -1,0 +1,306 @@
+"use client";
+
+import { useQueries, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/components/layout/query-keys";
+import type { Project, Space, Task } from "@/domain/types";
+import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/domain/validation";
+import {
+  applyEntityChanges,
+  applySpaceChanges,
+  applyTaskChanges,
+  assembleWorkspaceState,
+  createProjectRequest,
+  createSpaceRequest,
+  createTaskRequest,
+  deleteProjectRequest,
+  deleteSpaceRequest,
+  nextToggleStatus,
+  setTaskStatusRequest,
+  updateProjectRequest,
+  updateSpaceRequest,
+  updateTaskRequest,
+  type WorkspaceRequest,
+} from "@/domain/workspace-sync";
+import { createEntityWriteQueue, createInFlightWrites, type EntityWriteQueue, type InFlightWrites } from "./in-flight-writes";
+import {
+  isUnauthorized,
+  sendWorkspaceRequest,
+  workspaceErrorDetails,
+  workspaceErrorMessage,
+  workspaceQueryOptions,
+} from "./workspace-api";
+import {
+  actionFailure,
+  actionOk,
+  API_CAPABILITIES,
+  WORKSPACE_ACTION_MESSAGE as MSG,
+  WorkspaceContext,
+  type WorkspaceActionResult,
+  type WorkspaceActions,
+  type WorkspaceContextValue,
+} from "./workspace-context";
+
+// Provider của chế độ configured (T029): 4 query GET (`workspaceQueryOptions`) → `WorkspaceState`,
+// thao tác ghi gửi request do `domain/workspace-sync` dựng rồi invalidate khoá bị ảnh hưởng
+// (`workspaceKeysToInvalidate`). Mọi thao tác **sửa** (đổi trạng thái, tick xong, sửa công việc / dự
+// án / không gian) là lạc quan (`cancelQueries` rồi `setQueryData` theo đúng body gửi đi); lỗi không
+// tự hoàn tác mà invalidate để khớp lại server. Invalidate của một key hoãn tới khi lần ghi cuối
+// đụng key đó kết thúc (`in-flight-writes.ts`); PATCH / DELETE cùng một thực thể gửi tuần tự (R18). Thao tác tạo chờ server (id do server sinh) và trả
+// bản ghi để nơi gọi điều hướng. Lỗi trả `status` / `code` của API (`WorkspaceActionFailure`).
+//
+// Trạng thái: chưa đủ dữ liệu → `fallback`; 401 ở bất kỳ query nào → `onUnauthorized` + `fallback`;
+// lỗi khác khi **chưa có** dữ liệu → `renderError`. Refetch nền lỗi (≠ 401) mà dữ liệu cũ còn thì
+// vẫn hiện dữ liệu cũ (thao tác ghi đã báo lỗi qua `onError`).
+
+export interface WorkspaceLoadError {
+  message: string;
+  /** Tải lại các query đang lỗi. */
+  retry: () => void;
+}
+
+export interface ApiWorkspaceProviderProps {
+  children: ReactNode;
+  /** Khung chờ khi đang tải lần đầu, và khi phiên hết hạn (trong lúc chuyển về `/login`). */
+  fallback: ReactNode;
+  /** Khối lỗi khi một GET thất bại (≠ 401) và chưa có dữ liệu. */
+  renderError: (error: WorkspaceLoadError) => ReactNode;
+  /**
+   * Thao tác ghi bị API từ chối (≠ 401): AppShell truyền `notify`. Hai callback này nên **ổn định**
+   * (`useCallback` / hàm từ context): đổi tham chiếu là `actions` đổi theo và mọi nơi dùng render lại.
+   */
+  onError: (message: string) => void;
+  /** 401 ở GET hoặc ở thao tác ghi; có thể bị gọi nhiều lần, phải idempotent (vd. `router.replace`). */
+  onUnauthorized: () => void;
+}
+
+interface Callbacks {
+  onError: (message: string) => void;
+  onUnauthorized: () => void;
+}
+
+const W = WORKSPACE_QUERY_KEYS;
+
+type Entity = { id: string };
+
+interface RunOptions {
+  /** Lạc quan: huỷ refetch đang chạy của `key` rồi sửa cache bằng `update` ngay lúc gọi. */
+  optimistic?: { key: QueryKey; update: (list: Entity[]) => Entity[] };
+  /** Thao tác tạo: thêm bản ghi server trả về vào danh sách `key` (khi invalidate đang bị hoãn). */
+  appendTo?: QueryKey;
+  /**
+   * PATCH / DELETE một thực thể có sẵn (R18): request gửi sau lần ghi trước của cùng khoá
+   * (`task:<id>` / `project:<id>` / `space:<id>`). Thao tác tạo chưa có id nên không cần.
+   */
+  serialKey?: string;
+}
+
+/** Trạng thái ghi sống cùng provider (không mất khi `actions` dựng lại vì đổi callback). */
+interface WriteState {
+  writes: InFlightWrites;
+  queue: EntityWriteQueue;
+}
+
+/** Hàm dùng chung của các nhóm thao tác ghi configured. */
+interface ApiWriter {
+  client: QueryClient;
+  run<T>(kind: WorkspaceWriteKind, send: () => Promise<T>, options?: RunOptions): Promise<WorkspaceActionResult<T>>;
+}
+
+function findIn<T extends Entity>(client: QueryClient, key: QueryKey, id: string): T | undefined {
+  return client.getQueryData<T[]>(key)?.find((item) => item.id === id);
+}
+
+/** PATCH rỗng (không có gì để gửi): trả bản ghi đang có trong cache, như demo trả state cũ. */
+function unchanged<T extends Entity>(client: QueryClient, key: QueryKey, id: string, notFound: string): WorkspaceActionResult<T> {
+  const item = findIn<T>(client, key, id);
+  return item ? actionOk(item) : actionFailure(notFound);
+}
+
+function upsert(list: Entity[] | undefined, item: Entity): Entity[] | undefined {
+  return list && !list.some((existing) => existing.id === item.id) ? [...list, item] : list;
+}
+
+/** Huỷ refetch đang chạy của `key` rồi áp bản lạc quan vào cache. */
+async function applyOptimistic(client: QueryClient, { key, update }: NonNullable<RunOptions["optimistic"]>) {
+  await client.cancelQueries({ queryKey: key });
+  client.setQueryData<Entity[]>(key, (list) => (list ? update(list) : list));
+}
+
+/**
+ * Gửi rồi invalidate (cả khi lỗi, để khớp lại server). Mỗi key chỉ được invalidate khi **không còn**
+ * lần ghi nào khác đang bay đụng tới nó (`writes`, R14): refetch của lần ghi trước không đè bản lạc
+ * quan của lần ghi sau. Ghi cùng một thực thể đi tuần tự (`queue`, R18) để server nhận đúng thứ tự
+ * gọi; bản lạc quan vẫn áp ngay lúc gọi. Chờ refetch xong mới trả kết quả: nơi gọi điều hướng tới bản
+ * ghi mới thì state đã có bản ghi đó (khi invalidate bị hoãn, `appendTo` thêm sẵn bản ghi vào cache).
+ *
+ * Còn lại (R25, chấp nhận): refetch do focus / reconnect / mount **không** qua `run` nên không bị
+ * hoãn. Nếu nó bắt đầu sau `cancelQueries` mà trước khi server lưu xong lần ghi, cache tạm hiện giá
+ * trị cũ rồi lần invalidate cuối kéo về giá trị đúng (nháy ngắn, không mất dữ liệu).
+ */
+function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, queue }: WriteState): ApiWriter {
+  const settle = (keys: QueryKey[]) =>
+    Promise.all(writes.end(keys).map((queryKey) => client.invalidateQueries({ queryKey })));
+
+  async function run<T>(kind: WorkspaceWriteKind, send: () => Promise<T>, options: RunOptions = {}) {
+    const keys = workspaceKeysToInvalidate(kind);
+    const { optimistic, appendTo, serialKey } = options;
+    // `begin` và bước lạc quan nằm trong `try`; `settle` (end + invalidate) chạy đúng một lần ở `finally` (R19).
+    try {
+      writes.begin(keys);
+      const ready = optimistic ? applyOptimistic(client, optimistic) : Promise.resolve();
+      // Lỗi của bước lạc quan được báo qua `await ready` bên dưới; `catch` này chỉ để không thành
+      // unhandled rejection khi lần ghi còn xếp hàng sau lần ghi trước.
+      ready.catch(() => undefined);
+      const sendWhenReady = async () => {
+        await ready;
+        return send();
+      };
+      // Xếp hàng **đồng bộ** lúc gọi: thứ tự gửi = thứ tự gọi, không phụ thuộc thời gian `cancelQueries`.
+      const data = await (serialKey ? queue.run(serialKey, sendWhenReady) : sendWhenReady());
+      if (appendTo) client.setQueryData<Entity[]>(appendTo, (list) => upsert(list, data as Entity));
+      return actionOk(data);
+    } catch (error) {
+      const message = workspaceErrorMessage(error);
+      if (isUnauthorized(error)) callbacks.onUnauthorized();
+      else callbacks.onError(message);
+      return actionFailure<T>(message, workspaceErrorDetails(error));
+    } finally {
+      await settle(keys);
+    }
+  }
+
+  return { client, run };
+}
+
+function apiSpaceActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "createSpace" | "updateSpace" | "deleteSpace"> {
+  return {
+    async createSpace(input) {
+      const request = createSpaceRequest(input);
+      if (!request) return actionFailure(MSG.emptyName);
+      return run("space", () => sendWorkspaceRequest(request, spaceReadSchema), { appendTo: W.spaces });
+    },
+    async updateSpace(id, changes) {
+      const request = updateSpaceRequest(id, changes);
+      if (!request) return unchanged<Space>(client, W.spaces, id, MSG.spaceNotFound);
+      const body = request.body ?? {};
+      return run("space", () => sendWorkspaceRequest(request, spaceReadSchema), {
+        optimistic: { key: W.spaces, update: (spaces) => applySpaceChanges(spaces as Space[], id, body) },
+        serialKey: `space:${id}`,
+      });
+    },
+    async deleteSpace(id) {
+      return run("space-delete", () => sendWorkspaceRequest(deleteSpaceRequest(id)), { serialKey: `space:${id}` });
+    },
+  };
+}
+
+function apiProjectActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "createProject" | "updateProject" | "deleteProject"> {
+  return {
+    async createProject(spaceId, name) {
+      const request = createProjectRequest(spaceId, name);
+      if (!request) return actionFailure(MSG.emptyName);
+      return run("project", () => sendWorkspaceRequest(request, projectReadSchema), { appendTo: W.projects });
+    },
+    async updateProject(id, changes) {
+      const request = updateProjectRequest(id, changes);
+      if (!request) return unchanged<Project>(client, W.projects, id, MSG.projectNotFound);
+      const body = request.body ?? {};
+      return run("project", () => sendWorkspaceRequest(request, projectReadSchema), {
+        optimistic: { key: W.projects, update: (projects) => applyEntityChanges(projects, id, body) },
+        serialKey: `project:${id}`,
+      });
+    },
+    async deleteProject(id) {
+      return run("project-delete", () => sendWorkspaceRequest(deleteProjectRequest(id)), { serialKey: `project:${id}` });
+    },
+  };
+}
+
+type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone";
+
+function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, TaskActionNames> {
+  /** PATCH công việc lạc quan: cache đổi theo đúng `body` sẽ gửi (trạng thái → `completedAt`). */
+  function patchTask(id: string, request: WorkspaceRequest): Promise<WorkspaceActionResult<Task>> {
+    const body = request.body ?? {};
+    const nowIso = new Date().toISOString();
+    const projects = client.getQueryData<Project[]>(W.projects) ?? [];
+    const update = (tasks: Entity[]) => applyTaskChanges(tasks as Task[], id, body, nowIso, projects);
+    return run("task", () => sendWorkspaceRequest(request, taskReadSchema), {
+      optimistic: { key: W.tasks, update },
+      serialKey: `task:${id}`,
+    });
+  }
+
+  return {
+    async createTask(input) {
+      const request = createTaskRequest(input);
+      if (!request) return actionFailure(MSG.emptyName);
+      return run("task", () => sendWorkspaceRequest(request, taskReadSchema), { appendTo: W.tasks });
+    },
+    // `message` bỏ qua: server tự ghi Activity khi tạo việc / đổi trạng thái (docs 06).
+    async updateTask(id, changes) {
+      const request = updateTaskRequest(id, changes);
+      if (!request) return unchanged<Task>(client, W.tasks, id, MSG.taskNotFound);
+      return patchTask(id, request);
+    },
+    async setTaskStatus(id, status) {
+      return patchTask(id, setTaskStatusRequest(id, status));
+    },
+    async toggleTaskDone(id) {
+      const task = findIn<Task>(client, W.tasks, id);
+      if (!task) return actionFailure(MSG.taskNotFound);
+      return patchTask(id, setTaskStatusRequest(id, nextToggleStatus(task)));
+    },
+  };
+}
+
+/** Thao tác ghi configured; dựng lại khi `client` / callback đổi tham chiếu (`state` giữ nguyên). */
+function createApiWorkspaceActions(client: QueryClient, callbacks: Callbacks, state: WriteState): WorkspaceActions {
+  const writer = createApiWriter(client, callbacks, state);
+  return {
+    ...apiSpaceActions(writer),
+    ...apiProjectActions(writer),
+    ...apiTaskActions(writer),
+    async createDemoFile() {
+      return actionFailure(MSG.demoOnly);
+    },
+  };
+}
+
+export function ApiWorkspaceProvider({ children, fallback, renderError, onError, onUnauthorized }: ApiWorkspaceProviderProps) {
+  const client = useQueryClient();
+
+  const [spaces, projects, tasks, activities] = useQueries({ queries: workspaceQueryOptions() });
+  const results = [spaces, projects, tasks, activities];
+  const unauthorized = results.some((result) => isUnauthorized(result.error));
+  const loadError = results.find((result) => result.isError && result.data === undefined);
+
+  useEffect(() => {
+    if (unauthorized) onUnauthorized();
+  }, [unauthorized, onUnauthorized]);
+
+  // Bộ đếm ghi đang bay + hàng đợi theo thực thể sống cùng provider: đổi callback dựng lại `actions`
+  // nhưng không mất trạng thái ghi.
+  const [writes] = useState<WriteState>(() => ({ writes: createInFlightWrites(), queue: createEntityWriteQueue() }));
+  const actions = useMemo(
+    () => createApiWorkspaceActions(client, { onError, onUnauthorized }, writes),
+    [client, onError, onUnauthorized, writes],
+  );
+
+  const value = useMemo<WorkspaceContextValue | null>(() => {
+    if (!spaces.data || !projects.data || !tasks.data || !activities.data) return null;
+    const state = assembleWorkspaceState(spaces.data, projects.data, tasks.data, activities.data);
+    return { state, actions, capabilities: API_CAPABILITIES };
+  }, [spaces.data, projects.data, tasks.data, activities.data, actions]);
+
+  if (unauthorized) return fallback;
+  if (loadError) {
+    const retry = () => {
+      for (const result of results) if (result.isError) void result.refetch();
+    };
+    return renderError({ message: workspaceErrorMessage(loadError.error), retry });
+  }
+  if (!value) return fallback;
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}

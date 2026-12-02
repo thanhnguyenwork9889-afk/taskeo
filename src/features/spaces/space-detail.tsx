@@ -41,7 +41,7 @@ function StatCard({ label, value, note, icon: Icon, style }: { label: string; va
 
 type Dialog = "edit" | "delete" | null;
 
-function SpaceHeader({ space, onDeleting }: { space: Space; onDeleting: () => void }) {
+function SpaceHeader({ space, onDeletingChange }: { space: Space; onDeletingChange: (deleting: boolean) => void }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   return (
@@ -62,7 +62,7 @@ function SpaceHeader({ space, onDeleting }: { space: Space; onDeleting: () => vo
       </div>
       <DriveLink driveFolderId={space.driveFolderId} />
       {dialog === "edit" && <SpaceEditDialog space={space} onClose={close} />}
-      {dialog === "delete" && <SpaceDeleteDialog space={space} onClose={close} onDeleting={onDeleting} />}
+      {dialog === "delete" && <SpaceDeleteDialog space={space} onClose={close} onDeletingChange={onDeletingChange} />}
     </header>
   );
 }
@@ -152,7 +152,7 @@ export function SpaceDetail() {
       <p className="text-xs text-muted">
         {APP_NAME} / Không gian / <span className="text-brand-ink">{space.name}</span>
       </p>
-      <SpaceHeader space={space} onDeleting={() => setLeaving(true)} />
+      <SpaceHeader space={space} onDeletingChange={setLeaving} />
 
       <section aria-label="Tổng hợp không gian" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard label="Dự án đang chạy" value={content.projects.filter((p) => p.status === "ACTIVE").length} note={`${content.projects.length} dự án trong không gian`} icon={FolderOpen} style="bg-brand-soft text-brand" />

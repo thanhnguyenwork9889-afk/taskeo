@@ -7,24 +7,28 @@ import { TaskListRow } from "@/features/tasks/task-list-row";
 import { StatusBadge } from "@/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
 import type { Project, Task, TaskStatus } from "@/domain/types";
-import { createTask } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/store/workspace-store";
 import { card, control, cx } from "@/components/ui/styles";
 
 export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task[] }) {
   const { query } = useUI();
   const [collapsed, setCollapsed] = useState<TaskStatus[]>([]);
   const [drafts, setDrafts] = useState<Partial<Record<TaskStatus, string>>>({});
+  const [adding, setAdding] = useState<TaskStatus | null>(null);
+  const actions = useWorkspaceActions();
 
   const toggle = (status: TaskStatus) =>
     setCollapsed((current) => (current.includes(status) ? current.filter((s) => s !== status) : [...current, status]));
 
-  const add = (event: FormEvent, status: TaskStatus) => {
+  // Chờ kết quả: chỉ xoá ô nhập khi tạo thành công (lỗi đã được provider báo qua `notify`).
+  const add = async (event: FormEvent, status: TaskStatus) => {
     event.preventDefault();
     const title = drafts[status]?.trim();
-    if (!title) return;
-    updateWorkspace((s) => createTask(s, { title, spaceId: project.spaceId, projectId: project.id, status }, new Date()));
-    setDrafts((current) => ({ ...current, [status]: "" }));
+    if (adding || !title) return;
+    setAdding(status);
+    const result = await actions.createTask({ title, spaceId: project.spaceId, projectId: project.id, status });
+    setAdding(null);
+    if (result.ok) setDrafts((current) => ({ ...current, [status]: "" }));
   };
 
   return (
@@ -58,11 +62,12 @@ export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task
                     <TaskListRow key={task.id} task={task} editableStatus />
                   ))}
                 </ul>
-                <form onSubmit={(event) => add(event, status)} className="flex items-center gap-2 px-6 py-1">
+                <form onSubmit={(event) => void add(event, status)} aria-busy={adding === status} className="flex items-center gap-2 px-6 py-1">
                   <Plus className="h-4 w-4 shrink-0 text-brand" aria-hidden />
                   <input
                     aria-label={`Thêm nhanh công việc ${STATUS_LABEL[status].toLowerCase()}`}
                     value={drafts[status] ?? ""}
+                    readOnly={adding === status}
                     onChange={(event) => setDrafts((current) => ({ ...current, [status]: event.target.value }))}
                     placeholder="Thêm công việc mới... nhấn Enter"
                     className="min-h-11 w-full min-w-0 rounded bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand"

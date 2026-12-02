@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { Activity, Task } from "@/domain/types";
-import { activitySchema, taskSchema } from "@/domain/validation";
+import { activitySchema, taskReadSchema } from "@/domain/validation";
 
 // Gọi `GET /api/tasks` và `GET /api/activities` từ trình duyệt cho thẻ "Hoạt động của tôi" (T022).
 // Không import server/: dạng phản hồi `{ data, error }` được kiểm lại ở đây bằng chính schema của
-// `domain/validation.ts` (`taskSchema` / `activitySchema`), theo khuôn `today-calendar-api.ts`.
+// `domain/validation.ts` (`taskReadSchema` / `activitySchema`), theo khuôn `today-calendar-api.ts`.
 // Khác route lịch: `data` của hai route này là **mảng trực tiếp**, không bọc thêm key.
 
 export const TASKS_PATH = "/api/tasks";
@@ -74,17 +74,8 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
   return items;
 }
 
-/**
- * Schema **đọc** của công việc: `taskSchema` là schema **ghi / lưu trữ** (dùng cho localStorage và
- * dữ liệu do app tự tạo) nên `title` của nó dùng schema tên dùng chung `name` (`.trim().min(1).max(SPACE_NAME_MAX)`,
- * `domain/validation.ts`). Cột `Task.title`
- * ở Postgres chỉ là `String` không giới hạn (`prisma/schema.prisma`), trần `TASK_TITLE_MAX` chỉ được
- * `createTaskInputSchema` áp lúc **ghi** — bản ghi cũ hoặc tạo bằng đường khác có thể dài hơn hoặc
- * có khoảng trắng hai đầu. Client đọc mà chặt hơn DB thì một hàng "lạ" sẽ giết cả thẻ, và `.trim()`
- * còn khiến hàm "kiểm hình dạng" âm thầm sửa dữ liệu. Vì vậy nới **đúng** trường này về `z.string()`;
- * mọi ràng buộc khác (enum status / priority, khuôn `dueDate`, kiểu các trường còn lại) giữ nguyên.
- */
-const taskReadSchema = taskSchema.extend({ title: z.string() });
+// `taskReadSchema` (schema **đọc**, `domain/validation.ts`): nới `title` về `z.string()` vì cột
+// `Task.title` của Postgres không giới hạn; lý do đầy đủ ghi cạnh định nghĩa.
 
 const taskListSchema = taskReadSchema.array();
 // `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `server/activities.ts` đã
