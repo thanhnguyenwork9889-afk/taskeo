@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { appTitle, getAppEnv } from "@/config/app";
+import { inter } from "./fonts";
 import "./globals.css";
-
-const inter = Inter({ variable: "--font-inter", subsets: ["latin", "vietnamese"] });
 
 const APP_TITLE = appTitle(getAppEnv());
 

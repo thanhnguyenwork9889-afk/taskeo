@@ -11,6 +11,10 @@ import GlobalError from "./global-error";
 //   Testing Library sẽ ra cảnh báo "<html> cannot be a child of <div>".
 
 vi.mock("./globals.css", () => ({}));
+// `next/font/google` chỉ chạy được qua compiler của Next; ở jsdom thay bằng object cùng dạng.
+vi.mock("next/font/google", () => ({
+  Inter: () => ({ variable: "font-inter-var", className: "font-inter", style: { fontFamily: "Inter" } }),
+}));
 
 const SECRET = "SECRET-xyz";
 
@@ -28,6 +32,10 @@ describe("GlobalError", () => {
 
     expect(html).toMatch(/^<html lang="vi"[^>]*>/);
     expect(html).toContain("<body");
+  });
+
+  it("gắn CSS variable của font Inter lên <html> như root layout", () => {
+    expect(markup()).toMatch(/^<html[^>]*class="[^"]*\bfont-inter-var\b[^"]*"/);
   });
 
   it("có tiêu đề và nút Thử lại", () => {

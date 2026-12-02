@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T026-loading-error-token-revoked` |
 | Tạo từ | `develop` @ `289b702` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T47** "Loading / empty / error state, xử lý token bị thu hồi" (đã ở `Đang làm`, giữ nguyên).
@@ -155,11 +155,26 @@ của Google bằng thông tin giả (`a` / `b` / `rt`), Google trả `invalid_c
 
 ## 5. Fix bug
 
+Commit trước bước 5: `e286847`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa (người dùng chọn "chỉ refresh khi 401", 2026-12-02): bỏ `forceRefreshOnFailure`; interceptor gặp 401 từ request API (không phải token endpoint) thì bỏ `expiry_date` khỏi credentials để thư viện refresh + gọi lại đúng một lần (`reAuthRetried`); 403 không đụng credentials | (commit này) |
+| R2 | đã sửa: lấy `count` từ `updateMany`, 0 dòng thì không warn | (commit này) |
+| R3 | đã sửa: `client.real-library.test.ts` chạy googleapis / google-auth-library thật, chỉ mock `@/server/db`, `fetchImplementation` stub (ném nếu URL lạ / hết hàng đợi, không gọi mạng): 401 → `invalid_grant` xoá đúng dòng; 401 → refresh OK → gọi lại thành công; 403 không refresh; 401 → refresh → 401 chỉ refresh một lần | (commit này) |
+| R4 | để sau (mục 7): picker-token cần kiểm token trước khi trả, ngoài phạm vi | — |
+| R5 | đã sửa: interceptor không `await` việc xoá (`clearing ??= …catch(() => undefined)`), ném lỗi gốc ngay | (commit này) |
+| R6 | đã sửa: font Inter khai một lần ở `src/app/fonts.ts`, dùng chung cho `layout.tsx` và `global-error.tsx`; test kiểm biến font trên `<html>` | (commit này) |
+| R7 | bỏ qua: không vi phạm ranh giới lớp (`components/ui` đã import `domain/` ở `space-icon.tsx`) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kiểm đột biến: thêm lại `forceRefreshOnFailure` → ca 403 thật đỏ; bỏ xử lý 401 → ca (a), (b), (d) thật đỏ; bỏ chặn
+`count === 0` → test R2 đỏ; `await clearing` lại → test "DB treo vẫn ném ngay" đỏ; bỏ loại trừ token endpoint → test
+401 của token endpoint đỏ; bỏ biến font khỏi `<html>` → test R6 đỏ. Tất cả đã hoàn nguyên.
+
+Ca biên còn lại (chấp nhận): sau 401, nếu refresh lỗi vì lý do khác `invalid_grant` (vd lỗi mạng), cùng client đó không
+còn `expiry_date` nên một 401/403 sau có thể refresh thêm một lần; client tạo theo từng request nên ảnh hưởng nhỏ.
+
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ (0 cảnh báo) · test ✅ 111 file / 3224 test · build ✅.
 
 ## 6. Review lại
 

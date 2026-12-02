@@ -28,7 +28,7 @@ src/
 │   │   ├── session-callback.ts  Dựng phiên trả cho client (chỉ id, name, email, image)
 │   │   └── actions.ts    Server action đăng nhập (tuỳ chọn kèm Drive) / đăng xuất / connectGoogleDrive / connectGoogleCalendar / disconnectGoogleDrive (thu hồi mọi quyền Google, chỉ hiện khi đã cấp drive.file)
 │   └── google/
-│       ├── client.ts     OAuth client theo user (timeout refresh; listener "tokens" không ghi lại sau khi ngắt kết nối; forceRefreshOnFailure; interceptor bắt 400 invalid_grant → xoá token trong Account một lần, chỉ khi refresh_token vẫn là bản đã đọc — T026)
+│       ├── client.ts     OAuth client theo user (timeout refresh; listener "tokens" không ghi lại sau khi ngắt kết nối; interceptor — T026: 400 invalid_grant → xoá token trong Account một lần (chạy nền, chỉ khi refresh_token vẫn là bản đã đọc); 401 từ request API → bỏ expiry_date để thư viện refresh + gọi lại đúng một lần; 403 không refresh, không dùng forceRefreshOnFailure vì cờ đó refresh cả 403)
 │       ├── granted-scopes.ts  Scope user đã cấp (Account.scope): hasGoogleScope, requireGoogleScope, GoogleScopeMissingError · getGoogleConnections (hai cờ Drive / Calendar trong một truy vấn) · GOOGLE_ACCOUNT_ORDER (thứ tự chọn Account google, dùng chung với client.ts)
 │       ├── drive-folders.ts  Drive cấp thấp: ensureRootFolder (thư mục gốc "Taskeo" tìm qua appProperties), createFolder, DriveFilesClient (chỉ import type googleapis)
 │       ├── drive-provision.ts  provisionSpaceFolder / provisionProjectFolder: best-effort, hạn tổng 10 s, không bao giờ ném, chỉ import động client + googleapis khi đã có drive.file
@@ -86,6 +86,7 @@ src/
 │   ├── (app)/                   Layout có sidebar + các trang; layout còn render DynamicMarker (await connection() trong <Suspense fallback={null}>) để khai các route trong nhóm có dữ liệu theo từng request — cacheComponents đòi điều này vì /docs đọc ?type= trong generateMetadata, và marker không đặt được trong trang vì AppShell trả ShellSkeleton, không render children lúc prerender
 │   ├── (app)/error.tsx          Error boundary trong khung app (T026): giữ sidebar / topbar, chữ từ ERROR_BOUNDARY_LABELS, nút Thử lại gọi retry() (Next 16.3+); không bao giờ hiện error.message
 │   ├── global-error.tsx         Lưới cuối khi root layout lỗi: tự có <html lang="vi"><body>, tự import globals.css; cùng khối components/ui/error-fallback.tsx
+│   ├── fonts.ts                 Font Inter khai một lần, dùng chung cho layout.tsx và global-error.tsx (T026)
 │   ├── api/auth/[...nextauth]/  Auth.js
 │   ├── api/spaces/              CRUD không gian (route chỉ parse input, gọi server/spaces)
 │   ├── api/spaces/[id]/projects/ Danh sách + tạo dự án trong không gian (gọi server/projects)
