@@ -77,7 +77,7 @@ Rủi ro / phụ thuộc:
 - `validationLevel: "warning"` có thể vẫn báo "dropped" vì trang render ở client → ghi lý do ở P8, không mở rộng phạm vi.
 - Lệch chữ với dòng sheet "giữ updateWorkspace": các màn hình chuyển sang `useWorkspaceActions()`; `updateWorkspace` vẫn còn cho demo.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
