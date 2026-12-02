@@ -1,0 +1,121 @@
+# T029 · Thay store demo bằng TanStack Query (đóng dòng T59)
+
+| | |
+|---|---|
+| Nhánh | `feat/T029-tanstack-query-store` |
+| Tạo từ | `develop` @ `7e173f1` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-02 |
+
+Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ở chế độ `configured`, mọi màn hình đang đọc `useWorkspace()` (không gian, dự án, công việc, hoạt động) lấy dữ liệu thật từ API (`/api/spaces`, `/api/projects`, `/api/tasks`, `/api/activities`) qua TanStack Query, và mọi thao tác ghi (tạo / sửa / xoá không gian, dự án, công việc; đổi trạng thái, tick xong) gọi API tương ứng thay vì chỉ sửa localStorage. Chế độ `demo` giữ nguyên hành vi hiện tại (localStorage, dữ liệu mẫu).
+
+Hiện trạng (develop @ `7e173f1`): `src/store/workspace-store.ts` là store `useSyncExternalStore` + localStorage cho mọi chế độ. 28 file trong `src/features` và `src/components/layout` đọc `useWorkspace()` / `useWorkspaceState()`; 16 chỗ ghi bằng `updateWorkspace(recipe)` với hàm thuần trong `domain/workspace-actions.ts`. API CRUD đã có từ T004–T006, T008 (Activity), nhưng giao diện chưa nối. Vì vậy ở `configured`, dữ liệu tạo trên giao diện không vào DB, và id thật từ DB (vd. qua Ctrl+K `?task=`) không mở được drawer.
+
+**Phạm vi:**
+- Lớp dữ liệu phía client: giữ tên `useWorkspace()` (đọc `WorkspaceState`) để các màn hình không đổi cách đọc; nguồn dữ liệu chọn theo chế độ (demo: store localStorage như cũ; configured: TanStack Query trên 4 route GET).
+- Lớp ghi: mỗi thao tác ghi đang dùng `updateWorkspace(recipe)` có đường configured gọi đúng API (POST/PATCH/DELETE) rồi cập nhật / làm mới cache; demo vẫn chạy recipe trên store. Cách giữ chữ ký `updateWorkspace` (bọc theo chế độ hay thêm hook thao tác gọi chung) do bước 2 chọn, miễn mọi chỗ gọi đi qua một lớp duy nhất.
+- Trạng thái tải / lỗi ở configured: AppShell (hoặc vùng dùng dữ liệu) hiện khung chờ khi chưa có dữ liệu, khối lỗi khi API lỗi (401 → theo luồng T026), không ném lỗi `useWorkspace phải được dùng…`.
+- Thao tác ghi thất bại → thông báo lỗi bằng `notify` hiện có, dữ liệu trên màn hình trở lại đúng trạng thái server (không để lại bản lạc quan sai).
+- Dùng lại khoá query đã có (`API_SPACES_QUERY_KEY`, `API_TASKS_QUERY_KEY`, `API_ACTIVITIES_QUERY_KEY`…) theo quy tắc ở docs 04: chỉ dùng chung khoá khi cùng `queryFn` và cùng lớp lỗi; ghi xong thì invalidate các khoá bị ảnh hưởng (kể cả thẻ Hoạt động T022, hộp thoại Ctrl+K T023).
+- `next.config.ts`: `instantInsights.validationLevel` đổi về `"warning"`, sửa cảnh báo phát sinh nếu có (hoặc ghi lại lý do nếu chưa sửa được trong phạm vi).
+- `docs/04-architecture.md`, `docs/06-api.md` (mục "việc còn thiếu"), ghi chú T59 trong `features/tasks/task-param.ts` / docs 04.
+
+**Ngoài phạm vi:**
+- UI drawer gắn / bỏ gắn file Drive vào công việc (để sau từ T028; có thể làm ngay sau T029).
+- `files` của `WorkspaceState` ở configured: file Drive đã đi qua các hook riêng (`use-drive-files`, T015/T017/T018); ở configured `files` để rỗng hoặc giữ nguyên các đường đã có, không thêm API mới.
+- Render dữ liệu phía server (RSC + Prisma trực tiếp), phân trang, đồng bộ thời gian thực giữa các tab ở configured.
+- Thay đổi API route hay schema Prisma (trừ khi bước 2 phát hiện thiếu trường bắt buộc — khi đó ghi rõ ở mục 2).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Chế độ demo: mọi màn hình và thao tác chạy như trước (test hiện có xanh; localStorage `workspace-next:v1` vẫn được đọc / ghi; không request nào tới `/api/spaces|projects|tasks|activities`).
+- [ ] Configured: tải trang Tổng quan / Không gian / Dự án / Công việc hiển thị dữ liệu từ DB (kiểm trên `next dev` với tài khoản thật: không gian tạo qua API hiện ở sidebar và danh sách).
+- [ ] Configured: tạo, sửa, xoá không gian và dự án; tạo công việc (form tạo nhanh, thêm trong dự án, hộp thoại tạo mới), sửa trong drawer, đổi trạng thái (select, kanban), tick xong → mỗi thao tác gửi đúng request, dữ liệu còn sau khi tải lại trang.
+- [ ] Configured: thao tác ghi bị API từ chối (vd. 409 trùng tên dự án, 400) → hiện thông báo lỗi, màn hình khớp lại dữ liệu server.
+- [ ] Configured: khi đang tải có khung chờ, khi GET lỗi có khối lỗi; không còn lỗi ném từ `useWorkspace()` ở configured.
+- [ ] Configured: chọn công việc từ Ctrl+K mở được drawer của công việc thật (`?task=<id DB>`).
+- [ ] Sau khi ghi, thẻ Hoạt động (T022) và kết quả Ctrl+K (T023) phản ánh thay đổi (invalidate đúng khoá).
+- [ ] `next.config.ts` dùng `validationLevel: "warning"`; `npm run build` không có lỗi mới.
+- [ ] Có test: hàm thuần chọn nguồn / map lỗi / dựng request ở `.test.ts`; hook dữ liệu + ít nhất một luồng ghi thành công và một luồng ghi lỗi ở `.test.tsx`; typecheck / lint / test / build xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc · 06 API (mục việc còn thiếu)
+
+## 2. Kế hoạch từng phần
+
+Lập bởi agent `Plan` (repo không có agent `planner`), 2026-12-02.
+
+**Thiết kế:** hook `useWorkspaceActions()` có thao tác đặt tên (`createSpace`, `updateSpace`, `deleteSpace`, `createProject`, `updateProject`, `deleteProject`, `createTask`, `updateTask`, `setTaskStatus`, `toggleTaskDone`, `createDemoFile`), mỗi thao tác trả `Promise<{ ok: true, data } | { ok: false, message }>`. Context store `{ state, actions, capabilities }`; `useWorkspace()` giữ nguyên tên, đọc `state`. Hai provider: `DemoWorkspaceProvider` chạy recipe qua `updateWorkspace` (không import `useQuery`, không fetch) và `ApiWorkspaceProvider` (`useQueries` 4 route GET + mutation). Demo không bao giờ mount provider API.
+Không bọc `updateWorkspace(recipe)` theo chế độ vì recipe là closure mờ: không suy ra request được, diff state trước/sau thì mong manh, và không trả Promise để dialog chờ lỗi 409. `updateWorkspace` vẫn còn, chỉ dùng trong provider demo và test.
+Ghi lỗi → `onError(message)` (AppShell truyền `notify`) + invalidate để khớp lại server; 401 → `onUnauthorized` (về `/login`). Lạc quan chỉ cho `setTaskStatus` / `toggleTaskDone` (`cancelQueries` rồi `setQueryData`); thao tác khác chờ server rồi invalidate. Khoá riêng `["workspace", "spaces"|"projects"|"tasks"|"activities"]` (khác `queryFn` / lớp lỗi với `API_TASKS_QUERY_KEY`); ghi xong invalidate khoá workspace + `API_TASKS_QUERY_KEY`, `API_ACTIVITIES_QUERY_KEY` (T022), `["search"]` (T023), `API_SPACES_QUERY_KEY`.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Hàm thuần: `assembleWorkspaceState` (`files: []`), `workspaceSourceFor(viewer)` → `demo` / `api` / `signed-out`, dựng request từng thao tác (PATCH bỏ `addToCalendar`, `linkedFileIds`), `applyTaskStatus` dùng `completedAtFor`. Chuyển `taskReadSchema` sang `domain/validation.ts` | `src/domain/workspace-sync.ts`, `src/domain/validation.ts`, `src/features/dashboard/activity-card-api.ts` | feature-builder | `workspace-sync.test.ts` |
+| P2 | Chuyển `API_TASKS_QUERY_KEY` / `API_ACTIVITIES_QUERY_KEY` vào `query-keys.ts` (activity-card-query re-export); thêm `WORKSPACE_QUERY_KEYS`, `workspaceKeysToInvalidate(kind)` | `src/components/layout/query-keys.ts`, `src/features/dashboard/activity-card-query.ts` | feature-builder | `query-keys.test.ts` (bổ sung) |
+| P3 | Lớp API workspace: fetch 4 danh sách + mutation POST/PATCH/DELETE qua `requestJson` / `ApiEnvelopeError` / `shouldRetryApiQuery`; query options | `src/store/workspace-api.ts` | api-builder | `workspace-api.test.ts` (mock fetch: URL, method, body, 409 → `ApiEnvelopeError`, JSON hỏng) |
+| P4 | Context + `useWorkspace` / `useWorkspaceActions`; `DemoWorkspaceProvider`; `ApiWorkspaceProvider` (loading / error / ready, lạc quan đổi trạng thái, onError, onUnauthorized, invalidate). Giữ `useWorkspaceState`, `updateWorkspace`, `useSessionStart` | `src/store/workspace-context.ts`, `src/store/workspace-store.ts`, `src/store/workspace-api-provider.tsx` | api-builder | `workspace-provider.hook.test.tsx`: demo không fetch + ghi localStorage; configured đủ 4 GET; POST thành công; PATCH 409 → onError + cache khớp server |
+| P5 | AppShell: `QueryProvider` ra ngoài cùng → `UIContext` → `<Suspense fallback={ShellSkeleton}>` → `WorkspaceGate` (`use(viewerPromise)` chọn provider). Configured đang tải → khung chờ; GET lỗi → khối lỗi + "Thử lại"; 401 → `/login` | `src/components/layout/app-shell.tsx`, `src/test/render.tsx` | feature-builder | `app-shell.test.tsx`: configured tải / lỗi / 401; demo không gọi API |
+| P6 | Chỗ ghi công việc → actions: `task-drawer` (ẩn công tắc lịch + liên kết file theo `capabilities`), `task-list-row`, `task-kanban`, `task-table`, `my-tasks-card`, `project-tasks`; sửa ghi chú T59 ở `task-param.ts` | `src/features/tasks/*`, `src/features/dashboard/my-tasks-card.tsx`, `src/features/projects/project-tasks.tsx` | feature-builder | `task-drawer.hook.test.tsx` hoặc `task-kanban.hook.test.tsx`: configured gửi PATCH đúng body |
+| P7 | Chỗ ghi không gian / dự án / tạo mới: `space-edit` / `space-delete`, `project-edit` / `project-delete` / `project-detail`, `create-dialog` (chờ kết quả, chỉ đóng khi thành công, `router.push` sau). `attach-drive-dialog` dùng `createDemoFile` (chỉ demo). Grep: không còn `updateWorkspace` ngoài `store/` và test | `src/features/spaces/*`, `src/features/projects/*`, `src/components/layout/create-dialog.tsx` | feature-builder | `create-dialog.hook.test.tsx`: configured 409 → notify, dialog còn mở |
+| P8 | `next.config.ts` `validationLevel: "warning"`; build, sửa cảnh báo hoặc ghi lý do (đọc docs instantInsights trong `node_modules/next/dist/docs` trước) | `next.config.ts`, `src/app/(app)/layout.tsx` | feature-builder | không (build) |
+| P9 | Docs 04 (store / provider / khoá, gỡ ghi chú T59), 06 (việc còn thiếu: `addToCalendar` / `linkedFileIds` chưa có API, message activity tự do) | `docs/04-architecture.md`, `docs/06-api.md` | tự làm | không |
+
+Thứ tự: P1, P2 song song → P3 → P4 → P5 → P6, P7 song song (khác file) → P8 → P9.
+
+Rủi ro / phụ thuộc:
+- Id do server sinh: không lạc quan khi tạo; thao tác trả bản ghi để `create-dialog` điều hướng.
+- Lạc quan đổi trạng thái phải `cancelQueries` trước `setQueryData`; lỗi thì invalidate, không tự hoàn tác.
+- Chỗ thiếu khớp API: `updateTaskInputSchema` không nhận `addToCalendar` / `linkedFileIds` → ở configured ẩn hai phần này trong drawer; server chỉ ghi Activity khi tạo việc / đổi trạng thái, message tự do ("Cập nhật mô tả") mất ở configured. Ghi vào docs 06, không sửa API trong T029.
+- POST không gian / dự án có thể tạo thư mục Drive (~10 s): nút submit cần trạng thái đang gửi, chặn gửi hai lần.
+- Xoá không gian cascade: invalidate cả 4 khoá.
+- `store/` import `components/layout/api-envelope`: lint cho phép nhưng ngược tầng, ghi vào docs 04.
+- Prerender: `use(viewerPromise)` treo khi prerender → vẫn ra ShellSkeleton; demo server snapshot `null` → skeleton.
+- Test cũ dựa vào store toàn cục: `render.tsx` cần tuỳ chọn bọc `DemoWorkspaceProvider`. Đường lỗi dùng 409 / 401. Tránh bẫy trùng tên `.test.ts` / `.test.tsx`.
+- `validationLevel: "warning"` có thể vẫn báo "dropped" vì trang render ở client → ghi lý do ở P8, không mở rộng phạm vi.
+- Lệch chữ với dòng sheet "giữ updateWorkspace": các màn hình chuyển sang `useWorkspaceActions()`; `updateWorkspace` vẫn còn cho demo.
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T59 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
