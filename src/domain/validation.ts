@@ -363,6 +363,17 @@ export const taskSchema = z.object({
   updatedAt: z.string(),
 });
 
+// Schema **đọc** dữ liệu từ API (`GET /api/spaces|projects|tasks`). `spaceSchema` / `projectSchema` /
+// `taskSchema` ở trên là schema **ghi / lưu trữ** (localStorage, dữ liệu app tự tạo): `name` / `title`
+// của chúng là schema tên dùng chung (`.trim().min(1).max(SPACE_NAME_MAX)`). Cột Postgres chỉ là
+// `String` không giới hạn (`prisma/schema.prisma`), trần độ dài chỉ được schema input áp lúc **ghi** —
+// bản ghi cũ hoặc tạo bằng đường khác có thể dài hơn hoặc có khoảng trắng hai đầu. Client đọc mà chặt
+// hơn DB thì một hàng "lạ" làm hỏng cả phản hồi, và `.trim()` còn âm thầm sửa dữ liệu. Vì vậy nới
+// **đúng** trường tên về `z.string()`; mọi ràng buộc khác (enum, khuôn ngày, kiểu) giữ nguyên.
+export const spaceReadSchema = spaceSchema.extend({ name: z.string() });
+export const projectReadSchema = projectSchema.extend({ name: z.string() });
+export const taskReadSchema = taskSchema.extend({ title: z.string() });
+
 export const fileSchema = z.object({
   id: z.string(),
   name,
