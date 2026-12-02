@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T028-task-drive-files` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T60** "Gắn file Drive vào công việc (bảng TaskFile, trong drawer task)" (giai đoạn 4 · Google Drive, phụ thuộc T34 = T018). Sheet đã ở `Đang làm` khi khởi tạo, giữ nguyên.
@@ -104,11 +104,20 @@ Reviewer đã chạy (trên `git diff develop...HEAD` @ `a58eb17`): `layer-revie
 
 ## 5. Fix bug
 
+Người dùng chọn sửa R2, R4, R6 (2026-12-02). Commit trước bước 5: `2e93954`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: chuyển ba dòng log P4–P6 từ mục 2 sang mục 3 (sửa trước khi ghi bảng mục 4) | `2e93954` |
+| R2 | đã sửa: `taskSelect.files` thêm `take: MAX_FILES_PER_TASK`; comment ghi rõ khi vượt do đua thì `linkedFileIds` giữ 50 file sớm nhất, `GET .../files` trả 50 file muộn nhất. Test: `TASK_SELECT.files.take = 50`; đột biến bỏ `take` → 8 đỏ | `285456e` |
+| R3 | để sau: spec đã chấp nhận tải lớn của `GET /api/tasks`; R2 đã đặt trần 50 id mỗi công việc | — |
+| R4 | đã sửa: bỏ `interface AttachTaskFileInput`, dùng type từ `domain/validation.ts` (không file nào import từ `server/task-files`) | `285456e` |
+| R5 | để sau: người dùng không chọn sửa; thứ tự `too_many_files` trước `already_attached` chưa ghi vào docs 06 | — |
+| R6 | đã sửa: lối tắt `trashed` → `invalid_target`, chỉ một `files.get`. Test mới; đột biến bỏ dòng kiểm → 1 đỏ | `285456e` |
+| R7 | để sau: gộp helper mã lỗi Prisma (`task-files.ts`, `projects.ts`) ở một nhiệm vụ dọn dẹp | — |
+| R8 | bỏ qua: không tái hiện được — docs 04 không liệt kê từng `route.ts`, chỉ có mẫu chung (dòng 144) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 3364/3364 · build ✅
 
 ## 6. Review lại
 
