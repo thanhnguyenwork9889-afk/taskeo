@@ -39,7 +39,7 @@ src/
 │       ├── drive-files.ts  listDriveFiles: files.list song song theo từng q · createDriveFile: files.create file Google trống trong một thư mục; cả hai kiểm scope trước, hạn tổng 10 s, log an toàn
 │       ├── deadline.ts   runWithDeadline: hạn tổng + AbortController, bỏ kết quả muộn (dùng chung cho drive-provision / drive-files)
 │       ├── drive-query.ts  Thoát chuỗi q của Drive, rootFolderQuery, DRIVE_FOLDER_MIME
-│       ├── drive-errors.ts  classifyDriveError / driveErrorLogFields: phân loại lỗi Drive / Calendar, chỉ đọc name / code / status (với 400 thêm đúng chuỗi response.data.error); kind revoked (invalid_grant, T026) được coi như not_connected ở mọi nơi gọi isSilentDriveError
+│       ├── drive-errors.ts  classifyDriveError / driveErrorLogFields: phân loại lỗi Drive / Calendar, chỉ đọc name / code / status (với 400 thêm đúng chuỗi response.data.error); kind revoked (invalid_grant, T026) được coi như not_connected ở mọi nơi gọi isSilentDriveError; kind decrypt_failed (TokenDecryptError của crypto.ts, T027: đổi TOKEN_ENCRYPTION_KEY / dữ liệu hỏng) **không** silent, không xoá token, route vẫn trả lỗi, log thêm kind + hint
 │       ├── revoke.ts     Thu hồi quyền Google (POST /revoke, token trong body, timeout) · chọn token · phân loại kết quả · dữ liệu Account sau khi ngắt
 │       └── scopes.ts     Scope theo giai đoạn (hằng số + parseScopes / hasScope thuần)
 ├── domain/            3. Logic nghiệp vụ thuần, có test, chạy được cả client lẫn server

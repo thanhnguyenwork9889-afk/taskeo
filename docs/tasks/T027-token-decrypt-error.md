@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T027-token-decrypt-error` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T026; liên quan dòng **T74** "cất giữ khoá + quy trình đổi khoá" nhưng không phải dòng đó, nên không đổi trạng thái T74).
@@ -51,13 +51,23 @@ Rủi ro / phụ thuộc:
 - `crypto.ts` có `import "server-only"`; `drive-errors.ts` nhận theo `name` nên không cần import lớp (tránh phụ thuộc vòng / server-only trong test).
 - Thêm kind vào union có thể làm đỏ chỗ `switch` / `Record<DriveErrorKind, …>` — đã rà: hiện không có.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-02)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `558bec8` | `crypto.test.ts`: describe "TokenDecryptError" (khoá khác, tag / ciphertext sửa, 4 ca sai định dạng, thiếu khoá / khoá sai độ dài vẫn là lỗi cấu hình); 7 test malformed cũ đổi sang `toThrow(TokenDecryptError)` | ✅ | ✅ | ✅ | ✅ |
+| P2 | `7962a68` | `drive-errors.test.ts`: 7 test kind `decrypt_failed`; `drive-storage.test.ts`: route log `kind: "decrypt_failed"`, trả `error` không `not_connected`; `client.test.ts`: khoá khác → `TokenDecryptError`, không `updateMany` | ✅ | ✅ | ✅ (111 file, 3242 test) | ✅ |
+| P3 | (commit docs) | — rà `auth/actions.ts`: `tryDecrypt` bắt mọi lỗi, test "disconnected-local when decrypt throws" vẫn xanh, không sửa; cập nhật docs 02, 04 | | | | |
+
+Chứng minh test đỏ được:
+- Trước khi sửa: 17 test đỏ trên 4 file.
+- Phá tạm `crypto.ts` (ném lại `Error` thường): 15 đỏ (7 malformed, 7 TokenDecryptError, 1 client.test).
+- Phá tạm `drive-errors.ts` (bỏ nhánh `TokenDecryptError`): 5 đỏ (4 drive-errors + 1 drive-storage). Ba test "không silent", "driveErrorReason → undefined", "kind khác giữ nguyên" vẫn xanh vì cũng đúng khi rơi về `unknown` — đúng dự kiến.
+- Khôi phục cả hai, 4 lệnh xanh.
+
+Ghi chú: `getKey()` giờ chạy trước bước kiểm định dạng, nên vừa thiếu khoá vừa payload sai định dạng sẽ ra lỗi cấu hình (hợp lý hơn: khoá là nguyên nhân gốc).
 
 ## 4. Review code
 
