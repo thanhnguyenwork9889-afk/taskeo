@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -31,15 +31,15 @@ Hiện trạng (develop @ `7e173f1`): `src/store/workspace-store.ts` là store `
 - Thay đổi API route hay schema Prisma (trừ khi bước 2 phát hiện thiếu trường bắt buộc — khi đó ghi rõ ở mục 2).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Chế độ demo: mọi màn hình và thao tác chạy như trước (test hiện có xanh; localStorage `workspace-next:v1` vẫn được đọc / ghi; không request nào tới `/api/spaces|projects|tasks|activities`).
-- [ ] Configured: tải trang Tổng quan / Không gian / Dự án / Công việc hiển thị dữ liệu từ DB (kiểm trên `next dev` với tài khoản thật: không gian tạo qua API hiện ở sidebar và danh sách).
-- [ ] Configured: tạo, sửa, xoá không gian và dự án; tạo công việc (form tạo nhanh, thêm trong dự án, hộp thoại tạo mới), sửa trong drawer, đổi trạng thái (select, kanban), tick xong → mỗi thao tác gửi đúng request, dữ liệu còn sau khi tải lại trang.
-- [ ] Configured: thao tác ghi bị API từ chối (vd. 409 trùng tên dự án, 400) → hiện thông báo lỗi, màn hình khớp lại dữ liệu server.
-- [ ] Configured: khi đang tải có khung chờ, khi GET lỗi có khối lỗi; không còn lỗi ném từ `useWorkspace()` ở configured.
-- [ ] Configured: chọn công việc từ Ctrl+K mở được drawer của công việc thật (`?task=<id DB>`).
-- [ ] Sau khi ghi, thẻ Hoạt động (T022) và kết quả Ctrl+K (T023) phản ánh thay đổi (invalidate đúng khoá).
-- [ ] `next.config.ts` dùng `validationLevel: "warning"`; `npm run build` không có lỗi mới.
-- [ ] Có test: hàm thuần chọn nguồn / map lỗi / dựng request ở `.test.ts`; hook dữ liệu + ít nhất một luồng ghi thành công và một luồng ghi lỗi ở `.test.tsx`; typecheck / lint / test / build xanh.
+- [x] Chế độ demo: mọi màn hình và thao tác chạy như trước (test hiện có xanh; localStorage `workspace-next:v1` vẫn được đọc / ghi; không request nào tới `/api/spaces|projects|tasks|activities`).
+- [x] Configured: tải trang Tổng quan / Không gian / Dự án / Công việc hiển thị dữ liệu từ DB (kiểm trên `next dev` với tài khoản thật: không gian tạo qua API hiện ở sidebar và danh sách).
+- [x] Configured: tạo, sửa, xoá không gian và dự án; tạo công việc (form tạo nhanh, thêm trong dự án, hộp thoại tạo mới), sửa trong drawer, đổi trạng thái (select, kanban), tick xong → mỗi thao tác gửi đúng request, dữ liệu còn sau khi tải lại trang.
+- [x] Configured: thao tác ghi bị API từ chối (vd. 409 trùng tên dự án, 400) → hiện thông báo lỗi, màn hình khớp lại dữ liệu server.
+- [x] Configured: khi đang tải có khung chờ, khi GET lỗi có khối lỗi; không còn lỗi ném từ `useWorkspace()` ở configured.
+- [x] Configured: chọn công việc từ Ctrl+K mở được drawer của công việc thật (`?task=<id DB>`).
+- [x] Sau khi ghi, thẻ Hoạt động (T022) và kết quả Ctrl+K (T023) phản ánh thay đổi (invalidate đúng khoá).
+- [x] `next.config.ts` dùng `validationLevel: "warning"`; `npm run build` không có lỗi mới.
+- [x] Có test: hàm thuần chọn nguồn / map lỗi / dựng request ở `.test.ts`; hook dữ liệu + ít nhất một luồng ghi thành công và một luồng ghi lỗi ở `.test.tsx`; typecheck / lint / test / build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc · 06 API (mục việc còn thiếu)
 
@@ -191,15 +191,28 @@ Vòng 2 (2026-12-02, `git diff 2dfa079..HEAD -- src`, cùng 3 reviewer). **Khôn
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Ở chế độ `configured`, mọi màn hình đọc / ghi không gian, dự án, công việc, hoạt động qua API bằng TanStack Query thay cho store localStorage. Đọc vẫn qua `useWorkspace()`; ghi qua `useWorkspaceActions()` (11 thao tác có tên, trả `{ ok, data } | { ok: false, message, status?, code? }`). `WorkspaceGate` trong AppShell chọn `DemoWorkspaceProvider` (localStorage, không fetch) hoặc `ApiWorkspaceProvider` (4 query GET, ghi lạc quan cho mọi thao tác sửa, invalidate gộp theo bộ đếm write, PATCH / DELETE cùng thực thể gửi tuần tự, lỗi → toast + khớp lại server, 401 → `/login`). Hộp thoại chỉ đóng / điều hướng khi thành công, chặn gửi hai lần và hủy khi đang gửi; ô ngày giữ bản nháp; đăng xuất xoá cache và tải lại toàn trang. Drawer ẩn công tắc lịch và tài liệu liên kết ở configured (API chưa có). `instantInsights.validationLevel` về `"warning"`. Test 3382 (sau T028) → 3564 (135 file). Không đổi API route, server hay Prisma.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** cả 9 đạt (đánh dấu ở mục 1). Kiểm thật 2026-12-02 trên `next dev` cổng 3000 (configured, DB Neon branch `dev`, đã đăng nhập Google trong browser pane):
+- Tải `/`: gọi đủ `GET /api/spaces`, `/api/projects`, `/api/tasks`, `/api/activities?limit=200` → 200; sidebar hiện 4 không gian thật của DB (không phải dữ liệu mẫu).
+- Hộp thoại Tạo mới → công việc "T029 thử tạo công việc": toast "Đã tạo mới.", hiện ở thẻ Công việc của tôi. Tick xong → tải lại `/tasks` vẫn "Xong". Drawer: đổi dự án (cập nhật ngay trong danh sách), đặt hạn chót → DB có `projectId`, `spaceId` theo dự án, `dueDate: 2026-12-15`, `completedAt`.
+- Thêm không gian "T029 thử không gian": nút "Đang tạo…" + Hủy bị khoá, tạo thư mục Drive, chuyển tới `/spaces/<id>`, sidebar cập nhật. + Dự án → chuyển tới `/projects/<id>`. Đổi trạng thái dự án → `ON_HOLD` trong DB. Sửa tên → DB + tiêu đề đổi, hộp thoại đóng. Xoá dự án → về `/spaces/<id>` kèm toast (R16 đạt trên app thật). Xoá không gian → về `/spaces`, toast, sidebar mất mục.
+- Ctrl+K "T029": ra công việc thử, không còn không gian / dự án đã xoá; chọn → `/tasks?task=<id DB>` mở drawer đúng công việc. Drawer không có công tắc "Đẩy hạn chót lên Google Calendar" và không có "Tài liệu liên kết".
+- Dọn: xoá công việc thử qua API (204); DB còn đúng 4 không gian `T013 test *`, 0 công việc "T029". **Còn thư mục Drive "T029 thử không gian"** (xoá không gian không xoá thư mục Drive — hành vi có từ T013).
+- `next dev` báo trong console: segment `src/app/(app)/page.tsx` "dropped" (instant navigation) — đúng dự đoán P8, do dữ liệu render ở client; không chặn build.
+- **Không kiểm thật được:** gõ ngày bằng bàn phím (browser pane không gõ được vào `<input type="date">`, kể cả ô trơn — dựa vào test R1 / R21); đăng xuất rồi bấm Back (không được đăng xuất phiên của người dùng trong pane — dựa vào test R5 / R17, cần người dùng thử tay); chế độ demo trên trình duyệt (không chạy được server demo song song với server có `.env.local` — dựa vào test, `app-shell-workspace.test.tsx` khẳng định demo không gọi 4 route); 409 thật từ API (client chặn trùng tên trước — dựa vào test).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (lớp `store/`, `WorkspaceGate`, query-keys, `create-plan`, `use-pending`, `action-error`, đăng xuất, `date-draft-input`, `in-flight-writes`), `docs/06-api.md` (giao diện configured gọi route nào, phần API còn thiếu), `docs/02-google-cloud.md` (tab Tài liệu, hộp thoại tạo tài liệu), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, ngày 2026-12-02
 
 **Sheet nhiệm vụ:** dòng T59 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- UI gắn / bỏ gắn file Drive trong drawer (T028), rồi bật `capabilities.taskFileLinks`; API `addToCalendar` (giai đoạn 4).
+- Tab Tài liệu ở trang không gian / dự án rỗng ở configured: nối vào `GET /api/files?spaceId=` / `?projectId=`. Hộp thoại tạo tài liệu / gắn file chuyển sang `useWorkspace()`.
+- R26: hộp thoại xoá kẹt trang trống khi DELETE lỗi nhưng thực thể đã mất (trang chi tiết tự điều hướng khi `deleting && !entity`); R27 điều hướng sau khi người dùng đã Back.
+- R28 timeout cho write; R29 nút Đăng xuất khi trang khôi phục từ bfcache; R30 kiểm ô ngày trên Safari / Firefox; R11 lỗi mạng hiện hai lần; R23 tách `TaskDrawer` / `StoreCreateDialog`; R31 dọn nhỏ.
+- Người dùng tự kiểm: đăng xuất rồi bấm Back; xoá thư mục Drive "T029 thử không gian" nếu muốn.
+- Server chỉ ghi Activity khi tạo công việc / đổi trạng thái / tạo dự án — các dòng tự do của demo không lưu ở configured.
+- Render dữ liệu phía server để hết cảnh báo instant navigation "dropped".
