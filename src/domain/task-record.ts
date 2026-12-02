@@ -16,11 +16,14 @@ export interface TaskRecord {
   calendarEventId: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** File đã gắn (bảng `TaskFile`), theo thứ tự gắn; thiếu → `linkedFileIds` rỗng. */
+  files?: { driveFileId: string }[];
 }
 
 /**
  * Đổi bản ghi DB → `Task` phía client: mô tả null → "", status / priority lạ → TODO / MEDIUM,
- * hạn theo UTC, mốc thời gian dạng ISO, `addToCalendar` theo `calendarEventId`, bỏ các trường thừa.
+ * hạn theo UTC, mốc thời gian dạng ISO, `addToCalendar` theo `calendarEventId`, `linkedFileIds` theo
+ * `files` (giữ thứ tự), bỏ các trường thừa.
  */
 export function taskFromRecord(record: TaskRecord): Task {
   const statusResult = taskStatusSchema.safeParse(record.status);
@@ -36,7 +39,7 @@ export function taskFromRecord(record: TaskRecord): Task {
     dueDate: dueDateFromDb(record.dueDate),
     completedAt: record.completedAt === null ? null : record.completedAt.toISOString(),
     addToCalendar: record.calendarEventId !== null,
-    linkedFileIds: [],
+    linkedFileIds: record.files?.map((file) => file.driveFileId) ?? [],
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };

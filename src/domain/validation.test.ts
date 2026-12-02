@@ -25,6 +25,7 @@ import {
   TASK_TITLE_MAX,
   DRIVE_FILE_ID_PATTERN,
   attachFileInputSchema,
+  attachTaskFileInputSchema,
   createFileInputSchema,
   driveFileIdSchema,
   createProjectInputSchema,
@@ -830,6 +831,37 @@ describe("attachFileInputSchema", () => {
     const input = { ...valid, projectId: "" };
     attachFileInputSchema.parse(input);
     expect(input).toEqual({ ...valid, projectId: "" });
+  });
+});
+
+describe("attachTaskFileInputSchema", () => {
+  const valid = { driveFileId: "1AbC_def-GHIjkl" };
+
+  it("accepts a valid driveFileId", () => {
+    expect(attachTaskFileInputSchema.parse(valid)).toEqual(valid);
+  });
+
+  it("rejects unknown keys", () => {
+    expect(attachTaskFileInputSchema.safeParse({ ...valid, name: "x" }).success).toBe(false);
+    expect(attachTaskFileInputSchema.safeParse({ ...valid, mimeType: "application/pdf" }).success).toBe(false);
+    expect(attachTaskFileInputSchema.safeParse({ ...valid, taskId: "t-1" }).success).toBe(false);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["whitespace", "          "],
+    ["too short", "abcdefghi"],
+    ["slash", "abcde/fghij"],
+    ["number", 1234567890],
+  ])("rejects an invalid driveFileId (%s)", (_label, driveFileId) => {
+    expect(attachTaskFileInputSchema.safeParse({ driveFileId }).success).toBe(false);
+  });
+
+  it("does not mutate the input object", () => {
+    const input = { ...valid };
+    attachTaskFileInputSchema.parse(input);
+    expect(input).toEqual(valid);
   });
 });
 

@@ -112,8 +112,21 @@ describe("taskFromRecord", () => {
     expect(taskFromRecord(EMPTY_RECORD).addToCalendar).toBe(false);
   });
 
-  it("always returns an empty linkedFileIds array", () => {
+  it("returns an empty linkedFileIds array when files is missing or empty", () => {
     expect(taskFromRecord(FULL_RECORD).linkedFileIds).toEqual([]);
+    expect(taskFromRecord({ ...FULL_RECORD, files: [] }).linkedFileIds).toEqual([]);
+  });
+
+  it("maps files to linkedFileIds keeping their order", () => {
+    const files = [{ driveFileId: "file_c_0001" }, { driveFileId: "file_a_0001" }, { driveFileId: "file_b_0001" }];
+    expect(taskFromRecord({ ...FULL_RECORD, files }).linkedFileIds).toEqual(["file_c_0001", "file_a_0001", "file_b_0001"]);
+  });
+
+  it("does not share or mutate the record files array", () => {
+    const files = [{ driveFileId: "file_a_0001" }];
+    const task = taskFromRecord({ ...FULL_RECORD, files });
+    task.linkedFileIds.push("file_x_0001");
+    expect(files).toEqual([{ driveFileId: "file_a_0001" }]);
   });
 
   it("falls back to TODO when status is unknown", () => {

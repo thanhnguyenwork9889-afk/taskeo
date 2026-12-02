@@ -282,6 +282,14 @@ export const attachFileInputSchema = z.strictObject({
 
 export type AttachFileInput = z.infer<typeof attachFileInputSchema>;
 
+// Input gắn file Drive vào công việc (POST /api/tasks/[id]/files, T028). Strict: tên / mimeType
+// lấy từ Drive, không nhận từ client.
+export const attachTaskFileInputSchema = z.strictObject({
+  driveFileId: driveFileIdSchema,
+});
+
+export type AttachTaskFileInput = z.infer<typeof attachTaskFileInputSchema>;
+
 /**
  * Query đọc sự kiện lịch trong một khoảng ngày (`GET /api/calendar/events`). Không strict như các
  * schema query khác trong file: key lạ bị bỏ qua, vì route đã lọc trước bằng `queryToObject` +
