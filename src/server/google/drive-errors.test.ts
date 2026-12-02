@@ -8,6 +8,7 @@ import {
   driveErrorLogFields,
   driveErrorReason,
   isDriveRateLimitReason,
+  isInvalidGrantError,
   isSilentDriveError,
 } from "./drive-errors";
 import { GoogleScopeMissingError } from "./granted-scopes";
@@ -179,6 +180,10 @@ describe("isSilentDriveError", () => {
     expect(isSilentDriveError("scope_missing")).toBe(true);
   });
 
+  it("revoked (token bị thu hồi) được đối xử như chưa kết nối, không log lỗi", () => {
+    expect(isSilentDriveError("revoked")).toBe(true);
+  });
+
   it("các loại khác cần log", () => {
     expect(isSilentDriveError("timeout")).toBe(false);
     expect(isSilentDriveError("google")).toBe(false);
@@ -285,5 +290,128 @@ describe("isDriveRateLimitReason", () => {
 
   it.each(["forbidden", "insufficientFilePermissions", "appNotAuthorizedToFile", "invalid", "badRequest", undefined] as const)("%s → false", (reason) => {
     expect(isDriveRateLimitReason(reason)).toBe(false);
+  });
+});
+
+/** Lỗi refresh token của google-auth-library: GaxiosError 400, body `{ error, error_description }`. */
+function oauthError(opts: { status?: number; data?: unknown; symbol?: boolean } = {}) {
+  const status = opts.status ?? 400;
+  const err = gaxiosLike({ status, symbol: opts.symbol ?? true });
+  err.response = {
+    status,
+    data: "data" in opts ? opts.data : { error: "invalid_grant", error_description: "Token has been expired or revoked. ya29.SECRET" },
+    config: err.config,
+  };
+  return err;
+}
+
+describe("token bị thu hồi (invalid_grant)", () => {
+  it("gaxios 400 + response.data.error = invalid_grant → revoked", () => {
+    const err = oauthError();
+    const info = classifyDriveError(err);
+    expect(info).toEqual({ kind: "revoked", name: "InvalidGrant", status: 400 });
+    expect(isInvalidGrantError(err)).toBe(true);
+    expect(isSilentDriveError(info.kind)).toBe(true);
+    expectNoSecrets(info);
+  });
+
+  it("nhận diện cả khi không có symbol (status số + config)", () => {
+    expect(classifyDriveError(oauthError({ symbol: false })).kind).toBe("revoked");
+  });
+
+  it("log fields an toàn: InvalidGrant + 400", () => {
+    const fields = driveErrorLogFields(oauthError());
+    expect(fields).toEqual({ error: "InvalidGrant", status: 400 });
+    expectNoSecrets(fields);
+  });
+
+  it.each([
+    ["error khác", { error: "invalid_request" }],
+    ["error là chuỗi bí mật", { error: "SECRET-IN-MESSAGE" }],
+    ["data thiếu", undefined],
+    ["data null", null],
+    ["data là chuỗi", "invalid_grant"],
+    ["error không phải chuỗi", { error: { message: "invalid_grant" } }],
+    ["error là mảng", { error: ["invalid_grant"] }],
+    ["chỉ error_description", { error_description: "invalid_grant" }],
+  ])("400 với %s → google, không revoked", (_label, data) => {
+    const err = oauthError({ data });
+    expect(classifyDriveError(err)).toEqual({ kind: "google", name: "GaxiosError", status: 400 });
+    expect(isInvalidGrantError(err)).toBe(false);
+  });
+
+  it.each([401, 403, 500])("gaxios %i dù body có invalid_grant → không revoked", (status) => {
+    const err = oauthError({ status });
+    expect(classifyDriveError(err)).toEqual({ kind: "google", name: "GaxiosError", status });
+    expect(isInvalidGrantError(err)).toBe(false);
+  });
+
+  it.each([401, 403])("lỗi Drive API %i thông thường → không revoked", (status) => {
+    const err = gaxiosWithReason({ responseReason: "forbidden", status });
+    expect(classifyDriveError(err).kind).toBe("google");
+    expect(isInvalidGrantError(err)).toBe(false);
+  });
+
+  it("đối tượng không phải gaxios có response.data.error = invalid_grant → không revoked", () => {
+    const plain = { status: 400, response: { status: 400, data: { error: "invalid_grant" } } };
+    expect(classifyDriveError(plain).kind).toBe("unknown");
+    expect(isInvalidGrantError(plain)).toBe(false);
+    const errObj = Object.assign(new Error("x"), { response: { data: { error: "invalid_grant" } } });
+    expect(classifyDriveError(errObj).kind).toBe("unknown");
+    expect(isInvalidGrantError(errObj)).toBe(false);
+  });
+
+  it("không đọc message / config / stack (getter ném nếu bị đọc)", () => {
+    const err = oauthError();
+    for (const key of ["message", "config", "stack"]) {
+      Object.defineProperty(err, key, {
+        get() {
+          throw new Error(`đọc ${key}`);
+        },
+      });
+    }
+    expect(classifyDriveError(err)).toEqual({ kind: "revoked", name: "InvalidGrant", status: 400 });
+    expect(isInvalidGrantError(err)).toBe(true);
+  });
+
+  it("không đọc headers / error_description của response", () => {
+    const err = oauthError();
+    const data = { error: "invalid_grant" };
+    Object.defineProperty(data, "error_description", {
+      get() {
+        throw new Error("đọc error_description");
+      },
+    });
+    const response = { status: 400, data };
+    Object.defineProperty(response, "headers", {
+      get() {
+        throw new Error("đọc headers");
+      },
+    });
+    err.response = response;
+    expect(isInvalidGrantError(err)).toBe(true);
+  });
+
+  it("getter ném trên response → không ném, xếp vào google 400", () => {
+    const err = oauthError();
+    Object.defineProperty(err, "response", {
+      get() {
+        throw new Error("đọc response");
+      },
+    });
+    expect(() => classifyDriveError(err)).not.toThrow();
+    expect(classifyDriveError(err)).toEqual({ kind: "google", name: "GaxiosError", status: 400 });
+    expect(isInvalidGrantError(err)).toBe(false);
+  });
+
+  it.each([null, undefined, "invalid_grant", 400, {}])("giá trị lạ %# → false, không ném", (value) => {
+    expect(isInvalidGrantError(value)).toBe(false);
+  });
+
+  it("driveErrorReason của lỗi revoked → undefined", () => {
+    const err = oauthError();
+    // Dù có errors[0].reason hợp lệ, revoked không còn là kind "google".
+    err.errors = [{ reason: "forbidden" }];
+    expect(driveErrorReason(err)).toBeUndefined();
   });
 });

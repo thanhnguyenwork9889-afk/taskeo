@@ -1,6 +1,12 @@
 import "server-only";
 
-export type DriveErrorKind = "not_connected" | "scope_missing" | "timeout" | "google" | "unknown";
+/**
+ * - `not_connected` / `scope_missing`: chưa kết nối / thiếu scope (trạng thái bình thường).
+ * - `revoked`: Google từ chối refresh token (`400 invalid_grant`: người dùng gỡ quyền, đổi mật khẩu,
+ *   token hết hạn). Đối xử như `not_connected`.
+ * - `timeout`, `google` (lỗi gaxios khác), `unknown`.
+ */
+export type DriveErrorKind = "not_connected" | "scope_missing" | "revoked" | "timeout" | "google" | "unknown";
 
 export interface DriveErrorInfo {
   kind: DriveErrorKind;
@@ -11,6 +17,8 @@ export interface DriveErrorInfo {
 /** Symbol gaxios 8 gắn lên mọi GaxiosError: `Symbol.for(\`${pkg.name}-gaxios-error\`)`. */
 const GAXIOS_ERROR_SYMBOL = Symbol.for("gaxios-gaxios-error");
 const TIMEOUT_NAMES = new Set(["TimeoutError", "AbortError"]);
+/** Mã lỗi OAuth (RFC 6749 §5.2) Google trả khi refresh token bị thu hồi / hết hạn. */
+const INVALID_GRANT = "invalid_grant";
 
 function readString(obj: object, key: "name" | "code"): string | undefined {
   const value: unknown = (obj as Record<string, unknown>)[key];
@@ -21,6 +29,22 @@ function validStatus(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599
     ? value
     : undefined;
+}
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined;
+}
+
+/**
+ * `response.data.error === "invalid_grant"`: chỉ đọc đúng chuỗi đó rồi so với hằng, không đọc
+ * `error_description`, header hay phần khác. Getter ném → `false`.
+ */
+function hasInvalidGrantBody(error: object): boolean {
+  try {
+    return field(field(field(error, "response"), "data"), "error") === INVALID_GRANT;
+  } catch {
+    return false;
+  }
 }
 
 function classify(error: unknown): DriveErrorInfo {
@@ -35,12 +59,14 @@ function classify(error: unknown): DriveErrorInfo {
   if (code && TIMEOUT_NAMES.has(code)) return { kind: "timeout", name: code };
 
   // GaxiosError mang config.headers.Authorization, config.url, response: chỉ kiểm tra
-  // sự có mặt của `config` bằng `in`, chỉ đọc `status`.
+  // sự có mặt của `config` bằng `in`, chỉ đọc `status` (và với 400, đúng chuỗi
+  // `response.data.error`).
   const rawStatus: unknown = (error as Record<string, unknown>).status;
   const isGaxios =
     GAXIOS_ERROR_SYMBOL in error || (typeof rawStatus === "number" && "config" in error);
   if (isGaxios) {
     const status = validStatus(rawStatus);
+    if (status === 400 && hasInvalidGrantBody(error)) return { kind: "revoked", name: "InvalidGrant", status };
     return status === undefined
       ? { kind: "google", name: "GaxiosError" }
       : { kind: "google", name: "GaxiosError", status };
@@ -51,10 +77,11 @@ function classify(error: unknown): DriveErrorInfo {
 }
 
 /**
- * Phân loại lỗi khi gọi Drive để log ngắn gọn. Chỉ đọc `name`, `code`, `status` và
- * kiểm tra có mặt symbol gaxios / `config`; không bao giờ đọc `message`, `config`,
- * `response` (có thể chứa token, URL, body). Không bao giờ ném. Cần `reason` thì dùng
- * `driveErrorReason` (chỉ đọc đúng chuỗi đó, lọc theo danh sách cố định).
+ * Phân loại lỗi khi gọi Drive / Calendar để log ngắn gọn. Chỉ đọc `name`, `code`, `status` và
+ * kiểm tra có mặt symbol gaxios / `config`; với lỗi gaxios 400 đọc thêm đúng chuỗi
+ * `response.data.error` để so với `"invalid_grant"` (→ `revoked`). Không bao giờ đọc `message`,
+ * `config`, header hay phần khác của `response` (có thể chứa token, URL, body). Không bao giờ ném.
+ * Cần `reason` thì dùng `driveErrorReason` (chỉ đọc đúng chuỗi đó, lọc theo danh sách cố định).
  */
 export function classifyDriveError(error: unknown): DriveErrorInfo {
   try {
@@ -70,9 +97,20 @@ export function driveErrorLogFields(error: unknown): { error: string; status?: n
   return info.status === undefined ? { error: info.name } : { error: info.name, status: info.status };
 }
 
-/** Chưa kết nối / thiếu scope là trạng thái bình thường, không log. */
+/**
+ * Lỗi gaxios 400 `invalid_grant`: refresh token bị Google thu hồi / hết hạn. Hàm thuần, không
+ * bao giờ ném; dùng chung luật nhận diện với `classifyDriveError`.
+ */
+export function isInvalidGrantError(error: unknown): boolean {
+  return classifyDriveError(error).kind === "revoked";
+}
+
+/**
+ * Chưa kết nối / thiếu scope / token bị thu hồi là trạng thái người dùng cần (lại) kết nối,
+ * không log lỗi (sự kiện thu hồi được log một lần ở nơi xoá token).
+ */
 export function isSilentDriveError(kind: DriveErrorKind): boolean {
-  return kind === "not_connected" || kind === "scope_missing";
+  return kind === "not_connected" || kind === "scope_missing" || kind === "revoked";
 }
 
 /** `reason` 403 do quyền truy cập file (với `drive.file`: file chưa được cấp cho app). */
@@ -102,10 +140,6 @@ function isKnownReason(value: unknown): value is DriveErrorReason {
   return typeof value === "string" && KNOWN_REASONS.has(value);
 }
 
-function field(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined;
-}
-
 function firstReason(errors: unknown): unknown {
   return Array.isArray(errors) && errors.length > 0 ? field(errors[0], "reason") : undefined;
 }
@@ -114,7 +148,8 @@ function firstReason(errors: unknown): unknown {
  * Đọc `reason` của lỗi Google API (chỉ với lỗi gaxios), từ `response.data.error.errors[0].reason`,
  * rồi `errors[0].reason`. Chỉ đọc đúng chuỗi `reason`, không đọc `message` / `config` / header.
  * Chỉ trả giá trị nằm trong danh sách cố định (`DriveErrorReason`) nên an toàn để log; reason
- * lạ, thiếu, không phải chuỗi → `undefined`. Không bao giờ ném.
+ * lạ, thiếu, không phải chuỗi → `undefined`. Lỗi `revoked` (không còn là kind `google`) → `undefined`.
+ * Không bao giờ ném.
  */
 export function driveErrorReason(error: unknown): DriveErrorReason | undefined {
   try {
