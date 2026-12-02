@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T028-task-drive-files` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T60** "Gắn file Drive vào công việc (bảng TaskFile, trong drawer task)" (giai đoạn 4 · Google Drive, phụ thuộc T34 = T018). Sheet đã ở `Đang làm` khi khởi tạo, giữ nguyên.
@@ -121,7 +121,13 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 3364/3
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (trên `git diff 2e93954..HEAD`, cùng ba reviewer ở bước 4):
+
+- `layer-reviewer`: một phát hiện **R9 · LOW** · `docs/06-api.md` — dòng `linkedFileIds` chưa ghi trần 50 và chuyện lệch với `GET .../files` khi vượt do đua (mới chỉ có trong comment `server/tasks.ts`). Đã sửa ngay (chỉ docs, đúng phạm vi bước 7 mục 3), commit ở dòng dưới.
+- Bảo mật: không có phát hiện (lọc `userId` giữ nguyên; `take` chỉ cắt dòng con; nhánh lối tắt trong thùng rác không log, không gọi Drive thêm; không scope / log mới).
+- TypeScript: không có phát hiện (`satisfies Prisma.TaskSelect` vẫn đúng, comment 50 sớm nhất / 50 muộn nhất chính xác, test R2 / R6 đỏ được).
+
+Không còn CRITICAL / HIGH → sang bước 7.
 
 ## 7. Final
 
