@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -177,6 +177,17 @@ Vòng 1 (2026-12-02, `git diff 205dce3..HEAD`, cùng 3 reviewer như bước 4).
 | R25 | LOW | `workspace-api-provider.tsx` | Refetch do focus / reconnect vẫn có thể đè giá trị lạc quan giữa chừng (nháy) | TypeScript |
 
 Còn HIGH (R16) → quay lại bước 5, vòng 2.
+
+Vòng 2 (2026-12-02, `git diff 2dfa079..HEAD -- src`, cùng 3 reviewer). **Không còn CRITICAL / HIGH.** R16–R22, R24 xác nhận đã sửa; diff không đụng `src/app/api`, `src/server`, `prisma/`. Còn lại (đều để sau, ghi ở mục 7):
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R26 | MEDIUM-thấp | `project-delete-dialog.tsx:43-48`, `space-delete-dialog.tsx:47-52` | Nhánh lỗi: DELETE báo lỗi nhưng thực thể đã mất (xoá ở tab khác / 5xx sau khi commit) → refetch gỡ thực thể, trang `null`, hộp thoại unmount trước `onDeletingChange(false)` → kẹt trang trống. Hướng sửa: trang chi tiết tự `router.replace` khi `deleting && !entity` | TypeScript |
+| R27 | LOW | cùng chỗ, nhánh thành công | Xoá xong vẫn điều hướng dù người dùng đã bấm Back trong lúc chờ | TypeScript |
+| R28 | LOW | `store/in-flight-writes.ts`, `workspace-api-provider.tsx` | Write không có timeout: một PATCH treo chặn mọi write sau của thực thể đó | TypeScript |
+| R29 | LOW | `use-sign-out.ts` | Trang khôi phục từ bfcache: `busy` còn true, nút Đăng xuất không làm gì — gộp với kiểm Back ở bước 7 | TypeScript, Bảo mật |
+| R30 | LOW | `date-draft-input.tsx:66` | Xoá ngày gõ dở dựa vào hành vi Blink; Safari / Firefox chưa kiểm | TypeScript |
+| R31 | LOW | `workspace-api-provider.tsx`, `validation.ts` | `begin` trong `try` (lý thuyết), comment dài, re-export `isValidCalendarDate` hai đường | Layer |
 
 ## 7. Final
 
