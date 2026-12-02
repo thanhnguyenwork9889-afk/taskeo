@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T026-loading-error-token-revoked` |
 | Tạo từ | `develop` @ `289b702` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T47** "Loading / empty / error state, xử lý token bị thu hồi" (đã ở `Đang làm`, giữ nguyên).
@@ -61,20 +61,20 @@ Drive / Calendar" sẵn có thay vì lỗi 502 lặp lại; lỗi render có mà
 - `loading.tsx` theo route: shell đã có `ShellSkeleton` và mỗi khối có khung chờ riêng.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Unit test: lỗi gaxios 400 có `response.data.error = "invalid_grant"` → loại `revoked`; 400 khác,
+- [x] Unit test: lỗi gaxios 400 có `response.data.error = "invalid_grant"` → loại `revoked`; 400 khác,
       401/403 của Drive API, lỗi không phải gaxios → không phải `revoked`; phân loại không đọc `message`.
-- [ ] Unit test cho từng hàm trong 8 chỗ gọi (hoặc hàm dùng chung mà cả 8 đi qua): lỗi `revoked` → kết quả
+- [x] Unit test cho từng hàm trong 8 chỗ gọi (hoặc hàm dùng chung mà cả 8 đi qua): lỗi `revoked` → kết quả
       `not_connected` (provision: bỏ qua), không ghi `console.error`.
-- [ ] Unit test: gặp `revoked` thì Account được cập nhật bằng `buildDisconnectedAccountUpdate()` với điều kiện
+- [x] Unit test: gặp `revoked` thì Account được cập nhật bằng `buildDisconnectedAccountUpdate()` với điều kiện
       `refresh_token` bằng bản mã hoá đã đọc; DB lỗi khi xoá không làm hàm ném (vẫn trả `not_connected`).
-- [ ] Unit test route (ít nhất `/api/drive/storage` và `/api/calendar/today`): Google `invalid_grant` → 403 kèm
+- [x] Unit test route (ít nhất `/api/drive/storage` và `/api/calendar/today`): Google `invalid_grant` → 403 kèm
       đúng `error.code`, không phải 502.
-- [ ] Test jsdom: `(app)/error.tsx` hiện tiêu đề + nút Thử lại, bấm gọi `retry`, không hiện `error.message`.
-- [ ] Mỗi test mới cho bản sửa được làm đỏ bằng cách tạm phá chỗ sửa (ghi ở mục 3).
-- [ ] Kiểm thật trên dev (chế độ configured): thu hồi quyền Taskeo ở myaccount.google.com → mở Tổng quan và
+- [x] Test jsdom: `(app)/error.tsx` hiện tiêu đề + nút Thử lại, bấm gọi `retry`, không hiện `error.message`.
+- [x] Mỗi test mới cho bản sửa được làm đỏ bằng cách tạm phá chỗ sửa (ghi ở mục 3).
+- [x] Kiểm thật trên dev (chế độ configured): thu hồi quyền Taskeo ở myaccount.google.com → mở Tổng quan và
       /docs → thấy lời mời kết nối (không phải khối lỗi), công tắc sidebar về "Kết nối" sau khi tải lại, kết
       nối lại thì dữ liệu hiện bình thường. (Cần người dùng thao tác thu hồi.)
-- [ ] 4 lệnh xanh.
+- [x] 4 lệnh xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (luồng lỗi Google, error boundary) · 06 API (403 `*_not_connected`
 nay gồm cả token bị thu hồi).
@@ -192,15 +192,46 @@ Phát hiện LOW mới (chấp nhận, ghi vào mục 7):
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Refresh token bị Google thu hồi / hết hạn (`400 invalid_grant`) giờ được nhận diện (`kind: "revoked"` trong
+`drive-errors.ts`, chỉ đọc đúng chuỗi `response.data.error`) và đối xử như chưa kết nối ở cả 8 chỗ gọi: route Drive trả
+403 `drive_not_connected`, Calendar trả 403 `calendar_not_connected`, giao diện hiện lời mời kết nối sẵn có thay cho khối
+lỗi 502 + Thử lại vô ích. Response interceptor trong `getGoogleAuth` xoá token trong `Account` một lần (chạy nền, chỉ khi
+`refresh_token` vẫn là bản mã hoá đã đọc, log một dòng warn khi thật sự xoá), nên lần render sau công tắc sidebar về
+"Chưa kết nối". Cùng interceptor: 401 từ request API → refresh + gọi lại đúng một lần (thay `forceRefreshOnFailure`, cờ đó
+refresh cả 403). Thêm `(app)/error.tsx` và `global-error.tsx` tiếng Việt, nút Thử lại gọi `retry()`, không bao giờ hiện
+`error.message`; font Inter khai một lần ở `src/app/fonts.ts`. Phía client không phải sửa: mọi khối đã có nhánh 403.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt hết (đánh dấu ở mục 1). Kiểm thật trên dev 2026-12-02, chế độ configured, người dùng thao tác
+trên trình duyệt của mình, Claude kiểm qua tab riêng cùng server / DB:
+1. Trước đó dev đang 502 ở cả ba thẻ vì **người dùng đã đổi `TOKEN_ENCRYPTION_KEY`** — token cũ không giải mã được
+   (`Unsupported state or unable to authenticate data` trong `decrypt`, tìm bằng một dòng log tạm, đã hoàn nguyên). Ngắt
+   kết nối (`disconnected-local`) rồi kết nối lại Drive + Calendar → 3 route 200 (dung lượng Drive, 5 file, lịch hôm nay).
+2. Người dùng gỡ quyền Taskeo ở myaccount.google.com (Delete all) → `/api/drive/storage`, `/api/files` 403
+   `drive_not_connected`, `/api/calendar/today` 403 `calendar_not_connected`; log đúng **một** dòng warn thu hồi, không có
+   `console.error`; tải lại trang: sidebar "Chưa kết nối", thẻ Lịch hôm nay và Tài liệu gần đây hiện lời mời kết nối,
+   không còn khối "Không tải được…".
+3. Kết nối lại Drive + Calendar → 3 route 200.
 
-**Tài liệu đã cập nhật:**
+`verifier` cuối: lần chạy ở `da6dcc2` (typecheck ✅ · lint ✅ 0 cảnh báo · test ✅ 111 file / 3224 test · build ✅); sau đó
+chỉ đổi docs.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (client.ts, drive-errors.ts, error.tsx, global-error.tsx, fonts.ts),
+`docs/06-api.md` (403 `*_not_connected` gồm cả token bị thu hồi). 01 / 02 / 03 không đổi: không thêm biến môi trường,
+scope hay bảng.
+
+**Merge vào develop:** commit `<hash>`, 2026-12-02
 
 **Sheet nhiệm vụ:** dòng T47 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- R4: `/api/drive/picker-token` vẫn trả access token đã chết tới ~1 giờ sau khi thu hồi (`getAccessToken` không gọi mạng khi
+  `expires_at` còn hạn) — nên kiểm token trước khi trả.
+- R8: xoá token chạy nền có thể bị cắt khi Vercel đóng băng function — dùng `after()` của `next/server` khi có request scope.
+- R9: nhiều request chung một client (`Promise.all`) có thể refresh thừa một lần / 403 rơi vào lúc `expiry_date` trống
+  được refresh — đóng dấu access token theo request nếu cần.
+- Giải mã token thất bại (đổi `TOKEN_ENCRYPTION_KEY`) đang ra 502 và log chỉ có tên `Error`: `crypto.ts` nên ném lỗi có tên
+  riêng và log rõ "không giải mã được token"; cố ý **không** tự xoá token trong trường hợp này (đặt nhầm khoá sẽ ngắt Google
+  của mọi người dùng). Liên quan sheet T74 (quy trình đổi khoá).
+- Phát hiện thu hồi chủ động + toast "Quyền Google đã bị thu hồi"; hai hộp thoại tạo / gắn tài liệu và công tắc sidebar chỉ
+  cập nhật sau khi tải lại trang.
+- Trạng thái tải / lỗi cho trang công việc, không gian, dự án và chuyển về /login khi 401 giữa phiên → T59.
