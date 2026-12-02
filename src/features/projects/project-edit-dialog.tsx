@@ -5,8 +5,9 @@ import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import type { Project, WorkspaceState } from "@/domain/types";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/domain/validation";
-import { projectNameExists, updateProject, type ProjectChanges } from "@/domain/workspace-actions";
-import { updateWorkspace, useWorkspace } from "@/store/workspace-store";
+import { projectNameExists, type ProjectChanges } from "@/domain/workspace-actions";
+import { usePending } from "@/components/ui/use-pending";
+import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
@@ -44,19 +45,29 @@ function validate(state: WorkspaceState, project: Project, changes: ProjectChang
 export function ProjectEditDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const state = useWorkspace();
   const { notify } = useUI();
+  const actions = useWorkspaceActions();
+  const { pending, run } = usePending();
   const [draft, setDraft] = useState<Draft>({ name: project.name, description: project.description });
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     const result = validate(state, project, changesFrom(project, draft));
     if ("errors" in result) {
       setErrors(result.errors);
       return;
     }
-    updateWorkspace((s) => updateProject(s, project.id, result.data));
-    notify("Đã lưu thay đổi dự án.");
-    onClose();
+    // Lỗi API (vd. 409 trùng tên): provider đã `notify`; hộp thoại giữ nguyên để sửa rồi lưu lại.
+    void run(async () => {
+      const saved = await actions.updateProject(project.id, result.data);
+      if (!saved.ok) {
+        setErrors(saved.message === DUPLICATE_NAME ? { name: saved.message } : { form: saved.message });
+        return;
+      }
+      notify("Đã lưu thay đổi dự án.");
+      onClose();
+    });
   };
 
   const edit = (next: Partial<Draft>) => {
@@ -78,8 +89,8 @@ export function ProjectEditDialog({ project, onClose }: { project: Project; onCl
           <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
             Hủy
           </button>
-          <button type="submit" className={primaryButton}>
-            Lưu
+          <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+            {pending ? "Đang lưu…" : "Lưu"}
           </button>
         </div>
       </form>

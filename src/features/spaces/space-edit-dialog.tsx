@@ -6,8 +6,9 @@ import { Modal } from "@/components/ui/modal";
 import { SpaceStylePicker, type SpaceStyle } from "@/components/ui/space-style-picker";
 import type { Space } from "@/domain/types";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX, updateSpaceInputSchema } from "@/domain/validation";
-import { updateSpace, type SpaceChanges } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import type { SpaceChanges } from "@/domain/workspace-actions";
+import { usePending } from "@/components/ui/use-pending";
+import { useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
@@ -40,19 +41,29 @@ function validate(changes: SpaceChanges): { data: SpaceChanges } | { errors: Fie
 /** Sửa tên, mô tả, màu, biểu tượng của không gian. */
 export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () => void }) {
   const { notify } = useUI();
+  const actions = useWorkspaceActions();
+  const { pending, run } = usePending();
   const [draft, setDraft] = useState<Draft>({ name: space.name, description: space.description, color: space.color, icon: space.icon });
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     const result = validate(changesFrom(space, draft));
     if ("errors" in result) {
       setErrors(result.errors);
       return;
     }
-    updateWorkspace((s) => updateSpace(s, space.id, result.data));
-    notify("Đã lưu thay đổi không gian.");
-    onClose();
+    // Lỗi API: provider đã `notify`; hộp thoại giữ nguyên để sửa rồi lưu lại.
+    void run(async () => {
+      const saved = await actions.updateSpace(space.id, result.data);
+      if (!saved.ok) {
+        setErrors({ form: saved.message });
+        return;
+      }
+      notify("Đã lưu thay đổi không gian.");
+      onClose();
+    });
   };
 
   const edit = (next: Partial<Draft>) => {
@@ -75,8 +86,8 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
           <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
             Hủy
           </button>
-          <button type="submit" className={primaryButton}>
-            Lưu
+          <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+            {pending ? "Đang lưu…" : "Lưu"}
           </button>
         </div>
       </form>

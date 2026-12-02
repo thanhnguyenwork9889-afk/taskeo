@@ -10,8 +10,7 @@ import { FileRow } from "@/features/docs/file-row";
 import { percentOf, ProgressBar } from "@/components/ui/progress-bar";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/domain/labels";
 import type { Project, ProjectStatus } from "@/domain/types";
-import { updateProject } from "@/domain/workspace-actions";
-import { updateWorkspace, useWorkspace } from "@/store/workspace-store";
+import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { card, control, cx, field, primaryButton, secondaryButton } from "@/components/ui/styles";
 import { AttachDriveDialog } from "./attach-drive-dialog";
 import { ProjectDeleteDialog } from "./project-delete-dialog";
@@ -21,7 +20,8 @@ import { ProjectTasks } from "./project-tasks";
 type Dialog = "edit" | "delete" | null;
 
 /** Nút Sửa / Xoá / trạng thái ở header, kèm hộp thoại tương ứng. */
-function ProjectHeaderActions({ project, onDeleting }: { project: Project; onDeleting: () => void }) {
+function ProjectHeaderActions({ project, onDeletingChange }: { project: Project; onDeletingChange: (deleting: boolean) => void }) {
+  const { updateProject } = useWorkspaceActions();
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   return (
@@ -37,7 +37,7 @@ function ProjectHeaderActions({ project, onDeleting }: { project: Project; onDel
       <select
         aria-label="Trạng thái dự án"
         value={project.status}
-        onChange={(event) => updateWorkspace((s) => updateProject(s, project.id, { status: event.target.value as ProjectStatus }))}
+        onChange={(event) => void updateProject(project.id, { status: event.target.value as ProjectStatus })}
         className={cx(control, "border border-blue-100 bg-blue-50 px-3 text-sm font-medium text-blue-700")}
       >
         {PROJECT_STATUSES.map((status) => (
@@ -47,7 +47,7 @@ function ProjectHeaderActions({ project, onDeleting }: { project: Project; onDel
         ))}
       </select>
       {dialog === "edit" && <ProjectEditDialog project={project} onClose={close} />}
-      {dialog === "delete" && <ProjectDeleteDialog project={project} onClose={close} onDeleting={onDeleting} />}
+      {dialog === "delete" && <ProjectDeleteDialog project={project} onClose={close} onDeletingChange={onDeletingChange} />}
     </div>
   );
 }
@@ -56,6 +56,7 @@ export function ProjectDetail() {
   const { id: projectId } = useParams<{ id: string }>();
   const { projects, spaces, tasks, files } = useWorkspace();
   const { query, openCreate } = useUI();
+  const { updateProject } = useWorkspaceActions();
   const [attaching, setAttaching] = useState(false);
   // Bật khi người dùng xoá dự án này: render rỗng trong lúc chuyển về trang không gian thay vì nháy 404.
   const [deleting, setDeleting] = useState(false);
@@ -96,7 +97,7 @@ export function ProjectDetail() {
               <p className="mt-2 text-sm leading-6 text-muted">{project.description}</p>
             </div>
           </div>
-          <ProjectHeaderActions project={project} onDeleting={() => setDeleting(true)} />
+          <ProjectHeaderActions project={project} onDeletingChange={setDeleting} />
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-[#EFECF4] pt-5">
           <label className="flex items-center gap-2 text-sm text-muted">
@@ -105,7 +106,7 @@ export function ProjectDetail() {
             <input
               type="date"
               value={project.dueDate ?? ""}
-              onChange={(event) => updateWorkspace((s) => updateProject(s, project.id, { dueDate: event.target.value || null }))}
+              onChange={(event) => void updateProject(project.id, { dueDate: event.target.value || null })}
               className={cx(field, "w-auto max-w-44")}
             />
           </label>

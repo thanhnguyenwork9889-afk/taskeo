@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import type { WorkspaceState } from "@/domain/types";
+import { createdHref, createPlanFor, type CreateFormValues } from "./create-plan";
+
+const STATE: WorkspaceState = {
+  version: 1,
+  spaces: [{ id: "s1", name: "Marketing", description: "", color: "#2563eb", tint: "#dbeafe", icon: "briefcase", driveFolderId: null }],
+  projects: [{ id: "p1", spaceId: "s1", name: "Ra mắt", description: "", status: "ACTIVE", dueDate: null }],
+  tasks: [],
+  files: [],
+  activities: [],
+};
+
+const VALUES: CreateFormValues = {
+  title: "Mới",
+  spaceId: "s1",
+  projectId: "",
+  docKind: "sheet",
+  description: "Mô tả",
+  style: { color: "#16a34a", icon: "book" },
+};
+
+describe("createPlanFor", () => {
+  it("không gian → input đủ tên, mô tả, màu, biểu tượng (không cần không gian chọn)", () => {
+    expect(createPlanFor("space", { ...VALUES, spaceId: "" }, STATE)).toEqual({
+      kind: "space",
+      input: { name: "Mới", description: "Mô tả", color: "#16a34a", icon: "book" },
+    });
+  });
+
+  it("dự án → spaceId + tên", () => {
+    expect(createPlanFor("project", VALUES, STATE)).toEqual({ kind: "project", spaceId: "s1", name: "Mới" });
+  });
+
+  it("dự án trùng tên (khác hoa thường, khoảng trắng) trong cùng không gian → lỗi", () => {
+    expect(createPlanFor("project", { ...VALUES, title: "  ra MẮT " }, STATE)).toEqual({
+      kind: "error",
+      message: "Tên dự án đã tồn tại trong không gian này.",
+    });
+  });
+
+  it("công việc → projectId rỗng thành null, dueDate null", () => {
+    expect(createPlanFor("task", VALUES, STATE)).toEqual({
+      kind: "task",
+      input: { title: "Mới", spaceId: "s1", projectId: null, dueDate: null },
+    });
+  });
+
+  it("công việc trong dự án giữ projectId", () => {
+    expect(createPlanFor("task", { ...VALUES, projectId: "p1" }, STATE)).toMatchObject({ kind: "task", input: { projectId: "p1" } });
+  });
+
+  it("tài liệu demo → input file với loại đã chọn", () => {
+    expect(createPlanFor("doc", { ...VALUES, projectId: "p1" }, STATE)).toEqual({
+      kind: "doc",
+      input: { name: "Mới", kind: "sheet", spaceId: "s1", projectId: "p1" },
+    });
+  });
+
+  it.each(["project", "task", "doc"] as const)("%s khi chưa có không gian → lỗi", (kind) => {
+    expect(createPlanFor(kind, { ...VALUES, spaceId: "" }, STATE)).toEqual({ kind: "error", message: "Hãy tạo một không gian trước." });
+  });
+
+  it("không đổi state đầu vào", () => {
+    const before = JSON.stringify(STATE);
+    createPlanFor("project", VALUES, STATE);
+    expect(JSON.stringify(STATE)).toBe(before);
+  });
+});
+
+describe("createdHref", () => {
+  it("không gian / dự án → trang chi tiết của bản ghi mới", () => {
+    expect(createdHref("space", "s9")).toBe("/spaces/s9");
+    expect(createdHref("project", "p9")).toBe("/projects/p9");
+  });
+
+  it.each(["task", "doc"] as const)("%s → không điều hướng", (kind) => {
+    expect(createdHref(kind, "x")).toBeNull();
+  });
+});
