@@ -80,7 +80,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `4543de2` | `task-files.test.ts` (19 ca), `validation.test.ts` (attachTaskFileInputSchema), `task-record.test.ts` (3 ca linkedFileIds). Viết trước: 10 ca đỏ → xanh. Đột biến: `linkedFileIds: []` → 1 đỏ; bỏ lọc mime lạ → 6 đỏ; đã hoàn nguyên. Còn nợ: test giá trị `DRIVE_RESOLVE_FIELDS` (thêm ở P2) | ✅ | ✅ | ✅ 3254 | ✅ |
 
 ## 4. Review code
 
