@@ -125,8 +125,9 @@ export async function checkTarget(
  * 2. `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.
  * 3. `files.get` với `DRIVE_RESOLVE_FIELDS` (bước `get`): 404 / 403 quyền → `invalid_target`
  *    (403 rate limit → `error`, xem `checkTarget`).
- * 4. Là lối tắt → `shortcutDetails.targetId` phải khớp `DRIVE_FILE_ID_PATTERN` (thiếu / sai →
- *    `invalid_target`, không gọi thêm), rồi `checkTarget(targetId)` (bước `target`).
+ * 4. Là lối tắt → bản thân lối tắt trong thùng rác (`trashed === true`) → `invalid_target`, không
+ *    gọi thêm (dù file đích còn tốt); rồi `shortcutDetails.targetId` phải khớp
+ *    `DRIVE_FILE_ID_PATTERN` (thiếu / sai → `invalid_target`, không gọi thêm), rồi `checkTarget(targetId)` (bước `target`).
  *    Không phải lối tắt → kiểm trực tiếp. Đích trong thùng rác / không phải 3 loại → `invalid_target`.
  *
  * Lỗi khác hoặc quá hạn → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại, mã HTTP,
@@ -151,6 +152,8 @@ export async function resolveDriveTarget(
       if (read.status !== "ok") return read;
 
       if (read.data.mimeType === DRIVE_SHORTCUT_MIME) {
+        // Lối tắt đã vào thùng rác: không gắn, dù file đích còn tốt (R6).
+        if (read.data.trashed === true) return { status: "invalid_target" };
         const targetId = read.data.shortcutDetails?.targetId;
         if (typeof targetId !== "string" || !DRIVE_FILE_ID_PATTERN.test(targetId)) {
           return { status: "invalid_target" };

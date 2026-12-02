@@ -46,6 +46,7 @@ const TASK_SELECT = {
   files: {
     select: { driveFileId: true },
     orderBy: [{ createdAt: "asc" }, { driveFileId: "asc" }],
+    take: 50,
   },
 };
 

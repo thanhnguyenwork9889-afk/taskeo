@@ -296,6 +296,16 @@ describe("resolveDriveTarget — lối tắt", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("lối tắt trong thùng rác (đích còn tốt) → invalid_target, chỉ một lần files.get, không log", async () => {
+    const { drive, get } = fakeDrive({ [SHORTCUT]: { ...shortcutFile(), trashed: true }, [TARGET]: targetFile() });
+    const { deps } = fakeDeps(drive);
+
+    await expect(resolveDriveTarget(USER, SHORTCUT, deps)).resolves.toEqual({ status: "invalid_target" });
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get.mock.calls[0][0]).toEqual({ fileId: SHORTCUT, fields: DRIVE_RESOLVE_FIELDS });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
   it("đích 403 quyền → invalid_target; đích 403 rate limit → error với step target", async () => {
     const forbidden = fakeDrive({ [SHORTCUT]: shortcutFile(), [TARGET]: fakeGaxiosError(403, "appNotAuthorizedToFile") });
     await expect(resolveDriveTarget(USER, SHORTCUT, fakeDeps(forbidden.drive).deps)).resolves.toEqual({ status: "invalid_target" });

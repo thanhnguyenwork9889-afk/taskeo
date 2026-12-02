@@ -2,6 +2,7 @@ import "server-only";
 import { docKindFromMime } from "@/domain/drive-files";
 import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "@/domain/task-files";
 import type { TaskFileItem } from "@/domain/types";
+import type { AttachTaskFileInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 import type { resolveDriveTarget } from "@/server/google/drive-target";
 
@@ -17,10 +18,6 @@ export type AttachTaskFileResult =
       ok: false;
       reason: "not_found" | "too_many_files" | "drive_not_connected" | "invalid_target" | "already_attached" | "drive_error";
     };
-
-export interface AttachTaskFileInput {
-  driveFileId: string;
-}
 
 export interface TaskFilesDeps {
   resolveTarget: typeof resolveDriveTarget;

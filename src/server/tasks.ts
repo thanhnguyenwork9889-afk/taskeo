@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { activityRows, taskActivityTypes } from "@/domain/activity-record";
 import { dueDateToDb } from "@/domain/project-record";
+import { MAX_FILES_PER_TASK } from "@/domain/task-files";
 import { completedAtFor } from "@/domain/task-completion";
 import { taskFromRecord } from "@/domain/task-record";
 import type { Priority, Task, TaskStatus } from "@/domain/types";
@@ -11,7 +12,10 @@ import { prisma } from "@/server/db";
 // Chỉ đọc các cột `TaskRecord` cần; không trả userId, order. Dùng cho MỌI đường đọc / trả công việc
 // (listTasks, getTask, create trong transaction, updateTask đọc lại qua getTask) để `linkedFileIds`
 // không bao giờ lặng lẽ ra `[]`. `files`: id file Drive đã gắn (`TaskFile`) theo thứ tự gắn;
-// `driveFileId` phân định khi trùng `createdAt` để thứ tự ổn định.
+// `driveFileId` phân định khi trùng `createdAt` để thứ tự ổn định. Cắt ở `MAX_FILES_PER_TASK` như
+// `listTaskFiles`: `attachTaskFile` đếm rồi mới tạo (không nguyên tử) nên gắn đồng thời có thể vượt
+// giới hạn một chút; khi đó `linkedFileIds` giữ các file gắn SỚM nhất còn `GET .../files` trả các file
+// gắn MUỘN nhất — hai tập lệch nhau ở phần vượt, chấp nhận vì chỉ xảy ra khi đua.
 const taskSelect = {
   id: true,
   spaceId: true,
@@ -28,6 +32,7 @@ const taskSelect = {
   files: {
     select: { driveFileId: true },
     orderBy: [{ createdAt: "asc" }, { driveFileId: "asc" }],
+    take: MAX_FILES_PER_TASK,
   },
 } satisfies Prisma.TaskSelect;
 
