@@ -5,37 +5,23 @@ import "server-only";
 import {
   DRIVE_SHORTCUT_CREATE_FIELDS,
   DRIVE_SHORTCUT_MIME,
-  DRIVE_TARGET_FIELDS,
   SHORTCUT_KIND_PROPERTY,
   buildShortcutLookupQuery,
-  docKindFromMime,
   pickRawDriveFile,
-  toDriveFileName,
   type RawDriveFile,
 } from "@/domain/drive-files";
-import type { DocKind } from "@/domain/types";
 
 import { runWithDeadline } from "./deadline";
-import {
-  classifyDriveError,
-  driveErrorLogFields,
-  driveErrorReason,
-  isDriveRateLimitReason,
-  isSilentDriveError,
-} from "./drive-errors";
-import type { DriveFilesClient } from "./drive-folders";
+import { classifyDriveError, isSilentDriveError } from "./drive-errors";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
+import { checkTarget, logFields } from "./drive-target";
 
 const LOG_MESSAGE = "[google/drive] Không gắn được lối tắt Drive";
-const FORBIDDEN_LOG_MESSAGE = "[google/drive] Không đọc được file đích (403, kiểm tra appId Google Picker)";
 
 /** Trường xin khi tìm lối tắt có sẵn: cần `parents` để lọc theo thư mục trong code. */
 const SHORTCUT_LOOKUP_FIELDS = "files(id,parents)";
 /** Số lối tắt tối đa tới cùng một đích đọc về trong một lần (đủ cho thực tế, không phân trang). */
 const SHORTCUT_LOOKUP_PAGE_SIZE = 100;
-
-const HTTP_FORBIDDEN = 403;
-const HTTP_NOT_FOUND = 404;
 
 export type DriveShortcutResult =
   | { status: "ok"; file: RawDriveFile }
@@ -57,58 +43,6 @@ export class DriveShortcutMissingIdError extends Error {
     super("Drive không trả id lối tắt vừa tạo");
     this.name = "DriveShortcutMissingIdError";
   }
-}
-
-type TargetCheck = { status: "invalid_target" } | { status: "ok"; name: string; kind: DocKind; parents: string[] };
-
-/** Trường log an toàn: tên lỗi, mã HTTP, và `reason` nếu nằm trong danh sách cố định. */
-function logFields(userId: string, error: unknown) {
-  const reason = driveErrorReason(error);
-  return reason === undefined
-    ? { userId, ...driveErrorLogFields(error) }
-    : { userId, ...driveErrorLogFields(error), reason };
-}
-
-/**
- * Đọc file đích (không bật Shared drives, như các lời gọi Drive khác). Lỗi Google:
- *
- * - 404 → `invalid_target`, không log.
- * - 403 có `reason` giới hạn tốc độ / hạn mức (`rateLimitExceeded`, `userRateLimitExceeded`,
- *   `dailyLimitExceeded`, `quotaExceeded`, `sharingRateLimitExceeded`) → ném tiếp (thành `error`,
- *   log như lỗi thường kèm `reason`): lỗi tạm thời, file đích không sai.
- * - 403 còn lại → `invalid_target`, log một dòng gợi ý appId. Gồm reason quyền (`forbidden`,
- *   `insufficientFilePermissions`, `appNotAuthorizedToFile`) và cả 403 không đọc được / reason
- *   lạ: với scope `drive.file`, 403 không phải rate limit gần như luôn là file chưa được cấp cho
- *   app (appId Picker sai), nên coi là lỗi quyền.
- *
- * Lỗi khác ném tiếp.
- */
-async function checkTarget(
-  drive: DriveFilesClient,
-  targetId: string,
-  signal: AbortSignal,
-  userId: string,
-): Promise<TargetCheck> {
-  let data;
-  try {
-    ({ data } = await drive.files.get(
-      { fileId: targetId, fields: DRIVE_TARGET_FIELDS },
-      { signal },
-    ));
-  } catch (error) {
-    const info = classifyDriveError(error);
-    if (info.kind !== "google") throw error;
-    if (info.status === HTTP_NOT_FOUND) return { status: "invalid_target" };
-    if (info.status === HTTP_FORBIDDEN) {
-      if (isDriveRateLimitReason(driveErrorReason(error))) throw error;
-      console.error(FORBIDDEN_LOG_MESSAGE, logFields(userId, error));
-      return { status: "invalid_target" };
-    }
-    throw error;
-  }
-  const kind = docKindFromMime(data.mimeType);
-  if (data.trashed === true || kind === null) return { status: "invalid_target" };
-  return { status: "ok", name: toDriveFileName(data.name ?? ""), kind, parents: data.parents ?? [] };
 }
 
 /**
