@@ -28,7 +28,7 @@ src/
 │   │   ├── session-callback.ts  Dựng phiên trả cho client (chỉ id, name, email, image)
 │   │   └── actions.ts    Server action đăng nhập (tuỳ chọn kèm Drive) / đăng xuất / connectGoogleDrive / connectGoogleCalendar / disconnectGoogleDrive (thu hồi mọi quyền Google, chỉ hiện khi đã cấp drive.file)
 │   └── google/
-│       ├── client.ts     OAuth client theo user (timeout refresh; listener "tokens" không ghi lại sau khi ngắt kết nối)
+│       ├── client.ts     OAuth client theo user (timeout refresh; listener "tokens" không ghi lại sau khi ngắt kết nối; forceRefreshOnFailure; interceptor bắt 400 invalid_grant → xoá token trong Account một lần, chỉ khi refresh_token vẫn là bản đã đọc — T026)
 │       ├── granted-scopes.ts  Scope user đã cấp (Account.scope): hasGoogleScope, requireGoogleScope, GoogleScopeMissingError · getGoogleConnections (hai cờ Drive / Calendar trong một truy vấn) · GOOGLE_ACCOUNT_ORDER (thứ tự chọn Account google, dùng chung với client.ts)
 │       ├── drive-folders.ts  Drive cấp thấp: ensureRootFolder (thư mục gốc "Taskeo" tìm qua appProperties), createFolder, DriveFilesClient (chỉ import type googleapis)
 │       ├── drive-provision.ts  provisionSpaceFolder / provisionProjectFolder: best-effort, hạn tổng 10 s, không bao giờ ném, chỉ import động client + googleapis khi đã có drive.file
@@ -39,7 +39,7 @@ src/
 │       ├── drive-files.ts  listDriveFiles: files.list song song theo từng q · createDriveFile: files.create file Google trống trong một thư mục; cả hai kiểm scope trước, hạn tổng 10 s, log an toàn
 │       ├── deadline.ts   runWithDeadline: hạn tổng + AbortController, bỏ kết quả muộn (dùng chung cho drive-provision / drive-files)
 │       ├── drive-query.ts  Thoát chuỗi q của Drive, rootFolderQuery, DRIVE_FOLDER_MIME
-│       ├── drive-errors.ts  classifyDriveError / driveErrorLogFields: phân loại lỗi Drive, chỉ đọc name / code / status
+│       ├── drive-errors.ts  classifyDriveError / driveErrorLogFields: phân loại lỗi Drive / Calendar, chỉ đọc name / code / status (với 400 thêm đúng chuỗi response.data.error); kind revoked (invalid_grant, T026) được coi như not_connected ở mọi nơi gọi isSilentDriveError
 │       ├── revoke.ts     Thu hồi quyền Google (POST /revoke, token trong body, timeout) · chọn token · phân loại kết quả · dữ liệu Account sau khi ngắt
 │       └── scopes.ts     Scope theo giai đoạn (hằng số + parseScopes / hasScope thuần)
 ├── domain/            3. Logic nghiệp vụ thuần, có test, chạy được cả client lẫn server
@@ -84,6 +84,8 @@ src/
 ├── app/               7. Chỉ routing (Next.js App Router), mỏng nhất có thể
 │   ├── (auth)/login/            Trang đăng nhập
 │   ├── (app)/                   Layout có sidebar + các trang; layout còn render DynamicMarker (await connection() trong <Suspense fallback={null}>) để khai các route trong nhóm có dữ liệu theo từng request — cacheComponents đòi điều này vì /docs đọc ?type= trong generateMetadata, và marker không đặt được trong trang vì AppShell trả ShellSkeleton, không render children lúc prerender
+│   ├── (app)/error.tsx          Error boundary trong khung app (T026): giữ sidebar / topbar, chữ từ ERROR_BOUNDARY_LABELS, nút Thử lại gọi retry() (Next 16.3+); không bao giờ hiện error.message
+│   ├── global-error.tsx         Lưới cuối khi root layout lỗi: tự có <html lang="vi"><body>, tự import globals.css; cùng khối components/ui/error-fallback.tsx
 │   ├── api/auth/[...nextauth]/  Auth.js
 │   ├── api/spaces/              CRUD không gian (route chỉ parse input, gọi server/spaces)
 │   ├── api/spaces/[id]/projects/ Danh sách + tạo dự án trong không gian (gọi server/projects)

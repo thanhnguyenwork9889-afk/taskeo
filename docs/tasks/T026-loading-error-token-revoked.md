@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T026-loading-error-token-revoked` |
 | Tạo từ | `develop` @ `289b702` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T47** "Loading / empty / error state, xử lý token bị thu hồi" (đã ở `Đang làm`, giữ nguyên).
@@ -110,13 +110,30 @@ Rủi ro / phụ thuộc:
 
 Kế hoạch do agent `Plan` lập (repo không có agent `planner`).
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02, kèm bật `forceRefreshOnFailure`) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `e2d42b7` | `drive-errors.test.ts` +27 ca (revoked / không revoked / không đọc message, header, error_description) | ✅ | ✅ | ✅ | ✅ |
+| P5 | `5bfeaa5` | `(app)/error.test.tsx` 3, `global-error.test.tsx` 4 (jsdom); thêm `components/ui/error-fallback.tsx` (ngoài kế hoạch, để hai boundary không lặp markup, cố ý không nhận `error`) | ✅ | ✅ | ✅ | ✅ |
+| P4 | `8cefc75` | `route.revoked.test.ts` ở `/api/drive/storage` và `/api/calendar/today`: hàm server thật, chỉ mock biên; revoked → 403 + đúng `code`, đối chứng 500 → 502 | ✅ | ✅ | ✅ | ✅ |
+| P3 | `59945fb` | 9 ca trên 8 chỗ gọi `isSilentDriveError` (calendar today + range, provision space + project) → `not_connected` / `null`, không `console.error` | ✅ | ✅ | ✅ | ✅ |
+| P2 | `c228224` | `client.test.ts` +13: `forceRefreshOnFailure`, interceptor riêng mỗi client, `where` đúng bản mã hoá, memo một lần, DB lỗi vẫn ném lỗi gốc, lỗi khác không chạm DB, log không có token | ✅ | ✅ | ✅ | ✅ |
+
+`verifier` chạy một lượt trên toàn nhánh sau khi đủ năm phần (thay vì sau từng phần, vì P2–P5 chạy song song trên
+cùng cây): typecheck ✅ · lint ✅ (0 cảnh báo) · test ✅ 110 file / 3215 test · build ✅. Từng phần đã chạy
+typecheck + lint + test vùng của mình trước khi commit.
+
+Kiểm đột biến (tạm phá chỗ sửa → test đúng ca chuyển đỏ → hoàn nguyên, `git diff` trống):
+- P1: bỏ `revoked` khỏi `isSilentDriveError` (2 đỏ), bỏ kiểm status 400 (3), nhận mọi `response.data.error` (9),
+  kiểm body trước kiểm gaxios (4), bỏ try/catch đọc body (1), đọc `message` khi nhận diện (1).
+- P2: bỏ `refresh_token` khỏi `where` (2), bỏ try/catch quanh việc xoá (1), bỏ memo (1), bỏ `forceRefreshOnFailure` (2).
+- P3: bỏ `revoked` khỏi `isSilentDriveError` → 9/9 đỏ. P4: cùng đột biến → 2 ca revoked ra 502, đối chứng vẫn xanh.
+- P5: hiện `error.message` (1), bỏ `onClick` (2), global-error truyền `onRetry` rỗng (1), bỏ `lang="vi"` (1).
+
+P6 (tài liệu 04, 06) làm cùng commit chuyển trạng thái.
 
 ## 4. Review code
 
