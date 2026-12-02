@@ -83,7 +83,8 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `505affe` | `workspace-sync.test.ts` (27); `spaceReadSchema` / `projectReadSchema` / `taskReadSchema` export ở `validation.ts` | ✅ | ✅ | ✅ 3421 | ✅ |
+| P2 | `86798d4` | `query-keys.test.ts` (21, bổ sung) | ✅ | ✅ | ✅ 3421 | ✅ |
 
 ## 4. Review code
 
