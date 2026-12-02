@@ -81,6 +81,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `4543de2` | `task-files.test.ts` (19 ca), `validation.test.ts` (attachTaskFileInputSchema), `task-record.test.ts` (3 ca linkedFileIds). Viết trước: 10 ca đỏ → xanh. Đột biến: `linkedFileIds: []` → 1 đỏ; bỏ lọc mime lạ → 6 đỏ; đã hoàn nguyên. Còn nợ: test giá trị `DRIVE_RESOLVE_FIELDS` (thêm ở P2) | ✅ | ✅ | ✅ 3254 | ✅ |
+| P2 | `dd0163a` | `drive-target.test.ts` (32 ca: scope, file gốc, lối tắt, đích hỏng, 403 quyền / rate limit, hạn 10 s, log an toàn), `drive-files.test.ts` (giá trị `DRIVE_RESOLVE_FIELDS`). `drive-shortcuts.test.ts` xanh, 0 dòng sửa. Đột biến: tắt quy lối tắt → 5 đỏ; bỏ kiểm scope → 2 đỏ; đã hoàn nguyên | ✅ | ✅ | ✅ 3290 | ✅ |
+| P3 | `19d0ec8` | `tasks.test.ts`: `TASK_SELECT` có `files` + 4 ca `linkedFileIds` (list / get / create / update). `taskSelect` đổi `as const` → `satisfies Prisma.TaskSelect`. Đột biến: bỏ `files` → 8 đỏ; bỏ `orderBy` → 8 đỏ; đã hoàn nguyên. Thứ tự thật do Postgres sắp, chỉ kiểm qua select (Prisma mock) | ✅ | ✅ | ✅ 3290 | ✅ |
 
 ## 4. Review code
 
