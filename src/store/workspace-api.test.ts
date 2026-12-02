@@ -18,6 +18,7 @@ import {
   fetchWorkspaceSpaces,
   fetchWorkspaceTasks,
   isUnauthorized,
+  workspaceErrorDetails,
   sendWorkspaceRequest,
   workspaceErrorMessage,
   workspaceQueryOptions,
@@ -295,5 +296,18 @@ describe("workspaceErrorMessage / isUnauthorized", () => {
     expect(isUnauthorized(new ApiEnvelopeError("x", 403))).toBe(false);
     expect(isUnauthorized({ status: 401 })).toBe(false);
     expect(isUnauthorized(null)).toBe(false);
+  });
+});
+
+describe("workspaceErrorDetails", () => {
+  it("lấy status và code của ApiEnvelopeError, bỏ code khi không có", () => {
+    expect(workspaceErrorDetails(new ApiEnvelopeError("Trùng", 409, "conflict"))).toEqual({ status: 409, code: "conflict" });
+    const details = workspaceErrorDetails(new ApiEnvelopeError("Sai", 400));
+    expect(details).toEqual({ status: 400 });
+    expect("code" in details).toBe(false);
+  });
+
+  it("lỗi không phải ApiEnvelopeError → {}", () => {
+    expect(workspaceErrorDetails(new TypeError("Failed to fetch"))).toEqual({});
   });
 });

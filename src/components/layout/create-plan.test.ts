@@ -74,6 +74,11 @@ describe("createdHref", () => {
     expect(createdHref("project", "p9")).toBe("/projects/p9");
   });
 
+  it("encode id trên đường dẫn (ký tự / ? # không đổi được đích)", () => {
+    expect(createdHref("space", "a/b?c#d")).toBe("/spaces/a%2Fb%3Fc%23d");
+    expect(createdHref("project", "../x y")).toBe("/projects/..%2Fx%20y");
+  });
+
   it.each(["task", "doc"] as const)("%s → không điều hướng", (kind) => {
     expect(createdHref(kind, "x")).toBeNull();
   });

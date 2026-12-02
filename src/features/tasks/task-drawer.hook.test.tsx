@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { WorkspaceFile, WorkspaceState } from "@/domain/types";
+import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import { useWorkspace } from "@/store/workspace-store";
 import { renderInShell } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
@@ -28,7 +29,7 @@ const TASK = {
   description: "",
   status: "TODO",
   priority: "MEDIUM",
-  dueDate: null,
+  dueDate: null as string | null,
   completedAt: null,
   addToCalendar: false,
   linkedFileIds: [] as string[],
@@ -159,6 +160,72 @@ describe("TaskDrawer · configured", () => {
     await userEvent.tab();
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
+  });
+
+  it("PATCH tên bị 403 → ô Tên về lại giá trị server, rời ô lần nữa không gửi lại", async () => {
+    const server = fakeServer((url, init) =>
+      url === "/api/tasks/t1" && init.method === "PATCH" ? json({ data: null, error: { message: "Không có quyền" } }, 403) : undefined,
+    );
+    const { notify } = renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText("Tên công việc");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Tên bị từ chối");
+    await userEvent.tab();
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
+    await waitFor(() => expect(screen.getByLabelText("Tên công việc")).toHaveValue("Viết kế hoạch"));
+    await userEvent.click(screen.getByLabelText("Tên công việc"));
+    await userEvent.tab();
+    expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(1);
+  });
+
+  it("tên / mô tả chỉ khác khoảng trắng → không PATCH; ô có maxLength theo validation", async () => {
+    const server = fakeServer((url, init) => patchOk(server.db)(url, init));
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText("Tên công việc");
+    await userEvent.type(title, "   ");
+    await userEvent.tab();
+    await userEvent.type(screen.getByLabelText("Mô tả"), "  ");
+    await userEvent.tab();
+
+    expect(title).toHaveValue("Viết kế hoạch");
+    expect(title).toHaveAttribute("maxLength", String(TASK_TITLE_MAX));
+    expect(screen.getByLabelText("Mô tả")).toHaveAttribute("maxLength", String(TASK_DESCRIPTION_MAX));
+    expect(server.fetchMock.mock.calls.filter(([, i]) => i?.method === "PATCH")).toHaveLength(0);
+  });
+
+  it("gõ năm từng phím (0002 → 0020 → 0202) không PATCH; ngày đầy đủ hợp lệ gửi đúng một PATCH", async () => {
+    const server = fakeServer((url, init) => patchOk(server.db)(url, init));
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const due = await screen.findByLabelText("Hạn chót");
+    // Chuỗi `onChange` mà Chrome phát khi gõ năm bằng bàn phím vào ô date đã có ngày / tháng.
+    for (const value of ["0002-05-01", "0020-05-01", "0202-05-01"]) fireEvent.change(due, { target: { value } });
+    expect(due).toHaveValue("0202-05-01");
+    fireEvent.change(due, { target: { value: "2026-05-01" } });
+
+    await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ dueDate: "2026-05-01" }]));
+    fireEvent.blur(due);
+    await waitFor(() => expect(screen.getByLabelText("Hạn chót")).toHaveValue("2026-05-01"));
+    expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(1);
+  });
+
+  it("rời ô ngày khi năm còn dở → không PATCH, ô về giá trị đang lưu; xoá ngày gửi { dueDate: null }", async () => {
+    const server = fakeServer((url, init) => patchOk(server.db)(url, init));
+    server.db.tasks = [{ ...TASK, dueDate: "2026-04-30" }];
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const due = await screen.findByLabelText("Hạn chót");
+    await waitFor(() => expect(due).toHaveValue("2026-04-30"));
+    fireEvent.change(due, { target: { value: "0020-04-30" } });
+    fireEvent.blur(due);
+    expect(due).toHaveValue("2026-04-30");
+    expect(server.fetchMock.mock.calls.filter(([, i]) => i?.method === "PATCH")).toHaveLength(0);
+
+    fireEvent.change(due, { target: { value: "" } });
+    await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ dueDate: null }]));
   });
 
   it("ẩn công tắc lịch và phần tài liệu liên kết", async () => {

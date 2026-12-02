@@ -4,7 +4,6 @@ import {
   SEARCH_LISTBOX_ID,
   searchActiveOptionId,
   searchHitKey,
-  searchNavigationNotice,
   searchOptionId,
   searchSections,
 } from "./search-dialog-parts";
@@ -123,23 +122,5 @@ describe("searchSections", () => {
     const snapshot = JSON.stringify(groups);
     searchSections(groups);
     expect(JSON.stringify(groups)).toBe(snapshot);
-  });
-});
-
-describe("searchNavigationNotice", () => {
-  it("chế độ demo → không nhắc gì ở cả bốn nhóm", () => {
-    for (const group of SEARCH_GROUP_ORDER) {
-      expect(searchNavigationNotice(group, true)).toBeNull();
-    }
-  });
-
-  it("chế độ configured → nhắc ở Không gian và Dự án (trang chi tiết còn đọc store demo)", () => {
-    expect(searchNavigationNotice("space", false)).toMatch(/\S/);
-    expect(searchNavigationNotice("project", false)).toBe(searchNavigationNotice("space", false));
-  });
-
-  it("chế độ configured → không nhắc ở Công việc và Tài liệu", () => {
-    expect(searchNavigationNotice("task", false)).toBeNull();
-    expect(searchNavigationNotice("doc", false)).toBeNull();
   });
 });

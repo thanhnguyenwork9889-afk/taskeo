@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { actionErrorPlacement } from "@/components/layout/action-error";
 import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import { SpaceStylePicker, type SpaceStyle } from "@/components/ui/space-style-picker";
@@ -54,11 +55,14 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
       setErrors(result.errors);
       return;
     }
-    // Lỗi API: provider đã `notify`; hộp thoại giữ nguyên để sửa rồi lưu lại.
-    void run(async () => {
+    // Lỗi API: provider đã `notify` (409 gắn thêm vào ô Tên, `actionErrorPlacement`); hộp thoại giữ
+    // nguyên để sửa rồi lưu lại. Kết quả về sau khi đã unmount → không làm gì.
+    void run(async (active) => {
       const saved = await actions.updateSpace(space.id, result.data);
+      if (!active()) return;
       if (!saved.ok) {
-        setErrors({ form: saved.message });
+        const placement = actionErrorPlacement(saved);
+        if (placement) setErrors({ [placement]: saved.message });
         return;
       }
       notify("Đã lưu thay đổi không gian.");
@@ -72,7 +76,7 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
   };
 
   return (
-    <Modal title="Sửa không gian" onClose={onClose} size="lg">
+    <Modal title="Sửa không gian" onClose={onClose} size="lg" dismissible={!pending}>
       <form onSubmit={submit} noValidate className="space-y-4">
         <NameField value={draft.name} error={errors.name} onChange={(name) => edit({ name })} />
         <DescriptionField value={draft.description} error={errors.description} onChange={(description) => edit({ description })} />
@@ -83,7 +87,7 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
           </p>
         )}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
+          <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
             Hủy
           </button>
           <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>

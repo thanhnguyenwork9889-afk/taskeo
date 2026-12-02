@@ -18,7 +18,10 @@ import {
   updateTask,
 } from "@/domain/workspace-actions";
 import {
+  actionFailure,
+  actionOk,
   DEMO_CAPABILITIES,
+  DUPLICATE_STATUS,
   WORKSPACE_ACTION_MESSAGE as MSG,
   WorkspaceContext,
   type WorkspaceActionResult,
@@ -30,6 +33,10 @@ import {
 // Từ T029, màn hình đọc qua `useWorkspace()` / ghi qua `useWorkspaceActions()`: có provider
 // (`DemoWorkspaceProvider` / `ApiWorkspaceProvider`) thì đọc context, chưa có thì rơi về store này.
 // `updateWorkspace(recipe)` chỉ còn dùng cho thao tác demo (`demoWorkspaceActions`) và test.
+//
+// Fallback khi không có provider (đọc / ghi thẳng store này) **chỉ dành cho test và chế độ demo**.
+// Ở configured, mọi màn hình phải nằm trong `ApiWorkspaceProvider` (AppShell): component đặt ngoài
+// provider sẽ im lặng hiện dữ liệu mẫu từ localStorage thay vì dữ liệu server (R12).
 
 const STORAGE_KEY = "workspace-next:v1";
 
@@ -136,8 +143,8 @@ export function useWorkspaceCapabilities(): WorkspaceCapabilities {
 
 // ---------- Thao tác ghi ở chế độ demo: recipe của domain/workspace-actions chạy trên store ----------
 
-const ok = <T>(data: T): WorkspaceActionResult<T> => ({ ok: true, data });
-const fail = <T>(message: string): WorkspaceActionResult<T> => ({ ok: false, message });
+const ok = actionOk;
+const fail = actionFailure;
 
 /** Chạy recipe qua `updateWorkspace` và trả state trước / sau để tìm bản ghi bị đổi. */
 function applyDemo(recipe: (current: WorkspaceState) => WorkspaceState): { before: WorkspaceState; after: WorkspaceState } {
@@ -161,11 +168,9 @@ function demoTaskResult(id: string, recipe: (current: WorkspaceState) => Workspa
   return task ? ok(task) : fail(MSG.taskNotFound);
 }
 
-/**
- * Thao tác của chế độ demo, ràng vào store toàn cục (một object cố định → tham chiếu ổn định).
- * `new Date()` lấy ở lúc gọi, như các chỗ gọi `updateWorkspace` trước T029.
- */
-export const demoWorkspaceActions: WorkspaceActions = {
+const duplicateProject = <T>() => fail<T>(MSG.duplicateProject, { status: DUPLICATE_STATUS });
+
+const demoSpaceActions: Pick<WorkspaceActions, "createSpace" | "updateSpace" | "deleteSpace"> = {
   async createSpace(input) {
     if (!input.name.trim()) return fail(MSG.emptyName);
     const { before, after } = applyDemo((s) => createSpace(s, input));
@@ -180,23 +185,29 @@ export const demoWorkspaceActions: WorkspaceActions = {
     applyDemo((s) => deleteSpace(s, id));
     return ok(undefined);
   },
+};
+
+const demoProjectActions: Pick<WorkspaceActions, "createProject" | "updateProject" | "deleteProject"> = {
   async createProject(spaceId, name) {
     if (!name.trim()) return fail(MSG.emptyName);
     const { before, after } = applyDemo((s) => createProject(s, spaceId, name, new Date()));
     const project = appended(before.projects, after.projects);
-    return project ? ok(project) : fail(MSG.duplicateProject);
+    return project ? ok(project) : duplicateProject();
   },
   async updateProject(id, changes) {
     const { before, after } = applyDemo((s) => updateProject(s, id, changes));
     const project = after.projects.find((p) => p.id === id);
     if (!project) return fail(MSG.projectNotFound);
     // `updateProject` trả lại đúng state cũ khi tên mới trùng dự án khác cùng không gian.
-    return after === before ? fail(MSG.duplicateProject) : ok(project);
+    return after === before ? duplicateProject() : ok(project);
   },
   async deleteProject(id) {
     applyDemo((s) => deleteProject(s, id));
     return ok(undefined);
   },
+};
+
+const demoTaskAndFileActions: Pick<WorkspaceActions, "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "createDemoFile"> = {
   async createTask(input) {
     if (!input.title.trim()) return fail(MSG.emptyName);
     const { before, after } = applyDemo((s) => createTask(s, input, new Date()));
@@ -219,6 +230,13 @@ export const demoWorkspaceActions: WorkspaceActions = {
     return file ? ok(file) : fail(MSG.emptyName);
   },
 };
+
+/**
+ * Thao tác của chế độ demo, ràng vào store toàn cục (một object cố định → tham chiếu ổn định).
+ * `new Date()` lấy ở lúc gọi, như các chỗ gọi `updateWorkspace` trước T029. Tên dự án trùng trả
+ * `status: 409` như API.
+ */
+export const demoWorkspaceActions: WorkspaceActions = { ...demoSpaceActions, ...demoProjectActions, ...demoTaskAndFileActions };
 
 // ---------- "Bây giờ" của phiên: cố định để render ổn định, tự cập nhật lúc nửa đêm ----------
 

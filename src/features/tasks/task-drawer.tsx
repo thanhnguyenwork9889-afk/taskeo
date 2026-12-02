@@ -3,10 +3,12 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useUI } from "@/components/layout/ui-context";
+import { DateDraftInput } from "@/components/ui/date-draft-input";
 import { DocIcon } from "@/components/ui/doc-icon";
 import { formatDateTime } from "@/domain/dates";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
 import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/domain/types";
+import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import type { TaskChanges } from "@/domain/workspace-actions";
 import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
 import { card, control, cx, field } from "@/components/ui/styles";
@@ -42,6 +44,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
   }, [task.id]);
 
   const save = (changes: TaskChanges, message: string) => void actions.updateTask(task.id, changes, message);
+  const saveAndCheck = async (changes: TaskChanges, message: string) => (await actions.updateTask(task.id, changes, message)).ok;
   const log = activities.filter((a) => a.entityId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
@@ -58,12 +61,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           <input
             key={`title-${task.id}`}
             defaultValue={task.title}
-            maxLength={200}
-            onBlur={(event) => {
-              const value = event.target.value.trim();
-              if (value && value !== task.title) save({ title: value }, "Cập nhật tên công việc");
-              else event.target.value = task.title;
-            }}
+            maxLength={TASK_TITLE_MAX}
+            onBlur={(event) => void saveText(event.currentTarget, task.title, (title) => saveAndCheck({ title }, "Cập nhật tên công việc"), true)}
             className={cx(field, "mt-2 font-semibold text-ink")}
           />
         </label>
@@ -72,9 +71,10 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           <textarea
             key={`description-${task.id}`}
             defaultValue={task.description}
-            onBlur={(event) => {
-              if (event.target.value !== task.description) save({ description: event.target.value }, "Cập nhật mô tả");
-            }}
+            maxLength={TASK_DESCRIPTION_MAX}
+            onBlur={(event) =>
+              void saveText(event.currentTarget, task.description, (description) => saveAndCheck({ description }, "Cập nhật mô tả"), false)
+            }
             placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
             className={cx(field, "mt-2 min-h-24 py-3 font-normal leading-6")}
           />
@@ -138,10 +138,9 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           </label>
           <label className="col-span-2 text-sm text-muted">
             Hạn chót
-            <input
-              type="date"
-              value={task.dueDate ?? ""}
-              onChange={(event) => save({ dueDate: event.target.value || null }, "Cập nhật hạn chót")}
+            <DateDraftInput
+              value={task.dueDate}
+              onCommit={(dueDate) => saveAndCheck({ dueDate }, "Cập nhật hạn chót")}
               className={cx(field, "mt-2")}
             />
           </label>
@@ -175,6 +174,22 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
 }
 
 type SaveTask = (changes: TaskChanges, message: string) => void;
+
+/**
+ * Lưu ô chữ không kiểm soát (tên / mô tả) khi rời ô (T029 · R2). So sánh sau khi trim nên chỉ khác
+ * khoảng trắng thì không gửi; tên rỗng không gửi. Không gửi, hoặc gửi mà lỗi → ô về giá trị đang
+ * lưu `current` (lúc rời ô), để màn hình khớp lại dữ liệu server thay vì giữ chữ bị từ chối.
+ */
+async function saveText(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  current: string,
+  persist: (value: string) => Promise<boolean>,
+  required: boolean,
+) {
+  const value = input.value.trim();
+  const ok = value !== current.trim() && (value || !required) ? await persist(value) : false;
+  input.value = ok ? value : current;
+}
 
 /** Công tắc đẩy hạn chót lên lịch: chỉ khi chế độ hiện tại lưu được `addToCalendar` (`capabilities.taskCalendar`). */
 function CalendarToggle({ task, save }: { task: Task; save: SaveTask }) {

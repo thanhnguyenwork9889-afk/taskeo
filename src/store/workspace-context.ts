@@ -19,8 +19,37 @@ import type {
 //
 // File này **không** import `@tanstack/react-query` và không fetch: demo không được kéo lớp API vào.
 
+/** Thao tác ghi thất bại. `status` / `code` lấy từ phản hồi API (`ApiEnvelopeError`) nếu có. */
+export interface WorkspaceActionFailure {
+  ok: false;
+  message: string;
+  /**
+   * Mã HTTP của API (409 trùng tên, 400, 401…); không có khi lỗi xảy ra trước khi gửi (tên trống,
+   * không thấy bản ghi) hoặc lỗi mạng. Demo đặt `409` cho tên dự án trùng để nơi gọi rẽ nhánh như
+   * configured, không phải so chuỗi thông điệp.
+   */
+  status?: number;
+  /** `error.code` của API nếu có (vd. `already_attached`). */
+  code?: string;
+}
+
 /** Kết quả một thao tác ghi: dialog chờ được (vd. 409 trùng tên thì giữ dialog mở). */
-export type WorkspaceActionResult<T> = { ok: true; data: T } | { ok: false; message: string };
+export type WorkspaceActionResult<T> = { ok: true; data: T } | WorkspaceActionFailure;
+
+export const actionOk = <T>(data: T): WorkspaceActionResult<T> => ({ ok: true, data });
+
+/** Kết quả lỗi; chỉ thêm `status` / `code` khi có (không để khoá `undefined`). */
+export function actionFailure<T>(message: string, details: { status?: number; code?: string } = {}): WorkspaceActionResult<T> {
+  return {
+    ok: false,
+    message,
+    ...(details.status !== undefined && { status: details.status }),
+    ...(details.code !== undefined && { code: details.code }),
+  };
+}
+
+/** Mã HTTP mà demo gán cho lỗi trùng tên dự án, trùng với `409` của API. */
+export const DUPLICATE_STATUS = 409;
 
 /** Các thao tác ghi đặt tên; thao tác tạo trả bản ghi vừa tạo (id do server / store sinh) để điều hướng. */
 export interface WorkspaceActions {
@@ -74,5 +103,9 @@ export const WORKSPACE_ACTION_MESSAGE = {
   demoOnly: "Thao tác này chỉ có ở chế độ demo.",
 } as const;
 
-/** `null` = chưa mount provider nào: các hook rơi về store toàn cục (giai đoạn chuyển, tới P5). */
+/**
+ * `null` = chưa mount provider nào: các hook rơi về store demo toàn cục. Chỉ dành cho test và chế độ
+ * demo; ở configured mọi màn hình nằm trong `ApiWorkspaceProvider` (AppShell), component đặt ngoài
+ * provider sẽ thấy dữ liệu mẫu (xem `workspace-store.ts`).
+ */
 export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);

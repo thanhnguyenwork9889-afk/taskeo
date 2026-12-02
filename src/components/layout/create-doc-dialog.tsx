@@ -17,7 +17,7 @@ import { useCreateDocSubmit, type CreatedFile, type CreateFileMutation } from ".
 import { useDrivePlacement } from "./use-drive-placement";
 
 // Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive (T017, chế độ configured). Không gian / dự án
-// lấy từ API vì ID store demo chưa khớp DB (T59). Component gọi `useViewer()` → phải nằm trong <Suspense>.
+// lấy từ API (`use-create-doc-data.ts`). Component gọi `useViewer()` → phải nằm trong <Suspense>.
 
 type DocRequest = Extract<CreateRequest, { kind: "doc" }>;
 

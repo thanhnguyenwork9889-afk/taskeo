@@ -11,6 +11,7 @@ import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/domain/validation";
 import type { WorkspaceActionResult, WorkspaceActions } from "@/store/workspace-context";
 import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
+import { actionErrorPlacement } from "./action-error";
 import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "./create-plan";
 import { DriveAttachDocDialog } from "./attach-doc-dialog";
 import { DriveCreateDocDialog } from "./create-doc-dialog";
@@ -114,7 +115,9 @@ function AttachBranch({ request, onClose }: { request: Extract<CreateRequest, { 
 
 /**
  * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Chờ kết quả: chỉ đóng
- * và điều hướng khi thành công; lỗi API thì provider đã `notify`, form giữ nguyên và hiện lỗi tại chỗ.
+ * và điều hướng khi thành công. Lỗi API thì provider đã `notify`, form giữ nguyên; tại chỗ chỉ hiện
+ * 409 trùng tên (dưới ô Tên) và lỗi trước khi gửi (`actionErrorPlacement`). Đang gửi thì Hủy / Esc /
+ * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
  */
 function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
   const workspace = useWorkspace();
@@ -127,7 +130,7 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
   const form = useCreateForm(request, spaces, projects);
   const { values } = form;
   const { pending, run } = usePending();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ field: "name" | "form"; message: string } | null>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -137,11 +140,13 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
       notify(plan.message);
       return;
     }
-    void run(async () => {
-      setError("");
+    void run(async (active) => {
+      setError(null);
       const result = await runPlan(actions, plan);
+      if (!active()) return;
       if (!result.ok) {
-        setError(result.message);
+        const field = actionErrorPlacement(result);
+        if (field) setError({ field, message: result.message });
         return;
       }
       notify("Đã tạo mới.");
@@ -152,9 +157,9 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
   };
 
   return (
-    <Modal title={TITLES[request.kind]} onClose={onClose}>
+    <Modal title={TITLES[request.kind]} onClose={onClose} dismissible={!pending}>
       <form onSubmit={submit} className="space-y-5">
-        <TitleField kind={request.kind} value={values.title} onChange={form.setTitle} />
+        <TitleField kind={request.kind} value={values.title} onChange={form.setTitle} error={error?.field === "name" ? error.message : undefined} />
         {request.kind === "space" && (
           <SpaceFields description={values.description} onDescriptionChange={form.setDescription} style={values.style} onStyleChange={form.setStyle} />
         )}
@@ -171,9 +176,9 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
           />
         )}
         {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
-        {error && (
+        {error?.field === "form" && (
           <p role="alert" className="text-sm text-red-700">
-            {error}
+            {error.message}
           </p>
         )}
         <DialogActions onCancel={onClose} pending={pending} />
@@ -186,21 +191,32 @@ interface TitleFieldProps {
   kind: StoreKind;
   value: string;
   onChange: (value: string) => void;
+  /** Lỗi gắn vào ô Tên (409 trùng tên). */
+  error?: string;
 }
 
-function TitleField({ kind, value, onChange }: TitleFieldProps) {
+function TitleField({ kind, value, onChange, error }: TitleFieldProps) {
   return (
-    <label className="block text-sm font-medium">
-      Tên
-      <input
-        required
-        maxLength={SPACE_NAME_MAX}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={kind === "space" ? "Ví dụ: Dự án cá nhân" : "Bạn đang lên kế hoạch gì?"}
-        className={cx(field, "mt-2")}
-      />
-    </label>
+    <div>
+      <label className="block text-sm font-medium">
+        Tên
+        <input
+          required
+          maxLength={SPACE_NAME_MAX}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={kind === "space" ? "Ví dụ: Dự án cá nhân" : "Bạn đang lên kế hoạch gì?"}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "create-title-error" : undefined}
+          className={cx(field, "mt-2")}
+        />
+      </label>
+      {error && (
+        <p id="create-title-error" role="alert" className="mt-1.5 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -273,7 +289,7 @@ function PlacementFields({ spaces, projects, spaceId, projectId, showProjectPick
 function DialogActions({ onCancel, pending }: { onCancel: () => void; pending: boolean }) {
   return (
     <div className="flex justify-end gap-3">
-      <button type="button" onClick={onCancel} className={cx(control, "border border-[#E5E3ED] px-4 text-sm")}>
+      <button type="button" onClick={onCancel} disabled={pending} className={cx(control, "border border-[#E5E3ED] px-4 text-sm disabled:opacity-40")}>
         Hủy
       </button>
       <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>

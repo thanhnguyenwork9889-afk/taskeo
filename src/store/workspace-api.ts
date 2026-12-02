@@ -144,3 +144,9 @@ export function workspaceErrorMessage(error: unknown, fallback: string = API_FAL
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiEnvelopeError && error.status === 401;
 }
+
+/** `status` / `code` của lỗi API để nơi gọi rẽ nhánh (vd. 409); lỗi khác (mạng…) → `{}`. */
+export function workspaceErrorDetails(error: unknown): { status?: number; code?: string } {
+  if (!(error instanceof ApiEnvelopeError)) return {};
+  return error.code === undefined ? { status: error.status } : { status: error.status, code: error.code };
+}

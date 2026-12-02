@@ -76,17 +76,3 @@ export function searchSections(groups: readonly SearchGroupResult[]): SearchSect
   }
   return sections;
 }
-
-/**
- * Câu nhắc hiện **trước khi** điều hướng tới trang chi tiết không gian / dự án ở chế độ
- * `configured`: `space-detail.tsx` / `project-detail.tsx` còn đọc store demo nên id thật từ API sẽ
- * ra trang "không tìm thấy" (T59 nối hai trang này vào API). Chế độ demo không nhắc gì.
- */
-export const SEARCH_DETAIL_DEMO_DATA_NOTICE =
-  "Trang chi tiết hiện vẫn đọc dữ liệu demo nên có thể chưa hiện mục bạn vừa chọn.";
-
-/** Câu nhắc cho nhóm vừa chọn, hoặc `null` khi không cần nhắc gì. */
-export function searchNavigationNotice(group: SearchGroupId, isDemo: boolean): string | null {
-  if (isDemo) return null;
-  return group === "space" || group === "project" ? SEARCH_DETAIL_DEMO_DATA_NOTICE : null;
-}

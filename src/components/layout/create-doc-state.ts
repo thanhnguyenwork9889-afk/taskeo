@@ -20,8 +20,8 @@ export function createDocDialogState({ driveConnected, spacesStatus, spaceCount 
 }
 
 /**
- * Không gian chọn sẵn: ID yêu cầu có trong danh sách API → giữ; không (vd. ID store demo, chưa khớp DB
- * cho tới T59) → không gian đầu tiên; danh sách rỗng → `""`.
+ * Không gian chọn sẵn: ID yêu cầu có trong danh sách API → giữ; không (không gian vừa bị xoá, hoặc
+ * không yêu cầu) → không gian đầu tiên; danh sách rỗng → `""`.
  */
 export function initialSpaceId(requested: string | undefined, spaces: readonly NamedOption[]): string {
   const match = spaces.find((space) => space.id === requested);

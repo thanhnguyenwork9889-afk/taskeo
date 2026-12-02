@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { tintForColor } from "./labels";
 import { createSeedState } from "./seed";
 import type { Task } from "./types";
 import { projectReadSchema, spaceReadSchema, taskReadSchema } from "./validation";
 import {
+  applyEntityChanges,
+  applySpaceChanges,
+  applyTaskChanges,
   applyTaskStatus,
   assembleWorkspaceState,
   createProjectRequest,
@@ -208,6 +212,92 @@ describe("applyTaskStatus", () => {
     const unknown = applyTaskStatus(before, "missing", "DONE", NOW_ISO);
     expect(unknown).not.toBe(before);
     expect(unknown).toEqual(before);
+  });
+});
+
+describe("applyEntityChanges", () => {
+  const projectsOf = () => createSeedState(NOW).projects;
+
+  it("merges only the sent keys into the matching record, keeping null and skipping undefined / id", () => {
+    const before = projectsOf();
+    const target = before[0];
+    const after = applyEntityChanges(before, target.id, { status: "DONE", dueDate: null, name: undefined, id: "hijack" });
+    expect(after).not.toBe(before);
+    expect(after[0]).toEqual({ ...target, status: "DONE", dueDate: null });
+    expect(after[1]).toBe(before[1]);
+    expect(before).toEqual(projectsOf());
+  });
+
+  it("follows the request body built by updateProjectRequest (trimmed name, no extra keys)", () => {
+    const before = projectsOf();
+    const request = updateProjectRequest(before[0].id, { name: "  Mới  ", description: undefined });
+    const after = applyEntityChanges(before, before[0].id, request?.body ?? {});
+    expect(after[0]).toEqual({ ...before[0], name: "Mới" });
+  });
+
+  it("returns an equal copy for an unknown id", () => {
+    const before = projectsOf();
+    const after = applyEntityChanges(before, "missing", { name: "X" });
+    expect(after).not.toBe(before);
+    expect(after).toEqual(before);
+  });
+});
+
+describe("applySpaceChanges", () => {
+  it("recomputes tint when the color changes, like updateSpace", () => {
+    const [space] = createSeedState(NOW).spaces;
+    const [changed] = applySpaceChanges([space], space.id, { color: "#16a34a" });
+    expect(changed.color).toBe("#16a34a");
+    expect(changed.tint).toBe(tintForColor("#16a34a"));
+  });
+
+  it("keeps the tint when the color is not sent", () => {
+    const [space] = createSeedState(NOW).spaces;
+    expect(applySpaceChanges([space], space.id, { description: "Mô tả" })[0]).toEqual({ ...space, description: "Mô tả" });
+  });
+});
+
+describe("applyTaskChanges", () => {
+  const stateOf = () => createSeedState(NOW);
+
+  it("applies the sent fields and bumps updatedAt without touching completedAt", () => {
+    const { tasks } = stateOf();
+    const before = tasks.find((t) => t.id === "t-2") as Task;
+    const after = applyTaskChanges(tasks, "t-2", { priority: "HIGH", dueDate: "2026-12-24" }, NOW_ISO);
+    expect(after.find((t) => t.id === "t-2")).toEqual({
+      ...before,
+      priority: "HIGH",
+      dueDate: "2026-12-24",
+      updatedAt: NOW_ISO,
+    });
+  });
+
+  it("uses completedAtFor semantics for a status change", () => {
+    const { tasks } = stateOf();
+    const done = applyTaskChanges(tasks, "t-2", { status: "DONE" }, NOW_ISO).find((t) => t.id === "t-2");
+    expect(done).toMatchObject({ status: "DONE", completedAt: NOW_ISO });
+    const reopened = applyTaskChanges(tasks, "t-3", { status: "TODO" }, NOW_ISO).find((t) => t.id === "t-3");
+    expect(reopened).toMatchObject({ status: "TODO", completedAt: null });
+    expect(applyTaskChanges(tasks, "t-2", { status: "DONE" }, NOW_ISO)).toEqual(applyTaskStatus(tasks, "t-2", "DONE", NOW_ISO));
+  });
+
+  it("moves the task to the project's space when the project is known", () => {
+    const state = stateOf();
+    const task = state.tasks[0];
+    const other = state.projects.find((p) => p.spaceId !== task.spaceId);
+    if (!other) throw new Error("seed cần dự án ở không gian khác");
+    const moved = applyTaskChanges(state.tasks, task.id, { projectId: other.id }, NOW_ISO, state.projects)[0];
+    expect(moved).toMatchObject({ projectId: other.id, spaceId: other.spaceId });
+    const unknownProject = applyTaskChanges(state.tasks, task.id, { projectId: "p-missing" }, NOW_ISO, state.projects)[0];
+    expect(unknownProject).toMatchObject({ projectId: "p-missing", spaceId: task.spaceId });
+    const detached = applyTaskChanges(state.tasks, task.id, { projectId: null }, NOW_ISO, state.projects)[0];
+    expect(detached).toMatchObject({ projectId: null, spaceId: task.spaceId });
+  });
+
+  it("leaves other tasks as the same objects", () => {
+    const { tasks } = stateOf();
+    const after = applyTaskChanges(tasks, "t-2", { title: "Mới" }, NOW_ISO);
+    expect(after.find((t) => t.id === "t-1")).toBe(tasks.find((t) => t.id === "t-1"));
   });
 });
 

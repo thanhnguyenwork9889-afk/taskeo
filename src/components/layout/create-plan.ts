@@ -46,9 +46,9 @@ export function createPlanFor(kind: CreateKind, values: CreateFormValues, worksp
   return { kind, input: { title, spaceId, projectId, dueDate: null } };
 }
 
-/** Trang mở sau khi tạo xong: không gian / dự án mới → trang chi tiết của nó; còn lại ở nguyên chỗ. */
+/** Trang mở sau khi tạo xong: không gian / dự án mới → trang chi tiết của nó (id đã encode); còn lại ở nguyên chỗ. */
 export function createdHref(kind: CreateKind, id: string): string | null {
-  if (kind === "space") return `/spaces/${id}`;
-  if (kind === "project") return `/projects/${id}`;
+  if (kind === "space") return `/spaces/${encodeURIComponent(id)}`;
+  if (kind === "project") return `/projects/${encodeURIComponent(id)}`;
   return null;
 }

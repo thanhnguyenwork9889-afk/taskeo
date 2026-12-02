@@ -1,7 +1,7 @@
 import { hashKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shouldRetryApiQuery } from "./api-envelope";
-import { API_SPACES_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
+import { API_SPACES_QUERY_KEY, API_TASKS_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,
@@ -51,12 +51,11 @@ const QUERY_CASES: [keyof SearchQueryGates, OptionsFactory, string, unknown, rea
 ];
 
 /**
- * Khoá của **bên khác** đang nằm trong repo, viết thẳng giá trị chứ không import: `["api-tasks"]`
- * là của `features/dashboard/activity-card-query.ts` mà `components/layout` không được import
- * (ranh giới ở `docs/04`). Giá trị lệch đi thì test này vẫn đỏ ở chính file kia.
+ * Khoá của **bên khác** đang nằm trong repo. Từ T029 khoá của thẻ Hoạt động (`API_TASKS_QUERY_KEY`)
+ * nằm ở `./query-keys` nên import thẳng, không còn phải viết tay giá trị.
  */
 const FOREIGN_KEYS: [string, readonly unknown[]][] = [
-  ["thẻ Hoạt động — GET /api/tasks", ["api-tasks"]],
+  ["thẻ Hoạt động — GET /api/tasks", [...API_TASKS_QUERY_KEY]],
   ["hộp thoại tạo tài liệu — GET /api/spaces", [...API_SPACES_QUERY_KEY]],
   ["dự án của một không gian — GET /api/spaces/[id]/projects", apiProjectsQueryKey("s1")],
   ["trang /docs — GET /api/files?limit=100", driveFilesQueryKey({ kind: undefined, limit: 100 })],

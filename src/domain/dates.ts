@@ -1,4 +1,5 @@
 import type { ISODate, Task } from "@/domain/types";
+import { isValidCalendarDate } from "@/domain/validation";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -16,6 +17,22 @@ export function addDays(date: ISODate, days: number): ISODate {
 export function parseISODate(date: ISODate): Date {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day, 12);
+}
+
+/**
+ * Giá trị cần ghi từ bản nháp của ô ngày, hoặc `null` nếu chưa ghi (T029 · R1). Gõ năm bằng bàn phím
+ * sinh `0002-…`, `0020-…`: chỉ ghi khi bản nháp là ngày API nhận (`isValidCalendarDate`) và khác
+ * `current`. Ô rỗng ghi `{ value: null }` (xoá hạn) — trừ khi trình duyệt báo ngày đang gõ dở
+ * (`incomplete`, tức `validity.badInput`: ô date trả `""` cả khi mới điền một phần).
+ */
+export function dueDateDraftCommit(
+  draft: string,
+  current: ISODate | null,
+  options: { incomplete?: boolean } = {},
+): { value: ISODate | null } | null {
+  if (draft === "") return current !== null && !options.incomplete ? { value: null } : null;
+  if (draft === current || !isValidCalendarDate(draft)) return null;
+  return { value: draft };
 }
 
 /** Quá hạn = có hạn chót, hạn chót trước hôm nay và chưa xong. */

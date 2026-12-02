@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { actionErrorPlacement } from "@/components/layout/action-error";
 import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import type { Project } from "@/domain/types";
@@ -32,15 +33,18 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
   const impact = projectDeletionImpact(state, project.id);
 
   const confirm = () =>
-    void run(async () => {
+    void run(async (active) => {
       // Cùng thứ tự với SpaceDeleteDialog: bật cờ trước khi gọi xoá (dự án có thể biến khỏi state
       // trước khi `await` trả về), chỉ rời trang khi thành công, lỗi thì tắt cờ và giữ hộp thoại.
       setError("");
       onDeletingChange(true);
       const result = await actions.deleteProject(project.id);
+      // Kết quả về sau khi hộp thoại đã unmount (người dùng rời trang): không đổi cờ, không điều hướng.
+      if (!active()) return;
       if (!result.ok) {
         onDeletingChange(false);
-        setError(result.message);
+        // Lỗi API đã có toast của provider; chỉ lỗi trước khi gửi (không thấy bản ghi) hiện tại chỗ.
+        if (actionErrorPlacement(result)) setError(result.message);
         return;
       }
       router.replace(`/spaces/${project.spaceId}`);
@@ -48,7 +52,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
     });
 
   return (
-    <Modal title="Xoá dự án?" onClose={onClose}>
+    <Modal title="Xoá dự án?" onClose={onClose} dismissible={!pending}>
       <div className="space-y-3 text-sm leading-6">
         <p>
           Dự án <strong className="font-semibold">{project.name}</strong> sẽ bị xoá. Nội dung bên trong không bị xoá mà chuyển về không gian:
@@ -65,7 +69,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
         )}
       </div>
       <div className="mt-6 flex justify-end gap-3">
-        <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
+        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
           Hủy
         </button>
         <button type="button" onClick={confirm} disabled={pending} aria-busy={pending} className={cx(dangerButton, "disabled:cursor-wait disabled:opacity-60")}>

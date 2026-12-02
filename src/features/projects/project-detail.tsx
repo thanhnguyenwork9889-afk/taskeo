@@ -7,6 +7,7 @@ import { CalendarDays, FileText, FolderOpen, Pencil, Plus, Sparkles, Trash2 } fr
 import { matchesQuery, useUI } from "@/components/layout/ui-context";
 import { AttachDriveButton } from "@/features/docs/attach-drive-button";
 import { FileRow } from "@/features/docs/file-row";
+import { DateDraftInput } from "@/components/ui/date-draft-input";
 import { percentOf, ProgressBar } from "@/components/ui/progress-bar";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/domain/labels";
 import type { Project, ProjectStatus } from "@/domain/types";
@@ -103,10 +104,9 @@ export function ProjectDetail() {
           <label className="flex items-center gap-2 text-sm text-muted">
             <CalendarDays className="h-4 w-4" aria-hidden />
             Hạn chót
-            <input
-              type="date"
-              value={project.dueDate ?? ""}
-              onChange={(event) => void updateProject(project.id, { dueDate: event.target.value || null })}
+            <DateDraftInput
+              value={project.dueDate}
+              onCommit={async (dueDate) => (await updateProject(project.id, { dueDate })).ok}
               className={cx(field, "w-auto max-w-44")}
             />
           </label>

@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { Bell, ChevronDown, Menu, Plus, Search } from "lucide-react";
-import { signOutAction } from "@/server/auth/actions";
 import { isOverdue } from "@/domain/dates";
 import { useWorkspace } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/components/ui/styles";
 import { useUI, useViewer } from "./ui-context";
+import { useSignOut } from "./use-sign-out";
 
 type Panel = "notifications" | "profile" | null;
 
@@ -33,6 +33,7 @@ function useOverdueCount(): number {
 
 function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const viewer = useViewer();
+  const signOut = useSignOut();
   return (
     <>
       <button type="button" onClick={onToggle} aria-expanded={open} className={cx(control, "flex items-center gap-3")}>
@@ -46,7 +47,7 @@ function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }
           {viewer.isDemo ? (
             <p className="mt-2 text-sm leading-6 text-muted">Chế độ demo · Chưa cấu hình đăng nhập Google.</p>
           ) : (
-            <form action={signOutAction}>
+            <form action={signOut}>
               <button type="submit" className={cx(control, "mt-2 text-sm text-brand-ink")}>
                 Đăng xuất
               </button>

@@ -1,9 +1,10 @@
+import { tintForColor } from "@/domain/labels";
 import { completedAtFor } from "@/domain/task-completion";
 import type { Activity, Project, Space, Task, TaskStatus, WorkspaceState } from "@/domain/types";
 import type { NewSpaceInput, NewTaskInput, ProjectChanges, SpaceChanges, TaskChanges } from "@/domain/workspace-actions";
 
 // Hàm thuần nối `WorkspaceState` với API ở chế độ configured (T029): ghép state từ 4 danh sách GET,
-// chọn nguồn dữ liệu theo người xem, dựng request cho từng thao tác ghi, cập nhật lạc quan trạng thái.
+// chọn nguồn dữ liệu theo người xem, dựng request cho từng thao tác ghi, cập nhật lạc quan (`apply*Changes`, `applyTaskStatus`).
 // Không fetch, không React: lớp `store/` gọi các hàm này rồi tự gửi request.
 //
 // Quy ước của các hàm dựng request: chỉ gửi đúng các trường mà schema input của API nhận
@@ -119,13 +120,56 @@ export function setTaskStatusRequest(id: string, status: TaskStatus): WorkspaceR
   return { method: "PATCH", url: taskUrl(id), body: { status } };
 }
 
+/**
+ * Thay đổi lạc quan: chỉ các khoá **có trong** `changes` (khác `undefined`, giữ `null`) được gộp vào
+ * bản ghi `id`. Truyền đúng `request.body` đã gửi (đã lọc / trim bởi hàm dựng request) để màn hình
+ * hiện đúng cái server sẽ nhận. Khoá `id` bị bỏ qua. Không thấy `id` → mảng sao chép, không đổi gì.
+ */
+export function applyEntityChanges<T extends { id: string }>(
+  list: readonly T[],
+  id: string,
+  changes: Readonly<Record<string, unknown>>,
+): T[] {
+  const patch: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(changes)) {
+    if (key !== "id" && value !== undefined) patch[key] = value;
+  }
+  return list.map((item) => (item.id === id ? { ...item, ...patch } : item));
+}
+
+/** Như `applyEntityChanges`; đổi `color` thì tính lại `tint` (như `updateSpace` của demo). */
+export function applySpaceChanges(spaces: readonly Space[], id: string, changes: Readonly<Record<string, unknown>>): Space[] {
+  const color = changes.color;
+  const withTint = typeof color === "string" ? { ...changes, tint: tintForColor(color) } : changes;
+  return applyEntityChanges(spaces, id, withTint);
+}
+
+/**
+ * Như `applyEntityChanges` cho công việc, thêm: `completedAt` theo `completedAtFor` khi có `status`,
+ * `updatedAt` = `nowIso`, và gắn vào dự án thì `spaceId` theo dự án (server ép task về space của
+ * project) nếu dự án có trong `projects`.
+ */
+export function applyTaskChanges(
+  tasks: readonly Task[],
+  id: string,
+  changes: Readonly<Record<string, unknown>>,
+  nowIso: string,
+  projects: readonly Pick<Project, "id" | "spaceId">[] = [],
+): Task[] {
+  return tasks.map((task) => {
+    if (task.id !== id) return task;
+    const [merged] = applyEntityChanges([task], id, changes);
+    const status = typeof changes.status === "string" ? (changes.status as TaskStatus) : undefined;
+    const projectId = typeof changes.projectId === "string" ? changes.projectId : undefined;
+    const spaceId = projects.find((project) => project.id === projectId)?.spaceId ?? merged.spaceId;
+    const completedAt = completedAtFor(task.status, task.completedAt, status, nowIso);
+    return { ...merged, spaceId, completedAt, updatedAt: nowIso };
+  });
+}
+
 /** Đổi trạng thái một công việc (bản lạc quan): `completedAt` theo `completedAtFor`, `updatedAt` = `nowIso`. */
 export function applyTaskStatus(tasks: readonly Task[], id: string, status: TaskStatus, nowIso: string): Task[] {
-  return tasks.map((task) =>
-    task.id === id
-      ? { ...task, status, completedAt: completedAtFor(task.status, task.completedAt, status, nowIso), updatedAt: nowIso }
-      : task,
-  );
+  return applyTaskChanges(tasks, id, { status }, nowIso);
 }
 
 /** Trạng thái sau khi tick: DONE → TODO, còn lại → DONE (như `toggleTaskDone`). */

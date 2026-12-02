@@ -13,7 +13,6 @@ import {
 } from "@/test/render";
 import type { NamedOption } from "./create-doc-api";
 import { SearchDialog } from "./search-dialog";
-import { SEARCH_DETAIL_DEMO_DATA_NOTICE } from "./search-dialog-parts";
 import type { ViewerInfo } from "./ui-context";
 
 // Hộp thoại tìm kiếm Ctrl+K ở chế độ **configured** (T024 · P5). Phần demo đã có ở
@@ -297,13 +296,14 @@ describe("SearchDialog · Enter mở đích của kết quả đang chọn", () 
     expect(router.push).toHaveBeenCalledWith("/tasks?task=task-1");
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(openSpy).not.toHaveBeenCalled();
-    // Nhóm Công việc không có câu nhắc nào (chỉ Không gian / Dự án mới nhắc).
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("kết quả Dự án: nhắc một câu trước khi push /projects/<id>", async () => {
+  // Từ T029 trang chi tiết không gian / dự án đọc API ở chế độ configured, nên chọn chúng chỉ
+  // điều hướng, không còn câu nhắc "trang chi tiết còn đọc dữ liệu demo" (đã gỡ).
+  it("kết quả Dự án: push /projects/<id> rồi đóng hộp thoại, không notify gì", async () => {
     stubApi(seedAllGroups());
-    const { user, input, router, notify } = await openDialog();
+    const { user, input, router, onClose, notify } = await openDialog();
 
     await typeKeyword(user, input);
     await user.keyboard("{ArrowDown}");
@@ -311,8 +311,26 @@ describe("SearchDialog · Enter mở đích của kết quả đang chọn", () 
 
     await user.keyboard("{Enter}");
 
-    expect(notify).toHaveBeenCalledWith(SEARCH_DETAIL_DEMO_DATA_NOTICE);
+    expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith("/projects/project-1");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("kết quả Không gian: push /spaces/<id> rồi đóng hộp thoại, không notify gì", async () => {
+    stubApi(seedAllGroups());
+    const { user, input, router, onClose, notify } = await openDialog();
+
+    await typeKeyword(user, input);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expectActiveOption(input, 2);
+
+    await user.keyboard("{Enter}");
+
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/spaces/space-1");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("kết quả Tài liệu có liên kết Drive: mở tab mới, không điều hướng trong app", async () => {

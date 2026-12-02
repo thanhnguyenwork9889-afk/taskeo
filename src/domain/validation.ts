@@ -11,6 +11,7 @@ import {
   TASK_STATUSES,
 } from "@/domain/labels";
 import { MAX_TIME_ZONE_LENGTH } from "@/domain/time-zone";
+import type { ISODate } from "@/domain/types";
 
 // Schema dùng chung: kiểm tra dữ liệu đọc từ localStorage (chế độ demo)
 // và sau này kiểm tra input của các API route.
@@ -106,6 +107,11 @@ const calendarDateSchema = isoDate.refine(
   (value) => isRealIsoDate(value) && isDueYearInRange(value),
   "Ngày không hợp lệ",
 );
+
+/** true khi `value` là ngày API nhận (`YYYY-MM-DD` có thật, năm 1900–2100); ô ngày ở UI dùng để chặn gửi bản nháp. */
+export function isValidCalendarDate(value: string): value is ISODate {
+  return calendarDateSchema.safeParse(value).success;
+}
 
 /** Hạn dự án ở input API: ngày `YYYY-MM-DD` có thật, năm 1900–2100, hoặc `null` để xoá hạn. */
 export const projectDueDateSchema = calendarDateSchema.nullable();

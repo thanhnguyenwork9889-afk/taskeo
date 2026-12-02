@@ -38,6 +38,7 @@ import {
   listFilesQuerySchema,
   listTasksQuerySchema,
   projectDueDateSchema,
+  isValidCalendarDate,
   queryToObject,
   updateTaskInputSchema,
   updateProjectInputSchema,
@@ -216,6 +217,17 @@ describe("projectDueDateSchema", () => {
     const result = projectDueDateSchema.safeParse(value);
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe("Ngày không hợp lệ");
+  });
+});
+
+describe("isValidCalendarDate", () => {
+  it("cùng luật với projectDueDateSchema (trừ null): ngày có thật, năm 1900–2100", () => {
+    expect(isValidCalendarDate("2026-02-28")).toBe(true);
+    expect(isValidCalendarDate("1900-01-01")).toBe(true);
+    expect(isValidCalendarDate("2100-12-31")).toBe(true);
+    for (const value of ["", "  ", "0202-05-01", "1899-12-31", "2101-01-01", "2026-02-31", "2026-2-1"]) {
+      expect(isValidCalendarDate(value)).toBe(false);
+    }
   });
 });
 

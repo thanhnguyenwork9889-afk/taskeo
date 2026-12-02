@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { actionErrorPlacement } from "@/components/layout/action-error";
 import { useUI } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import type { Space } from "@/domain/types";
@@ -32,7 +33,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
   const impact = spaceDeletionImpact(state, space.id);
 
   const confirm = () =>
-    void run(async () => {
+    void run(async (active) => {
       // Thứ tự quan trọng: bật cờ **trước** khi gọi xoá, đồng bộ trong cùng click. Demo: store đổi
       // ngay trong lời gọi (trước `await` đầu tiên) nên React gộp cờ + store vào một lần render.
       // Configured: provider chờ refetch xong mới trả kết quả, tức không gian đã biến khỏi state
@@ -42,9 +43,12 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
       setError("");
       onDeletingChange(true);
       const result = await actions.deleteSpace(space.id);
+      // Kết quả về sau khi hộp thoại đã unmount (người dùng rời trang): không đổi cờ, không điều hướng.
+      if (!active()) return;
       if (!result.ok) {
         onDeletingChange(false);
-        setError(result.message);
+        // Lỗi API đã có toast của provider; chỉ lỗi trước khi gửi (không thấy bản ghi) hiện tại chỗ.
+        if (actionErrorPlacement(result)) setError(result.message);
         return;
       }
       router.replace("/spaces");
@@ -52,7 +56,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
     });
 
   return (
-    <Modal title="Xoá không gian?" onClose={onClose}>
+    <Modal title="Xoá không gian?" onClose={onClose} dismissible={!pending}>
       <div className="space-y-3 text-sm leading-6">
         <p>
           Không gian <strong className="font-semibold">{space.name}</strong> sẽ bị xoá cùng toàn bộ nội dung bên trong:
@@ -70,7 +74,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
         )}
       </div>
       <div className="mt-6 flex justify-end gap-3">
-        <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
+        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
           Hủy
         </button>
         <button type="button" onClick={confirm} disabled={pending} aria-busy={pending} className={cx(dangerButton, "disabled:cursor-wait disabled:opacity-60")}>

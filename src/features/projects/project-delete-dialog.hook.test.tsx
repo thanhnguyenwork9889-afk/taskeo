@@ -50,7 +50,7 @@ describe("ProjectDeleteDialog · configured", () => {
     expect(notify).toHaveBeenCalledWith("Đã xoá dự án “Ra mắt”.");
   });
 
-  it("DELETE bị 403 → notify câu lỗi API, tắt cờ, hộp thoại còn mở, không rời trang", async () => {
+  it("DELETE bị 403 → chỉ toast câu lỗi API (không lặp tại chỗ), tắt cờ, hộp thoại còn mở, không rời trang", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init) =>
       url === "/api/projects/p1" && init.method === "DELETE" ? apiError("Không có quyền xoá dự án", 403) : undefined,
@@ -61,8 +61,9 @@ describe("ProjectDeleteDialog · configured", () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền xoá dự án"));
     expect(api.calls("DELETE", "/api/projects/p1")).toHaveLength(1);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Không có quyền xoá dự án");
-    expect(onDeletingChange.mock.calls).toEqual([[true], [false]]);
+    await waitFor(() => expect(onDeletingChange.mock.calls).toEqual([[true], [false]]));
+    // R11: provider đã toast, hộp thoại không hiện lại cùng câu lỗi.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Xoá dự án" })).toBeEnabled();
