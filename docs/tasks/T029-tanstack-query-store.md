@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -141,6 +141,23 @@ Phía store giao `api-builder`, phía giao diện giao `feature-builder`, docs t
 Kiểm đột biến (từng cái, khôi phục và grep lại): store — tắt giữ invalidate (2 test đỏ), tắt ghi lạc quan (4 đỏ); giao diện — 10 đột biến (ref guard, `active()`, `dismissible`, reset ô, trim, `isValidCalendarDate`, định tuyến 409, lỗi tại chỗ, `queryClient.clear()`, try/catch quanh action) đều đỏ đúng ca. Sống sót: so với `current` chưa trim (tương đương vì server luôn trim).
 
 Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 132 file / 3546 test · build ✅.
+
+**Vòng 2** (sau review lại vòng 1, commit `a4537e9`):
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R16 | đã sửa: `active()` chỉ chặn nhánh lỗi; xoá thành công luôn `router.replace` + notify. Test mới render hộp thoại trong `ProjectDetail` / `SpaceDetail` (API, refetch lệch tick; demo) — đột biến đặt lại guard → đỏ | `a4537e9` |
+| R17 | đã sửa: chỉ lỗi điều hướng của Next (`unstable_rethrow` của `next/navigation`) là thành công; lỗi khác ở lại trang, giữ cache, notify "Đăng xuất không thành công, hãy thử lại." Sửa comment sai về `/login` | `a4537e9` |
+| R18 | đã sửa: `createEntityWriteQueue()` gửi PATCH / DELETE cùng thực thể theo thứ tự gọi, lỗi không chặn lần sau; lạc quan vẫn áp ngay — đột biến bỏ hàng đợi → 2 test đỏ | `a4537e9` |
+| R19 | đã sửa: `begin` + bước lạc quan trong `try`, `settle` đúng một lần trong `finally` | `a4537e9` |
+| R20 | đã sửa: chỉ ghi lại ô khi ô vẫn giữ giá trị đã gửi | `a4537e9` |
+| R21 | đã sửa: rời ô với `badInput` mà không ghi gì → xoá phần gõ dở | `a4537e9` |
+| R22 | đã sửa: ref `busy` + `useFormStatus` khoá nút "Đang đăng xuất…". bfcache: kiểm Back ở bước 7 | `a4537e9` |
+| R23 | bỏ qua: hàm dài có từ trước, tách component là refactor riêng (để sau) | — |
+| R24 | đã sửa: `isValidCalendarDate` không dùng zod trong `dates.ts`, `validation.ts` dùng lại; test khẳng định `dates.ts` không import zod | `a4537e9` |
+| R25 | ghi chú trong code: refetch do focus / reconnect có thể nháy giá trị cũ, không mất dữ liệu | `a4537e9` |
+
+Kết quả 4 lệnh sau vòng 2: typecheck ✅ · lint ✅ · test ✅ 135 file / 3564 test · build ✅. Diff vòng 2: `2dfa079..a4537e9`.
 
 ## 6. Review lại
 
