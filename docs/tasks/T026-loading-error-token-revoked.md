@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T026-loading-error-token-revoked` |
 | Tạo từ | `develop` @ `289b702` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T47** "Loading / empty / error state, xử lý token bị thu hồi" (đã ở `Đang làm`, giữ nguyên).
@@ -137,11 +137,21 @@ P6 (tài liệu 04, 06) làm cùng commit chuyển trạng thái.
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`; typescript và security chạy bằng `general-purpose` (repo không có agent chuyên trách).
+Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/server/google/client.ts:95` | `forceRefreshOnFailure` refresh + gọi lại với **cả 401 và 403** (`oauth2client.js:500`, đã đọc lại), không chỉ 401 như kế hoạch / comment / docs ghi. Mỗi 403 Drive (`appNotAuthorizedToFile`, `insufficientFilePermissions`, rate limit) tốn thêm một lần gọi token endpoint, một lần ghi DB (`persistTokens`) và một lần gọi API; khi bị rate limit thì nhân đôi tải; token endpoint chậm có thể biến `invalid_target` nhanh thành timeout 502 | typescript, security |
+| R2 | MEDIUM | `src/server/google/client.ts:55-62` | `console.warn("… đã ngắt kết nối")` ghi cả khi `updateMany` khớp 0 dòng: layout gọi song song storage / calendar / tài liệu, mỗi request một client → một lần thu hồi ra N dòng warn (trái spec "đúng một dòng"), và log sai trong ca kết nối lại song song | layer (LOW), typescript, security (LOW) |
+| R3 | LOW | `src/server/google/client.test.ts` | `googleapis` bị mock hoàn toàn: không test nào chứng minh thư viện thật đưa `invalid_grant` của request refresh qua `transporter.interceptors.response`; test "401 thì refresh ngay" chỉ kiểm giá trị option | typescript |
+| R4 | LOW | `src/server/google/picker-token.ts:40` | `getAccessToken()` không gọi mạng khi `expires_at` còn hạn → sau khi thu hồi, `/api/drive/picker-token` vẫn 200 với token chết tới ~1 giờ, Picker lỗi trên trình duyệt, DB chưa được xoá | typescript |
+| R5 | LOW | `src/server/google/client.ts:121-123` | Interceptor `await` việc xoá trước khi ném lại → thời gian ghi DB tính vào hạn tổng của nơi gọi; DB chậm thì lần đó ra timeout 502 thay vì 403 | typescript |
+| R6 | LOW | `src/app/global-error.tsx:13` | Không gắn biến font Inter như root layout → màn hình lỗi toàn cục dùng font hệ thống | typescript |
+| R7 | LOW | `src/components/ui/error-fallback.tsx:1` | `components/ui` import `domain/labels` — không vi phạm ranh giới (đã có tiền lệ `space-icon.tsx`), chỉ ghi nhận | layer |
+
+Ghi chú: trong lúc dò thư viện, reviewer typescript lỡ chạy probe với `fetch` thật, gửi vài request tới token endpoint
+của Google bằng thông tin giả (`a` / `b` / `rt`), Google trả `invalid_client`. Không có dữ liệu người dùng; lần chạy sau offline.
 
 ## 5. Fix bug
 
