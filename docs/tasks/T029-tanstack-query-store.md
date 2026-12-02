@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -97,11 +97,25 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (2026-12-02, trên `git diff develop...HEAD`, 53 file): `layer-reviewer`; TypeScript / React và bảo mật do agent `general-purpose` đóng vai (repo không có `typescript-reviewer`, `security-reviewer`). Không có CRITICAL / HIGH. Diff không đụng `src/app/api`, `src/server`, `prisma/`.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/features/tasks/task-drawer.tsx:142`, `src/features/projects/project-detail.tsx:107` | Ô ngày (controlled) gửi PATCH không lạc quan ở mỗi `onChange`: gõ năm bằng bàn phím sinh 0002/0020/0202 → 3 lần 400 + toast, ô nhảy về giá trị cũ sau mỗi phím | TypeScript |
+| R2 | MEDIUM | `src/features/tasks/task-drawer.tsx:57-80` | Tiêu đề / mô tả uncontrolled (key theo `task.id`): PATCH lỗi thì ô vẫn giữ chữ bị từ chối, mỗi lần blur gửi lại; mô tả không có `maxLength`, so sánh chưa trim nên blur gửi PATCH thừa. Vi phạm tiêu chí "màn hình khớp lại dữ liệu server" | TypeScript |
+| R3 | MEDIUM | `src/components/layout/create-dialog.tsx:140-151`, `space-edit-dialog.tsx:86`, `project-edit-dialog.tsx:89` | Hủy / Esc vẫn bật khi đang gửi; request cũ trả về vẫn `onClose()` + `router.push` → đóng nhầm hộp thoại người dùng mở sau, điều hướng bất ngờ | TypeScript |
+| R4 | MEDIUM | `src/features/tasks/task-drawer.tsx:86-92, 124-128`, `src/features/projects/project-detail.tsx:40` | Select (dự án, ưu tiên, trạng thái dự án) không lạc quan: hiện giá trị cũ suốt PATCH + refetch tới 9 khoá, người dùng chọn lại → PATCH trùng | TypeScript |
+| R5 | MEDIUM | `src/components/layout/query-provider.tsx:16`, `src/server/auth/actions.ts:208`, `topbar.tsx:49` | Đăng xuất là điều hướng mềm, không `queryClient.clear()`; với `cacheComponents` trang cũ được giữ (`<Activity>`) → máy dùng chung: đăng xuất rồi Back có thể thấy lại toàn bộ workspace trong 60 s `staleTime`. Cần xác nhận trên trình duyệt | Bảo mật |
+| R6 | MEDIUM | `docs/02-google-cloud.md:114, 122` | Còn ghi tab Tài liệu "đọc store demo tới T59", "ID store khác ID DB tới T59" — nay sai (configured: `files` rỗng, id là id DB) | Layer |
+| R7 | MEDIUM | `docs/06-api.md:48` | "drawer chưa dùng — vẫn đọc store demo tới T59" — nay drawer ẩn phần này theo `capabilities.taskFileLinks` | Layer |
+| R8 | LOW | `use-create-doc-data.ts:8`, `create-doc-dialog.tsx:20`, `create-doc-state.ts:24`, `search-dialog-parts.ts:83`, `search-query.test.ts` (comment `FOREIGN_KEYS`) | Comment nhắc T59 / khoá không import được đã lỗi thời | Layer, P2 |
+| R9 | LOW | `src/components/layout/create-plan.ts:50-52` | `createdHref` không `encodeURIComponent` id (API URL thì có) | Bảo mật |
+| R10 | LOW | `src/features/projects/project-edit-dialog.tsx:20, 65` | Định tuyến lỗi bằng so chuỗi `DUPLICATE_NAME` có dấu chấm, câu 409 của API không có → lỗi trùng tên hiện ở form thay vì ô Tên | TypeScript |
+| R11 | LOW | `create-dialog.tsx`, `space-delete-dialog.tsx`, `project-delete-dialog.tsx`, `space-edit-dialog.tsx` | Lỗi ghi ở configured hiện hai lần (toast của provider + lỗi tại chỗ) | Layer |
+| R12 | LOW | `src/store/workspace-store.ts` (fallback), `workspace-context.ts:~78` | Không có provider thì hook rơi về store demo; component tương lai đặt ngoài gate ở configured sẽ im lặng hiện dữ liệu mẫu. Comment "tới P5" lỗi thời | Layer, Bảo mật |
+| R13 | LOW | `src/store/workspace-api-provider.tsx:78-166`, `workspace-store.ts` (`demoWorkspaceActions`) | Hàm ~88 / ~65 dòng, vượt ngưỡng 50 | Layer |
+| R14 | LOW | `src/store/workspace-api-provider.tsx:100-105` | Đổi trạng thái liên tiếp cùng một công việc không tuần tự: refetch của lần đầu đè bản lạc quan của lần sau, request có thể tới server sai thứ tự | Layer, TypeScript |
+| R15 | LOW | `use-pending.ts:14`, `create-dialog.hook.test.tsx:77` | Test không đỏ được khi bỏ ref guard; thiếu test hủy-khi-đang-gửi và PATCH lỗi reset ô | TypeScript |
 
 ## 5. Fix bug
 
