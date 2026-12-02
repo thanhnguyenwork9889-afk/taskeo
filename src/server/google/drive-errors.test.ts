@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server/db", () => ({ prisma: {} }));
 
+import { TokenDecryptError } from "@/server/crypto";
 import { GoogleNotConnectedError } from "./client";
 import {
   classifyDriveError,
@@ -188,6 +189,7 @@ describe("isSilentDriveError", () => {
     expect(isSilentDriveError("timeout")).toBe(false);
     expect(isSilentDriveError("google")).toBe(false);
     expect(isSilentDriveError("unknown")).toBe(false);
+    expect(isSilentDriveError("decrypt_failed")).toBe(false);
   });
 });
 
@@ -413,5 +415,74 @@ describe("token bị thu hồi (invalid_grant)", () => {
     // Dù có errors[0].reason hợp lệ, revoked không còn là kind "google".
     err.errors = [{ reason: "forbidden" }];
     expect(driveErrorReason(err)).toBeUndefined();
+  });
+});
+
+describe("token không giải mã được (TokenDecryptError)", () => {
+  const HINT = "Không giải mã được token Google — kiểm tra TOKEN_ENCRYPTION_KEY";
+
+  /** Lỗi cùng tên nhưng message chứa bí mật: phân loại không được đọc message. */
+  function decryptErrorWithSecretMessage() {
+    const err = new Error("v1:SECRET-IN-MESSAGE ya29.SECRET Unsupported state");
+    err.name = "TokenDecryptError";
+    return err;
+  }
+
+  it("TokenDecryptError thật → decrypt_failed", () => {
+    // Act
+    const info = classifyDriveError(new TokenDecryptError());
+
+    // Assert
+    expect(info).toEqual({ kind: "decrypt_failed", name: "TokenDecryptError" });
+  });
+
+  it("nhận diện theo name (khác realm / không import lớp)", () => {
+    // Act
+    const info = classifyDriveError({ name: "TokenDecryptError" });
+
+    // Assert
+    expect(info.kind).toBe("decrypt_failed");
+  });
+
+  it("không silent: không coi là chưa kết nối / thu hồi", () => {
+    // Act
+    const kind = classifyDriveError(new TokenDecryptError()).kind;
+
+    // Assert
+    expect(isSilentDriveError(kind)).toBe(false);
+    expect(isInvalidGrantError(new TokenDecryptError())).toBe(false);
+  });
+
+  it("driveErrorReason → undefined", () => {
+    // Act + Assert
+    expect(driveErrorReason(new TokenDecryptError())).toBeUndefined();
+  });
+
+  it("log fields có error, kind, hint; không status", () => {
+    // Act
+    const fields = driveErrorLogFields(new TokenDecryptError());
+
+    // Assert
+    expect(fields).toEqual({ error: "TokenDecryptError", kind: "decrypt_failed", hint: HINT });
+  });
+
+  it("log fields không chứa message của lỗi (không lộ token)", () => {
+    // Act
+    const fields = driveErrorLogFields(decryptErrorWithSecretMessage());
+
+    // Assert
+    expect(fields).toEqual({ error: "TokenDecryptError", kind: "decrypt_failed", hint: HINT });
+    expectNoSecrets(fields);
+    expect(JSON.stringify(fields)).not.toContain("Unsupported state");
+  });
+
+  it("kind khác giữ nguyên hình dạng log (không thêm kind / hint)", () => {
+    // Act
+    const unknown = driveErrorLogFields(new TypeError("x"));
+    const google = driveErrorLogFields(gaxiosLike({ status: 500, symbol: true }));
+
+    // Assert
+    expect(unknown).toEqual({ error: "TypeError" });
+    expect(google).toEqual({ error: "GaxiosError", status: 500 });
   });
 });

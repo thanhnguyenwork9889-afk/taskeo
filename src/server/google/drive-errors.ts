@@ -4,9 +4,20 @@ import "server-only";
  * - `not_connected` / `scope_missing`: chưa kết nối / thiếu scope (trạng thái bình thường).
  * - `revoked`: Google từ chối refresh token (`400 invalid_grant`: người dùng gỡ quyền, đổi mật khẩu,
  *   token hết hạn). Đối xử như `not_connected`.
+ * - `decrypt_failed`: không giải mã được token đã lưu (`TokenDecryptError` của `crypto.ts`: thường do
+ *   `TOKEN_ENCRYPTION_KEY` bị đổi, hoặc dữ liệu hỏng). **Không** silent, **không** coi là
+ *   `not_connected` và không xoá token (đặt nhầm khoá sẽ ngắt Google của mọi người dùng); route trả
+ *   lỗi như `unknown`, log có thêm `kind` + `hint`.
  * - `timeout`, `google` (lỗi gaxios khác), `unknown`.
  */
-export type DriveErrorKind = "not_connected" | "scope_missing" | "revoked" | "timeout" | "google" | "unknown";
+export type DriveErrorKind =
+  | "not_connected"
+  | "scope_missing"
+  | "revoked"
+  | "decrypt_failed"
+  | "timeout"
+  | "google"
+  | "unknown";
 
 export interface DriveErrorInfo {
   kind: DriveErrorKind;
@@ -53,6 +64,8 @@ function classify(error: unknown): DriveErrorInfo {
   const name = readString(error, "name");
   if (name === "GoogleNotConnectedError") return { kind: "not_connected", name };
   if (name === "GoogleScopeMissingError") return { kind: "scope_missing", name };
+  // Nhận theo name, không import lớp từ crypto.ts (giống GoogleNotConnectedError).
+  if (name === "TokenDecryptError") return { kind: "decrypt_failed", name };
 
   const code = readString(error, "code");
   if (name && TIMEOUT_NAMES.has(name)) return { kind: "timeout", name };
@@ -91,9 +104,22 @@ export function classifyDriveError(error: unknown): DriveErrorInfo {
   }
 }
 
-/** Trường an toàn để log: tên lỗi đã phân loại và mã HTTP nếu có. */
-export function driveErrorLogFields(error: unknown): { error: string; status?: number } {
+/** Gợi ý cố định trong log khi không giải mã được token (không chứa dữ liệu nào của lỗi). */
+const DECRYPT_FAILED_HINT = "Không giải mã được token Google — kiểm tra TOKEN_ENCRYPTION_KEY";
+
+export type DriveErrorLogFields =
+  | { error: string; status?: number }
+  | { error: "TokenDecryptError"; kind: "decrypt_failed"; hint: string };
+
+/**
+ * Trường an toàn để log: tên lỗi đã phân loại và mã HTTP nếu có. Riêng `decrypt_failed` thêm
+ * `kind` và `hint` cố định để log nói rõ nguyên nhân; các kind khác giữ nguyên hình dạng.
+ */
+export function driveErrorLogFields(error: unknown): DriveErrorLogFields {
   const info = classifyDriveError(error);
+  if (info.kind === "decrypt_failed") {
+    return { error: "TokenDecryptError", kind: "decrypt_failed", hint: DECRYPT_FAILED_HINT };
+  }
   return info.status === undefined ? { error: info.name } : { error: info.name, status: info.status };
 }
 
@@ -107,7 +133,8 @@ export function isInvalidGrantError(error: unknown): boolean {
 
 /**
  * Chưa kết nối / thiếu scope / token bị thu hồi là trạng thái người dùng cần (lại) kết nối,
- * không log lỗi (sự kiện thu hồi được log một lần ở nơi xoá token).
+ * không log lỗi (sự kiện thu hồi được log một lần ở nơi xoá token). `decrypt_failed` không thuộc
+ * nhóm này: đó là lỗi cấu hình / dữ liệu phía server, phải log.
  */
 export function isSilentDriveError(kind: DriveErrorKind): boolean {
   return kind === "not_connected" || kind === "scope_missing" || kind === "revoked";

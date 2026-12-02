@@ -12,6 +12,7 @@ vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
 vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
 vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
+import { TokenDecryptError } from "@/server/crypto";
 import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "./drive-provision";
 import { DRIVE_STORAGE_FIELDS, getDriveStorageQuota } from "./drive-storage";
 import { GOOGLE_SCOPES } from "./scopes";
@@ -290,5 +291,24 @@ describe("getDriveStorageQuota với defaultDeps", () => {
 
     await expect(getDriveStorageQuota(USER)).resolves.toMatchObject({ status: "ok" });
     expect(mocks.getGoogleAuth).toHaveBeenCalledWith(USER);
+  });
+
+  it("getGoogleAuth ném TokenDecryptError (đổi TOKEN_ENCRYPTION_KEY) → error (không not_connected), log kind decrypt_failed, không token", async () => {
+    // Arrange
+    mocks.hasGoogleScope.mockResolvedValue(true);
+    mocks.getGoogleAuth.mockRejectedValue(new TokenDecryptError());
+
+    // Act
+    const result = await getDriveStorageQuota(USER);
+
+    // Assert
+    expect(result).toEqual({ status: "error" });
+    expect(mocks.googleDrive).not.toHaveBeenCalled();
+    expectSafeSingleLog({
+      userId: USER,
+      error: "TokenDecryptError",
+      kind: "decrypt_failed",
+      hint: "Không giải mã được token Google — kiểm tra TOKEN_ENCRYPTION_KEY",
+    });
   });
 });
