@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T026-loading-error-token-revoked` |
 | Tạo từ | `develop` @ `289b702` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T47** "Loading / empty / error state, xử lý token bị thu hồi" (đã ở `Đang làm`, giữ nguyên).
@@ -178,7 +178,17 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ (0 cảnh báo) ·
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff e286847..HEAD`, `layer-reviewer` + typescript/security gộp một vai bằng `general-purpose`, không gọi
+mạng thật): **không còn CRITICAL / HIGH / MEDIUM.** R1, R2, R3, R5, R6 xác nhận đã sửa; đã đối chiếu lại thứ tự
+interceptor ↔ `requestAsync` trong thư viện; `client.real-library.test.ts` xác nhận offline và đỏ được khi bỏ interceptor.
+Phát hiện LOW mới (chấp nhận, ghi vào mục 7):
+- R8 LOW `client.ts` (khối interceptor): xoá token chạy nền → trên Vercel function có thể bị đóng băng trước khi `updateMany`
+  xong; tự lành ở lần gọi sau (lại `invalid_grant`, lại xoá), giá là một lần gọi token endpoint thừa. Hướng sửa: `after()` của
+  `next/server` khi có request scope.
+- R9 LOW `client.ts` (nhánh 401): nhiều request chung một client (`drive-files` `Promise.all`) — 401 đến muộn xoá `expiry_date`
+  vừa refresh, có thể thêm một lần refresh; 403 rơi vào lúc `expiry_date` đang trống thì được refresh. Chỉ là gọi thừa, client sống
+  một request. Hướng sửa: đóng dấu access token theo request, chỉ xoá khi còn khớp.
+- R10 LOW `global-error.tsx:8-10`: comment dài; bỏ qua.
 
 ## 7. Final
 

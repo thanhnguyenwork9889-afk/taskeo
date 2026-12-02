@@ -30,7 +30,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T023 | [Hộp thoại tìm kiếm Ctrl+K (công việc, dự án, không gian, tên file Drive)](T023-search-palette.md) | `feat/T023-search-palette` | done | `1b3806f` |
 | T024 | [Hạ tầng test component (vitest project dùng jsdom)](T024-jsdom-component-tests.md) | `test/T024-jsdom-component-tests` | done | `d1abb40` |
 | T025 | [Nâng Vitest 3 → 4 (dọn advisory devDependency)](T025-upgrade-vitest.md) | `chore/T025-upgrade-vitest` | done | `5838e56` |
-| T026 | [Trạng thái lỗi toàn app + xử lý token Google bị thu hồi](T026-loading-error-token-revoked.md) | `feat/T026-loading-error-token-revoked` | 6-rereview | |
+| T026 | [Trạng thái lỗi toàn app + xử lý token Google bị thu hồi](T026-loading-error-token-revoked.md) | `feat/T026-loading-error-token-revoked` | 7-final | |
 
 ## Việc chờ làm (backlog)
 
