@@ -7,6 +7,7 @@ import {
   DRIVE_SHORTCUT_CREATE_FIELDS,
   DRIVE_SHORTCUT_MIME,
   DRIVE_TARGET_FIELDS,
+  DRIVE_RESOLVE_FIELDS,
   DRIVE_FILE_UNNAMED,
   DRIVE_NOT_CONNECTED_CODE,
   DRIVE_PARENTS_PER_QUERY,
@@ -107,6 +108,7 @@ describe("constants", () => {
     expect(PICKER_NOT_CONFIGURED_CODE).toBe("picker_not_configured");
     expect(DRIVE_SHORTCUT_CREATE_FIELDS).toBe(`${DRIVE_FILE_CREATE_FIELDS},shortcutDetails(targetId,targetMimeType)`);
     expect(DRIVE_TARGET_FIELDS).toBe("id,name,mimeType,trashed,parents");
+    expect(DRIVE_RESOLVE_FIELDS).toBe("id,name,mimeType,trashed,shortcutDetails(targetId,targetMimeType)");
   });
 });
 

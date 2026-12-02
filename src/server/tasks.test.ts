@@ -43,7 +43,16 @@ const TASK_SELECT = {
   calendarEventId: true,
   createdAt: true,
   updatedAt: true,
+  files: {
+    select: { driveFileId: true },
+    orderBy: [{ createdAt: "asc" }, { driveFileId: "asc" }],
+    take: 50,
+  },
 };
+
+/** `files` như Prisma trả theo `TASK_SELECT.files.orderBy` (thứ tự gắn), cố ý không theo thứ tự chữ cái. */
+const FILES = [{ driveFileId: "file-c" }, { driveFileId: "file-a" }, { driveFileId: "file-b" }];
+const LINKED = ["file-c", "file-a", "file-b"];
 
 function record(overrides: Partial<TaskRecord> = {}): TaskRecord {
   return {
@@ -149,6 +158,50 @@ describe("listTasks", () => {
     expect(await listTasks(USER, { spaceId: "s-other" })).toEqual([]);
     expect(space.findFirst).not.toHaveBeenCalled();
     expect(project.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("linkedFileIds theo TaskFile", () => {
+  it("listTasks: files trong select → linkedFileIds đúng thứ tự gắn; không có file → []", async () => {
+    task.findMany.mockResolvedValue([record({ files: FILES }), record({ id: "t2", files: [] })]);
+
+    const result = await listTasks(USER, {});
+
+    expect(task.findMany.mock.calls[0][0].select.files).toEqual(TASK_SELECT.files);
+    expect(result[0].linkedFileIds).toEqual(LINKED);
+    expect(result[1].linkedFileIds).toEqual([]);
+  });
+
+  it("getTask: linkedFileIds đúng thứ tự gắn", async () => {
+    task.findFirst.mockResolvedValue(record({ files: FILES }));
+
+    const result = await getTask(USER, "t1");
+
+    expect(task.findFirst.mock.calls[0][0].select).toEqual(TASK_SELECT);
+    expect(result?.linkedFileIds).toEqual(LINKED);
+  });
+
+  it("createTask: select trong transaction có files → linkedFileIds từ bản ghi tạo", async () => {
+    task.count.mockResolvedValue(0);
+    task.aggregate.mockResolvedValue({ _max: { order: null } });
+    tx.task.create.mockResolvedValue(record({ id: "new", files: [] }));
+
+    const result = await createTask(USER, { title: "Việc" }, NOW);
+
+    expect(tx.task.create.mock.calls[0][0].select).toEqual(TASK_SELECT);
+    expect(result.ok && result.task.linkedFileIds).toEqual([]);
+  });
+
+  it("updateTask: đọc lại bằng TASK_SELECT → linkedFileIds đúng thứ tự gắn", async () => {
+    task.findFirst
+      .mockResolvedValueOnce({ status: "TODO", completedAt: null })
+      .mockResolvedValueOnce(record({ title: "Đã sửa", files: FILES }));
+    tx.task.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await updateTask(USER, "t1", { title: "Đã sửa" }, NOW);
+
+    expect(task.findFirst.mock.calls[1][0].select).toEqual(TASK_SELECT);
+    expect(result.ok && result.task.linkedFileIds).toEqual(LINKED);
   });
 });
 

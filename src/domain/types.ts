@@ -114,6 +114,28 @@ export interface DriveFileItem {
   shortcut: boolean;
 }
 
+/** File Google Docs / Sheets / Slides đã gắn vào một công việc (bảng `TaskFile`, T028). */
+export interface TaskFileItem {
+  /** Id file đích trên Drive (không bao giờ là id lối tắt). */
+  driveFileId: string;
+  name: string;
+  kind: DocKind;
+  /** Liên kết sửa file; `null` nếu `driveFileId` không dựng được liên kết Drive HTTPS. */
+  url: string | null;
+  /** Thời điểm gắn (ISO). */
+  createdAt: string;
+}
+
+/** Phần `data` của `GET /api/tasks/[id]/files`. */
+export interface TaskFilesResponse {
+  files: TaskFileItem[];
+}
+
+/** Phần `data` của `POST /api/tasks/[id]/files`. */
+export interface AttachTaskFileResponse {
+  file: TaskFileItem;
+}
+
 /** Phần `data` của `GET /api/files`. */
 export interface ListFilesResponse {
   files: DriveFileItem[];

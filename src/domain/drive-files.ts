@@ -48,6 +48,12 @@ export const DRIVE_SHORTCUT_CREATE_FIELDS = `${DRIVE_FILE_CREATE_FIELDS},shortcu
 /** Trường `files.get` khi đọc file đích trước khi tạo lối tắt. */
 export const DRIVE_TARGET_FIELDS = "id,name,mimeType,trashed,parents";
 
+/**
+ * Trường `files.get` khi quy id (file hoặc lối tắt) về file đích lúc gắn file vào công việc (T028).
+ * Như `DRIVE_TARGET_FIELDS` nhưng bỏ `parents` (không kiểm thư mục) và thêm thông tin đích của lối tắt.
+ */
+export const DRIVE_RESOLVE_FIELDS = "id,name,mimeType,trashed,shortcutDetails(targetId,targetMimeType)";
+
 const EDIT_URL_PATH: Record<DocKind, string> = { doc: "document", sheet: "spreadsheets", slide: "presentation" };
 
 /** Liên kết sửa file Google theo loại; `id` không phải ID Drive hợp lệ → `null`. */

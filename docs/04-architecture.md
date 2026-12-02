@@ -14,8 +14,9 @@ src/
 │   ├── http.ts           Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
 │   ├── spaces.ts         Truy vấn không gian, luôn lọc theo userId
 │   ├── projects.ts       Truy vấn dự án: lọc userId, kiểm không gian thuộc user, trùng tên không phân biệt hoa thường; tạo dự án + activity project_created trong một transaction
-│   ├── tasks.ts          Truy vấn công việc: lọc userId, kiểm dự án / không gian trong body thuộc user, spaceId theo dự án, completedAt; ghi activity task_created / task_done trong cùng transaction
+│   ├── tasks.ts          Truy vấn công việc: lọc userId, kiểm dự án / không gian trong body thuộc user, spaceId theo dự án, completedAt; ghi activity task_created / task_done trong cùng transaction; `taskSelect` đọc kèm `files` (driveFileId theo thứ tự gắn) cho linkedFileIds (T028)
 │   ├── activities.ts     Đọc nhật ký hoạt động của user, mới nhất trước
+│   ├── task-files.ts     File Drive gắn vào công việc (T028): listTaskFiles / attachTaskFile (kiểm công việc thuộc user + trần 50 file **trước** khi gọi Google, quy id qua resolveDriveTarget, lưu id file đích, P2002 → already_attached) / detachTaskFile (deleteMany qua task.userId); import động server/google/drive-target
 │   ├── drive-files.ts    listFiles: file Drive trong thư mục không gian / dự án của user (lọc userId, chia khối parents, lọc trong bộ nhớ cho Tài liệu gần đây) · createFile: tạo Doc/Sheet/Slide trong thư mục dự án / không gian, tạo bù thư mục khi còn null · attachFile: gắn file Drive có sẵn bằng lối tắt trong thư mục đó (T018)
 │   ├── drive-folder-sync.ts  ensureSpaceFolderId / ensureProjectFolderId: tạo bù thư mục Drive (provision → ghi có điều kiện → đọc lại), saveDriveFolderId + log an toàn dùng chung với projects.ts
 │   ├── auth/
@@ -33,6 +34,7 @@ src/
 │       ├── drive-folders.ts  Drive cấp thấp: ensureRootFolder (thư mục gốc "Taskeo" tìm qua appProperties), createFolder, DriveFilesClient (chỉ import type googleapis)
 │       ├── drive-provision.ts  provisionSpaceFolder / provisionProjectFolder: best-effort, hạn tổng 10 s, không bao giờ ném, chỉ import động client + googleapis khi đã có drive.file
 │       ├── drive-shortcuts.ts  attachDriveShortcut: đọc file đích, kiểm đã gắn, tạo lối tắt Drive (appProperties taskeoTargetKind); hạn 10 s, không ném (T018)
+│       ├── drive-target.ts  checkTarget (tách từ drive-shortcuts.ts ở T028, dùng chung): đọc file đích, 404 / 403 quyền → invalid_target, 403 rate limit → lỗi · resolveDriveTarget: kiểm drive.file trước khi nạp googleapis, id lối tắt → id file đích (hai files.get trong một hạn 10 s), log an toàn kèm step get / target, không ném (T028)
 │       ├── picker-token.ts  getPickerAccessToken: access token cho Google Picker trên trình duyệt, kiểm drive.file trước, không log token (T018)
 │       ├── drive-storage.ts  getDriveStorageQuota: Drive `about.get` (`fields=storageQuota`), cùng khuôn kiểm scope / hạn 10 s / log an toàn như drive-files.ts
 │       ├── calendar-events.ts getTodayCalendarEvents (một ngày, maxResults 20) và getCalendarEventsInRange (một khoảng bất kỳ, maxResults 250, T021) — cùng đi qua readCalendarEvents: Calendar `events.list` lịch `primary` (singleEvents + orderBy=startTime), kiểm scope `calendar.readonly` trước khi nạp googleapis, hạn 10 s, log an toàn, không bao giờ ném; chỉ trang đầu (lịch quá dày mất các ngày cuối cửa sổ); chỉ `import type` từ googleapis
@@ -47,7 +49,8 @@ src/
 │   ├── validation.ts            Schema Zod dùng chung (storage + input API)
 │   ├── space-record.ts          Bản ghi DB → Space phía client
 │   ├── project-record.ts        Bản ghi DB → Project phía client, dueDate ↔ YYYY-MM-DD theo UTC
-│   ├── task-record.ts           Bản ghi DB → Task phía client
+│   ├── task-record.ts           Bản ghi DB → Task phía client; linkedFileIds theo `files` (T028)
+│   ├── task-files.ts            MAX_FILES_PER_TASK = 50, TOO_MANY_FILES_CODE, taskFileItemFromRecord / taskFileItemsFromRecords: dòng TaskFile → TaskFileItem, mime lạ → bỏ (T028)
 │   ├── drive-folder-name.ts     toDriveFolderName: tên không gian / dự án → tên thư mục Drive
 │   ├── drive-storage.ts         parseStorageQuota (int64 dạng chuỗi → byte), storagePercent, storageLevel (75 % / 90 %), formatBytes / formatStorageUsage kiểu vi-VN
 │   ├── time-zone.ts             DEFAULT_TIME_ZONE, MAX_TIME_ZONE_LENGTH (trần dùng chung với ?tz= của Zod), normalizeTimeZone (tên canonical; hai cache — tên thô → canonical, và canonical → formatter — đều có trần 64 entry để chuỗi ?tz= của client không làm phình bộ nhớ), isSupportedTimeZone, rangeInTimeZone (cửa sổ 00:00 ngày from → 00:00 ngày sau to theo múi giờ IANA; cả hai đầu qua instantForWallClock nên cửa sổ 7 / 42 ngày không bị giả định n×24 h), dayRangeInTimeZone (ca một ngày của nó), startOfDayInTimeZone (mốc thật lúc một ngày bắt đầu — ba hàm này dùng chung một đường quy nửa đêm), dayInTimeZone (ngày lịch của một mốc), formatTimeInZone (HH:mm 24 h), deviceTimeZone (múi giờ thiết bị, dùng chung hai feature). Chỉ Intl, không thư viện ngoài
