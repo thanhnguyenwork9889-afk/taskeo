@@ -311,7 +311,7 @@ dụng** sau khi cắt P3 (chúng nói về ba mặc định của v5), 1 mục 
 `docs/07-workflow.md` **không** phải sửa — đã kiểm: mục "Hai tầng test" không nêu tên file config và
 không khẳng định gì về các mặc định mà v4 đổi. Không đổi 01, 02, 03, 06.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-02
+**Merge vào develop:** commit `5838e56`, 2026-12-02
 
 **Sheet nhiệm vụ:** không có dòng trong sheet (xem dòng *Nguồn*)
 
