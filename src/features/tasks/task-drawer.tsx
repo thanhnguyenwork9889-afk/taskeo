@@ -6,9 +6,9 @@ import { useUI } from "@/components/layout/ui-context";
 import { DocIcon } from "@/components/ui/doc-icon";
 import { formatDateTime } from "@/domain/dates";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
-import type { Priority, Task, TaskStatus } from "@/domain/types";
-import { setTaskStatus, updateTask, type TaskChanges } from "@/domain/workspace-actions";
-import { updateWorkspace, useWorkspace } from "@/store/workspace-store";
+import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/domain/types";
+import type { TaskChanges } from "@/domain/workspace-actions";
+import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
 import { card, control, cx, field } from "@/components/ui/styles";
 
 interface TaskDrawerProps {
@@ -18,7 +18,8 @@ interface TaskDrawerProps {
 
 export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
   const { projects, spaces, files, activities } = useWorkspace();
-  const { notify } = useUI();
+  const actions = useWorkspaceActions();
+  const capabilities = useWorkspaceCapabilities();
   const panel = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -40,9 +41,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [task.id]);
 
-  const save = (changes: TaskChanges, message: string) => updateWorkspace((s) => updateTask(s, task.id, changes, message, new Date()));
-  const linked = files.filter((f) => task.linkedFileIds.includes(f.id));
-  const linkable = files.filter((f) => f.spaceId === task.spaceId && !task.linkedFileIds.includes(f.id));
+  const save = (changes: TaskChanges, message: string) => void actions.updateTask(task.id, changes, message);
   const log = activities.filter((a) => a.entityId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
@@ -110,7 +109,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             Trạng thái
             <select
               value={task.status}
-              onChange={(event) => updateWorkspace((s) => setTaskStatus(s, task.id, event.target.value as TaskStatus, new Date()))}
+              onChange={(event) => void actions.setTaskStatus(task.id, event.target.value as TaskStatus)}
               className={cx(field, "mt-2")}
             >
               {TASK_STATUSES.map((s) => (
@@ -148,64 +147,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           </label>
         </div>
 
-        <div className="rounded-lg bg-[#F6F3FB] p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium">Đẩy hạn chót lên Google Calendar</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={task.addToCalendar}
-              aria-label="Đẩy hạn chót lên Google Calendar"
-              onClick={() => save({ addToCalendar: !task.addToCalendar }, task.addToCalendar ? "Tắt đồng bộ lịch" : "Bật đồng bộ lịch")}
-              className={cx(control, "flex w-12 shrink-0 items-center")}
-            >
-              <span className={cx("flex h-6 w-11 items-center rounded-full px-1", task.addToCalendar ? "bg-brand" : "bg-slate-300")}>
-                <span className={cx("h-4 w-4 rounded-full bg-white transition-transform", task.addToCalendar && "translate-x-5")} />
-              </span>
-            </button>
-          </div>
-          <p className="mt-1 text-xs leading-5 text-muted">Giai đoạn 4 mới tạo sự kiện thật trên Google Calendar.</p>
-        </div>
-
-        <section>
-          <h3 className="mb-3 text-sm font-semibold">
-            Tài liệu liên kết <span className="ml-1 text-xs font-normal text-muted">{linked.length}</span>
-          </h3>
-          {linked.map((file) => (
-            <div key={file.id} className="flex items-center gap-2 border-b border-[#EEEBF4]">
-              <DocIcon kind={file.kind} size="sm" />
-              <button type="button" onClick={() => notify("Giai đoạn 3 sẽ mở file thật trên Google Drive.")} className={cx(control, "min-w-0 flex-1 truncate text-left text-sm")}>
-                {file.name}
-              </button>
-              <button
-                type="button"
-                aria-label={`Bỏ liên kết ${file.name}`}
-                onClick={() => save({ linkedFileIds: task.linkedFileIds.filter((id) => id !== file.id) }, `Bỏ liên kết ${file.name}`)}
-                className={cx(control, "flex w-11 items-center justify-center")}
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-          ))}
-          {linkable.length > 0 && (
-            <select
-              aria-label="Liên kết tài liệu trong không gian"
-              value=""
-              onChange={(event) => {
-                const file = files.find((f) => f.id === event.target.value);
-                if (file) save({ linkedFileIds: [...task.linkedFileIds, file.id] }, `Liên kết ${file.name}`);
-              }}
-              className={cx(field, "mt-2")}
-            >
-              <option value="">+ Liên kết tài liệu</option>
-              {linkable.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </section>
+        {capabilities.taskCalendar && <CalendarToggle task={task} save={save} />}
+        {capabilities.taskFileLinks && <LinkedFiles task={task} files={files} save={save} />}
 
         <section>
           <h3 className="mb-4 text-sm font-semibold">Nhật ký hoạt động</h3>
@@ -228,5 +171,79 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
         <p className="border-t border-[#EEEBF4] pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
       </div>
     </aside>
+  );
+}
+
+type SaveTask = (changes: TaskChanges, message: string) => void;
+
+/** Công tắc đẩy hạn chót lên lịch: chỉ khi chế độ hiện tại lưu được `addToCalendar` (`capabilities.taskCalendar`). */
+function CalendarToggle({ task, save }: { task: Task; save: SaveTask }) {
+  return (
+    <div className="rounded-lg bg-[#F6F3FB] p-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium">Đẩy hạn chót lên Google Calendar</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={task.addToCalendar}
+          aria-label="Đẩy hạn chót lên Google Calendar"
+          onClick={() => save({ addToCalendar: !task.addToCalendar }, task.addToCalendar ? "Tắt đồng bộ lịch" : "Bật đồng bộ lịch")}
+          className={cx(control, "flex w-12 shrink-0 items-center")}
+        >
+          <span className={cx("flex h-6 w-11 items-center rounded-full px-1", task.addToCalendar ? "bg-brand" : "bg-slate-300")}>
+            <span className={cx("h-4 w-4 rounded-full bg-white transition-transform", task.addToCalendar && "translate-x-5")} />
+          </span>
+        </button>
+      </div>
+      <p className="mt-1 text-xs leading-5 text-muted">Giai đoạn 4 mới tạo sự kiện thật trên Google Calendar.</p>
+    </div>
+  );
+}
+
+/** Tài liệu liên kết: chỉ khi chế độ hiện tại lưu được `linkedFileIds` (`capabilities.taskFileLinks`). */
+function LinkedFiles({ task, files, save }: { task: Task; files: WorkspaceFile[]; save: SaveTask }) {
+  const { notify } = useUI();
+  const linked = files.filter((f) => task.linkedFileIds.includes(f.id));
+  const linkable = files.filter((f) => f.spaceId === task.spaceId && !task.linkedFileIds.includes(f.id));
+  return (
+    <section>
+      <h3 className="mb-3 text-sm font-semibold">
+        Tài liệu liên kết <span className="ml-1 text-xs font-normal text-muted">{linked.length}</span>
+      </h3>
+      {linked.map((file) => (
+        <div key={file.id} className="flex items-center gap-2 border-b border-[#EEEBF4]">
+          <DocIcon kind={file.kind} size="sm" />
+          <button type="button" onClick={() => notify("Giai đoạn 3 sẽ mở file thật trên Google Drive.")} className={cx(control, "min-w-0 flex-1 truncate text-left text-sm")}>
+            {file.name}
+          </button>
+          <button
+            type="button"
+            aria-label={`Bỏ liên kết ${file.name}`}
+            onClick={() => save({ linkedFileIds: task.linkedFileIds.filter((id) => id !== file.id) }, `Bỏ liên kết ${file.name}`)}
+            className={cx(control, "flex w-11 items-center justify-center")}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      ))}
+      {linkable.length > 0 && (
+        <select
+          aria-label="Liên kết tài liệu trong không gian"
+          value=""
+          onChange={(event) => {
+            const file = files.find((f) => f.id === event.target.value);
+            if (file) save({ linkedFileIds: [...task.linkedFileIds, file.id] }, `Liên kết ${file.name}`);
+          }}
+          className={cx(field, "mt-2")}
+        >
+          <option value="">+ Liên kết tài liệu</option>
+          {linkable.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </section>
   );
 }

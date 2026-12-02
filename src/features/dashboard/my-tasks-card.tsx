@@ -7,8 +7,7 @@ import { OverdueBadge, StatusBadge } from "@/components/ui/badges";
 import { TaskCheckbox } from "@/components/ui/task-checkbox";
 import { isOverdue, relativeDayLabel } from "@/domain/dates";
 import type { Task, TaskStatus } from "@/domain/types";
-import { createTask, toggleTaskDone } from "@/domain/workspace-actions";
-import { updateWorkspace, useWorkspace } from "@/store/workspace-store";
+import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { card, control, cx } from "@/components/ui/styles";
 
 const TABS: { label: string; status: TaskStatus | null }[] = [
@@ -31,6 +30,8 @@ export function MyTasksCard() {
   const { query, today } = useUI();
   const [tab, setTab] = useState<TaskStatus | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
+  const [adding, setAdding] = useState(false);
+  const actions = useWorkspaceActions();
 
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? "Không gắn dự án";
   const visible = tasks
@@ -38,10 +39,14 @@ export function MyTasksCard() {
     .sort(byUrgency)
     .slice(0, MAX_VISIBLE);
 
-  const addQuick = (event: FormEvent) => {
+  // Chờ kết quả: chỉ xoá ô nhập khi tạo thành công (lỗi đã được provider báo qua `notify`).
+  const addQuick = async (event: FormEvent) => {
     event.preventDefault();
-    if (!quickTitle.trim()) return;
-    updateWorkspace((s) => createTask(s, { title: quickTitle, spaceId: spaces[0]?.id ?? null, dueDate: today }, new Date()));
+    if (adding || !quickTitle.trim()) return;
+    setAdding(true);
+    const result = await actions.createTask({ title: quickTitle, spaceId: spaces[0]?.id ?? null, dueDate: today });
+    setAdding(false);
+    if (!result.ok) return;
     setQuickTitle("");
     setTab(null);
   };
@@ -73,7 +78,7 @@ export function MyTasksCard() {
       <ul className="flex-1 border-t border-line-soft">
         {visible.map((task) => (
           <li key={task.id} className="flex items-start gap-1 border-b border-line-soft px-3 py-2.5">
-            <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => updateWorkspace((s) => toggleTaskDone(s, task.id, new Date()))} />
+            <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => void actions.toggleTaskDone(task.id)} />
             <div className="min-w-0 flex-1 py-1">
               <p className={cx("text-sm leading-5", task.status === "DONE" ? "text-muted line-through" : "font-medium")}>{task.title}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -91,11 +96,12 @@ export function MyTasksCard() {
         ))}
         {!visible.length && <li className="p-8 text-center text-sm text-muted">Không có công việc phù hợp.</li>}
       </ul>
-      <form onSubmit={addQuick} className="flex items-center gap-2 px-5 py-2">
+      <form onSubmit={(event) => void addQuick(event)} aria-busy={adding} className="flex items-center gap-2 px-5 py-2">
         <Plus className="h-4 w-4 shrink-0 text-brand" aria-hidden />
         <input
           aria-label="Thêm nhanh công việc mới, nhấn Enter để lưu"
           value={quickTitle}
+          readOnly={adding}
           onChange={(event) => setQuickTitle(event.target.value)}
           placeholder="Thêm nhanh công việc mới..."
           className="min-h-11 w-full min-w-0 rounded text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand"

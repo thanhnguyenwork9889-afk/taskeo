@@ -6,8 +6,7 @@ import { useUI } from "@/components/layout/ui-context";
 import { DueDate, PriorityBadge, StatusBadge } from "@/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
 import type { TaskStatus } from "@/domain/types";
-import { setTaskStatus } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/store/workspace-store";
 import { card, control, cx } from "@/components/ui/styles";
 import type { TaskViewProps } from "./task-table";
 
@@ -15,13 +14,14 @@ const DRAG_TYPE = "text/plain";
 
 export function TaskKanban({ tasks, projects, selectedId, onOpen, onCreate }: TaskViewProps) {
   const { today } = useUI();
+  const actions = useWorkspaceActions();
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
 
   const drop = (event: DragEvent, status: TaskStatus) => {
     event.preventDefault();
     const id = event.dataTransfer.getData(DRAG_TYPE);
-    if (tasks.some((t) => t.id === id)) updateWorkspace((s) => setTaskStatus(s, id, status, new Date()));
+    if (tasks.some((t) => t.id === id)) void actions.setTaskStatus(id, status);
     setDragging(null);
     setDropTarget(null);
   };

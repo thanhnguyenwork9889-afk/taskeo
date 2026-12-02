@@ -5,8 +5,7 @@ import { DueDate, PriorityBadge, StatusBadge } from "@/components/ui/badges";
 import { TaskCheckbox } from "@/components/ui/task-checkbox";
 import { STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
 import type { Task, TaskStatus } from "@/domain/types";
-import { setTaskStatus, toggleTaskDone } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx } from "@/components/ui/styles";
 
 interface TaskListRowProps {
@@ -18,10 +17,11 @@ interface TaskListRowProps {
 
 export function TaskListRow({ task, subtitle, editableStatus = false }: TaskListRowProps) {
   const { today } = useUI();
+  const actions = useWorkspaceActions();
   const done = task.status === "DONE";
   return (
     <li className="flex items-center gap-2 border-t border-[#EFECF4] px-1 py-2">
-      <TaskCheckbox title={task.title} done={done} onToggle={() => updateWorkspace((s) => toggleTaskDone(s, task.id, new Date()))} />
+      <TaskCheckbox title={task.title} done={done} onToggle={() => void actions.toggleTaskDone(task.id)} />
       <div className="min-w-0 flex-1 py-1">
         <p className={cx("text-sm leading-6", done ? "text-muted line-through" : "font-medium")}>{task.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-3">
@@ -34,7 +34,7 @@ export function TaskListRow({ task, subtitle, editableStatus = false }: TaskList
         <select
           aria-label={`Trạng thái ${task.title}`}
           value={task.status}
-          onChange={(event) => updateWorkspace((s) => setTaskStatus(s, task.id, event.target.value as TaskStatus, new Date()))}
+          onChange={(event) => void actions.setTaskStatus(task.id, event.target.value as TaskStatus)}
           className={cx(control, "hidden max-w-36 bg-transparent px-2 text-xs text-muted md:block")}
         >
           {TASK_STATUSES.map((s) => (
