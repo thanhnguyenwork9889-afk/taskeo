@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T028-task-drive-files` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T60** "Gắn file Drive vào công việc (bảng TaskFile, trong drawer task)" (giai đoạn 4 · Google Drive, phụ thuộc T34 = T018). Sheet đã ở `Đang làm` khi khởi tạo, giữ nguyên.
@@ -36,16 +36,16 @@ Nguồn: sheet nhiệm vụ, dòng **T60** "Gắn file Drive vào công việc (
 - Rate limit (T73).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `GET /api/tasks/[id]/files` trả file của công việc theo `createdAt` giảm dần; công việc của user khác / id sai → 404; chưa đăng nhập → 401; demo → 503 (test route).
-- [ ] `POST` với id file Docs/Sheets/Slides hợp lệ → 201, dòng `TaskFile` lưu id file đích + tên + mimeType từ Drive (test server với Drive giả).
-- [ ] `POST` với id lối tắt → lưu id **file đích**; gắn lại cùng đích (qua id gốc hoặc lối tắt) → 409 `already_attached` (test).
-- [ ] `POST` khi chưa có scope `drive.file` → 403 `drive_not_connected` và **không** gọi `getDrive`; công việc của người khác → 404 và **không** gọi Drive (test).
-- [ ] `POST` file thùng rác / mime lạ / Drive 404 / 403 quyền → 404 `invalid_target`; 403 rate limit / lỗi khác / quá hạn → 502, log một dòng không có token / tên file (test).
-- [ ] Công việc đã có 50 file → 409 `too_many_files` (test).
-- [ ] `DELETE` → 204 và dòng bị xoá; file chưa gắn / công việc lạ → 404 (test).
-- [ ] `GET /api/tasks`, `GET/PATCH /api/tasks/[id]` trả `linkedFileIds` đúng thứ tự gắn (test `taskFromRecord` + server).
-- [ ] Mọi truy vấn `TaskFile` đi qua `Task` có `userId` (không có đường đọc / xoá `TaskFile` chỉ theo `taskId`).
-- [ ] Bốn lệnh typecheck / lint / test / build xanh.
+- [x] `GET /api/tasks/[id]/files` trả file của công việc theo `createdAt` giảm dần; công việc của user khác / id sai → 404; chưa đăng nhập → 401; demo → 503 (test route).
+- [x] `POST` với id file Docs/Sheets/Slides hợp lệ → 201, dòng `TaskFile` lưu id file đích + tên + mimeType từ Drive (test server với Drive giả).
+- [x] `POST` với id lối tắt → lưu id **file đích**; gắn lại cùng đích (qua id gốc hoặc lối tắt) → 409 `already_attached` (test).
+- [x] `POST` khi chưa có scope `drive.file` → 403 `drive_not_connected` và **không** gọi `getDrive`; công việc của người khác → 404 và **không** gọi Drive (test).
+- [x] `POST` file thùng rác / mime lạ / Drive 404 / 403 quyền → 404 `invalid_target`; 403 rate limit / lỗi khác / quá hạn → 502, log một dòng không có token / tên file (test).
+- [x] Công việc đã có 50 file → 409 `too_many_files` (test).
+- [x] `DELETE` → 204 và dòng bị xoá; file chưa gắn / công việc lạ → 404 (test).
+- [x] `GET /api/tasks`, `GET/PATCH /api/tasks/[id]` trả `linkedFileIds` đúng thứ tự gắn (test `taskFromRecord` + server).
+- [x] Mọi truy vấn `TaskFile` đi qua `Task` có `userId` (không có đường đọc / xoá `TaskFile` chỉ theo `taskId`).
+- [x] Bốn lệnh typecheck / lint / test / build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 (file mới ở `server/`, `domain/`), 06 (ba route mới, `linkedFileIds`, mã `too_many_files`), 03 nếu có ghi chú về `TaskFile`.
 
@@ -131,15 +131,19 @@ Không còn CRITICAL / HIGH → sang bước 7.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Server lưu và trả file Google Docs / Sheets / Slides gắn vào công việc qua bảng `TaskFile` (không cần migration). Ba route mới `GET` / `POST /api/tasks/[id]/files` và `DELETE /api/tasks/[id]/files/[driveFileId]`; `POST` kiểm công việc thuộc user + trần 50 file trước khi gọi Google, quy id lối tắt về file đích (`resolveDriveTarget`, scope `drive.file`, hạn 10 s, log an toàn), lưu tên / mimeType lấy từ Drive. `linkedFileIds` của `/api/tasks*` trả danh sách thật (tối đa 50, theo thứ tự gắn). `checkTarget` tách sang `server/google/drive-target.ts`, hành vi T018 giữ nguyên. Giao diện chưa đổi: drawer vẫn đọc store demo tới T59.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 10 (đánh dấu ở mục 1). Verifier cuối: typecheck ✅ · lint ✅ · test ✅ 116 file / 3364 test · build ✅. Mọi ghi `TaskFile` chỉ có `create` (sau kiểm sở hữu) và `deleteMany` có `task: { userId }`.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 03 (`TaskFile`), 04 (`server/task-files.ts`, `server/google/drive-target.ts`, `domain/task-files.ts`, `tasks.ts`, `task-record.ts`), 06 (ba route, mã `too_many_files`, `linkedFileIds` + trần 50), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-02
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T60 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo).
 
 **Việc để sau:**
--
+- Giao diện drawer chế độ configured (danh sách file, gắn qua Picker / danh sách `/api/files`, bỏ gắn) — cùng hoặc sau T59.
+- R3: tải lớn của `GET /api/tasks` (tối đa 2000 × 50 id).
+- R5: ghi vào docs 06 rằng công việc đủ 50 file gắn lại file đã có trả `too_many_files` trước `already_attached`.
+- R7: gộp helper mã lỗi Prisma (`task-files.ts`, `projects.ts`).
+- Đồng bộ tên khi file đổi tên trên Drive; dọn `TaskFile` khi file bị xoá; kiểm thứ tự `linkedFileIds` trên DB thật (Prisma bị mock trong test).
