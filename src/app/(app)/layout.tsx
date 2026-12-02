@@ -15,7 +15,8 @@ async function Connection(): Promise<null> {
  * /docs đọc `?type=` trong `generateMetadata`; với `cacheComponents`, Next bắt khai tường minh
  * rằng phần chạy theo request đó là cố ý, nếu không `next build` lỗi
  * `blocking-prerender-metadata-runtime`. Tài liệu bảo đặt marker trong chính trang đó, nhưng ở
- * app này vô tác dụng: lúc prerender, AppShell (client, dữ liệu ở localStorage) trả về
+ * app này vô tác dụng: lúc prerender, AppShell (client; dữ liệu ở localStorage hoặc API qua
+ * TanStack Query) trả về
  * ShellSkeleton và *không* render `children`, nên không gì trong `(app)/**` được render ra HTML
  * — kiểm chứng: `await connection()` ngay thân DocsPage cũng không bị Next ghi nhận. Layout của
  * nhóm (app) là chỗ hẹp nhất còn tác dụng: nó nằm trên AppShell nên thực sự được render, và chỉ
@@ -35,9 +36,9 @@ function DynamicMarker() {
 // Layout không await session: lời gọi getViewer() được truyền xuống dạng Promise,
 // chỉ những chỗ hiện tên / avatar người dùng mới chờ nó (trong <Suspense> riêng).
 //
-// Lưu ý chế độ demo: dữ liệu nằm trong localStorage nên server chỉ render khung chờ,
-// nội dung trang được vẽ hoàn toàn ở trình duyệt. Giai đoạn 2 đưa dữ liệu lên server
-// (Prisma) thì các trang mới thực sự được prerender / stream từ server.
+// Lưu ý: dữ liệu đọc ở trình duyệt (demo: localStorage; giai đoạn 2 / T029: API qua TanStack
+// Query) nên server chỉ render khung chờ, nội dung trang được vẽ hoàn toàn ở client. Khi nào
+// trang lấy dữ liệu ở server (prefetch / stream) thì mới thực sự được prerender từ server.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
