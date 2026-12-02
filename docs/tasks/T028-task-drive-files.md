@@ -74,7 +74,7 @@ Rủi ro / phụ thuộc:
 - Route lồng có `params` dạng Promise (Next 16): đọc `node_modules/next/dist/docs/` trước P5.
 - T027 (`fix/T027-token-decrypt-error`, đang `4-review`) chưa merge; dòng README của T027 và T028 nằm kề nhau → có thể xung đột nhỏ khi merge sau.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
