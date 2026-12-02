@@ -68,7 +68,7 @@ src/
 │   ├── render.tsx        (T024) renderInShell: QueryClientProvider ngoài → UIContext trong → Suspense, đúng thứ tự AppShell; đặt được isDemo / driveConnected; trả spy notify / openCreate / openSearch / router
 │   ├── next-navigation.ts  (T024) factory mock `next/navigation` (useRouter() thật **ném** nếu không có AppRouterContext); `vi.mock` phải khai ở **từng file test**, không ở setupFiles
 │   ├── jsdom-env.test.tsx  (T024) test khói của project `jsdom`: chạy đúng môi trường, matcher jest-dom, cleanup(), stub `scrollIntoView` / `fetch`
-│   └── server-only-stub.ts  Có **từ trước T024**: stub rỗng mà `vitest.config.ts` alias gói `server-only` về, để test node import được file trong `server/`
+│   └── server-only-stub.ts  Có **từ trước T024**: stub rỗng mà `vitest.config.mts` alias gói `server-only` về, để test node import được file trong `server/`
 ├── store/             4. State phía client
 │   └── workspace-store.ts       Store chế độ demo (localStorage)
 ├── components/        5. UI dùng chung

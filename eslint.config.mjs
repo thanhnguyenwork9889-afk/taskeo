@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// Đuôi file test của cả hai vitest project (xem vitest.config.ts).
+// Đuôi file test của cả hai vitest project (xem vitest.config.mts).
 const TEST_FILE_GLOB = "src/**/*.test.{ts,tsx}";
 
 // src/test/ là hạ tầng test: nó import `vitest` và `@testing-library/react`, nên code chạy thật

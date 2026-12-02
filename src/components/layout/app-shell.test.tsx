@@ -109,7 +109,7 @@ function expectSearchDialogOpen(): void {
 
 // File này **không có `beforeEach`**, có chủ ý — hai thứ người đọc dễ tưởng là thiếu:
 //   - Số lần gọi của mọi spy (router giả, `onClose`…) do `clearMocks: true` của project `jsdom` xoá
-//     trước từng test (xem `vitest.config.ts`). Gọi thêm một hàm reset tay là thứ **không gì giữ**:
+//     trước từng test (xem `vitest.config.mts`). Gọi thêm một hàm reset tay là thứ **không gì giữ**:
 //     xoá nó đi thì cả bộ test vẫn xanh (phát hiện N4 của vòng review 2).
 //   - `window.localStorage.clear()` thì **không dọn gì** (review R11): store giữ `let state` cấp
 //     module và `load()` chỉ chạy đúng một lần, nên xoá localStorage sau đó không đổi state đang

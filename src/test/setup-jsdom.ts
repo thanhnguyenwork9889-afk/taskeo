@@ -1,4 +1,4 @@
-// Setup dùng chung cho vitest project "jsdom" (xem vitest.config.ts).
+// Setup dùng chung cho vitest project "jsdom" (xem vitest.config.mts).
 // Chỉ chạy trước các file `*.test.tsx`; test logic thuần `*.test.ts` không nạp file này.
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
