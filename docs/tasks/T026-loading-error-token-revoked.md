@@ -1,0 +1,154 @@
+# T026 · Trạng thái lỗi toàn app + xử lý token Google bị thu hồi
+
+| | |
+|---|---|
+| Nhánh | `feat/T026-loading-error-token-revoked` |
+| Tạo từ | `develop` @ `289b702` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-02 |
+
+Nguồn: sheet nhiệm vụ, dòng **T47** "Loading / empty / error state, xử lý token bị thu hồi" (đã ở `Đang làm`, giữ nguyên).
+
+## 1. Docs – yêu cầu
+
+**Hiện trạng (khảo sát 2026-12-02):**
+
+- Ghi chú sheet ("thiếu loading/error state cho API") đã cũ: từ T015–T023, mọi chỗ ở chế độ configured
+  gọi API (thẻ Lịch hôm nay, trang /calendar, thẻ Hoạt động, /docs + Tài liệu gần đây, dung lượng Drive
+  ở sidebar, hộp thoại tìm kiếm, tạo / gắn tài liệu) đã có đang tải / rỗng / lỗi + Thử lại / lời mời
+  kết nối. Các trang còn chạy store demo (công việc, không gian, dự án) sẽ có trạng thái tải thật ở T59.
+- **Lỗ 1 – token bị thu hồi.** Khi người dùng gỡ quyền của Taskeo ở myaccount.google.com, đổi mật khẩu,
+  hoặc refresh token hết hạn 7 ngày (consent screen còn Testing, T71), Google trả `400 invalid_grant` lúc
+  refresh. `classifyDriveError` (`src/server/google/drive-errors.ts`) xếp lỗi này vào `google` như mọi
+  lỗi gaxios khác, nên cả 8 chỗ gọi `isSilentDriveError` (drive-files ×2, drive-shortcuts, picker-token,
+  drive-provision, drive-storage, calendar-events) trả `error` → route trả **502 "thử lại sau"**. DB vẫn
+  giữ refresh token chết và scope cũ, nên `Viewer.driveConnected` / `calendarConnected` vẫn `true`:
+  người dùng thấy khối lỗi + nút Thử lại vô ích mãi mãi, công tắc ở sidebar vẫn báo "đã kết nối",
+  và mỗi request lại gọi Google một lần vô ích + ghi một dòng `console.error`.
+- **Lỗ 2 – lỗi render.** App không có `error.tsx` hay `global-error.tsx` nào: một lỗi ném ra lúc render
+  ở bất kỳ trang nào trong `(app)` rơi vào trang lỗi mặc định của Next (tiếng Anh, không có nút thử lại,
+  mất cả sidebar).
+
+**Mục tiêu:** token Google bị thu hồi được nhận diện và đưa người dùng về đúng lời mời "Kết nối Google
+Drive / Calendar" sẵn có thay vì lỗi 502 lặp lại; lỗi render có màn hình lỗi tiếng Việt có nút thử lại.
+
+**Phạm vi:**
+- Server: nhận diện `invalid_grant` từ lỗi gaxios (chỉ đọc đúng chuỗi `response.data.error`, so với hằng;
+  không đọc `message` / `config` / header) thành một loại lỗi riêng (vd `revoked`).
+- Loại `revoked` được đối xử như `not_connected` ở cả 8 chỗ gọi: route Drive trả 403 `drive_not_connected`,
+  route Calendar trả 403 `calendar_not_connected`, tạo thư mục best-effort bỏ qua im lặng.
+- Khi gặp `revoked`: xoá token trong dòng Account (dùng lại `buildDisconnectedAccountUpdate`, scope về
+  scope đăng nhập), **chỉ khi** refresh token trong DB vẫn là đúng token vừa dùng (so bản mã hoá), để không
+  xoá token mới nếu người dùng vừa kết nối lại song song. Lần render layout sau, `driveConnected` /
+  `calendarConnected` = `false`, công tắc sidebar hiện "Kết nối".
+- Log đúng một dòng mức cảnh báo cho sự kiện thu hồi (`userId`, loại lỗi), không log token; các request
+  sau không còn gọi Google (vì đã không còn refresh token).
+- Client: các khối đang hiện lời mời kết nối khi nhận 403 `*_not_connected` không cần đổi; xác nhận lại
+  từng chỗ (thẻ Lịch hôm nay, /calendar, /docs, Tài liệu gần đây, dung lượng Drive, tìm kiếm, tạo / gắn tài
+  liệu) và sửa chỗ nào đang hiện lỗi chung thay vì lời mời.
+- `src/app/(app)/error.tsx`: màn hình lỗi trong khung app (giữ sidebar / topbar), chữ tiếng Việt lấy từ
+  `domain/labels.ts`, nút "Thử lại" gọi `retry` (Next 16.3+: tải lại dữ liệu rồi render lại; `reset` chỉ
+  xoá trạng thái lỗi — xem `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/error.md`),
+  không hiện `error.message` ra UI.
+- `src/app/global-error.tsx`: lưới cuối khi chính layout gốc lỗi, có `<html>` / `<body>` riêng, cùng chữ.
+
+**Ngoài phạm vi:**
+- Trạng thái tải / lỗi cho trang công việc, không gian, dự án (còn store demo) → T59.
+- Chuyển hướng về /login khi API trả 401 giữa phiên → T59 (đã ghi ở T022).
+- Phát hiện token bị thu hồi chủ động (không chờ request) và thông báo toast "Quyền Google đã bị thu hồi"
+  ngay lần đầu — để sau; lần này người dùng thấy lời mời kết nối ở chỗ đang xem.
+- Đổi tên `drive-errors.ts` cho đúng phạm vi Drive + Calendar.
+- `loading.tsx` theo route: shell đã có `ShellSkeleton` và mỗi khối có khung chờ riêng.
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Unit test: lỗi gaxios 400 có `response.data.error = "invalid_grant"` → loại `revoked`; 400 khác,
+      401/403 của Drive API, lỗi không phải gaxios → không phải `revoked`; phân loại không đọc `message`.
+- [ ] Unit test cho từng hàm trong 8 chỗ gọi (hoặc hàm dùng chung mà cả 8 đi qua): lỗi `revoked` → kết quả
+      `not_connected` (provision: bỏ qua), không ghi `console.error`.
+- [ ] Unit test: gặp `revoked` thì Account được cập nhật bằng `buildDisconnectedAccountUpdate()` với điều kiện
+      `refresh_token` bằng bản mã hoá đã đọc; DB lỗi khi xoá không làm hàm ném (vẫn trả `not_connected`).
+- [ ] Unit test route (ít nhất `/api/drive/storage` và `/api/calendar/today`): Google `invalid_grant` → 403 kèm
+      đúng `error.code`, không phải 502.
+- [ ] Test jsdom: `(app)/error.tsx` hiện tiêu đề + nút Thử lại, bấm gọi `retry`, không hiện `error.message`.
+- [ ] Mỗi test mới cho bản sửa được làm đỏ bằng cách tạm phá chỗ sửa (ghi ở mục 3).
+- [ ] Kiểm thật trên dev (chế độ configured): thu hồi quyền Taskeo ở myaccount.google.com → mở Tổng quan và
+      /docs → thấy lời mời kết nối (không phải khối lỗi), công tắc sidebar về "Kết nối" sau khi tải lại, kết
+      nối lại thì dữ liệu hiện bình thường. (Cần người dùng thao tác thu hồi.)
+- [ ] 4 lệnh xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (luồng lỗi Google, error boundary) · 06 API (403 `*_not_connected`
+nay gồm cả token bị thu hồi).
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Thêm loại `revoked` (lỗi gaxios + status 400 + `response.data.error === "invalid_grant"`, chỉ đọc đúng chuỗi đó), export `isInvalidGrantError`; `isSilentDriveError` nhận `revoked` | `src/server/google/drive-errors.ts` | `google-integrator` | `drive-errors.test.ts`: invalid_grant → `revoked`; 400 khác, 401/403 Drive, lỗi không phải gaxios → không; getter ném trên `message` chứng minh không đọc; `driveErrorReason` của lỗi revoked → `undefined` |
+| P2 | Trong `getGoogleAuth`: gắn `client.transporter.interceptors.response` (`rejected`) bắt invalid_grant (cả lúc refresh) → `clearRevokedGoogleTokens`: `updateMany` where `providerAccountId` + `refresh_token` = **bản mã hoá đã đọc**, data `buildDisconnectedAccountUpdate()`; không bao giờ ném; xoá + `console.warn` tối đa một lần mỗi client; luôn ném lại lỗi gốc. Bật `forceRefreshOnFailure: true` để access token chết (còn hạn trong DB) gặp 401 thì refresh ngay thay vì 502 tới ~1 giờ | `src/server/google/client.ts` | `google-integrator` | `client.test.ts`: FakeOAuth2 có `transporter.interceptors`; `where` đúng bản mã hoá, `data` đúng; DB lỗi vẫn ném lại lỗi gốc; lỗi khác không chạm DB; warn đúng một lần, không có token trong log; option `forceRefreshOnFailure` được truyền |
+| P3 | Test 8 chỗ gọi: lỗi revoked → `not_connected` (provision: bỏ qua), không `console.error` | `drive-files` / `drive-shortcuts` / `picker-token` / `drive-provision` / `drive-storage` / `calendar-events` `.test.ts` | `google-integrator` | 8 ca như trên |
+| P4 | Test route qua hàm server thật (mock granted-scopes, client, googleapis) | `src/app/api/drive/storage/route.revoked.test.ts`, `src/app/api/calendar/today/route.revoked.test.ts` | `api-builder` | invalid_grant → 403 `drive_not_connected` / `calendar_not_connected`, không phải 502 |
+| P5 | Nhãn tiếng Việt `ERROR_BOUNDARY_LABELS`; `(app)/error.tsx` dùng `retry`; `global-error.tsx` tự import `globals.css`, tự đặt `<html lang="vi"><body>` | `src/domain/labels.ts`, `src/app/(app)/error.tsx`, `src/app/global-error.tsx` | `feature-builder` | `src/app/(app)/error.test.tsx` (jsdom): tiêu đề + nút Thử lại, bấm gọi `retry`, không hiện `error.message`; global-error: `renderToStaticMarkup` có `lang="vi"` + nút |
+| P6 | Cập nhật tài liệu luồng lỗi Google + error boundary | `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
+
+Thứ tự: P1 trước; sau P1 chạy song song P2, P3, P4 (khác file). P5 độc lập, song song từ đầu. P6 cuối.
+
+Khảo sát client (Q3): `drive-files-state`, `today-calendar-state`, `calendar-events-state`, `search-state` đã đổi 403
+`*_not_connected` thành lời mời kết nối; `drive-storage-state` ẩn khối; `create-doc` / `attach-doc` hiện câu "chưa có
+quyền… hãy kết nối". **Không có chỗ nào cần sửa phía client.**
+
+Đã đối chiếu thư viện (google-auth-library 11.3.4, gaxios 8.3.3): `refreshTokenNoCache` ném lại nguyên
+`GaxiosError` (status 400, `response.data.error = "invalid_grant"`), không bọc lại; mỗi client có Gaxios riêng vì
+truyền `transporterOptions`, nên interceptor không rò sang user khác.
+
+Rủi ro / phụ thuộc:
+- AES-GCM dùng IV ngẫu nhiên: phải so **bản mã hoá đọc từ DB**, không `encrypt()` lại rồi so.
+- Interceptor dựa vào `transporter.interceptors` của google-auth-library 11 — ghi chú phiên bản trong code; `rejected` phải ném lại lỗi gốc.
+- Xoá token được `await` trong hạn tổng 10 s; quá hạn thì lần đó vẫn 502 (timeout), việc xoá chạy nốt ở nền, request sau ra 403.
+- `forceRefreshOnFailure` đổi hành vi với mọi 401 của Google API (refresh rồi thử lại một lần) — người dùng duyệt cùng kế hoạch.
+- Hai hộp thoại tạo / gắn tài liệu và công tắc sidebar chỉ cập nhật sau khi tải lại trang (ngoài phạm vi).
+- Nghiệm thu thật cần người dùng thu hồi quyền ở myaccount.google.com.
+
+Kế hoạch do agent `Plan` lập (repo không có agent `planner`).
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T47 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
