@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 type TokensHandler = (tokens: Record<string, unknown>) => void;
+type RejectedHandler = (error: unknown) => unknown;
 
 const db = vi.hoisted(() => ({
   account: { findFirst: vi.fn(), updateMany: vi.fn() },
@@ -9,14 +10,27 @@ const db = vi.hoisted(() => ({
 
 const fake = vi.hoisted(() => {
   const state: { last: FakeOAuth2Instance | null } = { last: null };
+  interface FakeInterceptor {
+    resolved?: (value: unknown) => unknown;
+    rejected?: (error: unknown) => unknown;
+  }
   interface FakeOAuth2Instance {
     options: unknown[];
     setCredentials: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
     handlers: Map<string, (tokens: Record<string, unknown>) => void>;
+    transporter: { interceptors: { request: Set<FakeInterceptor>; response: Set<FakeInterceptor> } };
+    endpoints: { oauth2TokenUrl: string };
+    credentials: Record<string, unknown>;
   }
   class FakeOAuth2 implements FakeOAuth2Instance {
     handlers = new Map<string, (tokens: Record<string, unknown>) => void>();
+    // Giống gaxios 8: mỗi client có Gaxios riêng, interceptors là Set.
+    transporter = {
+      interceptors: { request: new Set<FakeInterceptor>(), response: new Set<FakeInterceptor>() },
+    };
+    endpoints = { oauth2TokenUrl: "https://oauth2.googleapis.com/token" };
+    credentials: Record<string, unknown> = {};
     setCredentials = vi.fn();
     on = vi.fn((event: string, handler: (tokens: Record<string, unknown>) => void) => {
       this.handlers.set(event, handler);
@@ -36,6 +50,7 @@ vi.mock("googleapis", () => ({ google: { auth: { OAuth2: fake.FakeOAuth2 } } }))
 
 import { decrypt, encrypt } from "@/server/crypto";
 import { GOOGLE_HTTP_TIMEOUT_MS, GoogleNotConnectedError, getGoogleAuth } from "./client";
+import { buildDisconnectedAccountUpdate } from "./revoke";
 
 const USER = "user-1";
 const PROVIDER_ACCOUNT_ID = "google-sub-123";
@@ -141,6 +156,38 @@ describe("getGoogleAuth", () => {
         transporterOptions: { timeout: GOOGLE_HTTP_TIMEOUT_MS },
       },
     ]);
+  });
+
+  it("không bật forceRefreshOnFailure (cờ đó refresh cả với 403; hành vi 401 test ở client.real-library.test.ts)", async () => {
+    db.account.findFirst.mockResolvedValue(accountRow());
+
+    await getGoogleAuth(USER);
+
+    expect(lastClient().options[0]).not.toHaveProperty("forceRefreshOnFailure");
+  });
+
+  it("đăng ký đúng một response interceptor có rejected, không có request interceptor", async () => {
+    db.account.findFirst.mockResolvedValue(accountRow());
+
+    await getGoogleAuth(USER);
+
+    const { request, response } = lastClient().transporter.interceptors;
+    expect(request.size).toBe(0);
+    expect(response.size).toBe(1);
+    expect(typeof [...response][0]?.rejected).toBe("function");
+  });
+
+  it("mỗi client có interceptor riêng (không dùng chung giữa các user)", async () => {
+    db.account.findFirst.mockResolvedValue(accountRow());
+    await getGoogleAuth(USER);
+    const first = lastClient();
+    db.account.findFirst.mockResolvedValue(accountRow({ providerAccountId: "google-sub-456" }));
+    await getGoogleAuth("user-2");
+    const second = lastClient();
+
+    expect(second).not.toBe(first);
+    expect(first.transporter.interceptors.response.size).toBe(1);
+    expect(second.transporter.interceptors.response.size).toBe(1);
   });
 
   it("GOOGLE_HTTP_TIMEOUT_MS là số dương hữu hạn, không quá 30 s", () => {
@@ -276,5 +323,244 @@ describe("sự kiện tokens", () => {
     ]) {
       expect(logged).not.toContain(secret);
     }
+  });
+});
+
+/** Lỗi giống GaxiosError (symbol gaxios 8 + config + status), message chứa chuỗi giả làm bí mật. */
+function gaxiosError(status: number, data: unknown, url?: string): Error {
+  const error = new Error(`request failed ${REFRESH} ${ACCESS}`) as Error & Record<string | symbol, unknown>;
+  error.name = "GaxiosError";
+  error.status = status;
+  error.config = {
+    headers: { Authorization: `Bearer ${ACCESS}` },
+    data: `refresh_token=${REFRESH}`,
+    ...(url ? { url: new URL(url) } : {}),
+  };
+  error.response = { status, data };
+  error[Symbol.for("gaxios-gaxios-error")] = "8.3.3";
+  return error;
+}
+
+function invalidGrant(): Error {
+  return gaxiosError(400, { error: "invalid_grant", error_description: "Token has been expired or revoked." });
+}
+
+describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
+  /** Bản mã hoá refresh_token của dòng Account mà findFirst trả về (đặt lại mỗi test). */
+  const STORED = { encryptedRefresh: "" };
+
+  function rejected(): RejectedHandler {
+    const interceptor = [...lastClient().transporter.interceptors.response][0];
+    if (!interceptor?.rejected) throw new Error("Chưa đăng ký response interceptor");
+    return interceptor.rejected;
+  }
+
+  /** Gọi rejected như gaxios (promiseChain.then(resolved, rejected)) và trả lỗi nó ném ra. */
+  async function runRejected(error: unknown): Promise<unknown> {
+    try {
+      await rejected()(error);
+    } catch (thrown) {
+      return thrown;
+    }
+    throw new Error("rejected không ném lại lỗi");
+  }
+
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    const row = accountRow();
+    STORED.encryptedRefresh = row.refresh_token;
+    db.account.findFirst.mockResolvedValue(row);
+    db.account.updateMany.mockResolvedValue({ count: 1 });
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+    errorSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+
+  function allLogs(): string {
+    return JSON.stringify([warnSpy.mock.calls, errorSpy.mock.calls, logSpy.mock.calls]);
+  }
+
+  function expectNoSecretsInLogs() {
+    const logged = allLogs();
+    for (const secret of [REFRESH, ACCESS, STORED.encryptedRefresh, "request failed", "Token has been"]) {
+      expect(logged).not.toContain(secret);
+    }
+  }
+
+  it("xoá token: where có đúng bản mã hoá refresh_token đọc từ DB, data = buildDisconnectedAccountUpdate(); ném lại đúng lỗi gốc", async () => {
+    await getGoogleAuth(USER);
+    const original = invalidGrant();
+
+    const thrown = await runRejected(original);
+
+    expect(thrown).toBe(original);
+    expect(db.account.updateMany).toHaveBeenCalledTimes(1);
+    expect(db.account.updateMany).toHaveBeenCalledWith({
+      where: { provider: "google", providerAccountId: PROVIDER_ACCOUNT_ID, refresh_token: STORED.encryptedRefresh },
+      data: buildDisconnectedAccountUpdate(),
+    });
+    await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledTimes(1));
+    expect(warnSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, error: "invalid_grant" });
+    expect(errorSpy).not.toHaveBeenCalled();
+    expectNoSecretsInLogs();
+  });
+
+  it("invalid_grant lần hai trên cùng client: không updateMany lần nữa, warn đúng một lần", async () => {
+    await getGoogleAuth(USER);
+    const first = invalidGrant();
+    const second = invalidGrant();
+
+    const [thrownA, thrownB] = await Promise.all([runRejected(first), runRejected(second)]);
+    const thrownC = await runRejected(invalidGrant());
+
+    expect(thrownA).toBe(first);
+    expect(thrownB).toBe(second);
+    expect(thrownC).toBeInstanceOf(Error);
+    expect(db.account.updateMany).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("updateMany khớp 0 dòng (đã xoá song song / vừa kết nối lại): không warn, không error", async () => {
+    db.account.updateMany.mockResolvedValue({ count: 0 });
+    await getGoogleAuth(USER);
+    const original = invalidGrant();
+
+    expect(await runRejected(original)).toBe(original);
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("không chờ việc xoá: DB treo thì lỗi gốc vẫn được ném lại ngay", async () => {
+    let release: (value: { count: number }) => void = () => undefined;
+    db.account.updateMany.mockReturnValue(
+      new Promise<{ count: number }>((resolve) => {
+        release = resolve;
+      }),
+    );
+    await getGoogleAuth(USER);
+    const original = invalidGrant();
+    const TIMED_OUT = Symbol("timed-out");
+
+    const result = await Promise.race([
+      runRejected(original),
+      new Promise((resolve) => setTimeout(() => resolve(TIMED_OUT), 200)),
+    ]);
+
+    expect(result).toBe(original);
+    expect(db.account.updateMany).toHaveBeenCalledTimes(1);
+    expect(warnSpy).not.toHaveBeenCalled();
+    release({ count: 1 });
+    await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledTimes(1));
+  });
+
+  it("DB lỗi khi xoá: vẫn ném lại lỗi gốc, console.error chỉ có tên lỗi, không token", async () => {
+    const dbError = new Error(`db down ${STORED.encryptedRefresh} ${REFRESH}`);
+    dbError.name = "PrismaClientKnownRequestError";
+    db.account.updateMany.mockRejectedValue(dbError);
+    await getGoogleAuth(USER);
+    const original = invalidGrant();
+
+    const thrown = await runRejected(original);
+
+    expect(thrown).toBe(original);
+    expect(db.account.updateMany).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalledTimes(1));
+    expect(errorSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, error: "PrismaClientKnownRequestError" });
+    expect(allLogs()).not.toContain("db down");
+    expectNoSecretsInLogs();
+  });
+
+  it("lỗi khác invalid_grant (401, 403, 400 khác, lỗi thường): không chạm DB, ném lại nguyên lỗi", async () => {
+    await getGoogleAuth(USER);
+    const errors = [
+      gaxiosError(401, { error: { code: 401 } }, "https://www.googleapis.com/drive/v3/files"),
+      gaxiosError(403, { error: { code: 403, errors: [{ reason: "insufficientPermissions" }] } }),
+      gaxiosError(400, { error: "invalid_request" }),
+      new TypeError("fetch failed"),
+    ];
+
+    for (const error of errors) {
+      expect(await runRejected(error)).toBe(error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(db.account.updateMany).not.toHaveBeenCalled();
+    expect(db.account.findFirst).toHaveBeenCalledTimes(1);
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("client khác (user khác) xoá riêng, theo đúng dòng Account của nó", async () => {
+    await getGoogleAuth(USER);
+    const handlerA = rejected();
+    const rowB = accountRow({ providerAccountId: "google-sub-456" });
+    db.account.findFirst.mockResolvedValue(rowB);
+    await getGoogleAuth("user-2");
+    const handlerB = rejected();
+
+    await expect(Promise.resolve().then(() => handlerA(invalidGrant()))).rejects.toBeInstanceOf(Error);
+    await expect(Promise.resolve().then(() => handlerB(invalidGrant()))).rejects.toBeInstanceOf(Error);
+
+    expect(db.account.updateMany).toHaveBeenCalledTimes(2);
+    expect(db.account.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { provider: "google", providerAccountId: "google-sub-456", refresh_token: rowB.refresh_token },
+      data: buildDisconnectedAccountUpdate(),
+    });
+    await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("401 từ API: bỏ expiry_date để thư viện refresh đúng một lần", () => {
+  const CREDS = { access_token: ACCESS, refresh_token: REFRESH, expiry_date: EXPIRES_AT * 1000 };
+
+  async function setup() {
+    db.account.findFirst.mockResolvedValue(accountRow());
+    await getGoogleAuth(USER);
+    const client = lastClient();
+    client.credentials = { ...CREDS };
+    client.setCredentials.mockClear();
+    const interceptor = [...client.transporter.interceptors.response][0];
+    if (!interceptor?.rejected) throw new Error("Chưa đăng ký response interceptor");
+    const handler = interceptor.rejected;
+    return {
+      client,
+      run: async (error: unknown) => {
+        await expect(Promise.resolve().then(() => handler(error))).rejects.toBe(error);
+      },
+    };
+  }
+
+  it("401 từ API: setCredentials giữ token, expiry_date = undefined; không chạm DB", async () => {
+    const { client, run } = await setup();
+
+    await run(gaxiosError(401, { error: { code: 401 } }, "https://www.googleapis.com/drive/v3/files?fields=id"));
+
+    expect(client.setCredentials).toHaveBeenCalledTimes(1);
+    expect(client.setCredentials).toHaveBeenCalledWith({ ...CREDS, expiry_date: undefined });
+    expect(db.account.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("403 từ API, 401 từ token endpoint, 401 không có config.url: không đổi credentials", async () => {
+    const { client, run } = await setup();
+
+    await run(gaxiosError(403, { error: { code: 403 } }, "https://www.googleapis.com/drive/v3/files"));
+    await run(gaxiosError(401, { error: "invalid_client" }, "https://oauth2.googleapis.com/token"));
+    await run(gaxiosError(401, { error: { code: 401 } }));
+
+    expect(client.setCredentials).not.toHaveBeenCalled();
   });
 });

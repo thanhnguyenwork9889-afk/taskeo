@@ -46,6 +46,24 @@ function loggedText(spy: ReturnType<typeof vi.spyOn>): string {
   return JSON.stringify(spy.mock.calls);
 }
 
+/**
+ * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
+ * 400 + `response.data.error = "invalid_grant"` (T026).
+ */
+function fakeRevokedError() {
+  const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
+  return Object.assign(error, {
+    name: "GaxiosError",
+    status: 400,
+    [Symbol.for("gaxios-gaxios-error")]: true,
+    config: { url: "https://oauth2.googleapis.com/token", data: `refresh_token=${SECRET_TOKEN}` },
+    response: {
+      status: 400,
+      data: { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+    },
+  });
+}
+
 describe("getPickerAccessToken", () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -137,6 +155,18 @@ describe("getPickerAccessToken", () => {
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockRejectedValue(namedError("GoogleNotConnectedError")),
     });
+
+    // Act
+    const result = await getPickerAccessToken(USER, deps);
+
+    // Assert
+    expect(result).toEqual({ status: "not_connected" });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("returns not_connected without logging when the refresh token is revoked (400 invalid_grant)", async () => {
+    // Arrange
+    const { deps } = fakeDeps({ getAccessToken: vi.fn().mockRejectedValue(fakeRevokedError()) });
 
     // Act
     const result = await getPickerAccessToken(USER, deps);

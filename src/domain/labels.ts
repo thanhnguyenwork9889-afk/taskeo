@@ -124,6 +124,13 @@ export const SEARCH_GROUP_LABEL: Record<SearchGroupId, string> = {
   doc: "Tài liệu",
 };
 
+/** Chữ của màn hình lỗi render (`app/(app)/error.tsx` và `app/global-error.tsx`, T026). */
+export const ERROR_BOUNDARY_LABELS = {
+  title: "Đã có lỗi xảy ra",
+  description: "Trang này gặp sự cố khi hiển thị. Hãy thử lại; nếu vẫn lỗi, tải lại trang.",
+  retry: "Thử lại",
+} as const;
+
 export interface SpacePaletteEntry {
   /** Màu chính (hex). */
   color: string;

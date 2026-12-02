@@ -66,6 +66,24 @@ function fakeGaxiosError(status: number) {
   });
 }
 
+/**
+ * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
+ * 400 + `response.data.error = "invalid_grant"` (T026).
+ */
+function fakeRevokedError() {
+  const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
+  return Object.assign(error, {
+    name: "GaxiosError",
+    status: 400,
+    [Symbol.for("gaxios-gaxios-error")]: true,
+    config: { url: "https://oauth2.googleapis.com/token", data: `refresh_token=${SECRET_TOKEN}` },
+    response: {
+      status: 400,
+      data: { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+    },
+  });
+}
+
 let errorSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -178,6 +196,15 @@ describe("getDriveStorageQuota", () => {
 
     await expect(getDriveStorageQuota(USER, deps)).resolves.toEqual({ status: "error" });
     expectSafeSingleLog({ userId: USER, error: "GaxiosError", status: 500 });
+  });
+
+  it("token bị thu hồi (400 invalid_grant) → not_connected, không console.error", async () => {
+    const { drive, get } = fakeDrive();
+    get.mockRejectedValue(fakeRevokedError());
+    const { deps } = fakeDeps(drive);
+
+    await expect(getDriveStorageQuota(USER, deps)).resolves.toEqual({ status: "not_connected" });
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("hasDriveScope ném → error, log an toàn, không gọi getDrive", async () => {

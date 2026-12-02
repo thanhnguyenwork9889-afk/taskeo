@@ -97,6 +97,24 @@ function fakeGaxiosError(status: number) {
   });
 }
 
+/**
+ * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
+ * 400 + `response.data.error = "invalid_grant"` (T026).
+ */
+function fakeRevokedError() {
+  const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
+  return Object.assign(error, {
+    name: "GaxiosError",
+    status: 400,
+    [Symbol.for("gaxios-gaxios-error")]: true,
+    config: { url: "https://oauth2.googleapis.com/token", data: `refresh_token=${SECRET_TOKEN}` },
+    response: {
+      status: 400,
+      data: { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+    },
+  });
+}
+
 let errorSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -276,6 +294,16 @@ describe("provisionSpaceFolder", () => {
 
     await expect(provisionSpaceFolder(USER, SPACE, deps)).resolves.toBeNull();
     expectSafeSingleLog({ userId: USER, spaceId: "space-1", error: "GaxiosError", status: 403 });
+  });
+
+  it("token bị thu hồi (400 invalid_grant) → null, không ném, không console.error", async () => {
+    const { drive, list, create } = fakeDrive();
+    list.mockRejectedValue(fakeRevokedError());
+    const { deps } = fakeDeps(drive);
+
+    await expect(provisionSpaceFolder(USER, SPACE, deps)).resolves.toBeNull();
+    expect(create).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("hasDriveScope ném → null, log an toàn (không message)", async () => {
@@ -486,6 +514,15 @@ describe("provisionProjectFolder", () => {
       error: "GaxiosError",
       status: 404,
     });
+  });
+
+  it("token bị thu hồi (400 invalid_grant) → null, không ném, không console.error", async () => {
+    const { drive, create } = fakeDrive();
+    create.mockRejectedValue(fakeRevokedError());
+    const { deps } = fakeDeps(drive);
+
+    await expect(provisionProjectFolder(USER, INPUT, deps)).resolves.toBeNull();
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("không có scope → không gọi getDrive, null, không log", async () => {

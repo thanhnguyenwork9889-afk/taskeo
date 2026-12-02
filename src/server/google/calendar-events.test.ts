@@ -136,6 +136,24 @@ function fakeGaxiosError(status: number) {
   });
 }
 
+/**
+ * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
+ * 400 + `response.data.error = "invalid_grant"` (T026).
+ */
+function fakeRevokedError() {
+  const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
+  return Object.assign(error, {
+    name: "GaxiosError",
+    status: 400,
+    [Symbol.for("gaxios-gaxios-error")]: true,
+    config: { url: "https://oauth2.googleapis.com/token", data: `refresh_token=${SECRET_TOKEN}` },
+    response: {
+      status: 400,
+      data: { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+    },
+  });
+}
+
 let errorSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -273,6 +291,15 @@ describe("getTodayCalendarEvents", () => {
 
     await expect(getTodayCalendarEvents(USER, WINDOW, deps)).resolves.toEqual({ status: "error" });
     expectSafeSingleLog({ userId: USER, error: "GaxiosError", status });
+  });
+
+  it("token bị thu hồi (400 invalid_grant) → not_connected, không console.error", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockRejectedValue(fakeRevokedError());
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getTodayCalendarEvents(USER, WINDOW, deps)).resolves.toEqual({ status: "not_connected" });
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("lỗi lạ mang token trong message → log chỉ có tên lỗi", async () => {
@@ -538,6 +565,17 @@ describe("getCalendarEventsInRange", () => {
 
     await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
     expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "GaxiosError", status });
+  });
+
+  it("token bị thu hồi (400 invalid_grant) → not_connected, không console.error", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockRejectedValue(fakeRevokedError());
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
+      status: "not_connected",
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("lỗi mang token trong config.headers.authorization / response.config → không đối số log nào chứa token", async () => {
