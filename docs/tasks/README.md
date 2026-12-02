@@ -29,7 +29,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T022 | [Thẻ Hoạt động lấy số liệu thật từ API](T022-activity-card-api.md) | `feat/T022-activity-card-api` | done | `da6648e` |
 | T023 | [Hộp thoại tìm kiếm Ctrl+K (công việc, dự án, không gian, tên file Drive)](T023-search-palette.md) | `feat/T023-search-palette` | done | `1b3806f` |
 | T024 | [Hạ tầng test component (vitest project dùng jsdom)](T024-jsdom-component-tests.md) | `test/T024-jsdom-component-tests` | done | `d1abb40` |
-| T025 | [Nâng Vitest 3 → 4 (dọn advisory devDependency)](T025-upgrade-vitest.md) | `chore/T025-upgrade-vitest` | 6-rereview | — |
+| T025 | [Nâng Vitest 3 → 4 (dọn advisory devDependency)](T025-upgrade-vitest.md) | `chore/T025-upgrade-vitest` | done | `<hash>` |
 
 ## Việc chờ làm (backlog)
 

@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T025-upgrade-vitest` |
 | Tạo từ | `develop` @ `751935b` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: **không có dòng trong sheet**. Việc này do review bảo mật của T024 nêu ra và người dùng yêu cầu
@@ -44,7 +44,8 @@ không có `dependencies` nào), và **không file runtime nào** trong `@prisma
 **không bao giờ được nạp lúc chạy**; nó chỉ đi cùng CLI `prisma`.
 
 **Phạm vi người dùng đã chọn** (sau khi biết hai dữ kiện trên và việc Prisma 8 RC sẽ bỏ các lệnh của
-Prisma 7): **chỉ vitest, không prisma.**
+Prisma 7 (nguồn: release notes `8.0.0-rc.24` — **trang hướng dẫn nâng cấp 6→7 chính thức trả 404**,
+nên đây là bằng chứng gián tiếp, không phải tài liệu nâng cấp)): **chỉ vitest, không prisma.**
 - Nâng `vitest` 3.2.7 → **4.1.12**. ~~Rồi → 5.1.2~~ và ~~`jest-dom` → 8~~: **đã cắt**.
 - Phát sinh sau P2, không có trong kế hoạch duyệt ban đầu: đổi `vitest.config.ts` → **`.mts`**, vì
   vitest 4 kéo theo vite 8 và vite 8 in cảnh báo `configLoader` **ba lần mỗi lần `npm test`**. Không
@@ -52,12 +53,13 @@ Prisma 7): **chỉ vitest, không prisma.**
 - `npm audit fix` **thường** (không `--force`) cho `cross-spawn`.
 - Rà `vitest.config.ts` và toàn bộ file test theo danh sách breaking change đã tra từ tài liệu chính
   thức (chép vào mục 2), sửa chỗ nào thật sự dính.
-- Cập nhật `docs/07-workflow.md` nếu quy tắc viết test đổi theo (vd. `clearMocks` nay là mặc định).
+- Rà `docs/07-workflow.md` xem quy tắc viết test có chỗ nào thành sai sau khi nâng không.
 
 **Ngoài phạm vi:**
 - **Prisma 6 → 7** — người dùng đã chọn để lại. Lý do: nó là major đụng `generator` trong schema,
   client sinh ra và CLI migrate, tức đụng lớp DB của một app đã deploy, cho một advisory chỉ ảnh
-  hưởng CLI trên máy dev; và Prisma 8 RC sẽ bỏ các lệnh của Prisma 7 nên có thể phải làm lại. Hai
+  hưởng CLI trên máy dev; và Prisma 8 RC sẽ bỏ các lệnh của Prisma 7 nên có thể phải làm lại (nguồn: release
+  notes `8.0.0-rc.24`; trang hướng dẫn nâng cấp 6→7 chính thức **404**). Hai
   advisory `deepmerge-ts` / `effect` vì vậy **vẫn còn** sau T025 — ghi rõ ở mục 7.
 - Nâng Next / React / Tailwind / ESLint.
 - Thêm `npm audit` vào CI hay bật Dependabot — đó là T68.
@@ -110,14 +112,14 @@ ba của `test`/`describe` · `vi.restoreAllMocks` không còn reset spy automoc
 `mock.invocationCallOrder` bắt đầu từ 1 · `beforeEach`/`afterEach` đổi sang thứ tự stack (muốn kiểu
 Jest thì `sequence.hooks: 'list'`) — **đây là mục đáng ngờ nhất với repo**, phải chạy test rồi xem.
 
-**v4 → v5, ba mặc định đổi (nguy hiểm nhất vì âm thầm):**
+**v4 → v5 ~~(ĐÃ CẮT — giữ lại làm tư liệu cho lần nâng sau)~~, ba mặc định đổi:**
 1. `clearMocks` mặc định **`true`** — repo đang đặt tay cho project `jsdom`; project `node` thì
    **chưa**, nên v5 sẽ đổi hành vi của 3106 test node.
 2. `extends` của project inline mặc định **`true`**, và mảng như `setupFiles` nay **nối thêm** chứ
    không ghi đè — repo đang đặt `extends: true` tay ở cả hai project.
 3. `sharedViteServer` mặc định bật.
 
-**v5, mục khác:** `vi.mock` / `vi.unmock` / `vi.hoisted` gọi **lồng trong hàm** nay **ném lỗi**
+**v5 ~~(ĐÃ CẮT)~~, mục khác:** `vi.mock` / `vi.unmock` / `vi.hoisted` gọi **lồng trong hàm** nay **ném lỗi**
 (trước chỉ cảnh báo) · `.resolves` / `.rejects` thiếu `await` nay **fail** (đã quét: **258/258 chỗ
 đều có `await`** ✅) · `test.sequential` bị xoá · `-t` khớp tên có ` > ` giữa các cấp · `toThrow('')`
 đổi nghĩa · bỏ nhiều entry point (`vitest/reporters`, `vitest/snapshot`…) · reporter `json`/`junit`
@@ -128,20 +130,20 @@ ghi ra file thay vì stdout · không còn tìm config ở thư mục cha.
 | P1 | `npm audit fix` **thường** (không `--force`) cho `cross-spawn`, commit riêng để tách khỏi phần nâng major | `package-lock.json` | `feature-builder` | — (chạy lại 3160 test) |
 | P2 | Nâng `vitest` 3.2.7 → **4.1.12**, rà theo danh sách v3→v4 ở trên, sửa chỗ thật sự dính. Đặc biệt soi `sequence.hooks` (đổi thứ tự hook) và `exclude` mặc định | `package.json`, `package-lock.json`, `vitest.config.ts` nếu cần, file test nếu cần | `feature-builder` | — (3160 test phải xanh; nếu phải sửa test thì nói rõ vì sao) |
 | ~~P3~~ | **ĐÃ CẮT** (người dùng quyết sau P2, xem mục 1). Nâng `vitest` 4 → **5.1.2** + `@testing-library/jest-dom` 7 → **8.x**. Xử lý **tường minh** ba mặc định đổi: với mỗi cái, quyết giữ khai báo tay hay bỏ, và **chứng minh bằng đột biến** nếu bỏ. Rà `vi.mock` lồng trong hàm | như trên | `feature-builder` | — |
-| P4 | Chạy `npm audit` và ghi số thật trước / sau; cập nhật `docs/07-workflow.md` nếu quy tắc viết test đổi theo mặc định mới của v5 | `docs/07-workflow.md`, file nhiệm vụ | tự làm | — |
+| P4 | **Phát sinh sau P2, ngoài kế hoạch người dùng đã duyệt:** đổi `vitest.config.ts` → `.mts` để dọn cảnh báo `configLoader` mà vite 8 (bị vitest 4 kéo theo) in 3 lần mỗi lần chạy test, kèm quét lại mọi chỗ gọi tên file đó. Cộng việc đã có trong kế hoạch: chạy `npm audit` ghi số thật trước / sau, và rà `docs/07-workflow.md` (kết quả: **không** phải sửa) | `docs/07-workflow.md`, file nhiệm vụ | tự làm | — |
 
 **Thứ tự: P1 → P2 → P3 → P4, tuần tự.** Không phần nào chạy song song được — cả ba phần đầu đều sửa
 `package.json` + lockfile, và cả mục đích của việc tách P2/P3 là **biết bước nào gây ra lỗi gì**.
 
 Rủi ro / phụ thuộc:
-- **`clearMocks` mặc định `true` ở v5 sẽ chạm 3106 test của project `node`**, vốn chưa bao giờ chạy
+- ~~(ĐÃ CẮT cùng P3)~~ **`clearMocks` mặc định `true` ở v5 sẽ chạm 3106 test của project `node`**, vốn chưa bao giờ chạy
   với cờ đó. Đây là rủi ro lớn nhất của cả nhiệm vụ: nó có thể làm **đỏ** một loạt test (dễ thấy, dễ
   sửa) hoặc tệ hơn là làm **xanh** một test vốn đang dựa vào mock giữ lịch sử qua các ca (âm thầm).
   Nếu P3 làm đỏ nhiều test node, **đừng** vội đặt `clearMocks: false` cho xong — phải xem từng ca là
   nó đang dựa vào cái gì.
 - **`beforeEach`/`afterEach` đổi thứ tự ở v4**: repo có nhiều file dùng hook lồng nhau
   (`describe` trong `describe`). Nếu đỏ thì cân nhắc `sequence.hooks: 'list'` nhưng phải nói rõ lý do.
-- `jest-dom` 8 có thể đổi thông điệp matcher; test nào khẳng định trên **chuỗi thông điệp lỗi** sẽ đỏ.
+- ~~(ĐÃ CẮT cùng P3)~~ `jest-dom` 8 có thể đổi thông điệp matcher; test nào khẳng định trên **chuỗi thông điệp lỗi** sẽ đỏ.
 - Lockfile: tuyệt đối không `--force` / `--legacy-peer-deps`. Nếu gặp ERESOLVE thì **dừng và báo**,
   đừng ép qua — đó đúng là cách T024 xử lý khi `jest-dom` 8 không cài được.
 - Hai advisory của chuỗi `prisma` **sẽ vẫn còn** sau nhiệm vụ này. Đó là chủ ý, không phải thiếu sót.
@@ -156,7 +158,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) 
 | P1 `npm audit fix` cross-spawn | `9527240` | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 17,1 s | ✅ |
 | P2 vitest 3.2.7 → 4.1.12 | `395e053` | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 12,1 s | ✅ |
 | ~~P3~~ vitest 5 + jest-dom 8 | **ĐÃ CẮT** (người dùng quyết sau P2, lý do ở mục 1) | — | — | — | — | — |
-| P4 dọn cảnh báo + sổ sách | chưa commit | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 12,1 s | ✅ |
+| P4 dọn cảnh báo + sổ sách | `ed6d28b` | — (chạy lại 3160) | ✅ | ✅ | ✅ 3160 / 12,1 s | ✅ |
 
 **Advisory (`npm audit`), số thật:**
 
@@ -211,7 +213,7 @@ TypeScript — nhiệm vụ không đụng một dòng code chạy thật, nên 
 | R2 | MEDIUM | mục 1 "Mục tiêu", "Phạm vi", "Tài liệu bị ảnh hưởng"; `docs/tasks/README.md` | Claude thu hẹp phần **tiêu chí nghiệm thu** khi cắt P3 nhưng **để nguyên phần văn xuôi** vẫn mô tả vitest 5 + jest-dom 8. Ai đọc từ đầu mục 1 sẽ hiểu sai phạm vi. README còn tên "3 → 5". Và "`docs/04` nhiều khả năng không phải sửa" — thực tế đã sửa ở `ed6d28b` | layer |
 | R3 | MEDIUM | mục 2, dòng P4 | Mô tả P4 trong kế hoạch là "ghi số audit + sửa `docs/07`", còn P4 **thật sự** làm là đổi `vitest.config.ts` → `.mts`. Việc đó **không có trong kế hoạch người dùng đã duyệt** — hợp lý và nhỏ, nhưng sổ ghi không nói nó là phần phát sinh sau | layer |
 | R4 | LOW | mục 1 bảng advisory, mục 3 hàng "Trước" | Quy advisory về gói không khớp npm: ba node critical là `tinypool`, `cross-spawn` **và `vitest`** (bản thân nó cũng là node critical vì phụ thuộc `tinypool`), không phải như bảng ghi; `@vitest/mocker` có **2** advisory moderate chứ không phải 1. Và hai hàng "Trước"/"Sau" dùng hai đơn vị đếm khác nhau | security |
-| R5 | LOW | mục 3 dòng P4, dòng tiêu chí commit | Ghi "chưa commit" trong khi `ed6d28b` đã có; dòng tiêu chí chỉ liệt hai hash | layer |
+| R5 | LOW | mục 3 dòng P4, dòng tiêu chí commit | Ghi "`ed6d28b`" trong khi `ed6d28b` đã có; dòng tiêu chí chỉ liệt hai hash | layer |
 | R6 | LOW | mục 1 | Câu "Prisma 8 RC sẽ bỏ các lệnh của Prisma 7" là lý do chính để hoãn prisma, nhưng không nêu nguồn | layer |
 | R7 | LOW | toàn repo | Không có `.github/workflows`, nên hai advisory prisma còn lại **không có gì canh tự động** — theo dõi hoàn toàn bằng tay. Không phải thiếu sót của T025 (đó là T68), chỉ ghi để lời hứa "cố ý để lại" không trôi mất | security |
 
@@ -249,19 +251,84 @@ Kết quả 4 lệnh sau khi sửa: xem mục 7 (lượt `verifier` cuối).
 
 ## 6. Review lại
 
-Vòng 1:
+### Vòng 1 — `git diff ed6d28b..HEAD`
+
+Chỉ gọi vai `layer`: bước 5 **chỉ sửa tài liệu**, không một dòng code, nên việc duy nhất cần kiểm là
+tài liệu nay có nói đúng sự thật không.
+
+**Không CRITICAL, không HIGH.** Nhưng nó bắt đúng một lỗi cùng họ với thứ chính T025 đang phê bình:
+
+> **Mục 5 ghi "đã sửa" cho R3, R6, R7 trong khi văn bản thật chưa sửa** (R5 sửa dở — điền hash vào
+> dòng tiêu chí nhưng quên dòng trong bảng mục 3).
+
+Một sổ ghi tự nhận là trung thực — mục 5 vừa viết hẳn một đoạn về việc **giữ lại câu sai thay vì
+xoá** — thì không được có câu "đã sửa" sai. Đã sửa đủ 5 chỗ, và lần này **kiểm lại bằng `grep`** chứ
+không tự tin:
+
+| Việc | Trạng thái |
+|---|---|
+| Điền `ed6d28b` vào dòng P4 bảng mục 3 | ✅ (`grep "chưa commit"` = 0) |
+| Nguồn `8.0.0-rc.24` + chú thích trang nâng cấp **404** vào mục 1 | ✅ (3 chỗ nhắc nguồn) |
+| Dòng P4 mục 2 nói rõ đổi `.mts` là **phát sinh ngoài kế hoạch đã duyệt** | ✅ |
+| Gắn nhãn ~~ĐÃ CẮT~~ cho các phần v4→v5 và bullet rủi ro của P3 | ✅ (6 nhãn) |
+| R7 vào "Việc để sau" | ✅ (mục 7) |
+
+Vai layer cũng xác nhận lại R1 **bằng chính các lệnh** chứ không đọc văn bản: lockfile `dev = false`
+cho cả bốn gói, `npm audit --omit=dev` vẫn báo 4 high, `@prisma/config` nằm trong `devDependencies`
+của `@prisma/client`, và `grep 'require("@prisma/config")' runtime/*.js` không ra file nào. Mục 1 nay
+khớp từng chi tiết, và **vẫn giữ cả câu sai lẫn lý do nó sai**.
 
 ## 7. Final
 
 **Tóm tắt:**
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+`npm audit` từ **8 node gói / 7 advisory gốc** xuống **4 node / 2 advisory gốc**, và hai cái còn lại
+là chuỗi `prisma` mà người dùng **cố ý** để lại. Không còn advisory nào của `vitest` hay `cross-spawn`.
+3160 test xanh nguyên, **không phải sửa một dòng code chạy thật nào**, và `npm test` còn **nhanh hơn**
+(17,9 s → 16 s; có lúc đo được 12 s).
 
-**Tài liệu đã cập nhật:**
+Ba điều đáng ghi hơn cả con số:
 
-**Merge vào develop:** commit `<hash>`, ngày
+1. **Phạm vi bị cắt một nửa giữa chừng, và đó là kết quả tốt.** Kế hoạch duyệt ban đầu là lên vitest
+   5 + `jest-dom` 8. Nhưng **vitest 4 đã dọn xong toàn bộ advisory của vitest** (`tinypool` biến khỏi
+   cây, `@vitest/mocker` lên bản vá), nên P3 mất hết động cơ bảo mật và chỉ còn mục đích mở khoá một
+   bản `jest-dom` không mang lại gì cụ thể — đổi lấy ba mặc định đổi của v5, trong đó `clearMocks`
+   chạm 3106 test của project `node`. Dừng đúng lúc đáng giá hơn làm cho trọn kế hoạch.
+2. **Lập luận "production không dính" của Claude ban đầu SAI** (R1). `@prisma/client` khai
+   `peerDependencies: { prisma: "*" }` optional, nên npm xếp cả bốn gói vào **nhánh production**:
+   lockfile ghi `dev = false`, `npm audit --omit=dev` vẫn báo đủ. Kết luận vẫn đúng nhưng vì lý do
+   khác — `@prisma/config` nằm trong `devDependencies` của chính `@prisma/client` đã publish và không
+   file runtime nào `require` nó. **Mục 1 giữ lại cả câu sai lẫn lý do nó sai**, vì lập luận đó đã
+   được dùng để thuyết phục người dùng hoãn prisma; xoá đi là giấu mất cơ sở của một quyết định.
+3. **Vòng review lại bắt được mục 5 ghi "đã sửa" cho ba thứ chưa sửa.** Cùng một cơ chế đã gây ra mọi
+   phát hiện lớn của T023 / T024: **một tuyên bố không được kiểm lại**. Lần sửa thứ hai xác nhận từng
+   mục bằng `grep` thay vì trí nhớ.
+
+**Tiêu chí nghiệm thu:** tất cả đã đánh dấu ở mục 1 — 7 mục `[x]` đạt, 2 mục `[~]` **không còn áp
+dụng** sau khi cắt P3 (chúng nói về ba mặc định của v5), 1 mục `[x]` ghi chính việc cắt phạm vi.
+
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (tên file config → `.mts`), `docs/tasks/README.md`.
+`docs/07-workflow.md` **không** phải sửa — đã kiểm: mục "Hai tầng test" không nêu tên file config và
+không khẳng định gì về các mặc định mà v4 đổi. Không đổi 01, 02, 03, 06.
+
+**Merge vào develop:** commit `<hash>`, 2026-12-02
 
 **Sheet nhiệm vụ:** không có dòng trong sheet (xem dòng *Nguồn*)
 
 **Việc để sau:**
--
+- **Hai advisory của chuỗi `prisma` vẫn còn và không có gì canh tự động** — repo chưa có
+  `.github/workflows`, nên việc theo dõi hoàn toàn bằng tay. Đó là **T68** ("Bật Dependabot +
+  `npm audit` trong CI"). Khi làm T68, nhớ: `npm audit` phải chạy **không** `--omit=dev`, vì bốn gói
+  đó nằm trong nhánh production theo cách npm đếm (peer optional) dù mã của chúng không được nạp lúc
+  chạy — xem phần đính chính ở mục 1.
+- **Nâng `prisma` 6 → 7** khi Prisma 8 ra bản ổn định, hoặc sớm hơn nếu có lý do thật. T025 cố ý hoãn:
+  đó là major đụng `generator` trong schema, client sinh ra và CLI migrate — tức lớp DB của một app
+  đã deploy — cho một advisory mà mã dễ tổn thương không bao giờ được nạp lúc chạy.
+- **Nâng `vitest` 4 → 5 + `@testing-library/jest-dom` 7 → 8** khi có lý do thật. T025 cắt vì vitest 4
+  đã dọn xong advisory nên v5 không còn động cơ bảo mật. Tư liệu nghiên cứu cho lần đó **đã để sẵn ở
+  mục 2** (ba mặc định đổi: `clearMocks` chạm 3106 test node, `extends`, `sharedViteServer`; `vi.mock`
+  lồng trong hàm nay ném lỗi; `.resolves`/`.rejects` thiếu `await` nay fail — repo đã quét: 258/258
+  chỗ đều có `await`).
+- `npm install` in `npm warn allow-scripts` cho 4 gói có install script (`@prisma/client`,
+  `@prisma/engines`, `prisma`, `fsevents`) — **có từ trước T025**, không gói mới nào thêm. Siết thì
+  làm cùng T68.
