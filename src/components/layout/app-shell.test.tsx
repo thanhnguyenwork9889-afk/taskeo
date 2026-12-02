@@ -65,7 +65,7 @@ const VIEWER: ViewerInfo = {
 };
 
 /**
- * `SessionGuard` gọi `use(viewerPromise)` trong một `<Suspense>` **bên trong** `AppShell`, nên lượt
+ * `WorkspaceGate` gọi `use(viewerPromise)` trong một `<Suspense>` **bên trong** `AppShell`, nên lượt
  * render đầu treo một tick kể cả với promise đã resolve → phải `await act(...)`, nếu không React in
  * cảnh báo "A component suspended inside an `act` scope, but the `act` call was not awaited" và
  * hàng chờ render không được xả.

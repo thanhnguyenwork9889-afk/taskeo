@@ -1,38 +1,24 @@
 "use client";
 
-import { Suspense, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toISODate } from "@/domain/dates";
-import { useSessionStart, useWorkspaceState } from "@/store/workspace-store";
+import { useSessionStart } from "@/store/workspace-store";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "./drive-notice";
 import { MobileNav } from "./mobile-nav";
 import { QueryProvider } from "./query-provider";
 import { SearchDialog } from "./search-dialog";
 import { isSearchShortcut } from "./search-hotkey";
+import { ShellSkeleton } from "./shell-skeleton";
 import { Sidebar } from "./sidebar";
 import { MobileHeader, Topbar } from "./topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "./ui-context";
+import { WorkspaceGate } from "./workspace-gate";
+
+export { ShellSkeleton };
 
 const TOAST_MS = 3500;
-
-export function ShellSkeleton() {
-  return (
-    <div className="flex min-h-screen items-center justify-center text-sm text-muted" role="status">
-      Đang tải không gian làm việc...
-    </div>
-  );
-}
-
-/** Đã bật đăng nhập mà phiên không hợp lệ (cookie hết hạn, bị thu hồi) thì về /login. */
-function SessionGuard({ viewerPromise }: { viewerPromise: Promise<ViewerInfo | null> }) {
-  const viewer = use(viewerPromise);
-  const router = useRouter();
-  useEffect(() => {
-    if (!viewer) router.replace("/login");
-  }, [viewer, router]);
-  return null;
-}
 
 /** `?drive=<mã>` (wrong-account từ callback signIn, disconnected / disconnect-failed từ ngắt kết nối Drive…) → hiện thông báo rồi bỏ tham số khỏi URL. */
 function DriveNotice() {
@@ -50,46 +36,33 @@ function DriveNotice() {
   return null;
 }
 
-interface AppShellProps {
-  viewerPromise: Promise<ViewerInfo | null>;
-  children: ReactNode;
+
+function Toast({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      className="fixed bottom-24 left-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 rounded-xl border border-[#DED7EE] bg-white px-5 py-4 text-sm shadow-lg md:bottom-6"
+    >
+      {message}
+    </div>
+  );
 }
 
-export function AppShell({ viewerPromise, children }: AppShellProps) {
-  const workspace = useWorkspaceState();
-  const now = useSessionStart();
-  const [query, setQuery] = useState("");
-  const [toast, setToast] = useState("");
+interface ShellFrameProps {
+  children: ReactNode;
+  createRequest: CreateRequest | null;
+  onCloseCreate: () => void;
+  searchOpen: boolean;
+  onCloseSearch: () => void;
+}
+
+/**
+ * Phần shell đọc workspace (sidebar, topbar, trang, hộp thoại tạo mới / tìm kiếm). Chỉ render
+ * **bên trong** `WorkspaceGate`, tức đã có provider và `useWorkspace()` đọc đúng nguồn của phiên.
+ */
+function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onCloseSearch }: ShellFrameProps) {
+  const { setQuery } = useUI();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [createRequest, setCreateRequest] = useState<CreateRequest | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  const openSearch = useCallback(() => setSearchOpen(true), []);
-
-  // Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. `preventDefault` kể cả khi không
-  // mở gì, để trình duyệt không nhảy vào ô tìm kiếm của nó (Firefox) và kéo focus ra khỏi hộp thoại
-  // đang mở. Đang có hộp thoại thì **không** mở thêm: hai `Modal` xếp lớp là hai `aria-modal` cùng
-  // lúc, trùng `id="modal-title"`, và Esc đóng cả hai rồi focus rơi về `<body>`.
-  //
-  // Hỏi DOM chứ không liệt kê state của từng hộp thoại: repo có 10 chỗ render `<Modal>`, trong đó
-  // sáu cái nằm ở `features/` và `drive-switch.tsx` với state cục bộ mà `AppShell` không thấy được
-  // (vòng review lại bắt đúng chỗ này — bản đầu chỉ biết hộp thoại tạo mới và chính nó).
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!isSearchShortcut(event)) return;
-      event.preventDefault();
-      if (document.querySelector('[role="dialog"]') !== null) return;
-      openSearch();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openSearch]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(""), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   // Menu mobile: Esc để đóng.
   useEffect(() => {
@@ -104,66 +77,126 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
     setQuery("");
-  }, []);
+  }, [setQuery]);
+
+  return (
+    <>
+      {menuOpen && (
+        <button type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" />
+      )}
+      <Sidebar open={menuOpen} onNavigate={closeMenu} />
+      <div className="lg:ml-[264px]">
+        <MobileHeader onOpenMenu={() => setMenuOpen(true)} />
+        <Topbar onOpenMenu={() => setMenuOpen(true)} />
+        <main className="mx-auto max-w-[1500px] px-4 pb-28 pt-5 md:px-8 md:pb-8 md:pt-8">
+          {children}
+          <footer className="mt-8 text-xs text-[#777582]">Không gian cho những điều quan trọng.</footer>
+        </main>
+      </div>
+      <MobileNav onNavigate={() => setQuery("")} />
+      {createRequest && <CreateDialog request={createRequest} onClose={onCloseCreate} />}
+      {/*
+        Hai lớp chắn cho "chỉ gọi API khi đã mở": mount **có điều kiện** ở đây, và cờ `open`
+        truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> ở đây là **phòng xa**:
+        boundary thật nằm **bên trong** `SearchDialog` (trong `Modal`, quanh phần gọi
+        `useViewer()`), nên lúc chờ viewer thì khung hộp thoại vẫn hiện và fallback ngoài này
+        không được dùng — ca `search-dialog.test.tsx` "vẫn có ô nhập gõ được, và chữ đã gõ còn
+        nguyên khi phiên về" khẳng định đúng điều đó. Giữ lớp ngoài để một `useViewer()` thêm
+        vào ngoài `Modal` không làm cả shell trắng.
+      */}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchDialog open={searchOpen} onClose={onCloseSearch} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+/** Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. */
+function useSearchHotkey(openSearch: () => void) {
+  // `preventDefault` kể cả khi không mở gì, để trình duyệt không nhảy vào ô tìm kiếm của nó
+  // (Firefox) và kéo focus ra khỏi hộp thoại đang mở. Đang có hộp thoại thì **không** mở thêm: hai
+  // `Modal` xếp lớp là hai `aria-modal` cùng lúc, trùng `id="modal-title"`, và Esc đóng cả hai rồi
+  // focus rơi về `<body>`.
+  //
+  // Hỏi DOM chứ không liệt kê state của từng hộp thoại: repo có 10 chỗ render `<Modal>`, trong đó
+  // sáu cái nằm ở `features/` và `drive-switch.tsx` với state cục bộ mà `AppShell` không thấy được
+  // (vòng review lại bắt đúng chỗ này — bản đầu chỉ biết hộp thoại tạo mới và chính nó).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSearchShortcut(event)) return;
+      event.preventDefault();
+      if (document.querySelector('[role="dialog"]') !== null) return;
+      openSearch();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openSearch]);
+}
+
+function useToast(): [string, (message: string) => void] {
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  return [toast, setToast];
+}
+
+interface AppShellProps {
+  viewerPromise: Promise<ViewerInfo | null>;
+  children: ReactNode;
+}
+
+/**
+ * Thứ tự lớp (T029 · P5): `QueryProvider` ngoài cùng → `UIContext` → `<Suspense>` (khung chờ khi
+ * chờ phiên / prerender) → `WorkspaceGate` (chọn provider demo / API theo phiên) → `ShellFrame`.
+ * Thông báo `?drive=` và toast nằm ngoài cổng: không đọc workspace, và vẫn hiện khi cổng đang chờ.
+ */
+export function AppShell({ viewerPromise, children }: AppShellProps) {
+  const now = useSessionStart();
+  const [query, setQuery] = useState("");
+  const [toast, notify] = useToast();
+  const [createRequest, setCreateRequest] = useState<CreateRequest | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  useSearchHotkey(openSearch);
 
   const value = useMemo<UIContextValue | null>(
     () =>
-      now
-        ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify: setToast, openCreate: setCreateRequest, openSearch }
-        : null,
-    [viewerPromise, now, query, openSearch],
+      now ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify, openCreate: setCreateRequest, openSearch } : null,
+    [viewerPromise, now, query, notify, openSearch],
   );
-
-  if (!workspace || !value) return <ShellSkeleton />;
 
   return (
     <QueryProvider>
-      <UIContext.Provider value={value}>
-        <div className="min-h-screen overflow-x-hidden">
-          <Suspense fallback={null}>
-            <SessionGuard viewerPromise={viewerPromise} />
-          </Suspense>
-          <Suspense fallback={null}>
-            <DriveNotice />
-          </Suspense>
-          {menuOpen && (
-            <button type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" />
-          )}
-          <Sidebar open={menuOpen} onNavigate={closeMenu} />
-          <div className="lg:ml-[264px]">
-            <MobileHeader onOpenMenu={() => setMenuOpen(true)} />
-            <Topbar onOpenMenu={() => setMenuOpen(true)} />
-            <main className="mx-auto max-w-[1500px] px-4 pb-28 pt-5 md:px-8 md:pb-8 md:pt-8">
-              {children}
-              <footer className="mt-8 text-xs text-[#777582]">Không gian cho những điều quan trọng.</footer>
-            </main>
-          </div>
-          <MobileNav onNavigate={() => setQuery("")} />
-          {toast && (
-            <div
-              role="status"
-              className="fixed bottom-24 left-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 rounded-xl border border-[#DED7EE] bg-white px-5 py-4 text-sm shadow-lg md:bottom-6"
-            >
-              {toast}
-            </div>
-          )}
-          {createRequest && <CreateDialog request={createRequest} onClose={() => setCreateRequest(null)} />}
-          {/*
-            Hai lớp chắn cho "chỉ gọi API khi đã mở": mount **có điều kiện** ở đây, và cờ `open`
-            truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> ở đây là **phòng xa**:
-            boundary thật nằm **bên trong** `SearchDialog` (trong `Modal`, quanh phần gọi
-            `useViewer()`), nên lúc chờ viewer thì khung hộp thoại vẫn hiện và fallback ngoài này
-            không được dùng — ca `search-dialog.test.tsx` "vẫn có ô nhập gõ được, và chữ đã gõ còn
-            nguyên khi phiên về" khẳng định đúng điều đó. Giữ lớp ngoài để một `useViewer()` thêm
-            vào ngoài `Modal` không làm cả shell trắng.
-          */}
-          {searchOpen && (
-            <Suspense fallback={null}>
-              <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {value ? (
+        <UIContext.Provider value={value}>
+          <div className="min-h-screen overflow-x-hidden">
+            <Suspense fallback={<ShellSkeleton />}>
+              <WorkspaceGate viewerPromise={viewerPromise}>
+                <ShellFrame
+                  createRequest={createRequest}
+                  onCloseCreate={() => setCreateRequest(null)}
+                  searchOpen={searchOpen}
+                  onCloseSearch={() => setSearchOpen(false)}
+                >
+                  {children}
+                </ShellFrame>
+              </WorkspaceGate>
             </Suspense>
-          )}
-        </div>
-      </UIContext.Provider>
+            <Suspense fallback={null}>
+              <DriveNotice />
+            </Suspense>
+            {toast && <Toast message={toast} />}
+          </div>
+        </UIContext.Provider>
+      ) : (
+        <ShellSkeleton />
+      )}
     </QueryProvider>
   );
 }
