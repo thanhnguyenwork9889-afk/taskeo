@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decrypt, encrypt, encryptOptional } from "./crypto";
+import { TokenDecryptError, decrypt, encrypt, encryptOptional } from "./crypto";
 
 function makeKey(): string {
   return randomBytes(32).toString("base64");
@@ -123,7 +123,7 @@ describe("crypto", () => {
       const withoutPrefix = [iv, tag, data].join(":");
 
       // Act + Assert
-      expect(() => decrypt(withoutPrefix)).toThrow(/định dạng/);
+      expect(() => decrypt(withoutPrefix)).toThrow(TokenDecryptError);
     });
 
     it("throws when the prefix is an unknown version", () => {
@@ -131,7 +131,7 @@ describe("crypto", () => {
       const payload = encrypt("token").replace(/^v1:/, "v2:");
 
       // Act + Assert
-      expect(() => decrypt(payload)).toThrow(/định dạng/);
+      expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the IV has the wrong length", () => {
@@ -140,7 +140,7 @@ describe("crypto", () => {
       const payload = [prefix, randomBytes(16).toString("base64"), tag, data].join(":");
 
       // Act + Assert
-      expect(() => decrypt(payload)).toThrow(/định dạng/);
+      expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the tag has the wrong length", () => {
@@ -149,7 +149,7 @@ describe("crypto", () => {
       const payload = [prefix, iv, randomBytes(8).toString("base64"), data].join(":");
 
       // Act + Assert
-      expect(() => decrypt(payload)).toThrow(/định dạng/);
+      expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the ciphertext part is empty", () => {
@@ -158,7 +158,7 @@ describe("crypto", () => {
       const payload = [prefix, iv, tag, ""].join(":");
 
       // Act + Assert
-      expect(() => decrypt(payload)).toThrow(/định dạng/);
+      expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the ciphertext part is missing", () => {
@@ -167,12 +167,12 @@ describe("crypto", () => {
       const payload = [prefix, iv, tag].join(":");
 
       // Act + Assert
-      expect(() => decrypt(payload)).toThrow(/định dạng/);
+      expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws for an empty payload", () => {
       // Act + Assert
-      expect(() => decrypt("")).toThrow(/định dạng/);
+      expect(() => decrypt("")).toThrow(TokenDecryptError);
     });
   });
 
@@ -235,6 +235,117 @@ describe("crypto", () => {
       // Assert
       expect(message).not.toBe("");
       expect(message).not.toContain(shortKey);
+    });
+  });
+
+  describe("TokenDecryptError", () => {
+    /** Bắt lỗi do `decrypt` ném; test hỏng nếu không có lỗi. */
+    function catchDecrypt(payload: string): unknown {
+      try {
+        decrypt(payload);
+      } catch (error: unknown) {
+        return error;
+      }
+      throw new Error("decrypt không ném");
+    }
+
+    function expectTokenDecryptError(error: unknown) {
+      expect(error).toBeInstanceOf(TokenDecryptError);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).name).toBe("TokenDecryptError");
+    }
+
+    /** Message cố định: không chứa payload, phần nào của payload, hay message của OpenSSL. */
+    function expectNoPayloadInMessage(error: unknown, payload: string) {
+      const message = (error as Error).message;
+      expect(message).not.toBe("");
+      if (payload) expect(message).not.toContain(payload);
+      for (const part of payload.split(":")) {
+        if (part.length > 2) expect(message).not.toContain(part);
+      }
+      expect(message).not.toMatch(/unable to authenticate|Unsupported state/i);
+      expect("cause" in (error as Error)).toBe(false);
+    }
+
+    it("payload mã hoá bằng khoá khác → TokenDecryptError, message không chứa payload", () => {
+      // Arrange
+      const payload = encrypt("ya29.secret-token");
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
+
+      // Act
+      const error = catchDecrypt(payload);
+
+      // Assert
+      expectTokenDecryptError(error);
+      expectNoPayloadInMessage(error, payload);
+    });
+
+    it("auth tag bị sửa → TokenDecryptError", () => {
+      // Arrange
+      const tampered = tamperPart(encrypt("token"), 2);
+
+      // Act
+      const error = catchDecrypt(tampered);
+
+      // Assert
+      expectTokenDecryptError(error);
+      expectNoPayloadInMessage(error, tampered);
+    });
+
+    it("ciphertext bị sửa → TokenDecryptError", () => {
+      // Arrange
+      const tampered = tamperPart(encrypt("token"), 3);
+
+      // Act
+      const error = catchDecrypt(tampered);
+
+      // Assert
+      expectTokenDecryptError(error);
+      expectNoPayloadInMessage(error, tampered);
+    });
+
+    it.each([
+      ["thiếu tiền tố", () => encrypt("token").split(":").slice(1).join(":")],
+      ["phiên bản lạ", () => encrypt("token").replace(/^v1:/, "v2:")],
+      ["chuỗi rỗng", () => ""],
+      ["chuỗi rác", () => "not-a-payload"],
+    ])("payload sai định dạng (%s) → TokenDecryptError, message không chứa payload", (_label, build) => {
+      // Arrange
+      const payload = build();
+
+      // Act
+      const error = catchDecrypt(payload);
+
+      // Assert
+      expectTokenDecryptError(error);
+      expectNoPayloadInMessage(error, payload);
+    });
+
+    it("thiếu khoá khi giải mã vẫn là lỗi cấu hình cũ, không phải TokenDecryptError", () => {
+      // Arrange
+      const payload = encrypt("token");
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
+
+      // Act
+      const error = catchDecrypt(payload);
+
+      // Assert
+      expect(error).not.toBeInstanceOf(TokenDecryptError);
+      expect((error as Error).name).toBe("Error");
+      expect((error as Error).message).toMatch(/chưa được cấu hình/);
+    });
+
+    it("khoá sai độ dài khi giải mã vẫn là lỗi cấu hình cũ, không phải TokenDecryptError", () => {
+      // Arrange
+      const payload = encrypt("token");
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(16).toString("base64"));
+
+      // Act
+      const error = catchDecrypt(payload);
+
+      // Assert
+      expect(error).not.toBeInstanceOf(TokenDecryptError);
+      expect((error as Error).message).toMatch(/32 byte/);
     });
   });
 
