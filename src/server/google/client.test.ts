@@ -48,7 +48,7 @@ const fake = vi.hoisted(() => {
 vi.mock("@/server/db", () => ({ prisma: db }));
 vi.mock("googleapis", () => ({ google: { auth: { OAuth2: fake.FakeOAuth2 } } }));
 
-import { decrypt, encrypt } from "@/server/crypto";
+import { TokenDecryptError, decrypt, encrypt } from "@/server/crypto";
 import { GOOGLE_HTTP_TIMEOUT_MS, GoogleNotConnectedError, getGoogleAuth } from "./client";
 import { buildDisconnectedAccountUpdate } from "./revoke";
 
@@ -115,6 +115,25 @@ describe("getGoogleAuth", () => {
 
     await expect(getGoogleAuth(USER)).rejects.toBeInstanceOf(GoogleNotConnectedError);
     expect(fake.state.last).toBeNull();
+  });
+
+  it("refresh_token mã hoá bằng khoá khác (đổi TOKEN_ENCRYPTION_KEY) → ném TokenDecryptError, không ghi DB", async () => {
+    // Arrange
+    const row = accountRow();
+    vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    db.account.findFirst.mockResolvedValue(row);
+
+    // Act
+    const error: unknown = await getGoogleAuth(USER).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    // Assert
+    expect(error).toBeInstanceOf(TokenDecryptError);
+    expect((error as Error).name).toBe("TokenDecryptError");
+    expect((error as Error).message).not.toContain(row.refresh_token);
+    expect(db.account.updateMany).not.toHaveBeenCalled();
   });
 
   it("setCredentials nhận token đã giải mã và expiry_date = expires_at * 1000", async () => {
