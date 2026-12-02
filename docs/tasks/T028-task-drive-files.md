@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T028-task-drive-files` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T60** "Gắn file Drive vào công việc (bảng TaskFile, trong drawer task)" (giai đoạn 4 · Google Drive, phụ thuộc T34 = T018). Sheet đã ở `Đang làm` khi khởi tạo, giữ nguyên.
@@ -60,6 +60,7 @@ Không cần migration: `TaskFile` có từ `20261124072351_init` (khoá `(taskI
 | P3 | `server/tasks.ts`: `taskSelect.files = { select: { driveFileId }, orderBy: [createdAt asc, driveFileId asc] }` cho list / get / create / update | sửa `src/server/tasks.ts`, `tasks.test.ts` | api-builder | Sửa `TASK_SELECT`; ca có `files` → `linkedFileIds` đúng thứ tự. Đột biến: bỏ `orderBy` / bỏ `files` |
 | P4 | `ebae224` | `task-files.test.ts` (18 ca): kiểm sở hữu / đủ 50 file trước Google, lối tắt lưu id đích, P2002 / P2003, ánh xạ từng trạng thái resolve, mime lạ → `invalid_target` không ghi, mọi `where` có `userId`. Đột biến: bỏ `task: { userId }` khi xoá → 1 đỏ; gọi resolve trước kiểm sở hữu → 2 đỏ; đã hoàn nguyên | ✅ | ✅ | ⚠️ 3307/3308 — ca đỏ duy nhất là `global-error.test.tsx` do `src/app/global-error.tsx` bị sửa ngoài T028 (bỏ `lang="vi"`), không thuộc commit này | ✅ |
 | P5 | `97b17be` | Hai `route.test.ts` (55 ca): 401 / 503 không nạp server, id sai → 404 không gọi server, body sai / khoá lạ / JSON hỏng → 400, từng reason → status + code, GET 200, DELETE 204 / 404, lỗi lạ → 500 không lộ message. Đột biến: bỏ nhánh 503 → 3 đỏ; bỏ kiểm viewer → 12 đỏ; đã hoàn nguyên. (`global-error.tsx` sửa ngoài T028 đã hoàn nguyên theo yêu cầu người dùng; ca đỏ ở P4 hết) | ✅ | ✅ | ✅ 3363 | ✅ |
+| P6 | `feb3716` | chỉ docs (03 `TaskFile`, 04 file mới, 06 ba route + `too_many_files` + `linkedFileIds`) | — | — | — | — |
 | P4 | `server/task-files.ts` (server-only, deps `{ resolveTarget }`, import động google): `listTaskFiles` (qua `task.findFirst({id,userId})`, `createdAt desc`), `attachTaskFile` (kiểm sở hữu + `_count` → `not_found` / `too_many_files` **trước** Google → resolve → create; `P2002` → `already_attached`, `P2003` → `not_found`), `detachTaskFile` (`deleteMany` có `task: { userId }`, count 0 → `not_found`) | mới `src/server/task-files.ts` (+test) | api-builder | Mock Prisma + deps: công việc lạ / đủ 50 → không gọi resolve; lối tắt lưu id đích; P2002; mọi `where` có userId; các nhánh lỗi. Đột biến: bỏ `task: { userId }`, đảo thứ tự kiểm–gọi Google |
 | P5 | Route `api/tasks/[id]/files` (GET, POST) và `api/tasks/[id]/files/[driveFileId]` (DELETE), import động `@/server/task-files`, ánh xạ reason → status + code | mới hai `route.ts` + hai `route.test.ts` | api-builder | Theo mẫu `files/attach/route.test.ts`: từng reason, 503 không nạp server, khoá lạ 400, id sai 404 không gọi server. Đột biến: bỏ nhánh 503 |
 | P6 | Docs 03 / 04 / 06 | `docs/03-database.md`, `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
