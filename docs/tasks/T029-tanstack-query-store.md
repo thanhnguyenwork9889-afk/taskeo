@@ -63,6 +63,8 @@ Ghi lỗi → `onError(message)` (AppShell truyền `notify`) + invalidate để
 | P8 | `next.config.ts` `validationLevel: "warning"`; build, sửa cảnh báo hoặc ghi lý do (đọc docs instantInsights trong `node_modules/next/dist/docs` trước) | `next.config.ts`, `src/app/(app)/layout.tsx` | feature-builder | không (build) |
 | P9 | Docs 04 (store / provider / khoá, gỡ ghi chú T59), 06 (việc còn thiếu: `addToCalendar` / `linkedFileIds` chưa có API, message activity tự do) | `docs/04-architecture.md`, `docs/06-api.md` | tự làm | không |
 
+Ghi chú bước 3: script kiểm đột biến của agent P5/P6/P7 treo ở `cp -i` (alias) và để lại đột biến trong `workspace-gate.tsx`, `create-dialog.tsx`, `use-pending.ts`, `my-tasks-card.tsx`; đã dừng tiến trình, khôi phục từ HEAD / bản sao sạch, kiểm lại bằng grep + verifier. P7 đổi điều hướng: tạo không gian → `/spaces/<id>`, tạo dự án → `/projects/<id>`.
+
 Thứ tự: P1, P2 song song → P3 → P4 → P5 → P6, P7 song song (khác file) → P8 → P9.
 
 Rủi ro / phụ thuộc:
@@ -88,6 +90,8 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02) 
 | P3 | `ad0ecf6` | `store/workspace-api.test.ts` (28; đột biến: DELETE 204 qua `requestJson` → đỏ) | ✅ | ✅ | ✅ 3449 | ✅ |
 | P4 | `36f8bd4` | `store/workspace-provider.hook.test.tsx` (12; đột biến: bỏ `setQueryData` → ca 10 đỏ, bỏ invalidate khi lỗi → ca 8, bỏ effect 401 → ca 4, bỏ invalidate khi thành công → ca 6 + 10) | ✅ | ✅ | ✅ 3461 | ✅ |
 | P5 | `37a7771` | `app-shell-workspace.test.tsx` (7; đột biến: demo mount ApiGate → ca 1 đỏ, `onUnauthorized` no-op → ca 6, `retry` no-op → ca 5, bỏ redirect signed-out → ca 7); `render.tsx` thêm tuỳ chọn `workspace` | ✅ | ✅ | ✅ 3468 | ✅ |
+| P6 | `2483e23` | `task-drawer.hook.test.tsx` (7), `my-tasks-card.hook.test.tsx` (2), `project-tasks.hook.test.tsx` (3); đột biến: công tắc lịch bỏ qua capabilities, xoá ô nhập trước khi chờ, bỏ chặn gửi hai lần, `save` rỗng, kanban drop rỗng → đều đỏ đúng ca | ✅ | ✅ | ✅ 3500 | ✅ |
+| P7 | `df45a2a` | `create-plan.test.ts` (13), `create-dialog.hook.test.tsx` (3), `project-delete-dialog.hook.test.tsx` (2), `space-edit-dialog.hook.test.tsx` (2), helper `test/fake-workspace-api.ts`; đột biến M1–M5 đỏ, M3b (chỉ bỏ ref guard của `usePending`) vẫn xanh vì nút `disabled` đã chặn | ✅ | ✅ | ✅ 3500 | ✅ |
 
 ## 4. Review code
 
