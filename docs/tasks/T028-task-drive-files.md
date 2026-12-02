@@ -137,7 +137,7 @@ Không còn CRITICAL / HIGH → sang bước 7.
 
 **Tài liệu đã cập nhật:** 03 (`TaskFile`), 04 (`server/task-files.ts`, `server/google/drive-target.ts`, `domain/task-files.ts`, `tasks.ts`, `task-record.ts`), 06 (ba route, mã `too_many_files`, `linkedFileIds` + trần 50), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-02
+**Merge vào develop:** commit `c015359`, 2026-12-02. Lần merge đầu xung đột ở `docs/tasks/README.md` (dòng T027 vừa merge và dòng T028 cùng thêm dưới T026) → huỷ, người dùng cho gộp lại giữ cả hai dòng; 4 lệnh xanh trên bản gộp trước khi commit (3382 test, gồm test của T027).
 
 **Sheet nhiệm vụ:** dòng T60 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo).
 
