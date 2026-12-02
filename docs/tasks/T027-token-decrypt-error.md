@@ -98,7 +98,7 @@ Kiểm cuối: typecheck, lint, test (111 file, 3242 test), build xanh trên nh�
 
 **Tài liệu đã cập nhật:** 02 (ca token không giải mã được ở route Drive / Calendar), 04 (drive-errors.ts: kind decrypt_failed), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `3100e94`, 2026-12-02
 
 **Sheet nhiệm vụ:** không có dòng (liên quan T74, không đổi)
 
