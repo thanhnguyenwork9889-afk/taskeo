@@ -204,7 +204,7 @@ Vòng 2 (2026-12-02, `git diff 2dfa079..HEAD -- src`, cùng 3 reviewer). **Khôn
 
 **Tài liệu đã cập nhật:** `docs/04-architecture.md` (lớp `store/`, `WorkspaceGate`, query-keys, `create-plan`, `use-pending`, `action-error`, đăng xuất, `date-draft-input`, `in-flight-writes`), `docs/06-api.md` (giao diện configured gọi route nào, phần API còn thiếu), `docs/02-google-cloud.md` (tab Tài liệu, hộp thoại tạo tài liệu), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày 2026-12-02
+**Merge vào develop:** commit `2b82f1c`, ngày 2026-12-02
 
 **Sheet nhiệm vụ:** dòng T59 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
