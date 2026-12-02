@@ -219,7 +219,7 @@ chỉ đổi docs.
 `docs/06-api.md` (403 `*_not_connected` gồm cả token bị thu hồi). 01 / 02 / 03 không đổi: không thêm biến môi trường,
 scope hay bảng.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-02
+**Merge vào develop:** commit `8edbec9`, 2026-12-02
 
 **Sheet nhiệm vụ:** dòng T47 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
