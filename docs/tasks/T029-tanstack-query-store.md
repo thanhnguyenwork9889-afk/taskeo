@@ -85,6 +85,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02) 
 |---|---|---|---|---|---|---|
 | P1 | `505affe` | `workspace-sync.test.ts` (27); `spaceReadSchema` / `projectReadSchema` / `taskReadSchema` export ở `validation.ts` | ✅ | ✅ | ✅ 3421 | ✅ |
 | P2 | `86798d4` | `query-keys.test.ts` (21, bổ sung) | ✅ | ✅ | ✅ 3421 | ✅ |
+| P3 | `ad0ecf6` | `store/workspace-api.test.ts` (28; đột biến: DELETE 204 qua `requestJson` → đỏ) | ✅ | ✅ | ✅ 3449 | ✅ |
 
 ## 4. Review code
 
