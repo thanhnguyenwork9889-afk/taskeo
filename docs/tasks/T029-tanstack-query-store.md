@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -92,6 +92,8 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-02) 
 | P5 | `37a7771` | `app-shell-workspace.test.tsx` (7; đột biến: demo mount ApiGate → ca 1 đỏ, `onUnauthorized` no-op → ca 6, `retry` no-op → ca 5, bỏ redirect signed-out → ca 7); `render.tsx` thêm tuỳ chọn `workspace` | ✅ | ✅ | ✅ 3468 | ✅ |
 | P6 | `2483e23` | `task-drawer.hook.test.tsx` (7), `my-tasks-card.hook.test.tsx` (2), `project-tasks.hook.test.tsx` (3); đột biến: công tắc lịch bỏ qua capabilities, xoá ô nhập trước khi chờ, bỏ chặn gửi hai lần, `save` rỗng, kanban drop rỗng → đều đỏ đúng ca | ✅ | ✅ | ✅ 3500 | ✅ |
 | P7 | `df45a2a` | `create-plan.test.ts` (13), `create-dialog.hook.test.tsx` (3), `project-delete-dialog.hook.test.tsx` (2), `space-edit-dialog.hook.test.tsx` (2), helper `test/fake-workspace-api.ts`; đột biến M1–M5 đỏ, M3b (chỉ bỏ ref guard của `usePending`) vẫn xanh vì nút `disabled` đã chặn | ✅ | ✅ | ✅ 3500 | ✅ |
+| P8 | `f83ba88` | không (cấu hình). `validationLevel` "manual-warning" → "warning"; validation chỉ chạy ở `next dev` nên build không in cảnh báo. Dữ liệu vẫn render ở client (server chỉ ra ShellSkeleton) → `next dev` có thể báo segment `(app)` "dropped": cảnh báo đã biết, không chặn build, hết khi trang lấy dữ liệu từ server. Kiểm lại ở bước 7 | ✅ | ✅ | — | ✅ |
+| P9 | `e7327c5` | không (docs 04, 06) | — | — | — | — |
 
 ## 4. Review code
 
