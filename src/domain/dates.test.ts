@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dueDateDraftCommit, isOverdue, relativeDayLabel, toISODate } from "./dates";
+import { readFileSync } from "node:fs";
+import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, toISODate } from "./dates";
 
 describe("dates", () => {
   it("adds days across month and year boundaries", () => {
@@ -65,3 +66,22 @@ describe("dueDateDraftCommit", () => {
     expect(dueDateDraftCommit("   ", "2026-05-01")).toBeNull();
   });
 });
+
+describe("isValidCalendarDate (dates, không zod — T029 · R24)", () => {
+  it("ngày có thật, năm trong khoảng DUE_YEAR_MIN–DUE_YEAR_MAX", () => {
+    expect([DUE_YEAR_MIN, DUE_YEAR_MAX]).toEqual([1900, 2100]);
+    for (const value of ["2026-02-28", "2024-02-29", "1900-01-01", "2100-12-31"]) expect(isValidCalendarDate(value)).toBe(true);
+  });
+
+  it("từ chối chuỗi rỗng / khoảng trắng, sai dạng, ngày không có thật, năm ngoài khoảng", () => {
+    for (const value of ["", "  ", " 2026-02-28", "2026-2-1", "2026-02-31", "2025-02-29", "0202-05-01", "1899-12-31", "2101-01-01"]) {
+      expect(isValidCalendarDate(value)).toBe(false);
+    }
+  });
+
+  it("dates.ts không import validation / zod", () => {
+    const source = readFileSync(new URL("./dates.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/from "(zod|@\/domain\/validation|\.\/validation)"/);
+  });
+});
+

@@ -180,6 +180,29 @@ describe("TaskDrawer · configured", () => {
     expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(1);
   });
 
+  it("gõ tiếp vào ô Tên trong lúc PATCH đang chờ → kết quả về không đè chữ mới (R20)", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const server = fakeServer((url, init) => {
+      if (url !== "/api/tasks/t1" || init.method !== "PATCH") return undefined;
+      return gate.then(() => json({ data: null, error: { message: "Không có quyền" } }, 403));
+    });
+    const { notify } = renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText("Tên công việc");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Bản một");
+    await userEvent.tab();
+    await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ title: "Bản một" }]));
+    await userEvent.type(screen.getByLabelText("Tên công việc"), " sửa tiếp");
+
+    release();
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
+    // `saveAndCheck` trả kết quả sau refetch: chờ thêm để `saveText` chạy xong phần sau `await`.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("Tên công việc")).toHaveValue("Bản một sửa tiếp");
+  });
+
   it("tên / mô tả chỉ khác khoảng trắng → không PATCH; ô có maxLength theo validation", async () => {
     const server = fakeServer((url, init) => patchOk(server.db)(url, init));
     renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { Bell, ChevronDown, Menu, Plus, Search } from "lucide-react";
 import { isOverdue } from "@/domain/dates";
 import { useWorkspace } from "@/store/workspace-store";
@@ -31,6 +32,16 @@ function useOverdueCount(): number {
   return tasks.filter((t) => isOverdue(t, today)).length;
 }
 
+/** Nút submit của form đăng xuất; khoá trong lúc action chạy để không gửi hai lần (R22). */
+function SignOutButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} aria-busy={pending} className={cx(control, "mt-2 text-sm text-brand-ink disabled:cursor-wait disabled:opacity-60")}>
+      {pending ? "Đang đăng xuất…" : "Đăng xuất"}
+    </button>
+  );
+}
+
 function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const viewer = useViewer();
   const signOut = useSignOut();
@@ -48,9 +59,7 @@ function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }
             <p className="mt-2 text-sm leading-6 text-muted">Chế độ demo · Chưa cấu hình đăng nhập Google.</p>
           ) : (
             <form action={signOut}>
-              <button type="submit" className={cx(control, "mt-2 text-sm text-brand-ink")}>
-                Đăng xuất
-              </button>
+              <SignOutButton />
             </form>
           )}
         </div>

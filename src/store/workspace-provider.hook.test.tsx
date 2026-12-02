@@ -464,7 +464,7 @@ describe("ApiWorkspaceProvider: ghi", () => {
     expect(await screen.findByText("priority:t1:URGENT")).toBeInTheDocument();
   });
 
-  it("hai lần setTaskStatus liền nhau: refetch của lần đầu không đè lựa chọn sau", async () => {
+  it("hai lần setTaskStatus liền nhau: PATCH thứ hai chờ PATCH đầu, refetch của lần đầu không đè lựa chọn sau", async () => {
     const resolvers: ((response: Response) => void)[] = [];
     const { db, calls, captured } = renderApi({
       handler: (url, init) => {
@@ -485,8 +485,10 @@ describe("ApiWorkspaceProvider: ghi", () => {
     await act(async () => {
       second = actionsOf(captured).setTaskStatus("t1", "IN_PROGRESS");
     });
-    await waitFor(() => expect(resolvers).toHaveLength(2));
+    // Bản lạc quan áp ngay, nhưng PATCH thứ hai chưa được gửi khi PATCH đầu còn treo (R18).
     expect(await screen.findByText("task:Viết kế hoạch:IN_PROGRESS")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls("PATCH", "/api/tasks/t1")).toHaveLength(1);
 
     // PATCH đầu trả về khi server mới thấy DONE: không được refetch (sẽ hiện DONE) vì lần sau còn bay.
     const done = { ...TASK, status: "DONE", completedAt: "2026-12-02T08:00:00.000Z" };
@@ -497,6 +499,9 @@ describe("ApiWorkspaceProvider: ghi", () => {
     });
     expect(calls("GET", "/api/tasks")).toHaveLength(1);
     expect(screen.getByText("task:Viết kế hoạch:IN_PROGRESS")).toBeInTheDocument();
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+    const bodies = calls("PATCH", "/api/tasks/t1").map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([{ status: "DONE" }, { status: "IN_PROGRESS" }]);
 
     const inProgress = { ...TASK, status: "IN_PROGRESS" };
     db.tasks = [inProgress];
@@ -509,6 +514,79 @@ describe("ApiWorkspaceProvider: ghi", () => {
     expect(calls("GET", "/api/tasks")).toHaveLength(2);
     expect(screen.getByText("task:Viết kế hoạch:IN_PROGRESS")).toBeInTheDocument();
     expect(screen.queryByText("task:Viết kế hoạch:DONE")).not.toBeInTheDocument();
+  });
+
+  it("PATCH đầu lỗi không chặn PATCH sau cùng thực thể; gửi đúng thứ tự gọi", async () => {
+    const resolvers: ((response: Response) => void)[] = [];
+    const { db, calls, captured, onError } = renderApi({
+      handler: (url, init) => {
+        if (url !== "/api/tasks/t1" || init.method !== "PATCH") return undefined;
+        return new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        });
+      },
+    });
+    await screen.findByText("priority:t1:MEDIUM");
+
+    let first: ReturnType<WorkspaceActions["updateTask"]> | undefined;
+    let second: ReturnType<WorkspaceActions["updateTask"]> | undefined;
+    await act(async () => {
+      first = actionsOf(captured).updateTask("t1", { priority: "HIGH" }, "Đổi ưu tiên");
+      second = actionsOf(captured).updateTask("t1", { priority: "LOW" }, "Đổi ưu tiên");
+    });
+    await waitFor(() => expect(resolvers).toHaveLength(1));
+    expect(await screen.findByText("priority:t1:LOW")).toBeInTheDocument();
+
+    let firstResult: Awaited<ReturnType<WorkspaceActions["updateTask"]>> | undefined;
+    await act(async () => {
+      resolvers[0](json({ data: null, error: { message: "Xung đột", code: "conflict" } }, 409));
+      firstResult = await first;
+    });
+    expect(firstResult).toMatchObject({ ok: false, status: 409 });
+    expect(onError).toHaveBeenCalledWith("Xung đột");
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+
+    const saved = { ...TASK, priority: "LOW" };
+    db.tasks = [saved];
+    let secondResult: Awaited<ReturnType<WorkspaceActions["updateTask"]>> | undefined;
+    await act(async () => {
+      resolvers[1](json({ data: saved, error: null }));
+      secondResult = await second;
+    });
+    expect(secondResult).toEqual({ ok: true, data: saved });
+    const bodies = calls("PATCH", "/api/tasks/t1").map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([{ priority: "HIGH" }, { priority: "LOW" }]);
+    expect(calls("GET", "/api/tasks")).toHaveLength(2);
+    expect(await screen.findByText("priority:t1:LOW")).toBeInTheDocument();
+  });
+
+  it("bước lạc quan ném lỗi: ok:false, không gửi PATCH, bộ đếm về 0 (key vẫn được invalidate)", async () => {
+    const { db, calls, captured, client, onError } = renderApi({
+      handler: (url, init) =>
+        url === "/api/tasks/t1" && init.method === "PATCH" ? json({ data: { ...TASK, status: "DONE" }, error: null }) : undefined,
+    });
+    await screen.findByText("task:Viết kế hoạch:TODO");
+
+    const spy = vi.spyOn(client, "setQueryData").mockImplementationOnce(() => {
+      throw new Error("cache hỏng");
+    });
+    let result: Awaited<ReturnType<WorkspaceActions["setTaskStatus"]>> | undefined;
+    await act(async () => {
+      result = await actionsOf(captured).setTaskStatus("t1", "DONE");
+    });
+    spy.mockRestore();
+    expect(result?.ok).toBe(false);
+    expect(onError).toHaveBeenCalled();
+    expect(calls("PATCH", "/api/tasks/t1")).toHaveLength(0);
+    expect(calls("GET", "/api/tasks")).toHaveLength(2);
+
+    // Bộ đếm không kẹt ở 1: lần ghi sau invalidate ngay khi xong.
+    db.tasks = [{ ...TASK, status: "DONE" }];
+    await act(async () => {
+      result = await actionsOf(captured).setTaskStatus("t1", "DONE");
+    });
+    expect(result?.ok).toBe(true);
+    expect(calls("GET", "/api/tasks")).toHaveLength(3);
   });
 
   it("thao tác tạo khi một lần ghi khác còn bay: bản ghi mới có ngay trong state", async () => {

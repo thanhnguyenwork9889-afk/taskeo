@@ -178,7 +178,8 @@ type SaveTask = (changes: TaskChanges, message: string) => void;
 /**
  * Lưu ô chữ không kiểm soát (tên / mô tả) khi rời ô (T029 · R2). So sánh sau khi trim nên chỉ khác
  * khoảng trắng thì không gửi; tên rỗng không gửi. Không gửi, hoặc gửi mà lỗi → ô về giá trị đang
- * lưu `current` (lúc rời ô), để màn hình khớp lại dữ liệu server thay vì giữ chữ bị từ chối.
+ * lưu `current` (lúc rời ô), để màn hình khớp lại dữ liệu server thay vì giữ chữ bị từ chối — trừ
+ * khi ô đã đổi chữ trong lúc chờ.
  */
 async function saveText(
   input: HTMLInputElement | HTMLTextAreaElement,
@@ -186,8 +187,11 @@ async function saveText(
   persist: (value: string) => Promise<boolean>,
   required: boolean,
 ) {
-  const value = input.value.trim();
+  const sent = input.value;
+  const value = sent.trim();
   const ok = value !== current.trim() && (value || !required) ? await persist(value) : false;
+  // Người dùng quay lại ô và gõ tiếp trong lúc chờ (R20): không đè chữ mới, lần rời ô sau sẽ lưu nó.
+  if (input.value !== sent) return;
   input.value = ok ? value : current;
 }
 

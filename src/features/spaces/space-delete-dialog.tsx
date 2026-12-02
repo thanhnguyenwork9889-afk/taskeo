@@ -43,14 +43,17 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
       setError("");
       onDeletingChange(true);
       const result = await actions.deleteSpace(space.id);
-      // Kết quả về sau khi hộp thoại đã unmount (người dùng rời trang): không đổi cờ, không điều hướng.
-      if (!active()) return;
       if (!result.ok) {
+        // Hộp thoại đã unmount (người dùng rời trang) thì không đổi cờ, không ghi lỗi vào state cũ.
+        if (!active()) return;
         onDeletingChange(false);
         // Lỗi API đã có toast của provider; chỉ lỗi trước khi gửi (không thấy bản ghi) hiện tại chỗ.
         if (actionErrorPlacement(result)) setError(result.message);
         return;
       }
+      // Thành công: điều hướng + toast **không** phụ thuộc `active()` (T029 · R16). Thực thể biến khỏi
+      // state trước khi `await` trả về nên trang chi tiết (`deleting` bật) đã unmount hộp thoại;
+      // `router` / `notify` lấy từ hook trước `await` nên gọi sau unmount vẫn đúng.
       router.replace("/spaces");
       notify(`Đã xoá không gian “${space.name}”.`);
     });

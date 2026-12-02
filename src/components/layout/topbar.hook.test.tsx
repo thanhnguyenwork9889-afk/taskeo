@@ -1,18 +1,20 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { signOutAction } from "@/server/auth/actions";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell } from "@/test/render";
 import { hardNavigate } from "./hard-navigate";
+import { SIGN_OUT_FAILED_MESSAGE } from "./use-sign-out";
 import { Topbar } from "./topbar";
 
 // Đăng xuất (T029 · R5): sau khi server action xong phải xoá cache TanStack Query và điều hướng
 // **toàn trang** về /login — không để dữ liệu workspace còn trong bộ nhớ cho nút Back
 // (node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md, "State and authentication").
 
-vi.mock("next/navigation", () => nextNavigationMock());
+// `use-sign-out` dùng `unstable_rethrow` thật của `next/navigation` để nhận ra lỗi redirect (R17).
+vi.mock("next/navigation", async (importOriginal) => ({ ...(await importOriginal<object>()), ...nextNavigationMock() }));
 vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
 vi.mock("./hard-navigate", () => ({ hardNavigate: vi.fn() }));
 
@@ -57,5 +59,37 @@ describe("Topbar · đăng xuất", () => {
     finish();
     await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith("/login"));
     expect(queryClient.getQueryData(["workspace", "tasks"])).toBeUndefined();
+  });
+
+  it("action lỗi thật (không phải redirect) → ở lại trang, giữ cache, báo lỗi; bấm lại được", async () => {
+    vi.mocked(signOutAction).mockRejectedValue(new Error("Failed to fetch"));
+    const { queryClient, notify } = await signOutFromMenu();
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(SIGN_OUT_FAILED_MESSAGE));
+    expect(hardNavigate).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(["workspace", "tasks"])).toBeDefined();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeEnabled());
+
+    vi.mocked(signOutAction).mockRejectedValue(redirectError);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Đăng xuất" }));
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith("/login"));
+    expect(signOutAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("gửi hai lần khi lần đầu chưa xong → chỉ gọi action một lần, nút bị khoá", async () => {
+    let finish: () => void = () => {};
+    vi.mocked(signOutAction).mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    await signOutFromMenu();
+    const form = screen.getByRole("button", { name: /Đăng xuất|Đang đăng xuất/ }).closest("form");
+    if (!form) throw new Error("thiếu form đăng xuất");
+
+    // Hai lần submit cùng tick (trước khi `useFormStatus` kịp render `pending`): chặn bằng ref.
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Đang đăng xuất…" })).toBeDisabled());
+    expect(signOutAction).toHaveBeenCalledTimes(1);
+
+    finish();
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledTimes(1));
   });
 });
