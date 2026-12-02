@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T029-tanstack-query-store` |
 | Tạo từ | `develop` @ `7e173f1` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T59** "Thay store demo bằng TanStack Query (giữ useWorkspace / updateWorkspace, giữ chế độ demo); đổi instantInsights về "warning"" (backlog B3).
@@ -119,11 +119,28 @@ Reviewer đã chạy (2026-12-02, trên `git diff develop...HEAD`, 53 file): `la
 
 ## 5. Fix bug
 
+Phía store giao `api-builder`, phía giao diện giao `feature-builder`, docs tự sửa. Một commit `fcaf442`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa: `components/ui/date-draft-input.tsx` giữ bản nháp, chỉ gửi khi là ngày hợp lệ (`isValidCalendarDate` dùng lại `calendarDateSchema`, `dueDateDraftCommit` ở `domain/dates.ts`), rời ô khi dở thì về giá trị đang lưu; dùng ở drawer + trang dự án | `fcaf442` |
+| R2 | đã sửa: `saveText` trong drawer so sánh sau trim, chờ kết quả, lỗi thì ô về giá trị server; thêm `maxLength` | `fcaf442` |
+| R3 | đã sửa: `usePending` trả `active()` (false sau unmount); đang gửi thì khoá Hủy + `Modal dismissible={!pending}`; kết quả muộn không đóng / điều hướng / notify | `fcaf442` |
+| R4 | đã sửa: `updateTask` / `updateProject` / `updateSpace` lạc quan qua `run(kind, send, { optimistic })`, helper thuần `applyEntityChanges` / `applySpaceChanges` / `applyTaskChanges` | `fcaf442` |
+| R5 | đã sửa: `use-sign-out.ts` chờ `signOutAction()` (bắt lỗi redirect), `queryClient.clear()`, rồi `window.location.replace("/login")` (tải lại toàn trang). Kiểm Back trên trình duyệt ở bước 7 | `fcaf442` |
+| R6, R7 | đã sửa: docs 02 (tab Tài liệu rỗng ở configured, hộp thoại tạo tài liệu vẫn gọi route riêng), docs 06 (drawer ẩn phần tài liệu liên kết) | `fcaf442` |
+| R8 | đã sửa comment lỗi thời; `search-query.test.ts` import `API_TASKS_QUERY_KEY`. Thêm: gỡ toast Ctrl+K "Trang chi tiết hiện vẫn đọc dữ liệu demo…" (`searchNavigationNotice`) vì từ T029 đã sai | `fcaf442` |
+| R9 | đã sửa: `createdHref` dùng `encodeURIComponent` | `fcaf442` |
+| R10 | đã sửa: lỗi mang `status` / `code` (`WorkspaceActionFailure`); trùng tên định tuyến theo `status === 409` (demo cũng trả 409) | `fcaf442` |
+| R11 | đã sửa phần lớn: `actionErrorPlacement` — 409 → ô Tên, không `status` → lỗi form, lỗi API khác chỉ toast. Còn: lỗi mạng (không `status`) vẫn hiện hai lần — để sau | `fcaf442` |
+| R12 | đã sửa comment; giữ fallback (test cần), ghi rõ chỉ cho test / demo | `fcaf442` |
+| R13 | đã sửa: tách `createApiWriter` + `apiSpaceActions` / `apiProjectActions` / `apiTaskActions`; demo tách 3 nhóm, mỗi hàm < 50 dòng | `fcaf442` |
+| R14 | đã sửa: `store/in-flight-writes.ts` đếm write đang chạy theo khoá, chỉ invalidate khi về 0; tạo mới chèn bản ghi server trả vào cache ngay | `fcaf442` |
+| R15 | đã sửa: test `usePending` cùng tick, hủy khi đang gửi / unmount, drawer PATCH 403 reset ô, ô ngày gõ dở không gửi, project-edit 409 theo status, đăng xuất xoá cache + điều hướng cứng | `fcaf442` |
 
-Kết quả 4 lệnh sau khi sửa:
+Kiểm đột biến (từng cái, khôi phục và grep lại): store — tắt giữ invalidate (2 test đỏ), tắt ghi lạc quan (4 đỏ); giao diện — 10 đột biến (ref guard, `active()`, `dismissible`, reset ô, trim, `isValidCalendarDate`, định tuyến 409, lỗi tại chỗ, `queryClient.clear()`, try/catch quanh action) đều đỏ đúng ca. Sống sót: so với `current` chưa trim (tương đương vì server luôn trim).
+
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 132 file / 3546 test · build ✅.
 
 ## 6. Review lại
 

@@ -33,7 +33,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T026 | [Trạng thái lỗi toàn app + xử lý token Google bị thu hồi](T026-loading-error-token-revoked.md) | `feat/T026-loading-error-token-revoked` | done | `8edbec9` |
 | T027 | [Lỗi giải mã token Google phải log rõ (TokenDecryptError)](T027-token-decrypt-error.md) | `fix/T027-token-decrypt-error` | done | `3100e94` |
 | T028 | [Gắn file Drive vào công việc (TaskFile)](T028-task-drive-files.md) | `feat/T028-task-drive-files` | done | `c015359` |
-| T029 | [Thay store demo bằng TanStack Query (đóng dòng T59)](T029-tanstack-query-store.md) | `feat/T029-tanstack-query-store` | 5-fix | |
+| T029 | [Thay store demo bằng TanStack Query (đóng dòng T59)](T029-tanstack-query-store.md) | `feat/T029-tanstack-query-store` | 6-rereview | |
 
 ## Việc chờ làm (backlog)
 
