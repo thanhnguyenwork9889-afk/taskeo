@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { activityRows, taskActivityTypes } from "@/domain/activity-record";
 import { dueDateToDb } from "@/domain/project-record";
 import { completedAtFor } from "@/domain/task-completion";
@@ -7,7 +8,10 @@ import type { Priority, Task, TaskStatus } from "@/domain/types";
 import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 
-// Chỉ đọc các cột `TaskRecord` cần; không trả userId, order.
+// Chỉ đọc các cột `TaskRecord` cần; không trả userId, order. Dùng cho MỌI đường đọc / trả công việc
+// (listTasks, getTask, create trong transaction, updateTask đọc lại qua getTask) để `linkedFileIds`
+// không bao giờ lặng lẽ ra `[]`. `files`: id file Drive đã gắn (`TaskFile`) theo thứ tự gắn;
+// `driveFileId` phân định khi trùng `createdAt` để thứ tự ổn định.
 const taskSelect = {
   id: true,
   spaceId: true,
@@ -21,7 +25,11 @@ const taskSelect = {
   calendarEventId: true,
   createdAt: true,
   updatedAt: true,
-} as const;
+  files: {
+    select: { driveFileId: true },
+    orderBy: [{ createdAt: "asc" }, { driveFileId: "asc" }],
+  },
+} satisfies Prisma.TaskSelect;
 
 /** Số công việc tối đa của một người dùng: `createTask` chặn ở đây, `listTasks` cắt ở đây. */
 export const MAX_TASKS_PER_USER = 2000;
