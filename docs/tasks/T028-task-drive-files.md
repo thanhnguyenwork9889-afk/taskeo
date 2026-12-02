@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T028-task-drive-files` |
 | Tạo từ | `develop` @ `3e07097` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-02 |
 
 Nguồn: sheet nhiệm vụ, dòng **T60** "Gắn file Drive vào công việc (bảng TaskFile, trong drawer task)" (giai đoạn 4 · Google Drive, phụ thuộc T34 = T018). Sheet đã ở `Đang làm` khi khởi tạo, giữ nguyên.
@@ -58,9 +58,6 @@ Không cần migration: `TaskFile` có từ `20261124072351_init` (khoá `(taskI
 | P1 | Domain thuần: kiểu `TaskFileItem { driveFileId, name, kind, url, createdAt }`, `TaskFilesResponse`, `AttachTaskFileResponse`; `task-files.ts` (`MAX_FILES_PER_TASK = 50`, `TOO_MANY_FILES_CODE`, `taskFileItemFromRecord` / `taskFileItemsFromRecords`, mime lạ → bỏ); `attachTaskFileInputSchema` (strict `{ driveFileId }`); `DRIVE_RESOLVE_FIELDS` (thêm `shortcutDetails`); `TaskRecord.files?` → `linkedFileIds` | mới `src/domain/task-files.ts` (+test); sửa `types.ts`, `validation.ts` (+test), `drive-files.ts`, `task-record.ts` (+test) | feature-builder | Viết trước: map 3 loại, mime lạ → null, url null khi id sai, createdAt ISO; schema strict / id sai; `linkedFileIds` giữ thứ tự, thiếu `files` → `[]`. Đột biến: `linkedFileIds` trả `[]` |
 | P2 | Google: tách `checkTarget` sang `drive-target.ts` (tham số `fields`, mặc định giữ `DRIVE_TARGET_FIELDS`), `drive-shortcuts.ts` import lại; thêm `resolveDriveTarget(userId, fileId, deps)` → `ok {id,name,mimeType}` / `not_connected` / `invalid_target` / `error`: kiểm scope trước `getDrive`, lối tắt → kiểm `targetId` theo `DRIVE_FILE_ID_PATTERN` rồi `checkTarget(targetId)`, một hạn 10 s, log an toàn kèm `step`, không ném | mới `src/server/google/drive-target.ts` (+test); sửa `drive-shortcuts.ts` | google-integrator | Drive giả: file gốc; lối tắt → id/tên/mime đích; đích thùng rác / mime lạ / 404 → invalid_target; 403 quyền vs rate limit; quá hạn; không scope → không gọi `getDrive`; log không token / tên file. `drive-shortcuts.test.ts` xanh không sửa. Đột biến: bỏ quy lối tắt, bỏ kiểm scope |
 | P3 | `server/tasks.ts`: `taskSelect.files = { select: { driveFileId }, orderBy: [createdAt asc, driveFileId asc] }` cho list / get / create / update | sửa `src/server/tasks.ts`, `tasks.test.ts` | api-builder | Sửa `TASK_SELECT`; ca có `files` → `linkedFileIds` đúng thứ tự. Đột biến: bỏ `orderBy` / bỏ `files` |
-| P4 | `ebae224` | `task-files.test.ts` (18 ca): kiểm sở hữu / đủ 50 file trước Google, lối tắt lưu id đích, P2002 / P2003, ánh xạ từng trạng thái resolve, mime lạ → `invalid_target` không ghi, mọi `where` có `userId`. Đột biến: bỏ `task: { userId }` khi xoá → 1 đỏ; gọi resolve trước kiểm sở hữu → 2 đỏ; đã hoàn nguyên | ✅ | ✅ | ⚠️ 3307/3308 — ca đỏ duy nhất là `global-error.test.tsx` do `src/app/global-error.tsx` bị sửa ngoài T028 (bỏ `lang="vi"`), không thuộc commit này | ✅ |
-| P5 | `97b17be` | Hai `route.test.ts` (55 ca): 401 / 503 không nạp server, id sai → 404 không gọi server, body sai / khoá lạ / JSON hỏng → 400, từng reason → status + code, GET 200, DELETE 204 / 404, lỗi lạ → 500 không lộ message. Đột biến: bỏ nhánh 503 → 3 đỏ; bỏ kiểm viewer → 12 đỏ; đã hoàn nguyên. (`global-error.tsx` sửa ngoài T028 đã hoàn nguyên theo yêu cầu người dùng; ca đỏ ở P4 hết) | ✅ | ✅ | ✅ 3363 | ✅ |
-| P6 | `feb3716` | chỉ docs (03 `TaskFile`, 04 file mới, 06 ba route + `too_many_files` + `linkedFileIds`) | — | — | — | — |
 | P4 | `server/task-files.ts` (server-only, deps `{ resolveTarget }`, import động google): `listTaskFiles` (qua `task.findFirst({id,userId})`, `createdAt desc`), `attachTaskFile` (kiểm sở hữu + `_count` → `not_found` / `too_many_files` **trước** Google → resolve → create; `P2002` → `already_attached`, `P2003` → `not_found`), `detachTaskFile` (`deleteMany` có `task: { userId }`, count 0 → `not_found`) | mới `src/server/task-files.ts` (+test) | api-builder | Mock Prisma + deps: công việc lạ / đủ 50 → không gọi resolve; lối tắt lưu id đích; P2002; mọi `where` có userId; các nhánh lỗi. Đột biến: bỏ `task: { userId }`, đảo thứ tự kiểm–gọi Google |
 | P5 | Route `api/tasks/[id]/files` (GET, POST) và `api/tasks/[id]/files/[driveFileId]` (DELETE), import động `@/server/task-files`, ánh xạ reason → status + code | mới hai `route.ts` + hai `route.test.ts` | api-builder | Theo mẫu `files/attach/route.test.ts`: từng reason, 503 không nạp server, khoá lạ 400, id sai 404 không gọi server. Đột biến: bỏ nhánh 503 |
 | P6 | Docs 03 / 04 / 06 | `docs/03-database.md`, `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
@@ -86,14 +83,24 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-02) 
 | P1 | `4543de2` | `task-files.test.ts` (19 ca), `validation.test.ts` (attachTaskFileInputSchema), `task-record.test.ts` (3 ca linkedFileIds). Viết trước: 10 ca đỏ → xanh. Đột biến: `linkedFileIds: []` → 1 đỏ; bỏ lọc mime lạ → 6 đỏ; đã hoàn nguyên. Còn nợ: test giá trị `DRIVE_RESOLVE_FIELDS` (thêm ở P2) | ✅ | ✅ | ✅ 3254 | ✅ |
 | P2 | `dd0163a` | `drive-target.test.ts` (32 ca: scope, file gốc, lối tắt, đích hỏng, 403 quyền / rate limit, hạn 10 s, log an toàn), `drive-files.test.ts` (giá trị `DRIVE_RESOLVE_FIELDS`). `drive-shortcuts.test.ts` xanh, 0 dòng sửa. Đột biến: tắt quy lối tắt → 5 đỏ; bỏ kiểm scope → 2 đỏ; đã hoàn nguyên | ✅ | ✅ | ✅ 3290 | ✅ |
 | P3 | `19d0ec8` | `tasks.test.ts`: `TASK_SELECT` có `files` + 4 ca `linkedFileIds` (list / get / create / update). `taskSelect` đổi `as const` → `satisfies Prisma.TaskSelect`. Đột biến: bỏ `files` → 8 đỏ; bỏ `orderBy` → 8 đỏ; đã hoàn nguyên. Thứ tự thật do Postgres sắp, chỉ kiểm qua select (Prisma mock) | ✅ | ✅ | ✅ 3290 | ✅ |
+| P4 | `ebae224` | `task-files.test.ts` (18 ca): kiểm sở hữu / đủ 50 file trước Google, lối tắt lưu id đích, P2002 / P2003, ánh xạ từng trạng thái resolve, mime lạ → `invalid_target` không ghi, mọi `where` có `userId`. Đột biến: bỏ `task: { userId }` khi xoá → 1 đỏ; gọi resolve trước kiểm sở hữu → 2 đỏ; đã hoàn nguyên | ✅ | ✅ | ⚠️ 3307/3308 — ca đỏ duy nhất là `global-error.test.tsx` do `src/app/global-error.tsx` bị sửa ngoài T028 (bỏ `lang="vi"`), không thuộc commit này | ✅ |
+| P5 | `97b17be` | Hai `route.test.ts` (55 ca): 401 / 503 không nạp server, id sai → 404 không gọi server, body sai / khoá lạ / JSON hỏng → 400, từng reason → status + code, GET 200, DELETE 204 / 404, lỗi lạ → 500 không lộ message. Đột biến: bỏ nhánh 503 → 3 đỏ; bỏ kiểm viewer → 12 đỏ; đã hoàn nguyên. (`global-error.tsx` sửa ngoài T028 đã hoàn nguyên theo yêu cầu người dùng; ca đỏ ở P4 hết) | ✅ | ✅ | ✅ 3363 | ✅ |
+| P6 | `feb3716` | chỉ docs (03 `TaskFile`, 04 file mới, 06 ba route + `too_many_files` + `linkedFileIds`) | — | — | — | — |
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (trên `git diff develop...HEAD` @ `a58eb17`): `layer-reviewer`; review TypeScript và review bảo mật bằng agent `general-purpose` theo checklist của repo (máy này không có agent `typescript-reviewer` / `security-reviewer`). Không có CRITICAL / HIGH. Các phát hiện dưới đây đã đọc lại code để xác nhận.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `docs/tasks/T028-task-drive-files.md` mục 2 | Ba dòng log P4–P6 của mục 3 bị chèn nhầm vào bảng kế hoạch mục 2 (script ghi log tìm dòng `\| P3 \| \``, khớp cả dòng kế hoạch) | layer |
+| R2 | LOW | `src/server/tasks.ts:28` · `src/server/task-files.ts:61` | `taskSelect.files` không có `take` trong khi `listTaskFiles` cắt ở 50; đếm-rồi-tạo không atomic có thể làm công việc vượt 50 file → `linkedFileIds` không có trần, hai danh sách lệch nhau | security + typescript |
+| R3 | LOW | `src/server/tasks.ts` (`listTasks`) | `GET /api/tasks` có thể trả tới 2000 × 50 id (vài MB); chỉ ảnh hưởng dữ liệu của chính user, spec đã chấp nhận | security |
+| R4 | LOW | `src/server/task-files.ts:21-23` | Khai lại `interface AttachTaskFileInput` trùng tên với type `z.infer` ở `domain/validation.ts:291` | typescript |
+| R5 | LOW | `src/server/task-files.ts:97` | Công việc đủ 50 file gắn lại một file đã có → `too_many_files` thay vì `already_attached` (cùng 409, thứ tự chưa ghi trong docs) | typescript |
+| R6 | LOW | `src/server/google/drive-target.ts:153` | Lối tắt đã vào thùng rác nhưng đích còn tốt vẫn được gắn (không kiểm `read.data.trashed` trước khi theo lối tắt) | typescript |
+| R7 | LOW | `src/server/task-files.ts:40-47` | `isUniqueViolation` / `isForeignKeyViolation` chép nhau, ép kiểu `as { code?: unknown }`; `projects.ts:62` có bản sao tương tự | typescript |
+| R8 | LOW | `docs/04-architecture.md` | Nghi thiếu hai `route.ts` mới trong docs 04 | layer |
 
 ## 5. Fix bug
 
