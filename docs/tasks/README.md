@@ -31,6 +31,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T024 | [Hạ tầng test component (vitest project dùng jsdom)](T024-jsdom-component-tests.md) | `test/T024-jsdom-component-tests` | done | `d1abb40` |
 | T025 | [Nâng Vitest 3 → 4 (dọn advisory devDependency)](T025-upgrade-vitest.md) | `chore/T025-upgrade-vitest` | done | `5838e56` |
 | T026 | [Trạng thái lỗi toàn app + xử lý token Google bị thu hồi](T026-loading-error-token-revoked.md) | `feat/T026-loading-error-token-revoked` | done | `8edbec9` |
+| T027 | [Lỗi giải mã token Google phải log rõ (TokenDecryptError)](T027-token-decrypt-error.md) | `fix/T027-token-decrypt-error` | 3-build | |
 
 ## Việc chờ làm (backlog)
 
