@@ -133,6 +133,11 @@ function Probe({ captured }: { captured: Captured }) {
           priority:{task.id}:{task.priority}
         </li>
       ))}
+      {state.tasks.map((task) => (
+        <li key={`${task.id}-calendar`}>
+          calendar:{task.id}:{String(task.addToCalendar)}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -242,6 +247,27 @@ describe("demoWorkspaceActions", () => {
     if (!other.ok) throw new Error("createProject phải thành công");
     const renamed = await demoWorkspaceActions.updateProject(other.data.id, { name: "Dự án trùng" });
     expect(renamed).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it("setTaskCalendar đổi cờ addToCalendar + ghi nhật ký, không fetch (kể cả chưa có hạn chót)", async () => {
+    const fetchSpy = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchSpy);
+    const created = await demoWorkspaceActions.createTask({ title: "Việc lịch demo", spaceId: "s-demo" });
+    if (!created.ok) throw new Error("createTask phải thành công");
+    expect(created.data.dueDate).toBeNull();
+
+    const on = await demoWorkspaceActions.setTaskCalendar(created.data.id, true);
+    expect(on).toMatchObject({ ok: true, data: { id: created.data.id, addToCalendar: true } });
+    const off = await demoWorkspaceActions.setTaskCalendar(created.data.id, false);
+    expect(off).toMatchObject({ ok: true, data: { id: created.data.id, addToCalendar: false } });
+
+    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as WorkspaceState;
+    const messages = stored.activities.filter((a) => a.entityId === created.data.id).map((a) => a.message);
+    expect(messages).toEqual(expect.arrayContaining(["Bật đồng bộ lịch", "Tắt đồng bộ lịch"]));
+    expect(stored.tasks.find((t) => t.id === created.data.id)?.addToCalendar).toBe(false);
+
+    expect(await demoWorkspaceActions.setTaskCalendar("khong-co", true)).toMatchObject({ ok: false });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -624,6 +650,122 @@ describe("ApiWorkspaceProvider: ghi", () => {
       await pending;
     });
     expect(calls("GET", "/api/tasks")).toHaveLength(2);
+  });
+
+  it("setTaskCalendar(true) → PUT không body, không lạc quan, trả Task server rồi tải lại tasks", async () => {
+    let resolvePut: (response: Response) => void = () => {};
+    const { db, calls, captured, onError } = renderApi({
+      handler: (url, init) => {
+        if (url !== "/api/tasks/t1/calendar" || init.method !== "PUT") return undefined;
+        return new Promise<Response>((resolve) => {
+          resolvePut = resolve;
+        });
+      },
+    });
+    await screen.findByText("calendar:t1:false");
+
+    let pending: ReturnType<WorkspaceActions["setTaskCalendar"]> | undefined;
+    await act(async () => {
+      pending = actionsOf(captured).setTaskCalendar("t1", true);
+    });
+    await waitFor(() => expect(calls("PUT", "/api/tasks/t1/calendar")).toHaveLength(1));
+    const [, init] = calls("PUT", "/api/tasks/t1/calendar")[0];
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).has("Content-Type")).toBe(false);
+    // Công tắc theo server: PUT còn treo thì cache chưa đổi.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("calendar:t1:false")).toBeInTheDocument();
+
+    const enabled = { ...TASK, dueDate: "2026-12-20", addToCalendar: true };
+    db.tasks = [enabled];
+    let result: Awaited<ReturnType<WorkspaceActions["setTaskCalendar"]>> | undefined;
+    await act(async () => {
+      resolvePut(json({ data: enabled, error: null }));
+      result = await pending;
+    });
+    expect(result).toEqual({ ok: true, data: enabled });
+    expect(calls("GET", "/api/tasks")).toHaveLength(2);
+    expect(await screen.findByText("calendar:t1:true")).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("setTaskCalendar(false) → DELETE /calendar, trả Task", async () => {
+    const disabled = { ...TASK, addToCalendar: false };
+    const { calls, captured } = renderApi({
+      handler: (url, init) =>
+        url === "/api/tasks/t1/calendar" && init.method === "DELETE" ? json({ data: disabled, error: null }) : undefined,
+    });
+    await screen.findByText("calendar:t1:false");
+    let result: Awaited<ReturnType<WorkspaceActions["setTaskCalendar"]>> | undefined;
+    await act(async () => {
+      result = await actionsOf(captured).setTaskCalendar("t1", false);
+    });
+    expect(result).toEqual({ ok: true, data: disabled });
+    expect(calls("DELETE", "/api/tasks/t1/calendar")).toHaveLength(1);
+    expect(calls("PUT", "/api/tasks/t1/calendar")).toHaveLength(0);
+    expect(calls("DELETE", "/api/tasks/t1/calendar")[0][1]?.body).toBeUndefined();
+  });
+
+  it("setTaskCalendar 409 no_due_date → ok:false kèm status / code, onError đúng một lần", async () => {
+    const { captured, onError, onUnauthorized } = renderApi({
+      handler: (url, init) =>
+        url === "/api/tasks/t1/calendar" && init.method === "PUT"
+          ? json({ data: null, error: { message: "Công việc chưa có hạn chót", code: "no_due_date" } }, 409)
+          : undefined,
+    });
+    await screen.findByText("calendar:t1:false");
+    let result: Awaited<ReturnType<WorkspaceActions["setTaskCalendar"]>> | undefined;
+    await act(async () => {
+      result = await actionsOf(captured).setTaskCalendar("t1", true);
+    });
+    expect(result).toEqual({ ok: false, message: "Công việc chưa có hạn chót", status: 409, code: "no_due_date" });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith("Công việc chưa có hạn chót");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(screen.getByText("calendar:t1:false")).toBeInTheDocument();
+  });
+
+  it("setTaskCalendar xếp hàng sau PATCH đang bay của cùng công việc", async () => {
+    const patchResolvers: ((response: Response) => void)[] = [];
+    const enabled = { ...TASK, dueDate: "2026-12-20", addToCalendar: true };
+    const { db, calls, captured, fetchMock } = renderApi({
+      handler: (url, init) => {
+        if (url === "/api/tasks/t1" && init.method === "PATCH") {
+          return new Promise<Response>((resolve) => {
+            patchResolvers.push(resolve);
+          });
+        }
+        if (url === "/api/tasks/t1/calendar" && init.method === "PUT") return json({ data: enabled, error: null });
+        return undefined;
+      },
+    });
+    await screen.findByText("calendar:t1:false");
+
+    let patch: ReturnType<WorkspaceActions["updateTask"]> | undefined;
+    let put: ReturnType<WorkspaceActions["setTaskCalendar"]> | undefined;
+    await act(async () => {
+      patch = actionsOf(captured).updateTask("t1", { dueDate: "2026-12-20" }, "Đổi hạn chót");
+      put = actionsOf(captured).setTaskCalendar("t1", true);
+    });
+    await waitFor(() => expect(patchResolvers).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls("PUT", "/api/tasks/t1/calendar")).toHaveLength(0);
+
+    // PUT chạy ngay sau khi PATCH trả về: server lúc đó đã có cả hạn chót lẫn sự kiện.
+    db.tasks = [enabled];
+    await act(async () => {
+      patchResolvers[0](json({ data: { ...TASK, dueDate: "2026-12-20" }, error: null }));
+      await patch;
+    });
+    let result: Awaited<ReturnType<WorkspaceActions["setTaskCalendar"]>> | undefined;
+    await act(async () => {
+      result = await put;
+    });
+    expect(result).toEqual({ ok: true, data: enabled });
+    expect(calls("PUT", "/api/tasks/t1/calendar")).toHaveLength(1);
+    const writes = fetchMock.mock.calls.map(([, i]) => i?.method ?? "GET").filter((method) => method !== "GET");
+    expect(writes).toEqual(["PATCH", "PUT"]);
+    expect(await screen.findByText("calendar:t1:true")).toBeInTheDocument();
   });
 
   it("createDemoFile ở configured → ok:false, không gửi request", async () => {

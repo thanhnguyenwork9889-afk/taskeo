@@ -22,6 +22,7 @@ import {
   actionOk,
   DEMO_CAPABILITIES,
   DUPLICATE_STATUS,
+  TASK_CALENDAR_ACTIVITY_MESSAGE,
   WORKSPACE_ACTION_MESSAGE as MSG,
   WorkspaceContext,
   type WorkspaceActionResult,
@@ -207,7 +208,9 @@ const demoProjectActions: Pick<WorkspaceActions, "createProject" | "updateProjec
   },
 };
 
-const demoTaskAndFileActions: Pick<WorkspaceActions, "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "createDemoFile"> = {
+type DemoTaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "setTaskCalendar" | "createDemoFile";
+
+const demoTaskAndFileActions: Pick<WorkspaceActions, DemoTaskActionNames> = {
   async createTask(input) {
     if (!input.title.trim()) return fail(MSG.emptyName);
     const { before, after } = applyDemo((s) => createTask(s, input, new Date()));
@@ -222,6 +225,11 @@ const demoTaskAndFileActions: Pick<WorkspaceActions, "createTask" | "updateTask"
   },
   async toggleTaskDone(id) {
     return demoTaskResult(id, (s) => toggleTaskDone(s, id, new Date()));
+  },
+  // Demo không gọi Google: chỉ lưu cờ, không đòi hạn chót (khoá "chưa có hạn chót" chỉ ở configured).
+  async setTaskCalendar(id, enabled) {
+    const message = enabled ? TASK_CALENDAR_ACTIVITY_MESSAGE.enabled : TASK_CALENDAR_ACTIVITY_MESSAGE.disabled;
+    return demoTaskResult(id, (s) => updateTask(s, id, { addToCalendar: enabled }, message, new Date()));
   },
   async createDemoFile(input) {
     if (!input.name.trim()) return fail(MSG.emptyName);
