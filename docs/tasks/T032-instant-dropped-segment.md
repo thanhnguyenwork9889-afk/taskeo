@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T032-instant-dropped-segment` |
 | Tạo từ | `develop` @ `53ad1c8` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T92** "Render dữ liệu phía server để hết cảnh báo instant 'dropped'; dời marker connection() về đúng trang".
@@ -93,11 +93,21 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer` (không chạy `se
 
 ## 5. Fix bug
 
+Commit trước bước 5: `1afd98a`. Tự sửa (không giao agent): thay đổi nhỏ, cùng vùng file đã làm ở bước 3.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa: docs 04 dòng `layout/` (thứ tự lớp, `pending` là chính trang, `ShellReadyContext`, `page-gate.tsx`, `request-time-marker.tsx` là server component), dòng `(app)/` (layout chỉ render AppShell, 7 trang bọc PageGate, marker ở /docs và /calendar, `pages-gated.test.ts`, not-found / error không đọc context), hàng "Trang / route mới" của bảng đặt file | (commit này) |
+| R2 | đã sửa: bỏ `export { ShellSkeleton }` | (commit này) |
+| R3 | đã sửa: xoá hẳn `shell-skeleton.tsx` — `children` luôn có, nên `pending = children` (chính trang; `PageGate` tự hiện chữ chờ); hết phụ thuộc ngược sang `page-gate.tsx` | (commit này) |
+| R4 | bỏ qua (không cần sửa code): smoke test trên `next dev` — tải `/tasks` (scrollY 0, focus ở body), bấm sidebar sang `/spaces/<id>` rồi `/calendar`: điều hướng client không tải lại trang (biến gắn vào `window` còn nguyên), không nháy khung chờ, tiêu đề đổi đúng. Lúc chờ `PageGate` chưa render gì có state nên mount lại không mất gì; ghi chú ở chỗ dựng `pending` | (commit này, chú thích) |
+| R5 | đã sửa: chú thích ở `not-found.tsx`, `error.tsx`; test kiểm hai file không import `ui-context` / `@/store/*` | (commit này) |
+| R6 | đã sửa: test lấy tên component nhập từ `@/features/*` và kiểm mọi chỗ dùng nằm giữa `<PageGate>`…`</PageGate>`. Kiểm đột biến: thêm `<TasksView />` sau `</PageGate>` → test đỏ. (Lần đầu viết `` trong template literal thành ký tự backspace, test xanh giả — đổi sang `String.raw`) | (commit này) |
+| R7 | đã sửa: xét `searchParams` trong cả đoạn `generateMetadata` thay vì một mẫu chữ ký | (commit này) |
+| R8 | đã sửa: import `PageGate` so bằng regex | (commit này) |
+| R9 | đã sửa: test kiểm layout còn `<AppShell` | (commit này) |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 3795 · build ✅ (không dòng error / warn; 7 trang `(app)` là Partial Prerender).
 
 ## 6. Review lại
 

@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 
 /**
  * `true` khi trang đang nằm trong `ShellFrame`, tức đã có `UIContext` và workspace của phiên.
- * Mặc định `false`: khung chờ (`ShellSkeleton`) render `children` mà không bọc provider này.
+ * Mặc định `false`: khi shell còn chờ, `AppShell` render trang mà không bọc provider này (T032).
  */
 export const ShellReadyContext = createContext(false);
 

@@ -53,8 +53,8 @@ interface WorkspaceGateProps {
   /** Khung shell khi đã có workspace (`ShellFrame` + trang). */
   children: ReactNode;
   /**
-   * Khung chờ **có trang bên trong** (`<ShellSkeleton>{trang}</ShellSkeleton>`, dựng ở `AppShell`),
-   * dùng khi workspace chưa sẵn sàng (T032). Không dựng từ `children` ở đây được: `children` là cả
+   * Khung chờ khi workspace chưa sẵn sàng: chính trang của segment, không bọc `ShellFrame` (truyền
+   * từ `AppShell`, T032). Không lấy `children` ở đây làm khung chờ được: `children` là cả
    * `ShellFrame`, render nó ngoài provider thì `useWorkspace()` rơi về store demo toàn cục.
    */
   pending: ReactNode;

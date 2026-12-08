@@ -11,13 +11,10 @@ import { ShellReadyContext } from "./page-gate";
 import { QueryProvider } from "./query-provider";
 import { SearchDialog } from "./search-dialog";
 import { isSearchShortcut } from "./search-hotkey";
-import { ShellSkeleton } from "./shell-skeleton";
 import { Sidebar } from "./sidebar";
 import { MobileHeader, Topbar } from "./topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "./ui-context";
 import { WorkspaceGate } from "./workspace-gate";
-
-export { ShellSkeleton };
 
 const TOAST_MS = 3500;
 
@@ -167,11 +164,13 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   const openSearch = useCallback(() => setSearchOpen(true), []);
   useSearchHotkey(openSearch);
 
-  // Mọi khung chờ (chưa có mốc giờ phiên, chờ phiên, workspace chưa nạp) vẫn đặt trang vào cây: Next
-  // chèn ranh giới kiểm tra instant navigation vào slot `children`, khung chờ thay mất `children` thì
-  // segment trang bị báo "dropped" (T032). `PageGate` trong trang tự hiện khung chờ khi chưa có
-  // `ShellReadyContext`.
-  const pending = <ShellSkeleton>{children}</ShellSkeleton>;
+  // Khung chờ (chưa có mốc giờ phiên khi render ở server / hydrate, đang chờ `viewerPromise`, store
+  // demo chưa nạp, API workspace đang tải lần đầu hoặc đang chuyển về `/login`) **chính là trang**,
+  // render ngoài `ShellFrame` (T032). Next chèn ranh giới kiểm tra instant navigation vào slot
+  // `children`; nếu khung chờ thay mất `children` thì segment trang bị báo "dropped". Ở đây chưa có
+  // `ShellReadyContext`, nên `PageGate` trong trang tự hiện chữ chờ. Chuyển sang `ShellFrame` thì
+  // cây trang mount lại một lần — vô hại vì lúc chờ `PageGate` chưa render nội dung nào có state.
+  const pending = children;
 
   const value = useMemo<UIContextValue | null>(
     () =>

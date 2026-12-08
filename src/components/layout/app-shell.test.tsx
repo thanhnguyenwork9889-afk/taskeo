@@ -123,7 +123,7 @@ function expectSearchDialogOpen(): void {
 //     module và `load()` chỉ chạy đúng một lần, nên xoá localStorage sau đó không đổi state đang
 //     nằm trong bộ nhớ. Muốn dọn thật phải clear **rồi** `updateWorkspace(…)` như
 //     `use-search-data.hook.test.tsx`. Các ca ở đây chỉ cần state khác `null` để `AppShell` qua
-//     khỏi `ShellSkeleton` (dữ liệu mẫu là đủ) và không ca nào ghi vào store.
+//     khỏi khung chờ (dữ liệu mẫu là đủ) và không ca nào ghi vào store.
 
 describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
   it("chưa bấm gì thì không có hộp thoại nào", async () => {
