@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T033-task-drawer-drive-files` |
 | Tạo từ | `develop` @ `b000c70` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T82** "UI gắn / bỏ gắn file Drive trong drawer công việc" (giai đoạn 4 · Google Drive, phụ thuộc T60 = T028). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -121,9 +121,15 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: `usePickTaskFile` nâng lên `TaskFilesBody`, `busy = pending \|\| phase !== "idle"` khoá nút X, ô chọn, nút Picker, `aria-busy` section. Test drawer +2 ca; đột biến `busy = files.pending` → đỏ, Picker không khoá khi pending → đỏ | `225c225` |
+| R2 | đã sửa: `await` invalidate trong `finally` trước khi nhả `pending` / `running` (cả submit Picker). Test hook +2 ca (lần render đầu `pending` / pha về idle thì dữ liệu đã mới); đột biến bỏ await → đỏ. Hệ quả: nút khoá tới khi danh sách công việc tải lại xong | `225c225` |
+| R3 | đã sửa: `deleteTaskFile` hạn 15 s (`TASK_FILE_DETACH_TIMEOUT_MS`), quá hạn → status 0 code timeout; câu quá hạn riêng cho bỏ gắn. Test api +3 ca, state +2; đột biến bỏ signal / bỏ nhánh detach → đỏ | `225c225` |
+| R4 | bỏ qua: không tái hiện được — server quy lối tắt về file đích trước khi lưu (`src/server/task-files.ts:70`, `resolveDriveTarget`; docs 06), nên gửi id lối tắt của file đã gắn trả 409 `already_attached` đúng như kế hoạch | — |
+| R5 | đã sửa: docs 04 dòng domain `drive-files.ts` ghi `driveTargetId` | `225c225` |
+| R6 | bỏ qua: docs 04 không liệt kê từng file `src/test/` | — |
+| R7–R13 | LOW, để sau (ghi ở mục 7 · Việc để sau) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 3944/3944 · build ✅
 
 ## 6. Review lại
 
