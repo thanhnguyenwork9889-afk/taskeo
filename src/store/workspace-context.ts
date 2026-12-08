@@ -75,11 +75,10 @@ export interface WorkspaceActions {
 }
 
 /**
- * Phần giao diện chỉ chạy được ở một chế độ. `taskCalendar`: cả hai chế độ (configured qua route
- * `/api/tasks/[id]/calendar`, T030; demo chỉ lưu cờ). `taskFileLinks`: API chưa nhận `linkedFileIds` (docs 06).
+ * Phần giao diện chỉ chạy được ở một chế độ. `taskFileLinks`: API chưa nhận `linkedFileIds` (docs 06).
+ * (Mục "Thêm vào Google Calendar" chạy ở cả hai chế độ từ T030 nên không cần cờ.)
  */
 export interface WorkspaceCapabilities {
-  taskCalendar: boolean;
   taskFileLinks: boolean;
   demoFiles: boolean;
 }
@@ -91,13 +90,11 @@ export interface WorkspaceContextValue {
 }
 
 export const DEMO_CAPABILITIES: WorkspaceCapabilities = Object.freeze({
-  taskCalendar: true,
   taskFileLinks: true,
   demoFiles: true,
 });
 
 export const API_CAPABILITIES: WorkspaceCapabilities = Object.freeze({
-  taskCalendar: true,
   taskFileLinks: false,
   demoFiles: false,
 });
