@@ -6,7 +6,7 @@ import { buildIncrementalAuthorizationParams } from "@/server/auth/google-tokens
 import { toSafeRedirectPath, withQueryParam } from "@/server/auth/redirect-path";
 import { getApiUserId, isAuthConfigured } from "@/server/auth/session";
 import { GOOGLE_ACCOUNT_ORDER } from "@/server/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/server/google/scopes";
+import { GOOGLE_SCOPES, type GoogleScope } from "@/server/google/scopes";
 
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
@@ -28,15 +28,17 @@ export async function signInWithGoogle(formData: FormData) {
 }
 
 /**
- * Xin thêm quyền Google Drive (drive.file) cho người dùng đang đăng nhập (incremental authorization).
- * Đi qua một lượt đăng nhập Google; events.signIn lưu scope mới vào Account.scope.
- * - Demo / cấu hình thiếu → về "/"; chưa đăng nhập → "/login"; không gọi Google.
- * - login_hint = email trong phiên chỉ để Google chọn sẵn đúng tài khoản. Nếu người dùng vẫn
- *   chọn tài khoản khác, callback signIn (guardSignIn) từ chối, không ghi DB, và chuyển về
+ * Khuôn chung của các action "kết nối": xin thêm `scopes` cho người dùng đang đăng nhập qua một
+ * lượt đăng nhập Google (incremental authorization); events.signIn lưu scope mới vào Account.scope.
+ * - Demo / cấu hình thiếu → "/"; chưa đăng nhập → "/login"; không gọi Google.
+ * - login_hint = email trong phiên chỉ để Google chọn sẵn đúng tài khoản. Nếu người dùng vẫn chọn
+ *   tài khoản khác, callback signIn (guardSignIn) từ chối, không ghi DB, và chuyển về
  *   "/?drive=wrong-account".
  * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
+ * Không export: file "use server" biến mọi hàm export thành action gọi được từ client, còn danh
+ * sách scope phải do server quyết định.
  */
-export async function connectGoogleDrive(formData: FormData) {
+async function requestGoogleScopes(formData: FormData, scopes: readonly GoogleScope[]): Promise<void> {
   const user = await getApiUserId();
   if (!user.ok) redirect(user.status === 401 ? "/login" : "/");
 
@@ -46,10 +48,23 @@ export async function connectGoogleDrive(formData: FormData) {
     "google",
     { redirectTo: toSafeRedirectPath(formData.get("redirectTo")) },
     {
-      ...buildIncrementalAuthorizationParams([GOOGLE_SCOPES.drive]),
+      ...buildIncrementalAuthorizationParams(scopes),
       ...(email ? { login_hint: email } : {}),
     },
   );
+}
+
+/**
+ * Xin thêm quyền Google Drive (drive.file) cho người dùng đang đăng nhập (incremental authorization).
+ * Đi qua một lượt đăng nhập Google; events.signIn lưu scope mới vào Account.scope.
+ * - Demo / cấu hình thiếu → về "/"; chưa đăng nhập → "/login"; không gọi Google.
+ * - login_hint = email trong phiên chỉ để Google chọn sẵn đúng tài khoản. Nếu người dùng vẫn
+ *   chọn tài khoản khác, callback signIn (guardSignIn) từ chối, không ghi DB, và chuyển về
+ *   "/?drive=wrong-account".
+ * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
+ */
+export async function connectGoogleDrive(formData: FormData) {
+  await requestGoogleScopes(formData, [GOOGLE_SCOPES.drive]);
 }
 
 /**
@@ -68,19 +83,20 @@ export async function connectGoogleDrive(formData: FormData) {
  *   nhãn và chữ hộp xác nhận theo đúng quyền đang có (drive-status.ts).
  */
 export async function connectGoogleCalendar(formData: FormData) {
-  const user = await getApiUserId();
-  if (!user.ok) redirect(user.status === 401 ? "/login" : "/");
+  await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead]);
+}
 
-  const { auth, signIn } = await import("@/server/auth/auth");
-  const email = (await auth())?.user?.email;
-  await signIn(
-    "google",
-    { redirectTo: toSafeRedirectPath(formData.get("redirectTo")) },
-    {
-      ...buildIncrementalAuthorizationParams([GOOGLE_SCOPES.calendarRead]),
-      ...(email ? { login_hint: email } : {}),
-    },
-  );
+/**
+ * Xin thêm quyền ghi lịch (calendar.events) để đẩy hạn chót công việc lên lịch `primary`
+ * (incremental authorization, cùng khuôn `connectGoogleCalendar`, xem `requestGoogleScopes`).
+ * - Xin **cả** calendar.readonly: nếu người dùng chưa từng bật đọc lịch thì sau lượt này thẻ lịch
+ *   cũng chạy; nếu đã bật thì include_granted_scopes giữ nguyên, không mất quyền đọc.
+ * - Không xin `…/auth/calendar` (toàn quyền) — chỉ cần tạo / sửa / xoá sự kiện.
+ * - `connectGoogleCalendar` vẫn chỉ xin calendar.readonly; người chỉ xem lịch không bị hỏi quyền ghi.
+ * - Thu hồi: như Calendar đọc, `disconnectGoogleDrive` rút **mọi** quyền Google của app.
+ */
+export async function connectGoogleCalendarEvents(formData: FormData) {
+  await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead, GOOGLE_SCOPES.calendarEvents]);
 }
 
 // Mã `?drive=` báo kết quả ngắt kết nối; phải khớp DRIVE_NOTICES ở components/layout/drive-notice.ts
