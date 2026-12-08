@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T031-calendar-event-followups` |
 | Tạo từ | `develop` @ `8f0114f` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị làm luôn các "Việc để sau" của T030).
@@ -93,9 +93,17 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: trước mỗi lô tính ngân sách còn lại; dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` (1 s) → dừng; hạn mỗi lời gọi = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại) → phần gọi Google không vượt 8 s. +2 test (hạn từng lời gọi `[4000×10, 3000, 3000]`; còn 0,5 s → bỏ lô), mỗi test bắt được mutation tương ứng | (commit này) |
+| R2 | đã sửa: docs 02 / 04 nói rõ cách tính ngân sách | (commit này) |
+| R6 | đã ghi khe còn lại vào comment `patchIfChangedSince` (chấp nhận, best-effort) | (commit này) |
+| R3 | để sau: khe đọc → xoá không gian rất hẹp, best-effort | — |
+| R4 | để sau: lời gọi deps không ném theo hợp đồng; lỗi ném vẫn được đếm vào `failed` của dòng log tổng | — |
+| R5 | để sau: gom một client Calendar cho cả lần xoá không gian | — |
+| R7 | để sau: chỉ người đã có quyền sửa lịch mới tạo được sự kiện id D; có thể đối chiếu `taskeoTaskId` | — |
+| R8 | bỏ qua: id nội bộ dạng cuid không có `:` | — |
+| R9 | bỏ qua: test hiện tại đã bắt mutation; R1 thêm test hạn từng lời gọi | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✓ · lint ✓ · test 140 file / 3779 ✓ · build ✓.
 
 ## 6. Review lại
 

@@ -14,7 +14,8 @@ import "server-only";
 // Hạn: bật / tắt (người dùng đang chờ kết quả) dùng hạn mặc định 10 s của module Google; các lời gọi
 // best-effort (đồng bộ sau PATCH, xoá công việc / không gian, xoá / patch bù khi bật) dùng
 // `CALENDAR_SYNC_TIMEOUT_MS` để ghi DB rẻ không kéo đuôi dài. Xoá không gian còn có ngân sách tổng
-// `CALENDAR_BULK_DELETE_BUDGET_MS`.
+// `CALENDAR_BULK_DELETE_BUDGET_MS`: mỗi lời gọi chỉ được chờ tối đa phần ngân sách còn lại, nên phần
+// gọi Google không bao giờ vượt ngân sách.
 //
 // Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
 // kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
@@ -36,8 +37,14 @@ export const CALENDAR_SYNC_TIMEOUT_MS = 4000;
 /** Số sự kiện xoá song song trong một lô khi xoá không gian. */
 export const CALENDAR_BULK_DELETE_CONCURRENCY = 5;
 
-/** Ngân sách tổng (ms) cho việc xoá sự kiện khi xoá không gian; hết → bỏ các lô còn lại. */
+/**
+ * Ngân sách tổng (ms) cho việc xoá sự kiện khi xoá không gian. Hạn mỗi lời gọi = min(`CALENDAR_SYNC_TIMEOUT_MS`,
+ * phần còn lại), nên tổng không vượt ngân sách; còn dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → bỏ các lô còn lại.
+ */
 export const CALENDAR_BULK_DELETE_BUDGET_MS = 8000;
+
+/** Phần ngân sách tối thiểu (ms) để còn bắt đầu một lô xoá (dưới mức này lời gọi Google gần như chắc quá hạn). */
+export const CALENDAR_BULK_DELETE_MIN_CALL_MS = 1000;
 
 /**
  * Các thao tác Google mà file này cần; mặc định là `@/server/google/calendar-task-events`.
@@ -190,6 +197,8 @@ async function resolveLostWrite(
  * đồng thời lúc đó bỏ qua đồng bộ (id còn null). Tên / hạn chót đọc lại khác → patch thêm một lần
  * (best-effort, không ném). Hạn chót đọc lại là null → không làm gì: PATCH đó chạy sau lần ghi id nên
  * tự đồng bộ. Sự kiện mất (`gone`) → bỏ id có điều kiện, trả task đọc lại.
+ * Khe còn lại (chấp nhận): một PATCH khác ghi + đồng bộ giữa lúc đọc lại và lúc patch này tới Google →
+ * patch này mang giá trị cũ hơn, sự kiện lệch tới lần sửa sau.
  */
 async function patchIfChangedSince(
   userId: string,
@@ -355,9 +364,14 @@ interface BulkDeleteOutcome {
 }
 
 /** Xoá một sự kiện, không bao giờ ném: `true` khi `ok` / `gone`, `false` khi lỗi / chưa kết nối / ném. */
-async function deleteEventQuietly(userId: string, eventId: string, deps: TaskCalendarDeps): Promise<boolean> {
+async function deleteEventQuietly(
+  userId: string,
+  eventId: string,
+  timeoutMs: number,
+  deps: TaskCalendarDeps,
+): Promise<boolean> {
   try {
-    const result = await deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS);
+    const result = await deps.deleteEvent(userId, eventId, timeoutMs);
     return result.kind === "ok" || result.kind === "gone";
   } catch {
     return false;
@@ -365,8 +379,9 @@ async function deleteEventQuietly(userId: string, eventId: string, deps: TaskCal
 }
 
 /**
- * Xoá các sự kiện theo lô `CALENDAR_BULK_DELETE_CONCURRENCY`, tuần tự giữa các lô. Trước mỗi lô kiểm
- * ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS`; hết → dừng, phần còn lại tính là `skipped`.
+ * Xoá các sự kiện theo lô `CALENDAR_BULK_DELETE_CONCURRENCY`, tuần tự giữa các lô. Trước mỗi lô tính phần
+ * ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS` còn lại: dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → dừng, phần còn
+ * lại tính là `skipped`; không thì hạn mỗi lời gọi trong lô = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại).
  */
 async function deleteEventsInChunks(
   userId: string,
@@ -377,9 +392,11 @@ async function deleteEventsInChunks(
   const startedAt = now();
   let failed = 0;
   for (let start = 0; start < eventIds.length; start += CALENDAR_BULK_DELETE_CONCURRENCY) {
-    if (now() - startedAt >= CALENDAR_BULK_DELETE_BUDGET_MS) return { failed, skipped: eventIds.length - start };
+    const remainingMs = CALENDAR_BULK_DELETE_BUDGET_MS - (now() - startedAt);
+    if (remainingMs < CALENDAR_BULK_DELETE_MIN_CALL_MS) return { failed, skipped: eventIds.length - start };
+    const timeoutMs = Math.min(CALENDAR_SYNC_TIMEOUT_MS, remainingMs);
     const chunk = eventIds.slice(start, start + CALENDAR_BULK_DELETE_CONCURRENCY);
-    const results = await Promise.all(chunk.map((eventId) => deleteEventQuietly(userId, eventId, deps)));
+    const results = await Promise.all(chunk.map((eventId) => deleteEventQuietly(userId, eventId, timeoutMs, deps)));
     failed += results.filter((deleted) => !deleted).length;
   }
   return { failed, skipped: 0 };

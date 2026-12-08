@@ -22,6 +22,7 @@ vi.mock("@/server/google/calendar-task-events", () => google);
 
 import {
   CALENDAR_BULK_DELETE_BUDGET_MS,
+  CALENDAR_BULK_DELETE_MIN_CALL_MS,
   CALENDAR_BULK_DELETE_CONCURRENCY,
   CALENDAR_SYNC_TIMEOUT_MS,
   deleteSpaceWithCalendarEvents,
@@ -906,6 +907,32 @@ describe("deleteSpaceWithCalendarEvents", () => {
       skipped: 2,
     });
     expect(JSON.stringify(warnSpy.mock.calls)).not.toContain("event");
+  });
+
+  it("hạn mỗi lời gọi = min(hạn đồng bộ, ngân sách còn lại): tổng không vượt ngân sách", async () => {
+    // Mỗi lời gọi tốn 0,5 s: lô 1 ở 0 s (hạn 4 s), lô 2 ở 2,5 s (còn 5,5 s → hạn 4 s), lô 3 ở 5 s (còn 3 s → hạn 3 s).
+    const deps = depsWithClock(500);
+    task.findMany.mockResolvedValue(eventRows(12));
+    deleteSpace.mockResolvedValue(true);
+
+    expect(await deleteSpaceWithCalendarEvents(USER, SPACE, deps)).toBe(true);
+
+    const timeouts = deps.deleteEvent.mock.calls.map((call) => call[2]);
+    expect(timeouts).toEqual([...Array(10).fill(SYNC_TIMEOUT), 3000, 3000]);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it(`ngân sách còn dưới ${CALENDAR_BULK_DELETE_MIN_CALL_MS} ms → không bắt đầu lô mới`, async () => {
+    // Mỗi lời gọi tốn 1,5 s: lô 1 xong ở 7,5 s, còn 0,5 s → lô 2 (2 sự kiện) bị bỏ.
+    const deps = depsWithClock(1500);
+    task.findMany.mockResolvedValue(eventRows(7));
+    deleteSpace.mockResolvedValue(true);
+
+    expect(await deleteSpaceWithCalendarEvents(USER, SPACE, deps)).toBe(true);
+
+    expect(CALENDAR_BULK_DELETE_MIN_CALL_MS).toBe(1000);
+    expect(deps.deleteEvent).toHaveBeenCalledTimes(5);
+    expect(warnSpy.mock.calls[0][1]).toMatchObject({ failed: 0, skipped: 2 });
   });
 
   it("Google ném / error / not_connected → không ném, đếm là thất bại; ok / gone là thành công", async () => {
