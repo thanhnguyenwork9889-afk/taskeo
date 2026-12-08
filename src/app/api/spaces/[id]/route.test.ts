@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getSpace: vi.fn(),
   updateSpace: vi.fn(),
   deleteSpace: vi.fn(),
+  deleteSpaceWithCalendarEvents: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
@@ -15,6 +16,9 @@ vi.mock("@/server/spaces", () => ({
   getSpace: mocks.getSpace,
   updateSpace: mocks.updateSpace,
   deleteSpace: mocks.deleteSpace,
+}));
+vi.mock("@/server/task-calendar", () => ({
+  deleteSpaceWithCalendarEvents: mocks.deleteSpaceWithCalendarEvents,
 }));
 
 import { DELETE, GET, PATCH } from "./route";
@@ -60,6 +64,7 @@ function expectNoServerCall(): void {
   expect(mocks.getSpace).not.toHaveBeenCalled();
   expect(mocks.updateSpace).not.toHaveBeenCalled();
   expect(mocks.deleteSpace).not.toHaveBeenCalled();
+  expect(mocks.deleteSpaceWithCalendarEvents).not.toHaveBeenCalled();
 }
 
 const CALLS = [
@@ -196,23 +201,30 @@ describe("PATCH /api/spaces/[id]", () => {
 
 describe("DELETE /api/spaces/[id]", () => {
   it("trả 404 khi không có hoặc thuộc người khác", async () => {
-    mocks.deleteSpace.mockResolvedValue(false);
+    mocks.deleteSpaceWithCalendarEvents.mockResolvedValue(false);
     const response = await DELETE(deleteRequest(), context("sp_other"));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.deleteSpace).toHaveBeenCalledWith("user_1", "sp_other");
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_other");
   });
 
   it("trả 204 với body rỗng", async () => {
-    mocks.deleteSpace.mockResolvedValue(true);
+    mocks.deleteSpaceWithCalendarEvents.mockResolvedValue(true);
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(mocks.deleteSpace).toHaveBeenCalledWith("user_1", "sp_1");
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_1");
+  });
+
+  it("xoá qua deleteSpaceWithCalendarEvents (kèm sự kiện lịch), không gọi deleteSpace trực tiếp", async () => {
+    mocks.deleteSpaceWithCalendarEvents.mockResolvedValue(true);
+    await DELETE(deleteRequest(), context());
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteSpace).not.toHaveBeenCalled();
   });
 
   it("trả 500 thông báo chung khi DB lỗi, không lộ message", async () => {
-    mocks.deleteSpace.mockRejectedValue(new Error("Foreign key secret_fk"));
+    mocks.deleteSpaceWithCalendarEvents.mockRejectedValue(new Error("Foreign key secret_fk"));
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain("secret_fk");
