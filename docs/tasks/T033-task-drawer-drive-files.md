@@ -124,7 +124,7 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 | R1 | đã sửa: `usePickTaskFile` nâng lên `TaskFilesBody`, `busy = pending \|\| phase !== "idle"` khoá nút X, ô chọn, nút Picker, `aria-busy` section. Test drawer +2 ca; đột biến `busy = files.pending` → đỏ, Picker không khoá khi pending → đỏ | `225c225` |
 | R2 | đã sửa: `await` invalidate trong `finally` trước khi nhả `pending` / `running` (cả submit Picker). Test hook +2 ca (lần render đầu `pending` / pha về idle thì dữ liệu đã mới); đột biến bỏ await → đỏ. Hệ quả: nút khoá tới khi danh sách công việc tải lại xong | `225c225` |
 | R3 | đã sửa: `deleteTaskFile` hạn 15 s (`TASK_FILE_DETACH_TIMEOUT_MS`), quá hạn → status 0 code timeout; câu quá hạn riêng cho bỏ gắn. Test api +3 ca, state +2; đột biến bỏ signal / bỏ nhánh detach → đỏ | `225c225` |
-| R4 | bỏ qua: không tái hiện được — server quy lối tắt về file đích trước khi lưu (`src/server/task-files.ts:70`, `resolveDriveTarget`; docs 06), nên gửi id lối tắt của file đã gắn trả 409 `already_attached` đúng như kế hoạch | — |
+| R4 | bỏ qua: không tái hiện được — server quy lối tắt về file đích trước khi lưu (`attachTaskFile` trong `src/server/task-files.ts` gọi `resolveDriveTarget` ở `src/server/google/drive-target.ts`; docs 06), nên gửi id lối tắt của file đã gắn trả 409 `already_attached` đúng như kế hoạch | — |
 | R5 | đã sửa: docs 04 dòng domain `drive-files.ts` ghi `driveTargetId` | `225c225` |
 | R6 | bỏ qua: docs 04 không liệt kê từng file `src/test/` | — |
 | R7–R13 | LOW, để sau (ghi ở mục 7 · Việc để sau) | — |
@@ -133,7 +133,17 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 3944/3
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 61fbb99..HEAD`, cả ba reviewer): không có CRITICAL / HIGH; R1, R2, R3 sửa đúng hướng.
+
+| # | Mức | File | Vấn đề | Reviewer | Xử lý |
+|---|---|---|---|---|---|
+| R14 | MEDIUM | `src/features/tasks/use-task-files.ts` (`run`, submit của `usePickTaskFile`) | Sau R2, nút chờ `invalidate()` (gồm cả khoá workspace) không có hạn chờ: GET treo / retry backoff / offline → khoá lâu, Picker pha `attaching` không có lối thoát; làm yếu R3 | cả ba | sửa ở vòng 2 |
+| R15 | LOW | `use-task-files.ts` | `invalidate()` ném thì khoá không nhả (hiện thư viện không ném) | typescript | sửa cùng R14 |
+| R16 | LOW | mục 5 dòng R4 | Dẫn chứng sai chỗ (`resolveDriveTarget` ở `server/google/drive-target.ts`) | layer | đã sửa |
+| R17 | LOW | `use-task-files.ts:21` | Dòng comment ~170 ký tự | layer, typescript | sửa cùng R14 |
+| R18 | LOW | `task-files-api.ts` | Đọc body lỗi ngoài `try` của timeout → `DOMException` thô (hiếm) | typescript | để sau |
+| R19 | LOW | `use-task-files.ts` | Toast "Đã gắn" của Picker chạy sau refetch, `run()` trước refetch | typescript | để sau |
+| R20 | LOW | `task-files-section.tsx` | Loại trừ R1 chỉ ở tầng UI, hai guard `running` không biết nhau | typescript | để sau |
 
 ## 7. Final
 
