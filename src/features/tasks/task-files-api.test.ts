@@ -6,6 +6,7 @@ import { TOO_MANY_FILES_CODE } from "@/domain/task-files";
 import type { TaskFileItem } from "@/domain/types";
 import {
   TASK_FILE_CLIENT_TIMEOUT_MS,
+  TASK_FILE_DETACH_TIMEOUT_MS,
   deleteTaskFile,
   fetchTaskFiles,
   isTaskFileItem,
@@ -197,6 +198,23 @@ describe("deleteTaskFile", () => {
     expect(url).toBe("/api/tasks/t%2F1/files/f%201");
     expect(init?.method).toBe("DELETE");
     expect(init?.body).toBeUndefined();
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("hạn mặc định 15 s", () => {
+    expect(TASK_FILE_DETACH_TIMEOUT_MS).toBe(15_000);
+  });
+
+  it("fetch treo quá hạn → ApiEnvelopeError status 0, code timeout (review R3)", async () => {
+    stubHangingFetch();
+    const error = await rejection(deleteTaskFile("t1", "f1", { timeoutMs: 10 }));
+    expect(error.status).toBe(0);
+    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
+  });
+
+  it("lỗi mạng khác không bị đổi thành timeout", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(deleteTaskFile("t1", "f1", { timeoutMs: 1_000 })).rejects.toBeInstanceOf(TypeError);
   });
 
   it("404 → ApiEnvelopeError giữ status, message, code", async () => {

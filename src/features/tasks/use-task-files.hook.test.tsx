@@ -59,14 +59,15 @@ const WORKSPACE_TASKS_KEY = { queryKey: ["workspace", "tasks"] };
 interface TaskFilesRoutes {
   post?: FetchHandler;
   del?: FetchHandler;
+  get?: FetchHandler;
 }
 
 /** `GET` trả danh sách rỗng; `POST` / `DELETE` theo tham số (mặc định thành công). */
-function taskFilesRoutes({ post, del }: TaskFilesRoutes = {}) {
+function taskFilesRoutes({ post, del, get }: TaskFilesRoutes = {}) {
   const byMethod: FetchHandler = (url, init) => {
     if (init?.method === "POST") return post ? post(url, init) : jsonResponse({ data: { file: FILE } }, 201);
     if (init?.method === "DELETE") return del ? del(url, init) : new Response(null, { status: 204 });
-    return jsonResponse({ data: { files: [] } });
+    return get ? get(url, init) : jsonResponse({ data: { files: [] } });
   };
   return stubRoutes({
     [PICKER_TOKEN_PATH]: () => jsonResponse(PICKER_TOKEN_BODY),
@@ -83,6 +84,28 @@ function setupFiles() {
   const invalidate = vi.spyOn(shell.queryClient, "invalidateQueries");
   const hook = renderHook(() => useTaskFiles(TASK), { wrapper: shell.wrapper });
   return { ...shell, ...hook, invalidate };
+}
+
+/** GET lần đầu trả `first`; các lần sau chờ `later` (deferred) để test thấy thời điểm dữ liệu mới về. */
+function getThenDeferred(first: TaskFileItem[]) {
+  const later = deferred<Response>();
+  let count = 0;
+  const get: FetchHandler = () => {
+    count += 1;
+    return count === 1 ? jsonResponse({ data: { files: first } }) : later.promise;
+  };
+  return { get, later, count: () => count };
+}
+
+interface Snapshot {
+  busy: boolean;
+  data: TaskFileItem[] | undefined;
+}
+
+/** Lần render đầu tiên mà `busy` về false sau khi đã true. */
+function firstSettled(snapshots: Snapshot[]): Snapshot | undefined {
+  const start = snapshots.findIndex((snapshot) => snapshot.busy);
+  return start < 0 ? undefined : snapshots.slice(start).find((snapshot) => !snapshot.busy);
 }
 
 function setupPicker() {
@@ -216,6 +239,35 @@ describe("useTaskFiles", () => {
     expect(results).toEqual([true, false]);
   });
 
+  it("detach xong → lúc pending về false, danh sách đã làm mới không còn file (R2)", async () => {
+    const getRoute = getThenDeferred([FILE]);
+    taskFilesRoutes({ get: getRoute.get });
+    const shell = pickerHookShell();
+    const snapshots: Snapshot[] = [];
+    const { result } = renderHook(
+      () => {
+        const files = useTaskFiles(TASK);
+        snapshots.push({ busy: files.pending, data: files.query.data });
+        return files;
+      },
+      { wrapper: shell.wrapper },
+    );
+    await waitFor(() => expect(result.current.query.data).toEqual([FILE]));
+
+    let detaching: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      detaching = result.current.detach(FILE);
+    });
+    await waitFor(() => expect(getRoute.count()).toBe(2));
+    await act(async () => {
+      getRoute.later.resolve(jsonResponse({ data: { files: [] } }));
+      await detaching;
+    });
+
+    expect(result.current.pending).toBe(false);
+    expect(firstSettled(snapshots)?.data).toEqual([]);
+  });
+
   it("đang gắn → pending true, detach bị chặn; xong → pending false", async () => {
     const post = deferred<Response>();
     const fetchSpy = taskFilesRoutes({ post: () => post.promise });
@@ -265,6 +317,32 @@ describe("usePickTaskFile", () => {
     expect(notify).toHaveBeenCalledWith("Đã gắn “Kế hoạch quý”");
     expect(onAttached).toHaveBeenCalledWith(FILE);
     expect(result.current.phase).toBe("idle");
+  });
+
+  it("Picker gắn xong → lúc pha về idle, danh sách đã làm mới có file (R2)", async () => {
+    const getRoute = getThenDeferred([]);
+    taskFilesRoutes({ get: getRoute.get });
+    const shell = pickerHookShell();
+    const snapshots: Snapshot[] = [];
+    const { result } = renderHook(
+      () => {
+        const files = useTaskFiles(TASK);
+        const picker = usePickTaskFile(TASK);
+        snapshots.push({ busy: picker.phase !== "idle", data: files.query.data });
+        return picker;
+      },
+      { wrapper: shell.wrapper },
+    );
+    await waitFor(() => expect(getRoute.count()).toBe(1));
+
+    act(() => result.current.pick());
+    await waitFor(() => expect(result.current.phase).toBe("picking"));
+    act(() => emitPickerResult(PICKED));
+    await waitFor(() => expect(getRoute.count()).toBe(2));
+    await act(async () => getRoute.later.resolve(jsonResponse({ data: { files: [FILE] } })));
+    await waitFor(() => expect(result.current.phase).toBe("idle"));
+
+    expect(firstSettled(snapshots)?.data).toEqual([FILE]);
   });
 
   it("Picker hủy → 0 POST, không báo", async () => {

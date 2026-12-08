@@ -18,7 +18,7 @@ import { taskFileErrorMessage, type TaskFileOp } from "./task-files-state";
 // (`TaskFilesSection` chỉ render ở configured); demo lưu qua `updateTask({ linkedFileIds })`.
 //
 // Sau mỗi lần ghi (kể cả lỗi: POST quá hạn / 502 có thể đã gắn) làm mới danh sách file của công việc và
-// dữ liệu workspace (`Task.linkedFileIds`). Bỏ gắn **không** cập nhật lạc quan qua `setQueryData`: nút đã
+// dữ liệu workspace (`Task.linkedFileIds`), chờ tải lại xong rồi mới mở khoá nút. Bỏ gắn **không** cập nhật lạc quan qua `setQueryData`: nút đã
 // khoá trong lúc gửi, invalidate kéo lại danh sách ngay sau đó, nên không cần thêm nhánh hoàn tác khi lỗi.
 // 403 `drive_not_connected` (token bị thu hồi / mất scope) → `router.refresh()` để layout đọc lại phiên và
 // phần gắn chuyển sang lời mời kết nối.
@@ -27,12 +27,16 @@ function isDriveNotConnected(error: unknown): boolean {
   return error instanceof ApiEnvelopeError && error.status === 403 && error.code === DRIVE_NOT_CONNECTED_CODE;
 }
 
-/** Làm mới danh sách file của công việc + các khoá workspace của loại ghi `"task-files"`. */
-function useInvalidateTaskFiles(taskId: string): () => void {
+/**
+ * Làm mới danh sách file của công việc + các khoá workspace của loại ghi `"task-files"`. Promise xong khi
+ * các query đang hiện đã tải lại (không có query nào đang hiện → xong ngay, nên không treo sau unmount);
+ * lỗi refetch không ném (`invalidateQueries` mặc định nuốt).
+ */
+function useInvalidateTaskFiles(taskId: string): () => Promise<void> {
   const queryClient = useQueryClient();
-  return () => {
+  return async () => {
     const keys = [taskFilesQueryKey(taskId), ...workspaceKeysToInvalidate("task-files")];
-    for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
+    await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   };
 }
 
@@ -76,9 +80,10 @@ export function useTaskFiles(task: Task): TaskFiles {
       notify(errorMessage(error, op, name));
       return false;
     } finally {
+      // Chờ dữ liệu mới rồi mới mở khoá (review R2): mở sớm thì bấm lại trên danh sách cũ ra 404 / 409.
+      await invalidate();
       running.current = false;
       setPending(false);
-      invalidate();
     }
   };
 
@@ -114,11 +119,13 @@ export function usePickTaskFile(task: Task, { onAttached }: UsePickTaskFileOptio
   const pick = () => {
     picker.choose(
       async (picked) => {
-        // Làm mới trong `submit` để vẫn chạy khi drawer đã đóng giữa chừng, và cả khi lỗi.
+        // Làm mới trong `submit` để vẫn chạy khi drawer đã đóng giữa chừng, và cả khi lỗi. Chờ dữ liệu mới
+        // để pha về `idle` khi danh sách đã khớp (review R2); đã unmount thì không còn query đang hiện nên
+        // promise xong ngay, không chặn.
         try {
           return await postTaskFile(task.id, picked.id);
         } finally {
-          invalidate();
+          await invalidate();
         }
       },
       (file) => {

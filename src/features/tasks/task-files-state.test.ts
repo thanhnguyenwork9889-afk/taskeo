@@ -140,6 +140,7 @@ describe("taskFileErrorMessage", () => {
     ["503 Picker chưa cấu hình", err(503, PICKER_NOT_CONFIGURED_CODE), { op: "attach" }],
     ["401 hết phiên", err(401), { op: "attach" }],
     ["quá hạn", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" }],
+    ["quá hạn khi bỏ gắn", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" }],
     ["Picker không tải được", new PickerLoadError(), { op: "attach" }],
     ["lỗi khác khi tải", new TypeError("Failed to fetch"), { op: "load" }],
     ["lỗi khác khi gắn", new TypeError("Failed to fetch"), { op: "attach" }],
@@ -184,6 +185,13 @@ describe("taskFileErrorMessage", () => {
   it("502 và quá hạn khi gắn nhắc file có thể đã gắn", () => {
     expect(taskFileErrorMessage(err(502), { op: "attach" })).toMatch(/có thể đã được gắn/);
     expect(taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" })).toMatch(/có thể đã được gắn/);
+  });
+
+  it("quá hạn khi bỏ gắn: không nói có thể đã gắn, nhắc tải lại danh sách (review R3)", () => {
+    const message = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" });
+    expect(message).not.toMatch(/đã được gắn/);
+    expect(message).toMatch(/Bỏ gắn/);
+    expect(message).toMatch(/tải lại/);
   });
 
   it("409 không có code → câu chung của thao tác", () => {

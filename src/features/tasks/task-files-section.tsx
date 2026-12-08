@@ -19,7 +19,7 @@ import {
   taskFileErrorMessage,
   taskFilesListState,
 } from "./task-files-state";
-import { usePickTaskFile, useTaskFiles, type TaskFiles } from "./use-task-files";
+import { usePickTaskFile, useTaskFiles, type PickTaskFile, type TaskFiles } from "./use-task-files";
 
 // Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured (T033 · P7). Demo dùng `LinkedFiles`
 // trong `task-drawer.tsx` (lưu `linkedFileIds`); drawer chọn theo `capabilities.taskFileLinks`.
@@ -27,6 +27,8 @@ import { usePickTaskFile, useTaskFiles, type TaskFiles } from "./use-task-files"
 // - Gắn: ô chọn file Drive của không gian (`GET /api/files?spaceId=`, chỉ khi đã kết nối Drive) và nút
 //   Google Picker; cả hai gửi `POST /api/tasks/[id]/files`. Chưa kết nối → lời mời kết nối thay chỗ.
 // Gọi `useViewer()` nên phần thân nằm trong `<Suspense>` riêng; drawer đặt `key={task.id}`.
+// Lượt gửi từ ô chọn / nút X (`pending`) và lượt Picker (`phase`) loại trừ nhau hai chiều: `busy` gộp cả
+// hai, khoá mọi nút gửi và đặt `aria-busy` cho section (review R1).
 
 const TITLE = "Tài liệu liên kết";
 const EMPTY_TEXT = "Chưa gắn tài liệu nào.";
@@ -55,20 +57,22 @@ export function TaskFilesSection({ task }: TaskFilesSectionProps) {
 function TaskFilesBody({ task }: TaskFilesSectionProps) {
   const { driveConnected } = useViewer();
   const files = useTaskFiles(task);
+  const picker = usePickTaskFile(task);
+  const busy = files.pending || picker.phase !== "idle";
   const count = files.query.data?.length;
   return (
-    <section aria-busy={files.pending || undefined}>
+    <section aria-busy={busy || undefined}>
       <h3 className="mb-3 text-sm font-semibold">
         {TITLE} {count !== undefined && <span className="ml-1 text-xs font-normal text-muted">{count}</span>}
       </h3>
-      <AttachedFiles files={files} />
-      <AttachControls task={task} files={files} driveConnected={driveConnected} />
+      <AttachedFiles files={files} busy={busy} />
+      <AttachControls task={task} files={files} picker={picker} busy={busy} driveConnected={driveConnected} />
     </section>
   );
 }
 
-function AttachedFiles({ files }: { files: TaskFiles }) {
-  const { query, pending, detach } = files;
+function AttachedFiles({ files, busy }: { files: TaskFiles; busy: boolean }) {
+  const { query, detach } = files;
   const data = query.data ?? [];
   const state = taskFilesListState({ status: query.status, hasData: query.data !== undefined, count: data.length });
   if (state === "loading") return <DriveFilesSkeleton rows={1} />;
@@ -77,7 +81,7 @@ function AttachedFiles({ files }: { files: TaskFiles }) {
   return (
     <ul>
       {data.map((file) => (
-        <AttachedRow key={file.driveFileId} file={file} pending={pending} onDetach={() => void detach(file)} />
+        <AttachedRow key={file.driveFileId} file={file} pending={busy} onDetach={() => void detach(file)} />
       ))}
     </ul>
   );
@@ -140,14 +144,17 @@ function LoadError({ error, retrying, onRetry }: LoadErrorProps) {
 interface AttachControlsProps {
   task: Task;
   files: TaskFiles;
+  picker: PickTaskFile;
+  /** Đang gửi từ ô chọn / nút X hoặc Picker đang chạy. */
+  busy: boolean;
   driveConnected: boolean;
 }
 
 /** Phần gắn file. `useDriveFiles` gọi trước mọi nhánh; chỉ bật khi đã kết nối Drive và có không gian. */
-function AttachControls({ task, files, driveConnected }: AttachControlsProps) {
+function AttachControls({ task, files, picker, busy, driveConnected }: AttachControlsProps) {
   const canList = canListSpaceDriveFiles({ driveConnected, spaceId: task.spaceId });
   const driveFiles = useDriveFiles({ spaceId: task.spaceId ?? undefined }, { enabled: canList });
-  const state = taskFileAttachState({ driveConnected, spaceId: task.spaceId, pending: files.pending });
+  const state = taskFileAttachState({ driveConnected, spaceId: task.spaceId, pending: busy });
   if (state === "connect") return <DriveConnectPrompt title={CONNECT_TITLE} description={CONNECT_DESCRIPTION} />;
 
   const attachedIds = [...(files.query.data ?? []).map((file) => file.driveFileId), ...task.linkedFileIds];
@@ -159,11 +166,11 @@ function AttachControls({ task, files, driveConnected }: AttachControlsProps) {
         ) : (
           <SpaceFileSelect
             options={linkableDriveFiles(driveFiles.data ?? [], attachedIds)}
-            pending={files.pending}
+            pending={busy}
             onAttach={(file) => void files.attach(driveTargetId(file) ?? file.id, file.name)}
           />
         ))}
-      <PickControl task={task} disabled={!canPickTaskFile(state)} />
+      <PickControl picker={picker} disabled={!canPickTaskFile(state)} />
     </div>
   );
 }
@@ -198,9 +205,12 @@ function SpaceFileSelect({ options, pending, onAttach }: SpaceFileSelectProps) {
   );
 }
 
-/** Nút Google Picker: khoá + `aria-busy` + chữ chờ khi đang mở / chọn / gắn; nạp script thì có nút Hủy. */
-function PickControl({ task, disabled }: { task: Task; disabled: boolean }) {
-  const { phase, error, pick, cancel } = usePickTaskFile(task);
+/**
+ * Nút Google Picker: khoá + `aria-busy` + chữ chờ khi đang mở / chọn / gắn, khoá cả khi ô chọn / nút X đang
+ * gửi (`disabled`); nạp script thì có nút Hủy.
+ */
+function PickControl({ picker, disabled }: { picker: PickTaskFile; disabled: boolean }) {
+  const { phase, error, pick, cancel } = picker;
   const busy = phase !== "idle";
   return (
     <div>

@@ -5,6 +5,8 @@ import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from 
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
+import { PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
+import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
@@ -25,6 +27,11 @@ import { TaskKanban } from "./task-kanban";
 // Đường lỗi chỉ dùng 4xx (403 / 409): 5xx bị retry, test chập chờn.
 
 vi.mock("next/navigation", () => nextNavigationMock());
+// Picker giả (T033 · R1): nạp script resolve ngay, `openPicker` giữ callback; token đi qua `fakeServer`.
+vi.mock("@/components/layout/google-picker", async (importActual) => {
+  const { fakeGooglePickerModule } = await import("@/test/fake-picker");
+  return fakeGooglePickerModule(await importActual());
+});
 // Chặn Prisma / next/server lọt vào graph jsdom; luật scope + `redirectTo` test ở `actions.test.ts`.
 vi.mock("@/server/auth/actions", () => ({
   connectGoogleCalendar: vi.fn(),
@@ -433,6 +440,49 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
 
     expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
     expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(2);
+  });
+
+  it("Picker đang nạp / đang chọn → ô chọn và nút X khoá, section aria-busy (R1)", async () => {
+    resetFakePicker();
+    vi.stubGlobal("google", { picker: {} });
+    const token = deferred<Response>();
+    const server = fakeServer((url) => (url.startsWith(PICKER_TOKEN_PATH) ? token.promise : undefined));
+    server.db.taskFiles = [LINKED];
+    server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lịch nội dung" });
+    const section = screen.getByRole("heading", { name: /Tài liệu liên kết/ }).closest("section");
+    expect(section).not.toHaveAttribute("aria-busy");
+    await userEvent.click(screen.getByRole("button", { name: "Chọn từ Google Drive" }));
+
+    expect(await screen.findByRole("button", { name: "Đang mở Google Drive…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hủy" })).toBeEnabled();
+    expect(screen.getByLabelText(SELECT_NAME)).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeDisabled();
+    expect(section).toHaveAttribute("aria-busy", "true");
+
+    token.resolve(json(PICKER_TOKEN_BODY));
+    expect(await screen.findByRole("button", { name: "Đang chọn file trên Google Drive…" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Hủy" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(SELECT_NAME)).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeDisabled();
+    expect(section).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("đang gắn từ ô chọn → nút Chọn từ Google Drive khoá đến khi xong (R1)", async () => {
+    const post = deferred<Response>();
+    const server = fakeServer((url, init) => (url === TASK_FILES_URL && init.method === "POST" ? post.promise : undefined));
+    server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lịch nội dung" });
+    await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "drivefile_0003");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Chọn từ Google Drive" })).toBeDisabled());
+    expect(screen.getByRole("heading", { name: /Tài liệu liên kết/ }).closest("section")).toHaveAttribute("aria-busy", "true");
+    post.resolve(json({ data: { file: { ...LINKED, driveFileId: "drivefile_0003", name: "Lịch nội dung" } }, error: null }, 201));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Chọn từ Google Drive" })).toBeEnabled());
   });
 
   it("GET /api/files 403 → câu ngắn thay ô chọn, nút Chọn từ Google Drive vẫn bấm được", async () => {

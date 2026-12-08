@@ -49,7 +49,7 @@ export interface TaskFileAttachInput {
   driveConnected: boolean;
   /** `Task.spaceId`. */
   spaceId: string | null;
-  /** Đang gửi POST / DELETE. */
+  /** Đang gửi POST / DELETE, hoặc Picker đang chạy (`TaskFilesSection` gộp thành `busy`). */
   pending: boolean;
 }
 
@@ -109,6 +109,7 @@ const MESSAGES = {
   detachNotFound: "File này đã được bỏ gắn hoặc không còn trong công việc. Danh sách sẽ được làm mới.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được gắn — ${RECHECK_HINT}.`,
   timeout: `Gắn file quá lâu. File có thể đã được gắn — ${RECHECK_HINT}.`,
+  detachTimeout: "Bỏ gắn file quá lâu. Hãy tải lại danh sách tài liệu liên kết để kiểm tra.",
   unavailable: "Máy chủ chưa sẵn sàng. Thử lại sau giây lát.",
   pickerNotConfigured: "Google Picker chưa được cấu hình trên máy chủ. Hãy báo quản trị viên đặt khoá API và app ID.",
   scriptLoadFailed:
@@ -138,17 +139,25 @@ function notFoundMessage(code: string | undefined, op: TaskFileOp): string {
   return code === INVALID_TARGET_CODE ? MESSAGES.invalidTarget : MESSAGES.taskNotFound;
 }
 
-/** Câu theo status / code; `null` → câu chung của thao tác. 502 / quá hạn chỉ có nghĩa khi gắn. */
-function requestErrorMessage({ status, code }: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
+function isClientTimeout({ status, code }: ApiEnvelopeError): boolean {
+  return status === 0 && code === CREATE_DOC_TIMEOUT_CODE;
+}
+
+/**
+ * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn; quá hạn có câu riêng
+ * cho gắn (có thể đã gắn) và bỏ gắn (tải lại để kiểm tra). Tải danh sách không có hạn chờ phía client.
+ */
+function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
+  const { status, code } = error;
   if (status === 409) return conflictMessage(code, fileName);
   if (status === 404) return notFoundMessage(code, op);
   if (status === 403) return MESSAGES.notConnected;
   if (status === 401) return MESSAGES.unauthorized;
   if (status === 503) return code === PICKER_NOT_CONFIGURED_CODE ? MESSAGES.pickerNotConfigured : MESSAGES.unavailable;
+  if (op === "detach") return isClientTimeout(error) ? MESSAGES.detachTimeout : null;
   if (op !== "attach") return null;
   if (status === 502) return MESSAGES.drive;
-  if (status === 0 && code === CREATE_DOC_TIMEOUT_CODE) return MESSAGES.timeout;
-  return null;
+  return isClientTimeout(error) ? MESSAGES.timeout : null;
 }
 
 /**

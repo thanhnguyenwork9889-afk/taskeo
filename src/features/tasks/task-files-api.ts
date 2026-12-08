@@ -11,6 +11,8 @@ import { isDriveUrl } from "@/domain/validation";
 
 /** Hạn chờ `POST /api/tasks/[id]/files` ở client; lớn hơn tổng hạn phía server khi gọi Google. */
 export const TASK_FILE_CLIENT_TIMEOUT_MS = 45_000;
+/** Hạn chờ `DELETE /api/tasks/[id]/files/[driveFileId]` ở client; server chỉ xoá bản ghi DB, không gọi Google. */
+export const TASK_FILE_DETACH_TIMEOUT_MS = 15_000;
 const TIMEOUT_MESSAGE = "Máy chủ phản hồi quá lâu";
 
 /** Đường dẫn `/api/tasks/<id>/files` (id được encode). */
@@ -93,12 +95,28 @@ async function errorFromResponse(response: Response): Promise<ApiEnvelopeError> 
   return new ApiEnvelopeError(message, response.status, code);
 }
 
+/** `fetch` có hạn chờ; quá hạn → `ApiEnvelopeError` status 0, code `CREATE_DOC_TIMEOUT_CODE`. */
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal });
+  } catch (error) {
+    if (isTimeout(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    throw error;
+  }
+}
+
 /**
  * Bỏ gắn file (`DELETE /api/tasks/[id]/files/[driveFileId]`, 204 body rỗng). Gọi `fetch` trực tiếp vì
- * `requestJson` coi body rỗng là phản hồi sai hình dạng. Lỗi → `ApiEnvelopeError` như các hàm khác.
+ * `requestJson` coi body rỗng là phản hồi sai hình dạng. Lỗi → `ApiEnvelopeError` như các hàm khác; quá
+ * `timeoutMs` → status 0, code `CREATE_DOC_TIMEOUT_CODE` (treo thì nút không bị khoá mãi, review R3).
  */
-export async function deleteTaskFile(taskId: string, driveFileId: string): Promise<void> {
+export async function deleteTaskFile(
+  taskId: string,
+  driveFileId: string,
+  { timeoutMs = TASK_FILE_DETACH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<void> {
   const url = `${taskFilesPath(taskId)}/${encodeURIComponent(driveFileId)}`;
-  const response = await fetch(url, { method: "DELETE", headers: { Accept: "application/json" } });
+  const response = await fetchWithTimeout(url, { method: "DELETE", headers: { Accept: "application/json" } }, timeoutMs);
   if (!response.ok) throw await errorFromResponse(response);
 }
