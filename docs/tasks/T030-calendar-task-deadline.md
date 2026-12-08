@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T030-calendar-task-deadline` |
 | Tạo từ | `develop` @ `8f849b3` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót task lên Calendar (calendar.events)" (backlog B8).
@@ -72,7 +72,7 @@ Thứ tự: đợt 1 **P1 ∥ P2a** → đợt 2 **P2b ∥ P5** → đợt 3 **P
 - `DELETE /api/tasks/[id]/calendar` khi token bị thu hồi / mất scope → vẫn xoá `calendarEventId` và trả 200 (người dùng tắt được công tắc), sự kiện có thể còn trên Google, log một dòng. Google lỗi khác → 502, DB giữ nguyên.
 - Khoá "chưa có hạn chót" chỉ áp ở configured; demo giữ hành vi cũ.
 - Đồng bộ trong PATCH / DELETE công việc chạy `await` ngay trong route (dễ test, PATCH có thể chậm tới 10 s, UI lạc quan che được); không dùng `after()`.
-- Tự sinh `id` sự kiện (base32hex) khi insert để quá hạn rồi thử lại không tạo hai sự kiện.
+- Tự sinh `id` sự kiện (base32hex) khi insert. *Thu hẹp sau review (R1):* id sinh mới mỗi lần gọi và không lưu trước insert, nên chỉ chống trùng khi cùng một id bị gửi lại; insert quá hạn nhưng đã tới Google rồi bấm lại vẫn có thể ra sự kiện thứ hai (việc để sau).
 
 Rủi ro / phụ thuộc:
 - `calendar.events` là scope nhạy cảm: người dùng phải thêm vào consent screen trên Google Cloud Console (app đang Testing) trước bước kiểm thật.
@@ -143,7 +143,16 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 140 fi
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (2026-12-08, `git diff e92b3dc..HEAD -- src`, commit `fb7955c`; cùng ba reviewer): R1–R7 xác nhận đã sửa đúng, R8–R13 khớp mục 5. Không có CRITICAL / HIGH.
+
+| # | Mức | Vấn đề | Xử lý |
+|---|---|---|---|
+| N1 | MEDIUM | Mục 2 còn câu quyết định cũ về id sự kiện, lệch comment đã sửa | đã sửa chữ ở mục 2 (docs, bước 7) |
+| N2 | MEDIUM | `enableTaskCalendar`: sự kiện đã có trong DB, tab khác xoá hạn chót đúng lúc PUT patch → `updateMany` 0, DB vẫn trỏ đúng id nên `discardLosingEvent` không xoá; trả `no_due_date` nhưng sự kiện + `calendarEventId` còn (bình thường sync của PATCH bên kia đã xoá; chỉ lệch khi sync đó lỗi) | để sau: đua hiếm, chỉ còn khi sync của PATCH bên kia cũng lỗi |
+| N3 | LOW | Test R7 gỡ mọi listener `unhandledRejection` rồi khôi phục | bỏ qua: khôi phục trong `finally`, file test chạy worker riêng |
+| N4 | LOW | Test R7: `waitFor` ~1 s có thể chậm trên máy yếu | bỏ qua: 2 lần chạy toàn bộ không chập chờn |
+
+Sạch → `7-final`.
 
 ## 7. Final
 
