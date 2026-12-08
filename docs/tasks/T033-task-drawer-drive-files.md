@@ -1,0 +1,123 @@
+# T033 · UI gắn / bỏ gắn file Drive trong drawer công việc
+
+| | |
+|---|---|
+| Nhánh | `feat/T033-task-drawer-drive-files` |
+| Tạo từ | `develop` @ `b000c70` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-08 |
+
+Nguồn: sheet nhiệm vụ, dòng **T82** "UI gắn / bỏ gắn file Drive trong drawer công việc" (giai đoạn 4 · Google Drive, phụ thuộc T60 = T028). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ở chế độ `configured`, drawer công việc hiện phần **Tài liệu liên kết** dùng API `TaskFile` của T028: xem file Drive đã gắn, mở file ở tab mới, gắn thêm file (chọn từ danh sách file Drive của không gian công việc, hoặc chọn bất kỳ file nào bằng Google Picker), và bỏ gắn. Chế độ demo giữ nguyên hành vi hiện tại. Người dùng chọn hướng "danh sách + Picker" ngày 2026-12-08.
+
+**Hiện trạng:**
+- T028 có `GET/POST /api/tasks/[id]/files`, `DELETE /api/tasks/[id]/files/[driveFileId]` (docs 06); `Task.linkedFileIds` trả về id file đích.
+- T029 ẩn phần tài liệu liên kết ở configured (`API_CAPABILITIES.taskFileLinks = false`); `LinkedFiles` trong `src/features/tasks/task-drawer.tsx` chỉ chạy với `files` của store demo và lưu qua `updateTask({ linkedFileIds })`.
+- Luồng Picker có sẵn ở `src/components/layout/use-attach-doc.ts` (T018) nhưng gắn chặt vào `POST /api/files/attach` (tạo lối tắt trong thư mục không gian). Danh sách file Drive theo không gian: `useDriveFiles({ spaceId })` (`GET /api/files`), chỉ bật khi `!isDemo && driveConnected` (`useViewer()`, có thể suspend).
+
+**Phạm vi:**
+- Configured: phần Tài liệu liên kết trong drawer đọc `GET /api/tasks/[id]/files` (TanStack Query, khoá theo id công việc), hiện tên + biểu tượng loại, bấm tên mở `url` ở tab mới (`rel="noopener noreferrer"`; `url` null → không phải liên kết, chỉ hiện tên).
+- Gắn từ danh sách: ô chọn liệt kê file Drive của không gian công việc (`GET /api/files?spaceId=`), bỏ các file đã gắn (so theo id file đích: file thường dùng `id`, lối tắt dùng id đích nếu suy được từ `url`, không thì vẫn liệt kê và để server trả 409). Chọn → `POST /api/tasks/[id]/files { driveFileId }`.
+- Gắn bằng Picker: nút "Chọn từ Google Drive" mở Picker (dùng lại phần nạp script / lấy token / parse kết quả của T018), file chọn được gửi tới `POST /api/tasks/[id]/files` — **không** gọi `/api/files/attach`, không tạo lối tắt.
+- Bỏ gắn: nút X → `DELETE /api/tasks/[id]/files/[driveFileId]`.
+- Sau gắn / bỏ gắn: làm mới danh sách file của công việc và dữ liệu workspace để `Task.linkedFileIds` khớp server; thông báo ngắn (toast) khi thành công.
+- Trạng thái: đang tải (khung chờ), lỗi tải (khối lỗi + Thử lại), rỗng, chưa kết nối Drive (vẫn xem và bỏ gắn được vì GET/DELETE chỉ đọc DB; phần gắn thay bằng lời mời kết nối Google Drive), đang gửi (khoá nút, `aria-busy`).
+- Thông báo lỗi tiếng Việt theo mã: 409 `already_attached`, 409 `too_many_files` (50 file), 403 `drive_not_connected`, 404 công việc / `invalid_target`, 502, 503, 401, quá hạn.
+- `capabilities.taskFileLinks` không còn dùng để ẩn phần này ở configured (bỏ cờ hoặc đổi nghĩa; demo vẫn dùng UI cũ).
+
+**Ngoài phạm vi:**
+- Đồng bộ tên khi đổi tên trên Drive (T85), dọn `TaskFile` khi file gốc bị xoá (T83), phân trang > 50 / > 100 file (T86).
+- Ghi Activity khi gắn / bỏ gắn (server không ghi, T028 quyết định).
+- Đổi API T028 hay schema Prisma.
+- Làm mới danh sách Ctrl+K sau khi gắn (T87).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Configured, công việc có file đã gắn: drawer hiện đủ file theo `GET /api/tasks/[id]/files`, bấm tên mở đúng `url` ở tab mới (test jsdom với fetch giả).
+- [ ] Chọn một file trong ô danh sách không gian → đúng một `POST /api/tasks/[id]/files` với `{ driveFileId }`, sau đó file xuất hiện trong danh sách đã gắn và biến khỏi ô chọn (test jsdom).
+- [ ] Picker trả file → `POST /api/tasks/[id]/files` (không gọi `/api/files/attach`); Picker hủy → không gửi gì (test hàm thuần / hook với Picker giả).
+- [ ] Bấm X → đúng một `DELETE /api/tasks/[id]/files/<id file đích>`, file biến khỏi danh sách (test jsdom).
+- [ ] Mỗi mã lỗi ở phạm vi (409 ×2, 403, 404, 502, 503, 401, timeout) ra một câu tiếng Việt riêng, không lộ chữ kỹ thuật (test `.test.ts`).
+- [ ] Chưa kết nối Drive: danh sách đã gắn và nút X vẫn chạy, ô chọn / nút Picker thay bằng lời mời kết nối; không gọi `GET /api/files` (test jsdom).
+- [ ] Chế độ demo: phần Tài liệu liên kết giữ hành vi cũ, không gọi `/api/tasks/*/files` (test hiện có của drawer vẫn xanh + một ca khẳng định không fetch).
+- [ ] typecheck, lint, test, build xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 (file mới trong `src/features/tasks`, chỗ dùng chung phần Picker), 06 (ghi chú `linkedFileIds` / drawer: bỏ câu "drawer ở configured ẩn phần tài liệu liên kết").
+
+## 2. Kế hoạch từng phần
+
+Quyết định chính (planner):
+- **Tách Picker** khỏi `use-attach-doc.ts` sang `src/components/layout/use-drive-picker.ts` (session + pha `idle → loading → picking → attaching`, nhận `submit(picked)` và hàm thông báo lỗi). `useAttachDoc` giữ nguyên chữ ký nên `attach-doc-dialog.tsx` không đổi. Hiện chưa có test jsdom cho `useAttachDoc` → P1 viết test giữ hành vi, xanh trên code cũ, **rồi** mới tách.
+- **Client API** `/api/tasks/[id]/files` đặt ở `src/features/tasks` (chỉ drawer dùng; demo lưu qua `updateTask({ linkedFileIds })` nên không thêm vào `WorkspaceActions`).
+- **Query key** `["task-files", taskId]` trong feature; thêm loại ghi `"task-files"` vào `query-keys.ts` (invalidate `W.tasks` + `API_TASKS_QUERY_KEY`). Sau gắn / bỏ gắn invalidate cả hai nhóm trong `finally` (kể cả khi lỗi). Ô chọn dùng lại `useDriveFiles({ spaceId })`.
+- **Lối tắt:** `driveTargetId(file)` ở `domain/drive-files.ts` (file thường → `id`; lối tắt → id trong `url` `/d/<id>/`; không suy được → `null`, vẫn liệt kê, server trả 409). Ô chọn bỏ file thuộc (`driveFileId` của GET) ∪ `task.linkedFileIds`.
+- **Cờ `taskFileLinks`:** giữ tên và giá trị, đổi nghĩa thành "lưu qua `linkedFileIds` (demo)": drawer chạy `taskFileLinks ? <LinkedFiles/> : <TaskFilesSection/>`.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Test giữ hành vi `useAttachDoc` (xanh trên code cũ), rồi tách `use-drive-picker.ts`; `useAttachDoc` thành lớp bọc mỏng | mới `src/components/layout/use-drive-picker.ts`, `use-attach-doc.hook.test.tsx`, `use-drive-picker.hook.test.tsx`; sửa `use-attach-doc.ts` | feature-builder | Mock `./google-picker`: picked → 1 `POST /api/files/attach` + invalidate + notify + `onDone`; cancel → không gửi; invalid → `PICKER_INVALID_MESSAGE`; token 403 → câu lỗi; `cancel()` lúc loading; unmount → dispose + abort; bấm 2 lần → 1 lượt. Đột biến: bỏ `stop(null)` nhánh cancel; bỏ `session.end()` sau submit |
+| P2 | `driveTargetId(file)` | sửa `src/domain/drive-files.ts` (+test) | feature-builder | File thường → id; lối tắt docs/sheets/slides → id đích; `url` null / sai mẫu → null. Đột biến: lối tắt trả `file.id` |
+| P3 | Loại ghi `"task-files"` trong `WorkspaceWriteKind` / `KEYS_BY_KIND` | sửa `src/components/layout/query-keys.ts` (+test) | feature-builder | Có `W.tasks` + `API_TASKS_QUERY_KEY`, không có drive-files / activities, mảng mới mỗi lần. Đột biến: bỏ `W.tasks` |
+| P4 | Client API: `taskFilesPath`, `fetchTaskFiles`, `postTaskFile` (hạn 45 s), `deleteTaskFile` (204 gọi fetch trực tiếp); guard `isTaskFileItem` | mới `src/features/tasks/task-files-api.ts` (+test) | feature-builder | URL encode; body đúng `{ driveFileId }`; 201 parse; 204 ok; 409 giữ `code`; sai hình dạng → lỗi; url lạ → null; quá hạn → status 0. Đột biến: DELETE qua `requestJson`; thêm khoá vào body |
+| P5 | Logic thuần: `taskFilesListState`, `taskFileAttachState` (connect / no_space / busy / ready), `linkableDriveFiles`, `taskFileErrorMessage(error, { op, fileName })`, `taskFilesQueryKey` + options | mới `src/features/tasks/task-files-state.ts`, `task-files-query.ts`, `task-files-state.test.ts` | feature-builder | Mỗi mã một câu riêng (409 ×2, 403, 404 ×3, 502, 503 ×2, 401, timeout, PickerLoadError), không lộ chữ kỹ thuật; linkable với lối tắt; thứ tự ưu tiên state. Đột biến: `too_many_files` dùng câu `already_attached` |
+| P6 | Hook `useTaskFiles(task)` (query, attach / detach, pending, invalidate trong `finally`, notify, 403 `drive_not_connected` → `router.refresh()`); `usePickTaskFile` dùng `useDrivePicker` với submit = `postTaskFile` | mới `src/features/tasks/use-task-files.ts`, `use-task-files.hook.test.tsx` | feature-builder | Picker giả → 1 `POST /api/tasks/t1/files`, 0 `/api/files/attach`; hủy → 0 POST; thành công → invalidate task-files + workspace tasks; 403 → refresh + notify. Đột biến: bỏ invalidate workspace tasks; submit gọi `postAttachFile` |
+| P7 | `TaskFilesSection` (Suspense riêng, `key={task.id}`): danh sách + liên kết tab mới, X, ô chọn, nút Picker, khung chờ / lỗi + Thử lại / rỗng / lời mời kết nối / `aria-busy`; drawer chọn theo cờ | mới `src/features/tasks/task-files-section.tsx`; sửa `task-drawer.tsx`, `task-drawer.hook.test.tsx` | feature-builder | `fakeServer` thêm 4 route; đủ file, `href/target/rel`; chọn → 1 POST rồi file chuyển sang danh sách; X → 1 DELETE rồi biến mất; chưa kết nối → vẫn xem + X, có lời mời, 0 GET `/api/files`; GET 403 → khối lỗi + Thử lại; demo → 0 fetch `/api/tasks/*/files`. Đột biến: bỏ `rel`; bỏ điều kiện `driveConnected` ở `enabled` |
+| P8 | JSDoc `WorkspaceCapabilities.taskFileLinks` theo nghĩa mới | sửa `src/store/workspace-context.ts` | api-builder | Không test mới; `workspace-provider.hook.test.tsx` giữ xanh |
+| P9 | Docs 04 (file mới, `use-drive-picker.ts`), 06 dòng 50 (bỏ câu "drawer ở configured ẩn…") | `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
+
+Thứ tự: P1, P2, P3, P4, P8 độc lập (song song được) → P5 (cần P2, P4) → P6 (cần P1, P3, P4, P5) → P7 → P9.
+
+Rủi ro / phụ thuộc:
+- Tách Picker không có lưới an toàn sẵn → test P1 phải xanh trên code cũ trước khi refactor; `vi.mock` phải trỏ đúng `google-picker.ts`.
+- Hai lớp lỗi: danh sách Drive ném `ApiRequestError` (dùng `driveFilesViewState`), task files / picker token ném `ApiEnvelopeError` (dùng `taskFileErrorMessage`).
+- Invalidate `W.tasks` từ feature đi vòng hàng đợi ghi lạc quan của provider → có thể nháy ngắn khi trùng lúc đổi trạng thái; nếu reviewer không chấp nhận thì chuyển thành action ở store (api-builder).
+- Công việc không có không gian → chỉ có Picker (`no_space`).
+- POST quá hạn / 502: file có thể đã gắn; câu báo nhắc kiểm lại, invalidate ở `finally` kéo trạng thái đúng.
+- GET trả 50 file muộn nhất, `linkedFileIds` 50 file sớm nhất → lọc ô chọn bằng hợp hai tập; > 50 để T86.
+- `useViewer()` suspend → test dùng `renderSuspendedInShell`; không dùng 5xx trong test jsdom (retry).
+- Esc khi Picker mở có thể đóng drawer → dispose Picker (an toàn, kiểm tay).
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T82 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo) · hoặc: không có dòng
+
+**Việc để sau:**
+-
