@@ -168,7 +168,7 @@ Sạch → `7-final`.
 
 **Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (scope `calendar.events`, mục "Đẩy hạn chót công việc lên Google Calendar (T030)"), `docs/03-database.md` (`Task.calendarEventId`), `docs/04-architecture.md` (task-calendar, calendar-task-events, calendar-task-event, actions, granted-scopes, route mới, `WorkspaceActions` 12 thao tác), `docs/06-api.md` (`PUT` / `DELETE /api/tasks/[id]/calendar`, đồng bộ khi PATCH / DELETE, mã lỗi), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày 2026-12-08
+**Merge vào develop:** commit `85025a4`, ngày 2026-12-08
 
 **Sheet nhiệm vụ:** dòng T39 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
