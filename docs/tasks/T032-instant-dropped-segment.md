@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T032-instant-dropped-segment` |
 | Tạo từ | `develop` @ `53ad1c8` |
-| Trạng thái | 2-plan (chờ duyệt) |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T92** "Render dữ liệu phía server để hết cảnh báo instant 'dropped'; dời marker connection() về đúng trang".
@@ -61,13 +61,19 @@ Rủi ro / phụ thuộc:
 - Khi shell chuyển từ khung chờ sang `ShellFrame`, `children` mount lại một lần (như hiện nay khung chờ thay cả cây) — không đổi hành vi.
 - Server `next dev` ở cổng 3000 dùng chung với phiên khác: sửa file sẽ hot-reload ở đó.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-08) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
+P1 và P2 gộp một commit: P1 một mình làm khung chờ đặt trang vào cây trong khi các trang chưa có `PageGate`, nên trang lỗi lúc SSR (đã thấy trên `next dev` với `/spaces`) — không để commit trung gian hỏng. Tự làm (không giao `feature-builder`) vì prototype đã kiểm ở bước 1–2; thay đổi nhỏ.
+
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1+P2 | (commit này) | `page-gate.test.tsx` (2), `app-shell-workspace.test.tsx` (slot có mặt khi chờ phiên / GET đang tải / đã sẵn sàng), `app-shell.test.tsx` bọc `PageGate`, `(app)/pages-gated.test.ts` (12) | ✅ | ✅ | ✅ 3793 | ✅ |
+
+Lỗi tìm thấy khi viết test (đã sửa trong commit này): prototype dựng fallback của `WorkspaceGate` từ `children` của nó — mà `children` đó là cả `ShellFrame`, không phải trang. Khi configured đang tải GET, `ShellFrame` render ngoài `WorkspaceContext` và `useWorkspace()` rơi về store demo toàn cục (test "GET đang tải" đỏ, DOM hiện "Không gian demo"). Sửa: `AppShell` dựng `pending = <ShellSkeleton>{trang}</ShellSkeleton>` và truyền xuống `WorkspaceGate` qua prop `pending`.
+
+Kiểm trên `next dev` (configured, đã đăng nhập) sau commit: `/`, `/tasks`, `/spaces`, `/spaces/<id>`, `/projects/<id>`, `/docs?type=doc`, `/calendar?view=month` — console không có cảnh báo `Route "…"` mới; tiêu đề "Soạn thảo", "Lịch tháng này" đúng; HTML server của `/spaces` chỉ có chữ chờ, không sidebar / dữ liệu. P3 (docs 04) làm ở bước 7.
 
 ## 4. Review code
 

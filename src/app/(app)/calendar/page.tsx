@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { PageGate } from "@/components/layout/page-gate";
+import { RequestTimeMarker } from "@/components/layout/request-time-marker";
 import { calendarPageTitle, parseCalendarDateParam, parseCalendarViewParam } from "@/features/calendar/calendar-params";
 import { CalendarView } from "@/features/calendar/calendar-view";
 
@@ -10,8 +12,8 @@ import { CalendarView } from "@/features/calendar/calendar-view";
  * khi URL gửi tham số lặp hay rác.
  *
  * `searchParams` là dữ liệu lúc chạy, nên `cacheComponents` đòi app khai tường minh rằng việc đó
- * là cố ý. Marker khai điều đó nằm ở src/app/(app)/layout.tsx chứ không nằm ở đây — xem giải
- * thích trong file đó (đặt marker trong trang này thì lúc prerender Next không bao giờ thấy).
+ * là cố ý: `<RequestTimeMarker />` ở trang dưới, đặt cạnh `<PageGate>` chứ không lồng bên trong
+ * (xem src/components/layout/request-time-marker.tsx).
  */
 export async function generateMetadata({ searchParams }: PageProps<"/calendar">): Promise<Metadata> {
   const params = await searchParams;
@@ -21,5 +23,12 @@ export async function generateMetadata({ searchParams }: PageProps<"/calendar">)
 }
 
 export default function CalendarPage() {
-  return <CalendarView />;
+  return (
+    <>
+      <PageGate>
+        <CalendarView />
+      </PageGate>
+      <RequestTimeMarker />
+    </>
+  );
 }

@@ -6,11 +6,14 @@ import type { WorkspaceState } from "@/domain/types";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { useWorkspace } from "@/store/workspace-store";
 import { AppShell } from "./app-shell";
+import { PageGate } from "./page-gate";
 import type { ViewerInfo } from "./ui-context";
 
 // Cổng workspace của `AppShell` (T029 · P5): `use(viewerPromise)` → demo / api / signed-out.
 // Render **`AppShell` thật** (như `app-shell.test.tsx`) để kiểm đúng thứ tự lớp QueryProvider →
-// UIContext → Suspense → WorkspaceGate; con của shell là `Probe` đọc `useWorkspace()`.
+// UIContext → Suspense → WorkspaceGate; con của shell là `Probe` đọc `useWorkspace()`, bọc trong
+// `PageGate` như mọi `page.tsx` trong `(app)` (T032). `SLOT` đứng ngoài cổng, ở đúng chỗ Next đặt
+// ranh giới kiểm tra instant navigation: nó phải có mặt cả khi shell còn ở khung chờ.
 // Sidebar / Topbar / MobileNav / SearchDialog bị thay bằng bản giả vì cùng lý do ở file kia
 // (kéo server action, Prisma vào jsdom). Đường lỗi chỉ dùng 401 / 403 (docs/07 "Hai tầng test").
 //
@@ -92,7 +95,20 @@ function Probe() {
   );
 }
 
-async function renderShell(viewerPromise: Promise<ViewerInfo | null>, children: ReactNode = <Probe />): Promise<RenderResult> {
+const SLOT_TEST_ID = "page-segment-slot";
+
+function PageSegment() {
+  return (
+    <>
+      <span data-testid={SLOT_TEST_ID} />
+      <PageGate>
+        <Probe />
+      </PageGate>
+    </>
+  );
+}
+
+async function renderShell(viewerPromise: Promise<ViewerInfo | null>, children: ReactNode = <PageSegment />): Promise<RenderResult> {
   let result!: RenderResult;
   await act(async () => {
     result = render(<AppShell viewerPromise={viewerPromise}>{children}</AppShell>);
@@ -120,6 +136,7 @@ describe("AppShell · configured", () => {
     await renderShell(new Promise<ViewerInfo | null>(() => {}));
 
     expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.getByTestId(SLOT_TEST_ID)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Không gian" })).not.toBeInTheDocument();
     expect(workspaceCalls(fetchMock)).toHaveLength(0);
   });
@@ -131,6 +148,7 @@ describe("AppShell · configured", () => {
 
     await waitFor(() => expect(workspaceCalls(fetchMock)).toHaveLength(4));
     expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.getByTestId(SLOT_TEST_ID)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Không gian" })).not.toBeInTheDocument();
   });
 
@@ -140,6 +158,8 @@ describe("AppShell · configured", () => {
 
     expect(await screen.findByText("Không gian từ API")).toBeInTheDocument();
     expect(screen.queryByText("Không gian demo")).not.toBeInTheDocument();
+    expect(screen.queryByText(SKELETON_TEXT)).not.toBeInTheDocument();
+    expect(screen.getByTestId(SLOT_TEST_ID)).toBeInTheDocument();
   });
 
   it("GET bị 403 → khối lỗi có thông điệp; Thử lại gọi lại route lỗi rồi hiện trang", async () => {

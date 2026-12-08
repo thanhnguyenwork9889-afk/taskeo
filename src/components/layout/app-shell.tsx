@@ -7,6 +7,7 @@ import { useSessionStart } from "@/store/workspace-store";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "./drive-notice";
 import { MobileNav } from "./mobile-nav";
+import { ShellReadyContext } from "./page-gate";
 import { QueryProvider } from "./query-provider";
 import { SearchDialog } from "./search-dialog";
 import { isSearchShortcut } from "./search-hotkey";
@@ -89,7 +90,7 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
         <MobileHeader onOpenMenu={() => setMenuOpen(true)} />
         <Topbar onOpenMenu={() => setMenuOpen(true)} />
         <main className="mx-auto max-w-[1500px] px-4 pb-28 pt-5 md:px-8 md:pb-8 md:pt-8">
-          {children}
+          <ShellReadyContext value>{children}</ShellReadyContext>
           <footer className="mt-8 text-xs text-[#777582]">Không gian cho những điều quan trọng.</footer>
         </main>
       </div>
@@ -152,7 +153,8 @@ interface AppShellProps {
 
 /**
  * Thứ tự lớp (T029 · P5): `QueryProvider` ngoài cùng → `UIContext` → `<Suspense>` (khung chờ khi
- * chờ phiên / prerender) → `WorkspaceGate` (chọn provider demo / API theo phiên) → `ShellFrame`.
+ * chờ phiên / prerender) → `WorkspaceGate` (chọn provider demo / API theo phiên) → `ShellFrame`
+ * (bọc trang trong `ShellReadyContext` để `PageGate` của trang hiện nội dung — T032).
  * Thông báo `?drive=` và toast nằm ngoài cổng: không đọc workspace, và vẫn hiện khi cổng đang chờ.
  */
 export function AppShell({ viewerPromise, children }: AppShellProps) {
@@ -165,6 +167,12 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
   const openSearch = useCallback(() => setSearchOpen(true), []);
   useSearchHotkey(openSearch);
 
+  // Mọi khung chờ (chưa có mốc giờ phiên, chờ phiên, workspace chưa nạp) vẫn đặt trang vào cây: Next
+  // chèn ranh giới kiểm tra instant navigation vào slot `children`, khung chờ thay mất `children` thì
+  // segment trang bị báo "dropped" (T032). `PageGate` trong trang tự hiện khung chờ khi chưa có
+  // `ShellReadyContext`.
+  const pending = <ShellSkeleton>{children}</ShellSkeleton>;
+
   const value = useMemo<UIContextValue | null>(
     () =>
       now ? { viewerPromise, now, today: toISODate(now), query, setQuery, notify, openCreate: setCreateRequest, openSearch } : null,
@@ -176,8 +184,8 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
       {value ? (
         <UIContext.Provider value={value}>
           <div className="min-h-screen overflow-x-hidden">
-            <Suspense fallback={<ShellSkeleton />}>
-              <WorkspaceGate viewerPromise={viewerPromise}>
+            <Suspense fallback={pending}>
+              <WorkspaceGate viewerPromise={viewerPromise} pending={pending}>
                 <ShellFrame
                   createRequest={createRequest}
                   onCloseCreate={() => setCreateRequest(null)}
@@ -195,7 +203,7 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
           </div>
         </UIContext.Provider>
       ) : (
-        <ShellSkeleton />
+        pending
       )}
     </QueryProvider>
   );
