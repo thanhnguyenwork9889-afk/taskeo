@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T030-calendar-task-deadline` |
 | Tạo từ | `develop` @ `8f849b3` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót task lên Calendar (calendar.events)" (backlog B8).
@@ -121,11 +121,25 @@ Reviewer đã chạy (2026-12-08, `git diff develop...HEAD` @ `116e225`): `layer
 
 ## 5. Fix bug
 
+Commit trước bước 5: `e92b3dc`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | sửa nhẹ: comment ở `calendar-task-events.ts` (`insertEvent`, `upsertTaskCalendarEvent`) và `calendar-task-event.ts` nói đúng giới hạn — 409 chỉ chống trùng khi cùng một id bị gửi lại; insert quá hạn nhưng đã tới Google rồi bấm lại vẫn có thể ra sự kiện thứ hai. Quyết định "tự sinh id … không tạo hai sự kiện" ở mục 2 được thu hẹp như vậy; sửa đủ (lưu id dự kiến trước insert) ghi vào việc để sau | `fb7955c` |
+| R2 | đã sửa: thua đua mà công việc đọc lại không còn hạn chót → `no_due_date` (409, client toast); test + đột biến | `fb7955c` |
+| R3 | đã sửa: đồng bộ best-effort (patch / xoá khi sửa công việc, xoá khi xoá công việc) dùng hạn `CALENDAR_SYNC_TIMEOUT_MS = 4000`; bật / tắt giữ 10 s | `fb7955c` |
+| R4 | đã sửa: sync patch `not_connected` / `error` → một dòng warn `{userId, taskId, op: "sync"}` | `fb7955c` |
+| R5 | đã sửa: xoá công việc mà xoá sự kiện `not_connected` / `error` → log mồ côi (rộng hơn đề xuất: cả `error`, để nhất quán với R6) | `fb7955c` |
+| R6 | đã sửa: sync `dueDate = null` xoá lỗi → log mồ côi kèm `reason` | `fb7955c` |
+| R7 | đã sửa: `try / finally` mở khoá công tắc, lỗi ném vẫn lan ra (khuôn `use-pending.ts`); test tạm thay listener `unhandledRejection` của process | `fb7955c` |
+| R8 | để sau: PUT và PATCH đổi tên đua nhau → Google giữ tên cũ | — |
+| R9 | để sau: `dueDate` năm 9999 → 502 | — |
+| R10 | để sau: cờ `taskCalendar` nay luôn `true` (giữ vì `taskFileLinks` vẫn theo chế độ, cấu trúc capabilities còn dùng) | — |
+| R11 | bỏ qua: chuỗi không gắn enum, không thuộc `domain/labels.ts` | — |
+| R12 | bỏ qua: bằng khuôn route ghi sẵn có; kiểm Origin chung cho mọi route ghi là việc riêng | — |
+| R13 | bỏ qua: scope hẹp nhất cho việc ghi `primary` | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 140 file / 3746 test (chạy 2 lần, không chập chờn) · build ✅. Test thêm: `task-calendar.test.ts` +13 (đột biến M1–M8 đều đỏ), `task-drawer.hook.test.tsx` +1 (bỏ `finally` / thêm `catch {}` đều đỏ).
 
 ## 6. Review lại
 
