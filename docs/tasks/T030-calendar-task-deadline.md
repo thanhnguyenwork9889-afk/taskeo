@@ -1,0 +1,125 @@
+# T030 · Đẩy hạn chót công việc lên Google Calendar (calendar.events)
+
+| | |
+|---|---|
+| Nhánh | `feat/T030-calendar-task-deadline` |
+| Tạo từ | `develop` @ `8f849b3` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-08 |
+
+Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót task lên Calendar (calendar.events)" (backlog B8).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ở chế độ `configured`, người dùng bật công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc thì Taskeo tạo một sự kiện cả ngày trên lịch `primary` vào đúng ngày hạn chót; tắt thì xoá sự kiện. Sửa tên / hạn chót hoặc xoá công việc thì sự kiện đi theo. Quyền ghi lịch (`calendar.events`) xin thêm theo từng bước, chỉ khi người dùng cần.
+
+**Hiện trạng (develop @ `8f849b3`):**
+- `Task.calendarEventId String?` đã có trong schema và migration `init` — **không cần migration**. `taskFromRecord` suy `addToCalendar = calendarEventId !== null`.
+- `GOOGLE_SCOPES.calendarEvents` đã khai ở `src/server/google/scopes.ts` nhưng chưa dùng ở đâu. `getGoogleConnections` chỉ trả `driveConnected` / `calendarConnected` (`calendar.readonly`).
+- Drawer (`src/features/tasks/task-drawer.tsx`) có `CalendarToggle` chỉ hiện khi `capabilities.taskCalendar`; demo = `true` (chỉ lưu cờ trong localStorage), configured = `false` (T029 ẩn đi vì API chưa có). `PATCH /api/tasks/[id]` strict, không nhận `addToCalendar`.
+- Đọc lịch (T020 / T021) đi qua `src/server/google/calendar-events.ts`: kiểm scope trước khi nạp `googleapis`, hạn 10 s, log an toàn, phân loại lỗi bằng `classifyDriveError`.
+
+**Phạm vi:**
+- Scope `calendar.events` xin theo từng bước: server action mới (cùng khuôn `connectGoogleCalendar`, gộp cả `calendar.readonly` để đọc lịch vẫn chạy); `getGoogleConnections` / `getViewer()` / `ViewerInfo` phía client thêm cờ `calendarEventsConnected` (chỉ boolean).
+- Hàm Google mới ở `src/server/google/` (vd. `calendar-task-events.ts`): tạo / sửa / xoá sự kiện cả ngày trên lịch `primary` (`events.insert` / `events.patch` / `events.delete`), kiểm scope trước khi nạp `googleapis`, hạn 10 s, log một dòng an toàn, không log tiêu đề công việc.
+- Hàm thuần ở `src/domain/` dựng body sự kiện từ công việc: `summary` = tên công việc, `start.date` = hạn chót, `end.date` = hạn chót + 1 ngày (Google exclusive), `extendedProperties.private.taskeoTaskId` = id công việc, `transparency: "transparent"` (không chặn lịch rảnh / bận).
+- Route mới `PUT /api/tasks/[id]/calendar` (bật: chưa có sự kiện → tạo, đã có → cập nhật; trả `Task`) và `DELETE /api/tasks/[id]/calendar` (tắt: xoá sự kiện, `calendarEventId = null`; trả `Task`). Lỗi: 401 · 404 · 409 `code: "no_due_date"` công việc chưa có hạn chót · 403 `code: "calendar_events_not_connected"` chưa cấp quyền (gồm token bị thu hồi như T026) · 502 Google lỗi / quá hạn · 503 demo. Ghi DB có điều kiện để hai request đồng thời không tạo hai sự kiện cho một công việc (thua đua → xoá sự kiện thừa, best-effort).
+- Đồng bộ khi sửa / xoá công việc đã có `calendarEventId` (best-effort, sau khi DB ghi xong, **không** làm PATCH / DELETE công việc thất bại): đổi `title` / `dueDate` → `events.patch`; `dueDate → null` → xoá sự kiện + `calendarEventId = null`; xoá công việc → xoá sự kiện. Sự kiện đã bị xoá phía Google (404 / 410, hoặc `events.patch` trả `status: "cancelled"`) → coi như đã tắt (`calendarEventId = null`); `PUT` khi sự kiện cũ đã mất thì tạo lại.
+- Giao diện configured: `capabilities.taskCalendar = true`; `WorkspaceActions` thêm thao tác `setTaskCalendar(id, enabled)` (configured gọi PUT / DELETE, demo đổi cờ như cũ). Drawer: chưa cấp `calendar.events` → lời mời kết nối thay cho công tắc; chưa có hạn chót → công tắc bị khoá kèm câu "Đặt hạn chót trước"; đang gửi → khoá; lỗi → toast theo mã lỗi, công tắc về trạng thái server. Bỏ câu "Giai đoạn 4 mới tạo sự kiện thật…" ở configured.
+- Demo giữ hành vi cũ (chỉ cờ cục bộ, không gọi API), câu chú thích nói rõ là demo.
+
+**Ngoài phạm vi:**
+- Sự kiện có giờ / nhắc nhở / chọn lịch khác `primary`.
+- Đánh dấu sự kiện khi công việc xong (giữ nguyên sự kiện).
+- Xoá sự kiện khi xoá **không gian / dự án** kéo theo công việc bị cascade (sự kiện mồ côi — ghi việc để sau).
+- Đồng bộ ngược từ Google (người dùng sửa sự kiện trên Calendar).
+- Bật lịch ngay trong hộp thoại tạo công việc; rate limit / cache (T73).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] `PUT /api/tasks/[id]/calendar` với công việc có hạn chót và đã cấp `calendar.events`: gọi `events.insert` lịch `primary` với sự kiện cả ngày `start.date = dueDate`, `end.date = dueDate + 1`, lưu `calendarEventId`, trả 200 `Task` có `addToCalendar: true` (unit test route + hàm server).
+- [ ] `PUT` khi đã có `calendarEventId` thì `events.patch`, không tạo sự kiện thứ hai; sự kiện cũ trả 404 / 410 thì tạo lại (test).
+- [ ] `DELETE /api/tasks/[id]/calendar` gọi `events.delete`, đặt `calendarEventId = null`, trả `addToCalendar: false`; sự kiện đã mất (404 / 410) vẫn 200 (test).
+- [ ] Lỗi: chưa có hạn chót → 409 `no_due_date` và **không** gọi Google; chưa cấp scope → 403 `calendar_events_not_connected` và **không** nạp `googleapis`; công việc của người khác / id sai → 404; Google lỗi / quá 10 s → 502 và DB không đổi; demo → 503 (test).
+- [ ] `PATCH /api/tasks/[id]` đổi `title` / `dueDate` của công việc đã bật lịch → `events.patch` với giá trị mới; `dueDate: null` → xoá sự kiện, `addToCalendar: false`; Google lỗi → PATCH vẫn 200 và log một dòng (test).
+- [ ] `DELETE /api/tasks/[id]` của công việc đã bật lịch → gọi `events.delete`; Google lỗi vẫn 204 (test).
+- [ ] `getViewer()` có `calendarEventsConnected`; server action kết nối gửi scope `calendar.readonly` + `calendar.events`, `redirectTo` chỉ nội bộ (test).
+- [ ] Drawer configured: chưa cấp quyền → nút "Kết nối Google Calendar" (không có công tắc); chưa có hạn chót → công tắc `disabled`; bật → gọi PUT, tắt → gọi DELETE; lỗi → toast và `aria-checked` theo server (test jsdom). Demo không gửi request nào (test).
+- [ ] Log không chứa tiêu đề công việc hay token (test khẳng định trường log).
+- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
+- [ ] Kiểm thật trên dev (configured): bật công tắc → sự kiện xuất hiện trên Google Calendar đúng ngày; đổi hạn chót → sự kiện dời theo; tắt → sự kiện mất. (Cần thêm scope `calendar.events` vào consent screen — người dùng làm trên Google Cloud Console.)
+
+**Tài liệu bị ảnh hưởng:** 02 Google (scope `calendar.events`, consent screen, luồng kết nối) · 04 kiến trúc (file mới) · 06 API (route `/api/tasks/[id]/calendar`, mã lỗi mới, đồng bộ trong PATCH / DELETE) · 03 DB (ghi chú `calendarEventId` đã dùng).
+
+## 2. Kế hoạch từng phần
+
+Lập bởi `planner` (2026-12-08). Không phần nào chung file với phần khác.
+
+| Phần | Việc | File | Agent | Test cần viết (ca chính · đột biến phải làm test đỏ) |
+|---|---|---|---|---|
+| P1 | Hàm thuần dựng body sự kiện cả ngày + mã lỗi; request PUT / DELETE lịch; bản lạc quan `dueDate: null` → `addToCalendar: false` | tạo `src/domain/calendar-task-event.ts` (`buildTaskCalendarEvent`, kiểu body không import googleapis, `NO_DUE_DATE_CODE`, `CALENDAR_EVENTS_NOT_CONNECTED_CODE`, `end` = `addIsoDays(+1)`); sửa `src/domain/workspace-sync.ts` (thêm `"PUT"`, `setTaskCalendarRequest`, `applyTaskChanges`, sửa comment cũ) | feature-builder | `calendar-task-event.test.ts`: summary / start / end / `transparency` / `taskeoTaskId`; qua năm, 29/02, 28/02→01/03; không mutate. Đột biến: `end = dueDate`, bỏ `transparency`. `workspace-sync.test.ts`: true → PUT, false → DELETE `/api/tasks/<id mã hoá>/calendar`, không body. Đột biến: đảo PUT/DELETE, bỏ `encodeURIComponent` |
+| P2a | Cờ `calendarEventsConnected` + server action `connectGoogleCalendarEvents` (xin `calendar.readonly` + `calendar.events`) | sửa `src/server/google/granted-scopes.ts`, `src/server/auth/session.ts`, `src/server/auth/actions.ts` | google-integrator | `granted-scopes.test.ts` (chỉ events / read+events / scope `…/auth/calendar` → false / chuỗi con → false; đột biến: cờ đọc nhầm `calendarRead`); `session.test.ts` (7 trường, demo false); `actions.test.ts` (scope đủ, `redirectTo` ngoài → `/`, chưa đăng nhập → `/login`, demo → `/`, `connectGoogleCalendar` cũ không đổi; đột biến: bỏ readonly) |
+| P2b | Hàm Google ghi sự kiện: kiểm scope trước khi nạp googleapis, một hạn 10 s cho cả patch → insert, không ném, log một dòng an toàn | tạo `src/server/google/calendar-task-events.ts` (`upsertTaskCalendarEvent`, `patchTaskCalendarEvent`, `deleteTaskCalendarEvent` → `ok \| gone \| not_connected \| error`; patch xin `fields: "id,status"`, `cancelled` = `gone`); sửa comment "chỉ đọc" ở `calendar-events.ts` | google-integrator | `calendar-task-events.test.ts`: chưa scope → không gọi client; insert lịch `primary` đúng body; có id → patch, không insert; patch 404 / 410 / `cancelled` → insert; delete 404 / 410 → `gone`; revoked → `not_connected` không log; 500 / quá hạn → `error` + log `{userId, op, error, status}` không có title / token. Đột biến: bỏ kiểm scope, 410 thành error, bỏ nhánh cancelled, log cả body |
+| P3 | Điều phối DB + Google: bật, tắt, đồng bộ sau PATCH, xoá công việc kèm sự kiện; ghi có điều kiện, bù khi thua đua | tạo `src/server/task-calendar.ts` (`enableTaskCalendar`, `disableTaskCalendar`, `syncTaskCalendarAfterUpdate`, `deleteTaskWithCalendarEvent`; deps tiêm, mặc định import động); không sửa `tasks.ts` | api-builder | `task-calendar.test.ts`: not_found / no_due_date không gọi Google; not_connected / error không ghi DB; `updateMany` có `calendarEventId: null \| cũ` + `dueDate: {not: null}`; thua đua → xoá sự kiện mới; disable ok / gone → null, error → DB giữ; sync chỉ khi đổi title / dueDate, dùng giá trị đọc lại, dueDate null → xoá + null, lỗi → trả Task, không ném; delete Google lỗi vẫn true. Đột biến: bỏ điều kiện `calendarEventId`, bỏ xoá bù, sync trả task cũ |
+| P4 | Route `PUT` / `DELETE /api/tasks/[id]/calendar`; nối sync vào `PATCH` và xoá vào `DELETE /api/tasks/[id]` | tạo `src/app/api/tasks/[id]/calendar/route.ts` (+ test); sửa `src/app/api/tasks/[id]/route.ts` (+ test) | api-builder | 401; 503 demo không import server; id sai / not_found → 404; 409 `no_due_date`; 403 `calendar_events_not_connected`; 502; 200 Task. PATCH trả kết quả sync, không sync khi 400 / 404; DELETE qua hàm mới. Đột biến: PATCH trả `result.task`, đảo 403 ↔ 502 |
+| P5 | Store: `setTaskCalendar(id, enabled)`, configured bật `taskCalendar` | sửa `src/store/workspace-context.ts`, `workspace-api-provider.tsx` (`serialKey: task:<id>`, không lạc quan), `workspace-store.ts` / provider demo | api-builder | `workspace-provider.hook.test.tsx`: true → PUT, false → DELETE, trả Task; 409 → `{ok:false, status, code}`, `onError` một lần; xếp hàng sau PATCH cùng công việc; demo không fetch. Đột biến: bỏ `serialKey`, demo gọi fetch |
+| P6 | Drawer: lời mời kết nối, khoá khi chưa có hạn chót / đang gửi, `aria-checked` theo server, chú thích demo | sửa `src/components/layout/ui-context.tsx` (`ViewerInfo`), `src/test/render.tsx`, 4 fixture test có ViewerInfo, `calendar-connect-prompt.tsx` (câu "không tạo sự kiện" chỉ đúng với readonly); tạo `src/features/tasks/task-calendar-state.ts`, `task-calendar-section.tsx`; sửa `task-drawer.tsx` | feature-builder | `task-calendar-state.test.ts`: demo luôn ready; configured chưa cấp → connect (trước no_due); không hạn → no_due; pending. `task-drawer.hook.test.tsx`: tách ca cũ (lịch hiện, tài liệu liên kết vẫn ẩn); nút kết nối, `disabled` + "Đặt hạn chót trước", PUT / DELETE, lỗi → toast một lần + `aria-checked` theo server, demo không request. Đột biến: bỏ `disabled`, `aria-checked` lạc quan, drawer notify thêm |
+| P7 | Tài liệu 02, 03, 04, 06 | `docs/` | tự làm | — |
+
+Thứ tự: đợt 1 **P1 ∥ P2a** → đợt 2 **P2b ∥ P5** → đợt 3 **P3 ∥ P6** → đợt 4 **P4** → P7.
+
+**Quyết định đã chốt trong kế hoạch** (người dùng có thể đổi khi duyệt):
+- Đặt `dueDate = null` mà xoá sự kiện lỗi → vẫn `calendarEventId = null` (không để công việc "bật lịch" mà không có hạn); sự kiện có thể mồ côi, log một dòng.
+- `DELETE /api/tasks/[id]/calendar` khi token bị thu hồi / mất scope → vẫn xoá `calendarEventId` và trả 200 (người dùng tắt được công tắc), sự kiện có thể còn trên Google, log một dòng. Google lỗi khác → 502, DB giữ nguyên.
+- Khoá "chưa có hạn chót" chỉ áp ở configured; demo giữ hành vi cũ.
+- Đồng bộ trong PATCH / DELETE công việc chạy `await` ngay trong route (dễ test, PATCH có thể chậm tới 10 s, UI lạc quan che được); không dùng `after()`.
+- Tự sinh `id` sự kiện (base32hex) khi insert để quá hạn rồi thử lại không tạo hai sự kiện.
+
+Rủi ro / phụ thuộc:
+- `calendar.events` là scope nhạy cảm: người dùng phải thêm vào consent screen trên Google Cloud Console (app đang Testing) trước bước kiểm thật.
+- Granular consent: bỏ tick `calendar.events` → drawer mời kết nối mãi; chỉ có events mà không có readonly → sidebar coi như chưa kết nối Calendar. Ghi việc để sau.
+- Đua hai PUT: ghi có điều kiện + xoá bù ở server, `serialKey` ở client.
+- Sự kiện cả ngày theo ngày UTC của cột `dueDate` (cùng quy ước `dueDateToDb` / `dueDateFromDb`), không gửi `timeZone`, không đọc đồng hồ.
+- Toast hai lần: provider đã `onError → notify`, drawer chỉ rẽ nhánh theo `code`.
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T39 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
