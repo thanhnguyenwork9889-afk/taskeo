@@ -1,0 +1,231 @@
+"use client";
+
+import { Suspense } from "react";
+import { AlertTriangle, HardDrive, RotateCw, X } from "lucide-react";
+import { attachButtonLabel } from "@/components/layout/attach-doc-state";
+import { DriveConnectPrompt } from "@/components/layout/drive-connect-prompt";
+import { useViewer } from "@/components/layout/ui-context";
+import { DocIcon } from "@/components/ui/doc-icon";
+import { control, cx, field, secondaryButton } from "@/components/ui/styles";
+import { driveTargetId } from "@/domain/drive-files";
+import type { DriveFileItem, Task, TaskFileItem } from "@/domain/types";
+import { DriveFilesSkeleton } from "@/features/docs/drive-files-states";
+import { useDriveFiles } from "@/features/docs/use-drive-files";
+import {
+  canListSpaceDriveFiles,
+  canPickTaskFile,
+  linkableDriveFiles,
+  taskFileAttachState,
+  taskFileErrorMessage,
+  taskFilesListState,
+} from "./task-files-state";
+import { usePickTaskFile, useTaskFiles, type TaskFiles } from "./use-task-files";
+
+// Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured (T033 · P7). Demo dùng `LinkedFiles`
+// trong `task-drawer.tsx` (lưu `linkedFileIds`); drawer chọn theo `capabilities.taskFileLinks`.
+// - Danh sách: `GET /api/tasks/[id]/files` (đọc DB, nên vẫn xem / bỏ gắn được khi chưa kết nối Drive).
+// - Gắn: ô chọn file Drive của không gian (`GET /api/files?spaceId=`, chỉ khi đã kết nối Drive) và nút
+//   Google Picker; cả hai gửi `POST /api/tasks/[id]/files`. Chưa kết nối → lời mời kết nối thay chỗ.
+// Gọi `useViewer()` nên phần thân nằm trong `<Suspense>` riêng; drawer đặt `key={task.id}`.
+
+const TITLE = "Tài liệu liên kết";
+const EMPTY_TEXT = "Chưa gắn tài liệu nào.";
+const LOAD_ERROR_TITLE = "Không tải được tài liệu liên kết";
+const SELECT_LABEL = "Liên kết tài liệu trong không gian";
+const SELECT_PLACEHOLDER = "+ Liên kết tài liệu";
+const SPACE_FILES_ERROR = "Không tải được danh sách tài liệu của không gian. Vẫn có thể chọn từ Google Drive.";
+const CONNECT_TITLE = "Kết nối Google Drive để gắn tài liệu";
+const CONNECT_DESCRIPTION = "Tài liệu đã gắn vẫn xem và bỏ gắn được. Kết nối để gắn thêm file từ Google Drive.";
+const CANCEL_LABEL = "Hủy";
+
+const disabledClass = "disabled:cursor-not-allowed disabled:opacity-50";
+
+interface TaskFilesSectionProps {
+  task: Task;
+}
+
+export function TaskFilesSection({ task }: TaskFilesSectionProps) {
+  return (
+    <Suspense fallback={<DriveFilesSkeleton rows={1} />}>
+      <TaskFilesBody task={task} />
+    </Suspense>
+  );
+}
+
+function TaskFilesBody({ task }: TaskFilesSectionProps) {
+  const { driveConnected } = useViewer();
+  const files = useTaskFiles(task);
+  const count = files.query.data?.length;
+  return (
+    <section aria-busy={files.pending || undefined}>
+      <h3 className="mb-3 text-sm font-semibold">
+        {TITLE} {count !== undefined && <span className="ml-1 text-xs font-normal text-muted">{count}</span>}
+      </h3>
+      <AttachedFiles files={files} />
+      <AttachControls task={task} files={files} driveConnected={driveConnected} />
+    </section>
+  );
+}
+
+function AttachedFiles({ files }: { files: TaskFiles }) {
+  const { query, pending, detach } = files;
+  const data = query.data ?? [];
+  const state = taskFilesListState({ status: query.status, hasData: query.data !== undefined, count: data.length });
+  if (state === "loading") return <DriveFilesSkeleton rows={1} />;
+  if (state === "error") return <LoadError error={query.error} retrying={query.isFetching} onRetry={() => void query.refetch()} />;
+  if (state === "empty") return <p className="text-sm leading-6 text-muted">{EMPTY_TEXT}</p>;
+  return (
+    <ul>
+      {data.map((file) => (
+        <AttachedRow key={file.driveFileId} file={file} pending={pending} onDetach={() => void detach(file)} />
+      ))}
+    </ul>
+  );
+}
+
+interface AttachedRowProps {
+  file: TaskFileItem;
+  pending: boolean;
+  onDetach: () => void;
+}
+
+function AttachedRow({ file, pending, onDetach }: AttachedRowProps) {
+  const nameClass = cx(control, "flex min-w-0 flex-1 items-center truncate text-left text-sm");
+  return (
+    <li className="flex items-center gap-2 border-b border-[#EEEBF4]">
+      <DocIcon kind={file.kind} size="sm" />
+      {file.url ? (
+        <a href={file.url} target="_blank" rel="noopener noreferrer" className={cx(nameClass, "hover:text-brand-ink")}>
+          {file.name}
+        </a>
+      ) : (
+        <span className={cx(nameClass, "cursor-default")}>{file.name}</span>
+      )}
+      <button
+        type="button"
+        aria-label={`Bỏ liên kết ${file.name}`}
+        aria-busy={pending || undefined}
+        disabled={pending}
+        onClick={onDetach}
+        className={cx(control, "flex w-11 items-center justify-center", disabledClass)}
+      >
+        <X className="h-4 w-4" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+interface LoadErrorProps {
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+}
+
+function LoadError({ error, retrying, onRetry }: LoadErrorProps) {
+  return (
+    <div role="alert" className="rounded-lg bg-[#F6F3FB] p-3">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-red-700" aria-hidden />
+        {LOAD_ERROR_TITLE}
+      </p>
+      <p className="mb-3 mt-1 text-xs leading-5 text-muted">{taskFileErrorMessage(error, { op: "load" })}</p>
+      <button type="button" onClick={onRetry} disabled={retrying} className={cx(secondaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+        <RotateCw className={cx("h-4 w-4", retrying && "animate-spin")} aria-hidden />
+        {retrying ? "Đang thử lại…" : "Thử lại"}
+      </button>
+    </div>
+  );
+}
+
+interface AttachControlsProps {
+  task: Task;
+  files: TaskFiles;
+  driveConnected: boolean;
+}
+
+/** Phần gắn file. `useDriveFiles` gọi trước mọi nhánh; chỉ bật khi đã kết nối Drive và có không gian. */
+function AttachControls({ task, files, driveConnected }: AttachControlsProps) {
+  const canList = canListSpaceDriveFiles({ driveConnected, spaceId: task.spaceId });
+  const driveFiles = useDriveFiles({ spaceId: task.spaceId ?? undefined }, { enabled: canList });
+  const state = taskFileAttachState({ driveConnected, spaceId: task.spaceId, pending: files.pending });
+  if (state === "connect") return <DriveConnectPrompt title={CONNECT_TITLE} description={CONNECT_DESCRIPTION} />;
+
+  const attachedIds = [...(files.query.data ?? []).map((file) => file.driveFileId), ...task.linkedFileIds];
+  return (
+    <div className="mt-3 space-y-2">
+      {canList &&
+        (driveFiles.status === "error" ? (
+          <p className="text-xs leading-5 text-muted">{SPACE_FILES_ERROR}</p>
+        ) : (
+          <SpaceFileSelect
+            options={linkableDriveFiles(driveFiles.data ?? [], attachedIds)}
+            pending={files.pending}
+            onAttach={(file) => void files.attach(driveTargetId(file) ?? file.id, file.name)}
+          />
+        ))}
+      <PickControl task={task} disabled={!canPickTaskFile(state)} />
+    </div>
+  );
+}
+
+interface SpaceFileSelectProps {
+  options: DriveFileItem[];
+  pending: boolean;
+  onAttach: (file: DriveFileItem) => void;
+}
+
+function SpaceFileSelect({ options, pending, onAttach }: SpaceFileSelectProps) {
+  if (options.length === 0) return null;
+  return (
+    <select
+      aria-label={SELECT_LABEL}
+      aria-busy={pending || undefined}
+      disabled={pending}
+      value=""
+      onChange={(event) => {
+        const file = options.find((option) => option.id === event.target.value);
+        if (file) onAttach(file);
+      }}
+      className={cx(field, disabledClass)}
+    >
+      <option value="">{SELECT_PLACEHOLDER}</option>
+      {options.map((file) => (
+        <option key={file.id} value={file.id}>
+          {file.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Nút Google Picker: khoá + `aria-busy` + chữ chờ khi đang mở / chọn / gắn; nạp script thì có nút Hủy. */
+function PickControl({ task, disabled }: { task: Task; disabled: boolean }) {
+  const { phase, error, pick, cancel } = usePickTaskFile(task);
+  const busy = phase !== "idle";
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-busy={busy || disabled || undefined}
+          disabled={busy || disabled}
+          onClick={pick}
+          className={cx(secondaryButton, disabledClass)}
+        >
+          <HardDrive className="h-4 w-4" aria-hidden />
+          {attachButtonLabel(phase)}
+        </button>
+        {phase === "loading" && (
+          <button type="button" onClick={cancel} className={cx(control, "px-3 text-sm text-muted")}>
+            {CANCEL_LABEL}
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-xs leading-5 text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

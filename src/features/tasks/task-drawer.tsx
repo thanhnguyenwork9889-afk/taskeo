@@ -13,6 +13,7 @@ import type { TaskChanges } from "@/domain/workspace-actions";
 import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
 import { card, control, cx, field } from "@/components/ui/styles";
 import { TaskCalendarSection } from "./task-calendar-section";
+import { TaskFilesSection } from "./task-files-section";
 
 interface TaskDrawerProps {
   task: Task;
@@ -148,7 +149,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
         </div>
 
         <TaskCalendarSection key={task.id} task={task} />
-        {capabilities.taskFileLinks && <LinkedFiles task={task} files={files} save={save} />}
+        {capabilities.taskFileLinks ? <LinkedFiles task={task} files={files} save={save} /> : <TaskFilesSection key={task.id} task={task} />}
 
         <section>
           <h3 className="mb-4 text-sm font-semibold">Nhật ký hoạt động</h3>
