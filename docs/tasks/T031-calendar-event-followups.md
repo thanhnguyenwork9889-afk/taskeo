@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T031-calendar-event-followups` |
 | Tạo từ | `develop` @ `8f0114f` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị làm luôn các "Việc để sau" của T030).
@@ -31,15 +31,15 @@ Nguồn: không có dòng trong sheet (người dùng đề nghị làm luôn c�
 - Đổi lược đồ DB: không cần (id xác định không phải lưu trước).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Id sự kiện cho cùng `(userId, taskId)` luôn giống nhau, khác nhau giữa hai công việc / hai user, hợp lệ theo `isCalendarEventId` (test thuần).
-- [ ] Bật lịch khi chưa có id lưu: insert lần đầu "đã tới Google nhưng quá hạn" rồi bật lại → lần sau patch-khôi phục cùng id, **không** insert id khác (test module Google).
-- [ ] Patch-khôi phục gửi `status: "confirmed"`; patch đồng bộ không gửi `status` và vẫn trả `gone` cho sự kiện `cancelled` (test).
-- [ ] Insert 409 → patch-khôi phục lại một lần; vẫn lỗi → `error` (test).
-- [ ] Xoá không gian xoá sự kiện của mọi công việc trong đó có `calendarEventId`; Google lỗi / quá hạn / chưa kết nối không làm route lỗi; vượt ngân sách → dừng gọi và log số còn lại (test).
-- [ ] N2 và R8 có test tái hiện (fail trước khi sửa).
-- [ ] Không còn `capabilities.taskCalendar`; test drawer vẫn xanh.
-- [ ] typecheck · lint · test · build xanh.
-- [ ] Kiểm thật trên dev (configured): bật → tắt → bật lại cùng một công việc → sự kiện xuất hiện lại với **cùng id**; xoá không gian chứa công việc bật lịch → sự kiện mất trên Google.
+- [x] Id sự kiện cho cùng `(userId, taskId)` luôn giống nhau, khác nhau giữa hai công việc / hai user, hợp lệ theo `isCalendarEventId` (test thuần).
+- [x] Bật lịch khi chưa có id lưu: insert lần đầu "đã tới Google nhưng quá hạn" rồi bật lại → lần sau patch-khôi phục cùng id, **không** insert id khác (test module Google).
+- [x] Patch-khôi phục gửi `status: "confirmed"`; patch đồng bộ không gửi `status` và vẫn trả `gone` cho sự kiện `cancelled` (test).
+- [x] Insert 409 → patch-khôi phục lại một lần; vẫn lỗi → `error` (test).
+- [x] Xoá không gian xoá sự kiện của mọi công việc trong đó có `calendarEventId`; Google lỗi / quá hạn / chưa kết nối không làm route lỗi; vượt ngân sách → dừng gọi và log số còn lại (test).
+- [x] N2 và R8 có test tái hiện (fail trước khi sửa).
+- [x] Không còn `capabilities.taskCalendar`; test drawer vẫn xanh.
+- [x] typecheck · lint · test · build xanh.
+- [x] Kiểm thật trên dev (configured): bật → tắt → bật lại cùng một công việc → sự kiện xuất hiện lại với **cùng id**; xoá không gian chứa công việc bật lịch → sự kiện mất trên Google.
 
 **Tài liệu bị ảnh hưởng:** 02 Google (id sự kiện, khôi phục, xoá theo không gian) · 04 kiến trúc · 06 API (`DELETE /api/spaces/[id]` xoá sự kiện).
 
@@ -93,9 +93,9 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: trước mỗi lô tính ngân sách còn lại; dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` (1 s) → dừng; hạn mỗi lời gọi = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại) → phần gọi Google không vượt 8 s. +2 test (hạn từng lời gọi `[4000×10, 3000, 3000]`; còn 0,5 s → bỏ lô), mỗi test bắt được mutation tương ứng | (commit này) |
-| R2 | đã sửa: docs 02 / 04 nói rõ cách tính ngân sách | (commit này) |
-| R6 | đã ghi khe còn lại vào comment `patchIfChangedSince` (chấp nhận, best-effort) | (commit này) |
+| R1 | đã sửa: trước mỗi lô tính ngân sách còn lại; dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` (1 s) → dừng; hạn mỗi lời gọi = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại) → phần gọi Google không vượt 8 s. +2 test (hạn từng lời gọi `[4000×10, 3000, 3000]`; còn 0,5 s → bỏ lô), mỗi test bắt được mutation tương ứng | `b4dac52` |
+| R2 | đã sửa: docs 02 / 04 nói rõ cách tính ngân sách | `b4dac52` |
+| R6 | đã ghi khe còn lại vào comment `patchIfChangedSince` (chấp nhận, best-effort) | `b4dac52` |
 | R3 | để sau: khe đọc → xoá không gian rất hẹp, best-effort | — |
 | R4 | để sau: lời gọi deps không ném theo hợp đồng; lỗi ném vẫn được đếm vào `failed` của dòng log tổng | — |
 | R5 | để sau: gom một client Calendar cho cả lần xoá không gian | — |
@@ -107,19 +107,28 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✓ · lint ✓ · test 140 file /
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 49395d8..HEAD`, cùng 3 reviewer): **sạch**. Security: không hồi quy (phân quyền, log, giới hạn công việc). Layer: docs 02 / 04 khớp hằng số và cách tính ngân sách. TypeScript: R1 đã sửa đúng; LOW tuỳ chọn — chưa có test đúng biên `remainingMs === 1000`, đồng hồ giả tiến tuần tự trong khi lời gọi thật chạy song song (chỉ kiểm phép tính ngân sách), assert hằng số thừa. Không còn CRITICAL / HIGH → `7-final`.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Đóng các "Việc để sau" chính của T030. (1) Id sự kiện Google Calendar xác định theo `(userId, taskId)` (SHA-256 → 16 byte → base32hex 26 ký tự): bật lịch patch-khôi phục id đó với `status: "confirmed"` → 404 / 410 / vẫn huỷ → insert → 409 → khôi phục thêm một lần, cùng một hạn 10 s; bấm lại sau khi insert quá hạn không còn sinh sự kiện thứ hai; đồng bộ sau PATCH không gửi `status` nên sự kiện người dùng tự xoá không bị hồi sinh. (2) `DELETE /api/spaces/[id]` xoá sự kiện của các công việc trong không gian (đọc trước, xoá cascade, rồi xoá best-effort theo lô 5, ngân sách 8 s với hạn mỗi lời gọi = min(4 s, phần còn lại)). (3) N2: hạn chót bị xoá đồng thời khi bật → xoá sự kiện, bỏ id, `no_due_date`. (4) R8: tên / hạn chót đổi trong lúc bật → patch thêm. (5) Bỏ cờ chết `capabilities.taskCalendar`. Không đổi lược đồ DB, không thêm scope. Test 3746 → 3779 (140 file).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** cả 9 đạt (đánh dấu ở mục 1). Kiểm thật 2026-12-08 trên `next dev` cổng 3000 (configured, Google Calendar thật):
+- Bật → tắt → bật lại công việc "T030 thử lịch": sự kiện id `rcsj77…` (id xác định), mất khi tắt, **xuất hiện lại cùng id** khi bật lại; PUT / DELETE 200, không có cảnh báo trong log (chi tiết mục 3).
+- Không gian thử "T031 thử không gian" + công việc "T031 thử xoá không gian" (hạn chót 16/12, công tắc khoá "Đặt hạn chót trước" khi chưa có hạn): bật → Google có sự kiện 16/12; xoá không gian (hộp thoại: 1 công việc) → `DELETE /api/spaces/<id>` 204 sau 1,5 s, sự kiện mất trên Google; sự kiện của công việc ở không gian khác vẫn còn.
+- Dọn: tắt lịch "T030 thử lịch" → tuần 14–20/12 không còn sự kiện thử. **Còn lại:** công việc "T030 thử lịch" (không có sự kiện) trong không gian "T017 thử"; thư mục Drive "T031 thử không gian" (xoá không gian không xoá thư mục Drive, hành vi có từ T013).
+- **Không kiểm thật:** quá hạn insert thật rồi bấm lại (dựa vào test với Google giả có trạng thái); vượt ngân sách xoá không gian; N2 / R8 (race, dựa vào test).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (id xác định, khôi phục, xoá theo không gian, ngân sách), `docs/04-architecture.md` (task-calendar, calendar-task-events, calendar-task-event), `docs/06-api.md` (`DELETE /api/spaces/[id]`, `PUT /api/tasks/[id]/calendar`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, ngày 2026-12-08
 
 **Sheet nhiệm vụ:** không có dòng
 
 **Việc để sau:**
--
+- R3: công việc bật lịch trong khe giữa lúc đọc và lúc xoá không gian → sự kiện mồ côi.
+- R5: gom một client Calendar cho cả lần xoá không gian (tránh 5 lần refresh token song song).
+- R7: patch-khôi phục đối chiếu `extendedProperties.private.taskeoTaskId` trước khi ghi đè.
+- R4: log tên lỗi khi `deleteEvent` ném trong lúc xoá không gian.
+- Test biên `remainingMs === 1000`.
+- Còn từ T030: granular consent (`calendar.events` không kèm `calendar.readonly`), gộp nút kết nối ở trang chủ, rate limit (T73), giảm log.
