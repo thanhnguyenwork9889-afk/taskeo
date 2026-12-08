@@ -75,6 +75,8 @@ export const DOC_KIND_LABEL: Record<DocKind, string> = {
 
 /** Nhãn lối tắt Drive (file gốc nằm chỗ khác, được gắn vào thư mục Taskeo) — T018. */
 export const ATTACHED_LABEL = "Đã gắn";
+/** Câu báo sau khi bỏ gắn file Drive khỏi công việc (T033): "Đã bỏ gắn “tên”". */
+export const DETACHED_LABEL = "Đã bỏ gắn";
 export const ATTACHED_TITLE = "Lối tắt tới file gốc trên Drive, được gắn vào thư mục Taskeo";
 
 export const DOC_KIND_STYLE: Record<DocKind, string> = {

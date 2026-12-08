@@ -1,0 +1,321 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
+import type { PickedFile } from "@/components/layout/use-drive-picker";
+import type { Task, TaskFileItem } from "@/domain/types";
+import {
+  callsTo,
+  deferred,
+  emitPickerResult,
+  errorResponse,
+  jsonResponse,
+  pickerHookShell,
+  PICKER_TOKEN_BODY,
+  resetFakePicker,
+  stubRoutes,
+  type FetchHandler,
+} from "@/test/fake-picker";
+import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
+import { usePickTaskFile, useTaskFiles } from "./use-task-files";
+
+// Hook gắn / bỏ gắn file Drive của công việc (T033 · P6): `useTaskFiles` (danh sách + attach / detach) và
+// `usePickTaskFile` (Google Picker → `POST /api/tasks/[id]/files`, không bao giờ `/api/files/attach`).
+// Picker và `fetch` là bản giả; đường lỗi chỉ dùng 401 / 403 (docs/07, "Hai tầng test").
+
+vi.mock("@/components/layout/google-picker", async (importActual) => {
+  const { fakeGooglePickerModule } = await import("@/test/fake-picker");
+  return fakeGooglePickerModule(await importActual());
+});
+vi.mock("next/navigation", () => nextNavigationMock());
+
+const TASK: Task = {
+  id: "t1",
+  spaceId: "s1",
+  projectId: null,
+  title: "Viết kế hoạch",
+  description: "",
+  status: "TODO",
+  priority: "MEDIUM",
+  dueDate: null,
+  completedAt: null,
+  addToCalendar: false,
+  linkedFileIds: [],
+  createdAt: "2026-12-01T09:00:00.000Z",
+  updatedAt: "2026-12-01T09:00:00.000Z",
+};
+const FILES_PATH = "/api/tasks/t1/files";
+const FILE: TaskFileItem = {
+  driveFileId: "drivefile_0001",
+  name: "Kế hoạch quý",
+  kind: "doc",
+  url: "https://docs.google.com/document/d/drivefile_0001/edit",
+  createdAt: "2026-12-01T09:00:00.000Z",
+};
+const PICKED: PickedFile = { type: "picked", id: FILE.driveFileId, name: FILE.name, kind: "doc" };
+const NOT_CONNECTED_MESSAGE = "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
+const TASK_FILES_KEY = { queryKey: ["task-files", "t1"] };
+const WORKSPACE_TASKS_KEY = { queryKey: ["workspace", "tasks"] };
+
+interface TaskFilesRoutes {
+  post?: FetchHandler;
+  del?: FetchHandler;
+}
+
+/** `GET` trả danh sách rỗng; `POST` / `DELETE` theo tham số (mặc định thành công). */
+function taskFilesRoutes({ post, del }: TaskFilesRoutes = {}) {
+  const byMethod: FetchHandler = (url, init) => {
+    if (init?.method === "POST") return post ? post(url, init) : jsonResponse({ data: { file: FILE } }, 201);
+    if (init?.method === "DELETE") return del ? del(url, init) : new Response(null, { status: 204 });
+    return jsonResponse({ data: { files: [] } });
+  };
+  return stubRoutes({
+    [PICKER_TOKEN_PATH]: () => jsonResponse(PICKER_TOKEN_BODY),
+    [FILES_PATH]: byMethod,
+  });
+}
+
+function postsTo(spy: ReturnType<typeof stubRoutes>) {
+  return callsTo(spy, FILES_PATH).filter((init) => init?.method === "POST");
+}
+
+function setupFiles() {
+  const shell = pickerHookShell();
+  const invalidate = vi.spyOn(shell.queryClient, "invalidateQueries");
+  const hook = renderHook(() => useTaskFiles(TASK), { wrapper: shell.wrapper });
+  return { ...shell, ...hook, invalidate };
+}
+
+function setupPicker() {
+  const shell = pickerHookShell();
+  const invalidate = vi.spyOn(shell.queryClient, "invalidateQueries");
+  const onAttached = vi.fn();
+  const hook = renderHook(() => usePickTaskFile(TASK, { onAttached }), { wrapper: shell.wrapper });
+  return { ...shell, ...hook, invalidate, onAttached };
+}
+
+beforeEach(() => {
+  resetFakePicker();
+  vi.stubGlobal("google", { picker: {} });
+});
+
+describe("useTaskFiles", () => {
+  it("đọc GET /api/tasks/t1/files qua query", async () => {
+    taskFilesRoutes();
+    const { result } = setupFiles();
+
+    await waitFor(() => expect(result.current.query.status).toBe("success"));
+
+    expect(result.current.query.data).toEqual([]);
+  });
+
+  it("attach thành công → 1 POST { driveFileId }, invalidate task-files + workspace tasks, báo", async () => {
+    const fetchSpy = taskFilesRoutes();
+    const { result, invalidate, notify } = setupFiles();
+
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.attach(FILE.driveFileId, FILE.name);
+    });
+
+    expect(ok).toBe(true);
+    const posts = postsTo(fetchSpy);
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(posts[0]?.body))).toEqual({ driveFileId: FILE.driveFileId });
+    expect(invalidate).toHaveBeenCalledWith(TASK_FILES_KEY);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+    expect(notify).toHaveBeenCalledWith("Đã gắn “Kế hoạch quý”");
+    expect(result.current.pending).toBe(false);
+  });
+
+  it("attach lỗi 403 → vẫn invalidate cả hai nhóm, báo câu lỗi, trả false", async () => {
+    taskFilesRoutes({ post: () => errorResponse(403, "test_error") });
+    const { result, invalidate, notify } = setupFiles();
+
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.attach(FILE.driveFileId, FILE.name);
+    });
+
+    expect(ok).toBe(false);
+    expect(invalidate).toHaveBeenCalledWith(TASK_FILES_KEY);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+    expect(notify).toHaveBeenCalledWith(NOT_CONNECTED_MESSAGE);
+    expect(mockRouter().refresh).not.toHaveBeenCalled();
+  });
+
+  it("POST 403 drive_not_connected → router.refresh + báo chưa có quyền", async () => {
+    taskFilesRoutes({ post: () => errorResponse(403, "drive_not_connected") });
+    const { result, notify } = setupFiles();
+
+    await act(async () => {
+      await result.current.attach(FILE.driveFileId, FILE.name);
+    });
+
+    expect(mockRouter().refresh).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(NOT_CONNECTED_MESSAGE);
+  });
+
+  it("attach 401 → câu hết phiên, không refresh", async () => {
+    taskFilesRoutes({ post: () => errorResponse(401, "unauthorized") });
+    const { result, notify } = setupFiles();
+
+    await act(async () => {
+      await result.current.attach(FILE.driveFileId, FILE.name);
+    });
+
+    expect(notify).toHaveBeenCalledWith("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+    expect(mockRouter().refresh).not.toHaveBeenCalled();
+  });
+
+  it("detach → 1 DELETE /api/tasks/t1/files/<id>, invalidate, báo đã bỏ gắn", async () => {
+    const fetchSpy = taskFilesRoutes();
+    const { result, invalidate, notify } = setupFiles();
+
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.detach(FILE);
+    });
+
+    expect(ok).toBe(true);
+    const deletes = fetchSpy.mock.calls.filter(([, init]) => init?.method === "DELETE");
+    expect(deletes).toHaveLength(1);
+    expect(String(deletes[0]?.[0])).toBe(`${FILES_PATH}/${FILE.driveFileId}`);
+    expect(invalidate).toHaveBeenCalledWith(TASK_FILES_KEY);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+    expect(notify).toHaveBeenCalledWith("Đã bỏ gắn “Kế hoạch quý”");
+  });
+
+  it("detach lỗi 403 drive_not_connected → refresh, báo lỗi, vẫn invalidate, trả false", async () => {
+    taskFilesRoutes({ del: () => errorResponse(403, "drive_not_connected") });
+    const { result, invalidate, notify } = setupFiles();
+
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.detach(FILE);
+    });
+
+    expect(ok).toBe(false);
+    expect(mockRouter().refresh).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(NOT_CONNECTED_MESSAGE);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+  });
+
+  it("bấm attach hai lần cùng tick → chỉ 1 POST, lần hai trả false", async () => {
+    const fetchSpy = taskFilesRoutes();
+    const { result } = setupFiles();
+
+    let results: boolean[] = [];
+    await act(async () => {
+      results = await Promise.all([
+        result.current.attach(FILE.driveFileId, FILE.name),
+        result.current.attach(FILE.driveFileId, FILE.name),
+      ]);
+    });
+
+    expect(postsTo(fetchSpy)).toHaveLength(1);
+    expect(results).toEqual([true, false]);
+  });
+
+  it("đang gắn → pending true, detach bị chặn; xong → pending false", async () => {
+    const post = deferred<Response>();
+    const fetchSpy = taskFilesRoutes({ post: () => post.promise });
+    const { result } = setupFiles();
+
+    let attaching: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      attaching = result.current.attach(FILE.driveFileId, FILE.name);
+    });
+    expect(result.current.pending).toBe(true);
+    let detached: boolean | undefined;
+    await act(async () => {
+      detached = await result.current.detach(FILE);
+    });
+    expect(detached).toBe(false);
+
+    await act(async () => {
+      post.resolve(jsonResponse({ data: { file: FILE } }, 201));
+      await attaching;
+    });
+
+    expect(result.current.pending).toBe(false);
+    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(0);
+  });
+});
+
+describe("usePickTaskFile", () => {
+  async function openPicker(result: ReturnType<typeof setupPicker>["result"]) {
+    act(() => result.current.pick());
+    await waitFor(() => expect(result.current.phase).toBe("picking"));
+  }
+
+  it("Picker trả file → đúng 1 POST /api/tasks/t1/files { driveFileId }, 0 /api/files/attach", async () => {
+    const fetchSpy = taskFilesRoutes();
+    const { result, invalidate, notify, onAttached } = setupPicker();
+
+    await openPicker(result);
+    act(() => emitPickerResult(PICKED));
+    await waitFor(() => expect(onAttached).toHaveBeenCalledTimes(1));
+
+    const posts = postsTo(fetchSpy);
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(posts[0]?.body))).toEqual({ driveFileId: PICKED.id });
+    expect(callsTo(fetchSpy, ATTACH_FILE_PATH)).toHaveLength(0);
+    expect(invalidate).toHaveBeenCalledWith(TASK_FILES_KEY);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+    expect(notify).toHaveBeenCalledWith("Đã gắn “Kế hoạch quý”");
+    expect(onAttached).toHaveBeenCalledWith(FILE);
+    expect(result.current.phase).toBe("idle");
+  });
+
+  it("Picker hủy → 0 POST, không báo", async () => {
+    const fetchSpy = taskFilesRoutes();
+    const { result, notify } = setupPicker();
+
+    await openPicker(result);
+    act(() => emitPickerResult({ type: "cancel" }));
+
+    expect(result.current.phase).toBe("idle");
+    expect(postsTo(fetchSpy)).toHaveLength(0);
+    expect(callsTo(fetchSpy, ATTACH_FILE_PATH)).toHaveLength(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("POST 403 drive_not_connected → refresh, câu chưa có quyền, vẫn invalidate", async () => {
+    taskFilesRoutes({ post: () => errorResponse(403, "drive_not_connected") });
+    const { result, invalidate, notify, onAttached } = setupPicker();
+
+    await openPicker(result);
+    act(() => emitPickerResult(PICKED));
+    await waitFor(() => expect(result.current.error).toBe(NOT_CONNECTED_MESSAGE));
+
+    expect(mockRouter().refresh).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+    expect(notify).not.toHaveBeenCalled();
+    expect(onAttached).not.toHaveBeenCalled();
+  });
+
+  it("lấy token 403 drive_not_connected → refresh, câu chưa có quyền", async () => {
+    stubRoutes({ [PICKER_TOKEN_PATH]: () => errorResponse(403, "drive_not_connected") });
+    const { result } = setupPicker();
+
+    act(() => result.current.pick());
+    await waitFor(() => expect(result.current.error).toBe(NOT_CONNECTED_MESSAGE));
+
+    expect(mockRouter().refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("unmount lúc đang gắn → vẫn invalidate, không báo", async () => {
+    const post = deferred<Response>();
+    taskFilesRoutes({ post: () => post.promise });
+    const { result, unmount, invalidate, notify, onAttached } = setupPicker();
+
+    await openPicker(result);
+    act(() => emitPickerResult(PICKED));
+    unmount();
+    await act(async () => post.resolve(jsonResponse({ data: { file: FILE } }, 201)));
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY));
+    expect(notify).not.toHaveBeenCalled();
+    expect(onAttached).not.toHaveBeenCalled();
+  });
+});
