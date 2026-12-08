@@ -91,6 +91,8 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-08, 
 | P2a | `2001b11` | +20 (granted-scopes 8, session 2, actions 10); đột biến: cờ đọc nhầm `calendarRead`, bỏ readonly khỏi action mới, action cũ xin thêm events, getViewer bỏ cờ, demo bật cờ — đều đỏ | ✅ | ✅ | ✅ 3605 | ✅ |
 | P2b | `161feca` | +36 (`calendar-task-events.test.ts`); đột biến: bỏ kiểm scope (4 đỏ), 410 thành error (3), bỏ nhánh cancelled (2), log `error.config.data` (4) | ✅ | ✅ | ✅ 3648 | ✅ |
 | P5 | `c1189d1` | +7 (hook 5, api 2); đột biến: bỏ `serialKey`, demo gọi fetch, cập nhật lạc quan — đều đỏ. `API_CAPABILITIES.taskCalendar` tạm giữ `false`, P6 bật cùng drawer | ✅ | ✅ | ✅ 3648 | ✅ |
+| P3 | `a489c0c` | +38 (`task-calendar.test.ts`); đột biến: bỏ `calendarEventId` khỏi where (2 đỏ), bỏ xoá bù (3), sync trả task cũ khi dueDate null (3), không bỏ id khi delete lỗi (1), disable coi not_connected là error (2) | ✅ | ✅ | ✅ 3704 | ✅ |
+| P6 | `9e2a867` | +19 (`task-calendar-state.test.ts` 12, `task-drawer.hook.test.tsx` +7); đột biến: bỏ `disabled` khi không hạn, `aria-checked` lạc quan, drawer notify thêm, bỏ `router.refresh()` — đều đỏ. Bật `API_CAPABILITIES.taskCalendar` | ✅ | ✅ | ✅ 3704 | ✅ |
 
 Ghi chú môi trường (đợt 1): `node_modules/@testing-library` bị thiếu dù có trong lockfile → `npm install` (bỏ thay đổi metadata của `package-lock.json`); `prisma generate` ở postinstall lỗi EPERM vì một tiến trình node khác giữ engine, client đã sinh từ trước vẫn dùng được (schema không đổi).
 
