@@ -12,7 +12,7 @@ import {
   validationError,
 } from "@/server/http";
 
-// `@/server/spaces` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/server/spaces` và `@/server/task-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface SpaceRouteContext {
   params: Promise<{ id: string }>;
@@ -66,7 +66,10 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
   }
 }
 
-/** DELETE /api/spaces/[id] → 204 (body rỗng) | 404 */
+/**
+ * DELETE /api/spaces/[id] → 204 (body rỗng) | 404. Công việc của không gian bị xoá theo cascade; sự kiện
+ * hạn chót của chúng trên Google Calendar được xoá best-effort sau đó (lỗi Google không đổi kết quả).
+ */
 export async function DELETE(_request: Request, { params }: SpaceRouteContext): Promise<Response> {
   try {
     const viewer = await getApiUserId();
@@ -75,8 +78,8 @@ export async function DELETE(_request: Request, { params }: SpaceRouteContext): 
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { deleteSpace } = await import("@/server/spaces");
-    const deleted = await deleteSpace(viewer.userId, id);
+    const { deleteSpaceWithCalendarEvents } = await import("@/server/task-calendar");
+    const deleted = await deleteSpaceWithCalendarEvents(viewer.userId, id);
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {
     return handleUnexpected(error, "DELETE /api/spaces/[id]");

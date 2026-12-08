@@ -1,7 +1,8 @@
 import "server-only";
 
-// Điều phối DB + Google cho việc đẩy hạn chót công việc lên Google Calendar (T030):
-// bật / tắt sự kiện, đồng bộ sau PATCH công việc, xoá công việc kèm sự kiện.
+// Điều phối DB + Google cho việc đẩy hạn chót công việc lên Google Calendar (T030, T031):
+// bật / tắt sự kiện, đồng bộ sau PATCH công việc, xoá công việc kèm sự kiện, xoá không gian kèm
+// sự kiện của mọi công việc trong đó (cascade trong DB không chạm tới Google).
 //
 // Module Google (`@/server/google/calendar-task-events`) chỉ được import ĐỘNG trong `defaultDeps`,
 // nên route nạp file này (vd. `PATCH /api/tasks/[id]`) không kéo theo module ghi lịch khi không cần.
@@ -10,11 +11,14 @@ import "server-only";
 // Ghi `calendarEventId` luôn có điều kiện trên giá trị đã đọc, để hai request đồng thời không đè id
 // của nhau; request thua đua xoá sự kiện thừa của mình (best-effort).
 //
-// Hạn: bật / tắt (người dùng đang chờ kết quả) dùng hạn mặc định 10 s của module Google; đồng bộ
-// best-effort sau PATCH / xoá công việc dùng `CALENDAR_SYNC_TIMEOUT_MS` để ghi DB rẻ không kéo đuôi dài.
+// Hạn: bật / tắt (người dùng đang chờ kết quả) dùng hạn mặc định 10 s của module Google; các lời gọi
+// best-effort (đồng bộ sau PATCH, xoá công việc / không gian, xoá / patch bù khi bật) dùng
+// `CALENDAR_SYNC_TIMEOUT_MS` để ghi DB rẻ không kéo đuôi dài. Xoá không gian còn có ngân sách tổng
+// `CALENDAR_BULK_DELETE_BUDGET_MS`: mỗi lời gọi chỉ được chờ tối đa phần ngân sách còn lại, nên phần
+// gọi Google không bao giờ vượt ngân sách.
 //
-// Log: một dòng `{ userId, taskId, op, ... }`; không bao giờ log tiêu đề công việc, id sự kiện hay
-// `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
+// Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
+// kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
 import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "@/domain/calendar-task-event";
 import { dueDateFromDb } from "@/domain/project-record";
 import type { Task } from "@/domain/types";
@@ -24,10 +28,23 @@ import type {
   TaskCalendarEventChangeResult,
   UpsertTaskCalendarEventResult,
 } from "@/server/google/calendar-task-events";
-import { deleteTask, getTask } from "@/server/tasks";
+import { deleteSpace } from "@/server/spaces";
+import { deleteTask, getTask, MAX_TASKS_PER_USER } from "@/server/tasks";
 
-/** Hạn tổng (ms) cho lời gọi Google best-effort trong đồng bộ sau PATCH và khi xoá công việc. */
+/** Hạn tổng (ms) cho mỗi lời gọi Google best-effort (đồng bộ sau PATCH, xoá công việc / không gian). */
 export const CALENDAR_SYNC_TIMEOUT_MS = 4000;
+
+/** Số sự kiện xoá song song trong một lô khi xoá không gian. */
+export const CALENDAR_BULK_DELETE_CONCURRENCY = 5;
+
+/**
+ * Ngân sách tổng (ms) cho việc xoá sự kiện khi xoá không gian. Hạn mỗi lời gọi = min(`CALENDAR_SYNC_TIMEOUT_MS`,
+ * phần còn lại), nên tổng không vượt ngân sách; còn dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → bỏ các lô còn lại.
+ */
+export const CALENDAR_BULK_DELETE_BUDGET_MS = 8000;
+
+/** Phần ngân sách tối thiểu (ms) để còn bắt đầu một lô xoá (dưới mức này lời gọi Google gần như chắc quá hạn). */
+export const CALENDAR_BULK_DELETE_MIN_CALL_MS = 1000;
 
 /**
  * Các thao tác Google mà file này cần; mặc định là `@/server/google/calendar-task-events`.
@@ -46,6 +63,8 @@ export interface TaskCalendarDeps {
     timeoutMs?: number,
   ): Promise<TaskCalendarEventChangeResult>;
   deleteEvent(userId: string, eventId: string, timeoutMs?: number): Promise<TaskCalendarEventChangeResult>;
+  /** Đồng hồ (ms) cho ngân sách xoá hàng loạt; bỏ trống → `Date.now`. */
+  now?: () => number;
 }
 
 type GoogleModule = typeof import("@/server/google/calendar-task-events");
@@ -76,7 +95,7 @@ export type EnableTaskCalendarResult =
 
 export type DisableTaskCalendarResult = { ok: true; task: Task } | { ok: false; reason: "not_found" | "error" };
 
-type CalendarOp = "enable" | "disable" | "sync" | "delete";
+type CalendarOp = "enable" | "disable" | "sync" | "delete" | "delete-space";
 
 const LOG_PREFIX = "[task-calendar]";
 
@@ -106,8 +125,8 @@ function logEventMaybeOrphaned(
 }
 
 /** Patch đồng bộ không thành: sự kiện trên Google có thể lệch tên / ngày với công việc. */
-function logEventMaybeStale(userId: string, taskId: string): void {
-  console.warn(`${LOG_PREFIX} Chưa đồng bộ được sự kiện hạn chót, sự kiện có thể lệch`, { userId, taskId, op: "sync" });
+function logEventMaybeStale(userId: string, taskId: string, op: CalendarOp): void {
+  console.warn(`${LOG_PREFIX} Chưa đồng bộ được sự kiện hạn chót, sự kiện có thể lệch`, { userId, taskId, op });
 }
 
 async function readStoredEventId(userId: string, id: string): Promise<{ calendarEventId: string | null } | null> {
@@ -134,21 +153,81 @@ async function deleteEventBestEffort(
   }
 }
 
+/** Xoá sự kiện (hạn `CALENDAR_SYNC_TIMEOUT_MS`, không ném) rồi bỏ `calendarEventId` có điều kiện. */
+async function deleteEventAndClearId(
+  userId: string,
+  id: string,
+  eventId: string,
+  op: CalendarOp,
+  deps: TaskCalendarDeps,
+): Promise<void> {
+  const result = await deleteEventBestEffort(userId, id, op, () =>
+    deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS),
+  );
+  if (result?.kind === "not_connected" || result?.kind === "error") logEventMaybeOrphaned(userId, id, op, result.kind);
+  await clearEventIdIfUnchanged(userId, id, eventId);
+}
+
 /**
- * Thua đua khi ghi id: xoá sự kiện vừa tạo / cập nhật nếu DB hiện không trỏ tới nó (sự kiện mồ côi).
- * DB đang trỏ đúng id đó (request khác đã patch cùng sự kiện) → giữ.
+ * Thua đua khi ghi id (`count` 0). DB không trỏ tới sự kiện vừa tạo / cập nhật → xoá nó (mồ côi).
+ * DB trỏ đúng id đó (request khác đã ghi cùng sự kiện): còn hạn chót → giữ; hạn chót đã bị xoá đồng
+ * thời (N2) → xoá sự kiện + bỏ id, trả `"no_due_date"`.
  */
-async function discardLosingEvent(userId: string, id: string, eventId: string, deps: TaskCalendarDeps): Promise<void> {
-  const stored = await readStoredEventId(userId, id);
-  if (stored?.calendarEventId === eventId) return;
-  await deleteEventBestEffort(userId, id, "enable", () => deps.deleteEvent(userId, eventId));
+async function resolveLostWrite(
+  userId: string,
+  id: string,
+  eventId: string,
+  deps: TaskCalendarDeps,
+): Promise<"no_due_date" | null> {
+  const stored = await prisma.task.findFirst({
+    where: { id, userId },
+    select: { calendarEventId: true, dueDate: true },
+  });
+  if (stored?.calendarEventId !== eventId) {
+    await deleteEventBestEffort(userId, id, "enable", () => deps.deleteEvent(userId, eventId));
+    return null;
+  }
+  if (stored.dueDate !== null) return null;
+  await deleteEventAndClearId(userId, id, eventId, "enable", deps);
+  return "no_due_date";
+}
+
+/**
+ * Sau khi ghi id thành công (R8): body gửi Google dựng từ tên / hạn chót đọc TRƯỚC lời gọi Google; PATCH
+ * đồng thời lúc đó bỏ qua đồng bộ (id còn null). Tên / hạn chót đọc lại khác → patch thêm một lần
+ * (best-effort, không ném). Hạn chót đọc lại là null → không làm gì: PATCH đó chạy sau lần ghi id nên
+ * tự đồng bộ. Sự kiện mất (`gone`) → bỏ id có điều kiện, trả task đọc lại.
+ * Khe còn lại (chấp nhận): một PATCH khác ghi + đồng bộ giữa lúc đọc lại và lúc patch này tới Google →
+ * patch này mang giá trị cũ hơn, sự kiện lệch tới lần sửa sau.
+ */
+async function patchIfChangedSince(
+  userId: string,
+  task: Task,
+  sent: Readonly<{ title: string; dueDate: string }>,
+  eventId: string,
+  deps: TaskCalendarDeps,
+): Promise<Task> {
+  if (task.dueDate === null) return task;
+  if (task.title === sent.title && task.dueDate === sent.dueDate) return task;
+
+  const body = buildTaskCalendarEvent({ id: task.id, title: task.title, dueDate: task.dueDate });
+  const result = await deps.patchEvent(userId, eventId, body, CALENDAR_SYNC_TIMEOUT_MS).catch((error: unknown) => {
+    logFailure("Không đồng bộ được sự kiện hạn chót", userId, task.id, "enable", error);
+    return null;
+  });
+  if (result === null) return task;
+  if (result.kind === "not_connected" || result.kind === "error") logEventMaybeStale(userId, task.id, "enable");
+  if (result.kind !== "gone") return task;
+  await clearEventIdIfUnchanged(userId, task.id, eventId);
+  return rereadAfterClear(userId, task);
 }
 
 /**
  * Bật lịch cho công việc: chưa có sự kiện → tạo, đã có → cập nhật (mất rồi → tạo lại).
  * Không có công việc / chưa có hạn chót → lỗi, không gọi Google. Google `not_connected` / `error`
  * → lỗi, DB giữ nguyên. Ghi có điều kiện (`calendarEventId` như lúc đọc, `dueDate` khác null).
- * Thua đua vì hạn chót bị xoá đồng thời → xoá sự kiện vừa ghi, trả `no_due_date`.
+ * Thua đua vì hạn chót bị xoá đồng thời → xoá sự kiện vừa ghi (và bỏ id nếu DB trỏ tới nó), trả
+ * `no_due_date`. Ghi thành công mà tên / hạn chót đã đổi trong lúc gọi Google → patch thêm (R8).
  */
 export async function enableTaskCalendar(
   userId: string,
@@ -168,12 +247,16 @@ export async function enableTaskCalendar(
     where: { id, userId, calendarEventId: source.calendarEventId, dueDate: { not: null } },
     data: { calendarEventId: result.eventId },
   });
-  if (count === 0) await discardLosingEvent(userId, id, result.eventId, deps);
+  if (count === 0) {
+    const lost = await resolveLostWrite(userId, id, result.eventId, deps);
+    if (lost !== null) return { ok: false, reason: lost };
+  }
 
   const task = await getTask(userId, id);
   if (!task) return { ok: false, reason: "not_found" };
-  if (count === 0 && task.dueDate === null) return { ok: false, reason: "no_due_date" };
-  return { ok: true, task };
+  if (count === 0) return task.dueDate === null ? { ok: false, reason: "no_due_date" } : { ok: true, task };
+  const synced = await patchIfChangedSince(userId, task, { title: source.title, dueDate }, result.eventId, deps);
+  return { ok: true, task: synced };
 }
 
 /**
@@ -224,7 +307,7 @@ async function syncStoredEvent(userId: string, task: Task, deps: TaskCalendarDep
 
   const body = buildTaskCalendarEvent({ id: source.id, title: source.title, dueDate });
   const result = await deps.patchEvent(userId, eventId, body, CALENDAR_SYNC_TIMEOUT_MS);
-  if (result.kind === "not_connected" || result.kind === "error") logEventMaybeStale(userId, task.id);
+  if (result.kind === "not_connected" || result.kind === "error") logEventMaybeStale(userId, task.id, "sync");
   if (result.kind !== "gone") return task;
   await clearEventIdIfUnchanged(userId, task.id, eventId);
   return rereadAfterClear(userId, task);
@@ -273,4 +356,85 @@ export async function deleteTaskWithCalendarEvent(
     logEventMaybeOrphaned(userId, id, "delete", result.kind);
   }
   return deleted;
+}
+
+interface BulkDeleteOutcome {
+  failed: number;
+  skipped: number;
+}
+
+/** Xoá một sự kiện, không bao giờ ném: `true` khi `ok` / `gone`, `false` khi lỗi / chưa kết nối / ném. */
+async function deleteEventQuietly(
+  userId: string,
+  eventId: string,
+  timeoutMs: number,
+  deps: TaskCalendarDeps,
+): Promise<boolean> {
+  try {
+    const result = await deps.deleteEvent(userId, eventId, timeoutMs);
+    return result.kind === "ok" || result.kind === "gone";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Xoá các sự kiện theo lô `CALENDAR_BULK_DELETE_CONCURRENCY`, tuần tự giữa các lô. Trước mỗi lô tính phần
+ * ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS` còn lại: dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → dừng, phần còn
+ * lại tính là `skipped`; không thì hạn mỗi lời gọi trong lô = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại).
+ */
+async function deleteEventsInChunks(
+  userId: string,
+  eventIds: readonly string[],
+  deps: TaskCalendarDeps,
+): Promise<BulkDeleteOutcome> {
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
+  let failed = 0;
+  for (let start = 0; start < eventIds.length; start += CALENDAR_BULK_DELETE_CONCURRENCY) {
+    const remainingMs = CALENDAR_BULK_DELETE_BUDGET_MS - (now() - startedAt);
+    if (remainingMs < CALENDAR_BULK_DELETE_MIN_CALL_MS) return { failed, skipped: eventIds.length - start };
+    const timeoutMs = Math.min(CALENDAR_SYNC_TIMEOUT_MS, remainingMs);
+    const chunk = eventIds.slice(start, start + CALENDAR_BULK_DELETE_CONCURRENCY);
+    const results = await Promise.all(chunk.map((eventId) => deleteEventQuietly(userId, eventId, timeoutMs, deps)));
+    failed += results.filter((deleted) => !deleted).length;
+  }
+  return { failed, skipped: 0 };
+}
+
+/**
+ * Xoá không gian (cascade công việc trong DB) rồi xoá sự kiện Google của các công việc đó (best-effort).
+ * Đọc id sự kiện TRƯỚC khi xoá (sau cascade không còn). Xoá theo lô, mỗi lời gọi hạn
+ * `CALENDAR_SYNC_TIMEOUT_MS`, tổng ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS`; lỗi / quá hạn / chưa kết
+ * nối / bị bỏ vì hết ngân sách → một dòng log số lượng, không ném. Kết quả = kết quả `deleteSpace`;
+ * lỗi DB vẫn ném như `deleteSpace`.
+ */
+export async function deleteSpaceWithCalendarEvents(
+  userId: string,
+  spaceId: string,
+  deps: TaskCalendarDeps = defaultDeps,
+): Promise<boolean> {
+  const rows = await prisma.task.findMany({
+    where: { userId, spaceId, calendarEventId: { not: null } },
+    select: { id: true, calendarEventId: true },
+    take: MAX_TASKS_PER_USER,
+  });
+  const deleted = await deleteSpace(userId, spaceId);
+  if (!deleted) return false;
+
+  const eventIds = rows.flatMap((row) => (row.calendarEventId === null ? [] : [row.calendarEventId]));
+  if (eventIds.length === 0) return true;
+
+  const { failed, skipped } = await deleteEventsInChunks(userId, eventIds, deps);
+  if (failed > 0 || skipped > 0) {
+    const op: CalendarOp = "delete-space";
+    console.warn(`${LOG_PREFIX} Chưa xoá hết sự kiện của không gian đã xoá, sự kiện có thể còn`, {
+      userId,
+      spaceId,
+      op,
+      failed,
+      skipped,
+    });
+  }
+  return true;
 }

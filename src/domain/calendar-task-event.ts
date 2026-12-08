@@ -50,7 +50,7 @@ const EVENT_ID_MIN_LENGTH = 5;
 const EVENT_ID_MAX_LENGTH = 1024;
 const EVENT_ID_PATTERN = /^[0-9a-v]+$/;
 
-/** Số byte ngẫu nhiên nên dùng cho một id sự kiện (128 bit → 26 ký tự). */
+/** Số byte dùng cho một id sự kiện (128 bit → 26 ký tự). */
 export const CALENDAR_EVENT_ID_BYTES = 16;
 
 /** `value` có phải id sự kiện Google hợp lệ không (a–v, 0–9, dài 5–1024). */
@@ -60,10 +60,11 @@ export function isCalendarEventId(value: string): boolean {
 
 /**
  * Mã hoá `bytes` thành id sự kiện base32hex chữ thường, không đệm. Server tự đặt id cho
- * `events.insert`: Google từ chối (409) khi **cùng một id** bị gửi lại, nên chỉ chống trùng trong
- * phạm vi một id. Id sinh mới mỗi lần gọi và không lưu trước insert, nên insert đã tới Google nhưng
- * phản hồi quá hạn, người dùng bấm lại vẫn có thể tạo sự kiện thứ hai. Nguồn ngẫu nhiên do lớp gọi
- * tiêm vào (vd. `crypto.getRandomValues(new Uint8Array(CALENDAR_EVENT_ID_BYTES))`).
+ * `events.insert`: Google từ chối (409) khi **cùng một id** bị gửi lại (kể cả id của sự kiện đã
+ * xoá). Server suy ra byte **xác định** từ `(userId, taskId)` (SHA-256, `CALENDAR_EVENT_ID_BYTES`
+ * byte đầu) nên mỗi công việc có đúng một id: insert đã tới Google nhưng phản hồi quá hạn, người
+ * dùng bấm lại sẽ gặp lại chính sự kiện đó thay vì tạo sự kiện thứ hai. Nguồn byte do lớp gọi tiêm
+ * vào; hàm này thuần, không băm, không đọc nguồn ngẫu nhiên.
  * Trả `null` khi số byte cho id ngoài khoảng 5–1024 ký tự (dưới 3 byte hoặc trên 640 byte).
  */
 export function calendarEventIdFromBytes(bytes: Readonly<Uint8Array>): string | null {

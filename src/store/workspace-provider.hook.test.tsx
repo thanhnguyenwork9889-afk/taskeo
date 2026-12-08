@@ -203,7 +203,7 @@ describe("DemoWorkspaceProvider", () => {
     );
 
     expect(await screen.findByText("space:Không gian demo")).toBeInTheDocument();
-    expect(captured.capabilities).toEqual({ taskCalendar: true, taskFileLinks: true, demoFiles: true });
+    expect(captured.capabilities).toEqual({ taskFileLinks: true, demoFiles: true });
 
     let result: Awaited<ReturnType<WorkspaceActions["createTask"]>> | undefined;
     await act(async () => {
@@ -286,7 +286,7 @@ describe("ApiWorkspaceProvider: tải", () => {
     expect(calls("GET", "/api/tasks")).toHaveLength(1);
     expect(calls("GET", "/api/activities?limit=200")).toHaveLength(1);
     expect(renderError).not.toHaveBeenCalled();
-    expect(captured.capabilities).toEqual({ taskCalendar: true, taskFileLinks: false, demoFiles: false });
+    expect(captured.capabilities).toEqual({ taskFileLinks: false, demoFiles: false });
   });
 
   it("GET 401 → gọi onUnauthorized, hiện fallback, không hiện khối lỗi", async () => {

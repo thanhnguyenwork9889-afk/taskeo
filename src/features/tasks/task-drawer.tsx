@@ -147,7 +147,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           </label>
         </div>
 
-        {capabilities.taskCalendar && <TaskCalendarSection key={task.id} task={task} />}
+        <TaskCalendarSection key={task.id} task={task} />
         {capabilities.taskFileLinks && <LinkedFiles task={task} files={files} save={save} />}
 
         <section>
