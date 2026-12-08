@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T032-instant-dropped-segment` |
 | Tạo từ | `develop` @ `53ad1c8` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T92** "Render dữ liệu phía server để hết cảnh báo instant 'dropped'; dời marker connection() về đúng trang".
@@ -35,12 +35,12 @@ Nguồn: sheet nhiệm vụ, dòng **T92** "Render dữ liệu phía server đ�
 - `not-found.tsx`, `error.tsx` của `(app)`: không phải Page / Default segment nên không bị kiểm; `not-found` không đọc workspace.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Mở lần lượt `/`, `/tasks`, `/spaces`, `/spaces/<id>`, `/projects/<id>`, `/docs?type=doc`, `/calendar?view=month` trên `next dev` (configured, đã đăng nhập): console trình duyệt và log dev không có `instant-unrendered-segment` hay cảnh báo metadata / `blocking-prerender` mới.
-- [ ] Các trang vẫn hiện đúng dữ liệu; `<title>` của `/docs?type=doc` và `/calendar?view=month` vẫn theo tham số.
-- [ ] Test: `PageGate` hiện khung chờ khi ngoài shell sẵn sàng, hiện nội dung khi trong; `AppShell` render slot `children` ngay cả khi đang chờ dữ liệu (demo lẫn configured), và nội dung trang chỉ hiện khi workspace sẵn sàng; mọi `src/app/(app)/**/page.tsx` dùng `PageGate`.
-- [ ] Chế độ demo không đổi hành vi (test `app-shell-workspace` nhánh demo xanh).
-- [ ] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh; `build` không lỗi `blocking-prerender-metadata-runtime`.
-- [ ] Docs 04 mô tả thứ tự lớp mới (khung chờ đặt `children` vào cây, `PageGate` trong trang, marker ở `/docs` và `/calendar`).
+- [x] Mở lần lượt `/`, `/tasks`, `/spaces`, `/spaces/<id>`, `/projects/<id>`, `/docs?type=doc`, `/calendar?view=month` trên `next dev` (configured, đã đăng nhập): console trình duyệt và log dev không có `instant-unrendered-segment` hay cảnh báo metadata / `blocking-prerender` mới.
+- [x] Các trang vẫn hiện đúng dữ liệu; `<title>` của `/docs?type=doc` và `/calendar?view=month` vẫn theo tham số.
+- [x] Test: `PageGate` hiện khung chờ khi ngoài shell sẵn sàng, hiện nội dung khi trong; `AppShell` render slot `children` ngay cả khi đang chờ dữ liệu (demo lẫn configured), và nội dung trang chỉ hiện khi workspace sẵn sàng; mọi `src/app/(app)/**/page.tsx` dùng `PageGate`.
+- [x] Chế độ demo không đổi hành vi (test `app-shell-workspace` nhánh demo xanh).
+- [x] 4 lệnh (`typecheck`, `lint`, `test`, `build`) xanh; `build` không lỗi `blocking-prerender-metadata-runtime`.
+- [x] Docs 04 mô tả thứ tự lớp mới (khung chờ đặt `children` vào cây, `PageGate` trong trang, marker ở `/docs` và `/calendar`).
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc.
 
@@ -111,19 +111,23 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 3795 �
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 1afd98a..ae4d4a1`, `layer-reviewer` + `typescript-reviewer`): **sạch**, không CRITICAL / HIGH / MEDIUM. R1, R2, R3, R5 xác nhận đã xử lý đúng; docs 04 khớp code; không còn nhắc `ShellSkeleton` / `DynamicMarker` trong `src/` và docs đánh số. Mục LOW còn lại (để sau, không chặn):
+- `pending` chỉ là bí danh của `children` — giữ để code đọc ra nghĩa "khung chờ".
+- Nếu nội dung trong `<Suspense fallback={pending}>` treo lại sau khi đã hiện, React giữ cây ẩn và hiện fallback → hai bản trang cùng lúc. `viewerPromise` ổn định theo mỗi lần render layout nên gần như không xảy ra.
+- `pages-gated.test.ts`: `metadataSource` trả rỗng nếu `generateMetadata` khai sau component; kiểm feature qua được khi component nhập mà không dùng, khi import có `as`, hoặc khi JSX nằm trong component phụ; hai khối `<PageGate>` rời nhau; kiểm not-found / error chỉ bắt import trực tiếp.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Nguyên nhân cảnh báo `instant-unrendered-segment`: Next đặt ranh giới kiểm tra instant navigation trong slot `children` của `(app)/layout.tsx`, mà mọi nhánh chờ của `AppShell` (không có mốc giờ phiên ở server, chờ phiên, workspace chưa nạp) render khung chờ **thay cho** `children`, nên segment trang không bao giờ được render. Sửa: khung chờ chính là trang, render ngoài `ShellFrame`; mỗi trang `(app)` bọc nội dung client trong `PageGate`, hiện chữ chờ cho tới khi `ShellFrame` cấp `ShellReadyContext`. Marker `connection()` (`RequestTimeMarker`) dời từ layout về `/docs` và `/calendar`, đặt cạnh `PageGate`. Không dùng `instant = false`; nguồn dữ liệu không đổi (demo: localStorage, configured: API qua TanStack Query). Bắt được và sửa một lỗi của bản thử: fallback của `WorkspaceGate` từng render `ShellFrame` ngoài provider → configured hiện store demo toàn cục.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả sáu (đánh dấu ở mục 1). Bằng chứng: console trình duyệt trên `next dev` sạch ở bảy route (mục 3), tiêu đề `/docs?type=doc` = "Soạn thảo", `/calendar?view=month` = "Lịch tháng này"; test mục 3 + mục 5; 4 lệnh xanh (typecheck, lint, test 3795, build không error / warn). Log `next dev` ở terminal thuộc phiên khác nên chỉ kiểm qua console trình duyệt (Next chuyển cùng cảnh báo ra đó).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 04 kiến trúc (dòng `layout/`, dòng `(app)/`, bảng "Đặt file mới ở đâu").
 
 **Merge vào develop:** commit `<hash>`, ngày
 
 **Sheet nhiệm vụ:** dòng T92 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Các mục LOW của vòng review lại (mục 6), chủ yếu làm `pages-gated.test.ts` chặt hơn.
+- Prefetch / stream dữ liệu workspace từ server (HydrationBoundary) nếu muốn trang có nội dung thật trong static shell — chế độ configured mới làm được, demo thì không.
