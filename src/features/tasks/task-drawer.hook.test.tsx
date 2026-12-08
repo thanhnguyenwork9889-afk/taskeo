@@ -1,10 +1,12 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { WorkspaceFile, WorkspaceState } from "@/domain/types";
+import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
+import { PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
+import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
@@ -13,7 +15,8 @@ import { TaskKanban } from "./task-kanban";
 // Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.
 // Configured (`workspace: "api"`): mỗi thao tác phải thành đúng request PATCH /api/tasks/<id>;
 // lỗi ghi → `notify` (provider truyền `onError`), màn hình khớp lại server. Drawer ẩn phần tài liệu
-// liên kết khi API chưa lưu được trường đó (`capabilities`), demo giữ nguyên.
+// liên kết cũ (lưu `linkedFileIds`) khi `capabilities.taskFileLinks` tắt, thay bằng `TaskFilesSection`
+// (T033 · P7: GET / POST / DELETE /api/tasks/<id>/files, ô chọn file Drive của không gian), demo giữ nguyên.
 //
 // Công tắc lịch (T030 · P6): configured gửi PUT / DELETE /api/tasks/<id>/calendar, **không** lạc
 // quan (`aria-checked` theo `Task` server trả), khoá khi chưa có hạn chót / đang gửi; chưa cấp
@@ -24,8 +27,17 @@ import { TaskKanban } from "./task-kanban";
 // Đường lỗi chỉ dùng 4xx (403 / 409): 5xx bị retry, test chập chờn.
 
 vi.mock("next/navigation", () => nextNavigationMock());
+// Picker giả (T033 · R1): nạp script resolve ngay, `openPicker` giữ callback; token đi qua `fakeServer`.
+vi.mock("@/components/layout/google-picker", async (importActual) => {
+  const { fakeGooglePickerModule } = await import("@/test/fake-picker");
+  return fakeGooglePickerModule(await importActual());
+});
 // Chặn Prisma / next/server lọt vào graph jsdom; luật scope + `redirectTo` test ở `actions.test.ts`.
-vi.mock("@/server/auth/actions", () => ({ connectGoogleCalendar: vi.fn(), connectGoogleCalendarEvents: vi.fn() }));
+vi.mock("@/server/auth/actions", () => ({
+  connectGoogleCalendar: vi.fn(),
+  connectGoogleCalendarEvents: vi.fn(),
+  connectGoogleDrive: vi.fn(),
+}));
 
 const STORAGE_KEY = "workspace-next:v1";
 
@@ -71,19 +83,88 @@ function json(body: unknown, status = 200): Response {
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response | undefined> | undefined;
 
-/** Server giả: 4 route GET đọc `db.tasks` (handler ghi có thể sửa), request ghi đi qua `handler`. */
+const TASK_FILES_URL = "/api/tasks/t1/files";
+const LINKED: TaskFileItem = {
+  driveFileId: "drivefile_0001",
+  name: "Kế hoạch quý",
+  kind: "doc",
+  url: "https://docs.google.com/document/d/drivefile_0001/edit",
+  createdAt: "2026-12-01T09:00:00.000Z",
+};
+const LINKED_NO_URL: TaskFileItem = { driveFileId: "drivefile_0002", name: "Bảng ngân sách", kind: "sheet", url: null, createdAt: LINKED.createdAt };
+
+function driveFile(id: string, name: string): DriveFileItem {
+  return {
+    id,
+    name,
+    kind: "doc",
+    url: `https://docs.google.com/document/d/${id}/edit`,
+    modifiedAt: "2026-12-01T09:00:00.000Z",
+    spaceId: "s1",
+    projectId: null,
+    spaceName: "Marketing",
+    projectName: null,
+    shortcut: false,
+  };
+}
+
+interface FakeDb {
+  tasks: (typeof TASK)[];
+  /** `GET /api/tasks/t1/files`; `taskFilesStatus` khác 200 → trả lỗi thay cho danh sách. */
+  taskFiles: TaskFileItem[];
+  taskFilesStatus: 200 | 403;
+  /** `GET /api/files?spaceId=s1`; `driveFilesStatus` khác 200 → trả lỗi. */
+  driveFiles: DriveFileItem[];
+  driveFilesStatus: 200 | 403;
+}
+
+function readRoute(db: FakeDb, url: string): Response | undefined {
+  if (url === "/api/spaces") return json({ data: [SPACE], error: null });
+  if (url === "/api/projects") return json({ data: [PROJECT], error: null });
+  if (url === "/api/tasks") return json({ data: db.tasks, error: null });
+  if (url.startsWith("/api/activities")) return json({ data: [], error: null });
+  if (url === TASK_FILES_URL) {
+    if (db.taskFilesStatus !== 200) return json({ data: null, error: { message: "lỗi kỹ thuật", code: "forbidden" } }, db.taskFilesStatus);
+    return json({ data: { files: db.taskFiles }, error: null });
+  }
+  if (url.startsWith("/api/files?")) {
+    if (db.driveFilesStatus !== 200) return json({ data: null, error: { message: "lỗi kỹ thuật" } }, db.driveFilesStatus);
+    return json({ data: { files: db.driveFiles }, error: null });
+  }
+  return undefined;
+}
+
+/** POST / DELETE /api/tasks/t1/files: sửa `db.taskFiles` và `linkedFileIds` như server thật. */
+function taskFileWriteRoute(db: FakeDb, url: string, init: RequestInit): Response | undefined {
+  if (url === TASK_FILES_URL && init.method === "POST") {
+    const { driveFileId } = JSON.parse(String(init.body)) as { driveFileId: string };
+    const source = db.driveFiles.find((f) => f.id === driveFileId);
+    const file: TaskFileItem = { driveFileId, name: source?.name ?? driveFileId, kind: "doc", url: source?.url ?? null, createdAt: LINKED.createdAt };
+    db.taskFiles = [file, ...db.taskFiles];
+    db.tasks = db.tasks.map((t) => ({ ...t, linkedFileIds: [...t.linkedFileIds, driveFileId] }));
+    return json({ data: { file }, error: null }, 201);
+  }
+  if (url.startsWith(`${TASK_FILES_URL}/`) && init.method === "DELETE") {
+    const id = decodeURIComponent(url.slice(TASK_FILES_URL.length + 1));
+    db.taskFiles = db.taskFiles.filter((f) => f.driveFileId !== id);
+    db.tasks = db.tasks.map((t) => ({ ...t, linkedFileIds: t.linkedFileIds.filter((x) => x !== id) }));
+    return new Response(null, { status: 204 });
+  }
+  return undefined;
+}
+
+/**
+ * Server giả: các route GET đọc `db` (workspace, file của công việc, file Drive của không gian), POST / DELETE
+ * file của công việc sửa `db`; request ghi khác đi qua `handler`.
+ */
 function fakeServer(handler: Handler) {
-  const db = { tasks: [{ ...TASK }] as (typeof TASK)[] };
+  const db: FakeDb = { tasks: [{ ...TASK }], taskFiles: [], taskFilesStatus: 200, driveFiles: [], driveFilesStatus: 200 };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
     const method = init.method ?? "GET";
-    if (method === "GET") {
-      if (url === "/api/spaces") return json({ data: [SPACE], error: null });
-      if (url === "/api/projects") return json({ data: [PROJECT], error: null });
-      if (url === "/api/tasks") return json({ data: db.tasks, error: null });
-      if (url.startsWith("/api/activities")) return json({ data: [], error: null });
-    }
-    const response = await handler(url, init);
+    const read = method === "GET" ? readRoute(db, url) : undefined;
+    if (read) return read;
+    const response = (await handler(url, init)) ?? taskFileWriteRoute(db, url, init);
     if (response) return response;
     throw new Error(`Không có route giả cho ${method} ${url}`);
   });
@@ -92,11 +173,13 @@ function fakeServer(handler: Handler) {
     fetchMock.mock.calls
       .filter(([u, i]) => (i?.method ?? "GET") === method && String(u) === url)
       .map(([, i]) => JSON.parse(String(i?.body)) as unknown);
-  return { db, fetchMock, bodies };
+  const calls = (method: string, test: (url: string) => boolean) =>
+    fetchMock.mock.calls.filter(([u, i]) => (i?.method ?? "GET") === method && test(String(u)));
+  return { db, fetchMock, bodies, calls };
 }
 
 /** PATCH /api/tasks/t1 thành công: gộp body vào `db.tasks` rồi trả bản ghi mới. */
-function patchOk(db: { tasks: (typeof TASK)[] }): Handler {
+function patchOk(db: FakeDb): Handler {
   return (url, init) => {
     if (url !== "/api/tasks/t1" || init.method !== "PATCH") return undefined;
     db.tasks = db.tasks.map((t) => ({ ...t, ...(JSON.parse(String(init.body)) as object) }));
@@ -261,14 +344,156 @@ describe("TaskDrawer · configured", () => {
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ dueDate: null }]));
   });
 
-  it("hiện công tắc lịch, vẫn ẩn phần tài liệu liên kết", async () => {
+  it("hiện công tắc lịch và phần tài liệu liên kết theo API (không phải ô của demo)", async () => {
     const server = fakeServer(() => undefined);
     server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
     renderInShell(<Drawer id="t1" />, CONFIGURED);
 
     expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Tài liệu liên kết/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Liên kết tài liệu trong không gian")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Tài liệu liên kết/ })).toBeInTheDocument();
+    expect(await screen.findByText("Chưa gắn tài liệu nào.")).toBeInTheDocument();
+    // Store demo có "Brief.docx" chưa gắn: ô của `LinkedFiles` không được lọt vào configured.
+    expect(screen.queryByRole("option", { name: "Brief.docx" })).not.toBeInTheDocument();
+    expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(1);
+  });
+});
+
+const DRIVE_READY: RenderInShellOptions = { isDemo: false, workspace: "api", driveConnected: true };
+const SELECT_NAME = "Liên kết tài liệu trong không gian";
+const DRIVE_FILES_URL = (u: string) => u.startsWith("/api/files");
+
+describe("TaskDrawer · configured · tài liệu liên kết", () => {
+  it("hiện đủ file đã gắn: có url → liên kết mở tab mới an toàn, url null → chỉ chữ; ô chọn bỏ file đã gắn", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.taskFiles = [LINKED, LINKED_NO_URL];
+    server.db.driveFiles = [driveFile(LINKED.driveFileId, LINKED.name), driveFile("drivefile_0003", "Lịch nội dung")];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    const link = await screen.findByRole("link", { name: LINKED.name });
+    expect(link).toHaveAttribute("href", LINKED.url);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText(LINKED_NO_URL.name)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: LINKED_NO_URL.name })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Tài liệu liên kết/ })).toHaveTextContent("2");
+
+    await screen.findByRole("option", { name: "Lịch nội dung" });
+    const options = within(screen.getByLabelText(SELECT_NAME)).getAllByRole("option").map((o) => o.textContent);
+    expect(options).not.toContain(LINKED.name);
+    expect(server.calls("GET", (u) => u === "/api/files?spaceId=s1")).toHaveLength(1);
+  });
+
+  it("chọn file trong ô → đúng một POST { driveFileId }, file chuyển sang danh sách và rời ô chọn", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
+    const { notify } = renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lịch nội dung" });
+    await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "drivefile_0003");
+
+    await waitFor(() => expect(server.bodies("POST", TASK_FILES_URL)).toEqual([{ driveFileId: "drivefile_0003" }]));
+    expect(await screen.findByRole("link", { name: "Lịch nội dung" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("option", { name: "Lịch nội dung" })).not.toBeInTheDocument());
+    expect(notify).toHaveBeenCalledWith("Đã gắn “Lịch nội dung”");
+    expect(server.bodies("POST", TASK_FILES_URL)).toHaveLength(1);
+  });
+
+  it("bấm X → đúng một DELETE /api/tasks/t1/files/<id file đích>, file biến khỏi danh sách", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.taskFiles = [LINKED];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await userEvent.click(await screen.findByRole("button", { name: `Bỏ liên kết ${LINKED.name}` }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument());
+    expect(server.calls("DELETE", () => true).map(([u]) => String(u))).toEqual([`${TASK_FILES_URL}/${LINKED.driveFileId}`]);
+  });
+
+  it("chưa kết nối Drive: vẫn xem và bỏ gắn được, có lời mời kết nối, không gọi GET /api/files", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.taskFiles = [LINKED];
+    renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
+
+    expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kết nối Google Drive" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(SELECT_NAME)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Chọn từ Google Drive" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument());
+    expect(server.calls("DELETE", () => true)).toHaveLength(1);
+    expect(server.calls("GET", DRIVE_FILES_URL)).toHaveLength(0);
+  });
+
+  it("GET file của công việc 403 → khối lỗi tiếng Việt, Thử lại tải lại và hiện danh sách", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.taskFilesStatus = 403;
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Taskeo chưa có quyền với Google Drive");
+    expect(alert).not.toHaveTextContent("lỗi kỹ thuật");
+
+    server.db.taskFilesStatus = 200;
+    server.db.taskFiles = [LINKED];
+    await userEvent.click(within(alert).getByRole("button", { name: "Thử lại" }));
+
+    expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
+    expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(2);
+  });
+
+  it("Picker đang nạp / đang chọn → ô chọn và nút X khoá, section aria-busy (R1)", async () => {
+    resetFakePicker();
+    vi.stubGlobal("google", { picker: {} });
+    const token = deferred<Response>();
+    const server = fakeServer((url) => (url.startsWith(PICKER_TOKEN_PATH) ? token.promise : undefined));
+    server.db.taskFiles = [LINKED];
+    server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lịch nội dung" });
+    const section = screen.getByRole("heading", { name: /Tài liệu liên kết/ }).closest("section");
+    expect(section).not.toHaveAttribute("aria-busy");
+    await userEvent.click(screen.getByRole("button", { name: "Chọn từ Google Drive" }));
+
+    expect(await screen.findByRole("button", { name: "Đang mở Google Drive…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hủy" })).toBeEnabled();
+    expect(screen.getByLabelText(SELECT_NAME)).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeDisabled();
+    expect(section).toHaveAttribute("aria-busy", "true");
+
+    token.resolve(json(PICKER_TOKEN_BODY));
+    expect(await screen.findByRole("button", { name: "Đang chọn file trên Google Drive…" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Hủy" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(SELECT_NAME)).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeDisabled();
+    expect(section).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("đang gắn từ ô chọn → nút Chọn từ Google Drive khoá đến khi xong (R1)", async () => {
+    const post = deferred<Response>();
+    const server = fakeServer((url, init) => (url === TASK_FILES_URL && init.method === "POST" ? post.promise : undefined));
+    server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lịch nội dung" });
+    await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "drivefile_0003");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Chọn từ Google Drive" })).toBeDisabled());
+    expect(screen.getByRole("heading", { name: /Tài liệu liên kết/ }).closest("section")).toHaveAttribute("aria-busy", "true");
+    post.resolve(json({ data: { file: { ...LINKED, driveFileId: "drivefile_0003", name: "Lịch nội dung" } }, error: null }, 201));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Chọn từ Google Drive" })).toBeEnabled());
+  });
+
+  it("GET /api/files 403 → câu ngắn thay ô chọn, nút Chọn từ Google Drive vẫn bấm được", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.driveFilesStatus = 403;
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    expect(await screen.findByText(/Không tải được danh sách tài liệu của không gian/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(SELECT_NAME)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chọn từ Google Drive" })).toBeEnabled();
+    expect(screen.queryByText(/lỗi kỹ thuật/)).not.toBeInTheDocument();
   });
 });
 
@@ -277,7 +502,7 @@ const CALENDAR_URL = "/api/tasks/t1/calendar";
 const CONFIGURED: RenderInShellOptions = { isDemo: false, workspace: "api", calendarEventsConnected: true };
 
 /** PUT / DELETE lịch thành công: đặt `addToCalendar` theo method rồi trả bản ghi mới. */
-function calendarOk(db: { tasks: (typeof TASK)[] }, gate: Promise<void> = Promise.resolve()): Handler {
+function calendarOk(db: FakeDb, gate: Promise<void> = Promise.resolve()): Handler {
   return async (url, init) => {
     if (url !== CALENDAR_URL || (init.method !== "PUT" && init.method !== "DELETE")) return undefined;
     await gate;
@@ -414,7 +639,7 @@ describe("TaskDrawer · configured · lịch", () => {
 });
 
 describe("TaskDrawer · demo", () => {
-  it("vẫn có công tắc lịch và phần tài liệu liên kết, không gọi API", async () => {
+  it("vẫn có công tắc lịch và phần tài liệu liên kết cũ, không gọi API (không có /api/tasks/*/files)", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     // Công tắc lịch gọi `useViewer()` → treo ngay lượt đầu khi store demo đã sẵn: cần `act` được await.

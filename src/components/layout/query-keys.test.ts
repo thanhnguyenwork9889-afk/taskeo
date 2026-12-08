@@ -163,15 +163,45 @@ describe("WORKSPACE_QUERY_KEYS", () => {
 });
 
 describe("workspaceKeysToInvalidate", () => {
-  const KINDS: WorkspaceWriteKind[] = ["space", "space-delete", "project", "project-delete", "task"];
+  /** Các loại ghi mà server ghi Activity (gắn / bỏ gắn file công việc thì không, T028). */
+  const LOGGED_KINDS: WorkspaceWriteKind[] = ["space", "space-delete", "project", "project-delete", "task"];
+  const KINDS: WorkspaceWriteKind[] = [...LOGGED_KINDS, "task-files"];
   const hashes = (kind: WorkspaceWriteKind) => workspaceKeysToInvalidate(kind).map((key) => hashKey(key));
   const has = (kind: WorkspaceWriteKind, key: readonly unknown[]) => hashes(kind).includes(hashKey(key));
 
-  it("mọi loại đều làm mới hoạt động workspace và không có khoá lặp", () => {
-    for (const kind of KINDS) {
-      expect(has(kind, WORKSPACE_QUERY_KEYS.activities)).toBe(true);
-      expect(new Set(hashes(kind)).size).toBe(hashes(kind).length);
+  it("mọi loại có ghi Activity đều làm mới hoạt động workspace", () => {
+    for (const kind of LOGGED_KINDS) expect(has(kind, WORKSPACE_QUERY_KEYS.activities)).toBe(true);
+  });
+
+  it("không loại nào có khoá lặp", () => {
+    for (const kind of KINDS) expect(new Set(hashes(kind)).size).toBe(hashes(kind).length);
+  });
+
+  it("task-files (T033): đúng công việc workspace + công việc của thẻ Hoạt động", () => {
+    expect(workspaceKeysToInvalidate("task-files")).toEqual([
+      ["workspace", "tasks"],
+      ["api-tasks"],
+    ]);
+    expect(has("task-files", WORKSPACE_QUERY_KEYS.tasks)).toBe(true);
+    expect(has("task-files", API_TASKS_QUERY_KEY)).toBe(true);
+  });
+
+  it("task-files: không làm mới file Drive hay hoạt động (server không ghi Activity khi gắn file)", () => {
+    for (const key of [DRIVE_FILES_QUERY_KEY, WORKSPACE_QUERY_KEYS.activities, API_ACTIVITIES_QUERY_KEY]) {
+      expect(has("task-files", key)).toBe(false);
     }
+  });
+
+  it("task-files: trả mảng mới mỗi lần, không lộ hằng khoá", () => {
+    const first = workspaceKeysToInvalidate("task-files") as unknown[][];
+    expect(first).not.toBe(workspaceKeysToInvalidate("task-files"));
+    expect(first[0]).not.toBe(WORKSPACE_QUERY_KEYS.tasks);
+    expect(first[1]).not.toBe(API_TASKS_QUERY_KEY);
+    first[0].push("hỏng");
+    first.push(["lạ"]);
+    expect(workspaceKeysToInvalidate("task-files")).toEqual([["workspace", "tasks"], ["api-tasks"]]);
+    expect(WORKSPACE_QUERY_KEYS.tasks).toEqual(["workspace", "tasks"]);
+    expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
   });
 
   it("space: không gian + danh sách của hộp thoại tạo tài liệu + tìm kiếm không gian", () => {

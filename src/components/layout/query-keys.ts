@@ -61,9 +61,11 @@ export const WORKSPACE_QUERY_KEYS = {
  * - `space` / `project`: tạo hoặc sửa (đổi tên, mô tả…);
  * - `space-delete`: cascade xoá dự án + công việc, thư mục không còn trong chỉ mục file Drive;
  * - `project-delete`: công việc rơi về không gian (`SetNull`), file Drive mất `projectId`;
- * - `task`: tạo / sửa / đổi trạng thái / tick xong.
+ * - `task`: tạo / sửa / đổi trạng thái / tick xong;
+ * - `task-files`: gắn / bỏ gắn file Drive vào công việc (T033) — chỉ đổi `Task.linkedFileIds`;
+ *   server không ghi Activity và không đổi chỉ mục file Drive.
  */
-export type WorkspaceWriteKind = "space" | "space-delete" | "project" | "project-delete" | "task";
+export type WorkspaceWriteKind = "space" | "space-delete" | "project" | "project-delete" | "task" | "task-files";
 
 const W = WORKSPACE_QUERY_KEYS;
 
@@ -93,6 +95,7 @@ const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
     DRIVE_FILES_QUERY_KEY,
   ],
   task: [W.tasks, W.activities, API_TASKS_QUERY_KEY, API_ACTIVITIES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY],
+  "task-files": [W.tasks, API_TASKS_QUERY_KEY],
 };
 
 /**

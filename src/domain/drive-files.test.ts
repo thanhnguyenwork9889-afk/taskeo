@@ -20,6 +20,7 @@ import {
   chunk,
   docKindFromMime,
   driveEditUrl,
+  driveTargetId,
   escapeDriveQueryValue,
   isDriveFileItem,
   mergeRecent,
@@ -533,5 +534,53 @@ describe("isDriveFileItem", () => {
     ["numeric projectName", { projectName: 2 }],
   ])("rejects %s", (_label, overrides) => {
     expect(isDriveFileItem({ ...valid, ...overrides })).toBe(false);
+  });
+});
+
+describe("driveTargetId", () => {
+  const sc = (url: string | null): DriveFileItem => ({ ...item("sc1-shortcut", "2026-11-01T00:00:00.000Z"), url, shortcut: true });
+
+  it("file thường → id của chính nó (bỏ qua url)", () => {
+    const file = { ...item("f1-regular", "2026-11-01T00:00:00.000Z"), url: `https://docs.google.com/document/d/${TARGET_ID}/edit` };
+    expect(driveTargetId(file)).toBe("f1-regular");
+    expect(driveTargetId({ ...file, url: null })).toBe("f1-regular");
+  });
+
+  it.each(["doc", "sheet", "slide"] as const)("lối tắt %s → id đích lấy từ url do driveEditUrl dựng", (kind) => {
+    expect(driveTargetId(sc(driveEditUrl(kind, TARGET_ID)))).toBe(TARGET_ID);
+  });
+
+  it.each([
+    ["không có /edit", `https://docs.google.com/document/d/${TARGET_ID}`],
+    ["có query", `https://docs.google.com/spreadsheets/d/${TARGET_ID}/edit?usp=sharing`],
+    ["có fragment", `https://docs.google.com/presentation/d/${TARGET_ID}/edit#slide=id.p`],
+  ])("lối tắt, url %s → vẫn suy được id đích", (_label, url) => {
+    expect(driveTargetId(sc(url))).toBe(TARGET_ID);
+  });
+
+  it.each([
+    ["url null", null],
+    ["drive.google.com/file", `https://drive.google.com/file/d/${TARGET_ID}/view`],
+    ["host giả", `https://docs.google.com.evil.test/document/d/${TARGET_ID}/edit`],
+    ["host khác", `https://example.com/document/d/${TARGET_ID}/edit`],
+    ["http", `http://docs.google.com/document/d/${TARGET_ID}/edit`],
+    ["loại lạ", `https://docs.google.com/forms/d/${TARGET_ID}/edit`],
+    ["thiếu /d/", `https://docs.google.com/document/${TARGET_ID}/edit`],
+    ["id quá ngắn", "https://docs.google.com/document/d/short/edit"],
+    ["id ký tự lạ", "https://docs.google.com/document/d/abc%20defghij/edit"],
+    ["id rỗng", "https://docs.google.com/document/d//edit"],
+    ["lồng đường dẫn", `https://docs.google.com/a/x/document/d/${TARGET_ID}/edit`],
+    ["không phải URL", "javascript:alert(1)"],
+    ["chuỗi rỗng", ""],
+    ["khoảng trắng", "   "],
+  ])("lối tắt, %s → null", (_label, url) => {
+    expect(driveTargetId(sc(url))).toBeNull();
+  });
+
+  it("không mutate input", () => {
+    const file = Object.freeze(sc(driveEditUrl("doc", TARGET_ID)));
+    const snapshot = { ...file };
+    expect(driveTargetId(file)).toBe(TARGET_ID);
+    expect(file).toEqual(snapshot);
   });
 });

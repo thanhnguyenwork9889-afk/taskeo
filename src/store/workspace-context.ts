@@ -75,7 +75,9 @@ export interface WorkspaceActions {
 }
 
 /**
- * Phần giao diện chỉ chạy được ở một chế độ. `taskFileLinks`: API chưa nhận `linkedFileIds` (docs 06).
+ * Khác biệt giao diện giữa hai chế độ. `taskFileLinks`: `true` = tài liệu liên kết lưu qua
+ * `Task.linkedFileIds` / `updateTask` (demo, file của store); `false` = drawer dùng section riêng gọi
+ * API `TaskFile` (`/api/tasks/[id]/files`, T028/T033).
  * (Mục "Thêm vào Google Calendar" chạy ở cả hai chế độ từ T030 nên không cần cờ.)
  */
 export interface WorkspaceCapabilities {

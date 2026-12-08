@@ -63,6 +63,28 @@ export function driveEditUrl(kind: DocKind, id: string): string | null {
   return isDriveUrl(url) ? url : null;
 }
 
+const EDIT_URL_HOST = "docs.google.com";
+const EDIT_URL_PATHS: ReadonlySet<string> = new Set(Object.values(EDIT_URL_PATH));
+
+/** Id file trong liên kết dạng `driveEditUrl` (`https://docs.google.com/{loại}/d/<id>/…`); sai mẫu → `null`. */
+function idFromEditUrl(value: string): string | null {
+  if (!isDriveUrl(value)) return null;
+  const url = new URL(value);
+  if (url.hostname !== EDIT_URL_HOST) return null;
+  const [empty, kindPath, d, id] = url.pathname.split("/");
+  if (empty !== "" || !EDIT_URL_PATHS.has(kindPath) || d !== "d" || id === undefined) return null;
+  return DRIVE_FILE_ID_PATTERN.test(id) ? id : null;
+}
+
+/**
+ * Id file đích của một `DriveFileItem` (T033): file thường → `id`; lối tắt → id trong `url`
+ * (server dựng bằng `driveEditUrl`). Không suy được → `null`.
+ */
+export function driveTargetId(file: DriveFileItem): string | null {
+  if (!file.shortcut) return file.id;
+  return file.url === null ? null : idFromEditUrl(file.url);
+}
+
 /** Chuẩn hoá tên file Drive giống tên thư mục (`toDriveFolderName`); rỗng → `DEFAULT_DRIVE_FILE_NAME`. */
 export function toDriveFileName(raw: string): string {
   return toDriveFolderName(raw, DEFAULT_DRIVE_FILE_NAME);
