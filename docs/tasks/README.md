@@ -35,6 +35,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T028 | [Gắn file Drive vào công việc (TaskFile)](T028-task-drive-files.md) | `feat/T028-task-drive-files` | done | `c015359` |
 | T029 | [Thay store demo bằng TanStack Query (đóng dòng T59)](T029-tanstack-query-store.md) | `feat/T029-tanstack-query-store` | done | `2b82f1c` |
 | T030 | [Đẩy hạn chót công việc lên Google Calendar (đóng dòng T39)](T030-calendar-task-deadline.md) | `feat/T030-calendar-task-deadline` | done | `85025a4` |
+| T031 | [Sự kiện hạn chót: chống trùng, xoá theo không gian, sửa race](T031-calendar-event-followups.md) | `fix/T031-calendar-event-followups` | 3-build | — |
 
 ## Việc chờ làm (backlog)
 

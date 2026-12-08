@@ -1,0 +1,102 @@
+# T031 · Sự kiện hạn chót trên Google Calendar: chống trùng, xoá theo không gian, sửa race
+
+| | |
+|---|---|
+| Nhánh | `fix/T031-calendar-event-followups` |
+| Tạo từ | `develop` @ `8f0114f` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-08 |
+
+Nguồn: không có dòng trong sheet (người dùng đề nghị làm luôn các "Việc để sau" của T030).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Đóng các lỗ còn lại của T030 (đẩy hạn chót công việc lên Google Calendar): bấm lại sau khi tạo sự kiện quá hạn không được sinh sự kiện thứ hai; xoá không gian không để lại sự kiện mồ côi; hai race N2 / R8; dọn cờ chết R10.
+
+**Phạm vi:**
+- **R1 – id sự kiện xác định theo công việc.** Thay id ngẫu nhiên mỗi lần gọi bằng id suy ra từ `(userId, taskId)` (SHA-256 → 16 byte đầu → base32hex 26 ký tự, qua `calendarEventIdFromBytes`). Khi bật lịch (`upsertTaskCalendarEvent`):
+  - có id đã lưu → `events.patch` id đó như cũ; mất (404 / 410 / `cancelled`) → sang bước dưới;
+  - với id xác định: `events.patch` kèm `status: "confirmed"` (khôi phục sự kiện đã huỷ của chính công việc này và cập nhật body); 404 / 410 → `events.insert` với id đó; insert 409 (lần gọi trước đã tạo, hoặc request song song) → patch-khôi phục lại một lần.
+  - Đồng bộ sau PATCH công việc (`patchTaskCalendarEvent`) **không** gửi `status` → sự kiện người dùng tự xoá trên Google vẫn là `gone`, không bị hồi sinh.
+- **Xoá không gian:** `DELETE /api/spaces/[id]` đọc trước các công việc của không gian có `calendarEventId`, xoá không gian (cascade), rồi xoá sự kiện best-effort: song song theo lô nhỏ, mỗi lời gọi hạn `CALENDAR_SYNC_TIMEOUT_MS`, tổng ngân sách có giới hạn; phần không kịp / lỗi → log một dòng (số lượng), không làm hỏng việc xoá. Kết quả route không đổi (204 / 404).
+- **N2:** `enableTaskCalendar` thua đua vì hạn chót bị xoá đồng thời mà DB vẫn trỏ đúng sự kiện → xoá sự kiện (best-effort) và bỏ `calendarEventId` có điều kiện, trả `no_due_date`.
+- **R8:** sau khi `enableTaskCalendar` ghi id thành công, nếu tên / hạn chót đọc lại khác giá trị đã gửi Google → `patchEvent` thêm một lần (hạn `CALENDAR_SYNC_TIMEOUT_MS`, best-effort; hạn chót đã thành `null` → xử lý như N2).
+- **R10:** bỏ `capabilities.taskCalendar` (luôn `true` ở cả hai chế độ); drawer luôn hiện `TaskCalendarSection`.
+
+**Ngoài phạm vi:**
+- Xoá dự án: công việc giữ lại với `projectId = null` (`onDelete: SetNull`) nên sự kiện vẫn đúng — không cần sửa (ghi chú T030 nói "dự án" là sai).
+- R9 (hạn chót năm 9999 → 502): không tái hiện được, input API đã chặn năm ngoài 1900–2100 (`projectDueDateSchema`). Chỉ dữ liệu cũ trong DB mới có thể chạm — bỏ qua.
+- Granular consent (`calendar.events` không kèm `calendar.readonly`), gộp nút kết nối ở trang chủ, rate limit (T73), giảm log.
+- Xoá tài khoản người dùng (cascade) — không có luồng trong app.
+- Đổi lược đồ DB: không cần (id xác định không phải lưu trước).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Id sự kiện cho cùng `(userId, taskId)` luôn giống nhau, khác nhau giữa hai công việc / hai user, hợp lệ theo `isCalendarEventId` (test thuần).
+- [ ] Bật lịch khi chưa có id lưu: insert lần đầu "đã tới Google nhưng quá hạn" rồi bật lại → lần sau patch-khôi phục cùng id, **không** insert id khác (test module Google).
+- [ ] Patch-khôi phục gửi `status: "confirmed"`; patch đồng bộ không gửi `status` và vẫn trả `gone` cho sự kiện `cancelled` (test).
+- [ ] Insert 409 → patch-khôi phục lại một lần; vẫn lỗi → `error` (test).
+- [ ] Xoá không gian xoá sự kiện của mọi công việc trong đó có `calendarEventId`; Google lỗi / quá hạn / chưa kết nối không làm route lỗi; vượt ngân sách → dừng gọi và log số còn lại (test).
+- [ ] N2 và R8 có test tái hiện (fail trước khi sửa).
+- [ ] Không còn `capabilities.taskCalendar`; test drawer vẫn xanh.
+- [ ] typecheck · lint · test · build xanh.
+- [ ] Kiểm thật trên dev (configured): bật → tắt → bật lại cùng một công việc → sự kiện xuất hiện lại với **cùng id**; xoá không gian chứa công việc bật lịch → sự kiện mất trên Google.
+
+**Tài liệu bị ảnh hưởng:** 02 Google (id sự kiện, khôi phục, xoá theo không gian) · 04 kiến trúc · 06 API (`DELETE /api/spaces/[id]` xoá sự kiện).
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | R1: id xác định + patch-khôi phục / insert / 409 trong `upsertTaskCalendarEvent`; dep `eventIdBytes(userId, taskId)` thay `randomEventIdBytes`; sửa comment domain | `src/server/google/calendar-task-events.ts` (+test), `src/domain/calendar-task-event.ts` (comment) | google-integrator | id xác định / khác nhau; patch-khôi phục trước insert; 409 → patch lại; sync không gửi `status` |
+| P2 | N2, R8 trong `enableTaskCalendar`; `deleteSpaceWithCalendarEvents` (lô, ngân sách, log); route `DELETE /api/spaces/[id]` gọi hàm mới | `src/server/task-calendar.ts` (+test), `src/app/api/spaces/[id]/route.ts` (+test) | api-builder | N2, R8 tái hiện; xoá không gian gọi delete cho từng id, lỗi không ném, vượt ngân sách dừng; route vẫn 204 / 404 |
+| P3 | R10: bỏ `capabilities.taskCalendar` | `src/store/workspace-context.ts`, `src/features/tasks/task-drawer.tsx`, test liên quan | feature-builder | test drawer / provider cập nhật |
+| P4 | Tài liệu 02 / 04 / 06 | `docs/` | tự làm | — |
+
+P1, P2, P3 khác file nhau, chữ ký `TaskCalendarDeps` không đổi → giao song song.
+
+Rủi ro / phụ thuộc:
+- Hành vi Google khi patch sự kiện đã xoá với `status: "confirmed"` (khôi phục) và insert id đã xoá (409) cần kiểm thật trên dev (tiêu chí cuối).
+- Sự kiện cũ (id ngẫu nhiên đã lưu) vẫn dùng id cũ; chỉ khi mất mới chuyển sang id xác định.
+
+Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☑ bỏ qua — người dùng nói "làm luôn" (2026-12-08)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** không có dòng
+
+**Việc để sau:**
+-
