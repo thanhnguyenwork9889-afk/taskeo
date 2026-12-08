@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T033-task-drawer-drive-files` |
 | Tạo từ | `develop` @ `b000c70` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T82** "UI gắn / bỏ gắn file Drive trong drawer công việc" (giai đoạn 4 · Google Drive, phụ thuộc T60 = T028). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -35,14 +35,14 @@ Nguồn: sheet nhiệm vụ, dòng **T82** "UI gắn / bỏ gắn file Drive tro
 - Làm mới danh sách Ctrl+K sau khi gắn (T87).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Configured, công việc có file đã gắn: drawer hiện đủ file theo `GET /api/tasks/[id]/files`, bấm tên mở đúng `url` ở tab mới (test jsdom với fetch giả).
-- [ ] Chọn một file trong ô danh sách không gian → đúng một `POST /api/tasks/[id]/files` với `{ driveFileId }`, sau đó file xuất hiện trong danh sách đã gắn và biến khỏi ô chọn (test jsdom).
-- [ ] Picker trả file → `POST /api/tasks/[id]/files` (không gọi `/api/files/attach`); Picker hủy → không gửi gì (test hàm thuần / hook với Picker giả).
-- [ ] Bấm X → đúng một `DELETE /api/tasks/[id]/files/<id file đích>`, file biến khỏi danh sách (test jsdom).
-- [ ] Mỗi mã lỗi ở phạm vi (409 ×2, 403, 404, 502, 503, 401, timeout) ra một câu tiếng Việt riêng, không lộ chữ kỹ thuật (test `.test.ts`).
-- [ ] Chưa kết nối Drive: danh sách đã gắn và nút X vẫn chạy, ô chọn / nút Picker thay bằng lời mời kết nối; không gọi `GET /api/files` (test jsdom).
-- [ ] Chế độ demo: phần Tài liệu liên kết giữ hành vi cũ, không gọi `/api/tasks/*/files` (test hiện có của drawer vẫn xanh + một ca khẳng định không fetch).
-- [ ] typecheck, lint, test, build xanh.
+- [x] Configured, công việc có file đã gắn: drawer hiện đủ file theo `GET /api/tasks/[id]/files`, bấm tên mở đúng `url` ở tab mới (test jsdom với fetch giả).
+- [x] Chọn một file trong ô danh sách không gian → đúng một `POST /api/tasks/[id]/files` với `{ driveFileId }`, sau đó file xuất hiện trong danh sách đã gắn và biến khỏi ô chọn (test jsdom).
+- [x] Picker trả file → `POST /api/tasks/[id]/files` (không gọi `/api/files/attach`); Picker hủy → không gửi gì (test hàm thuần / hook với Picker giả).
+- [x] Bấm X → đúng một `DELETE /api/tasks/[id]/files/<id file đích>`, file biến khỏi danh sách (test jsdom).
+- [x] Mỗi mã lỗi ở phạm vi (409 ×2, 403, 404, 502, 503, 401, timeout) ra một câu tiếng Việt riêng, không lộ chữ kỹ thuật (test `.test.ts`).
+- [x] Chưa kết nối Drive: danh sách đã gắn và nút X vẫn chạy, ô chọn / nút Picker thay bằng lời mời kết nối; không gọi `GET /api/files` (test jsdom).
+- [x] Chế độ demo: phần Tài liệu liên kết giữ hành vi cũ, không gọi `/api/tasks/*/files` (test hiện có của drawer vẫn xanh + một ca khẳng định không fetch).
+- [x] typecheck, lint, test, build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 (file mới trong `src/features/tasks`, chỗ dùng chung phần Picker), 06 (ghi chú `linkedFileIds` / drawer: bỏ câu "drawer ở configured ẩn phần tài liệu liên kết").
 
@@ -147,17 +147,22 @@ Vòng 1 (`git diff 61fbb99..HEAD`, cả ba reviewer): không có CRITICAL / HIGH
 
 Sửa vòng 2 (commit `84a7eff`): R14 chỉ chờ refetch khoá `["task-files", id]`, tối đa `TASK_FILES_REFRESH_WAIT_MS` = 5 s (`settleWithin`), khoá workspace invalidate chạy nền; R15 nhả khoá trong `finally` lồng; R17 ngắt dòng comment. Test hook +3 ca (GET treo → detach / Picker vẫn nhả khoá sau hạn; workspace treo không giữ khoá), cả 3 đỏ trên code trước; đột biến bỏ `Promise.race` → 2 đỏ, chờ cả khoá workspace → 1 đỏ. R15 không có test riêng (việc chờ không reject theo thiết kế). 4 lệnh: typecheck ✅ · lint ✅ · test ✅ 3947/3947 · build ✅
 
+Vòng 2 (`git diff bf89e7a..84a7eff`, cả ba reviewer): không có CRITICAL / HIGH / MEDIUM. security, layer: không có phát hiện. typescript: 3 LOW — R15 không có test (lớp phòng thủ, việc chờ không reject theo thiết kế), `Promise.resolve().then` trong `invalidate` thiếu comment, refetch quá 5 s thì mở khoá trên danh sách cũ (bấm lại có thể ra 404 / 409; đánh đổi chấp nhận, R2 chỉ đảm bảo khi refetch xong trong 5 s). Để sau. → Sạch, sang bước 7.
+
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Ở chế độ `configured`, drawer công việc có phần "Tài liệu liên kết" (`task-files-section.tsx`) dùng ba route T028: xem file đã gắn (mở tab mới, `rel="noopener noreferrer"`, `url` chỉ nhận liên kết Drive HTTPS), bỏ gắn bằng nút X, gắn từ ô chọn file Drive của không gian (bỏ file đã gắn theo `driveTargetId`, kể cả lối tắt) hoặc bằng Google Picker (gửi thẳng `POST /api/tasks/[id]/files`, không tạo lối tắt). Đủ trạng thái tải / lỗi + Thử lại / rỗng / chưa kết nối Drive (vẫn xem và bỏ gắn được) / đang gửi (khoá chung Picker, ô chọn, nút X; `aria-busy`). Câu lỗi tiếng Việt riêng theo từng mã. Sau gắn / bỏ gắn chờ danh sách file tải lại (tối đa 5 s), dữ liệu workspace làm mới nền. Phần Picker của T018 được tách thành `use-drive-picker.ts` dùng chung, hộp thoại gắn file T018 không đổi hành vi (13 test giữ hành vi viết trước khi tách). Chế độ demo giữ `LinkedFiles` cũ.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 8 (đánh dấu ở mục 1), đều bằng test tự động. Chưa kiểm tay ở `configured` với tài khoản Google thật (xem Việc để sau).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 04 (file mới `features/tasks/task-files-*`, `use-task-files.ts`, `components/layout/use-drive-picker.ts`, `driveTargetId`, sửa dòng store lỗi thời về `capabilities`), 06 (ghi chú `linkedFileIds` / drawer). Không đổi 01, 02, 03 (không có biến môi trường, scope, schema mới).
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-08
 
-**Sheet nhiệm vụ:** dòng T82 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T82 chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo).
 
 **Việc để sau:**
--
+- Kiểm tay ở `configured`: bố cục lời mời kết nối Drive và khung chờ trong drawer hẹp; luồng Picker thật (chữ chờ, Hủy, câu lỗi); Esc khi Picker mở; liên kết mở tab mới; khoá nút khi đang gửi.
+- LOW review: R7 (POST 201 sai hình dạng báo "không gắn được"), R8 (hàm tạo câu lỗi có tác dụng phụ `router.refresh()`), R9 (`use-drive-picker.ts` import `AttachPhase` / `PICKER_INVALID_MESSAGE` từ `attach-doc-state`), R10 (dòng ternary dài ở `task-drawer.tsx`), R11 (đổi tên `CREATE_DOC_TIMEOUT_CODE` thành mã timeout trung tính), R12 (kiểm `DRIVE_FILE_ID_PATTERN` ở `isTaskFileItem`), R13 (test `cancel()` rồi `choose()` ngay; test lối tắt không suy được id ở tầng drawer), R18 (đọc body lỗi DELETE ngoài `try` timeout), R19 (toast Picker sau refetch), R20 (loại trừ chỉ ở tầng UI), vòng 2: test cho R15, comment cho `Promise.resolve().then`.
+- `GET /api/tasks/[id]/files` chưa có hạn chờ phía client (đang dựa vào hạn chờ 5 s khi chờ refetch).
+- Ngoài phạm vi đã ghi: đồng bộ tên file (T85), dọn `TaskFile` khi file gốc bị xoá (T83), > 50 file (T86), làm mới Ctrl+K (T87).
