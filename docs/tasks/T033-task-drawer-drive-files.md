@@ -157,7 +157,7 @@ Vòng 2 (`git diff bf89e7a..84a7eff`, cả ba reviewer): không có CRITICAL / H
 
 **Tài liệu đã cập nhật:** 04 (file mới `features/tasks/task-files-*`, `use-task-files.ts`, `components/layout/use-drive-picker.ts`, `driveTargetId`, sửa dòng store lỗi thời về `capabilities`), 06 (ghi chú `linkedFileIds` / drawer). Không đổi 01, 02, 03 (không có biến môi trường, scope, schema mới).
 
-**Merge vào develop:** commit `<hash>`, 2026-12-08
+**Merge vào develop:** commit `2451c20`, 2026-12-08
 
 **Sheet nhiệm vụ:** dòng T82 chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo).
 
