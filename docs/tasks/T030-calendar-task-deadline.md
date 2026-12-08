@@ -36,16 +36,16 @@ Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót ta
 - Bật lịch ngay trong hộp thoại tạo công việc; rate limit / cache (T73).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `PUT /api/tasks/[id]/calendar` với công việc có hạn chót và đã cấp `calendar.events`: gọi `events.insert` lịch `primary` với sự kiện cả ngày `start.date = dueDate`, `end.date = dueDate + 1`, lưu `calendarEventId`, trả 200 `Task` có `addToCalendar: true` (unit test route + hàm server).
-- [ ] `PUT` khi đã có `calendarEventId` thì `events.patch`, không tạo sự kiện thứ hai; sự kiện cũ trả 404 / 410 thì tạo lại (test).
-- [ ] `DELETE /api/tasks/[id]/calendar` gọi `events.delete`, đặt `calendarEventId = null`, trả `addToCalendar: false`; sự kiện đã mất (404 / 410) vẫn 200 (test).
-- [ ] Lỗi: chưa có hạn chót → 409 `no_due_date` và **không** gọi Google; chưa cấp scope → 403 `calendar_events_not_connected` và **không** nạp `googleapis`; công việc của người khác / id sai → 404; Google lỗi / quá 10 s → 502 và DB không đổi; demo → 503 (test).
-- [ ] `PATCH /api/tasks/[id]` đổi `title` / `dueDate` của công việc đã bật lịch → `events.patch` với giá trị mới; `dueDate: null` → xoá sự kiện, `addToCalendar: false`; Google lỗi → PATCH vẫn 200 và log một dòng (test).
-- [ ] `DELETE /api/tasks/[id]` của công việc đã bật lịch → gọi `events.delete`; Google lỗi vẫn 204 (test).
-- [ ] `getViewer()` có `calendarEventsConnected`; server action kết nối gửi scope `calendar.readonly` + `calendar.events`, `redirectTo` chỉ nội bộ (test).
-- [ ] Drawer configured: chưa cấp quyền → nút "Kết nối Google Calendar" (không có công tắc); chưa có hạn chót → công tắc `disabled`; bật → gọi PUT, tắt → gọi DELETE; lỗi → toast và `aria-checked` theo server (test jsdom). Demo không gửi request nào (test).
-- [ ] Log không chứa tiêu đề công việc hay token (test khẳng định trường log).
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
+- [x] `PUT /api/tasks/[id]/calendar` với công việc có hạn chót và đã cấp `calendar.events`: gọi `events.insert` lịch `primary` với sự kiện cả ngày `start.date = dueDate`, `end.date = dueDate + 1`, lưu `calendarEventId`, trả 200 `Task` có `addToCalendar: true` (unit test route + hàm server).
+- [x] `PUT` khi đã có `calendarEventId` thì `events.patch`, không tạo sự kiện thứ hai; sự kiện cũ trả 404 / 410 thì tạo lại (test).
+- [x] `DELETE /api/tasks/[id]/calendar` gọi `events.delete`, đặt `calendarEventId = null`, trả `addToCalendar: false`; sự kiện đã mất (404 / 410) vẫn 200 (test).
+- [x] Lỗi: chưa có hạn chót → 409 `no_due_date` và **không** gọi Google; chưa cấp scope → 403 `calendar_events_not_connected` và **không** nạp `googleapis`; công việc của người khác / id sai → 404; Google lỗi / quá 10 s → 502 và DB không đổi; demo → 503 (test).
+- [x] `PATCH /api/tasks/[id]` đổi `title` / `dueDate` của công việc đã bật lịch → `events.patch` với giá trị mới; `dueDate: null` → xoá sự kiện, `addToCalendar: false`; Google lỗi → PATCH vẫn 200 và log một dòng (test).
+- [x] `DELETE /api/tasks/[id]` của công việc đã bật lịch → gọi `events.delete`; Google lỗi vẫn 204 (test).
+- [x] `getViewer()` có `calendarEventsConnected`; server action kết nối gửi scope `calendar.readonly` + `calendar.events`, `redirectTo` chỉ nội bộ (test).
+- [x] Drawer configured: chưa cấp quyền → nút "Kết nối Google Calendar" (không có công tắc); chưa có hạn chót → công tắc `disabled`; bật → gọi PUT, tắt → gọi DELETE; lỗi → toast và `aria-checked` theo server (test jsdom). Demo không gửi request nào (test).
+- [x] Log không chứa tiêu đề công việc hay token (test khẳng định trường log).
+- [x] 4 lệnh (typecheck, lint, test, build) xanh.
 - [ ] Kiểm thật trên dev (configured): bật công tắc → sự kiện xuất hiện trên Google Calendar đúng ngày; đổi hạn chót → sự kiện dời theo; tắt → sự kiện mất. (Cần thêm scope `calendar.events` vào consent screen — người dùng làm trên Google Cloud Console.)
 
 **Tài liệu bị ảnh hưởng:** 02 Google (scope `calendar.events`, consent screen, luồng kết nối) · 04 kiến trúc (file mới) · 06 API (route `/api/tasks/[id]/calendar`, mã lỗi mới, đồng bộ trong PATCH / DELETE) · 03 DB (ghi chú `calendarEventId` đã dùng).
