@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { primaryButton } from "@/components/ui/styles";
 
+// Nằm trong slot `children` của AppShell nhưng không bọc `PageGate` (T032): có thể render cả lúc
+// shell còn chờ, nên không được dùng `useUI()` / `useWorkspace()` (pages-gated.test.ts kiểm).
 export default function NotFound() {
   return (
     <div className="flex flex-col items-center py-20 text-center">

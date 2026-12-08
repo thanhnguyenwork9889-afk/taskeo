@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { AppShell } from "./app-shell";
+import { PageGate } from "./page-gate";
 import type { ViewerInfo } from "./ui-context";
 
 // Phím tắt Ctrl+K của `AppShell` (T024 · P6). Thứ đang test là **effect phím tắt + mount có điều
@@ -78,7 +79,13 @@ async function renderShell(children: ReactNode = <p>Nội dung trang</p>): Promi
   // callback đồng bộ, nên biến chắc chắn đã được gán khi tới `return`.
   let result!: RenderResult;
   await act(async () => {
-    result = render(<AppShell viewerPromise={Promise.resolve(VIEWER)}>{children}</AppShell>);
+    // Bọc `PageGate` như mọi `page.tsx` trong `(app)` (T032): khung chờ của shell vẫn đặt `children`
+    // vào cây, nên con không có cổng sẽ render cả lúc shell chưa có `UIContext`.
+    result = render(
+      <AppShell viewerPromise={Promise.resolve(VIEWER)}>
+        <PageGate>{children}</PageGate>
+      </AppShell>,
+    );
   });
   return result;
 }
@@ -116,7 +123,7 @@ function expectSearchDialogOpen(): void {
 //     module và `load()` chỉ chạy đúng một lần, nên xoá localStorage sau đó không đổi state đang
 //     nằm trong bộ nhớ. Muốn dọn thật phải clear **rồi** `updateWorkspace(…)` như
 //     `use-search-data.hook.test.tsx`. Các ca ở đây chỉ cần state khác `null` để `AppShell` qua
-//     khỏi `ShellSkeleton` (dữ liệu mẫu là đủ) và không ca nào ghi vào store.
+//     khỏi khung chờ (dữ liệu mẫu là đủ) và không ca nào ghi vào store.
 
 describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
   it("chưa bấm gì thì không có hộp thoại nào", async () => {
