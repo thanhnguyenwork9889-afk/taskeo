@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T030-calendar-task-deadline` |
 | Tạo từ | `develop` @ `8f849b3` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót task lên Calendar (calendar.events)" (backlog B8).
@@ -93,6 +93,9 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-08, 
 | P5 | `c1189d1` | +7 (hook 5, api 2); đột biến: bỏ `serialKey`, demo gọi fetch, cập nhật lạc quan — đều đỏ. `API_CAPABILITIES.taskCalendar` tạm giữ `false`, P6 bật cùng drawer | ✅ | ✅ | ✅ 3648 | ✅ |
 | P3 | `a489c0c` | +38 (`task-calendar.test.ts`); đột biến: bỏ `calendarEventId` khỏi where (2 đỏ), bỏ xoá bù (3), sync trả task cũ khi dueDate null (3), không bỏ id khi delete lỗi (1), disable coi not_connected là error (2) | ✅ | ✅ | ✅ 3704 | ✅ |
 | P6 | `9e2a867` | +19 (`task-calendar-state.test.ts` 12, `task-drawer.hook.test.tsx` +7); đột biến: bỏ `disabled` khi không hạn, `aria-checked` lạc quan, drawer notify thêm, bỏ `router.refresh()` — đều đỏ. Bật `API_CAPABILITIES.taskCalendar` | ✅ | ✅ | ✅ 3704 | ✅ |
+| P4 | `f683e8e` | +28 (`calendar/route.test.ts` 26, `[id]/route.test.ts` +2); đột biến: PATCH trả `result.task` (1 đỏ), đảo 403 ↔ 502 (3), DELETE gọi `deleteTask` cũ (4) | ✅ | ✅ | ✅ 3732 | ✅ |
+
+P7 (tài liệu) làm ở bước 7 cùng các tài liệu đánh số.
 
 Ghi chú môi trường (đợt 1): `node_modules/@testing-library` bị thiếu dù có trong lockfile → `npm install` (bỏ thay đổi metadata của `package-lock.json`); `prisma generate` ở postinstall lỗi EPERM vì một tiến trình node khác giữ engine, client đã sinh từ trước vẫn dùng được (schema không đổi).
 
