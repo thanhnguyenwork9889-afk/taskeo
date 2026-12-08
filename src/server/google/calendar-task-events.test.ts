@@ -33,6 +33,7 @@ const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";
 const SECRET_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events?access_token=leak";
 const SECRET_TITLE = "Hợp đồng mật với khách hàng X";
 const EXISTING_ID = "existingevent0123456789abc";
+const TASK_ID = "task-42";
 const LOG_MESSAGE = "[google/calendar] Không ghi được sự kiện hạn chót công việc";
 
 const BODY: TaskCalendarEventBody = {
@@ -40,10 +41,10 @@ const BODY: TaskCalendarEventBody = {
   start: { date: "2026-12-31" },
   end: { date: "2027-01-01" },
   transparency: "transparent",
-  extendedProperties: { private: { taskeoTaskId: "task-42" } },
+  extendedProperties: { private: { taskeoTaskId: TASK_ID } },
 };
 
-/** Byte cố định để id tự sinh có thể dự đoán (và khác nhau giữa các lần gọi). */
+/** Byte cố định thay cho băm `(userId, taskId)` để id xác định D có thể dự đoán trong test. */
 const FIXED_BYTES = Uint8Array.from({ length: CALENDAR_EVENT_ID_BYTES }, (_, i) => i * 7);
 const FIXED_ID = calendarEventIdFromBytes(FIXED_BYTES);
 
@@ -62,9 +63,9 @@ function fakeCalendar() {
 function fakeDeps(calendar: CalendarTaskEventsClient, overrides: Partial<CalendarTaskEventsDeps> = {}) {
   const hasCalendarEventsScope = vi.fn<CalendarTaskEventsDeps["hasCalendarEventsScope"]>().mockResolvedValue(true);
   const getCalendar = vi.fn<CalendarTaskEventsDeps["getCalendar"]>().mockResolvedValue(calendar);
-  const randomEventIdBytes = vi.fn<CalendarTaskEventsDeps["randomEventIdBytes"]>().mockReturnValue(FIXED_BYTES);
-  const deps: CalendarTaskEventsDeps = { hasCalendarEventsScope, getCalendar, randomEventIdBytes, ...overrides };
-  return { deps, hasCalendarEventsScope, getCalendar, randomEventIdBytes };
+  const eventIdBytes = vi.fn<CalendarTaskEventsDeps["eventIdBytes"]>().mockReturnValue(FIXED_BYTES);
+  const deps: CalendarTaskEventsDeps = { hasCalendarEventsScope, getCalendar, eventIdBytes, ...overrides };
+  return { deps, hasCalendarEventsScope, getCalendar, eventIdBytes };
 }
 
 function namedError(name: string): Error {
@@ -132,7 +133,8 @@ function expectSafeSingleLog(expected: Record<string, unknown>) {
   expect(json).not.toContain("googleapis.com");
   expect(json).not.toContain("Bearer");
   expect(json).not.toContain("summary");
-  expect(json).not.toContain("task-42");
+  expect(json).not.toContain(TASK_ID);
+  expect(json).not.toContain(FIXED_ID ?? "unreachable");
 }
 
 describe("fixture", () => {
@@ -172,15 +174,35 @@ describe("defaultDeps", () => {
     );
   });
 
-  it("randomEventIdBytes trả đúng số byte cho id", () => {
-    const bytes = defaultDeps.randomEventIdBytes();
+  it("eventIdBytes trả đúng số byte, cho id sự kiện hợp lệ dài 26 ký tự", () => {
+    const bytes = defaultDeps.eventIdBytes(USER, TASK_ID);
     expect(bytes).toBeInstanceOf(Uint8Array);
     expect(bytes.length).toBe(CALENDAR_EVENT_ID_BYTES);
-    expect(isCalendarEventId(calendarEventIdFromBytes(bytes) ?? "")).toBe(true);
+    const id = calendarEventIdFromBytes(bytes) ?? "";
+    expect(id).toHaveLength(26);
+    expect(isCalendarEventId(id)).toBe(true);
+  });
+
+  it("eventIdBytes xác định: cùng (user, task) → cùng id; khác task / khác user → khác id", () => {
+    const idOf = (userId: string, taskId: string) => calendarEventIdFromBytes(defaultDeps.eventIdBytes(userId, taskId));
+    const id = idOf(USER, TASK_ID);
+
+    expect(idOf(USER, TASK_ID)).toBe(id);
+    expect(idOf(USER, "task-43")).not.toBe(id);
+    expect(idOf("user-2", TASK_ID)).not.toBe(id);
   });
 });
 
 describe("upsertTaskCalendarEvent", () => {
+  const RESTORE_BODY = { ...BODY, status: "confirmed" };
+  const patchParams = (eventId: string, requestBody: object) => ({
+    calendarId: "primary",
+    eventId,
+    sendUpdates: "none",
+    fields: "id,status",
+    requestBody,
+  });
+
   it("chưa có calendar.events → not_connected, không gọi getCalendar / Google, không log", async () => {
     const { calendar, insert, patch } = fakeCalendar();
     const { deps, hasCalendarEventsScope, getCalendar } = fakeDeps(calendar);
@@ -194,15 +216,20 @@ describe("upsertTaskCalendarEvent", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("chưa có id → insert lịch primary đúng body + id tự sinh, trả id đó", async () => {
+  it("chưa có id → patch-khôi phục D (status confirmed) TRƯỚC, 404 → insert primary với id D, trả D", async () => {
     const { calendar, insert, patch } = fakeCalendar();
+    patch.mockRejectedValue(fakeGaxiosError(404));
     insert.mockResolvedValue({ data: { id: FIXED_ID } } as InsertResult);
-    const { deps, randomEventIdBytes } = fakeDeps(calendar);
+    const { deps, eventIdBytes } = fakeDeps(calendar);
 
     await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "ok", eventId: FIXED_ID });
-    expect(randomEventIdBytes).toHaveBeenCalledTimes(1);
-    expect(patch).not.toHaveBeenCalled();
+    expect(eventIdBytes).toHaveBeenCalledWith(USER, TASK_ID);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(patch).toHaveBeenCalledWith(patchParams(FIXED_ID ?? "", RESTORE_BODY), {
+      signal: expect.any(AbortSignal),
+    });
     expect(insert).toHaveBeenCalledTimes(1);
+    expect(patch.mock.invocationCallOrder[0]).toBeLessThan(insert.mock.invocationCallOrder[0] ?? 0);
     const [params, options] = insert.mock.calls[0] ?? [];
     expect(params).toEqual({
       calendarId: "primary",
@@ -210,95 +237,194 @@ describe("upsertTaskCalendarEvent", () => {
       fields: "id",
       requestBody: { ...BODY, id: FIXED_ID },
     });
-    expect(isCalendarEventId(params?.requestBody?.id ?? "")).toBe(true);
+    expect(params?.requestBody).not.toHaveProperty("status");
     expect(options?.signal).toBeInstanceOf(AbortSignal);
     expect(options?.signal?.aborted).toBe(false);
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
+  it("chưa có id, patch-khôi phục D thành công → trả D, không insert", async () => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockResolvedValue({ data: { id: FIXED_ID, status: "confirmed" } } as PatchResult);
+    const { deps } = fakeDeps(calendar);
+
+    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "ok", eventId: FIXED_ID });
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(insert).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["410", () => Promise.reject(fakeGaxiosError(410))],
+    ["vẫn cancelled", () => Promise.resolve({ data: { id: FIXED_ID, status: "cancelled" } } as PatchResult)],
+  ])("patch-khôi phục D trả %s → insert với id D", async (_label, restore) => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockImplementation(restore);
+    insert.mockResolvedValue({ data: { id: FIXED_ID } } as InsertResult);
+    const { deps } = fakeDeps(calendar);
+
+    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "ok", eventId: FIXED_ID });
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0]?.[0]?.requestBody?.id).toBe(FIXED_ID);
+  });
+
+  it("insert lần đầu tới Google nhưng quá hạn, bấm lại → patch-khôi phục cùng id, không insert id khác", async () => {
+    vi.useFakeTimers();
+    // Google giả có trạng thái: insert ghi sự kiện rồi không bao giờ trả lời (phản hồi quá hạn).
+    const stored = new Map<string, string | null | undefined>();
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockImplementation(async ({ eventId, requestBody }) => {
+      if (!eventId || !stored.has(eventId)) throw fakeGaxiosError(404);
+      stored.set(eventId, requestBody?.status ?? stored.get(eventId));
+      return { data: { id: eventId, status: stored.get(eventId) ?? "confirmed" } } as PatchResult;
+    });
+    insert.mockImplementation(({ requestBody }) => {
+      stored.set(requestBody?.id ?? "", "confirmed");
+      return neverResolves<InsertResult>();
+    });
+    // Nguồn byte thật (băm) để chứng minh id giống nhau giữa hai lần gọi độc lập.
+    const { deps } = fakeDeps(calendar, { eventIdBytes: defaultDeps.eventIdBytes, totalTimeoutMs: 50 });
+
+    const first = upsertTaskCalendarEvent(USER, null, BODY, deps);
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(first).resolves.toEqual({ kind: "error" });
+    expect(insert).toHaveBeenCalledTimes(1);
+    const insertedId = insert.mock.calls[0]?.[0]?.requestBody?.id;
+    expect(isCalendarEventId(insertedId ?? "")).toBe(true);
+
+    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({
+      kind: "ok",
+      eventId: insertedId,
+    });
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(stored.size).toBe(1);
+    expect(patch.mock.calls.at(-1)?.[0]).toEqual(patchParams(insertedId ?? "", RESTORE_BODY));
+  });
+
+  it("insert 409 (đã tồn tại) → patch-khôi phục D thêm một lần → ok, không log", async () => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch
+      .mockRejectedValueOnce(fakeGaxiosError(404))
+      .mockResolvedValueOnce({ data: { id: FIXED_ID, status: "confirmed" } } as PatchResult);
+    insert.mockRejectedValue(fakeGaxiosError(409));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "ok", eventId: FIXED_ID });
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(patch.mock.calls[1]?.[0]).toEqual(patchParams(FIXED_ID ?? "", RESTORE_BODY));
+    expect(patch.mock.invocationCallOrder[1]).toBeGreaterThan(insert.mock.invocationCallOrder[0] ?? Infinity);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["404", () => Promise.reject(fakeGaxiosError(404))],
+    ["vẫn cancelled", () => Promise.resolve({ data: { id: FIXED_ID, status: "cancelled" } } as PatchResult)],
+  ])("insert 409 rồi patch-khôi phục lại vẫn %s → error, chỉ thử lại một lần, log an toàn", async (_label, restore) => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockImplementation(restore);
+    insert.mockRejectedValue(fakeGaxiosError(409));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "error" });
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expectSafeSingleLog({ userId: USER, op: "upsert", error: "CalendarEventRestoreError" });
+  });
+
   it("không mutate body đầu vào", async () => {
-    const { calendar, insert } = fakeCalendar();
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockRejectedValue(fakeGaxiosError(404));
     insert.mockResolvedValue({ data: {} } as InsertResult);
     const { deps } = fakeDeps(calendar);
     const body = structuredClone(BODY);
 
-    await upsertTaskCalendarEvent(USER, null, body, deps);
+    await expect(upsertTaskCalendarEvent(USER, null, body, deps)).resolves.toEqual({ kind: "ok", eventId: FIXED_ID });
     expect(body).toEqual(BODY);
   });
 
-  it("có id cũ → patch đúng tham số, không insert, trả id cũ", async () => {
+  it("có id cũ → patch thường (không status), không insert, trả id cũ", async () => {
     const { calendar, insert, patch } = fakeCalendar();
     patch.mockResolvedValue({ data: { id: EXISTING_ID, status: "confirmed" } } as PatchResult);
-    const { deps, randomEventIdBytes } = fakeDeps(calendar);
+    const { deps } = fakeDeps(calendar);
 
     await expect(upsertTaskCalendarEvent(USER, EXISTING_ID, BODY, deps)).resolves.toEqual({
       kind: "ok",
       eventId: EXISTING_ID,
     });
     expect(insert).not.toHaveBeenCalled();
-    expect(randomEventIdBytes).not.toHaveBeenCalled();
-    expect(patch).toHaveBeenCalledWith(
-      { calendarId: "primary", eventId: EXISTING_ID, sendUpdates: "none", fields: "id,status", requestBody: BODY },
-      { signal: expect.any(AbortSignal) },
-    );
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(patch).toHaveBeenCalledWith(patchParams(EXISTING_ID, BODY), { signal: expect.any(AbortSignal) });
+    expect(patch.mock.calls[0]?.[0]?.requestBody).not.toHaveProperty("status");
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it.each([404, 410])("patch trả %i → insert với id mới, trả id mới, không log", async (status) => {
+  it.each([
+    ["404", () => Promise.reject(fakeGaxiosError(404))],
+    ["410", () => Promise.reject(fakeGaxiosError(410))],
+    ["cancelled", () => Promise.resolve({ data: { id: EXISTING_ID, status: "cancelled" } } as PatchResult)],
+  ])("id cũ mất (%s) → chuyển sang D: patch-khôi phục D rồi insert D, không log", async (_label, gone) => {
     const { calendar, insert, patch } = fakeCalendar();
-    patch.mockRejectedValue(fakeGaxiosError(status));
+    patch.mockImplementationOnce(gone).mockRejectedValueOnce(fakeGaxiosError(404));
     insert.mockResolvedValue({ data: { id: FIXED_ID } } as InsertResult);
     const { deps } = fakeDeps(calendar);
 
     await expect(upsertTaskCalendarEvent(USER, EXISTING_ID, BODY, deps)).resolves.toEqual({
+      kind: "ok",
+      eventId: FIXED_ID,
+    });
+    expect(FIXED_ID).not.toBe(EXISTING_ID);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(patch.mock.calls[0]?.[0]).toEqual(patchParams(EXISTING_ID, BODY));
+    expect(patch.mock.calls[1]?.[0]).toEqual(patchParams(FIXED_ID ?? "", RESTORE_BODY));
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0]?.[0]?.requestBody?.id).toBe(FIXED_ID);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("id đã lưu chính là D → chỉ patch-khôi phục D một lần (không patch thường trước)", async () => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockResolvedValue({ data: { id: FIXED_ID, status: "confirmed" } } as PatchResult);
+    const { deps } = fakeDeps(calendar);
+
+    await expect(upsertTaskCalendarEvent(USER, FIXED_ID, BODY, deps)).resolves.toEqual({
       kind: "ok",
       eventId: FIXED_ID,
     });
     expect(patch).toHaveBeenCalledTimes(1);
-    expect(insert).toHaveBeenCalledTimes(1);
-    expect(insert.mock.calls[0]?.[0]?.requestBody?.id).toBe(FIXED_ID);
-    expect(FIXED_ID).not.toBe(EXISTING_ID);
-    expect(errorSpy).not.toHaveBeenCalled();
+    expect(patch.mock.calls[0]?.[0]).toEqual(patchParams(FIXED_ID ?? "", RESTORE_BODY));
+    expect(insert).not.toHaveBeenCalled();
   });
 
-  it("patch trả status cancelled → insert với id mới", async () => {
-    const { calendar, insert, patch } = fakeCalendar();
-    patch.mockResolvedValue({ data: { id: EXISTING_ID, status: "cancelled" } } as PatchResult);
-    insert.mockResolvedValue({ data: { id: FIXED_ID } } as InsertResult);
-    const { deps } = fakeDeps(calendar);
-
-    await expect(upsertTaskCalendarEvent(USER, EXISTING_ID, BODY, deps)).resolves.toEqual({
-      kind: "ok",
-      eventId: FIXED_ID,
-    });
-    expect(insert).toHaveBeenCalledTimes(1);
-  });
-
-  it("insert trả 409 (id đã tồn tại) → ok với id đó, không log", async () => {
-    const { calendar, insert } = fakeCalendar();
-    insert.mockRejectedValue(fakeGaxiosError(409));
-    const { deps } = fakeDeps(calendar);
-
-    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "ok", eventId: FIXED_ID });
-    expect(errorSpy).not.toHaveBeenCalled();
-  });
-
-  it("patch 500 → error, không insert, log một dòng an toàn", async () => {
+  it("patch id cũ 500 → error, không patch-khôi phục / insert, log một dòng an toàn", async () => {
     const { calendar, insert, patch } = fakeCalendar();
     patch.mockRejectedValue(fakeGaxiosError(500));
     const { deps } = fakeDeps(calendar);
 
     await expect(upsertTaskCalendarEvent(USER, EXISTING_ID, BODY, deps)).resolves.toEqual({ kind: "error" });
+    expect(patch).toHaveBeenCalledTimes(1);
     expect(insert).not.toHaveBeenCalled();
     expectSafeSingleLog({ userId: USER, op: "upsert", error: "GaxiosError", status: 500 });
   });
 
-  it("insert 500 → error, log một dòng an toàn (không có title / token)", async () => {
-    const { calendar, insert } = fakeCalendar();
+  it("patch-khôi phục D 500 → error, không insert", async () => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockRejectedValue(fakeGaxiosError(500));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "error" });
+    expect(insert).not.toHaveBeenCalled();
+    expectSafeSingleLog({ userId: USER, op: "upsert", error: "GaxiosError", status: 500 });
+  });
+
+  it("insert 500 → error, log một dòng an toàn (không có title / token / id)", async () => {
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockRejectedValue(fakeGaxiosError(404));
     insert.mockRejectedValue(fakeGaxiosError(500));
     const { deps } = fakeDeps(calendar);
 
     await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "error" });
+    expect(patch).toHaveBeenCalledTimes(1);
     expectSafeSingleLog({ userId: USER, op: "upsert", error: "GaxiosError", status: 500 });
   });
 
@@ -313,32 +439,37 @@ describe("upsertTaskCalendarEvent", () => {
   });
 
   it("token bị thu hồi (400 invalid_grant) → not_connected, không log", async () => {
-    const { calendar, insert } = fakeCalendar();
+    const { calendar, insert, patch } = fakeCalendar();
+    patch.mockRejectedValue(fakeGaxiosError(404));
     insert.mockRejectedValue(fakeRevokedError());
     const { deps } = fakeDeps(calendar);
 
     await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "not_connected" });
+    expect(insert).toHaveBeenCalledTimes(1);
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("nguồn ngẫu nhiên cho id không hợp lệ → error, không insert", async () => {
-    const { calendar, insert } = fakeCalendar();
-    const { deps } = fakeDeps(calendar, { randomEventIdBytes: () => new Uint8Array(1) });
+  it("nguồn byte cho id không hợp lệ → error, không gọi Google", async () => {
+    const { calendar, insert, patch } = fakeCalendar();
+    const { deps } = fakeDeps(calendar, { eventIdBytes: () => new Uint8Array(1) });
 
     await expect(upsertTaskCalendarEvent(USER, null, BODY, deps)).resolves.toEqual({ kind: "error" });
+    expect(patch).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
     expectSafeSingleLog({ userId: USER, op: "upsert", error: "CalendarEventIdError" });
   });
 
-  it("patch + insert dùng chung MỘT hạn: patch ăn gần hết hạn, insert treo → error đúng hạn", async () => {
+  it("mọi bước dùng chung MỘT hạn: patch ăn gần hết hạn, insert treo → error đúng hạn", async () => {
     vi.useFakeTimers();
     const { calendar, insert, patch } = fakeCalendar();
-    patch.mockImplementation(
-      () =>
-        new Promise<PatchResult>((_, reject) => {
-          setTimeout(() => reject(fakeGaxiosError(404)), 40);
-        }),
-    );
+    patch
+      .mockImplementationOnce(
+        () =>
+          new Promise<PatchResult>((_, reject) => {
+            setTimeout(() => reject(fakeGaxiosError(404)), 40);
+          }),
+      )
+      .mockRejectedValueOnce(fakeGaxiosError(404));
     insert.mockReturnValue(neverResolves<InsertResult>());
     const { deps } = fakeDeps(calendar, { totalTimeoutMs: 50 });
 
@@ -346,6 +477,7 @@ describe("upsertTaskCalendarEvent", () => {
     await vi.advanceTimersByTimeAsync(50);
 
     await expect(pending).resolves.toEqual({ kind: "error" });
+    expect(patch).toHaveBeenCalledTimes(2);
     expect(insert).toHaveBeenCalledTimes(1);
     expect(insert.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
@@ -390,12 +522,15 @@ describe("patchTaskCalendarEvent", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("patch trả cancelled → gone", async () => {
+  it("không gửi status (không khôi phục sự kiện người dùng đã xoá); cancelled → gone, không insert", async () => {
     const { calendar, patch, insert } = fakeCalendar();
     patch.mockResolvedValue({ data: { id: EXISTING_ID, status: "cancelled" } } as PatchResult);
     const { deps } = fakeDeps(calendar);
 
     await expect(patchTaskCalendarEvent(USER, EXISTING_ID, BODY, deps)).resolves.toEqual({ kind: "gone" });
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(patch.mock.calls[0]?.[0]?.requestBody).not.toHaveProperty("status");
+    expect(patch.mock.calls[0]?.[0]?.requestBody).toEqual(BODY);
     expect(insert).not.toHaveBeenCalled();
   });
 
