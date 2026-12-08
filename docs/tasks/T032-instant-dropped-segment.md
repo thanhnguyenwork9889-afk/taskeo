@@ -124,7 +124,7 @@ Vòng 1 (`git diff 1afd98a..ae4d4a1`, `layer-reviewer` + `typescript-reviewer`):
 
 **Tài liệu đã cập nhật:** 04 kiến trúc (dòng `layout/`, dòng `(app)/`, bảng "Đặt file mới ở đâu").
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `14da1f0`, 2026-12-08
 
 **Sheet nhiệm vụ:** dòng T92 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
