@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T030-calendar-task-deadline` |
 | Tạo từ | `develop` @ `8f849b3` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót task lên Calendar (calendar.events)" (backlog B8).
@@ -101,11 +101,23 @@ Ghi chú môi trường (đợt 1): `node_modules/@testing-library` bị thiếu
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (2026-12-08, `git diff develop...HEAD` @ `116e225`): `layer-reviewer`, `typescript-reviewer`, `security-reviewer`. Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/server/google/calendar-task-events.ts` (`insertEvent`), comment `src/domain/calendar-task-event.ts:62`, quyết định ở mục 2 | Id sự kiện sinh mới **mỗi lần gọi** và không lưu trước `events.insert`: insert tới Google nhưng phản hồi quá 10 s → 502, người dùng bấm lại → sự kiện thứ hai, sự kiện đầu mồ côi. Comment và quyết định "quá hạn rồi thử lại không tạo hai sự kiện" sai với code | typescript |
+| R2 | MEDIUM | `src/server/task-calendar.ts:130-137` (`enableTaskCalendar`) | Thua đua (`count 0`) vì hạn chót bị xoá ở tab khác → xoá bù rồi vẫn trả 200 với `addToCalendar: false`, không toast; công tắc lặng lẽ về tắt | typescript |
+| R3 | MEDIUM | `src/app/api/tasks/[id]/route.ts` (PATCH) + `src/server/task-calendar.ts` (sync) | PATCH công việc đã bật lịch `await` Google tới 10 s; nhiều PATCH song song giữ worker 10 s mỗi cái — ghi DB rẻ nay có đuôi dài | security |
+| R4 | LOW | `src/server/task-calendar.ts` (`syncStoredEvent`, nhánh patch) | `patchEvent` trả `not_connected` → trả task cũ, không ai log (module Google im với not_connected); sự kiện lệch mà không dấu vết | typescript, layer |
+| R5 | LOW | `src/server/task-calendar.ts:216-226` (`deleteTaskWithCalendarEvent`) | Bỏ qua kết quả `deleteEvent`; `not_connected` → sự kiện mồ côi không log (disable thì có `logEventMaybeOrphaned`) | security |
+| R6 | LOW | `src/server/task-calendar.ts:176-188` (sync, `dueDate = null`) | Xoá sự kiện trả `error` → DB bỏ id (đúng quyết định) nhưng không log ngữ cảnh mồ côi | security |
+| R7 | LOW | `src/features/tasks/task-calendar-section.tsx:57-62` | `setPending(false)` không trong `finally`: action ném → công tắc khoá tới khi remount | typescript, layer |
+| R8 | LOW | `src/server/task-calendar.ts:126, 184` | PUT dựng body từ title đọc trước khi gọi Google; PATCH đổi title chen giữa và patch xong trước → Google giữ title cũ | typescript |
+| R9 | LOW | `src/domain/calendar-task-event.ts:39`, `src/domain/validation.ts:31` | `dueDate = 9999-12-31` → `end.date = 10000-01-01` → Google 400 → PUT luôn 502 không rõ lý do | typescript |
+| R10 | LOW | `src/store/workspace-context.ts:94,100` | `capabilities.taskCalendar` nay `true` ở cả hai chế độ → cờ chết | layer |
+| R11 | LOW | `src/features/tasks/task-calendar-section.tsx:19-27` | Chuỗi hiển thị khai cứng (không gắn enum) | layer |
+| R12 | LOW | `src/app/api/tasks/[id]/calendar/route.ts` | PUT / DELETE không kiểm Origin — bằng khuôn route ghi sẵn có (cookie Lax, CORS cần preflight) | security |
+| R13 | LOW | `src/server/auth/actions.ts` | `calendar.events` cho ghi mọi lịch, code chỉ ghi `primary`; đây là scope hẹp nhất cho việc cần làm | security |
 
 ## 5. Fix bug
 
