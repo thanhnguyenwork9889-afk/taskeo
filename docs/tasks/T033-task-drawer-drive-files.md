@@ -145,6 +145,8 @@ Vòng 1 (`git diff 61fbb99..HEAD`, cả ba reviewer): không có CRITICAL / HIGH
 | R19 | LOW | `use-task-files.ts` | Toast "Đã gắn" của Picker chạy sau refetch, `run()` trước refetch | typescript | để sau |
 | R20 | LOW | `task-files-section.tsx` | Loại trừ R1 chỉ ở tầng UI, hai guard `running` không biết nhau | typescript | để sau |
 
+Sửa vòng 2 (commit `84a7eff`): R14 chỉ chờ refetch khoá `["task-files", id]`, tối đa `TASK_FILES_REFRESH_WAIT_MS` = 5 s (`settleWithin`), khoá workspace invalidate chạy nền; R15 nhả khoá trong `finally` lồng; R17 ngắt dòng comment. Test hook +3 ca (GET treo → detach / Picker vẫn nhả khoá sau hạn; workspace treo không giữ khoá), cả 3 đỏ trên code trước; đột biến bỏ `Promise.race` → 2 đỏ, chờ cả khoá workspace → 1 đỏ. R15 không có test riêng (việc chờ không reject theo thiết kế). 4 lệnh: typecheck ✅ · lint ✅ · test ✅ 3947/3947 · build ✅
+
 ## 7. Final
 
 **Tóm tắt:**
