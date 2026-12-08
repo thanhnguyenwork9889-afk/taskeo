@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T032-instant-dropped-segment` |
 | Tạo từ | `develop` @ `53ad1c8` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T92** "Render dữ liệu phía server để hết cảnh báo instant 'dropped'; dời marker connection() về đúng trang".
@@ -77,11 +77,19 @@ Kiểm trên `next dev` (configured, đã đăng nhập) sau commit: `/`, `/task
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer` (không chạy `security-reviewer`: diff không đụng auth, token, API, Prisma hay input người dùng). Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | docs/04-architecture.md:87, 97, bảng "Chỗ đặt file" | Mô tả `layout/` và `(app)/` đã sai: layout không còn `DynamicMarker`, chưa nêu `PageGate` / `ShellReadyContext` / `pending` / `RequestTimeMarker`, chưa có quy tắc "trang `(app)` bọc `PageGate`" | layer |
+| R2 | MEDIUM | src/components/layout/app-shell.tsx:20 | `export { ShellSkeleton }` không còn ai import | typescript |
+| R3 | MEDIUM | src/components/layout/shell-skeleton.tsx:15 | Nhánh không có `children` không bao giờ chạy; `ShellSkeleton` lại import `PageLoading` từ `page-gate.tsx` (phụ thuộc ngược, LOW) | typescript |
+| R4 | MEDIUM | src/components/layout/app-shell.tsx (chỗ dùng `pending`) | Chuyển từ khung chờ sang `ShellFrame` làm cây trang mount lại một lần (đổi vị trí trong cây); cần smoke test scroll / focus / điều hướng | typescript, layer (LOW) |
+| R5 | LOW | src/app/(app)/not-found.tsx, error.tsx | Hai file nằm trong slot `children`, không có `PageGate`; hiện không đọc context, nhưng thêm `useUI()` / `useWorkspace()` sau này sẽ lỗi lúc SSR | typescript |
+| R6 | LOW | src/app/(app)/pages-gated.test.ts:47 | Regex chỉ chứng minh có cặp thẻ `PageGate`, không chứng minh nội dung feature nằm bên trong | typescript, layer |
+| R7 | LOW | src/app/(app)/pages-gated.test.ts:29 | `READS_SEARCH_PARAMS_IN_METADATA` bỏ sót `{ searchParams, }`, `props.searchParams` | typescript |
+| R8 | LOW | src/app/(app)/pages-gated.test.ts:46 | So khớp nguyên chuỗi import, đổi kiểu nháy là gãy | typescript |
+| R9 | LOW | src/app/(app)/pages-gated.test.ts:66 | Không kiểm layout còn render `AppShell` | typescript |
 
 ## 5. Fix bug
 
