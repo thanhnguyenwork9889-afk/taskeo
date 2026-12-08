@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
@@ -55,6 +56,10 @@ const PICKED: PickedFile = { type: "picked", id: FILE.driveFileId, name: FILE.na
 const NOT_CONNECTED_MESSAGE = "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
 const TASK_FILES_KEY = { queryKey: ["task-files", "t1"] };
 const WORKSPACE_TASKS_KEY = { queryKey: ["workspace", "tasks"] };
+/** Hạn chờ refetch nhỏ cho ca GET treo (không dùng fake timers, docs/07). */
+const SHORT_WAIT_MS = 20;
+/** Hạn chờ rất dài: nhả khoá trong `waitFor` (1 s) chỉ có thể do không chờ khoá workspace. */
+const LONG_WAIT_MS = 60_000;
 
 interface TaskFilesRoutes {
   post?: FetchHandler;
@@ -268,6 +273,57 @@ describe("useTaskFiles", () => {
     expect(firstSettled(snapshots)?.data).toEqual([]);
   });
 
+  it("detach xong, GET danh sách treo → vẫn nhả khoá sau hạn chờ (R14)", async () => {
+    const getRoute = getThenDeferred([FILE]);
+    taskFilesRoutes({ get: getRoute.get });
+    const shell = pickerHookShell();
+    const { result } = renderHook(() => useTaskFiles(TASK, { refreshWaitMs: SHORT_WAIT_MS }), {
+      wrapper: shell.wrapper,
+    });
+    await waitFor(() => expect(result.current.query.data).toEqual([FILE]));
+
+    let ok: boolean | undefined;
+    act(() => {
+      void result.current.detach(FILE).then((value) => (ok = value));
+    });
+    await waitFor(() => expect(getRoute.count()).toBe(2));
+
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(ok).toBe(true);
+    // Có thể gửi lượt mới ngay (ref `running` cũng đã nhả).
+    await act(async () => {
+      expect(await result.current.detach(FILE)).toBe(true);
+    });
+  });
+
+  it("invalidate khoá workspace nhưng không chờ chúng: workspace treo, task-files nhanh → nhả ngay (R14)", async () => {
+    taskFilesRoutes();
+    const shell = pickerHookShell();
+    const invalidate = vi.spyOn(shell.queryClient, "invalidateQueries");
+    const workspaceFetch = vi.fn(async (): Promise<string[]> => {
+      if (workspaceFetch.mock.calls.length === 1) return [];
+      return new Promise<string[]>(() => undefined);
+    });
+    const { result } = renderHook(
+      () => {
+        useQuery({ queryKey: WORKSPACE_TASKS_KEY.queryKey, queryFn: workspaceFetch });
+        return useTaskFiles(TASK, { refreshWaitMs: LONG_WAIT_MS });
+      },
+      { wrapper: shell.wrapper },
+    );
+    await waitFor(() => expect(result.current.query.status).toBe("success"));
+    await waitFor(() => expect(workspaceFetch).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      void result.current.detach(FILE);
+    });
+
+    await waitFor(() => expect(workspaceFetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(invalidate).toHaveBeenCalledWith(TASK_FILES_KEY);
+    expect(invalidate).toHaveBeenCalledWith(WORKSPACE_TASKS_KEY);
+  });
+
   it("đang gắn → pending true, detach bị chặn; xong → pending false", async () => {
     const post = deferred<Response>();
     const fetchSpy = taskFilesRoutes({ post: () => post.promise });
@@ -343,6 +399,29 @@ describe("usePickTaskFile", () => {
     await waitFor(() => expect(result.current.phase).toBe("idle"));
 
     expect(firstSettled(snapshots)?.data).toEqual([FILE]);
+  });
+
+  it("Picker gắn xong, GET danh sách treo → pha về idle sau hạn chờ (R14)", async () => {
+    const getRoute = getThenDeferred([]);
+    taskFilesRoutes({ get: getRoute.get });
+    const shell = pickerHookShell();
+    const onAttached = vi.fn();
+    const { result } = renderHook(
+      () => {
+        useTaskFiles(TASK, { refreshWaitMs: SHORT_WAIT_MS });
+        return usePickTaskFile(TASK, { onAttached, refreshWaitMs: SHORT_WAIT_MS });
+      },
+      { wrapper: shell.wrapper },
+    );
+    await waitFor(() => expect(getRoute.count()).toBe(1));
+
+    act(() => result.current.pick());
+    await waitFor(() => expect(result.current.phase).toBe("picking"));
+    act(() => emitPickerResult(PICKED));
+    await waitFor(() => expect(getRoute.count()).toBe(2));
+
+    await waitFor(() => expect(result.current.phase).toBe("idle"));
+    expect(onAttached).toHaveBeenCalledWith(FILE);
   });
 
   it("Picker hủy → 0 POST, không báo", async () => {
