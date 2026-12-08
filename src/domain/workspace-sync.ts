@@ -20,12 +20,12 @@ export interface WorkspaceViewer {
   isDemo: boolean;
 }
 
-export type WorkspaceRequestMethod = "POST" | "PATCH" | "DELETE";
+export type WorkspaceRequestMethod = "POST" | "PATCH" | "PUT" | "DELETE";
 
 export interface WorkspaceRequest {
   method: WorkspaceRequestMethod;
   url: string;
-  /** Body JSON; không có với DELETE. */
+  /** Body JSON; không có với DELETE và PUT lịch công việc. */
   body?: Record<string, unknown>;
 }
 
@@ -35,7 +35,8 @@ const TASKS_PATH = "/api/tasks";
 
 const SPACE_PATCH_KEYS = ["description", "color", "icon"] as const;
 const PROJECT_PATCH_KEYS = ["description", "status", "dueDate"] as const;
-// `updateTaskInputSchema` không nhận `addToCalendar` / `linkedFileIds` (chưa có API, docs 06).
+// `updateTaskInputSchema` không nhận `addToCalendar` / `linkedFileIds` (docs 06): bật / tắt lịch đi qua
+// route riêng `PUT` / `DELETE /api/tasks/[id]/calendar` (`setTaskCalendarRequest`), file liên kết chưa có API.
 const TASK_PATCH_KEYS = ["description", "status", "priority", "dueDate", "projectId"] as const;
 const TASK_CREATE_KEYS = ["spaceId", "projectId", "status", "dueDate"] as const;
 
@@ -120,6 +121,11 @@ export function setTaskStatusRequest(id: string, status: TaskStatus): WorkspaceR
   return { method: "PATCH", url: taskUrl(id), body: { status } };
 }
 
+/** Bật (`PUT`) / tắt (`DELETE`) sự kiện lịch của công việc; không có body, server trả `Task`. */
+export function setTaskCalendarRequest(id: string, enabled: boolean): WorkspaceRequest {
+  return { method: enabled ? "PUT" : "DELETE", url: `${taskUrl(id)}/calendar` };
+}
+
 /**
  * Thay đổi lạc quan: chỉ các khoá **có trong** `changes` (khác `undefined`, giữ `null`) được gộp vào
  * bản ghi `id`. Truyền đúng `request.body` đã gửi (đã lọc / trim bởi hàm dựng request) để màn hình
@@ -146,8 +152,9 @@ export function applySpaceChanges(spaces: readonly Space[], id: string, changes:
 
 /**
  * Như `applyEntityChanges` cho công việc, thêm: `completedAt` theo `completedAtFor` khi có `status`,
- * `updatedAt` = `nowIso`, và gắn vào dự án thì `spaceId` theo dự án (server ép task về space của
- * project) nếu dự án có trong `projects`.
+ * `updatedAt` = `nowIso`, gắn vào dự án thì `spaceId` theo dự án (server ép task về space của
+ * project) nếu dự án có trong `projects`, và bỏ hạn chót (`dueDate: null`) thì `addToCalendar = false`
+ * (server xoá sự kiện lịch cùng lúc, T030).
  */
 export function applyTaskChanges(
   tasks: readonly Task[],
@@ -163,7 +170,8 @@ export function applyTaskChanges(
     const projectId = typeof changes.projectId === "string" ? changes.projectId : undefined;
     const spaceId = projects.find((project) => project.id === projectId)?.spaceId ?? merged.spaceId;
     const completedAt = completedAtFor(task.status, task.completedAt, status, nowIso);
-    return { ...merged, spaceId, completedAt, updatedAt: nowIso };
+    const addToCalendar = changes.dueDate === null ? false : merged.addToCalendar;
+    return { ...merged, spaceId, completedAt, addToCalendar, updatedAt: nowIso };
   });
 }
 

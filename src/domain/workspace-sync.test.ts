@@ -15,6 +15,7 @@ import {
   deleteProjectRequest,
   deleteSpaceRequest,
   nextToggleStatus,
+  setTaskCalendarRequest,
   setTaskStatusRequest,
   updateProjectRequest,
   updateSpaceRequest,
@@ -174,6 +175,19 @@ describe("task requests", () => {
     });
   });
 
+  it("turns the calendar on with PUT and off with DELETE, without a body", () => {
+    const on = setTaskCalendarRequest("a/b", true);
+    const off = setTaskCalendarRequest("a/b", false);
+    expect(on).toEqual({ method: "PUT", url: "/api/tasks/a%2Fb/calendar" });
+    expect(off).toEqual({ method: "DELETE", url: "/api/tasks/a%2Fb/calendar" });
+    expect(on).not.toHaveProperty("body");
+    expect(off).not.toHaveProperty("body");
+  });
+
+  it("encodes every unsafe character of the id in the calendar url", () => {
+    expect(setTaskCalendarRequest(ODD_ID, true).url).toBe(`/api/tasks/${ODD_ID_ENCODED}/calendar`);
+  });
+
   it("does not mutate the input objects", () => {
     const changes = Object.freeze({ title: " A ", addToCalendar: true });
     const input = Object.freeze({ title: " B ", spaceId: null });
@@ -292,6 +306,22 @@ describe("applyTaskChanges", () => {
     expect(unknownProject).toMatchObject({ projectId: "p-missing", spaceId: task.spaceId });
     const detached = applyTaskChanges(state.tasks, task.id, { projectId: null }, NOW_ISO, state.projects)[0];
     expect(detached).toMatchObject({ projectId: null, spaceId: task.spaceId });
+  });
+
+  it("turns addToCalendar off when the due date is cleared", () => {
+    const tasks = stateOf().tasks.map((t) => (t.id === "t-2" ? { ...t, dueDate: "2026-12-24", addToCalendar: true } : t));
+    const frozen = Object.freeze(tasks.map((t) => Object.freeze(t)));
+    const after = applyTaskChanges(frozen, "t-2", { dueDate: null }, NOW_ISO).find((t) => t.id === "t-2");
+    expect(after).toMatchObject({ dueDate: null, addToCalendar: false, updatedAt: NOW_ISO });
+    expect(frozen.find((t) => t.id === "t-2")).toMatchObject({ dueDate: "2026-12-24", addToCalendar: true });
+  });
+
+  it("keeps addToCalendar when the due date moves or is not sent", () => {
+    const tasks = stateOf().tasks.map((t) => (t.id === "t-2" ? { ...t, dueDate: "2026-12-24", addToCalendar: true } : t));
+    const moved = applyTaskChanges(tasks, "t-2", { dueDate: "2026-12-31" }, NOW_ISO).find((t) => t.id === "t-2");
+    expect(moved).toMatchObject({ dueDate: "2026-12-31", addToCalendar: true });
+    const untouched = applyTaskChanges(tasks, "t-2", { title: "Mới" }, NOW_ISO).find((t) => t.id === "t-2");
+    expect(untouched).toMatchObject({ dueDate: "2026-12-24", addToCalendar: true });
   });
 
   it("leaves other tasks as the same objects", () => {
