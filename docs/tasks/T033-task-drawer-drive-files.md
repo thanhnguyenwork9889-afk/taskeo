@@ -85,7 +85,11 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-08) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `4cbc2ec` | `use-attach-doc.hook.test.tsx` (13 ca, viết trước và xanh trên code cũ rồi mới tách), `use-drive-picker.hook.test.tsx` (10 ca), helper `src/test/fake-picker.ts`. Đột biến: bỏ `stop(null)` nhánh cancel → 2 đỏ; bỏ `session.end()` sau submit → 2 đỏ; đã hoàn nguyên | ✅ | ✅ | ✅ 3866 | ✅ |
+| P2 | `ec7b686` | `drive-files.test.ts` +22 ca `driveTargetId` (host giả, http, forms, id sai, `javascript:`, freeze). Đột biến: lối tắt trả `file.id` → 21 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
+| P3 | `b60014f` | `query-keys.test.ts` +4 ca; tách ca "mọi loại làm mới hoạt động" thành `LOGGED_KINDS` (task-files cố ý không làm mới Activity). Đột biến: bỏ `W.tasks` → 2 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
+| P4 | `f65d5c5` | `task-files-api.test.ts` (22 ca). Đột biến: DELETE qua `requestJson` → 1 đỏ; thêm khoá vào body → 1 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
+| P8 | `4343338` | Chỉ JSDoc; `src/store` 64 test giữ xanh | ✅ | ✅ | ✅ 3866 | ✅ |
 
 ## 4. Review code
 
