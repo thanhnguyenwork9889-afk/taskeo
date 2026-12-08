@@ -165,8 +165,12 @@ async function patchEvent(
 }
 
 /**
- * `events.insert` với id tự sinh; trả id đó. 409 nghĩa là id đã tồn tại — sự kiện đã được tạo
- * (vd. request trước về sau hạn) — nên coi là thành công. Lỗi khác ném ra.
+ * `events.insert` với id tự sinh; trả id đó. 409 nghĩa là chính id này đã tồn tại (cùng id bị gửi
+ * lại trong lần gọi này) nên coi là thành công. Lỗi khác ném ra.
+ *
+ * Giới hạn: id sinh mới mỗi lần gọi và không lưu trước insert, nên 409 KHÔNG chống trùng giữa các
+ * lần gọi — insert quá hạn nhưng đã tới Google rồi người dùng bấm lại → sự kiện thứ hai, sự kiện
+ * đầu mồ côi (T030 R1, để sau).
  */
 async function insertEvent(
   calendar: CalendarTaskEventsClient,
@@ -196,7 +200,8 @@ async function insertEvent(
  * Tạo hoặc cập nhật sự kiện cả ngày của công việc trên lịch `primary`.
  *
  * - Có `existingEventId` → `events.patch`; sự kiện đã mất (404 / 410 / `cancelled`) → tạo mới.
- * - Chưa có → `events.insert` với id tự sinh (base32hex); insert 409 → coi như đã tạo.
+ * - Chưa có → `events.insert` với id tự sinh (base32hex); insert 409 (cùng id gửi lại) → coi như
+ *   đã tạo. Không chống trùng giữa hai lần gọi (xem `insertEvent`).
  * - Patch và insert nằm chung **một** hạn tổng `CALENDAR_WRITE_TOTAL_TIMEOUT_MS`.
  * - Chưa có scope `calendar.events` / chưa kết nối / token bị thu hồi → `not_connected`, không log.
  * - Lỗi khác hoặc quá hạn → `error`, log một dòng `{ userId, op, error, status }`.

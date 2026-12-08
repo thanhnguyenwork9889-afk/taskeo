@@ -54,11 +54,16 @@ function TaskCalendarBody({ task }: TaskCalendarSectionProps) {
 
   if (state === "connect") return <TaskCalendarConnect />;
 
+  // Lỗi API đã thành `result` (provider bắt). Action vẫn ném (lỗi lập trình) thì `finally` mở khoá
+  // công tắc và lỗi lan tiếp như `usePending`, không nuốt.
   const toggle = async () => {
     setPending(true);
-    const result = await actions.setTaskCalendar(task.id, !task.addToCalendar);
-    setPending(false);
-    if (!result.ok && result.code === CALENDAR_EVENTS_NOT_CONNECTED_CODE) router.refresh();
+    try {
+      const result = await actions.setTaskCalendar(task.id, !task.addToCalendar);
+      if (!result.ok && result.code === CALENDAR_EVENTS_NOT_CONNECTED_CODE) router.refresh();
+    } finally {
+      setPending(false);
+    }
   };
 
   return (

@@ -59,9 +59,11 @@ export function isCalendarEventId(value: string): boolean {
 }
 
 /**
- * Mã hoá `bytes` thành id sự kiện base32hex chữ thường, không đệm. Server tự sinh id trước khi
- * `events.insert` để quá hạn rồi thử lại không tạo hai sự kiện; nguồn ngẫu nhiên do lớp gọi tiêm vào
- * (vd. `crypto.getRandomValues(new Uint8Array(CALENDAR_EVENT_ID_BYTES))`).
+ * Mã hoá `bytes` thành id sự kiện base32hex chữ thường, không đệm. Server tự đặt id cho
+ * `events.insert`: Google từ chối (409) khi **cùng một id** bị gửi lại, nên chỉ chống trùng trong
+ * phạm vi một id. Id sinh mới mỗi lần gọi và không lưu trước insert, nên insert đã tới Google nhưng
+ * phản hồi quá hạn, người dùng bấm lại vẫn có thể tạo sự kiện thứ hai. Nguồn ngẫu nhiên do lớp gọi
+ * tiêm vào (vd. `crypto.getRandomValues(new Uint8Array(CALENDAR_EVENT_ID_BYTES))`).
  * Trả `null` khi số byte cho id ngoài khoảng 5–1024 ký tự (dưới 3 byte hoặc trên 640 byte).
  */
 export function calendarEventIdFromBytes(bytes: Readonly<Uint8Array>): string | null {

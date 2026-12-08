@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { WorkspaceFile, WorkspaceState } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
-import { useWorkspace } from "@/store/workspace-store";
+import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
+import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
@@ -373,6 +374,42 @@ describe("TaskDrawer · configured · lịch", () => {
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith("Chưa cấp quyền ghi lịch");
     expect(screen.getByRole("switch", { name: SWITCH_NAME })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("action setTaskCalendar ném → công tắc hết khoá, lỗi vẫn lan ra không bị nuốt (R7)", async () => {
+    const error = new Error("setTaskCalendar ném");
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const setTaskCalendar = vi.fn(() => gate.then(() => Promise.reject(error)));
+    const value: WorkspaceContextValue = {
+      state: { ...DEMO_STATE, tasks: [{ ...TASK, dueDate: "2026-12-15" }] } as WorkspaceState,
+      actions: { ...demoWorkspaceActions, setTaskCalendar },
+      capabilities: API_CAPABILITIES,
+    };
+    // `void toggle()` → lỗi lan thành unhandled rejection; tạm thay listener của vitest để bắt đúng lỗi này.
+    const vitestListeners = process.listeners("unhandledRejection");
+    const rejections: unknown[] = [];
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", (reason) => rejections.push(reason));
+    try {
+      const ui = (
+        <WorkspaceContext.Provider value={value}>
+          <Drawer id="t1" />
+        </WorkspaceContext.Provider>
+      );
+      // Dữ liệu có sẵn → công tắc treo ở `useViewer()` ngay lượt đầu: cần `act` được await.
+      await renderSuspendedInShell(ui, { ...CONFIGURED, workspace: "none" });
+      await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeDisabled());
+
+      release();
+      await waitFor(() => expect(rejections).toEqual([error]));
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
+      expect(setTaskCalendar).toHaveBeenCalledTimes(1);
+    } finally {
+      process.removeAllListeners("unhandledRejection");
+      for (const listener of vitestListeners) process.on("unhandledRejection", listener);
+    }
   });
 });
 
