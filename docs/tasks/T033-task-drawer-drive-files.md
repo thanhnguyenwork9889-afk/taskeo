@@ -89,6 +89,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-08) 
 | P2 | `ec7b686` | `drive-files.test.ts` +22 ca `driveTargetId` (host giả, http, forms, id sai, `javascript:`, freeze). Đột biến: lối tắt trả `file.id` → 21 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
 | P3 | `b60014f` | `query-keys.test.ts` +4 ca; tách ca "mọi loại làm mới hoạt động" thành `LOGGED_KINDS` (task-files cố ý không làm mới Activity). Đột biến: bỏ `W.tasks` → 2 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
 | P4 | `f65d5c5` | `task-files-api.test.ts` (22 ca). Đột biến: DELETE qua `requestJson` → 1 đỏ; thêm khoá vào body → 1 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
+| P5 | `633c36a` | `task-files-state.test.ts` (46 ca: thứ tự state, linkable với lối tắt, 16 câu lỗi riêng không lộ chữ kỹ thuật), `task-files-query.test.ts` (3 ca). Đột biến: `too_many_files` dùng câu `already_attached` → 2 đỏ | ✅ | ✅ | ✅ 3915 | ✅ |
 | P8 | `4343338` | Chỉ JSDoc; `src/store` 64 test giữ xanh | ✅ | ✅ | ✅ 3866 | ✅ |
 
 ## 4. Review code
