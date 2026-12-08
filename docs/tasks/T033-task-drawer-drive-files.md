@@ -79,7 +79,7 @@ Rủi ro / phụ thuộc:
 - `useViewer()` suspend → test dùng `renderSuspendedInShell`; không dùng 5xx trong test jsdom (retry).
 - Esc khi Picker mở có thể đóng drawer → dispose Picker (an toàn, kiểm tay).
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-08) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
