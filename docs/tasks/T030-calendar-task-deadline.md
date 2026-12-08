@@ -81,7 +81,7 @@ Rủi ro / phụ thuộc:
 - Sự kiện cả ngày theo ngày UTC của cột `dueDate` (cùng quy ước `dueDateToDb` / `dueDateFromDb`), không gửi `timeZone`, không đọc đồng hồ.
 - Toast hai lần: provider đã `onError → notify`, drawer chỉ rẽ nhánh theo `code`.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-08, giữ nguyên các quyết định đã chốt) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
