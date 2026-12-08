@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T031-calendar-event-followups` |
 | Tạo từ | `develop` @ `8f0114f` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị làm luôn các "Việc để sau" của T030).
@@ -64,7 +64,14 @@ Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · �
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P3 | `8ed3017` | sửa 2 kỳ vọng capabilities (workspace-provider.hook) | ✓ | ✓ | ✓ (119 test vùng store / tasks) | — (chạy chung cuối bước) |
+| P1 | `84fa5e4` | calendar-task-events.test.ts 36 → 45 (id xác định, khôi phục trước insert, 409 → khôi phục lại, kịch bản quá hạn rồi bấm lại, sync không gửi `status`); 8 mutation đều bị bắt | ✓ | ✓ | ✓ | — |
+| P2 | `d757a49` | task-calendar.test.ts +18 (N2 5, R8 8, xoá không gian 7 + wiring), spaces route test; đỏ trước khi sửa, 17 mutation đều bị bắt | ✓ | ✓ | ✓ | ✓ |
+| P4 | `4a749e6` | — (docs 02 / 04 / 06) | | | | |
+
+Sau P1–P3: typecheck ✓ · lint ✓ · test 140 file / 3777 ✓ · build ✓.
+
+Kiểm thật sớm (2026-12-08, `next dev` configured, công việc "T030 thử lịch", hạn chót 17/12) để chặn rủi ro lớn nhất trước review: bật → Google có sự kiện id `rcsj77…` (id xác định); tắt → hết sự kiện; bật lại → sự kiện xuất hiện lại với **cùng id** (patch-khôi phục `status: "confirmed"` chạy được trên Google thật); PUT / DELETE đều 200, log server không có cảnh báo.
 
 ## 4. Review code
 
