@@ -90,6 +90,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-08) 
 | P3 | `b60014f` | `query-keys.test.ts` +4 ca; tách ca "mọi loại làm mới hoạt động" thành `LOGGED_KINDS` (task-files cố ý không làm mới Activity). Đột biến: bỏ `W.tasks` → 2 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
 | P4 | `f65d5c5` | `task-files-api.test.ts` (22 ca). Đột biến: DELETE qua `requestJson` → 1 đỏ; thêm khoá vào body → 1 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
 | P5 | `633c36a` | `task-files-state.test.ts` (46 ca: thứ tự state, linkable với lối tắt, 16 câu lỗi riêng không lộ chữ kỹ thuật), `task-files-query.test.ts` (3 ca). Đột biến: `too_many_files` dùng câu `already_attached` → 2 đỏ | ✅ | ✅ | ✅ 3915 | ✅ |
+| P6 | `9e5f090` | `use-task-files.hook.test.tsx` (14 ca: POST đúng route, 0 `/api/files/attach`, invalidate cả khi lỗi / unmount, 403 `drive_not_connected` → refresh, chặn bấm chồng); nhãn `DETACHED_LABEL`. Đột biến: bỏ invalidate workspace → 7 đỏ; submit gọi `postAttachFile` → 2 đỏ; bỏ ref chặn → 2 đỏ; bỏ `router.refresh()` → 4 đỏ | ✅ | ✅ | ✅ 3929 | ✅ |
 | P8 | `4343338` | Chỉ JSDoc; `src/store` 64 test giữ xanh | ✅ | ✅ | ✅ 3866 | ✅ |
 
 ## 4. Review code
