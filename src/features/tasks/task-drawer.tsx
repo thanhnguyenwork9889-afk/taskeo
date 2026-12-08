@@ -12,6 +12,7 @@ import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import type { TaskChanges } from "@/domain/workspace-actions";
 import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
 import { card, control, cx, field } from "@/components/ui/styles";
+import { TaskCalendarSection } from "./task-calendar-section";
 
 interface TaskDrawerProps {
   task: Task;
@@ -146,7 +147,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           </label>
         </div>
 
-        {capabilities.taskCalendar && <CalendarToggle task={task} save={save} />}
+        {capabilities.taskCalendar && <TaskCalendarSection key={task.id} task={task} />}
         {capabilities.taskFileLinks && <LinkedFiles task={task} files={files} save={save} />}
 
         <section>
@@ -193,30 +194,6 @@ async function saveText(
   // Người dùng quay lại ô và gõ tiếp trong lúc chờ (R20): không đè chữ mới, lần rời ô sau sẽ lưu nó.
   if (input.value !== sent) return;
   input.value = ok ? value : current;
-}
-
-/** Công tắc đẩy hạn chót lên lịch: chỉ khi chế độ hiện tại lưu được `addToCalendar` (`capabilities.taskCalendar`). */
-function CalendarToggle({ task, save }: { task: Task; save: SaveTask }) {
-  return (
-    <div className="rounded-lg bg-[#F6F3FB] p-3">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium">Đẩy hạn chót lên Google Calendar</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={task.addToCalendar}
-          aria-label="Đẩy hạn chót lên Google Calendar"
-          onClick={() => save({ addToCalendar: !task.addToCalendar }, task.addToCalendar ? "Tắt đồng bộ lịch" : "Bật đồng bộ lịch")}
-          className={cx(control, "flex w-12 shrink-0 items-center")}
-        >
-          <span className={cx("flex h-6 w-11 items-center rounded-full px-1", task.addToCalendar ? "bg-brand" : "bg-slate-300")}>
-            <span className={cx("h-4 w-4 rounded-full bg-white transition-transform", task.addToCalendar && "translate-x-5")} />
-          </span>
-        </button>
-      </div>
-      <p className="mt-1 text-xs leading-5 text-muted">Giai đoạn 4 mới tạo sự kiện thật trên Google Calendar.</p>
-    </div>
-  );
 }
 
 /** Tài liệu liên kết: chỉ khi chế độ hiện tại lưu được `linkedFileIds` (`capabilities.taskFileLinks`). */

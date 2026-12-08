@@ -45,7 +45,7 @@ Khai báo ở `src/server/google/scopes.ts`. Đăng nhập lần đầu chỉ xi
 |---|---|---|
 | `drive.file` | 3 | T010 |
 | `calendar.readonly` | 4 | T020 |
-| `calendar.events` | 4 (tuỳ chọn) | chưa (T39) |
+| `calendar.events` | 4 (tuỳ chọn) | T030 (dòng sheet T39) |
 
 Trước giai đoạn 3–4, đối chiếu lại phân loại (non-sensitive / sensitive / restricted) trên Google Cloud Console.
 
@@ -183,6 +183,17 @@ Taskeo/                      appProperties.taskeoRole = "root"
 - Sự kiện cả ngày (`start.date`) → cột giờ in nhãn "Cả ngày"; sự kiện đã huỷ (`status: "cancelled"`), thiếu `id` hay thiếu mốc bắt đầu bị bỏ.
 - Giao diện: thẻ ở Tổng quan (`src/features/dashboard/today-calendar.tsx`), TanStack Query `staleTime` 5 phút, query key mang múi giờ + ngày nên sang ngày mới là key khác. Chỉ gọi API khi `configured` + đã cấp quyền; chế độ demo giữ `SAMPLE_EVENTS`. Chưa cache phía server, chưa rate limit (T73): mỗi lần tải lại trang Tổng quan (quá 5 phút hoặc QueryClient mới) là một `events.list`.
 - Trang `/calendar` vẫn dùng dữ liệu mẫu — dòng T38.
+
+### Đẩy hạn chót công việc lên Google Calendar (T030)
+
+**Việc trên Google Cloud Console** (một lần mỗi project): **OAuth consent screen → Data Access → Add or remove scopes**, thêm `https://www.googleapis.com/auth/calendar.events` (sensitive), lưu. Thiếu bước này nút kết nối trong drawer báo `invalid_scope`. Google Calendar API đã bật từ T020.
+
+- **Xin quyền:** drawer công việc (configured) hiện nút **Kết nối Google Calendar** khi chưa có `calendar.events` (`src/features/tasks/task-calendar-section.tsx`). Form gửi tới server action `connectGoogleCalendarEvents` (`src/server/auth/actions.ts`), xin **cả** `calendar.readonly` + `calendar.events` để thẻ / trang Lịch cũng chạy; `connectGoogleCalendar` cũ vẫn chỉ xin `calendar.readonly`. Ba action kết nối dùng chung hàm nội bộ `requestGoogleScopes` (không export: file `"use server"` biến hàm export thành action client gọi được, còn danh sách scope phải do server quyết). `getViewer()` thêm cờ `calendarEventsConnected` (boolean).
+- **Scope:** `calendar.events` cho đọc / ghi sự kiện trên mọi lịch của người dùng; Taskeo chỉ ghi lịch `primary`. Không xin `…/auth/calendar` (toàn quyền). Ngắt kết nối như cũ: công tắc sidebar thu hồi **mọi** quyền.
+- **Sự kiện:** cả ngày, `start.date` = hạn chót (ngày UTC của cột `dueDate`), `end.date` = hạn chót + 1 (Google exclusive), `summary` = tên công việc, `transparency: "transparent"` (không chặn rảnh / bận), `extendedProperties.private.taskeoTaskId`, `sendUpdates: "none"`. Body dựng ở `src/domain/calendar-task-event.ts`; id sự kiện server tự sinh (base32hex 26 ký tự) trước `events.insert`.
+- **Ghi:** `src/server/google/calendar-task-events.ts` (`upsertTaskCalendarEvent` / `patchTaskCalendarEvent` / `deleteTaskCalendarEvent`), cùng khuôn đọc lịch: kiểm scope trước khi nạp `googleapis`, `retry: false`, hạn tổng 10 s (patch → insert chung một hạn), không bao giờ ném, log một dòng `{ userId, op, error, status }` — không title, không id sự kiện. Patch trả 404 / 410 hoặc `status: "cancelled"` = sự kiện đã mất → tạo lại (bật) hoặc bỏ `calendarEventId` (đồng bộ).
+- **Điều phối DB:** `src/server/task-calendar.ts`. Ghi `calendarEventId` có điều kiện trên giá trị đã đọc (+ `dueDate IS NOT NULL` khi bật), thua đua thì xoá sự kiện vừa tạo. Đồng bộ khi sửa / xoá công việc là best-effort với hạn ngắn **4 s** (`CALENDAR_SYNC_TIMEOUT_MS`): đổi tên / hạn → `events.patch`; bỏ hạn chót → xoá sự kiện và luôn bỏ `calendarEventId` (xoá lỗi thì sự kiện có thể còn, log warn); xoá công việc → xoá sự kiện. Tắt công tắc khi token đã bị thu hồi vẫn được (DB bỏ id, sự kiện có thể còn, log warn).
+- **Giới hạn đã biết:** id sự kiện sinh mới mỗi lần gọi và không lưu trước insert — insert quá hạn nhưng đã tới Google rồi người dùng bấm lại có thể ra sự kiện thứ hai. Xoá **không gian / dự án** (cascade công việc) không xoá sự kiện. Không đồng bộ ngược từ Google.
 
 ## Bảo mật token
 

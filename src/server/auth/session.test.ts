@@ -5,7 +5,11 @@ const mocks = vi.hoisted(() => ({
   missingAuthEnvVars: vi.fn(() => [] as string[]),
   auth: vi.fn(),
   connection: vi.fn(async () => undefined),
-  getGoogleConnections: vi.fn(async () => ({ driveConnected: false, calendarConnected: false })),
+  getGoogleConnections: vi.fn(async () => ({
+    driveConnected: false,
+    calendarConnected: false,
+    calendarEventsConnected: false,
+  })),
 }));
 
 vi.mock("@/server/google/granted-scopes", () => ({ getGoogleConnections: mocks.getGoogleConnections }));
@@ -93,6 +97,7 @@ describe("getViewer", () => {
       isDemo: true,
       driveConnected: false,
       calendarConnected: false,
+      calendarEventsConnected: false,
     });
     expect(mocks.connection).not.toHaveBeenCalled();
     expect(mocks.auth).not.toHaveBeenCalled();
@@ -127,6 +132,7 @@ describe("getViewer", () => {
       isDemo: false,
       driveConnected: false,
       calendarConnected: false,
+      calendarEventsConnected: false,
     });
     expect(order).toEqual(["connection", "auth"]);
   });
@@ -141,11 +147,13 @@ describe("getViewer", () => {
   });
 
   it.each([
-    [{ driveConnected: true, calendarConnected: false }],
-    [{ driveConnected: false, calendarConnected: true }],
-    [{ driveConnected: true, calendarConnected: true }],
-    [{ driveConnected: false, calendarConnected: false }],
-  ])("sets the two flags from the granted scopes of the signed-in user (%o)", async (connections) => {
+    [{ driveConnected: true, calendarConnected: false, calendarEventsConnected: false }],
+    [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: false }],
+    [{ driveConnected: true, calendarConnected: true, calendarEventsConnected: false }],
+    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: true }],
+    [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: true }],
+    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: false }],
+  ])("sets the three flags from the granted scopes of the signed-in user (%o)", async (connections) => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
     mocks.getGoogleConnections.mockResolvedValueOnce(connections);
@@ -153,7 +161,7 @@ describe("getViewer", () => {
     await expect(getViewer()).resolves.toMatchObject(connections);
   });
 
-  it("reads both flags with a single scope lookup for the right user", async () => {
+  it("reads all three flags with a single scope lookup for the right user", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
 
@@ -163,25 +171,34 @@ describe("getViewer", () => {
     expect(mocks.getGoogleConnections).toHaveBeenCalledWith("user-7");
   });
 
-  it("sets both flags false without a scope query when the session user has no id", async () => {
+  it("sets every flag false without a scope query when the session user has no id", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { name: "An" }, expires: "2099-01-01" });
 
-    await expect(getViewer()).resolves.toMatchObject({ driveConnected: false, calendarConnected: false });
+    await expect(getViewer()).resolves.toMatchObject({
+      driveConnected: false,
+      calendarConnected: false,
+      calendarEventsConnected: false,
+    });
     expect(mocks.getGoogleConnections).not.toHaveBeenCalled();
   });
 
-  it("exposes only the six viewer fields (no scope string or tokens)", async () => {
+  it("exposes only the seven viewer fields (no scope string or tokens)", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({
       user: { id: "user-7", name: "An", email: "an@example.com", image: null, scope: "x", access_token: "t" },
       expires: "2099-01-01",
     });
-    mocks.getGoogleConnections.mockResolvedValueOnce({ driveConnected: true, calendarConnected: true });
+    mocks.getGoogleConnections.mockResolvedValueOnce({
+      driveConnected: true,
+      calendarConnected: true,
+      calendarEventsConnected: true,
+    });
 
     const viewer = await getViewer();
     expect(Object.keys(viewer ?? {}).sort()).toEqual([
       "calendarConnected",
+      "calendarEventsConnected",
       "driveConnected",
       "email",
       "image",
@@ -189,6 +206,7 @@ describe("getViewer", () => {
       "name",
     ]);
     expect(JSON.stringify(viewer)).not.toContain("googleapis.com");
+    expect(viewer?.calendarEventsConnected).toBe(true);
   });
 
   it("propagates scope lookup errors like auth() errors", async () => {

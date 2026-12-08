@@ -49,18 +49,22 @@ export async function hasGoogleScope(userId: string, scope: GoogleScope): Promis
 export interface GoogleConnections {
   driveConnected: boolean;
   calendarConnected: boolean;
+  /** Đã cấp calendar.events (ghi sự kiện hạn chót công việc) hay chưa. */
+  calendarEventsConnected: boolean;
 }
 
 /**
- * Đã cấp Drive (drive.file) và Calendar (calendar.readonly) hay chưa, đọc `Account.scope`
- * **một lần**: getViewer() cần cả hai cờ ở mỗi lần render layout, gọi hasGoogleScope hai lượt
- * sẽ thành hai truy vấn Account cho cùng một dữ liệu.
+ * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly) và ghi lịch (calendar.events) hay chưa,
+ * đọc `Account.scope` **một lần**: getViewer() cần mọi cờ ở mỗi lần render layout, gọi
+ * hasGoogleScope từng lượt sẽ thành nhiều truy vấn Account cho cùng một dữ liệu.
+ * So khớp nguyên scope: scope `…/auth/calendar` (toàn quyền, Taskeo không xin) không bật cờ nào.
  */
 export async function getGoogleConnections(userId: string): Promise<GoogleConnections> {
   const granted = await readGrantedScopeString(userId);
   return {
     driveConnected: hasScope(granted, GOOGLE_SCOPES.drive),
     calendarConnected: hasScope(granted, GOOGLE_SCOPES.calendarRead),
+    calendarEventsConnected: hasScope(granted, GOOGLE_SCOPES.calendarEvents),
   };
 }
 

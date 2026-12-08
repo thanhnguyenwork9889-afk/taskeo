@@ -341,6 +341,7 @@ function viewerWith(driveConnected: boolean): ViewerInfo {
     isDemo: false,
     driveConnected,
     calendarConnected: false,
+    calendarEventsConnected: false,
   };
 }
 

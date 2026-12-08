@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   getTask: vi.fn(),
   updateTask: vi.fn(),
   deleteTask: vi.fn(),
+  syncTaskCalendarAfterUpdate: vi.fn(),
+  deleteTaskWithCalendarEvent: vi.fn(),
   serverImported: vi.fn(),
 }));
 
@@ -22,7 +24,16 @@ const serverTasksModule = vi.hoisted(() => () => {
   };
 });
 
+const serverTaskCalendarModule = vi.hoisted(() => () => {
+  mocks.serverImported();
+  return {
+    syncTaskCalendarAfterUpdate: mocks.syncTaskCalendarAfterUpdate,
+    deleteTaskWithCalendarEvent: mocks.deleteTaskWithCalendarEvent,
+  };
+});
+
 vi.mock("@/server/tasks", serverTasksModule);
+vi.mock("@/server/task-calendar", serverTaskCalendarModule);
 
 import { DELETE, GET, PATCH } from "./route";
 
@@ -74,6 +85,8 @@ function expectNoServerCall(): void {
   expect(mocks.getTask).not.toHaveBeenCalled();
   expect(mocks.updateTask).not.toHaveBeenCalled();
   expect(mocks.deleteTask).not.toHaveBeenCalled();
+  expect(mocks.syncTaskCalendarAfterUpdate).not.toHaveBeenCalled();
+  expect(mocks.deleteTaskWithCalendarEvent).not.toHaveBeenCalled();
 }
 
 type RouteModule = typeof import("./route");
@@ -88,13 +101,15 @@ const CALLS = [
 ] as const;
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/tasks")` chạy lại nếu route
- * (tĩnh hoặc động) import `@/server/tasks`, nên `serverImported` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/server/tasks")` /
+ * `vi.mock("@/server/task-calendar")` chạy lại nếu route (tĩnh hoặc động) import module đó, nên
+ * `serverImported` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<RouteModule> {
   // resetModules không xoá kết quả mock đã cache ("mock:*"); doMock đăng ký lại và xoá cache đó.
   vi.resetModules();
   vi.doMock("@/server/tasks", serverTasksModule);
+  vi.doMock("@/server/task-calendar", serverTaskCalendarModule);
   return import("./route");
 }
 
@@ -102,6 +117,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.getApiUserId.mockResolvedValue({ ok: true, userId: "user_1" });
+  // Mặc định sync trả nguyên công việc nhận được; ca riêng đổi kết quả để phân biệt.
+  mocks.syncTaskCalendarAfterUpdate.mockImplementation(async (_userId: string, task: Task) => task);
 });
 
 describe.each(CALLS)("%s /api/tasks/[id] — phiên và id", (_method, call) => {
@@ -219,6 +236,7 @@ describe("PATCH /api/tasks/[id]", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ data: null, error: { message: INVALID_PROJECT } });
     expect(mocks.updateTask).toHaveBeenCalledWith("user_1", "tk_1", { projectId: "pr_other" });
+    expect(mocks.syncTaskCalendarAfterUpdate).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -230,6 +248,7 @@ describe("PATCH /api/tasks/[id]", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
     expect(mocks.updateTask).toHaveBeenCalledWith("user_1", id, { title: "A" });
+    expect(mocks.syncTaskCalendarAfterUpdate).not.toHaveBeenCalled();
   });
 
   it("trả 200 và chỉ truyền các trường gửi lên (đã parse)", async () => {
@@ -248,6 +267,27 @@ describe("PATCH /api/tasks/[id]", () => {
     expect(input).toStrictEqual({ title: "Mới", dueDate: null, projectId: null });
   });
 
+  it("trả kết quả đồng bộ lịch (không phải task của updateTask), sync nhận userId + task + input đã parse", async () => {
+    const updated: Task = { ...TASK, title: "Mới", dueDate: null, addToCalendar: true };
+    const synced: Task = { ...updated, addToCalendar: false, updatedAt: "2026-11-26T00:00:00.000Z" };
+    mocks.updateTask.mockResolvedValue({ ok: true, task: updated });
+    mocks.syncTaskCalendarAfterUpdate.mockResolvedValue(synced);
+    const response = await PATCH(patchJson({ title: "  Mới  ", dueDate: null }), context());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: synced, error: null });
+    expect(mocks.syncTaskCalendarAfterUpdate).toHaveBeenCalledTimes(1);
+    const [userId, task, input] = mocks.syncTaskCalendarAfterUpdate.mock.calls[0];
+    expect(userId).toBe("user_1");
+    expect(task).toBe(updated);
+    expect(input).toStrictEqual({ title: "Mới", dueDate: null });
+  });
+
+  it("không gọi sync khi body sai (400)", async () => {
+    const response = await PATCH(patchJson({ status: "FOO" }), context());
+    expect(response.status).toBe(400);
+    expect(mocks.syncTaskCalendarAfterUpdate).not.toHaveBeenCalled();
+  });
+
   it("trả 500 thông báo chung khi DB lỗi, không lộ message", async () => {
     mocks.updateTask.mockRejectedValue(new Error("Unique constraint failed on secret_column"));
     const response = await PATCH(patchJson({ title: "A" }), context());
@@ -261,23 +301,24 @@ describe("DELETE /api/tasks/[id]", () => {
     ["id lạ", "tk_missing"],
     ["của người khác", "tk_other"],
   ])("trả 404 khi %s", async (_label, id) => {
-    mocks.deleteTask.mockResolvedValue(false);
+    mocks.deleteTaskWithCalendarEvent.mockResolvedValue(false);
     const response = await DELETE(deleteRequest(), context(id));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.deleteTask).toHaveBeenCalledWith("user_1", id);
+    expect(mocks.deleteTaskWithCalendarEvent).toHaveBeenCalledWith("user_1", id);
   });
 
   it("trả 204 với body rỗng", async () => {
-    mocks.deleteTask.mockResolvedValue(true);
+    mocks.deleteTaskWithCalendarEvent.mockResolvedValue(true);
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(mocks.deleteTask).toHaveBeenCalledWith("user_1", "tk_1");
+    expect(mocks.deleteTaskWithCalendarEvent).toHaveBeenCalledWith("user_1", "tk_1");
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
   });
 
   it("trả 500 thông báo chung khi DB lỗi, không lộ message", async () => {
-    mocks.deleteTask.mockRejectedValue(new Error("Foreign key secret_fk"));
+    mocks.deleteTaskWithCalendarEvent.mockRejectedValue(new Error("Foreign key secret_fk"));
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain("secret_fk");

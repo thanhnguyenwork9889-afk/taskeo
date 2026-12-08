@@ -64,11 +64,20 @@ export interface WorkspaceActions {
   updateTask(id: string, changes: TaskChanges, message: string): Promise<WorkspaceActionResult<Task>>;
   setTaskStatus(id: string, status: TaskStatus): Promise<WorkspaceActionResult<Task>>;
   toggleTaskDone(id: string): Promise<WorkspaceActionResult<Task>>;
+  /**
+   * Bật / tắt đẩy hạn chót lên Google Calendar. Configured: `PUT` / `DELETE /api/tasks/[id]/calendar`,
+   * **không** lạc quan (công tắc theo `Task` server trả); lỗi mang `status` / `code` (409
+   * `no_due_date`, 403 `calendar_events_not_connected`, 502…). Demo: chỉ đổi cờ `addToCalendar` cục bộ.
+   */
+  setTaskCalendar(id: string, enabled: boolean): Promise<WorkspaceActionResult<Task>>;
   /** Chỉ demo (`capabilities.demoFiles`); configured trả `ok: false`. */
   createDemoFile(input: NewFileInput): Promise<WorkspaceActionResult<WorkspaceFile>>;
 }
 
-/** Phần giao diện chỉ chạy được ở một chế độ (API chưa nhận `addToCalendar` / `linkedFileIds`, docs 06). */
+/**
+ * Phần giao diện chỉ chạy được ở một chế độ. `taskCalendar`: cả hai chế độ (configured qua route
+ * `/api/tasks/[id]/calendar`, T030; demo chỉ lưu cờ). `taskFileLinks`: API chưa nhận `linkedFileIds` (docs 06).
+ */
 export interface WorkspaceCapabilities {
   taskCalendar: boolean;
   taskFileLinks: boolean;
@@ -88,7 +97,7 @@ export const DEMO_CAPABILITIES: WorkspaceCapabilities = Object.freeze({
 });
 
 export const API_CAPABILITIES: WorkspaceCapabilities = Object.freeze({
-  taskCalendar: false,
+  taskCalendar: true,
   taskFileLinks: false,
   demoFiles: false,
 });
@@ -101,6 +110,12 @@ export const WORKSPACE_ACTION_MESSAGE = {
   projectNotFound: "Không tìm thấy dự án.",
   taskNotFound: "Không tìm thấy công việc.",
   demoOnly: "Thao tác này chỉ có ở chế độ demo.",
+} as const;
+
+/** Dòng nhật ký demo khi bật / tắt đồng bộ lịch (như công tắc trong drawer trước T030). */
+export const TASK_CALENDAR_ACTIVITY_MESSAGE = {
+  enabled: "Bật đồng bộ lịch",
+  disabled: "Tắt đồng bộ lịch",
 } as const;
 
 /**

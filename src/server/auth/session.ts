@@ -12,6 +12,8 @@ export interface Viewer {
   driveConnected: boolean;
   /** Đã cấp scope calendar.readonly hay chưa (chỉ boolean; chuỗi scope không ra client). */
   calendarConnected: boolean;
+  /** Đã cấp scope calendar.events hay chưa (chỉ boolean; chuỗi scope không ra client). */
+  calendarEventsConnected: boolean;
 }
 
 const DEMO_VIEWER: Viewer = {
@@ -21,9 +23,14 @@ const DEMO_VIEWER: Viewer = {
   isDemo: true,
   driveConnected: false,
   calendarConnected: false,
+  calendarEventsConnected: false,
 };
 
-const NO_CONNECTIONS: GoogleConnections = { driveConnected: false, calendarConnected: false };
+const NO_CONNECTIONS: GoogleConnections = {
+  driveConnected: false,
+  calendarConnected: false,
+  calendarEventsConnected: false,
+};
 
 /** Đủ biến môi trường để bật đăng nhập Google thật hay chưa. */
 export function isAuthConfigured(): boolean {
@@ -60,11 +67,12 @@ export async function getViewer(): Promise<Viewer | null> {
     isDemo: false,
     driveConnected: connections.driveConnected,
     calendarConnected: connections.calendarConnected,
+    calendarEventsConnected: connections.calendarEventsConnected,
   };
 }
 
 /**
- * Hai cờ quyền Google của user trong một truy vấn Account; không có userId thì không truy vấn.
+ * Các cờ quyền Google của user trong một truy vấn Account; không có userId thì không truy vấn.
  * Lỗi DB không bị nuốt (giống auth()), để trang báo lỗi thay vì hiện sai trạng thái.
  */
 async function readGoogleConnections(userId: string | undefined): Promise<GoogleConnections> {

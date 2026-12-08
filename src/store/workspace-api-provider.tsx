@@ -16,6 +16,7 @@ import {
   deleteProjectRequest,
   deleteSpaceRequest,
   nextToggleStatus,
+  setTaskCalendarRequest,
   setTaskStatusRequest,
   updateProjectRequest,
   updateSpaceRequest,
@@ -44,7 +45,8 @@ import {
 // Provider của chế độ configured (T029): 4 query GET (`workspaceQueryOptions`) → `WorkspaceState`,
 // thao tác ghi gửi request do `domain/workspace-sync` dựng rồi invalidate khoá bị ảnh hưởng
 // (`workspaceKeysToInvalidate`). Mọi thao tác **sửa** (đổi trạng thái, tick xong, sửa công việc / dự
-// án / không gian) là lạc quan (`cancelQueries` rồi `setQueryData` theo đúng body gửi đi); lỗi không
+// án / không gian) là lạc quan (`cancelQueries` rồi `setQueryData` theo đúng body gửi đi) — trừ bật /
+// tắt lịch (`setTaskCalendar`, T030) chờ server vì phụ thuộc Google; lỗi không
 // tự hoàn tác mà invalidate để khớp lại server. Invalidate của một key hoãn tới khi lần ghi cuối
 // đụng key đó kết thúc (`in-flight-writes.ts`); PATCH / DELETE cùng một thực thể gửi tuần tự (R18). Thao tác tạo chờ server (id do server sinh) và trả
 // bản ghi để nơi gọi điều hướng. Lỗi trả `status` / `code` của API (`WorkspaceActionFailure`).
@@ -217,7 +219,7 @@ function apiProjectActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "
   };
 }
 
-type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone";
+type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "setTaskCalendar";
 
 function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, TaskActionNames> {
   /** PATCH công việc lạc quan: cache đổi theo đúng `body` sẽ gửi (trạng thái → `completedAt`). */
@@ -251,6 +253,13 @@ function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, Task
       const task = findIn<Task>(client, W.tasks, id);
       if (!task) return actionFailure(MSG.taskNotFound);
       return patchTask(id, setTaskStatusRequest(id, nextToggleStatus(task)));
+    },
+    // Không lạc quan: `addToCalendar` chỉ đổi khi server đã tạo / xoá sự kiện (lỗi 409 / 403 / 502
+    // thì công tắc giữ nguyên). Cùng hàng đợi `task:<id>` với PATCH: PUT gửi sau khi hạn chót đã lưu.
+    async setTaskCalendar(id, enabled) {
+      return run("task", () => sendWorkspaceRequest(setTaskCalendarRequest(id, enabled), taskReadSchema), {
+        serialKey: `task:${id}`,
+      });
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   createSpaceRequest,
   deleteProjectRequest,
   deleteSpaceRequest,
+  setTaskCalendarRequest,
   setTaskStatusRequest,
   updateTaskRequest,
 } from "@/domain/workspace-sync";
@@ -210,6 +211,27 @@ describe("sendWorkspaceRequest", () => {
     const fetchMock = mockFetch(jsonResponse({ data: { ...TASK, status: "DONE" }, error: null }));
     await sendWorkspaceRequest(setTaskStatusRequest("t1", "DONE"), taskReadSchema);
     expect(JSON.parse(String(callOf(fetchMock).init.body))).toEqual({ status: "DONE" });
+  });
+
+  it("PUT lịch công việc: không body / Content-Type, trả task đã parse", async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: { ...TASK, addToCalendar: true }, error: null }));
+    await expect(sendWorkspaceRequest(setTaskCalendarRequest("t1", true), taskReadSchema)).resolves.toEqual({
+      ...TASK,
+      addToCalendar: true,
+    });
+    const { url, init } = callOf(fetchMock);
+    expect(url).toBe("/api/tasks/t1/calendar");
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+    expect(new Headers(init.headers).get("Accept")).toBe("application/json");
+  });
+
+  it("DELETE lịch công việc có schema: đọc envelope 200, trả task", async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: TASK, error: null }));
+    await expect(sendWorkspaceRequest(setTaskCalendarRequest("t1", false), taskReadSchema)).resolves.toEqual(TASK);
+    expect(callOf(fetchMock).init.method).toBe("DELETE");
+    expect(callOf(fetchMock).init.body).toBeUndefined();
   });
 
   it("DELETE 204 body rỗng → resolve undefined, không gửi body / Content-Type", async () => {

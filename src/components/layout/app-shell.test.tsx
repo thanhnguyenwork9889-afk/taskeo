@@ -62,6 +62,7 @@ const VIEWER: ViewerInfo = {
   isDemo: true,
   driveConnected: false,
   calendarConnected: false,
+  calendarEventsConnected: false,
 };
 
 /**

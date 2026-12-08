@@ -3,19 +3,29 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { WorkspaceFile, WorkspaceState } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
-import { useWorkspace } from "@/store/workspace-store";
-import { renderInShell } from "@/test/render";
+import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
+import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
+import { nextNavigationMock } from "@/test/next-navigation";
+import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
 import { TaskKanban } from "./task-kanban";
 
 // Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.
 // Configured (`workspace: "api"`): mỗi thao tác phải thành đúng request PATCH /api/tasks/<id>;
-// lỗi ghi → `notify` (provider truyền `onError`), màn hình khớp lại server. Drawer ẩn công tắc lịch
-// và phần tài liệu liên kết khi API chưa lưu được hai trường đó (`capabilities`), demo giữ nguyên.
+// lỗi ghi → `notify` (provider truyền `onError`), màn hình khớp lại server. Drawer ẩn phần tài liệu
+// liên kết khi API chưa lưu được trường đó (`capabilities`), demo giữ nguyên.
+//
+// Công tắc lịch (T030 · P6): configured gửi PUT / DELETE /api/tasks/<id>/calendar, **không** lạc
+// quan (`aria-checked` theo `Task` server trả), khoá khi chưa có hạn chót / đang gửi; chưa cấp
+// `calendar.events` thì thay công tắc bằng form kết nối. Lỗi → provider `notify` đúng một lần.
 //
 // Tên `.hook.test.tsx` (docs/07 "Hai tầng test"): tránh trùng tên gốc với một `.test.ts` sau này.
 // Store demo là state cấp module nạp localStorage một lần → gieo ở `beforeAll`.
 // Đường lỗi chỉ dùng 4xx (403 / 409): 5xx bị retry, test chập chờn.
+
+vi.mock("next/navigation", () => nextNavigationMock());
+// Chặn Prisma / next/server lọt vào graph jsdom; luật scope + `redirectTo` test ở `actions.test.ts`.
+vi.mock("@/server/auth/actions", () => ({ connectGoogleCalendar: vi.fn(), connectGoogleCalendarEvents: vi.fn() }));
 
 const STORAGE_KEY = "workspace-next:v1";
 
@@ -59,7 +69,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-type Handler = (url: string, init: RequestInit) => Response | Promise<Response> | undefined;
+type Handler = (url: string, init: RequestInit) => Response | Promise<Response | undefined> | undefined;
 
 /** Server giả: 4 route GET đọc `db.tasks` (handler ghi có thể sửa), request ghi đi qua `handler`. */
 function fakeServer(handler: Handler) {
@@ -251,14 +261,155 @@ describe("TaskDrawer · configured", () => {
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ dueDate: null }]));
   });
 
-  it("ẩn công tắc lịch và phần tài liệu liên kết", async () => {
-    fakeServer(() => undefined);
-    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+  it("hiện công tắc lịch, vẫn ẩn phần tài liệu liên kết", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
 
-    await screen.findByLabelText("Trạng thái");
-    expect(screen.queryByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Tài liệu liên kết/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Liên kết tài liệu trong không gian")).not.toBeInTheDocument();
+  });
+});
+
+const SWITCH_NAME = "Đẩy hạn chót lên Google Calendar";
+const CALENDAR_URL = "/api/tasks/t1/calendar";
+const CONFIGURED: RenderInShellOptions = { isDemo: false, workspace: "api", calendarEventsConnected: true };
+
+/** PUT / DELETE lịch thành công: đặt `addToCalendar` theo method rồi trả bản ghi mới. */
+function calendarOk(db: { tasks: (typeof TASK)[] }, gate: Promise<void> = Promise.resolve()): Handler {
+  return async (url, init) => {
+    if (url !== CALENDAR_URL || (init.method !== "PUT" && init.method !== "DELETE")) return undefined;
+    await gate;
+    db.tasks = db.tasks.map((t) => ({ ...t, addToCalendar: init.method === "PUT" }));
+    return json({ data: db.tasks[0], error: null });
+  };
+}
+
+function calendarCalls(fetchMock: ReturnType<typeof fakeServer>["fetchMock"]) {
+  return fetchMock.mock.calls.filter(([u]) => String(u) === CALENDAR_URL).map(([, i]) => ({ method: i?.method, body: i?.body }));
+}
+
+describe("TaskDrawer · configured · lịch", () => {
+  it("chưa cấp calendar.events → form kết nối, không có công tắc", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
+    renderInShell(<Drawer id="t1" />, { ...CONFIGURED, calendarEventsConnected: false });
+
+    const connect = await screen.findByRole("button", { name: "Kết nối Google Calendar" });
+    expect(screen.queryByRole("switch", { name: SWITCH_NAME })).not.toBeInTheDocument();
+    expect(screen.getByText(/sự kiện cả ngày vào hạn chót/)).toBeInTheDocument();
+    expect(screen.queryByText(/không tạo/)).not.toBeInTheDocument();
+    const form = connect.closest("form");
+    expect(form?.querySelector('input[type="hidden"][name="redirectTo"]')).toHaveValue("/");
+  });
+
+  it("chưa có hạn chót → công tắc bị khoá kèm câu Đặt hạn chót trước, bấm không gửi gì", async () => {
+    const server = fakeServer(() => undefined);
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    const toggle = await screen.findByRole("switch", { name: SWITCH_NAME });
+    expect(toggle).toBeDisabled();
+    expect(screen.getByText(/Đặt hạn chót trước/)).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(calendarCalls(server.fetchMock)).toEqual([]);
+  });
+
+  it("bật gửi PUT, công tắc khoá và giữ trạng thái server trong lúc chờ; tắt gửi DELETE", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const server = fakeServer((url, init) => calendarOk(server.db, gate)(url, init));
+    server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    const toggle = await screen.findByRole("switch", { name: SWITCH_NAME });
+    expect(screen.getByText("Tạo sự kiện cả ngày vào hạn chót trên lịch chính.")).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(toggle);
+
+    await waitFor(() => expect(calendarCalls(server.fetchMock)).toEqual([{ method: "PUT", body: undefined }]));
+    expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: SWITCH_NAME })).toHaveAttribute("aria-checked", "false");
+
+    release();
+    await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toHaveAttribute("aria-checked", "true"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
+
+    await userEvent.click(screen.getByRole("switch", { name: SWITCH_NAME }));
+    await waitFor(() => expect(calendarCalls(server.fetchMock).map((c) => c.method)).toEqual(["PUT", "DELETE"]));
+    await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toHaveAttribute("aria-checked", "false"));
+  });
+
+  it("PUT 409 no_due_date → toast đúng một lần, công tắc theo server, không refresh", async () => {
+    const server = fakeServer((url, init) =>
+      url === CALENDAR_URL && init.method === "PUT"
+        ? json({ data: null, error: { message: "Công việc chưa có hạn chót", code: "no_due_date" } }, 409)
+        : undefined,
+    );
+    server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
+    const { notify, router } = renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Công việc chưa có hạn chót"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("switch", { name: SWITCH_NAME })).toHaveAttribute("aria-checked", "false");
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("PUT 403 calendar_events_not_connected → toast một lần và router.refresh để cập nhật cờ quyền", async () => {
+    const server = fakeServer((url, init) =>
+      url === CALENDAR_URL && init.method === "PUT"
+        ? json({ data: null, error: { message: "Chưa cấp quyền ghi lịch", code: "calendar_events_not_connected" } }, 403)
+        : undefined,
+    );
+    server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
+    const { notify, router } = renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
+
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith("Chưa cấp quyền ghi lịch");
+    expect(screen.getByRole("switch", { name: SWITCH_NAME })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("action setTaskCalendar ném → công tắc hết khoá, lỗi vẫn lan ra không bị nuốt (R7)", async () => {
+    const error = new Error("setTaskCalendar ném");
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const setTaskCalendar = vi.fn(() => gate.then(() => Promise.reject(error)));
+    const value: WorkspaceContextValue = {
+      state: { ...DEMO_STATE, tasks: [{ ...TASK, dueDate: "2026-12-15" }] } as WorkspaceState,
+      actions: { ...demoWorkspaceActions, setTaskCalendar },
+      capabilities: API_CAPABILITIES,
+    };
+    // `void toggle()` → lỗi lan thành unhandled rejection; tạm thay listener của vitest để bắt đúng lỗi này.
+    const vitestListeners = process.listeners("unhandledRejection");
+    const rejections: unknown[] = [];
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", (reason) => rejections.push(reason));
+    try {
+      const ui = (
+        <WorkspaceContext.Provider value={value}>
+          <Drawer id="t1" />
+        </WorkspaceContext.Provider>
+      );
+      // Dữ liệu có sẵn → công tắc treo ở `useViewer()` ngay lượt đầu: cần `act` được await.
+      await renderSuspendedInShell(ui, { ...CONFIGURED, workspace: "none" });
+      await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeDisabled());
+
+      release();
+      await waitFor(() => expect(rejections).toEqual([error]));
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
+      expect(setTaskCalendar).toHaveBeenCalledTimes(1);
+    } finally {
+      process.removeAllListeners("unhandledRejection");
+      for (const listener of vitestListeners) process.on("unhandledRejection", listener);
+    }
   });
 });
 
@@ -266,11 +417,37 @@ describe("TaskDrawer · demo", () => {
   it("vẫn có công tắc lịch và phần tài liệu liên kết, không gọi API", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    renderInShell(<Drawer id="t1" />);
+    // Công tắc lịch gọi `useViewer()` → treo ngay lượt đầu khi store demo đã sẵn: cần `act` được await.
+    await renderSuspendedInShell(<Drawer id="t1" />);
 
     expect(await screen.findByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Tài liệu liên kết/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Liên kết tài liệu trong không gian")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("công tắc lịch không khoá dù chưa có hạn chót, bật / tắt chỉ đổi cờ cục bộ, chú thích nói rõ demo", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    // Công tắc lịch gọi `useViewer()` → treo ngay lượt đầu khi store demo đã sẵn: cần `act` được await.
+    await renderSuspendedInShell(<Drawer id="t1" />);
+
+    const toggle = await screen.findByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" });
+    expect(screen.getByText("Chế độ demo: chỉ lưu cờ, không tạo sự kiện thật.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kết nối Google Calendar" })).not.toBeInTheDocument();
+    expect(toggle).toBeEnabled();
+    const before = toggle.getAttribute("aria-checked");
+    await userEvent.click(toggle);
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toHaveAttribute(
+        "aria-checked",
+        before === "true" ? "false" : "true",
+      ),
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" }));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toHaveAttribute("aria-checked", String(before)),
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

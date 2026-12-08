@@ -3,7 +3,8 @@ import "server-only";
 // Phạm vi nạp như `drive-storage.ts`: `./client` và `googleapis` chỉ được import động trong
 // `defaultDeps.getCalendar`, sau khi đã thấy scope `calendar.readonly`, nên user chưa cấp quyền
 // Calendar không bao giờ kéo theo `googleapis`. Import tĩnh duy nhất có I/O là `./granted-scopes`
-// (Prisma). Chỉ đọc, không ghi lịch — không thêm scope mới.
+// (Prisma). File này chỉ đọc lịch nên chỉ cần `calendar.readonly`; ghi sự kiện hạn chót công việc
+// (scope `calendar.events`, T030) nằm riêng ở `calendar-task-events.ts`.
 //
 // Chỉ import **kiểu** từ `googleapis`: bị xoá lúc compile (xem `drive-folders.ts`).
 import type { calendar_v3 } from "googleapis";

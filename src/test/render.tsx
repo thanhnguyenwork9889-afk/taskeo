@@ -43,6 +43,7 @@ const DEFAULT_VIEWER: ViewerInfo = {
   isDemo: true,
   driveConnected: false,
   calendarConnected: false,
+  calendarEventsConnected: false,
 };
 
 export interface RenderInShellOptions {
@@ -50,10 +51,12 @@ export interface RenderInShellOptions {
   isDemo?: boolean;
   driveConnected?: boolean;
   calendarConnected?: boolean;
+  /** Đã cấp `calendar.events` (công tắc lịch trong drawer công việc, T030). */
+  calendarEventsConnected?: boolean;
   /** Ghi đè các trường còn lại của `ViewerInfo` (tên, email, ảnh). */
   viewer?: Partial<ViewerInfo>;
   /**
-   * Promise viewer tự dựng, **thay cho** ba cờ ở trên. Truyền một promise chưa resolve để test
+   * Promise viewer tự dựng, **thay cho** các cờ ở trên. Truyền một promise chưa resolve để test
    * nhánh `fallback` của `<Suspense>`; truyền `Promise.resolve(null)` để test ca chưa có phiên.
    */
   viewerPromise?: Promise<ViewerInfo | null>;
@@ -101,6 +104,7 @@ function buildViewerPromise(options: RenderInShellOptions): Promise<ViewerInfo |
     isDemo: options.isDemo ?? DEFAULT_VIEWER.isDemo,
     driveConnected: options.driveConnected ?? DEFAULT_VIEWER.driveConnected,
     calendarConnected: options.calendarConnected ?? DEFAULT_VIEWER.calendarConnected,
+    calendarEventsConnected: options.calendarEventsConnected ?? DEFAULT_VIEWER.calendarEventsConnected,
   });
 }
 

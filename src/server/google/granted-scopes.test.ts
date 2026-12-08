@@ -19,6 +19,8 @@ import { GOOGLE_SCOPES } from "./scopes";
 const USER = "user-1";
 const DRIVE = GOOGLE_SCOPES.drive;
 const CALENDAR = GOOGLE_SCOPES.calendarRead;
+const EVENTS = GOOGLE_SCOPES.calendarEvents;
+const CALENDAR_FULL = "https://www.googleapis.com/auth/calendar";
 const BASE = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile";
 
 function mockScope(scope: string | null) {
@@ -96,37 +98,67 @@ describe("hasGoogleScope", () => {
 });
 
 describe("getGoogleConnections", () => {
+  const NONE = { driveConnected: false, calendarConnected: false, calendarEventsConnected: false };
+
   it.each([
-    ["chỉ drive.file", `${BASE} ${DRIVE}`, { driveConnected: true, calendarConnected: false }],
-    ["chỉ calendar.readonly", `${BASE} ${CALENDAR}`, { driveConnected: false, calendarConnected: true }],
-    ["cả hai", `${BASE} ${DRIVE} ${CALENDAR}`, { driveConnected: true, calendarConnected: true }],
-    ["chỉ scope đăng nhập", BASE, { driveConnected: false, calendarConnected: false }],
+    ["chỉ drive.file", `${BASE} ${DRIVE}`, { ...NONE, driveConnected: true }],
+    ["chỉ calendar.readonly", `${BASE} ${CALENDAR}`, { ...NONE, calendarConnected: true }],
+    ["cả hai", `${BASE} ${DRIVE} ${CALENDAR}`, { ...NONE, driveConnected: true, calendarConnected: true }],
+    ["chỉ calendar.events", `${BASE} ${EVENTS}`, { ...NONE, calendarEventsConnected: true }],
+    [
+      "calendar.readonly + calendar.events",
+      `${BASE} ${CALENDAR} ${EVENTS}`,
+      { ...NONE, calendarConnected: true, calendarEventsConnected: true },
+    ],
+    [
+      "đủ ba scope",
+      `${BASE} ${DRIVE} ${CALENDAR} ${EVENTS}`,
+      { driveConnected: true, calendarConnected: true, calendarEventsConnected: true },
+    ],
+    ["chỉ scope đăng nhập", BASE, NONE],
   ])("%s", async (_label, scope, expected) => {
     mockScope(scope);
     await expect(getGoogleConnections(USER)).resolves.toEqual(expected);
   });
 
-  it("chỉ một truy vấn Account cho cả hai cờ, đúng GOOGLE_ACCOUNT_ORDER và provider google", async () => {
-    mockScope(`${BASE} ${DRIVE} ${CALENDAR}`);
+  it("chỉ một truy vấn Account cho cả ba cờ, đúng GOOGLE_ACCOUNT_ORDER và provider google", async () => {
+    mockScope(`${BASE} ${DRIVE} ${CALENDAR} ${EVENTS}`);
     await getGoogleConnections(USER);
     expectQueriedFor(USER);
   });
 
-  it("scope null → cả hai false", async () => {
+  it("scope null → mọi cờ false", async () => {
     mockScope(null);
-    await expect(getGoogleConnections(USER)).resolves.toEqual({ driveConnected: false, calendarConnected: false });
+    await expect(getGoogleConnections(USER)).resolves.toEqual(NONE);
     expectQueriedFor(USER);
   });
 
-  it("không có account → cả hai false", async () => {
+  it("không có account → mọi cờ false", async () => {
     db.account.findFirst.mockResolvedValue(null);
-    await expect(getGoogleConnections(USER)).resolves.toEqual({ driveConnected: false, calendarConnected: false });
+    await expect(getGoogleConnections(USER)).resolves.toEqual(NONE);
     expectQueriedFor(USER);
   });
 
   it("không khớp tiền tố (calendar.readonly.extra) → false", async () => {
     mockScope(`${BASE} ${CALENDAR}.extra`);
     await expect(getGoogleConnections(USER)).resolves.toMatchObject({ calendarConnected: false });
+  });
+
+  // Scope `…/auth/calendar` (toàn quyền lịch) bao trùm calendar.events về mặt quyền, nhưng Taskeo
+  // không bao giờ xin nó; so khớp nguyên scope để cờ chỉ bật khi đúng scope đã xin.
+  it("scope calendar đầy đủ (…/auth/calendar) không bật calendarEventsConnected", async () => {
+    mockScope(`${BASE} ${CALENDAR_FULL}`);
+    await expect(getGoogleConnections(USER)).resolves.toEqual(NONE);
+  });
+
+  it.each([
+    ["tiền tố (calendar.events.extra)", `${EVENTS}.extra`],
+    ["chuỗi con (calendar.event)", EVENTS.slice(0, -1)],
+    ["dính liền scope khác", `${CALENDAR}${EVENTS}`],
+    ["chỉ đuôi (calendar.events không có URL)", "calendar.events"],
+  ])("không khớp %s → calendarEventsConnected false", async (_label, scope) => {
+    mockScope(`${BASE} ${scope}`);
+    await expect(getGoogleConnections(USER)).resolves.toMatchObject({ calendarEventsConnected: false });
   });
 
   it("luôn lọc theo đúng userId", async () => {
