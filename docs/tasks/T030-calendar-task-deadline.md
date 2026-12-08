@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T030-calendar-task-deadline` |
 | Tạo từ | `develop` @ `8f849b3` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót task lên Calendar (calendar.events)" (backlog B8).
@@ -46,7 +46,7 @@ Nguồn: sheet nhiệm vụ, dòng **T39** "(Tuỳ chọn) Đẩy hạn chót ta
 - [x] Drawer configured: chưa cấp quyền → nút "Kết nối Google Calendar" (không có công tắc); chưa có hạn chót → công tắc `disabled`; bật → gọi PUT, tắt → gọi DELETE; lỗi → toast và `aria-checked` theo server (test jsdom). Demo không gửi request nào (test).
 - [x] Log không chứa tiêu đề công việc hay token (test khẳng định trường log).
 - [x] 4 lệnh (typecheck, lint, test, build) xanh.
-- [ ] Kiểm thật trên dev (configured): bật công tắc → sự kiện xuất hiện trên Google Calendar đúng ngày; đổi hạn chót → sự kiện dời theo; tắt → sự kiện mất. (Cần thêm scope `calendar.events` vào consent screen — người dùng làm trên Google Cloud Console.)
+- [x] Kiểm thật trên dev (configured): bật công tắc → sự kiện xuất hiện trên Google Calendar đúng ngày; đổi hạn chót → sự kiện dời theo; tắt → sự kiện mất. (Cần thêm scope `calendar.events` vào consent screen — người dùng làm trên Google Cloud Console.)
 
 **Tài liệu bị ảnh hưởng:** 02 Google (scope `calendar.events`, consent screen, luồng kết nối) · 04 kiến trúc (file mới) · 06 API (route `/api/tasks/[id]/calendar`, mã lỗi mới, đồng bộ trong PATCH / DELETE) · 03 DB (ghi chú `calendarEventId` đã dùng).
 
@@ -156,15 +156,27 @@ Sạch → `7-final`.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Ở chế độ `configured`, drawer công việc có công tắc "Đẩy hạn chót lên Google Calendar". Bật thì `PUT /api/tasks/[id]/calendar` tạo một sự kiện cả ngày (`start.date` = hạn chót, `end.date` = hạn chót + 1, `transparency: transparent`, `extendedProperties.private.taskeoTaskId`) trên lịch chính, id sự kiện do server sinh (base32hex, 26 ký tự) và lưu vào `Task.calendarEventId`. Tắt thì `DELETE` xoá sự kiện; 404/410 từ Google coi như đã xoá. PATCH công việc đổi tên / hạn chót thì sửa sự kiện; bỏ hạn chót hoặc xoá công việc thì xoá sự kiện; đồng bộ này không bao giờ làm hỏng việc lưu công việc (timeout 4 s, ghi DB có điều kiện, xoá bù khi thua race). Quyền `calendar.events` xin tăng dần bằng `connectGoogleCalendarEvents` từ nút trong drawer; chưa có hạn chót thì công tắc bị khoá (API trả 409 `no_due_date`), chưa cấp quyền thì 403 `calendar_events_not_connected` và giao diện tải lại cờ quyền. Demo vẫn chỉ lưu cờ, không gọi API. Test 3564 (sau T029) → 3746 (140 file).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** cả 11 đạt (đánh dấu ở mục 1). Kiểm thật 2026-12-08 trên `next dev` cổng 3000 (configured, đã đăng nhập Google trong browser pane):
+- Trước khi cấp quyền: drawer công việc "T030 thử lịch" hiện nút "Kết nối Google Calendar" kèm dòng cần quyền `calendar.events`. Nút "Kết nối Google Calendar" ở trang chủ chỉ xin `calendar.readonly` (đúng thiết kế) — sau lần đó `Account.scope` vẫn chưa có `calendar.events`. Bấm nút trong drawer → callback OAuth có `calendar.events`, `Account.scope` có scope mới, drawer đổi sang công tắc.
+- Đặt hạn chót 2026-12-15, bật công tắc → `PUT …/calendar` 200 (1,7 s); DB có `calendarEventId` (26 ký tự); `GET /api/calendar/events` (đọc từ Google) trả sự kiện "T030 thử lịch", cả ngày, 2026-12-15.
+- Đổi hạn chót sang 2026-12-17 → `PATCH` 200 (1,2 s); Google trả cùng id sự kiện, ngày 2026-12-17 (sửa tại chỗ, không tạo bản thứ hai).
+- Tắt công tắc → Google không còn sự kiện nào "T030" trong tuần 14–20/12; DB `calendarEventId` = null; công tắc `aria-checked="false"`.
+- Công việc thử "T030 thử lịch" còn lại trong DB (không có sự kiện lịch).
+- **Không kiểm thật:** đổi tên công việc → tiêu đề sự kiện đổi, bỏ hạn chót / xoá công việc → sự kiện mất, quyền bị thu hồi (dựa vào test `task-calendar.test.ts`, `calendar/route.test.ts`); chế độ demo trên trình duyệt (dựa vào test drawer).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (scope `calendar.events`, mục "Đẩy hạn chót công việc lên Google Calendar (T030)"), `docs/03-database.md` (`Task.calendarEventId`), `docs/04-architecture.md` (task-calendar, calendar-task-events, calendar-task-event, actions, granted-scopes, route mới, `WorkspaceActions` 12 thao tác), `docs/06-api.md` (`PUT` / `DELETE /api/tasks/[id]/calendar`, đồng bộ khi PATCH / DELETE, mã lỗi), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, ngày 2026-12-08
 
 **Sheet nhiệm vụ:** dòng T39 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- R1: lưu id sự kiện dự kiến trước khi insert, để insert quá hạn rồi bấm lại không sinh sự kiện thứ hai.
+- N2: race hiếm khi bỏ hạn chót đồng thời với bật lịch có thể để lại sự kiện.
+- Xoá không gian / dự án (cascade) không xoá sự kiện của công việc bên trong.
+- R8 race tiêu đề giữa PUT và PATCH; R9 hạn chót năm 9999 → 502; R10 cờ `capabilities.taskCalendar` giờ luôn true (dọn cờ chết).
+- Granular consent: cấp `calendar.events` mà bỏ `calendar.readonly` thì sidebar báo chưa kết nối lịch.
+- Rate limit cho route lịch (dòng T73); giảm log cảnh báo.
+- Nút "Kết nối Google Calendar" ở trang chủ chỉ xin quyền đọc — cân nhắc gộp xin luôn `calendar.events` nếu người dùng thấy rối.
