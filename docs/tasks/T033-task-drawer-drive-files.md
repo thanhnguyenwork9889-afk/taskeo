@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T033-task-drawer-drive-files` |
 | Tạo từ | `develop` @ `b000c70` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T82** "UI gắn / bỏ gắn file Drive trong drawer công việc" (giai đoạn 4 · Google Drive, phụ thuộc T60 = T028). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -99,11 +99,23 @@ Cần kiểm tay ở configured (bước 7): bố cục lời mời kết nối 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer` trên `git diff develop...HEAD` (26 file). Không có CRITICAL.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | HIGH | `src/features/tasks/task-files-section.tsx` (`TaskFilesBody`, `PickControl`, `SpaceFileSelect`, `AttachedRow`) | Pha Picker (`usePickTaskFile`) và `pending` của `useTaskFiles` không loại trừ nhau theo hai chiều: lúc Picker đang nạp / chọn / gắn, ô chọn và nút X vẫn bật → POST / DELETE chồng lên POST của Picker; `aria-busy` của section không phản ánh lượt Picker. Đã xác nhận bằng đọc code: phase chỉ nằm trong `PickControl` | typescript |
+| R2 | MEDIUM | `src/features/tasks/use-task-files.ts` (`run`, `useInvalidateTaskFiles`) | `invalidateQueries` không được await, `setPending(false)` chạy trước khi refetch xong → một vòng mạng nút đã mở lại mà dữ liệu cũ: bấm X lần nữa ra DELETE thứ hai (404), chọn lại file vừa gắn ra 409 | typescript |
+| R3 | MEDIUM | `src/features/tasks/task-files-api.ts:100-103` (`deleteTaskFile`) | DELETE không có hạn chờ; treo thì `pending` không nhả, khoá cả ô chọn và Picker. `taskFileErrorMessage` cũng chưa có câu quá hạn cho `detach` | typescript |
+| R4 | MEDIUM | `task-files-section.tsx` (`driveTargetId(file) ?? file.id`) | Lối tắt không suy được id đích gửi id lối tắt; nghi server không trả 409 | typescript, layer |
+| R5 | MEDIUM | `docs/04-architecture.md` (mục domain `drive-files.ts`) | Chưa ghi `driveTargetId` | layer |
+| R6 | MEDIUM | `docs/04-architecture.md` | Chưa ghi helper test `src/test/fake-picker.ts` (nếu 04 liệt kê từng file `src/test/`) | layer |
+| R7 | LOW | `task-files-api.ts:80` | POST 201 mà body sai hình dạng → báo "không gắn được" dù đã gắn (danh sách vẫn đúng nhờ invalidate) | typescript |
+| R8 | LOW | `use-task-files.ts` (`useTaskFileError`), `use-drive-picker.ts` | Hàm tạo câu lỗi có tác dụng phụ `router.refresh()`, chạy cả sau unmount | typescript |
+| R9 | LOW | `use-drive-picker.ts:5,31` | Hook dùng chung import `AttachPhase` / `PICKER_INVALID_MESSAGE` từ `attach-doc-state` của hộp thoại | typescript |
+| R10 | LOW | `task-drawer.tsx:152` | Dòng ternary dài 141 ký tự | layer |
+| R11 | LOW | `task-files-api.ts` | Dùng `CREATE_DOC_TIMEOUT_CODE` cho luồng gắn file, tên dễ hiểu nhầm | layer |
+| R12 | LOW | `task-files-api.ts` (`isTaskFileItem`) | Không kiểm `DRIVE_FILE_ID_PATTERN` cho `driveFileId` ở client (đã encode, chỉ là phòng thủ nhiều lớp) | security |
+| R13 | LOW | test | Thiếu ca `cancel()` rồi `choose()` ngay; thiếu ca lối tắt không suy được id ở tầng drawer | typescript |
 
 ## 5. Fix bug
 
