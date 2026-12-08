@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T033-task-drawer-drive-files` |
 | Tạo từ | `develop` @ `b000c70` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: sheet nhiệm vụ, dòng **T82** "UI gắn / bỏ gắn file Drive trong drawer công việc" (giai đoạn 4 · Google Drive, phụ thuộc T60 = T028). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -91,7 +91,11 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-08) 
 | P4 | `f65d5c5` | `task-files-api.test.ts` (22 ca). Đột biến: DELETE qua `requestJson` → 1 đỏ; thêm khoá vào body → 1 đỏ | ✅ | ✅ | ✅ 3866 | ✅ |
 | P5 | `633c36a` | `task-files-state.test.ts` (46 ca: thứ tự state, linkable với lối tắt, 16 câu lỗi riêng không lộ chữ kỹ thuật), `task-files-query.test.ts` (3 ca). Đột biến: `too_many_files` dùng câu `already_attached` → 2 đỏ | ✅ | ✅ | ✅ 3915 | ✅ |
 | P6 | `9e5f090` | `use-task-files.hook.test.tsx` (14 ca: POST đúng route, 0 `/api/files/attach`, invalidate cả khi lỗi / unmount, 403 `drive_not_connected` → refresh, chặn bấm chồng); nhãn `DETACHED_LABEL`. Đột biến: bỏ invalidate workspace → 7 đỏ; submit gọi `postAttachFile` → 2 đỏ; bỏ ref chặn → 2 đỏ; bỏ `router.refresh()` → 4 đỏ | ✅ | ✅ | ✅ 3929 | ✅ |
+| P7 | `b1406c2` | `task-drawer.hook.test.tsx`: `fakeServer` thêm 4 route; 7 ca mới / sửa (hiện đủ file + `href/target/rel`, chọn → 1 POST, X → 1 DELETE, chưa kết nối → vẫn xem + X, 0 GET `/api/files`, GET 403 → khối lỗi + Thử lại, `/api/files` 403 → Picker vẫn bấm được, demo 0 fetch). 7 ca đỏ trước khi code. Đột biến: bỏ `rel` → 1 đỏ; bỏ điều kiện `driveConnected` ở `enabled` → 1 đỏ | ✅ | ✅ | ✅ 3935 | ✅ |
 | P8 | `4343338` | Chỉ JSDoc; `src/store` 64 test giữ xanh | ✅ | ✅ | ✅ 3866 | ✅ |
+| P9 | `c6894ca` | Docs 04 (file mới ở features/tasks, `use-drive-picker.ts`, sửa dòng store lỗi thời), 06 (bỏ câu "drawer ẩn…") | — | — | — | — |
+
+Cần kiểm tay ở configured (bước 7): bố cục lời mời kết nối Drive và khung chờ trong drawer hẹp; luồng Picker thật (chữ chờ, Hủy, câu lỗi); Esc khi Picker mở; liên kết mở tab mới.
 
 ## 4. Review code
 

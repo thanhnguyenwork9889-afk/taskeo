@@ -37,7 +37,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T030 | [Đẩy hạn chót công việc lên Google Calendar (đóng dòng T39)](T030-calendar-task-deadline.md) | `feat/T030-calendar-task-deadline` | done | `85025a4` |
 | T031 | [Sự kiện hạn chót: chống trùng, xoá theo không gian, sửa race](T031-calendar-event-followups.md) | `fix/T031-calendar-event-followups` | done | `7cfd996` |
 | T032 | [Hết cảnh báo instant "dropped segment", dời marker connection() về đúng trang (dòng T92)](T032-instant-dropped-segment.md) | `fix/T032-instant-dropped-segment` | done | `14da1f0` |
-| T033 | [UI gắn / bỏ gắn file Drive trong drawer công việc (dòng T82)](T033-task-drawer-drive-files.md) | `feat/T033-task-drawer-drive-files` | 3-build | |
+| T033 | [UI gắn / bỏ gắn file Drive trong drawer công việc (dòng T82)](T033-task-drawer-drive-files.md) | `feat/T033-task-drawer-drive-files` | 4-review | |
 
 ## Việc chờ làm (backlog)
 
