@@ -121,7 +121,7 @@ Vòng 1 (`git diff 49395d8..HEAD`, cùng 3 reviewer): **sạch**. Security: khô
 
 **Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (id xác định, khôi phục, xoá theo không gian, ngân sách), `docs/04-architecture.md` (task-calendar, calendar-task-events, calendar-task-event), `docs/06-api.md` (`DELETE /api/spaces/[id]`, `PUT /api/tasks/[id]/calendar`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày 2026-12-08
+**Merge vào develop:** commit `7cfd996`, ngày 2026-12-08
 
 **Sheet nhiệm vụ:** không có dòng
 
