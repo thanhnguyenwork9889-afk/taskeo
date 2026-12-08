@@ -286,7 +286,7 @@ describe("ApiWorkspaceProvider: tải", () => {
     expect(calls("GET", "/api/tasks")).toHaveLength(1);
     expect(calls("GET", "/api/activities?limit=200")).toHaveLength(1);
     expect(renderError).not.toHaveBeenCalled();
-    expect(captured.capabilities).toEqual({ taskCalendar: false, taskFileLinks: false, demoFiles: false });
+    expect(captured.capabilities).toEqual({ taskCalendar: true, taskFileLinks: false, demoFiles: false });
   });
 
   it("GET 401 → gọi onUnauthorized, hiện fallback, không hiện khối lỗi", async () => {

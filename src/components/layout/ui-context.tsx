@@ -12,6 +12,8 @@ export interface ViewerInfo {
   driveConnected: boolean;
   /** Đã cấp quyền Google Calendar (calendar.readonly) hay chưa. */
   calendarConnected: boolean;
+  /** Đã cấp quyền ghi lịch (calendar.events) hay chưa — công tắc đẩy hạn chót lên lịch (T030). */
+  calendarEventsConnected: boolean;
 }
 
 export type CreateRequest =
@@ -54,6 +56,7 @@ const SIGNED_OUT: ViewerInfo = {
   isDemo: false,
   driveConnected: false,
   calendarConnected: false,
+  calendarEventsConnected: false,
 };
 
 /** Người dùng hiện tại. Component gọi hook này phải nằm trong <Suspense>. */

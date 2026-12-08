@@ -97,8 +97,7 @@ export const DEMO_CAPABILITIES: WorkspaceCapabilities = Object.freeze({
 });
 
 export const API_CAPABILITIES: WorkspaceCapabilities = Object.freeze({
-  // T030: bật ở P6 cùng lúc drawer chuyển sang `setTaskCalendar` (giữ mỗi commit xanh).
-  taskCalendar: false,
+  taskCalendar: true,
   taskFileLinks: false,
   demoFiles: false,
 });

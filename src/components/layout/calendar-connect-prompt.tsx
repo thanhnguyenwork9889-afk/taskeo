@@ -13,6 +13,9 @@ import { currentLocation } from "./drive-status";
 /** Khối chiếm hết chiều cao còn lại của khung chứa (khung là flex column) rồi canh giữa. */
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";
 const DEFAULT_TITLE = "Kết nối Google Calendar để xem lịch hôm nay";
+// Câu mặc định chỉ đúng với quyền **đọc** (`connectGoogleCalendar` xin calendar.readonly) — dành cho
+// thẻ lịch. Lời mời ghi lịch của drawer công việc (T030, calendar.events) có form và câu riêng ở
+// `features/tasks/task-calendar-section.tsx`, chỉ dùng lại `CalendarConnectButton`.
 const DEFAULT_DESCRIPTION = "Taskeo chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện.";
 
 interface CalendarConnectPromptProps {
@@ -31,13 +34,14 @@ export function CalendarConnectPrompt({ title = DEFAULT_TITLE, description = DEF
       <p className="mb-5 mt-2 max-w-sm text-sm leading-6 text-muted">{description}</p>
       <form action={connectGoogleCalendar}>
         <input type="hidden" name="redirectTo" value={redirectTo} />
-        <ConnectButton />
+        <CalendarConnectButton />
       </form>
     </div>
   );
 }
 
-function ConnectButton() {
+/** Nút submit của form xin quyền Calendar (đọc hoặc ghi); đặt trong `<form action={…}>`. */
+export function CalendarConnectButton() {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
