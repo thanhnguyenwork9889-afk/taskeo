@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T031-calendar-event-followups` |
 | Tạo từ | `develop` @ `8f0114f` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-08 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị làm luôn các "Việc để sau" của T030).
@@ -75,11 +75,19 @@ Kiểm thật sớm (2026-12-08, `next dev` configured, công việc "T030 thử
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer` (song song trên `git diff develop...HEAD`). Không có CRITICAL / HIGH. Layer: import tĩnh `@/server/spaces` trong `task-calendar.ts` chấp nhận được (mọi route import `task-calendar` động; `spaces.ts` chỉ nạp `googleapis` động). Security: id xác định không khai thác được (id theo từng lịch, mọi lời gọi bằng token của chính user, `calendarEventId` không nhận từ input); phân quyền xoá không gian đúng; log không lộ tiêu đề / id / token.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/server/task-calendar.ts` `deleteEventsInChunks` | Ngân sách 8 s chỉ kiểm trước mỗi lô; lô bắt đầu ở 7,99 s còn chạy thêm tới 4 s → DELETE không gian ~12 s sau khi đã xoá DB; host giới hạn 10 s có thể cắt hàm, người dùng thấy lỗi dù đã xoá | typescript, layer (LOW) |
+| R2 | LOW | `docs/04-architecture.md`, `docs/02` | "ngân sách 8 s" chưa nói rõ cách tính | layer |
+| R3 | LOW | `src/server/task-calendar.ts` `deleteSpaceWithCalendarEvents` | Đọc rồi mới xoá, không atomic: công việc bật lịch trong khe giữa hai bước → sự kiện mồ côi | typescript, layer, security |
+| R4 | LOW | `src/server/task-calendar.ts` `deleteEventQuietly` | `catch {}` nuốt lỗi ném, không log tên lỗi (đếm vào `failed` của dòng log tổng) | typescript |
+| R5 | LOW | `deleteEventsInChunks` + `calendar-task-events.ts` `getCalendar` | 5 lời gọi song song, mỗi cái tự `getGoogleAuth` → token hết hạn thì tới 5 lần refresh / ghi token cùng lúc | typescript |
+| R6 | LOW | `src/server/task-calendar.ts` `patchIfChangedSince` | R8 đọc ở T1, PATCH khác ghi + sync ở T2, patch của R8 gửi giá trị T1 → sự kiện lệch tới lần sửa sau; comment chưa nói | typescript |
+| R7 | LOW | `src/server/google/calendar-task-events.ts` `restoreEvent` | Patch-khôi phục không kiểm `extendedProperties.private.taskeoTaskId` → người **đã có quyền sửa lịch** tạo sẵn sự kiện id D thì bị ghi đè khi bật (ảnh hưởng không đáng kể) | security |
+| R8 | LOW | `calendar-task-events.ts` `eventIdBytes` | Chuỗi băm `prefix:userId:taskId` mơ hồ nếu id có `:` (cuid không có) | security |
+| R9 | LOW | `src/server/task-calendar.test.ts` | Test ngân sách dùng đồng hồ giả chỉ tiến trong `deleteEvent` (không bắt vượt ngân sách thật); kiểm "không log id" bằng `not.toContain("event")` | typescript |
 
 ## 5. Fix bug
 
