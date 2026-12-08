@@ -1,0 +1,521 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Task } from "@/domain/types";
+
+const { db, getTask, deleteTask } = vi.hoisted(() => ({
+  db: { task: { findFirst: vi.fn(), updateMany: vi.fn() } },
+  getTask: vi.fn(),
+  deleteTask: vi.fn(),
+}));
+
+vi.mock("@/server/db", () => ({ prisma: db }));
+vi.mock("@/server/tasks", () => ({ getTask, deleteTask }));
+// Mặc định deps import động module Google: test luôn tiêm deps giả, module thật không được nạp.
+vi.mock("@/server/google/calendar-task-events", () => {
+  throw new Error("Không được nạp module Google trong test này");
+});
+
+import {
+  deleteTaskWithCalendarEvent,
+  disableTaskCalendar,
+  enableTaskCalendar,
+  syncTaskCalendarAfterUpdate,
+  type TaskCalendarDeps,
+} from "./task-calendar";
+
+const USER = "user-1";
+const ID = "t1";
+const TITLE = "Nộp báo cáo bí mật";
+const DUE = new Date("2026-12-20T00:00:00.000Z");
+const OLD_EVENT = "oldevent00";
+const NEW_EVENT = "newevent00";
+const { task } = db;
+
+function makeTask(overrides: Partial<Task> = {}): Task {
+  return {
+    id: ID,
+    spaceId: null,
+    projectId: null,
+    title: TITLE,
+    description: "",
+    status: "TODO",
+    priority: "MEDIUM",
+    dueDate: "2026-12-20",
+    completedAt: null,
+    addToCalendar: false,
+    linkedFileIds: [],
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+interface Row {
+  id: string;
+  title: string;
+  dueDate: Date | null;
+  calendarEventId: string | null;
+}
+
+function row(overrides: Partial<Row> = {}): Row {
+  return { id: ID, title: TITLE, dueDate: DUE, calendarEventId: null, ...overrides };
+}
+
+function makeDeps() {
+  return {
+    upsertEvent: vi.fn<TaskCalendarDeps["upsertEvent"]>(),
+    patchEvent: vi.fn<TaskCalendarDeps["patchEvent"]>(),
+    deleteEvent: vi.fn<TaskCalendarDeps["deleteEvent"]>(),
+  };
+}
+
+function expectedBody(title = TITLE, start = "2026-12-20", end = "2026-12-21") {
+  return {
+    summary: title,
+    start: { date: start },
+    end: { date: end },
+    transparency: "transparent",
+    extendedProperties: { private: { taskeoTaskId: ID } },
+  };
+}
+
+/** Mọi lời gọi Prisma phải lọc theo userId. */
+function expectAllWhereHaveUserId(): void {
+  for (const mock of [task.findFirst, task.updateMany]) {
+    for (const [args] of mock.mock.calls) expect(args.where.userId).toBe(USER);
+  }
+  for (const mock of [getTask, deleteTask]) {
+    for (const call of mock.mock.calls) expect(call[0]).toBe(USER);
+  }
+}
+
+/** Không dòng log nào chứa tiêu đề công việc. */
+function expectLogsWithoutTitle(...spies: Array<ReturnType<typeof vi.spyOn>>): void {
+  for (const spy of spies) {
+    for (const call of spy.mock.calls) expect(JSON.stringify(call)).not.toContain(TITLE);
+  }
+}
+
+let errorSpy: ReturnType<typeof vi.spyOn>;
+let warnSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  expectAllWhereHaveUserId();
+  expectLogsWithoutTitle(errorSpy, warnSpy);
+  errorSpy.mockRestore();
+  warnSpy.mockRestore();
+});
+
+describe("enableTaskCalendar", () => {
+  it("không có công việc → not_found, không gọi Google, không ghi DB", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(null);
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+
+    expect(task.findFirst).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER },
+      select: { id: true, title: true, dueDate: true, calendarEventId: true },
+    });
+    expect(deps.upsertEvent).not.toHaveBeenCalled();
+    expect(task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("chưa có hạn chót → no_due_date, không gọi Google, không ghi DB", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ dueDate: null }));
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "no_due_date" });
+
+    expect(deps.upsertEvent).not.toHaveBeenCalled();
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+    expect(task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["not_connected", "error"] as const)("Google trả %s → trả lỗi, không ghi DB", async (kind) => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row());
+    deps.upsertEvent.mockResolvedValue({ kind });
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: kind });
+
+    expect(task.updateMany).not.toHaveBeenCalled();
+    expect(getTask).not.toHaveBeenCalled();
+  });
+
+  it("chưa có sự kiện → upsert với null + body cả ngày, ghi có điều kiện calendarEventId: null, trả task đọc lại", async () => {
+    const deps = makeDeps();
+    const stored = makeTask({ addToCalendar: true });
+    task.findFirst.mockResolvedValue(row());
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(stored);
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: stored });
+
+    expect(deps.upsertEvent).toHaveBeenCalledWith(USER, null, expectedBody());
+    expect(task.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER, calendarEventId: null, dueDate: { not: null } },
+      data: { calendarEventId: NEW_EVENT },
+    });
+    expect(getTask).toHaveBeenCalledWith(USER, ID);
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("đã có sự kiện → upsert với id cũ, where calendarEventId: id cũ", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: OLD_EVENT });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(makeTask({ addToCalendar: true }));
+
+    const result = await enableTaskCalendar(USER, ID, deps);
+
+    expect(result.ok).toBe(true);
+    expect(deps.upsertEvent).toHaveBeenCalledWith(USER, OLD_EVENT, expectedBody());
+    expect(task.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER, calendarEventId: OLD_EVENT, dueDate: { not: null } },
+      data: { calendarEventId: OLD_EVENT },
+    });
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("thua đua (count 0) → xoá sự kiện vừa tạo rồi trả task đọc lại (của request thắng)", async () => {
+    const deps = makeDeps();
+    const winner = makeTask({ addToCalendar: true });
+    task.findFirst
+      .mockResolvedValueOnce(row())
+      .mockResolvedValueOnce({ calendarEventId: "winnerevent" });
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(winner);
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: winner });
+
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent.mock.invocationCallOrder[0]).toBeLessThan(getTask.mock.invocationCallOrder[0]);
+  });
+
+  it("count 0 nhưng DB đang trỏ đúng sự kiện này → không xoá", async () => {
+    const deps = makeDeps();
+    task.findFirst
+      .mockResolvedValueOnce(row({ calendarEventId: OLD_EVENT }))
+      .mockResolvedValueOnce({ calendarEventId: OLD_EVENT });
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: OLD_EVENT });
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(makeTask({ addToCalendar: true }));
+
+    expect((await enableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("count 0 và xoá bù ném lỗi → vẫn trả task đọc lại, không ném", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValueOnce(row()).mockResolvedValueOnce({ calendarEventId: null });
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    deps.deleteEvent.mockRejectedValue(new Error("boom"));
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(makeTask());
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: makeTask() });
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+  });
+
+  it("count 0 và công việc đã bị xoá → xoá sự kiện vừa tạo, not_found", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValueOnce(row()).mockResolvedValueOnce(null);
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(null);
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+  });
+});
+
+describe("disableTaskCalendar", () => {
+  it("không có công việc → not_found, không gọi Google", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(null);
+
+    expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+    expect(task.findFirst).toHaveBeenCalledWith({ where: { id: ID, userId: USER }, select: { calendarEventId: true } });
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("chưa có calendarEventId → không gọi Google, không ghi DB, trả task", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: null });
+    getTask.mockResolvedValue(makeTask());
+
+    expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: makeTask() });
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+    expect(task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["ok", "gone", "not_connected"] as const)(
+    "delete trả %s → calendarEventId = null có điều kiện, trả task đọc lại",
+    async (kind) => {
+      const deps = makeDeps();
+      const stored = makeTask({ addToCalendar: false });
+      task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+      deps.deleteEvent.mockResolvedValue({ kind });
+      task.updateMany.mockResolvedValue({ count: 1 });
+      getTask.mockResolvedValue(stored);
+
+      expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: stored });
+
+      expect(deps.deleteEvent).toHaveBeenCalledWith(USER, OLD_EVENT);
+      expect(task.updateMany).toHaveBeenCalledWith({
+        where: { id: ID, userId: USER, calendarEventId: OLD_EVENT },
+        data: { calendarEventId: null },
+      });
+    },
+  );
+
+  it("not_connected → log đúng một dòng ngắn (không title, không id sự kiện)", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "not_connected" });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(makeTask());
+
+    await disableTaskCalendar(USER, ID, deps);
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warnSpy.mock.calls[0])).not.toContain(OLD_EVENT);
+    expect(warnSpy.mock.calls[0][1]).toMatchObject({ userId: USER, taskId: ID });
+  });
+
+  it("delete lỗi → error, DB giữ nguyên", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "error" });
+
+    expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "error" });
+    expect(task.updateMany).not.toHaveBeenCalled();
+    expect(getTask).not.toHaveBeenCalled();
+  });
+
+  it("công việc bị xoá giữa chừng → not_found", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(null);
+
+    expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("syncTaskCalendarAfterUpdate", () => {
+  const enabled = makeTask({ addToCalendar: true });
+
+  it("addToCalendar false → trả task, không đọc DB, không gọi Google", async () => {
+    const deps = makeDeps();
+    const plain = makeTask();
+
+    expect(await syncTaskCalendarAfterUpdate(USER, plain, { title: "Mới" }, deps)).toBe(plain);
+    expect(task.findFirst).not.toHaveBeenCalled();
+    expect(deps.patchEvent).not.toHaveBeenCalled();
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("chỉ đổi priority → không gọi Google", async () => {
+    const deps = makeDeps();
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { priority: "HIGH" }, deps)).toBe(enabled);
+    expect(task.findFirst).not.toHaveBeenCalled();
+    expect(deps.patchEvent).not.toHaveBeenCalled();
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("đổi title → patch với giá trị đọc lại từ DB (không phải input), trả task gốc", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(
+      row({ title: "Tên trong DB", dueDate: new Date("2026-12-31T00:00:00.000Z"), calendarEventId: OLD_EVENT }),
+    );
+    deps.patchEvent.mockResolvedValue({ kind: "ok" });
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Tên trong input" }, deps)).toBe(enabled);
+
+    expect(task.findFirst).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER },
+      select: { id: true, title: true, dueDate: true, calendarEventId: true },
+    });
+    expect(deps.patchEvent).toHaveBeenCalledWith(USER, OLD_EVENT, expectedBody("Tên trong DB", "2026-12-31", "2027-01-01"));
+    expect(task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("đổi dueDate → patch", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+    deps.patchEvent.mockResolvedValue({ kind: "ok" });
+
+    await syncTaskCalendarAfterUpdate(USER, enabled, { dueDate: "2026-12-20" }, deps);
+
+    expect(deps.patchEvent).toHaveBeenCalledWith(USER, OLD_EVENT, expectedBody());
+  });
+
+  it("dueDate null → delete sự kiện, null có điều kiện, trả task đọc lại (addToCalendar false)", async () => {
+    const deps = makeDeps();
+    const cleared = makeTask({ dueDate: null, addToCalendar: false });
+    task.findFirst.mockResolvedValue(row({ dueDate: null, calendarEventId: OLD_EVENT }));
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(cleared);
+
+    const result = await syncTaskCalendarAfterUpdate(USER, makeTask({ dueDate: null, addToCalendar: true }), { dueDate: null }, deps);
+
+    expect(result).toEqual(cleared);
+    expect(result.addToCalendar).toBe(false);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, OLD_EVENT);
+    expect(deps.patchEvent).not.toHaveBeenCalled();
+    expect(task.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER, calendarEventId: OLD_EVENT },
+      data: { calendarEventId: null },
+    });
+  });
+
+  it.each(["error", "not_connected"] as const)("dueDate null mà delete trả %s → vẫn đặt null", async (kind) => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ dueDate: null, calendarEventId: OLD_EVENT }));
+    deps.deleteEvent.mockResolvedValue({ kind });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(makeTask({ dueDate: null }));
+
+    const result = await syncTaskCalendarAfterUpdate(USER, makeTask({ dueDate: null, addToCalendar: true }), { dueDate: null }, deps);
+
+    expect(result.addToCalendar).toBe(false);
+    expect(task.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER, calendarEventId: OLD_EVENT },
+      data: { calendarEventId: null },
+    });
+  });
+
+  it("patch gone → null có điều kiện, trả task đọc lại", async () => {
+    const deps = makeDeps();
+    const reread = makeTask({ addToCalendar: false, title: "Mới" });
+    task.findFirst.mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+    deps.patchEvent.mockResolvedValue({ kind: "gone" });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(reread);
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Mới" }, deps)).toEqual(reread);
+    expect(task.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER, calendarEventId: OLD_EVENT },
+      data: { calendarEventId: null },
+    });
+  });
+
+  it.each(["error", "not_connected"] as const)("patch %s → trả task gốc, không ghi DB", async (kind) => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+    deps.patchEvent.mockResolvedValue({ kind });
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Mới" }, deps)).toBe(enabled);
+    expect(task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("prisma ném → trả task gốc, không ném, log một dòng an toàn", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockRejectedValue(Object.assign(new Error(`P1001 ${TITLE}`), { code: "P1001" }));
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Mới" }, deps)).toBe(enabled);
+
+    expect(deps.patchEvent).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][1]).toEqual({ userId: USER, taskId: ID, op: "sync", error: "Error" });
+  });
+
+  it("deps ném (vd. import lỗi) → trả task gốc, không ném", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+    deps.patchEvent.mockRejectedValue(new TypeError("boom"));
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Mới" }, deps)).toBe(enabled);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("DB không còn calendarEventId (tắt đồng thời) → không gọi Google, addToCalendar false", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row({ calendarEventId: null }));
+
+    const result = await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Mới" }, deps);
+
+    expect(result).toEqual({ ...enabled, addToCalendar: false });
+    expect(deps.patchEvent).not.toHaveBeenCalled();
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("công việc không còn trong DB → trả task gốc, không gọi Google", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(null);
+
+    expect(await syncTaskCalendarAfterUpdate(USER, enabled, { title: "Mới" }, deps)).toBe(enabled);
+    expect(deps.patchEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteTaskWithCalendarEvent", () => {
+  it("có sự kiện → deleteTask rồi xoá sự kiện, true", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deleteTask.mockResolvedValue(true);
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+
+    expect(await deleteTaskWithCalendarEvent(USER, ID, deps)).toBe(true);
+
+    expect(task.findFirst).toHaveBeenCalledWith({ where: { id: ID, userId: USER }, select: { calendarEventId: true } });
+    expect(deleteTask).toHaveBeenCalledWith(USER, ID);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, OLD_EVENT);
+    expect(deleteTask.mock.invocationCallOrder[0]).toBeLessThan(deps.deleteEvent.mock.invocationCallOrder[0]);
+  });
+
+  it.each([
+    ["trả error", () => Promise.resolve({ kind: "error" as const })],
+    ["ném", () => Promise.reject(new Error("boom"))],
+  ])("Google %s → vẫn true, không ném", async (_label, impl) => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deleteTask.mockResolvedValue(true);
+    deps.deleteEvent.mockImplementation(impl);
+
+    expect(await deleteTaskWithCalendarEvent(USER, ID, deps)).toBe(true);
+  });
+
+  it("không có calendarEventId → không gọi Google", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: null });
+    deleteTask.mockResolvedValue(true);
+
+    expect(await deleteTaskWithCalendarEvent(USER, ID, deps)).toBe(true);
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("deleteTask false → false, không gọi Google", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deleteTask.mockResolvedValue(false);
+
+    expect(await deleteTaskWithCalendarEvent(USER, ID, deps)).toBe(false);
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("không tìm thấy công việc → kết quả deleteTask, không gọi Google", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(null);
+    deleteTask.mockResolvedValue(false);
+
+    expect(await deleteTaskWithCalendarEvent(USER, ID, deps)).toBe(false);
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+});
