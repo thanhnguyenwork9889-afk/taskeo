@@ -1,6 +1,7 @@
 import { isDriveFileItem } from "@/domain/drive-files";
 import type { DocKind, DriveFileItem } from "@/domain/types";
 import { isDriveUrl } from "@/domain/validation";
+import { isTimeoutSignal } from "./abort-signal";
 import { ApiEnvelopeError, isRecord, requestJson } from "./api-envelope";
 
 // Gọi API cho hộp thoại tạo tài liệu ở chế độ configured (T017): `GET /api/spaces`,
@@ -109,10 +110,6 @@ export function fetchApiProjects(spaceId: string, signal?: AbortSignal): Promise
   return requestJson(`${SPACES_PATH}/${encodeURIComponent(spaceId)}/projects`, { signal }, namedOptionsFromBody);
 }
 
-function isTimeout(signal: AbortSignal): boolean {
-  return signal.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError";
-}
-
 /**
  * Tạo file Google trống trong thư mục Drive (`POST /api/files`, 201 `{ data: { file } }`). Quá `timeoutMs`
  * → `CreateDocRequestError` status 0, code `CREATE_DOC_TIMEOUT_CODE` (file có thể đã được tạo).
@@ -131,7 +128,7 @@ export async function postDriveFile(
   try {
     return await requestJson(FILES_PATH, init, fileFromBody);
   } catch (error) {
-    if (isTimeout(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (isTimeoutSignal(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }

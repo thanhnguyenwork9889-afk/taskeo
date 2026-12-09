@@ -10,6 +10,7 @@ import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
+import { TASK_FILES_LOAD_TIMEOUT_MS } from "./task-files-api";
 import { TaskKanban } from "./task-kanban";
 
 // Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.
@@ -441,6 +442,39 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
     expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(2);
   });
+
+  it("GET file của công việc treo → quá hạn hiện khối lỗi + Thử lại, không kẹt khung chờ (T042 · P4)", async () => {
+    // Chỉ hạn của GET danh sách hết ngay; mọi `AbortSignal.timeout` khác giữ bản gốc.
+    const original = AbortSignal.timeout.bind(AbortSignal);
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      ms === TASK_FILES_LOAD_TIMEOUT_MS ? AbortSignal.abort(new DOMException("t", "TimeoutError")) : original(ms),
+    );
+    try {
+      const server = fakeServer(() => undefined);
+      // GET danh sách treo tới khi signal abort rồi reject bằng lý do của signal; request khác qua server giả.
+      const hanging = vi.fn((init: RequestInit) => {
+        const { signal } = init;
+        return new Promise<Response>((_, reject) => {
+          if (!signal) return;
+          if (signal.aborted) return reject(signal.reason);
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      });
+      vi.stubGlobal("fetch", (input: RequestInfo | URL, init: RequestInit = {}) =>
+        String(input) === TASK_FILES_URL && (init.method ?? "GET") === "GET" ? hanging(init) : server.fetchMock(input, init),
+      );
+      renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
+
+      // Query thử lại 1 lần (retry của từng query) → chờ quá 1 s; để dư hạn cho máy CI chậm.
+      const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 5000 });
+      const alert = retry.closest("[role=alert]");
+      expect(alert).toHaveTextContent("Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.");
+      expect(screen.queryByRole("status", { name: "Đang tải tài liệu" })).not.toBeInTheDocument();
+      expect(hanging).toHaveBeenCalledTimes(2);
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  }, 10_000);
 
   it("Picker đang nạp / đang chọn → ô chọn và nút X khoá, section aria-busy (R1)", async () => {
     resetFakePicker();

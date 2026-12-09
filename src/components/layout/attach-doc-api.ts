@@ -1,4 +1,5 @@
 import type { DriveFileItem, PickerTokenResponse } from "@/domain/types";
+import { eitherSignal, isTimeoutSignal } from "./abort-signal";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, fileFromBody, requestJson } from "./create-doc-api";
 
 // Gọi API cho hộp thoại "Gắn file từ Drive" ở chế độ configured (T018): `GET /api/drive/picker-token`,
@@ -43,25 +44,6 @@ function pickerTokenFromBody(body: unknown): PickerTokenResponse | null {
   return { accessToken, expiresAt, developerKey, appId };
 }
 
-function isTimeout(signal: AbortSignal): boolean {
-  return signal.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError";
-}
-
-/** Signal abort khi một trong hai abort (lý do của signal abort trước). Dùng `AbortSignal.any` nếu có. */
-function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
-  if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
-  const controller = new AbortController();
-  const source = [a, b].find((signal) => signal.aborted);
-  if (source) {
-    controller.abort(source.reason);
-    return controller.signal;
-  }
-  for (const signal of [a, b]) {
-    signal.addEventListener("abort", () => controller.abort(signal.reason), { once: true, signal: controller.signal });
-  }
-  return controller.signal;
-}
-
 /**
  * Access token ngắn hạn + cấu hình Picker. Chỉ gọi khi người dùng bấm chọn file; không cache. Quá `timeoutMs`
  * → `CreateDocRequestError` status 0, code `timeout`; `signal` ngoài abort → ném lại lỗi abort.
@@ -75,7 +57,7 @@ export async function fetchPickerToken(
   try {
     return await requestJson(PICKER_TOKEN_PATH, { signal: combined, cache: "no-store" }, pickerTokenFromBody);
   } catch (error) {
-    if (!signal?.aborted && isTimeout(timeout)) throw new CreateDocRequestError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (!signal?.aborted && isTimeoutSignal(timeout)) throw new CreateDocRequestError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }
@@ -98,7 +80,7 @@ export async function postAttachFile(
   try {
     return await requestJson(ATTACH_FILE_PATH, init, fileFromBody);
   } catch (error) {
-    if (isTimeout(signal)) throw new CreateDocRequestError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (isTimeoutSignal(signal)) throw new CreateDocRequestError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }

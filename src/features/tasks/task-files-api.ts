@@ -1,3 +1,4 @@
+import { eitherSignal, isTimeoutSignal } from "@/components/layout/abort-signal";
 import { API_FALLBACK_MESSAGE, ApiEnvelopeError, isRecord, requestJson } from "@/components/layout/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE, withSafeUrl } from "@/components/layout/create-doc-api";
 import { DOC_KINDS } from "@/domain/labels";
@@ -13,6 +14,11 @@ import { isDriveUrl } from "@/domain/validation";
 export const TASK_FILE_CLIENT_TIMEOUT_MS = 45_000;
 /** Hạn chờ `DELETE /api/tasks/[id]/files/[driveFileId]` ở client; server chỉ xoá bản ghi DB, không gọi Google. */
 export const TASK_FILE_DETACH_TIMEOUT_MS = 15_000;
+/**
+ * Hạn chờ `GET /api/tasks/[id]/files` ở client (T042). Route chỉ đọc DB, không gọi Google; query còn được thử
+ * lại 1 lần khi lỗi mạng / quá hạn nên lấy 10 s (nhỏ hơn 15 s của DELETE).
+ */
+export const TASK_FILES_LOAD_TIMEOUT_MS = 10_000;
 const TIMEOUT_MESSAGE = "Máy chủ phản hồi quá lâu";
 
 /** Đường dẫn `/api/tasks/<id>/files` (id được encode). */
@@ -53,13 +59,24 @@ function fileFromBody(body: unknown): TaskFileItem | null {
   return toTaskFileItem(body.data.file);
 }
 
-/** File Drive đã gắn vào công việc (`GET /api/tasks/[id]/files`, mới gắn nhất trước). */
-export function fetchTaskFiles(taskId: string, signal?: AbortSignal): Promise<TaskFileItem[]> {
-  return requestJson(taskFilesPath(taskId), { signal }, filesFromBody);
-}
-
-function isTimeout(signal: AbortSignal): boolean {
-  return signal.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError";
+/**
+ * File Drive đã gắn vào công việc (`GET /api/tasks/[id]/files`, mới gắn nhất trước). `signal` (của query) được
+ * gộp với hạn `timeoutMs`. Quá hạn → `ApiEnvelopeError` status 0, code `CREATE_DOC_TIMEOUT_CODE`; `signal` ngoài
+ * abort → ném lại lỗi abort gốc (không đổi thành lỗi quá hạn).
+ */
+export async function fetchTaskFiles(
+  taskId: string,
+  signal?: AbortSignal,
+  { timeoutMs = TASK_FILES_LOAD_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<TaskFileItem[]> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const combined = signal ? eitherSignal(signal, timeout) : timeout;
+  try {
+    return await requestJson(taskFilesPath(taskId), { signal: combined }, filesFromBody);
+  } catch (error) {
+    if (!signal?.aborted && isTimeoutSignal(timeout)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    throw error;
+  }
 }
 
 /**
@@ -81,7 +98,7 @@ export async function postTaskFile(
   try {
     return await requestJson(taskFilesPath(taskId), init, fileFromBody);
   } catch (error) {
-    if (isTimeout(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (isTimeoutSignal(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }
@@ -101,7 +118,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   try {
     return await fetch(url, { ...init, signal });
   } catch (error) {
-    if (isTimeout(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (isTimeoutSignal(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }
