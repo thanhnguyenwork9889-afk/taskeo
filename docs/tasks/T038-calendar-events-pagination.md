@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T038-calendar-events-pagination` |
 | Tạo từ | `develop` @ `241240c` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T88** "Lịch: phân trang events.list (lịch dày đang mất các ngày cuối cửa sổ)".
@@ -73,11 +73,18 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`; `typescript-reviewer` + `security-reviewer` không có trong phiên nên một agent `general-purpose` đóng hai vai (diff đụng `src/server/google`, `src/app/api`).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `docs/04-architecture.md:65` | Còn ghi `RANGE_EVENTS_LIMIT = 250`, mâu thuẫn dòng 45 (giờ là 2000) | layer |
+| R2 | LOW | `docs/tasks/README.md` dòng T038 | Trạng thái `3-build` lệch file nhiệm vụ (`4-review`) | layer |
+| R3 | LOW | file nhiệm vụ mục 1 | AC1–AC9 chưa đánh dấu | layer |
+| R4 | LOW | `src/server/google/calendar-events.ts:163-222` | `readCalendarEvents` > 50 dòng (phần lớn là comment); có thể tách vòng phân trang | layer |
+| R5 | LOW | `src/server/google/calendar-events.ts:198-207` | Trang 8 có token mà phía sau rỗng → `truncated: true` báo dư (không mất dữ liệu) | typescript |
+| R6 | LOW | `src/server/google/calendar-events.ts:204` | Chỉ so với token vừa gửi; chu kỳ A → B → A (Google trả sai) đọc lại trang tới trần 8, gộp trùng | typescript |
+| R7 | LOW | `src/domain/labels.ts:143` | Ghi chú nói "chỉ hiện 2000 sự kiện đầu" trong khi số thật có thể ít hơn (phần tử lạ bị bỏ, trang cuối < 250) | typescript |
+| R8 | LOW | `src/app/api/calendar/events/route.ts:84` | Một request = tới 8 lần `events.list`, route chưa rate limit → nhân quota | security |
 
 ## 5. Fix bug
 
