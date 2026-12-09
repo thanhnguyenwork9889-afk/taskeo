@@ -1,0 +1,103 @@
+# T037 · Làm mới danh sách file của Ctrl+K ngay sau khi tạo / gắn / bỏ gắn tài liệu
+
+| | |
+|---|---|
+| Nhánh | `fix/T037-refresh-files-after-create` |
+| Tạo từ | `develop` @ `7a72fb7` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T87** "Làm mới danh sách file ngay sau khi tạo / gắn tài liệu (hộp thoại Ctrl+K đang trễ tới 60 s)".
+
+## 1. Docs – yêu cầu
+
+**Bối cảnh:** T023 cho hộp thoại tìm kiếm Ctrl+K khoá query riêng `SEARCH_FILES_QUERY_KEY = ["search","files"]` (không chia cache với `["drive-files", …]`, xem T023 · R1). Ba chỗ ghi làm đổi danh sách file Drive chỉ invalidate tiền tố `DRIVE_FILES_QUERY_KEY`:
+
+- `src/components/layout/use-create-doc-submit.ts` — tạo Doc / Sheet / Slide (`POST /api/files`);
+- `src/components/layout/use-attach-doc.ts` — gắn file bằng Google Picker (`POST /api/files/attach`);
+- `src/features/docs/use-unlink-drive-file.ts` — bỏ gắn lối tắt (`DELETE /api/files/[id]`, T035).
+
+Vì vậy danh sách Tài liệu của Ctrl+K giữ bản cũ tới khi hết `staleTime` 60 s.
+
+**Mục tiêu:** sau mỗi lần tạo / gắn / bỏ gắn tài liệu thành công, mọi danh sách file Drive — kể cả của hộp thoại Ctrl+K — được invalidate ngay, mà vẫn giữ khoá riêng của T023 (không chia cache).
+
+**Phạm vi:**
+- Một nguồn duy nhất liệt kê các khoá danh sách file Drive cần làm mới (`DRIVE_FILES_QUERY_KEY` + `SEARCH_FILES_QUERY_KEY`), và một hàm làm mới dùng chung cho ba chỗ ghi ở trên.
+- Ba chỗ ghi chuyển sang dùng hàm đó; giữ nguyên thời điểm gọi hiện tại (tạo: sau khi thành công; gắn: sau khi tạo lối tắt; bỏ gắn: thành công hoặc lỗi thuộc `unlinkErrorRefreshesList`, vẫn `await` để nút giữ khoá tới khi refetch xong).
+- Sửa comment trong `search-query.ts`, `query-keys.ts` và docs 04 / 06 đang ghi "trễ tối đa 60 s".
+
+**Ngoài phạm vi:**
+- Gộp cache / options của hộp thoại với `["drive-files"]` (T023 đã thử và hoàn nguyên).
+- Đổi `SEARCH_STALE_TIME_MS` hay `staleTime` của các nguồn khác.
+- Gắn / bỏ gắn file vào công việc (`/api/tasks/[id]/files`, T033): không tạo lối tắt, không đổi danh sách `/api/files`.
+- Đổi tên file trên Drive (T85), phân trang (T86).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Tạo tài liệu thành công → query `["search","files"]` trong cache bị invalidate (cùng lượt với `["drive-files", …]`); tạo thất bại → không invalidate gì.
+- [ ] Gắn file bằng Picker thành công → `["search","files"]` và `["drive-files", …]` bị invalidate, kể cả khi hộp thoại đã bị gỡ.
+- [ ] Bỏ gắn thành công, hoặc lỗi thuộc `unlinkErrorRefreshesList` → `["search","files"]` cũng bị invalidate; mutation chỉ hết `pending` sau khi các lượt làm mới xong.
+- [ ] Ba thao tác trên **không** invalidate `["search","tasks" | "spaces" | "projects"]`.
+- [ ] Khoá riêng của T023 giữ nguyên: test chốt "bốn khoá search khác `hashKey` và không là tiền tố của khoá drive-files" vẫn xanh.
+- [ ] Mỗi tiêu chí trên có test đỏ được (tạm phá chỗ sửa → đúng ca đó đỏ), ghi ở mục 3.
+- [ ] Comment code và docs 04 / 06 không còn ghi danh sách Ctrl+K trễ tới 60 s sau tạo / gắn.
+- [ ] typecheck, lint, test, build xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (mục `query-keys.ts`), 06 API (đoạn hộp thoại Ctrl+K).
+
+## 2. Kế hoạch từng phần
+
+(Agent `planner` không có trong repo này; kế hoạch do Claude lập.)
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Thêm `driveFileListKeys()` vào `query-keys.ts` (trả mảng mới `[DRIVE_FILES_QUERY_KEY, SEARCH_FILES_QUERY_KEY]`) và `invalidateDriveFileLists(queryClient)` trong file mới `components/layout/invalidate-drive-files.ts` (`Promise.all` các `invalidateQueries`, trả promise). Sửa comment `query-keys.ts`, `search-query.ts` | `src/components/layout/query-keys.ts`, `src/components/layout/invalidate-drive-files.ts` (mới), `src/components/layout/search-query.ts` | `feature-builder` | `query-keys.test.ts`: danh sách gồm đúng hai khoá, là mảng mới mỗi lần, khớp tiền tố `driveFilesQueryKey({limit:100})` và `SEARCH_FILES_QUERY_KEY` nhưng không khớp ba khoá search còn lại. `invalidate-drive-files.test.ts` (QueryClient thật): seed 5 query (`drive-files`, 4 khoá search) → chỉ `drive-files` + `search/files` có `isInvalidated`; promise chỉ resolve sau khi các invalidate xong |
+| P2 | Ba chỗ ghi dùng `invalidateDriveFileLists`; bỏ import `DRIVE_FILES_QUERY_KEY` ở đó nếu không còn dùng. Cập nhật docs 04 / 06 | `use-create-doc-submit.ts`, `use-attach-doc.ts`, `features/docs/use-unlink-drive-file.ts`, `docs/04-architecture.md`, `docs/06-api.md` | `feature-builder` | `use-attach-doc.hook.test.tsx`: thêm khẳng định `["search","files"]` bị invalidate sau khi gắn. Test hook mới cho `use-create-doc-submit` (thành công → hai khoá invalidate; thất bại → không) và `use-unlink-drive-file` (thành công / lỗi làm mới → có `search/files`; `pending` giữ tới khi refetch xong), đặt tên `*.hook.test.tsx` |
+
+Rủi ro / phụ thuộc:
+- `use-unlink-drive-file` phải `await` cả hai lượt làm mới; dùng `Promise.all` để nút không mở khoá sớm.
+- Hộp thoại Ctrl+K đóng → query `search/files` không có observer, invalidate chỉ đánh dấu stale, lần mở sau tải lại: đúng ý. Đang mở → refetch ngay.
+- Demo: các query không tồn tại trong cache, invalidate là no-op; không thêm request.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+| P2 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T87 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
