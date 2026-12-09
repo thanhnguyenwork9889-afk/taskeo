@@ -1,0 +1,118 @@
+# T039 · `GET /api/activities?from=` để thẻ Hoạt động không sót cảnh báo trần 200
+
+| | |
+|---|---|
+| Nhánh | `feat/T039-activities-from-param` |
+| Tạo từ | `develop` @ `4e6a713` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T90** "Activities: thêm ?from= hoặc cờ hasMore để không sót khi chạm trần 200".
+
+## 1. Docs – yêu cầu
+
+**Bối cảnh:** thẻ "Hoạt động của tôi" (T022) gọi `GET /api/activities?limit=200` rồi đếm `task_done` theo
+7 ngày. Hai lỗ hổng: (1) route trả mọi loại hoạt động, nên người dùng nhiều hoạt động khác bị cắt mất các
+ngày đầu cửa sổ; (2) `server/activities.ts` loại bản ghi `type` lạ **sau** `take: limit`, nên một lượt đã
+chạm trần vẫn có thể trả ít hơn `limit` và `activityWindowComplete` (dựa vào `length < limit`) bỏ sót
+cảnh báo "Chỉ tính 200 hoạt động gần nhất".
+
+**Hướng chọn:** `?from=` (sheet cho chọn `?from=` hoặc `hasMore`). Giữ nguyên hình dạng phản hồi
+`{ data: Activity[] }` để không phá `workspace-api.ts` và parser của thẻ; cờ `hasMore` sẽ buộc đổi hình
+dạng. Lọc `type` ngay trong truy vấn DB để "đủ `limit` phần tử" ⇔ "đã chạm trần".
+
+**Mục tiêu:** thẻ chỉ tải hoạt động trong cửa sổ 7 ngày và cảnh báo trần chính xác (không bao giờ bỏ sót).
+
+**Phạm vi:**
+- `GET /api/activities` nhận thêm `?from=` (tuỳ chọn): mốc thời gian ISO 8601 **có** múi giờ (`Z` hoặc
+  `±hh:mm`); chỉ trả bản ghi `createdAt >= from`. Sai định dạng / gửi lặp → 400. Chuỗi rỗng coi như không gửi
+  (theo quy ước query hiện có).
+- `listActivities` lọc `type ∈ ACTIVITY_TYPES` trong `where` của Prisma (thay vì lọc sau `take`); vẫn giữ
+  `activityFromRecord` làm lưới cuối.
+- Thẻ Hoạt động gửi `from` = 0 giờ (giờ máy người dùng) của ngày đầu cửa sổ (`completionWindowStart(today)`);
+  query key mang `from`, nên sang ngày mới thì tải lại đúng cửa sổ mới.
+- `activityWindowComplete` viết lại theo ngữ nghĩa mới: mọi phần tử đã nằm trong cửa sổ, nên
+  `length >= limit` → có thể thiếu → cảnh báo; `length < limit` → đủ. Bỏ đoạn "hạn chế đã biết".
+- `docs/06-api.md` cập nhật mô tả route, mục Activity và đoạn ghi chú T022 / T029.
+
+**Ngoài phạm vi:**
+- Cờ `hasMore` / con trỏ phân trang; lọc theo `?type=`.
+- `src/store/workspace-api.ts` (vẫn gọi `?limit=200` không `from`, chỉ hưởng lợi từ lọc `type` trong DB).
+- Route thống kê thay cho `GET /api/tasks` (T91), rate limit (T73).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] AC1 `GET /api/activities?from=2026-12-03T00:00:00%2B07:00&limit=…` chỉ trả bản ghi có `createdAt >= from`
+  (test route / hàm truy vấn với Prisma mock: `where.createdAt.gte` đúng `Date` đã parse).
+- [ ] AC2 `from` sai (không phải ISO, thiếu múi giờ, ngày không tồn tại) → 400; `from` gửi hai lần → 400;
+  `from=` rỗng hoặc không gửi → hành vi cũ (không lọc thời gian).
+- [ ] AC3 Truy vấn Prisma có `type: { in: ACTIVITY_TYPES }` trong `where` (test khẳng định đối số `findMany`),
+  nên bản ghi `type` lạ không chiếm chỗ trong `take`.
+- [ ] AC4 Thẻ Hoạt động ở configured gọi `/api/activities?limit=200&from=<ISO của 0 giờ địa phương ngày đầu cửa sổ>`;
+  query key chứa `from`. Chế độ demo vẫn không gửi request nào.
+- [ ] AC5 `activityWindowComplete`: `length >= limit` → `false` (hiện "Chỉ tính 200 hoạt động gần nhất");
+  `length < limit` → `true`. Có test đột biến chứng minh test đỏ khi quay về logic cũ.
+- [ ] AC6 `GET /api/activities?limit=200` (không `from`, như `workspace-api.ts`) vẫn trả như trước, không lỗi.
+- [ ] AC7 `docs/06-api.md` mô tả `?from=` và việc lọc `type` trong DB; typecheck, lint, test, build xanh.
+
+**Tài liệu bị ảnh hưởng:** 06 API · 04 kiến trúc (nếu có nhắc thẻ Hoạt động / trần 200).
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Domain (chỉ phần này sửa `validation.ts`): `listActivitiesQuerySchema` thêm `from: emptyToUndefined(z.iso.datetime({ offset: true }))` → `Date \| undefined`; thêm `"from"` vào `LIST_ACTIVITIES_QUERY_KEYS`. `dates.ts` thêm `startOfLocalDayIso(date: ISODate)` = `new Date(y, m-1, d).toISOString()` | `src/domain/validation.ts`, `src/domain/dates.ts` | `feature-builder` | `validation.test.ts`: hợp lệ với `Z`, `+07:00`, có mili giây (`2026-12-03T00:00:00+07:00` → `2026-12-02T17:00:00.000Z`); lỗi khi thiếu múi giờ, `2026-02-31T00:00:00Z`, `2026-12-03`, `abc`, thiếu giây, `+24:00`; `""` / không gửi → `undefined`; `limit` như cũ. `dates.test.ts`: `getHours() === 0`, đúng ngày; một ca đổi `process.env.TZ` (khôi phục ở `afterEach`) |
+| P2 | Server: route truyền `from` xuống; `listActivities(userId, { limit, from? })`, `where` = `{ userId, type: { in: [...ACTIVITY_TYPES] }, ...(from && { createdAt: { gte: from } }) }`; giữ `activityFromRecord` làm lưới cuối; sửa JSDoc | `src/app/api/activities/route.ts`, `src/server/activities.ts` | `api-builder` | `server/activities.test.ts`: `findMany` có `type.in` (AC3), `createdAt.gte` đúng `Date` (AC1), không có `createdAt` khi thiếu `from` (AC6). `route.test.ts`: `from` sai → 400, gửi hai lần → 400, rỗng / không gửi → không `from`, `%2B07:00` → đúng `Date`. Sửa test cũ gọi `listActivities(userId, 200)`. Đột biến: bỏ `type.in`, bỏ `gte` |
+| P3 | Client: `activitiesUrl` thêm `from`; `activityWindowFrom(today)` = `startOfLocalDayIso(completionWindowStart(today))` trong `activity-card-state.ts`; `activitiesQueryOptions({ isDemo, limit, from })`, key `activitiesQueryKey({ limit, from })` (tiền tố giữ nguyên nên chỗ invalidate không đổi); hook lấy `today` từ `useUI()`; `activityWindowComplete(activities, limit)` = `limit <= 0 \|\| length < limit`, bỏ `windowStart` / `oldestActivityDate` / đoạn "hạn chế đã biết"; sửa lời gọi ở `activity-card.tsx` | `src/features/dashboard/activity-card-api.ts`, `activity-card-query.ts`, `activity-card-state.ts`, `use-activity-card.ts`, `activity-card.tsx` | `feature-builder` | `activity-card-api.test.ts`: URL có `from` đã encode (`%2B`), không `from` thì như cũ. `activity-card-query.test.ts`: key chứa `from`, hai ngày → hai key, demo `enabled: false`, `queryFn` gọi đúng URL (AC4). `activity-card-state.test.ts`: viết lại ca `activityWindowComplete` — `length === limit` → `false` kể cả khi bản ghi cũ nhất trước đầu cửa sổ (ca đột biến, logic cũ phải đỏ, AC5); `length < limit` → `true`; `activityWindowFrom` rơi vào 0 giờ ngày `today - 6` |
+| P4 | Docs: `06-api.md` (dòng route, mục Activity, ghi chú T022 / T029), `04-architecture.md` (thẻ Hoạt động: key mang `from`, cảnh báo theo `length >= limit`) | `docs/06-api.md`, `docs/04-architecture.md` | tự làm | — (4 lệnh xanh, AC7) |
+
+Thứ tự: P1 trước (P2 cần schema, P3 cần `startOfLocalDayIso`); P2 và P3 song song (không chung file); P4 cuối.
+
+Rủi ro / phụ thuộc:
+- Chỉ P1 sửa `validation.ts`; P2 chỉ import.
+- `workspace-api.ts` gọi `?limit=200` không `from`: không phải sửa; lọc `type` trong DB chỉ khiến bản ghi lạ không còn chiếm chỗ (có lợi).
+- `from` tính theo nửa đêm giờ máy; `today` của `useUI()` cũng là ngày địa phương nên khớp biểu đồ; sang ngày mới key đổi, thẻ tự tải lại.
+- Đúng 200 hoạt động trong cửa sổ → vẫn cảnh báo dù có thể đủ (dương tính giả, chấp nhận; không bao giờ bỏ sót).
+- Đổi `process.env.TZ` trong test phải khôi phục ở `afterEach`.
+
+Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T90 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
