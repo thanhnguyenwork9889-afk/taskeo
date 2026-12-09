@@ -1,3 +1,4 @@
+import { isTimeoutSignal } from "@/components/layout/abort-signal";
 import { API_FALLBACK_MESSAGE, ApiEnvelopeError, isRecord, requestJson } from "@/components/layout/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE, withSafeUrl } from "@/components/layout/create-doc-api";
 import { DOC_KINDS } from "@/domain/labels";
@@ -58,10 +59,6 @@ export function fetchTaskFiles(taskId: string, signal?: AbortSignal): Promise<Ta
   return requestJson(taskFilesPath(taskId), { signal }, filesFromBody);
 }
 
-function isTimeout(signal: AbortSignal): boolean {
-  return signal.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError";
-}
-
 /**
  * Gắn file vào công việc (`POST /api/tasks/[id]/files { driveFileId }`, 201 `{ data: { file } }`).
  * Quá `timeoutMs` → `ApiEnvelopeError` status 0, code `CREATE_DOC_TIMEOUT_CODE` (file có thể đã gắn).
@@ -81,7 +78,7 @@ export async function postTaskFile(
   try {
     return await requestJson(taskFilesPath(taskId), init, fileFromBody);
   } catch (error) {
-    if (isTimeout(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (isTimeoutSignal(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }
@@ -101,7 +98,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   try {
     return await fetch(url, { ...init, signal });
   } catch (error) {
-    if (isTimeout(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
+    if (isTimeoutSignal(signal)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;
   }
 }
