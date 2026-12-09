@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T038-calendar-events-pagination` |
 | Tạo từ | `develop` @ `241240c` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T88** "Lịch: phân trang events.list (lịch dày đang mất các ngày cuối cửa sổ)".
@@ -68,7 +68,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 | P1 | `22b75fd` | domain: PAGE_SIZE / MAX_PAGES / LIMIT = 2000, mặt nạ có `nextPageToken` (đột biến: bỏ token khỏi mặt nạ, MAX_PAGES = 1, LIMIT = 250 → đỏ). Server: `maxResults` đổi sang `RANGE_EVENTS_PAGE_SIZE` để P1 xanh một mình. `truncated` trong `RangeEventsResponse` dời sang P3 (thêm sớm thì route lỗi kiểu) | ✅ | ✅ | ✅ 4285 | ✅ |
 | P2 | `fb53afd` | server: đọc theo `pageToken`, tối đa 8 trang, `truncated` ở kết quả range; today giữ một trang. 15 test mới (AC1–AC5 + biên). Đột biến: bỏ `pageToken`, bỏ trần trang, bỏ kiểm token trùng, `truncated` luôn false, bỏ `throwIfAborted` giữa trang → đều đỏ | ✅ | ✅ | ✅ 4300 | ✅ |
 | P3 | `fb23792` | route trả `{ events, truncated }`, `RangeEventsResponse.truncated`; 2 test route mới (true / false giữ khoá). Đột biến `truncated: false` cứng → đỏ | ✅ | ✅ | ✅ 4330 | ✅ |
-| P4 | (commit P4) | client: `truncated` vắng → false, sai kiểu → lỗi hình dạng; `calendarTruncated` (hàm thuần); ghi chú ở trang Lịch, chuỗi `CALENDAR_TRUNCATED_NOTE` trong `labels.ts`; `calendar-view.test.tsx` mới (jsdom). Đột biến: bỏ kiểm kiểu, luôn ẩn ghi chú → đỏ. Ghi nhận: lớp chặn `calendarTruncated` theo trạng thái thừa trên giao diện (lưới không vẽ ở lỗi / tải), chỉ test thuần phủ | ✅ | ✅ | ✅ 4330 | ✅ |
+| P4 | `576c9c1` | client: `truncated` vắng → false, sai kiểu → lỗi hình dạng; `calendarTruncated` (hàm thuần); ghi chú ở trang Lịch, chuỗi `CALENDAR_TRUNCATED_NOTE` trong `labels.ts`; `calendar-view.test.tsx` mới (jsdom). Đột biến: bỏ kiểm kiểu, luôn ẩn ghi chú → đỏ. Ghi nhận: lớp chặn `calendarTruncated` theo trạng thái thừa trên giao diện (lưới không vẽ ở lỗi / tải), chỉ test thuần phủ | ✅ | ✅ | ✅ 4330 | ✅ |
+| P5 | (commit này) | docs 06 (`GET /api/calendar/events`: `truncated`, trần 2000, bỏ "chỉ trang đầu"), 02 (giới hạn Calendar), 04 (cây file) | — | — | — | — |
 
 ## 4. Review code
 
