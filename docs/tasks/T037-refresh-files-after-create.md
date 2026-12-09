@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T037-refresh-files-after-create` |
 | Tạo từ | `develop` @ `7a72fb7` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T87** "Làm mới danh sách file ngay sau khi tạo / gắn tài liệu (hộp thoại Ctrl+K đang trễ tới 60 s)".
@@ -69,11 +69,20 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, typescript-review (agent `typescript-reviewer` không có trong repo nên dùng `general-purpose` với vai đó). Không chạy `security-reviewer`: diff không đụng auth, token, Google, API route, Prisma hay input người dùng (chỉ cache TanStack phía client). Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/components/layout/invalidate-drive-files.test.ts:47-60`, `src/features/docs/use-unlink-drive-file.hook.test.tsx:68-70` | Ca "chờ **mọi** lượt invalidate" trả **cùng một** deferred cho cả hai khoá; ca pending của unlink chỉ chặn lượt search. Bản chỉ chờ một khoá (`Promise.race`, hoặc `await` một lượt rồi `void` lượt kia) vẫn xanh → tiêu chí "hết pending sau khi **các** lượt làm mới xong" chưa có test đỏ được cho từng khoá | typescript |
+| R2 | LOW | `invalidate-drive-files.test.ts:54` | `toHaveBeenCalledTimes(2)` đo đồng bộ nên chốt cách cài song song (bản `for…await` tuần tự sẽ đỏ) | typescript |
+| R3 | LOW | `use-unlink-drive-file.hook.test.tsx:70` | So `queryKey[0] === "search"` khớp mọi khoá search, không riêng `search/files` | typescript |
+| R4 | LOW | `use-unlink-drive-file.hook.test.tsx:77` | Dùng timer thật 20 ms để "chờ thêm một vòng" | typescript |
+| R5 | LOW | `src/components/layout/use-create-doc-submit.hook.test.tsx:56-67` | Ca lỗi 401: `invalidateQueries` bị mock thay hẳn nên khẳng định `isInvalidated === false` luôn đúng; `vi.fn()` bọc trong `spyOn` thừa | typescript |
+| R6 | LOW | `use-create-doc-submit.hook.test.tsx:34` | `vi.spyOn(window, "open")` không được restore (config jsdom không có `restoreMocks`) | typescript |
+| R7 | LOW | `invalidate-drive-files.test.ts:26` | `isSettled` không có nhánh reject → reject thành unhandled rejection thay vì khẳng định rõ | typescript |
+| R8 | LOW | `src/components/layout/use-create-doc-submit.ts:8-9` | Thứ tự import lệch chữ cái; tên file `invalidate-drive-files` hơi lệch tên hàm | typescript |
+| R9 | LOW | `use-unlink-drive-file.hook.test.tsx:10-12` | Đường lỗi dùng 404 trong khi docs/07 chỉ cho 401/403 (có ghi lý do: mutation không retry; docs/07 chưa ghi ngoại lệ) | layer |
+| R10 | LOW | `src/test/drive-file-list-cache.ts:14` | `DRIVE_LIST_KEYS` liệt kê tay thay vì gọi `driveFileListKeys()` — chủ ý để test đỏ được khi hàm nguồn sai; reviewer đề nghị giữ, thêm comment | layer |
 
 ## 5. Fix bug
 
