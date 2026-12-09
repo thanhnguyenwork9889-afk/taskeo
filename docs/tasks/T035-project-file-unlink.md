@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T035-project-file-unlink` |
 | Tạo từ | `develop` @ `2c84920` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử lý lối tắt khi file gốc bị xoá" (từ ghi chú T34 = T018: "gỡ lối tắt (bỏ gắn)", "lối tắt có file gốc đã xoá / mất quyền vẫn hiện", R10 của T018).
@@ -96,18 +96,18 @@ Reviewer đã chạy (trên `git diff develop...HEAD` @ `df542a4`): `layer-revie
 
 ## 5. Fix bug
 
-Commit trước bước 5: `83fc4c0`. Mọi bản sửa nằm trong commit `fix(T035): address review findings` (hash ghi ở mục 6).
+Commit trước bước 5: `83fc4c0`. Mọi bản sửa nằm trong commit `fix(T035): address review findings` (`d4862b3`).
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa (feature-builder): `onSuccess` / nhánh 404 của `onError` `await invalidateQueries` sau `notify`, nút khoá tới khi danh sách tải lại; test hook giữ GET thứ hai bằng deferred, kiểm nút còn khoá rồi dòng biến mất. Đột biến `void` → đỏ | fix |
-| R2 | đã sửa: cây `api/files/` trong docs 04 thêm `[id]/` | fix |
-| R3 | đã sửa (api-builder): `markMissingTargets` try/catch → trả danh sách không cờ + một dòng log an toàn (`driveErrorLogFields`); 2 test (lỗi tiêm / lỗi module mặc định). Bỏ try/catch → đỏ | fix |
-| R4 | đã sửa (google-integrator): `files.update` 404 / 403 quyền → `not_found`, không log; 403 rate limit / lỗi khác vẫn `error` kèm `step: "update"`. Bỏ nhánh → 4 test đỏ | fix |
-| R5 | đã sửa (google-integrator): đích trả 403 vẫn `missing`, thêm một dòng log tóm tắt `{ userId, forbidden: n }` (không id / tên). Bỏ log → 2 đỏ; đếm cả 404 → 3 đỏ | fix |
-| R6 | đã sửa (feature-builder): `linkableDriveFiles` bỏ lối tắt `targetMissing`; test viết trước, đỏ rồi xanh | fix |
-| R7 | đã sửa: dòng `DELETE /api/files/[id]` ở docs 06 thêm 401 và 503 | fix |
-| R8 | đã sửa spec cho khớp code: câu lỗi theo mã ở feature (khuôn T033), chỉ câu thành công ở `labels.ts` | fix |
+| R1 | đã sửa (feature-builder): `onSuccess` / nhánh 404 của `onError` `await invalidateQueries` sau `notify`, nút khoá tới khi danh sách tải lại; test hook giữ GET thứ hai bằng deferred, kiểm nút còn khoá rồi dòng biến mất. Đột biến `void` → đỏ | `d4862b3` |
+| R2 | đã sửa: cây `api/files/` trong docs 04 thêm `[id]/` | `d4862b3` |
+| R3 | đã sửa (api-builder): `markMissingTargets` try/catch → trả danh sách không cờ + một dòng log an toàn (`driveErrorLogFields`); 2 test (lỗi tiêm / lỗi module mặc định). Bỏ try/catch → đỏ | `d4862b3` |
+| R4 | đã sửa (google-integrator): `files.update` 404 / 403 quyền → `not_found`, không log; 403 rate limit / lỗi khác vẫn `error` kèm `step: "update"`. Bỏ nhánh → 4 test đỏ | `d4862b3` |
+| R5 | đã sửa (google-integrator): đích trả 403 vẫn `missing`, thêm một dòng log tóm tắt `{ userId, forbidden: n }` (không id / tên). Bỏ log → 2 đỏ; đếm cả 404 → 3 đỏ | `d4862b3` |
+| R6 | đã sửa (feature-builder): `linkableDriveFiles` bỏ lối tắt `targetMissing`; test viết trước, đỏ rồi xanh | `d4862b3` |
+| R7 | đã sửa: dòng `DELETE /api/files/[id]` ở docs 06 thêm 401 và 503 | `d4862b3` |
+| R8 | đã sửa spec cho khớp code: câu lỗi theo mã ở feature (khuôn T033), chỉ câu thành công ở `labels.ts` | `d4862b3` |
 | R9 | để sau (LOW): đúng khuôn các route hiện có; gom câu dùng chung là việc dọn riêng | — |
 | R10 | để sau (LOW): đã có giới hạn 5 song song + 5 s + tối đa 100 đích và fail-open; cache trạng thái đích hoặc rate limit làm cùng T73 | — |
 
@@ -115,7 +115,12 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4169 (
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 83fc4c0..HEAD` @ `d4862b3`): `layer-reviewer` **sạch** (R1–R8 đúng, docs đồng bộ); review TypeScript + bảo mật (`general-purpose`): R1, R3, R5, R6 đúng, không có CRITICAL / HIGH / MEDIUM. Một LOW mới, để sau:
+
+- R11 (LOW) `src/server/google/drive-shortcuts.ts` bước `update`: 403 không phải rate limit bị coi là `not_found`. Nếu user đọc được lối tắt nhưng không được chuyển vào thùng rác (lối tắt người khác tạo trong thư mục dùng chung — Taskeo hiện không có thư mục dùng chung, với `drive.file` lối tắt do chính app tạo) thì client báo "đã bỏ gắn trước đó" mà dòng vẫn còn, không log. Hướng sửa: ở bước `update` chỉ 404 → `not_found`, hoặc xin `capabilities/canTrash`.
+- Ghi chú: dòng log 403 của R5 lặp mỗi lần tải danh sách theo phạm vi khi còn đích 403 (chỉ có số đếm, không lộ gì).
+
+Không còn CRITICAL / HIGH → sang bước 7.
 
 ## 7. Final
 
