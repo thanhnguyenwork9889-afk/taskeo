@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T041-drive-task-files-manual-check` |
 | Tạo từ | `develop` @ `760ed0b` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên kết trong drawer công việc ở configured (tài khoản Google thật)".
@@ -66,7 +66,7 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local`,
 
 | Ca | Kết quả | Bằng chứng / ghi chú |
 |---|---|---|
-| K1 | chưa kiểm | Tài khoản đã cấp `drive.file` (đăng nhập không tick "Kết nối Google Drive luôn" vẫn giữ quyền cũ), nên drawer hiện ô chọn + nút Picker. Muốn thấy lời mời thì phải tắt công tắc Google ở sidebar (`disconnectGoogleDrive` thu hồi **mọi** quyền Google, cả Calendar) — chờ người dùng quyết. Bố cục phần đã kết nối ở 375 px: không tràn ngang (`scrollWidth` 375 = `innerWidth`), tên file, X, ô chọn, nút Picker xếp gọn. |
+| K1 | Đạt | Tài khoản đã cấp `drive.file` từ trước (đăng nhập không tick "Kết nối Google Drive luôn" vẫn giữ quyền cũ), nên người dùng tắt công tắc Google ở sidebar (`disconnectGoogleDrive`, thu hồi mọi quyền Google) rồi Claude mở lại drawer. Drawer hiện lời mời "Kết nối Google Drive để gắn tài liệu" + câu "Tài liệu đã gắn vẫn xem và bỏ gắn được…" + nút "Kết nối Google Drive", thay cho ô chọn và nút Picker. Không gọi `GET /api/files` (chỉ có GET `/api/tasks/[id]/files`). Không tràn ngang ở 846 px (`scrollWidth` 831) và 375 px (`scrollWidth` 375 = `innerWidth`); lời mời căn giữa, chữ xuống dòng gọn. Danh sách đã gắn vẫn hiện, bấm X "T017 Doc không gian" → DELETE 204, toast "Đã bỏ gắn…", danh sách về "Chưa gắn tài liệu nào.". Ở trạng thái đã kết nối, bố cục 375 px cũng gọn. Ghi chú: network của browser pane gắn thêm `ERR_ABORTED` cho DELETE 204 dù UI và GET sau đó đều đúng — có lẽ do signal hạn chờ được huỷ sau khi có phản hồi; không ảnh hưởng người dùng, không xử lý. |
 | K2 | Đạt (ghi chú LOW) | Mở drawer lần đầu sau khi tải lại trang, GET `/api/tasks/[id]/files` bị làm chậm 3 s: hiện `DriveFilesSkeleton` (`role="status"`, nhãn "Đang tải tài liệu"), nút Picker vẫn hiện. Tải xong: danh sách 1 file + ô chọn. Section cao 153 px → 185 px (+32 px vì ô chọn chỉ hiện khi danh sách đã tải — cố ý, để lọc file đã gắn). Không tràn ngang (`scrollWidth` 831 < 846). Lệch nhẹ, ghi LOW, không sửa. |
 | K3 | Đạt | Chọn "T017 Doc không gian" ở ô danh sách → đúng một POST `/api/tasks/[id]/files` 201, rồi GET `/api/tasks` + GET files. File hiện trong danh sách đã gắn, biến khỏi ô chọn; `Task.linkedFileIds` từ `/api/tasks` khớp. Tải lại trang: vẫn còn. |
 | K4 | Đạt | Mở Picker thật (iframe Google): chọn file đã gắn → POST 409 → câu đỏ "“T017 Doc không gian” đã được gắn vào công việc này.", không lộ mã kỹ thuật; mở lại Picker thì câu lỗi cũ biến mất. Chọn "T017 Sheet dự án" → nút "Đang gắn…", POST 201, file vào danh sách, biến khỏi ô chọn; tải lại vẫn còn. Đóng Picker bằng Hủy của Google → không có POST, nút về "Chọn từ Google Drive". Lấy token chậm: nút "Đang mở Google Drive…" + nút Hủy của app; bấm Hủy (click trong trang 100 ms sau khi mở, vì pha nạp quá ngắn để bấm bằng chuột) → Picker không mở, 0 POST, nút về bình thường. Toast "Đã gắn" không bắt được ở lượt Picker (toast tự tắt sau `TOAST_MS` trước khi mình bắt đầu theo dõi); toast của luồng bỏ gắn dùng cùng `notify` thì bắt được (K8). |
@@ -76,12 +76,13 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local`,
 | K8 | Đạt | Bấm X "T017 Sheet dự án" → DELETE, toast "Đã bỏ gắn “T017 Sheet dự án”", file biến khỏi danh sách, quay lại ô chọn. Tải lại: chỉ còn "T017 Doc không gian". |
 
 **Phát hiện thêm (ngoài K1–K8):**
-- **F1 · MEDIUM · lỗi React trùng key** — mỗi lần drawer render ở `configured`, console báo "Encountered two children with the same key" với key = id công việc (Next.js dev overlay cũng hiện "1 Issue"). Nguồn: [`task-drawer.tsx:153-154`](../../src/features/tasks/task-drawer.tsx) — `<TaskCalendarSection key={task.id} />` và `<TaskFilesSection key={task.id} />` là hai phần tử anh em cùng key (từ `9e2a867`, T030 P6, khi thêm section lịch cạnh section file của T033). React nói hành vi khi trùng key "không được hỗ trợ": khi đổi công việc, hai section có thể bị nhập nhầm danh tính thay vì remount sạch. → Sửa ở **P2**.
+- **F1 · MEDIUM · lỗi React trùng key** — mỗi lần drawer render ở `configured`, console báo "Encountered two children with the same key" với key = id công việc (Next.js dev overlay cũng hiện "1 Issue"). Nguồn: [`task-drawer.tsx:153-154`](../../src/features/tasks/task-drawer.tsx) — `<TaskCalendarSection key={task.id} />` và `<TaskFilesSection key={task.id} />` là hai phần tử anh em cùng key (từ `9e2a867`, T030 P6, khi thêm section lịch cạnh section file của T033). React nói hành vi khi trùng key "không được hỗ trợ". Test của P2 cho thấy hậu quả thật: khi đổi sang công việc khác trong lúc PUT lịch của công việc cũ đang chờ, `TaskCalendarSection` không remount nên công tắc lịch vẫn bị khoá theo request cũ. → Sửa ở **P2**; sau khi HMR nạp bản sửa, mở lại drawer không còn lỗi trùng key trong console.
 - Esc khi đang mở bảng lỗi của Next.js dev overlay đóng luôn drawer — chỉ có ở dev, không xử lý.
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | — | — | — | — | — |
+| P1 | `19e184f` (K2–K8), K1 ghi cùng commit trạng thái | — | — | — | — | — |
+| P2 | `14a72f0` | `task-drawer.hook.test.tsx`: 2 ca (không có `console.error` trùng key; đổi công việc → hai section remount, công tắc lịch không kẹt theo PUT cũ). Đỏ trước khi sửa (2 failed), xanh sau | ✅ | ✅ | ✅ 165 file / 4423 test | ✅ |
 
 ## 4. Review code
 
