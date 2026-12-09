@@ -323,7 +323,7 @@ describe("createTask", () => {
 
     const result = await createTask(USER, { title: "Việc", projectId: "p1" }, NOW);
 
-    expect(project.findFirst.mock.calls[0][0]).toEqual({ where: { id: "p1", userId: USER }, select: { spaceId: true } });
+    expect(project.findFirst.mock.calls[0][0]).toEqual({ where: { id: "p1", userId: USER }, select: { spaceId: true, name: true } });
     expect(space.findFirst).not.toHaveBeenCalled();
     expect(tx.task.create.mock.calls[0][0].data).toMatchObject({ projectId: "p1", spaceId: "s9" });
     expect(result.ok && result.task.spaceId).toBe("s9");
@@ -617,11 +617,11 @@ describe("updateTask", () => {
 
   it("projectId mới → spaceId theo dự án; kiểm dự án theo userId", async () => {
     arrangeUpdate();
-    project.findFirst.mockResolvedValue({ spaceId: "s9" });
+    project.findFirst.mockResolvedValue({ spaceId: "s9", name: "Dự án" });
 
     await updateTask(USER, "t1", { projectId: "p2" }, NOW);
 
-    expect(project.findFirst.mock.calls[0][0]).toEqual({ where: { id: "p2", userId: USER }, select: { spaceId: true } });
+    expect(project.findFirst.mock.calls[0][0]).toEqual({ where: { id: "p2", userId: USER }, select: { spaceId: true, name: true } });
     expect(updateData()).toEqual({ projectId: "p2", spaceId: "s9" });
     expectAllWhereHaveUserId();
   });
@@ -688,14 +688,20 @@ describe("updateTask", () => {
   });
 
   describe("activity", () => {
-    it("TODO → DONE → updateMany và 1 task_done cùng một tx; getTask sau commit", async () => {
+    function rowFor(message: string, type = "task_updated"): Record<string, unknown> {
+      return { userId: USER, type, entityId: "t1", meta: { message }, createdAt: NOW };
+    }
+
+    it("TODO → DONE → 1 createMany [task_updated, task_done] cùng createdAt sau updateMany trong tx", async () => {
       arrangeUpdate();
 
       const result = await updateTask(USER, "t1", { status: "DONE" }, NOW);
 
       expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.activity.createMany).toHaveBeenCalledTimes(1);
       expect(activityRowsWritten()).toEqual([
-        { userId: USER, type: "task_done", entityId: "t1", meta: { message: "Hoàn thành công việc" }, createdAt: NOW },
+        rowFor("Chuyển sang xong"),
+        rowFor("Hoàn thành công việc", "task_done"),
       ]);
       expect(tx.task.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
         tx.activity.createMany.mock.invocationCallOrder[0],
@@ -707,22 +713,76 @@ describe("updateTask", () => {
       expectAllWhereHaveUserId();
     });
 
-    it("IN_PROGRESS → DONE kèm title → 1 task_done", async () => {
+    it("IN_PROGRESS → DONE kèm title → [task_updated câu chung, task_done]", async () => {
       arrangeUpdate({ status: "IN_PROGRESS", completedAt: null });
 
       await updateTask(USER, "t1", { status: "DONE", title: "Đã sửa" }, NOW);
 
-      expect(activityRowsWritten().map((row) => row.type)).toEqual(["task_done"]);
+      expect(activityRowsWritten()).toEqual([
+        rowFor("Cập nhật công việc"),
+        rowFor("Hoàn thành công việc", "task_done"),
+      ]);
       expectAllWhereHaveUserId();
     });
 
-    it("PATCH không có status (chỉ title / ưu tiên) → không ghi activity", async () => {
+    // Trước T040: sửa trường khác status không ghi gì. Nay mỗi PATCH có ghi DB → đúng 1 task_updated.
+    it.each([
+      ["title", { title: "Đã sửa" }, "Cập nhật tên công việc"],
+      ["description", { description: "Mô tả mới" }, "Cập nhật mô tả"],
+      ["description rỗng", { description: "" }, "Cập nhật mô tả"],
+      ["priority", { priority: "HIGH" }, "Đặt ưu tiên: Cao"],
+      ["dueDate", { dueDate: "2026-12-01" }, "Cập nhật hạn chót"],
+      ["dueDate null", { dueDate: null }, "Cập nhật hạn chót"],
+      ["projectId null", { projectId: null }, "Bỏ gắn dự án"],
+      ["status TODO → IN_PROGRESS", { status: "IN_PROGRESS" }, "Chuyển sang đang tiến hành"],
+    ] as const)("chỉ %s → đúng 1 dòng task_updated với câu riêng", async (_name, input, message) => {
+      arrangeUpdate();
+
+      await updateTask(USER, "t1", input, NOW);
+
+      expect(tx.activity.createMany).toHaveBeenCalledTimes(1);
+      expect(activityRowsWritten()).toEqual([rowFor(message)]);
+      expect(tx.task.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.activity.createMany.mock.invocationCallOrder[0],
+      );
+      expectAllWhereHaveUserId();
+    });
+
+    it("chỉ projectId chuỗi → \"Chuyển đến dự án <tên>\", tên lấy từ chính truy vấn kiểm dự án (1 lần)", async () => {
+      arrangeUpdate();
+      project.findFirst.mockResolvedValue({ spaceId: "s9", name: "Dự án Alpha" });
+
+      await updateTask(USER, "t1", { projectId: "p2" }, NOW);
+
+      expect(project.findFirst).toHaveBeenCalledTimes(1);
+      expect(activityRowsWritten()).toEqual([rowFor("Chuyển đến dự án Dự án Alpha")]);
+      expectAllWhereHaveUserId();
+    });
+
+    it("DONE → TODO → 1 task_updated \"Chuyển sang chưa bắt đầu\", không task_done", async () => {
+      arrangeUpdate({ status: "DONE", completedAt: CREATED });
+
+      await updateTask(USER, "t1", { status: "TODO" }, NOW);
+
+      expect(activityRowsWritten()).toEqual([rowFor("Chuyển sang chưa bắt đầu")]);
+    });
+
+    it("nhiều trường → câu chung \"Cập nhật công việc\"", async () => {
       arrangeUpdate();
 
       await updateTask(USER, "t1", { title: "Đã sửa", priority: "HIGH" }, NOW);
 
       expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
-      expect(tx.activity.createMany).not.toHaveBeenCalled();
+      expect(activityRowsWritten()).toEqual([rowFor("Cập nhật công việc")]);
+    });
+
+    it("title + status trùng cũ → status không tính, câu \"Cập nhật tên công việc\"", async () => {
+      arrangeUpdate({ status: "DONE", completedAt: CREATED });
+
+      await updateTask(USER, "t1", { status: "DONE", title: "Đã sửa" }, NOW);
+
+      expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
+      expect(activityRowsWritten()).toEqual([rowFor("Cập nhật tên công việc")]);
     });
 
     it("DONE → DONE (data rỗng) → không mở tx, không ghi activity", async () => {
@@ -731,25 +791,6 @@ describe("updateTask", () => {
       await updateTask(USER, "t1", { status: "DONE" }, NOW);
 
       expect(db.$transaction).not.toHaveBeenCalled();
-      expect(tx.activity.createMany).not.toHaveBeenCalled();
-    });
-
-    it("DONE → DONE kèm title → updateMany, không ghi activity", async () => {
-      arrangeUpdate({ status: "DONE", completedAt: CREATED });
-
-      await updateTask(USER, "t1", { status: "DONE", title: "Đã sửa" }, NOW);
-
-      expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
-      expect(tx.activity.createMany).not.toHaveBeenCalled();
-    });
-
-    it("DONE → TODO / TODO → IN_PROGRESS → không ghi activity", async () => {
-      arrangeUpdate({ status: "DONE", completedAt: CREATED });
-      await updateTask(USER, "t1", { status: "TODO" }, NOW);
-      arrangeUpdate({ status: "TODO", completedAt: null });
-      await updateTask(USER, "t1", { status: "IN_PROGRESS" }, NOW);
-
-      expect(tx.task.updateMany).toHaveBeenCalledTimes(2);
       expect(tx.activity.createMany).not.toHaveBeenCalled();
     });
 
@@ -764,7 +805,7 @@ describe("updateTask", () => {
 
     it("P2003 từ updateMany → invalid_project, không ghi activity", async () => {
       task.findFirst.mockResolvedValueOnce({ status: "TODO", completedAt: null });
-      project.findFirst.mockResolvedValue({ spaceId: "s9" });
+      project.findFirst.mockResolvedValue({ spaceId: "s9", name: "Dự án" });
       tx.task.updateMany.mockRejectedValue(prismaError("P2003"));
 
       expect(await updateTask(USER, "t1", { projectId: "p2", status: "DONE" }, NOW)).toEqual({
@@ -774,25 +815,31 @@ describe("updateTask", () => {
       expect(tx.activity.createMany).not.toHaveBeenCalled();
     });
 
-    it("activity.createMany reject → hàm ném lại đúng lỗi đó, không getTask", async () => {
+    // Mock `$transaction` không rollback thật: chỉ kiểm được lỗi ném lại từ trong callback (Prisma rollback
+    // khi callback ném — đã kiểm trên DB thật ở T008) và không đọc lại công việc.
+    it.each([
+      ["status DONE", { status: "DONE" }],
+      ["chỉ title", { title: "Đã sửa" }],
+    ] as const)("activity.createMany reject (%s) → hàm ném lại đúng lỗi đó, không getTask", async (_name, input) => {
       arrangeUpdate();
       const error = prismaError("P1001");
       tx.activity.createMany.mockRejectedValue(error);
 
-      await expect(updateTask(USER, "t1", { status: "DONE" }, NOW)).rejects.toBe(error);
+      await expect(updateTask(USER, "t1", input, NOW)).rejects.toBe(error);
       expect(task.findFirst).toHaveBeenCalledTimes(1);
     });
 
-    it("not_found / invalid_project trước tx → không mở $transaction", async () => {
+    it("not_found / invalid_project trước tx → không mở $transaction, không ghi activity", async () => {
       task.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ status: "TODO", completedAt: null });
       project.findFirst.mockResolvedValue(null);
 
-      expect(await updateTask(USER, "t-other", { status: "DONE" }, NOW)).toEqual({ ok: false, reason: "not_found" });
+      expect(await updateTask(USER, "t-other", { title: "x" }, NOW)).toEqual({ ok: false, reason: "not_found" });
       expect(await updateTask(USER, "t1", { status: "DONE", projectId: "p-other" }, NOW)).toEqual({
         ok: false,
         reason: "invalid_project",
       });
       expect(db.$transaction).not.toHaveBeenCalled();
+      expect(tx.activity.createMany).not.toHaveBeenCalled();
     });
   });
 });
