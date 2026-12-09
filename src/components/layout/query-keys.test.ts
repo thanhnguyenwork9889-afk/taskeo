@@ -269,7 +269,7 @@ describe("workspaceKeysToInvalidate", () => {
 
 describe("driveFileListKeys (T037)", () => {
   // Hộp thoại Ctrl+K giữ khoá riêng `["search","files"]` (T023 · R1), nên invalidate mỗi tiền tố
-  // `drive-files` để danh sách Tài liệu của hộp thoại trễ tới 60 s. Nguồn này liệt kê cả hai.
+  // `drive-files` từng để danh sách Tài liệu của hộp thoại trễ tới 60 s. Nguồn này liệt kê cả hai.
   const keys = () => driveFileListKeys() as unknown[][];
 
   it("đúng hai khoá: tiền tố drive-files và khoá file của hộp thoại tìm kiếm", () => {

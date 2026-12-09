@@ -6,7 +6,7 @@ import type { DriveFileItem } from "@/domain/types";
 import type { CreateFileBody } from "./create-doc-api";
 import { createDocErrorMessage } from "./create-doc-state";
 import { closePendingTab, finishPendingTab, openPendingTab } from "./pending-tab";
-import { DRIVE_FILES_QUERY_KEY } from "./query-keys";
+import { invalidateDriveFileLists } from "./invalidate-drive-files";
 import { useUI } from "./ui-context";
 
 // Luồng gửi của hộp thoại tạo tài liệu (T017): mở tab chờ, gọi API, chuyển tab / báo đã tạo / báo lỗi.
@@ -43,7 +43,8 @@ export function useCreateDocSubmit({ mutation, onDone }: UseCreateDocSubmitOptio
       setError(createDocErrorMessage(caught));
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: DRIVE_FILES_QUERY_KEY });
+    // Mọi danh sách file Drive, kể cả của hộp thoại Ctrl+K (T037).
+    void invalidateDriveFileLists(queryClient);
     const outcome = finishPendingTab(tab, file.url);
     if (outcome === "opened") {
       notify(`Đã tạo ${file.name}`);

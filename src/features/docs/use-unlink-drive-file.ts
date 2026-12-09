@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
-import { DRIVE_FILES_QUERY_KEY } from "@/components/layout/query-keys";
+import { invalidateDriveFileLists } from "@/components/layout/invalidate-drive-files";
 import { useUI } from "@/components/layout/ui-context";
 import { unlinkedMessage } from "@/domain/labels";
 import type { DriveFileItem } from "@/domain/types";
@@ -10,7 +10,8 @@ import { unlinkErrorMessage, unlinkErrorRefreshesList } from "./unlink-drive-fil
 
 // Bỏ gắn lối tắt Drive ở khối file theo phạm vi (T035 · P4), chỉ chế độ configured. Không hỏi xác nhận:
 // lối tắt vào thùng rác Drive, khôi phục được. Xong (hoặc 404 = đã gỡ rồi) → làm mới **mọi** danh sách
-// file Drive (tiền tố `DRIVE_FILES_QUERY_KEY`). Không cập nhật lạc quan: nút đã khoá trong lúc gửi.
+// file Drive qua `invalidateDriveFileLists` (tiền tố `DRIVE_FILES_QUERY_KEY` và khoá riêng của Ctrl+K, T037).
+// Không cập nhật lạc quan: nút đã khoá trong lúc gửi.
 
 type UnlinkTarget = Pick<DriveFileItem, "id" | "name">;
 
@@ -29,7 +30,7 @@ export function useUnlinkDriveFile(): UnlinkDriveFile {
   const queryClient = useQueryClient();
   // Trả về promise để mutation chờ refetch xong mới hết `pending`: nút giữ khoá cho đến khi dòng đã gỡ
   // biến khỏi danh sách, tránh bấm lần hai ra toast 404 trái với toast thành công.
-  const refresh = () => queryClient.invalidateQueries({ queryKey: DRIVE_FILES_QUERY_KEY });
+  const refresh = () => invalidateDriveFileLists(queryClient);
   const mutation = useMutation({
     mutationKey: UNLINK_MUTATION_KEY,
     mutationFn: (file: UnlinkTarget) => unlinkDriveFile(file.id),
