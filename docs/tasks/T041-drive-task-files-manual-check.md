@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T041-drive-task-files-manual-check` |
 | Tạo từ | `develop` @ `760ed0b` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên kết trong drawer công việc ở configured (tài khoản Google thật)".
@@ -107,20 +107,20 @@ Tự kiểm lại:
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
 | R1 | bỏ qua: không tái hiện được (configured đi nhánh `TaskFilesSection`; 2 ca mới đỏ trên code của `develop`, xem mục 4) | — |
-| R2 | đã sửa: đổi tên ca 2 thành "đổi công việc → section lịch remount (công tắc không kẹt theo PUT cũ), section tài liệu hiện file của việc mới" | (commit này) |
+| R2 | đã sửa: đổi tên ca 2 thành "đổi công việc → section lịch remount (công tắc không kẹt theo PUT cũ), section tài liệu hiện file của việc mới" | `02373a3` |
 | R3 | bỏ qua: không áp dụng (`LinkedFiles` không có state cục bộ, chỉ chạy ở demo, có từ trước) | — |
-| R4 | đã sửa: hai comment nói "key theo id công việc" thay cho `key={task.id}` | (commit này) |
-| R5 | đã sửa: xoá dòng tiêu đề bảng mồ côi ở mục 3 | (commit này) |
-| R6 | đã sửa: hàng P1 ghi `de7c2d7` cho K1 | (commit này) |
+| R4 | đã sửa: hai comment nói "key theo id công việc" thay cho `key={task.id}` | `02373a3` |
+| R5 | đã sửa: xoá dòng tiêu đề bảng mồ côi ở mục 3 | `02373a3` |
+| R6 | đã sửa: hàng P1 ghi `de7c2d7` cho K1 | `02373a3` |
 | R7 | để sau (LOW): dò chuỗi con "same key" — mẫu thông điệp của React ổn định qua nhiều bản; đổi câu chữ thì ca 2 vẫn canh remount qua công tắc lịch | — |
-| R8 | đã sửa: comment một dòng cho `new Promise<void>(() => {})` cố ý treo | (commit này) |
-| R9 | đã sửa: comment ở `TASK_2` ghi `dueDate` là điều kiện để công tắc bật | (commit này) |
+| R8 | đã sửa: comment một dòng cho `new Promise<void>(() => {})` cố ý treo | `02373a3` |
+| R9 | đã sửa: comment ở `TASK_2` ghi `dueDate` là điều kiện để công tắc bật | `02373a3` |
 
 Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 165 file / 4423 test · build ✅ (`verifier`).
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff d2377ca..HEAD`, `layer-reviewer` + `typescript-reviewer`): không có CRITICAL / HIGH / MEDIUM. Cả hai xác nhận R2, R4, R5, R6, R8, R9 sửa đúng; `typescript-reviewer` đọc code và đồng ý lý do bỏ qua R1 (configured đi nhánh `TaskFilesSection`) và R3 (`LinkedFiles` không có state cục bộ), kết luận Approve. LOW: cột Commit mục 5 ghi "(commit này)" → đã điền `02373a3`; README cột merge điền ở bước 7. → Sạch, sang bước 7.
 
 ## 7. Final
 
