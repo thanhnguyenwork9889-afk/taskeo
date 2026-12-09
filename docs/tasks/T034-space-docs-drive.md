@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T034-space-docs-drive` |
 | Tạo từ | `develop` @ `e277ec9` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T81** "Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (kèm nút Tạo / Gắn tài liệu theo ID DB)" (giai đoạn 4 · Google Drive, phụ thuộc T59 = T029). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -31,13 +31,13 @@ Hiện trạng đã có, không phải làm lại:
 - Thay đổi API / server / Prisma.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] AC1 · Configured, đã kết nối Drive: tab Tài liệu ở `/spaces/<id>` gọi `GET /api/files?spaceId=<id DB>&limit=100` và hiện từng file (tên, mở tab mới tới `url`), dòng phụ là tên dự án hoặc "Không gắn dự án".
-- [ ] AC2 · Configured: khối *Tài liệu dự án* ở `/projects/<id>` gọi `GET /api/files?projectId=<id DB>&limit=100` và hiện file của dự án.
-- [ ] AC3 · Cả hai chỗ có đủ trạng thái: chưa kết nối Drive (theo phiên hoặc 403 `drive_not_connected`) → lời mời kết nối; đang tải → khung chờ; lỗi (401 / 5xx / mạng) → câu lỗi + nút Thử lại gọi lại API; rỗng → mời tạo / gắn; rỗng khi ô tìm kiếm có chữ → "không khớp tìm kiếm". Ô tìm kiếm ở top bar lọc theo tên file.
-- [ ] AC4 · Tab Tài liệu ở trang không gian có nút *Tạo tài liệu* mở `openCreate({ kind: "doc", spaceId })` và nút *Gắn file từ Drive* mở `openCreate({ kind: "attach", spaceId })`; ở trang dự án hai nút truyền thêm `projectId`. Sau khi tạo / gắn thành công, danh sách ở trang đang mở hiện file mới mà không cần tải lại trang (invalidate `DRIVE_FILES_QUERY_KEY` có sẵn trúng key của khối mới).
-- [ ] AC5 · Số đếm tài liệu trên hai trang ở `configured` bằng số file trả về (sau lọc tìm kiếm thì vẫn là tổng, không phải số đang hiện); chưa có dữ liệu → "–".
-- [ ] AC6 · Chế độ demo: tab / khối Tài liệu, số đếm và hộp thoại dán liên kết ở dự án y như trước (test cũ giữ xanh, thêm một test khẳng định demo không gọi `/api/files`).
-- [ ] AC7 · typecheck, lint, test, build xanh.
+- [x] AC1 · Configured, đã kết nối Drive: tab Tài liệu ở `/spaces/<id>` gọi `GET /api/files?spaceId=<id DB>&limit=100` và hiện từng file (tên, mở tab mới tới `url`), dòng phụ là tên dự án hoặc "Không gắn dự án".
+- [x] AC2 · Configured: khối *Tài liệu dự án* ở `/projects/<id>` gọi `GET /api/files?projectId=<id DB>&limit=100` và hiện file của dự án.
+- [x] AC3 · Cả hai chỗ có đủ trạng thái: chưa kết nối Drive (theo phiên hoặc 403 `drive_not_connected`) → lời mời kết nối; đang tải → khung chờ; lỗi (401 / 5xx / mạng) → câu lỗi + nút Thử lại gọi lại API; rỗng → mời tạo / gắn; rỗng khi ô tìm kiếm có chữ → "không khớp tìm kiếm". Ô tìm kiếm ở top bar lọc theo tên file.
+- [x] AC4 · Tab Tài liệu ở trang không gian có nút *Tạo tài liệu* mở `openCreate({ kind: "doc", spaceId })` và nút *Gắn file từ Drive* mở `openCreate({ kind: "attach", spaceId })`; ở trang dự án hai nút truyền thêm `projectId`. Sau khi tạo / gắn thành công, danh sách ở trang đang mở hiện file mới mà không cần tải lại trang (invalidate `DRIVE_FILES_QUERY_KEY` có sẵn trúng key của khối mới).
+- [x] AC5 · Số đếm tài liệu trên hai trang ở `configured` bằng số file trả về (sau lọc tìm kiếm thì vẫn là tổng, không phải số đang hiện); chưa có dữ liệu → "–".
+- [x] AC6 · Chế độ demo: tab / khối Tài liệu, số đếm và hộp thoại dán liên kết ở dự án y như trước (test cũ giữ xanh, thêm một test khẳng định demo không gọi `/api/files`).
+- [x] AC7 · typecheck, lint, test, build xanh.
 
 **Tài liệu bị ảnh hưởng:** 02 (dòng 114: tab Tài liệu không còn rỗng ở configured), 04 (khối `ScopedDriveFiles` trong `features/docs`), 06 (giao diện configured gọi `GET /api/files?spaceId|projectId` từ trang không gian / dự án).
 
@@ -100,19 +100,21 @@ Kết quả 4 lệnh sau khi sửa: bước 5 chỉ đổi `docs/` (không đụ
 
 ## 6. Review lại
 
-Vòng 1 (`layer-reviewer` trên `git diff abf208e..HEAD`): không còn CRITICAL / HIGH; R1–R3 khớp code. Hai LOW mới về câu chữ docs 02 (thẻ dự án nằm ở trang không gian, không phải Tổng quan; hộp thoại xoá không gian / dự án cũng đếm tài liệu từ store) — đã sửa luôn trong bước 7 cùng commit final.
+Vòng 1 (`layer-reviewer` trên `git diff abf208e..HEAD`): không còn CRITICAL / HIGH; R1–R3 khớp code. Hai LOW mới về câu chữ docs 02 (thẻ dự án nằm ở trang không gian, không phải Tổng quan; hộp thoại xoá không gian / dự án cũng đếm tài liệu từ store) — đã sửa luôn ở commit `1bd1574`.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Ở `configured`, tab Tài liệu ở trang không gian và khối Tài liệu dự án hiện file Drive thật qua `GET /api/files?spaceId|projectId&limit=100` (khối dùng chung `ScopedDriveFiles` ở `src/features/docs`, 6 trạng thái: chưa kết nối / đang tải / lỗi + Thử lại / rỗng / rỗng khi tìm / danh sách). Trang không gian có thêm nút "Gắn file từ Drive"; nút Tạo / Gắn chọn sẵn không gian / dự án hiện tại (id DB) và danh sách tự làm mới sau khi tạo / gắn vì dùng chung `DRIVE_FILES_QUERY_KEY`. Số đếm tài liệu trên hai trang (badge, thẻ thống kê, header) lấy từ cùng truy vấn: "–" khi chưa có dữ liệu, "100+" khi chạm giới hạn. Demo giữ nguyên. Không đổi API / server / Prisma.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** AC1–AC7 đạt (mục 1). AC1–AC6 kiểm bằng test tự động (46 test mới: 20 node + 26 jsdom, có đột biến cho từng phần ở mục 3); AC7: typecheck, lint, test (152 file, 3993 test), build xanh ở lần chạy cuối. Chưa kiểm tay bằng tài khoản Google thật ở `configured`.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (tab Tài liệu dùng API, số đếm nào còn đọc store), `docs/04-architecture.md` (mục `features/docs/`), `docs/06-api.md` (nơi gọi mới `GET /api/files`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T81 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay ở `configured` với tài khoản thật: tab / khối Tài liệu, tạo và gắn file rồi thấy hiện ngay, bố cục aside hẹp ở trang dự án.
+- Số đếm tài liệu còn đọc store (ra 0 ở `configured`): thẻ dự án trong trang không gian, thẻ không gian ở Tổng quan, hộp thoại xoá không gian / dự án.
+- LOW của review: R4 (kiểu `StatCard` / `counts`), R5 (export thừa, Suspense lồng), R6 (hằng lặp), R7 (test không đỏ được), R9 (ca lỗi ở tầng trang dự án), R10 (dòng dài).
