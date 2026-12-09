@@ -29,6 +29,8 @@ import {
 // ở cả hai phía bắt chéo thành `false` (mất xử lý 401, mất nhánh 403 `drive_not_connected`).
 // Giá của khoá riêng: `/api/tasks` và `/api/files` có thể được gọi hai lần khi hộp thoại và bên kia
 // cùng mount — `staleTime` 60 s chặn phần lớn, và mỗi khoá chỉ còn một `queryFn` / một lớp lỗi.
+// Invalidate tiền tố `drive-files` không chạm khoá `["search","files"]`, nên các chỗ ghi file dùng
+// `invalidateDriveFileLists` (T037) để làm mới cả hai.
 
 /** Dữ liệu đã tải cho hộp thoại đổi chậm; 60 s đủ để mở / đóng liên tục không gọi lại API. */
 export const SEARCH_STALE_TIME_MS = 60_000;
@@ -111,8 +113,8 @@ export function searchProjectsQueryOptions({ enabled }: SearchQueryInput) {
 
 /**
  * File Drive mới sửa gần nhất (`GET /api/files?limit=100`); khoá riêng của hộp thoại.
- * Vì không còn nằm dưới tiền tố `DRIVE_FILES_QUERY_KEY`, hộp thoại tạo / gắn tài liệu invalidate
- * danh sách file **không** làm mới danh sách này — `staleTime` 60 s là độ trễ tối đa.
+ * Không nằm dưới tiền tố `DRIVE_FILES_QUERY_KEY`, nên các chỗ tạo / gắn / bỏ gắn tài liệu dùng
+ * `invalidateDriveFileLists` (liệt kê cả khoá này qua `driveFileListKeys`) để làm mới ngay.
  */
 export function searchFilesQueryOptions({ enabled }: SearchQueryInput) {
   return {
