@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { notFound, useParams } from "next/navigation";
 import { Clock, ExternalLink, FileText, FolderOpen, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
-import { matchesQuery, useUI } from "@/components/layout/ui-context";
+import { matchesQuery, useUI, useViewer } from "@/components/layout/ui-context";
+import { DriveFilesSkeleton } from "@/features/docs/drive-files-states";
 import { FileRow } from "@/features/docs/file-row";
+import { ScopedDocCount } from "@/features/docs/scoped-doc-count";
+import { ScopedDriveFiles } from "@/features/docs/scoped-drive-files";
 import { TaskListRow } from "@/features/tasks/task-list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SpaceIcon } from "@/components/ui/space-icon";
@@ -24,7 +27,18 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "docs", label: "Tài liệu", icon: FileText },
 ];
 
-function StatCard({ label, value, note, icon: Icon, style }: { label: string; value: number; note: string; icon: LucideIcon; style: string }) {
+interface StatCardProps {
+  label: string;
+  /** Số → đệm 2 chữ số ("03"); nội dung khác (số đếm Drive "–" / "12" / "100+") hiện nguyên. */
+  value: number | ReactNode;
+  note: string;
+  icon: LucideIcon;
+  style: string;
+}
+
+const statValue = (value: number | ReactNode) => (typeof value === "number" ? String(value).padStart(2, "0") : value);
+
+function StatCard({ label, value, note, icon: Icon, style }: StatCardProps) {
   return (
     <div className={cx(card, "p-5")}>
       <div className="flex items-center justify-between gap-2">
@@ -33,7 +47,7 @@ function StatCard({ label, value, note, icon: Icon, style }: { label: string; va
           <Icon className="h-[18px] w-[18px]" aria-hidden />
         </span>
       </div>
-      <p className="mt-3 text-[28px] font-semibold">{String(value).padStart(2, "0")}</p>
+      <p className="mt-3 text-[28px] font-semibold">{statValue(value)}</p>
       <p className="mt-1 text-xs text-muted">{note}</p>
     </div>
   );
@@ -128,7 +142,6 @@ interface SpaceContent {
 export function SpaceDetail() {
   const { id: spaceId } = useParams<{ id: string }>();
   const { spaces, projects, tasks, files } = useWorkspace();
-  const { today } = useUI();
   const [tab, setTab] = useState<Tab>("projects");
   // Bật khi người dùng xoá không gian này: render rỗng trong lúc chuyển về /spaces thay vì nháy 404.
   const [leaving, setLeaving] = useState(false);
@@ -145,7 +158,11 @@ export function SpaceDetail() {
     tasks: tasks.filter((t) => t.spaceId === space.id),
     files: files.filter((f) => f.spaceId === space.id),
   };
-  const counts: Record<Tab, number> = { projects: content.projects.length, tasks: content.tasks.length, docs: content.files.length };
+  const counts: Record<Tab, ReactNode> = {
+    projects: content.projects.length,
+    tasks: content.tasks.length,
+    docs: <ScopedDocCount scope={{ kind: "space", spaceId: space.id }} demo={content.files.length} />,
+  };
 
   return (
     <div className="space-y-6">
@@ -154,12 +171,7 @@ export function SpaceDetail() {
       </p>
       <SpaceHeader space={space} onDeletingChange={setLeaving} />
 
-      <section aria-label="Tổng hợp không gian" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label="Dự án đang chạy" value={content.projects.filter((p) => p.status === "ACTIVE").length} note={`${content.projects.length} dự án trong không gian`} icon={FolderOpen} style="bg-brand-soft text-brand" />
-        <StatCard label="Công việc mở" value={content.tasks.filter((t) => t.status !== "DONE").length} note="Cùng tiến về phía trước" icon={ListChecks} style="bg-blue-50 text-blue-700" />
-        <StatCard label="Quá hạn" value={content.tasks.filter((t) => isOverdue(t, today)).length} note="Cần ưu tiên xử lý" icon={Clock} style="bg-red-50 text-red-700" />
-        <StatCard label="Tài liệu" value={content.files.length} note="Ý tưởng và tài nguyên chung" icon={FileText} style="bg-emerald-50 text-emerald-700" />
-      </section>
+      <SpaceStats {...content} />
 
       <SpaceTabs tab={tab} counts={counts} onSelect={setTab} />
 
@@ -172,7 +184,20 @@ export function SpaceDetail() {
   );
 }
 
-function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: Record<Tab, number>; onSelect: (tab: Tab) => void }) {
+/** Bốn thẻ thống kê; ô Tài liệu ở configured là số file Drive ("–" khi chưa có dữ liệu). */
+function SpaceStats({ spaceId, projects, tasks, files }: SpaceContent) {
+  const { today } = useUI();
+  return (
+    <section aria-label="Tổng hợp không gian" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <StatCard label="Dự án đang chạy" value={projects.filter((p) => p.status === "ACTIVE").length} note={`${projects.length} dự án trong không gian`} icon={FolderOpen} style="bg-brand-soft text-brand" />
+      <StatCard label="Công việc mở" value={tasks.filter((t) => t.status !== "DONE").length} note="Cùng tiến về phía trước" icon={ListChecks} style="bg-blue-50 text-blue-700" />
+      <StatCard label="Quá hạn" value={tasks.filter((t) => isOverdue(t, today)).length} note="Cần ưu tiên xử lý" icon={Clock} style="bg-red-50 text-red-700" />
+      <StatCard label="Tài liệu" value={<ScopedDocCount scope={{ kind: "space", spaceId }} demo={statValue(files.length)} />} note="Ý tưởng và tài nguyên chung" icon={FileText} style="bg-emerald-50 text-emerald-700" />
+    </section>
+  );
+}
+
+function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: Record<Tab, ReactNode>; onSelect: (tab: Tab) => void }) {
   return (
     <div role="tablist" aria-label="Nội dung không gian" className="flex gap-6 overflow-x-auto border-b border-[#E6E2EE]">
       {TABS.map((item) => (
@@ -249,11 +274,40 @@ function TasksPanel({ spaceId, projects, tasks }: SpaceContent) {
   );
 }
 
-function DocsPanel({ spaceId, projects, files }: SpaceContent) {
+const docsCard = cx(card, "px-5 pb-3 pt-4");
+const DOCS_TITLE = "Tài liệu trong không gian";
+
+/** Tab Tài liệu: demo đọc store; configured hiện file Drive của không gian (T034). */
+function DocsPanel(props: SpaceContent) {
+  const fallback = (
+    <div className={docsCard}>
+      <SectionHeading title={DOCS_TITLE} />
+      <DriveFilesSkeleton rows={3} />
+    </div>
+  );
+  return (
+    <Suspense fallback={fallback}>
+      <DocsPanelBranch {...props} />
+    </Suspense>
+  );
+}
+
+function DocsPanelBranch(props: SpaceContent) {
+  const { isDemo } = useViewer();
+  if (isDemo) return <DemoDocsPanel {...props} />;
+  return (
+    <div className={docsCard}>
+      <SectionHeading title={DOCS_TITLE} />
+      <ScopedDriveFiles scope={{ kind: "space", spaceId: props.spaceId }} spaceId={props.spaceId} layout="panel" />
+    </div>
+  );
+}
+
+function DemoDocsPanel({ spaceId, projects, files }: SpaceContent) {
   const { query, openCreate } = useUI();
   return (
-    <div className={cx(card, "px-5 pb-3 pt-4")}>
-      <SectionHeading title="Tài liệu trong không gian" action="Tạo tài liệu" onAction={() => openCreate({ kind: "doc", spaceId })} />
+    <div className={docsCard}>
+      <SectionHeading title={DOCS_TITLE} action="Tạo tài liệu" onAction={() => openCreate({ kind: "doc", spaceId })} />
       {files
         .filter((f) => matchesQuery(query, f.name))
         .map((file) => (
