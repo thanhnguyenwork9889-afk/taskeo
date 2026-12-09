@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PROJECT_FOLDER_NAME,
   DEFAULT_SPACE_FOLDER_NAME,
+  DETACHED_FOLDER_SUFFIX,
   DRIVE_FOLDER_NAME_MAX,
+  defaultDriveFolderName,
+  toDetachedDriveFolderName,
   toDriveFolderName,
 } from "./drive-folder-name";
 
@@ -72,6 +75,58 @@ describe("toDriveFolderName", () => {
   it("does not mutate its input", () => {
     const raw = "  Tên  ";
     toDriveFolderName(raw, FALLBACK);
+    expect(raw).toBe("  Tên  ");
+  });
+});
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const SUFFIX_LEN = Array.from(DETACHED_FOLDER_SUFFIX).length;
+
+describe("defaultDriveFolderName", () => {
+  it("returns the default name for each kind", () => {
+    expect(defaultDriveFolderName("space")).toBe(DEFAULT_SPACE_FOLDER_NAME);
+    expect(defaultDriveFolderName("project")).toBe(DEFAULT_PROJECT_FOLDER_NAME);
+  });
+});
+
+describe("toDetachedDriveFolderName", () => {
+  it("exposes the agreed suffix", () => {
+    expect(DETACHED_FOLDER_SUFFIX).toBe(" (đã xoá khỏi Taskeo)");
+  });
+
+  it("appends the suffix to a normal name", () => {
+    expect(toDetachedDriveFolderName("  Học   tập ", "space")).toBe("Học tập (đã xoá khỏi Taskeo)");
+  });
+
+  it("keeps the suffix intact and stays within the limit for a long name", () => {
+    const raw = `${"a".repeat(DRIVE_FOLDER_NAME_MAX - SUFFIX_LEN - 1)}😀${"b".repeat(SUFFIX_LEN)}`;
+    expect(Array.from(raw)).toHaveLength(DRIVE_FOLDER_NAME_MAX);
+    const result = toDetachedDriveFolderName(raw, "project");
+    expect(result.endsWith(DETACHED_FOLDER_SUFFIX)).toBe(true);
+    expect(Array.from(result).length).toBeLessThanOrEqual(DRIVE_FOLDER_NAME_MAX);
+    expect(LONE_SURROGATE.test(result)).toBe(false);
+    expect(result).toBe(`${"a".repeat(DRIVE_FOLDER_NAME_MAX - SUFFIX_LEN - 1)}😀${DETACHED_FOLDER_SUFFIX}`);
+  });
+
+  it("trims trailing whitespace left by the cut", () => {
+    const raw = `${"a".repeat(DRIVE_FOLDER_NAME_MAX - SUFFIX_LEN - 1)} bcd`;
+    expect(toDetachedDriveFolderName(raw, "space")).toBe(
+      `${"a".repeat(DRIVE_FOLDER_NAME_MAX - SUFFIX_LEN - 1)}${DETACHED_FOLDER_SUFFIX}`,
+    );
+  });
+
+  it("uses the default name for empty, whitespace or invisible-only input", () => {
+    for (const raw of ["", "   ", "\u0000\n​‮\t"]) {
+      expect(toDetachedDriveFolderName(raw, "space")).toBe(`${DEFAULT_SPACE_FOLDER_NAME}${DETACHED_FOLDER_SUFFIX}`);
+      expect(toDetachedDriveFolderName(raw, "project")).toBe(
+        `${DEFAULT_PROJECT_FOLDER_NAME}${DETACHED_FOLDER_SUFFIX}`,
+      );
+    }
+  });
+
+  it("does not mutate its input", () => {
+    const raw = "  Tên  ";
+    toDetachedDriveFolderName(raw, "space");
     expect(raw).toBe("  Tên  ");
   });
 });

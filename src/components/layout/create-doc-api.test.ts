@@ -201,8 +201,8 @@ describe("postDriveFile timeout", () => {
     return fake;
   }
 
-  it("hạn mặc định lớn hơn tổng hạn server (~30 s)", () => {
-    expect(CREATE_FILE_CLIENT_TIMEOUT_MS).toBe(45_000);
+  it("hạn mặc định lớn hơn ca xấu phía server (≈ 50 s, T036)", () => {
+    expect(CREATE_FILE_CLIENT_TIMEOUT_MS).toBe(60_000);
   });
 
   it("truyền AbortSignal cho fetch", async () => {

@@ -189,7 +189,7 @@ export type CreateFileResult =
 
 /** Phụ thuộc chung để chọn / tạo bù thư mục đích (dùng cho cả tạo file và gắn lối tắt). */
 export interface TargetFolderDeps {
-  /** User đã cấp scope `drive.file` chưa — chỉ hỏi khi phải tạo bù thư mục. */
+  /** User đã cấp scope `drive.file` chưa — hỏi trước mọi lần tạo file / gắn lối tắt. */
   hasDriveScope(userId: string): Promise<boolean>;
   ensureSpaceFolderId: typeof ensureSpaceFolderId;
   ensureProjectFolderId: typeof ensureProjectFolderId;
@@ -236,12 +236,12 @@ async function loadCreateTarget(
 type FolderOutcome = { ok: true; folderId: string } | { ok: false; reason: "drive_not_connected" | "drive_error" };
 
 /**
- * Id thư mục đích (dự án nếu có, không gian nếu không). Chưa có → kiểm scope trước để phân biệt
- * 403 / 502 (provision im lặng khi thiếu scope), rồi tạo bù qua `ensure*`.
+ * Id thư mục đích (dự án nếu có, không gian nếu không). Luôn kiểm scope trước để phân biệt 403 / 502:
+ * thiếu scope → `drive_not_connected`, không gọi Google (kể cả khi đã lưu id — kiểm / tạo bù thư mục
+ * đều cần scope). Rồi luôn qua `ensure*` (T036): id đã lưu còn dùng được → trả nguyên; trong thùng
+ * rác → khôi phục; đã mất → tạo bù. `ensure*` trả `null` → `drive_error`.
  */
 async function resolveTargetFolder(userId: string, target: CreateTarget, deps: TargetFolderDeps): Promise<FolderOutcome> {
-  const existing = target.project ? target.project.driveFolderId : target.space.driveFolderId;
-  if (existing) return { ok: true, folderId: existing };
   if (!(await deps.hasDriveScope(userId))) return { ok: false, reason: "drive_not_connected" };
   const folderId = target.project
     ? await deps.ensureProjectFolderId(userId, { space: target.space, project: target.project }, FILES_LOG)
@@ -258,12 +258,14 @@ function targetIndex(target: CreateTarget, folderId: string) {
 
 /**
  * Tạo một Google Doc / Sheet / Slide trống trong thư mục Drive của dự án (nếu có `projectId`) hoặc
- * không gian, trả `DriveFileItem` cùng hình dạng `GET /api/files`. Thư mục đích chưa có → tạo bù;
- * tạo bù không được → `drive_error`, không tạo file ra ngoài thư mục Taskeo. Không ghi Activity.
+ * không gian, trả `DriveFileItem` cùng hình dạng `GET /api/files`. Thư mục đích luôn được kiểm qua
+ * `ensure*`: trong thùng rác → khôi phục; chưa có / đã mất → tạo bù; không được → `drive_error`, không
+ * tạo file ra ngoài thư mục Taskeo. Không ghi Activity.
  *
- * Không có hạn tổng ở server: mỗi lệnh gọi Google ≤ 10 s, nên tổng tối đa ~30 s (tạo bù thư mục không
- * gian + dự án + tạo file). Client hết hạn trước khi bước cuối xong, hoặc file đã tạo nhưng không ánh xạ
- * được (`drive_error`), có thể để lại file mồ côi trên Drive; người dùng thử lại sẽ tạo bản trùng.
+ * Không có hạn tổng ở server: mỗi lệnh gọi Google ≤ 10 s, nên ca xấu nhất ≈ 50 s (kiểm thư mục không
+ * gian + tạo bù nó + kiểm thư mục dự án + tạo bù nó + tạo file; khôi phục từ thùng rác thêm một lệnh ở
+ * bước kiểm). Client hết hạn trước khi bước cuối xong, hoặc file đã tạo nhưng không ánh xạ được
+ * (`drive_error`), có thể để lại file mồ côi trên Drive; người dùng thử lại sẽ tạo bản trùng.
  */
 export async function createFile(
   userId: string,
@@ -340,8 +342,8 @@ const defaultAttachDeps: AttachFileDeps = {
 /**
  * Gắn file Google Docs / Sheets / Slides có sẵn (`driveFileId` từ Google Picker) vào thư mục Drive
  * của dự án (nếu có `projectId`) hoặc không gian bằng một lối tắt, trả `DriveFileItem` (`shortcut:
- * true`) cùng hình dạng `GET /api/files`. Thư mục đích chưa có → tạo bù; tạo bù không được →
- * `drive_error`, không gắn. Không ghi Activity.
+ * true`) cùng hình dạng `GET /api/files`. Thư mục đích luôn được kiểm qua `ensure*` như `createFile`
+ * (khôi phục / tạo bù); không được → `drive_error`, không gắn. Không ghi Activity.
  */
 export async function attachFile(
   userId: string,

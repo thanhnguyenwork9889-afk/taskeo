@@ -6,6 +6,8 @@ import type { CreateSpaceInput, UpdateSpaceInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
 import { provisionSpaceFolder } from "@/server/google/drive-provision";
+// Như trên: drive-folder-lifecycle chỉ `import type` googleapis và dùng `defaultDeps` của drive-provision.
+import { detachDriveFolder, renameDriveFolder } from "@/server/google/drive-folder-lifecycle";
 
 // Chỉ đọc các cột `SpaceRecord` cần; không trả userId, order, createdAt.
 const spaceSelect = {
@@ -106,14 +108,47 @@ export async function createSpace(userId: string, input: CreateSpaceInput): Prom
   return { ok: true, space: spaceFromRecord({ ...record, driveFolderId }) };
 }
 
+/**
+ * Sửa không gian của người dùng; trả `null` khi không thấy (id của người khác).
+ * Có `name` trong input: đọc tên cũ trước, sau khi ghi DB nếu tên thực sự đổi và không gian có
+ * `driveFolderId` thì đổi tên thư mục Drive theo (best-effort, `renameDriveFolder` không ném; lỗi Drive
+ * không đổi kết quả). Không có `name` → không đọc trước, không gọi Drive.
+ */
 export async function updateSpace(userId: string, id: string, input: UpdateSpaceInput): Promise<Space | null> {
+  const old =
+    input.name !== undefined ? await prisma.space.findFirst({ where: { id, userId }, select: { name: true } }) : null;
   const { count } = await prisma.space.updateMany({ where: { id, userId }, data: pickSpaceFields(input) });
   if (count === 0) return null;
-  return getSpace(userId, id);
+  const space = await getSpace(userId, id);
+  if (old && space && space.driveFolderId && space.name !== old.name) {
+    await renameDriveFolder(userId, { folderId: space.driveFolderId, name: space.name, kind: "space" });
+  }
+  return space;
 }
 
-/** Xoá không gian của người dùng; project/task con bị xoá theo cascade trong schema. */
+/** Không tìm thấy bản ghi để xoá (`P2025`); kiểm `code` để không phải import lớp lỗi của Prisma. */
+function isRecordNotFound(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2025";
+}
+
+/**
+ * Xoá không gian của người dùng; project/task con bị xoá theo cascade trong schema. Trả `false` khi
+ * không thấy (id của người khác, `P2025`); lỗi DB khác vẫn ném.
+ * Đọc tên + `driveFolderId` và xoá trong một câu lệnh (`delete` với `where` có `userId`). Có thư mục Drive
+ * → **giữ** thư mục, đổi tên theo tên cũ thành "… (đã xoá khỏi Taskeo)" và gỡ appProperties
+ * (`detachDriveFolder`, best-effort, không ném). Thư mục con của các dự án vẫn nằm nguyên trong thư mục
+ * không gian được giữ lại.
+ */
 export async function deleteSpace(userId: string, id: string): Promise<boolean> {
-  const { count } = await prisma.space.deleteMany({ where: { id, userId } });
-  return count > 0;
+  let deleted: { name: string; driveFolderId: string | null };
+  try {
+    deleted = await prisma.space.delete({ where: { id, userId }, select: { name: true, driveFolderId: true } });
+  } catch (error) {
+    if (isRecordNotFound(error)) return false;
+    throw error;
+  }
+  if (deleted.driveFolderId) {
+    await detachDriveFolder(userId, { folderId: deleted.driveFolderId, name: deleted.name, kind: "space" });
+  }
+  return true;
 }

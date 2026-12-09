@@ -20,8 +20,8 @@ const SPACES_PATH = "/api/spaces";
 const FILES_PATH = "/api/files";
 const TIMEOUT_MESSAGE = "Máy chủ phản hồi quá lâu";
 
-/** Hạn chờ `POST /api/files` ở client; lớn hơn tổng hạn phía server (~30 s) để server kịp trả lỗi trước. */
-export const CREATE_FILE_CLIENT_TIMEOUT_MS = 45_000;
+/** Hạn chờ `POST /api/files` ở client; lớn hơn ca xấu phía server (≈ 50 s từ T036) để server kịp trả lỗi trước. */
+export const CREATE_FILE_CLIENT_TIMEOUT_MS = 60_000;
 /** `code` của `CreateDocRequestError` khi hết hạn chờ ở client (kèm `status` 0). */
 export const CREATE_DOC_TIMEOUT_CODE = "timeout";
 
