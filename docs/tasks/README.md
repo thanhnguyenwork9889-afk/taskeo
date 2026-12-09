@@ -42,6 +42,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T035 | [Bỏ gắn file ở không gian / dự án + lối tắt có file gốc bị xoá (dòng T83)](T035-project-file-unlink.md) | `feat/T035-project-file-unlink` | done | `a9cdd6c` |
 | T036 | [Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án + thư mục trong thùng rác (dòng T84)](T036-drive-folder-sync.md) | `feat/T036-drive-folder-sync` | done | `408dd1e` |
 | T037 | [Làm mới danh sách file của Ctrl+K ngay sau khi tạo / gắn / bỏ gắn tài liệu (dòng T87)](T037-refresh-files-after-create.md) | `fix/T037-refresh-files-after-create` | done | `2132088` |
+| T038 | [Phân trang `events.list` cho lưới Lịch tuần / tháng (dòng T88)](T038-calendar-events-pagination.md) | `fix/T038-calendar-events-pagination` | done | |
 
 ## Việc chờ làm (backlog)
 

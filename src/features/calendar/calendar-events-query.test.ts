@@ -120,10 +120,19 @@ describe("calendarEventsQueryOptions", () => {
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = calendarEventsQueryOptions(BASE);
-    await expect(queryFn({ signal: controller.signal })).resolves.toEqual([EVENT]);
+    await expect(queryFn({ signal: controller.signal })).resolves.toEqual({ events: [EVENT], truncated: false });
     expect(fake).toHaveBeenCalledWith(
       "/api/calendar/events?from=2026-11-30&to=2026-12-06&tz=Asia%2FHo_Chi_Minh",
       expect.objectContaining({ signal: controller.signal }),
     );
+  });
+
+  it("queryFn đưa truncated của server xuống", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ data: { events: [EVENT], truncated: true }, error: null }), { status: 200 })),
+    );
+    const { queryFn } = calendarEventsQueryOptions(BASE);
+    await expect(queryFn({ signal: new AbortController().signal })).resolves.toEqual({ events: [EVENT], truncated: true });
   });
 });

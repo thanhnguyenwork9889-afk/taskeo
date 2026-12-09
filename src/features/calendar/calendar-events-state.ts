@@ -42,6 +42,15 @@ export function calendarViewState(input: CalendarStateInput): CalendarViewState 
   return count > 0 ? "list" : "empty";
 }
 
+/**
+ * Có hiện ghi chú "Lịch quá dày" không (T038): chỉ khi lưới đang vẽ dữ liệu thật (`list` / `empty`,
+ * kể cả khi refetch nền lỗi mà còn dữ liệu cũ) **và** phản hồi đó báo `truncated`. Demo, lời mời
+ * cấp quyền, khung chờ và khối lỗi không thay lưới bằng dữ liệu nào nên luôn `false`.
+ */
+export function calendarTruncated(state: CalendarViewState, truncated: boolean | undefined): boolean {
+  return (state === "list" || state === "empty") && truncated === true;
+}
+
 export interface CalendarErrorInfo {
   message: string;
   /** Thử lại có thể giúp (lỗi mạng / 5xx); 4xx thì không. */

@@ -55,8 +55,10 @@ function timeZoneFromQuery(params: URLSearchParams): string {
 
 /**
  * GET /api/calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<tên múi giờ IANA>
- * → 200 { data: { events: CalendarRangeEvent[] }, error: null } (lịch `primary`, cửa sổ 00:00 ngày
- *   `from` → 00:00 ngày sau `to` theo `tz`; `from` / `to` inclusive hai đầu, tối đa 42 ngày)
+ * → 200 { data: { events: CalendarRangeEvent[], truncated: boolean }, error: null } (lịch `primary`,
+ *   cửa sổ 00:00 ngày `from` → 00:00 ngày sau `to` theo `tz`; `from` / `to` inclusive hai đầu, tối đa
+ *   42 ngày). Đọc hết các trang của Google, tối đa `RANGE_EVENTS_LIMIT` (2000) sự kiện; `truncated`
+ *   = true khi cửa sổ có nhiều hơn trần và danh sách bị cắt ở đuôi.
  * | 400 `from` / `to` thiếu / sai / `to` trước `from` / quá 42 ngày / gửi lặp
  * | 401 | 403 error.code = "calendar_not_connected"
  * | 502 Google lỗi / quá hạn | 503.
@@ -84,7 +86,7 @@ export async function GET(request: Request): Promise<Response> {
 
     switch (result.status) {
       case "ok":
-        return ok<RangeEventsResponse>({ events: result.events });
+        return ok<RangeEventsResponse>({ events: result.events, truncated: result.truncated });
       case "not_connected":
         return failWithCode(403, CALENDAR_NOT_CONNECTED_MESSAGE, CALENDAR_NOT_CONNECTED_CODE);
       case "error":
