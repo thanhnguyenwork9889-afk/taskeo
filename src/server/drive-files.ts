@@ -259,8 +259,10 @@ function targetIndex(target: CreateTarget, folderId: string) {
 /**
  * Tạo một Google Doc / Sheet / Slide trống trong thư mục Drive của dự án (nếu có `projectId`) hoặc
  * không gian, trả `DriveFileItem` cùng hình dạng `GET /api/files`. Thư mục đích luôn được kiểm qua
- * `ensure*`: trong thùng rác → khôi phục; chưa có / đã mất → tạo bù; không được → `drive_error`, không
- * tạo file ra ngoài thư mục Taskeo. Không ghi Activity.
+ * `ensure*`: trong thùng rác → khôi phục; chưa có / đã mất → tạo bù; không có thư mục đích dùng được
+ * → `drive_error`, không tạo file ở chỗ khác. Lưu ý (kiểm tay T043): thư mục đích vừa được khôi phục
+ * khi thư mục cha còn trong thùng rác nằm ở gốc "Drive của tôi" (ngoài "Taskeo"), file mới tạo vào
+ * đó cũng vậy. Không ghi Activity.
  *
  * Không có hạn tổng ở server: mỗi lệnh gọi Google ≤ 10 s, nên ca xấu nhất ≈ 50 s (kiểm thư mục không
  * gian + tạo bù nó + kiểm thư mục dự án + tạo bù nó + tạo file; khôi phục từ thùng rác thêm một lệnh ở

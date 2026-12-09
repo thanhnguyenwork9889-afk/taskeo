@@ -114,7 +114,7 @@ describe("ensureDriveFolderUsable", () => {
     expect(options).toEqual({ signal });
   });
 
-  it("khôi phục xong vẫn trashed (cha trong thùng rác) → gone", async () => {
+  it("khôi phục xong vẫn trashed (phòng hờ, chưa gặp thật) → gone", async () => {
     const { drive, update } = fakeDrive(
       async () => ({ data: { id: FOLDER, trashed: true } }),
       async () => ({ data: { id: FOLDER, trashed: true } }),

@@ -21,9 +21,10 @@ function isNotFound(error: unknown): boolean {
  * Bảo đảm thư mục Drive `folderId` dùng được để ghi vào (T036):
  *
  * - `files.get(fields: "id,trashed")`: không nằm trong thùng rác → `"ok"`, không gọi `update`.
- * - Trong thùng rác → `files.update { trashed: false }` (xin lại `id,trashed`). Phản hồi vẫn
- *   `trashed: true` (thư mục con bị trash theo cha, không khôi phục riêng được) → `"gone"` để nơi
- *   gọi tạo thư mục mới thay vì ghi vào thùng rác; còn lại → `"ok"`.
+ * - Trong thùng rác → `files.update { trashed: false }` (xin lại `id,trashed`) → `"ok"`. Thư mục
+ *   con bị trash theo cha cũng khôi phục được: Drive chuyển nó ra gốc "Drive của tôi" (nằm ngoài
+ *   "Taskeo"), giữ id (kiểm tay T043). Phòng hờ (chưa gặp thật): phản hồi vẫn `trashed: true` →
+ *   `"gone"` để nơi gọi tạo thư mục mới thay vì ghi vào thùng rác.
  * - `get` trả 404 → `"gone"`. Chỉ 404: 403 (rate limit / quyền) không đủ để kết luận thư mục mất,
  *   nên lan ra như mọi lỗi khác (kể cả lỗi của `update`) cho nơi gọi xử lý.
  *
@@ -65,9 +66,10 @@ async function ensureUsable(
 }
 
 /**
- * `ok`: dùng được (còn sống hoặc vừa khôi phục) · `gone`: 404 / không khôi phục được ·
- * `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi · `error`: lỗi khác
- * hoặc quá hạn.
+ * `ok`: dùng được (còn sống hoặc vừa khôi phục, kể cả thư mục con bị trash theo cha: Drive chuyển
+ * nó ra gốc "Drive của tôi") · `gone`: 404, hoặc (phòng hờ, chưa gặp thật) khôi phục xong vẫn
+ * `trashed: true` · `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi ·
+ * `error`: lỗi khác hoặc quá hạn.
  */
 export type FolderUsability = "ok" | "gone" | "not_connected" | "error";
 
