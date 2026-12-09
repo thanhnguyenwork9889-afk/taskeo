@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T039-activities-from-param` |
 | Tạo từ | `develop` @ `4e6a713` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T90** "Activities: thêm ?from= hoặc cờ hasMore để không sót khi chạm trần 200".
@@ -87,11 +87,15 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy trên `git diff develop...HEAD` (`45e2cfc`): `layer-reviewer`; vai typescript và security chạy bằng `general-purpose` (repo không có agent chuyên trách, như các nhiệm vụ trước).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/features/dashboard/use-activity-card.ts:33-36` | Không có test cho chỗ nối `useUI().today` → `activityWindowFrom` → `activitiesQueryOptions({ from })` (không có `.test.tsx` cho hook / thẻ). Xoá `from` khỏi lời gọi trong hook thì mọi test vẫn xanh, thẻ lặng lẽ quay về tải mọi hoạt động (AC4 chỉ được phủ ở tầng `activitiesQueryOptions` / `activitiesUrl`). Đã kiểm lại: đúng, thư mục chỉ có `my-tasks-card.hook.test.tsx` | typescript |
+| R2 | LOW | `src/features/dashboard/use-activity-card.ts:36`, `activity-card-state.ts:36` | Qua nửa đêm `today` đổi → key đổi → query mới `pending` → cả thẻ (kể cả phần công việc đã có) hiện khung chờ tới khi request mới xong. Không phải vòng lặp (đổi một lần mỗi ngày). Gợi ý `placeholderData: keepPreviousData` | typescript |
+| R3 | LOW | `src/domain/validation.ts:222-226` | `from` nhận năm `0000`–`9999`; reviewer không kiểm được Postgres có nhận năm 0 không (nếu không → 500 chung thay vì 400, không lộ gì). Đã đối chiếu: `timestamp` của PostgreSQL nhận từ 4713 TCN, nên năm 0 (= 1 TCN) hợp lệ | security |
+
+Không có CRITICAL / HIGH. `layer-reviewer` và security: không có phát hiện nào khác (auth và lọc `userId` giữ nguyên, 400 không phản chiếu input, `from` vào Prisma dưới dạng `Date`, index `[userId, createdAt]` phục vụ truy vấn).
 
 ## 5. Fix bug
 
