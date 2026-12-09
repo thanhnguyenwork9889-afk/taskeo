@@ -153,9 +153,9 @@ interface CalendarReadValue<T extends CalendarEvent> {
  * `CALENDAR_TOTAL_TIMEOUT_MS` và cùng một `signal`. Hai hàm chỉ khác `maxResults`, `maxPages`, hàm
  * map và hai chuỗi thông báo (`CalendarReadSpec`); mọi bất biến an toàn nằm ở đây nên không lệch nhau.
  *
- * Dừng đọc khi `nextPageToken` vắng / không phải chuỗi / rỗng / trùng token vừa gửi (Google lặp
- * lại → không vòng vô hạn), hoặc khi đã gọi đủ `maxPages` (khi đó `truncated` = trang cuối vẫn còn
- * token hợp lệ). Bất kỳ trang nào lỗi / quá hạn thì cả lần đọc thất bại: không trả nửa chừng.
+ * Dừng đọc khi `nextPageToken` vắng / không phải chuỗi / rỗng / trùng một token đã gửi (Google lặp
+ * lại, kể cả chu kỳ A → B → A → không đọc lại trang), hoặc khi đã gọi đủ `maxPages` (khi đó `truncated` = trang cuối vẫn còn
+ * token hợp lệ — nghĩa là *có thể* còn sự kiện: Google có thể trả token cho một trang rỗng). Bất kỳ trang nào lỗi / quá hạn thì cả lần đọc thất bại: không trả nửa chừng.
  *
  * `null` từ `work` nghĩa là chưa có scope — phân biệt được với "có scope, lịch trống" (`[]`).
  * Không bao giờ ném.
@@ -190,6 +190,8 @@ async function readCalendarEvents<T extends CalendarEvent>(
 
       const items: unknown[] = [];
       let pageToken: string | undefined;
+      // Mọi token đã gửi: Google trả lại token cũ (kể cả chu kỳ A → B → A) thì dừng, không đọc lại trang.
+      const sentTokens = new Set<string>();
       let truncated = false;
       for (let pages = 1; ; pages += 1) {
         // Cả trước trang đầu (sau `getCalendar`) lẫn giữa các trang: không gọi mới sau hạn tổng.
@@ -201,11 +203,12 @@ async function readCalendarEvents<T extends CalendarEvent>(
         if (Array.isArray(pageItems)) items.push(...pageItems);
 
         const next: unknown = res.data.nextPageToken;
-        if (typeof next !== "string" || next === "" || next === pageToken) break;
+        if (typeof next !== "string" || next === "" || sentTokens.has(next)) break;
         if (pages >= spec.maxPages) {
           truncated = true;
           break;
         }
+        sentTokens.add(next);
         pageToken = next;
       }
       return { events: spec.toEvents(items, window.timeZone), truncated };

@@ -140,7 +140,7 @@ export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
  * bỏ là các ngày **cuối** cửa sổ.
  */
 export function calendarTruncatedNote(limit: number): string {
-  return `Lịch quá dày: chỉ hiện ${limit} sự kiện đầu của khoảng này`;
+  return `Lịch quá dày: chỉ hiện tối đa ${limit} sự kiện đầu của khoảng này`;
 }
 
 /** Câu hiện trên trang Lịch, số lấy từ trần chung `RANGE_EVENTS_LIMIT` của `domain/calendar-events`. */

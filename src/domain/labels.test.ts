@@ -111,8 +111,8 @@ describe("nhãn bỏ gắn / file gốc đã xoá (T035)", () => {
 
 describe("ghi chú lịch bị cắt (T038)", () => {
   it("ghép đúng số sự kiện vào câu", () => {
-    expect(calendarTruncatedNote(2000)).toBe("Lịch quá dày: chỉ hiện 2000 sự kiện đầu của khoảng này");
-    expect(calendarTruncatedNote(250)).toBe("Lịch quá dày: chỉ hiện 250 sự kiện đầu của khoảng này");
+    expect(calendarTruncatedNote(2000)).toBe("Lịch quá dày: chỉ hiện tối đa 2000 sự kiện đầu của khoảng này");
+    expect(calendarTruncatedNote(250)).toBe("Lịch quá dày: chỉ hiện tối đa 250 sự kiện đầu của khoảng này");
   });
 
   it("câu trên trang Lịch lấy số từ RANGE_EVENTS_LIMIT", () => {

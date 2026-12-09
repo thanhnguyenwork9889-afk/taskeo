@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T038-calendar-events-pagination` |
 | Tạo từ | `develop` @ `241240c` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T88** "Lịch: phân trang events.list (lịch dày đang mất các ngày cuối cửa sổ)".
@@ -88,11 +88,20 @@ Reviewer đã chạy: `layer-reviewer`; `typescript-reviewer` + `security-review
 
 ## 5. Fix bug
 
+Commit trước bước 5: `f57feaf`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: docs 04 ghi `RANGE_EVENTS_LIMIT = 2000 (= 250 × 8)` | (commit này) |
+| R2 | đã sửa trong commit review: README `5-fix` | `f57feaf` |
+| R3 | để bước 7 (đánh dấu khi đối chiếu tiêu chí) | — |
+| R4 | bỏ qua: phần vượt 50 dòng chủ yếu là comment, vòng phân trang gọn trong closure; tách ra không thêm an toàn | — |
+| R5 | ghi nhận: JSDoc `readCalendarEvents` nói rõ `truncated` = *có thể* còn sự kiện; báo dư không mất dữ liệu | (commit này) |
+| R6 | đã sửa: nhớ mọi token đã gửi (`Set`), dừng khi gặp lại; test mới chu kỳ A → B → A (đột biến về `next === pageToken` → đỏ) | (commit này) |
+| R7 | đã sửa: câu ghi chú "chỉ hiện **tối đa** 2000 sự kiện đầu…" | (commit này) |
+| R8 | để sau: rate limit / cache route lịch là T73 (trần 8 trang + hạn 10 s đã chặn) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4331 · build ✅
 
 ## 6. Review lại
 

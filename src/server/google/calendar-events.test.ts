@@ -902,6 +902,20 @@ describe("getCalendarEventsInRange · phân trang (T038)", () => {
     expect(eventIds(result)).toEqual(["p1"]);
   });
 
+  it("R6 · chu kỳ token A → B → A → dừng ở trang 3, không đọc lại trang, không gộp trùng", async () => {
+    const { calendar, list } = fakeCalendar();
+    list
+      .mockResolvedValueOnce(page([P1], "tok-A"))
+      .mockResolvedValueOnce(page([P2], "tok-B"))
+      .mockResolvedValueOnce(page([timedItem("p3", "2026-11-25T02:00:00Z")], "tok-A"))
+      .mockResolvedValue(page([timedItem("lap", "2026-11-26T02:00:00Z")], "tok-B"));
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+    expect(eventIds(result)).toEqual(["p1", "p2", "p3"]);
+  });
   it("AC4 · nextPageToken trùng token vừa gửi → dừng, không gọi thêm", async () => {
     const { calendar, list } = fakeCalendar();
     list
