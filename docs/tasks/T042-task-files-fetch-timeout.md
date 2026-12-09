@@ -168,4 +168,4 @@ Không có phát hiện cần sửa → bỏ bước 5–6 của lần mở lạ
 
 **Final lần mở lại:** typecheck / lint / test (4458) / build xanh sau P8 (chỉ docs đổi sau đó). Đạt 5/5 tiêu chí ở trên. Tài liệu đã cập nhật: 04, 06, `docs/tasks/README.md`. Hai mục "Việc để sau" của mục 7 đã xong; không còn việc để sau.
 
-**Merge lần hai vào develop:** commit `<hash2>`, 2026-12-09
+**Merge lần hai vào develop:** commit `e4f7fe8`, 2026-12-09
