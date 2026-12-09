@@ -242,7 +242,7 @@ describe("unlinkDriveShortcut — lỗi", () => {
     expectSafeSingleLog({ userId: USER, error: "GaxiosError", status, step: "get" });
   });
 
-  it.each([404, 403, 500])("update %i → error, log step update", async (status) => {
+  it.each([400, 429, 500])("update %i → error, log step update", async (status) => {
     const { drive, update } = fakeDrive();
     update.mockRejectedValue(fakeGaxiosError(status));
     const { deps } = fakeDeps(drive);
@@ -250,6 +250,34 @@ describe("unlinkDriveShortcut — lỗi", () => {
     await expect(unlinkDriveShortcut(USER, input, deps)).resolves.toEqual({ status: "error" });
     expectSafeSingleLog({ userId: USER, error: "GaxiosError", status, step: "update" });
   });
+
+  it.each([
+    ["404", fakeGaxiosError(404)],
+    ["403 forbidden", fakeGaxiosError(403, "forbidden")],
+    ["403 insufficientFilePermissions", fakeGaxiosError(403, "insufficientFilePermissions")],
+    ["403 không reason", fakeGaxiosError(403)],
+  ])("update %s (lối tắt biến mất giữa get và update) → not_found, không log", async (_label, error) => {
+    const { drive, get, update } = fakeDrive();
+    update.mockRejectedValue(error);
+    const { deps } = fakeDeps(drive);
+
+    await expect(unlinkDriveShortcut(USER, input, deps)).resolves.toEqual({ status: "not_found" });
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded"])(
+    "update 403 %s → error, log an toàn có reason + step update",
+    async (reason) => {
+      const { drive, update } = fakeDrive();
+      update.mockRejectedValue(fakeGaxiosError(403, reason));
+      const { deps } = fakeDeps(drive);
+
+      await expect(unlinkDriveShortcut(USER, input, deps)).resolves.toEqual({ status: "error" });
+      expectSafeSingleLog({ userId: USER, error: "GaxiosError", status: 403, reason, step: "update" });
+    },
+  );
 
   it("hasDriveScope ném → error, không getDrive, log không step", async () => {
     const { drive } = fakeDrive();

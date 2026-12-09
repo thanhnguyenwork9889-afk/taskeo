@@ -11,6 +11,9 @@ import { defaultDeps, type DriveProvisionDeps } from "./drive-provision";
 import { logFields } from "./drive-target";
 
 const LOG_MESSAGE = "[google/drive] Không kiểm được file đích của lối tắt";
+const FORBIDDEN_LOG_MESSAGE =
+  "[google/drive] File đích lối tắt trả 403 (kiểm tra appId Google Picker / OAuth client)";
+const HTTP_FORBIDDEN = 403;
 
 /** Số `files.get` tối đa chạy cùng lúc khi kiểm file đích. */
 export const TARGET_CHECK_CONCURRENCY = 5;
@@ -31,7 +34,10 @@ export type ShortcutTargetState = "ok" | "missing" | "unknown";
  *   403 rate limit / lỗi khác → `unknown`. Hết hạn → huỷ request đang bay, id chưa xong → `unknown`.
  *
  * Có lỗi bất thường (lỗi từng id, lỗi chung hoặc quá hạn) thì log đúng một dòng: số id `unknown` và
- * trường an toàn của lỗi đầu tiên (không token / URL / tên file / id). Không bao giờ ném.
+ * trường an toàn của lỗi đầu tiên (không token / URL / tên file / id). Riêng khi có đích trả 403
+ * (vẫn `missing`), log thêm đúng một dòng `{ userId, forbidden: n }` (chỉ số lượng): sai appId Google
+ * Picker / OAuth client làm mọi đích 403, dòng này giúp phân biệt với file bị xoá thật (404 /
+ * thùng rác không log). Không bao giờ ném.
  */
 export async function checkShortcutTargets(
   userId: string,
@@ -44,6 +50,7 @@ export async function checkShortcutTargets(
   const states = new Map<string, ShortcutTargetState>(ids.map((id) => [id, "unknown"]));
   let firstError: unknown;
   let hasError = false;
+  let forbidden = 0;
 
   const outcome = await runWithDeadline(
     async (signal) => {
@@ -53,13 +60,15 @@ export async function checkShortcutTargets(
       signal.throwIfAborted();
 
       const check = async (id: string): Promise<void> => {
-        const state = await checkOne(drive, id, signal, (error) => {
+        const { state, forbidden: isForbidden } = await checkOne(drive, id, signal, (error) => {
           if (signal.aborted || isSilentDriveError(classifyDriveError(error).kind)) return;
           if (!hasError) firstError = error;
           hasError = true;
         });
         // Kết quả về sau hạn bị bỏ: Map đã trả cho nơi gọi không được đổi nữa.
-        if (!signal.aborted) states.set(id, state);
+        if (signal.aborted) return;
+        states.set(id, state);
+        if (isForbidden) forbidden += 1;
       };
 
       let next = 0;
@@ -80,6 +89,7 @@ export async function checkShortcutTargets(
     firstError = outcome.error;
     hasError = true;
   }
+  if (forbidden > 0) console.error(FORBIDDEN_LOG_MESSAGE, { userId, forbidden });
   if (hasError) {
     const unknown = [...states.values()].filter((state) => state === "unknown").length;
     console.error(LOG_MESSAGE, { ...logFields(userId, firstError), unknown });
@@ -92,13 +102,15 @@ async function checkOne(
   fileId: string,
   signal: AbortSignal,
   onError: (error: unknown) => void,
-): Promise<ShortcutTargetState> {
+): Promise<{ state: ShortcutTargetState; forbidden: boolean }> {
   try {
     const { data } = await drive.files.get({ fileId, fields: DRIVE_TARGET_STATE_FIELDS }, { signal });
-    return data.trashed === true ? "missing" : "ok";
+    return { state: data.trashed === true ? "missing" : "ok", forbidden: false };
   } catch (error) {
-    if (isDriveFileUnavailable(error)) return "missing";
+    if (isDriveFileUnavailable(error)) {
+      return { state: "missing", forbidden: classifyDriveError(error).status === HTTP_FORBIDDEN };
+    }
     onError(error);
-    return "unknown";
+    return { state: "unknown", forbidden: false };
   }
 }

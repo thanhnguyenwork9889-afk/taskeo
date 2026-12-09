@@ -15,6 +15,7 @@ import type { DocKind, DriveFileItem } from "@/domain/types";
 import { FILE_LIST_MAX, type AttachFileInput, type CreateFileInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 import { ensureProjectFolderId, ensureSpaceFolderId } from "@/server/drive-folder-sync";
+import { driveErrorLogFields } from "@/server/google/drive-errors";
 import { createDriveFile, listDriveFiles } from "@/server/google/drive-files";
 import type { checkShortcutTargets } from "@/server/google/drive-shortcut-targets";
 import type { attachDriveShortcut, unlinkDriveShortcut } from "@/server/google/drive-shortcuts";
@@ -124,7 +125,8 @@ function loadAllFolders(userId: string) {
 
 /**
  * Đặt `targetMissing` cho lối tắt có file đích `missing` (T035). Chỉ kiểm các file thật sự trả về;
- * không có lối tắt (suy được id đích) → không gọi Drive. `unknown` → không đặt cờ (fail-open).
+ * không có lối tắt (suy được id đích) → không gọi Drive. `unknown` → không đặt cờ (fail-open);
+ * việc kiểm ném lỗi → trả `files` nguyên vẹn, log một dòng an toàn.
  */
 async function markMissingTargets(
   userId: string,
@@ -136,7 +138,17 @@ async function markMissingTargets(
     .map(driveTargetId)
     .filter((id): id is string => id !== null);
   if (targetIds.length === 0) return files;
-  const states = await deps.checkShortcutTargets(userId, targetIds);
+  let states: Awaited<ReturnType<ListFilesDeps["checkShortcutTargets"]>>;
+  try {
+    states = await deps.checkShortcutTargets(userId, targetIds);
+  } catch (error) {
+    // Fail-open: nạp module / gọi kiểm lỗi → trả danh sách không cờ. Chỉ log tên lỗi đã phân loại.
+    console.error(`${FILES_LOG.prefix} Không kiểm được file đích của lối tắt`, {
+      userId,
+      ...driveErrorLogFields(error),
+    });
+    return files;
+  }
   const missing = new Set([...states].filter(([, state]) => state === "missing").map(([id]) => id));
   return withTargetState(files, missing);
 }

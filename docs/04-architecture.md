@@ -108,7 +108,7 @@ src/
 │   ├── api/tasks/[id]/          Xem / sửa / xoá một công việc (PATCH / DELETE đồng bộ sự kiện lịch qua server/task-calendar, T030)
 │   ├── api/tasks/[id]/calendar/ Bật (PUT) / tắt (DELETE) đẩy hạn chót lên Google Calendar (T030)
 │   ├── api/activities/          Nhật ký hoạt động (gọi server/activities)
-│   ├── api/files/               Liệt kê (GET) + tạo (POST) file Drive; attach/ gắn file có sẵn bằng lối tắt (gọi server/drive-files)
+│   ├── api/files/               Liệt kê (GET) + tạo (POST) file Drive; attach/ gắn file có sẵn bằng lối tắt; [id]/ bỏ gắn lối tắt (DELETE, T035) (gọi server/drive-files)
 │   ├── api/drive/storage/       Dung lượng Google Drive (gọi server/google/drive-storage)
 │   ├── api/drive/picker-token/  Access token + developer key + app ID cho Google Picker (gọi server/google/picker-token)
 │   ├── api/calendar/today/      Sự kiện hôm nay của lịch primary (gọi server/google/calendar-events)

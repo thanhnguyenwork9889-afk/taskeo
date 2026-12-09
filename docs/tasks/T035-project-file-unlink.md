@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T035-project-file-unlink` |
 | Tạo từ | `develop` @ `2c84920` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử lý lối tắt khi file gốc bị xoá" (từ ghi chú T34 = T018: "gỡ lối tắt (bỏ gắn)", "lối tắt có file gốc đã xoá / mất quyền vẫn hiện", R10 của T018).
@@ -22,7 +22,7 @@ Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử 
 - **Tầng truy vấn + API:**
   - `listFiles` khi có `spaceId` hoặc `projectId`: sau khi ánh xạ, kiểm đích của các lối tắt trong kết quả (theo `driveTargetId`), đặt `targetMissing: true` cho đích `missing`. `unknown` → không đặt (hiện như thường, fail-open). Danh sách **không lọc** (Tài liệu gần đây, `/docs`, Ctrl+K) không kiểm, không thêm lời gọi Drive.
   - `DELETE /api/files/[id]` (id lối tắt, kiểm bằng `driveFileIdSchema`) → `200 { data: { id }, error: null }` · 400 id sai · 401 · 403 `drive_not_connected` · 404 (không phải lối tắt của user / đã gỡ / Drive 404) · 502 Google lỗi / quá hạn · 503 demo. Thư mục được phép = mọi thư mục không gian / dự án của user (như danh sách không lọc).
-- **Domain:** `DriveFileItem.targetMissing?: boolean` (chỉ có ở lối tắt trong danh sách theo phạm vi); `isDriveFileItem` nhận `undefined` hoặc boolean. Nhãn tiếng Việt trong `domain/labels.ts`: "Bỏ gắn", "File gốc đã bị xoá" (+ title giải thích), câu thông báo thành công / lỗi.
+- **Domain:** `DriveFileItem.targetMissing?: boolean` (chỉ có ở lối tắt trong danh sách theo phạm vi); `isDriveFileItem` nhận `undefined` hoặc boolean. Nhãn tiếng Việt trong `domain/labels.ts`: "Bỏ gắn", "File gốc đã bị xoá" (+ title giải thích), câu thông báo thành công. Câu lỗi theo mã nằm trong feature (`unlink-drive-file-state.ts`), theo khuôn `task-files-state.ts` của T033 (sửa spec ở bước 5, R8).
 - **Giao diện (`ScopedDriveFiles`):**
   - Mỗi dòng lối tắt có nút "Bỏ gắn" (icon, `aria-label="Bỏ gắn <tên file>"`), đặt **cạnh** dòng (không lồng trong `<a>`). Không hỏi xác nhận (gỡ khôi phục được). Đang gửi → nút khoá; xong → toast "Đã bỏ gắn …", danh sách file Drive (mọi query `driveFiles`) làm mới; lỗi → toast câu lỗi theo mã (403 chưa kết nối, 404 đã gỡ rồi → vẫn làm mới danh sách, 502 thử lại sau).
   - Dòng `targetMissing` → nhãn "File gốc đã bị xoá" thay cho "Đã gắn", không phải liên kết, vẫn có nút "Bỏ gắn".
@@ -96,11 +96,22 @@ Reviewer đã chạy (trên `git diff develop...HEAD` @ `df542a4`): `layer-revie
 
 ## 5. Fix bug
 
+Commit trước bước 5: `83fc4c0`. Mọi bản sửa nằm trong commit `fix(T035): address review findings` (hash ghi ở mục 6).
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa (feature-builder): `onSuccess` / nhánh 404 của `onError` `await invalidateQueries` sau `notify`, nút khoá tới khi danh sách tải lại; test hook giữ GET thứ hai bằng deferred, kiểm nút còn khoá rồi dòng biến mất. Đột biến `void` → đỏ | fix |
+| R2 | đã sửa: cây `api/files/` trong docs 04 thêm `[id]/` | fix |
+| R3 | đã sửa (api-builder): `markMissingTargets` try/catch → trả danh sách không cờ + một dòng log an toàn (`driveErrorLogFields`); 2 test (lỗi tiêm / lỗi module mặc định). Bỏ try/catch → đỏ | fix |
+| R4 | đã sửa (google-integrator): `files.update` 404 / 403 quyền → `not_found`, không log; 403 rate limit / lỗi khác vẫn `error` kèm `step: "update"`. Bỏ nhánh → 4 test đỏ | fix |
+| R5 | đã sửa (google-integrator): đích trả 403 vẫn `missing`, thêm một dòng log tóm tắt `{ userId, forbidden: n }` (không id / tên). Bỏ log → 2 đỏ; đếm cả 404 → 3 đỏ | fix |
+| R6 | đã sửa (feature-builder): `linkableDriveFiles` bỏ lối tắt `targetMissing`; test viết trước, đỏ rồi xanh | fix |
+| R7 | đã sửa: dòng `DELETE /api/files/[id]` ở docs 06 thêm 401 và 503 | fix |
+| R8 | đã sửa spec cho khớp code: câu lỗi theo mã ở feature (khuôn T033), chỉ câu thành công ở `labels.ts` | fix |
+| R9 | để sau (LOW): đúng khuôn các route hiện có; gom câu dùng chung là việc dọn riêng | — |
+| R10 | để sau (LOW): đã có giới hạn 5 song song + 5 s + tối đa 100 đích và fail-open; cache trạng thái đích hoặc rate limit làm cùng T73 | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4169 (156 file) · build ✅.
 
 ## 6. Review lại
 

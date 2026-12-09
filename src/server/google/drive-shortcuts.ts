@@ -149,9 +149,10 @@ export interface DriveUnlinkInput {
  * 3. `files.get` với `DRIVE_UNLINK_FIELDS` (bước `get`): 404 / 403 không phải rate limit → `not_found`,
  *    không log. Không phải lối tắt, đã vào thùng rác hoặc không có cha nào trong `allowedParentIds`
  *    → `not_found` (`isUnlinkableShortcut`). Mọi nhánh `not_found` không gọi `update`.
- * 4. `files.update` `{ trashed: true }` (bước `update`).
+ * 4. `files.update` `{ trashed: true }` (bước `update`): 404 / 403 không phải rate limit (lối tắt
+ *    biến mất hoặc mất quyền giữa get và update) → `not_found`, không log, như bước `get`.
  *
- * Lỗi khác (kể cả 403 rate limit, mọi lỗi ở `update`) hoặc quá hạn → `error`, log đúng một dòng gồm
+ * Lỗi khác (kể cả 403 rate limit ở `get` hay `update`) hoặc quá hạn → `error`, log đúng một dòng gồm
  * `userId`, tên lỗi đã phân loại, mã HTTP, `reason` nếu thuộc danh sách cố định, `step` nếu lỗi ở
  * bước gọi Drive (không token / URL / header / message / tên file / id file). Không bao giờ ném.
  */
@@ -180,7 +181,13 @@ export async function unlinkDriveShortcut(
       signal.throwIfAborted();
 
       step = "update";
-      await drive.files.update({ fileId, requestBody: { trashed: true }, fields: "id" }, { signal });
+      try {
+        await drive.files.update({ fileId, requestBody: { trashed: true }, fields: "id" }, { signal });
+      } catch (error) {
+        // Lối tắt biến mất / mất quyền giữa get và update: cùng luật với bước get.
+        if (isDriveFileUnavailable(error)) return { status: "not_found" };
+        throw error;
+      }
       return { status: "ok" };
     },
     deps.totalTimeoutMs ?? DRIVE_TOTAL_TIMEOUT_MS,

@@ -27,17 +27,19 @@ export interface UnlinkDriveFile {
 export function useUnlinkDriveFile(): UnlinkDriveFile {
   const { notify } = useUI();
   const queryClient = useQueryClient();
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: DRIVE_FILES_QUERY_KEY });
+  // Trả về promise để mutation chờ refetch xong mới hết `pending`: nút giữ khoá cho đến khi dòng đã gỡ
+  // biến khỏi danh sách, tránh bấm lần hai ra toast 404 trái với toast thành công.
+  const refresh = () => queryClient.invalidateQueries({ queryKey: DRIVE_FILES_QUERY_KEY });
   const mutation = useMutation({
     mutationKey: UNLINK_MUTATION_KEY,
     mutationFn: (file: UnlinkTarget) => unlinkDriveFile(file.id),
-    onSuccess: (_data, file) => {
+    onSuccess: async (_data, file) => {
       notify(unlinkedMessage(file.name));
-      refresh();
+      await refresh();
     },
-    onError: (error) => {
+    onError: async (error) => {
       notify(unlinkErrorMessage(error));
-      if (unlinkErrorRefreshesList(error)) refresh();
+      if (unlinkErrorRefreshesList(error)) await refresh();
     },
   });
   const pendingIds = useMutationState({

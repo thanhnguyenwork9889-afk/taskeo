@@ -109,6 +109,12 @@ describe("linkableDriveFiles", () => {
     expect(linkableDriveFiles([plain, other], [])).toEqual([plain, other]);
   });
 
+  it("bỏ lối tắt có file gốc đã bị xoá (targetMissing), kể cả chưa gắn; targetMissing false vẫn giữ", () => {
+    const broken = { ...shortcutKnown, id: "sc3", targetMissing: true };
+    const healthy = { ...shortcutUnknown, targetMissing: false };
+    expect(linkableDriveFiles([plain, broken, healthy], [])).toEqual([plain, healthy]);
+  });
+
   it("danh sách rỗng → rỗng", () => {
     expect(linkableDriveFiles([], ["f1"])).toEqual([]);
   });

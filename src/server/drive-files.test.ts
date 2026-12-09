@@ -995,6 +995,40 @@ describe("listFiles — kiểm file đích của lối tắt (T035)", () => {
     expect(result).toMatchObject({ ok: true, files: [{ id: "sc-no-target", shortcut: true }] });
   });
 
+  it("checkShortcutTargets ném → vẫn ok, file không có cờ, log đúng một dòng an toàn (fail-open)", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [shortcut("sc-missing", "f-s1", T_MISSING), raw("plain-file-1", "f-s1", "2026-11-20T00:00:00.000Z")],
+    });
+    const secret = Object.assign(new Error(`lộ ${T_MISSING} sc-missing token-abc`), { name: "TypeError" });
+    const check = vi.fn().mockRejectedValue(secret);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing", shortcut: true }, { id: "plain-file-1" }] });
+    if (result.ok) expect(result.files.every((file) => file.targetMissing === undefined)).toBe(true);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[files] Không kiểm được file đích của lối tắt", { userId: USER, error: "TypeError" });
+    const logged = JSON.stringify(log.mock.calls);
+    for (const leak of [T_MISSING, "sc-missing", "token-abc", "lộ", "stack"]) expect(logged).not.toContain(leak);
+    log.mockRestore();
+  });
+
+  it("nạp module google mặc định thất bại → vẫn ok, không cờ, một dòng log", async () => {
+    listDriveFiles.mockResolvedValue({ status: "ok", files: [shortcut("sc-missing", "f-s1", T_MISSING)] });
+    checkShortcutTargets.mockRejectedValue(new Error("import failed"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 });
+
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing" }] });
+    if (result.ok) expect(result.files[0].targetMissing).toBeUndefined();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[files] Không kiểm được file đích của lối tắt", { userId: USER, error: "Error" });
+    log.mockRestore();
+  });
+
   it("Drive lỗi khi liệt kê → không kiểm đích", async () => {
     listDriveFiles.mockResolvedValue({ status: "error" });
     const check = states([]);

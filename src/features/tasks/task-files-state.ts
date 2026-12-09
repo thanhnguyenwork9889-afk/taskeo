@@ -79,11 +79,13 @@ export function canListSpaceDriveFiles({ driveConnected, spaceId }: Pick<TaskFil
 
 /**
  * File Drive của không gian chưa gắn vào công việc, giữ thứ tự. So bằng `driveTargetId` (lối tắt → id file
- * đích); không suy được id đích → vẫn liệt kê, server trả 409 nếu đã gắn. Không sửa input.
+ * đích); không suy được id đích → vẫn liệt kê, server trả 409 nếu đã gắn. Lối tắt có file gốc đã bị xoá
+ * (`targetMissing`) bị bỏ: server sẽ từ chối với `invalid_target`. Không sửa input.
  */
 export function linkableDriveFiles(driveFiles: readonly DriveFileItem[], attachedIds: Iterable<string>): DriveFileItem[] {
   const attached = new Set(attachedIds);
   return driveFiles.filter((file) => {
+    if (file.targetMissing === true) return false;
     const targetId = driveTargetId(file);
     return targetId === null || !attached.has(targetId);
   });

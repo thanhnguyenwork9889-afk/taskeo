@@ -286,9 +286,17 @@ describe("ScopedDriveFiles · bỏ gắn lối tắt (T035)", () => {
     expect(screen.getByRole("link", { name: /Ghi chú chung/ })).toHaveAttribute("href", LOOSE.url);
   });
 
-  it("bấm → DELETE đúng id, nút khoá khi đang gửi; xong → toast, gọi lại danh sách", async () => {
+  it("bấm → DELETE đúng id, nút khoá đến khi danh sách tải lại xong; xong → toast, dòng biến mất", async () => {
     const pending = deferred<Response>();
-    const spy = stubUnlink(() => pending.promise);
+    const refetch = deferred<Response>();
+    let listCalls = 0;
+    const spy = stubUnlink(
+      () => pending.promise,
+      () => {
+        listCalls += 1;
+        return listCalls === 1 ? filesResponse(FILES) : refetch.promise;
+      },
+    );
     const { notify } = await renderBlock(PROJECT);
     await screen.findByRole("link", { name: /Ghi chú chung/ });
 
@@ -301,7 +309,15 @@ describe("ScopedDriveFiles · bỏ gắn lối tắt (T035)", () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith(`Đã bỏ gắn “${LOOSE.name}”`));
     await waitFor(() => expect(lists(spy)).toHaveLength(2));
-    await waitFor(() => expect(unlinkButton(LOOSE.name)).toBeEnabled());
+    // Refetch chưa xong → mutation vẫn pending, nút vẫn khoá (R1: không cho bấm lần hai ra 404).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(unlinkButton(LOOSE.name)).toBeDisabled();
+
+    await act(async () => refetch.resolve(filesResponse([PLAN])));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /Ghi chú chung/ })).not.toBeInTheDocument());
+    expect(unlinkButton(LOOSE.name)).not.toBeInTheDocument();
   });
 
   it("chỉ khoá nút của dòng đang gửi", async () => {

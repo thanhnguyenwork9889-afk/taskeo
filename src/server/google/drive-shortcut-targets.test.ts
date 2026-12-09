@@ -28,6 +28,7 @@ const SECRET_URL = "https://www.googleapis.com/drive/v3/files?access_token=leak"
 const SECRET_NAME = "Bí mật lương thưởng";
 
 const LOG = "[google/drive] Không kiểm được file đích của lối tắt";
+const FORBIDDEN_LOG = "[google/drive] File đích lối tắt trả 403 (kiểm tra appId Google Picker / OAuth client)";
 
 type GetFn = DriveFilesClient["files"]["get"];
 
@@ -213,38 +214,80 @@ describe("checkShortcutTargets — trạng thái từng đích", () => {
     );
   });
 
-  it("ok / trashed / 404 / 403 quyền → ok / missing, không log", async () => {
+  it("ok / trashed / 404 → ok / missing, không log", async () => {
     const { drive } = fakeDrive(
       byId({
         alive: async () => ({ data: { id: "alive", trashed: false } }),
         noflag: async () => ({ data: { id: "noflag" } }),
         trashed: async () => ({ data: { id: "trashed", trashed: true } }),
         gone: async () => Promise.reject(fakeGaxiosError(404)),
-        forbidden: async () => Promise.reject(fakeGaxiosError(403, "forbidden")),
-        noAccess: async () => Promise.reject(fakeGaxiosError(403, "appNotAuthorizedToFile")),
-        perm: async () => Promise.reject(fakeGaxiosError(403, "insufficientFilePermissions")),
-        bare403: async () => Promise.reject(fakeGaxiosError(403)),
       }),
     );
     const { deps } = fakeDeps(drive);
 
-    const result = await checkShortcutTargets(
-      USER,
-      ["alive", "noflag", "trashed", "gone", "forbidden", "noAccess", "perm", "bare403"],
-      deps,
+    const result = await checkShortcutTargets(USER, ["alive", "noflag", "trashed", "gone"], deps);
+
+    expect(Object.fromEntries(result)).toEqual({ alive: "ok", noflag: "ok", trashed: "missing", gone: "missing" });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("403 quyền → missing; đúng một dòng log chỉ có số 403, không lộ id / token / URL / tên", async () => {
+    const ids = ["forbidden_id_1", "noaccess_id_2", "perm_id_3", "bare403_id_4", "gone_id_5", "trashed_id_6", "alive_id_7"];
+    const { drive } = fakeDrive(
+      byId({
+        forbidden_id_1: async () => Promise.reject(fakeGaxiosError(403, "forbidden")),
+        noaccess_id_2: async () => Promise.reject(fakeGaxiosError(403, "appNotAuthorizedToFile")),
+        perm_id_3: async () => Promise.reject(fakeGaxiosError(403, "insufficientFilePermissions")),
+        bare403_id_4: async () => Promise.reject(fakeGaxiosError(403)),
+        gone_id_5: async () => Promise.reject(fakeGaxiosError(404)),
+        trashed_id_6: async () => ({ data: { trashed: true } }),
+        alive_id_7: async () => ({ data: { trashed: false } }),
+      }),
     );
+    const { deps } = fakeDeps(drive);
+
+    const result = await checkShortcutTargets(USER, ids, deps);
 
     expect(Object.fromEntries(result)).toEqual({
-      alive: "ok",
-      noflag: "ok",
-      trashed: "missing",
-      gone: "missing",
-      forbidden: "missing",
-      noAccess: "missing",
-      perm: "missing",
-      bare403: "missing",
+      forbidden_id_1: "missing",
+      noaccess_id_2: "missing",
+      perm_id_3: "missing",
+      bare403_id_4: "missing",
+      gone_id_5: "missing",
+      trashed_id_6: "missing",
+      alive_id_7: "ok",
     });
-    expect(errorSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(FORBIDDEN_LOG, { userId: USER, forbidden: 4 });
+    const json = JSON.stringify(errorSpy.mock.calls);
+    for (const secret of [SECRET_TOKEN, "googleapis.com", "Bearer", "access_token", SECRET_NAME, "Request failed", ...ids]) {
+      expect(json).not.toContain(secret);
+    }
+  });
+
+  it("403 quyền kèm lỗi khác → một dòng 403 và một dòng lỗi, mỗi loại một lần", async () => {
+    const { drive } = fakeDrive(
+      byId({
+        f1: async () => Promise.reject(fakeGaxiosError(403)),
+        f2: async () => Promise.reject(fakeGaxiosError(403, "forbidden")),
+        rate: async () => Promise.reject(fakeGaxiosError(403, "rateLimitExceeded")),
+      }),
+    );
+    const { deps } = fakeDeps(drive);
+
+    await checkShortcutTargets(USER, ["f1", "f2", "rate"], deps);
+
+    expect(errorSpy).toHaveBeenCalledTimes(2);
+    expect(errorSpy.mock.calls.filter(([message]: unknown[]) => message === FORBIDDEN_LOG)).toEqual([
+      [FORBIDDEN_LOG, { userId: USER, forbidden: 2 }],
+    ]);
+    expect(errorSpy).toHaveBeenCalledWith(LOG, {
+      userId: USER,
+      error: "GaxiosError",
+      status: 403,
+      reason: "rateLimitExceeded",
+      unknown: 1,
+    });
   });
 
   it("rate limit / lỗi khác → unknown; một dòng log tóm tắt, lỗi đầu tiên, không lộ token / URL / tên / id", async () => {
