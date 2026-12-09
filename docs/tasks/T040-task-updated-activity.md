@@ -1,0 +1,131 @@
+# T040 · Server ghi Activity `task_updated` khi sửa công việc
+
+| | |
+|---|---|
+| Nhánh | `feat/T040-task-updated-activity` |
+| Tạo từ | `develop` @ `0c1498d` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T102** "Server ghi Activity task_updated khi sửa công việc (khớp chế độ demo)".
+
+## 1. Docs – yêu cầu
+
+**Bối cảnh:** chế độ demo (`domain/workspace-actions.ts` → `updateTask`) ghi một `task_updated` cho **mỗi**
+lần sửa công việc (kèm `task_done` khi chuyển sang `DONE`), với câu mô tả do nơi gọi truyền vào ("Cập nhật
+tên công việc", "Đặt ưu tiên: Cao", "Chuyển sang đang làm"…). Server (T008) chỉ ghi `task_created` /
+`task_done` / `project_created`; `PATCH /api/tasks/[id]` sửa tiêu đề, mô tả, ưu tiên, hạn chót, dự án hay
+đổi trạng thái không phải sang `DONE` thì không để lại dấu vết, nên lịch sử trong drawer công việc ở
+configured trống. Client configured không gửi `message` (`workspace-api-provider.tsx` bỏ qua tham số này),
+và **không** nên gửi: câu mô tả phải do server dựng từ chính các trường đã ghi.
+
+**Mục tiêu:** `PATCH /api/tasks/[id]` ghi `task_updated` trong cùng transaction với thay đổi, câu mô tả
+khớp câu mà chế độ demo ghi cho cùng thao tác.
+
+**Phạm vi:**
+- Hàm thuần trong `domain/` dựng câu mô tả `task_updated` từ các trường của PATCH: một trường → câu riêng
+  khớp demo (tiêu đề, mô tả, ưu tiên `Đặt ưu tiên: <nhãn>`, hạn chót, dự án `Chuyển đến dự án <tên>` /
+  `Bỏ gắn dự án`, trạng thái `Chuyển sang <nhãn thường>`); nhiều trường → câu chung
+  `ACTIVITY_MESSAGE.task_updated` ("Cập nhật công việc").
+- Câu mô tả dùng chung một nguồn giữa demo (drawer / `setTaskStatus`) và server, để hai bên không lệch.
+- `server/tasks.ts` `updateTask`: khi có dữ liệu thực sự được ghi (`data` không rỗng), ghi `task_updated`
+  (+ `task_done` như cũ khi chuyển sang `DONE`), cùng `now`, trong cùng `$transaction`. Đổi dự án thì lấy
+  tên dự án từ chính truy vấn kiểm dự án (không thêm truy vấn).
+- Cập nhật docs 03, 04, 06 (bỏ dòng "`task_updated` để sau").
+
+**Ngoài phạm vi:**
+- `PUT` / `DELETE /api/tasks/[id]/calendar` (demo ghi `task_updated` khi bật / tắt lịch) và
+  `POST` / `DELETE /api/tasks/[id]/files` (demo ghi khi liên kết / bỏ liên kết file): vẫn không ghi
+  Activity; ghi lại là việc để sau.
+- So từng trường với giá trị cũ để bỏ qua lần sửa "không đổi gì" (vd gửi lại đúng tiêu đề cũ): vẫn ghi
+  `task_updated` như demo. Riêng PATCH chỉ gửi `status` trùng status hiện tại (đã bỏ qua ghi DB từ T008)
+  thì không ghi gì — khác demo (demo vẫn ghi "Chuyển sang …"), chấp nhận.
+- Đổi giao diện thẻ Hoạt động / thống kê (chỉ đếm `task_done`, không đổi).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] PATCH một trường (title / description / priority / dueDate / projectId / status) → đúng 1 dòng
+      `task_updated` với `meta.message` bằng câu demo ghi cho thao tác đó (test `server/tasks.test.ts`).
+- [ ] PATCH status khác `DONE` → `DONE` ghi `task_updated` **và** `task_done`, cùng `createdAt`, trong cùng
+      transaction; PATCH nhiều trường ghi câu "Cập nhật công việc".
+- [ ] PATCH bị từ chối (400 / 404, dự án lạ, công việc của người khác) hoặc chỉ gửi status trùng status cũ →
+      không ghi activity nào; ghi activity lỗi → thay đổi công việc bị rollback (test transaction).
+- [ ] Hàm thuần dựng câu mô tả có unit test cho từng trường, nhiều trường, `projectId: null`; demo dùng cùng
+      nguồn câu (test `workspace-actions` vẫn xanh, không đổi câu đang có).
+- [ ] `GET /api/activities` trả các dòng `task_updated` mới với `message` đúng (activityFromRecord đã hỗ trợ,
+      không cần sửa) — drawer configured hiện lịch sử sửa.
+- [ ] typecheck, lint, test, build xanh; docs 03 / 04 / 06 cập nhật.
+
+**Tài liệu bị ảnh hưởng:** 03 DB (danh sách type server ghi) · 04 kiến trúc (`tasks.ts`, `activity-record.ts`) · 06 API (mục Activity, PATCH)
+
+## 2. Kế hoạch từng phần
+
+**Thiết kế:**
+- `src/domain/task-update-message.ts` (mới): `taskUpdateMessage(changes, { projectName? })`, `changes` =
+  `Partial<Pick<Task, "title" | "description" | "status" | "priority" | "dueDate" | "projectId">>`. Đếm khoá
+  khác `undefined` trong 6 trường (khoá lạ bỏ qua). Một khoá → câu riêng (khớp từng ký tự câu drawer /
+  `setTaskStatus` hiện có); `projectId` chuỗi thiếu tên, 0 khoá hoặc ≥ 2 khoá → `ACTIVITY_MESSAGE.task_updated`.
+- `activityRows(userId, entityId, types, now, messages = {})`: `meta.message = messages[type] ?? ACTIVITY_MESSAGE[type]`;
+  chỗ gọi cũ không đổi.
+- `server/tasks.ts`: `projectSpaceId` select thêm `name` (vẫn 1 truy vấn). `updateTask` dựng `changes` từ các
+  trường **thực sự được ghi** (status chỉ khi khác status cũ); khi `data` không rỗng ghi
+  `["task_updated", ...taskActivityTypes(...)]` trong cùng `$transaction`, cùng `now`, `task_updated` trước.
+- Demo (`setTaskStatus`) và drawer (5 câu) gọi `taskUpdateMessage` thay chuỗi viết tay; chữ ký actions giữ nguyên.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Hàm `taskUpdateMessage` + kiểu | `src/domain/task-update-message.ts` (mới), `.test.ts` (mới) | `feature-builder` | Từng trường (description `""`, dueDate `null`, 4 ưu tiên, 4 trạng thái); `projectId` có tên / `null` / thiếu tên; ≥ 2 trường; `{}`; khoá `undefined` không đếm |
+| P2 | `activityRows` nhận `messages` | `src/domain/activity-record.ts`, `.test.ts` | `feature-builder` | Không truyền → câu mặc định; `{ task_updated: "X" }` cho `[task_updated, task_done]` → đúng câu từng dòng, cùng `createdAt`, đúng thứ tự |
+| P3 | Demo + drawer dùng `taskUpdateMessage` (sau P1) | `src/domain/workspace-actions.ts` (+ test), `src/features/tasks/task-drawer.tsx` | `feature-builder` | `setTaskStatus` / `toggleTaskDone` giữ đúng câu cũ (kèm / không kèm `task_done`); test drawer chạy lại xanh |
+| P4 | Server `updateTask` ghi `task_updated` (sau P1, P2); kiểm lại route test | `src/server/tasks.ts`, `src/server/tasks.test.ts` | `api-builder` | Viết lại có chủ đích các test "không ghi activity" cũ; mỗi trường → 1 dòng đúng câu; dự án lấy tên từ `project.findFirst` gọi đúng 1 lần; non-DONE → DONE ghi `[task_updated, task_done]` 1 `createMany` sau `updateMany` trong tx; nhiều trường → câu chung; `{title, status cũ}` → câu tên; status trùng → không mở tx; not_found / invalid_project / P2003 / count 0 → không ghi; `createMany` reject → ném lỗi, không `getTask` |
+| P5 | Docs 03 / 04 / 06 | `docs/03-database.md`, `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
+
+Song song: P1 ∥ P2; sau P1: P3 ∥ P4 (P4 cần cả P2); P5 bất kỳ lúc nào.
+
+Rủi ro / phụ thuộc:
+- Mock `$transaction` không rollback thật: "rollback" chỉ kiểm được ở mức lỗi `createMany` được ném lại, thứ tự gọi trong cùng callback (đã kiểm DB thật ở T008).
+- `task_updated` và `task_done` cùng `createdAt`; `GET /api/activities` sắp `createdAt` rồi `id` giảm dần nên thứ tự hai dòng trong drawer phụ thuộc id — chấp nhận, ghi docs.
+- Câu đổi dự án lấy tên từ DB (server) / state client (drawer); dự án vừa đổi tên ở tab khác thì lệch — chấp nhận. Tên dài được cắt 200 ký tự khi đọc.
+- Test `createTask` assert `select: { spaceId: true }` cũng phải sửa.
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T102 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
