@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T035-project-file-unlink` |
 | Tạo từ | `develop` @ `2c84920` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử lý lối tắt khi file gốc bị xoá" (từ ghi chú T34 = T018: "gỡ lối tắt (bỏ gắn)", "lối tắt có file gốc đã xoá / mất quyền vẫn hiện", R10 của T018).
@@ -79,11 +79,20 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (trên `git diff develop...HEAD` @ `df542a4`): `layer-reviewer`; review TypeScript và review bảo mật do agent `general-purpose` đóng vai (repo không có `typescript-reviewer` / `security-reviewer`). Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/features/docs/use-unlink-drive-file.ts:30-36` | `refresh()` bỏ promise `invalidateQueries`: nút "Bỏ gắn" mở lại khi dòng vẫn còn trên màn hình; bấm lần hai → 404 "đã được bỏ gắn trước đó" trái với toast vừa báo thành công. Test hook coi trạng thái đó là đúng | TypeScript |
+| R2 | MEDIUM | `docs/04-architecture.md:111` | Cây thư mục `api/files/` chưa có `[id]/` (DELETE bỏ gắn) | layer |
+| R3 | LOW | `src/server/drive-files.ts` (`defaultDeps.checkShortcutTargets`, `markMissingTargets`) | Không try/catch: import động lỗi → cả danh sách theo phạm vi 500, trái ý fail-open | TypeScript |
+| R4 | LOW | `src/server/google/drive-shortcuts.ts` (bước `update`) | 404 / 403 quyền ở `files.update` (lối tắt biến mất giữa get và update) → 502 thay vì 404; client không làm mới danh sách | TypeScript |
+| R5 | LOW | `src/server/google/drive-shortcut-targets.ts` | 403 (không phải rate limit) → `missing` mà không log; sai appId / OAuth client sẽ làm mọi lối tắt hiện "File gốc đã bị xoá" mà log không có gì | TypeScript |
+| R6 | LOW | `src/features/tasks/task-files-section.tsx:156` → `task-files-state.ts` `linkableDriveFiles` | Ô chọn file của drawer công việc dùng danh sách theo không gian nên vẫn mời chọn lối tắt `targetMissing` (server từ chối `invalid_target`); chậm thêm tới 5 s | TypeScript |
+| R7 | LOW | `docs/06-api.md` (dòng `DELETE /api/files/[id]`) | Thiếu 401 và 503 | layer |
+| R8 | LOW | `src/features/docs/unlink-drive-file-state.ts:10-15` | Câu lỗi toast nằm trong feature, spec ghi `domain/labels.ts` (code theo khuôn `task-files-state.ts` của T033) | layer |
+| R9 | LOW | `src/app/api/files/[id]/route.ts:16-19` | Câu "chưa kết nối Drive" lặp ở route và client (đúng khuôn các route khác) | layer |
+| R10 | LOW | `src/server/drive-files.ts` → `drive-shortcut-targets.ts` | Khuếch đại request: mỗi GET theo phạm vi tốn tới 100 `files.get`; app chưa có rate limit | bảo mật |
 
 ## 5. Fix bug
 
