@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T037-refresh-files-after-create` |
 | Tạo từ | `develop` @ `7a72fb7` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T87** "Làm mới danh sách file ngay sau khi tạo / gắn tài liệu (hộp thoại Ctrl+K đang trễ tới 60 s)".
@@ -88,9 +88,18 @@ Reviewer đã chạy: `layer-reviewer`, typescript-review (agent `typescript-rev
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa: `invalidate-drive-files.test.ts` mỗi khoá một cổng riêng (nhận theo `hashKey`), `it.each` hai thứ tự thả — thả một cổng thì chưa settle; ca pending của unlink `it.each` 3 biến thể chặn từng khoá (thành công × drive-files / search-files, 404 × search-files). Đột biến: `Promise.race` → đỏ cả hai file; chờ drive-files + `void` search → đỏ đúng biến thể chặn search; ngược lại → đỏ đúng biến thể chặn drive-files; bản tuần tự `for…await` hợp lệ → xanh | `7b26f56` |
+| R2 | đã sửa: `toHaveBeenCalledTimes(2)` đo sau khi thả hết cổng | `7b26f56` |
+| R3 | đã sửa: so khoá bằng `hashKey` | `7b26f56` |
+| R4 | đã sửa: bỏ timer 20 ms, chờ cờ `blockedReached` rồi xả 5 lượt `act` | `7b26f56` |
+| R5 | đã sửa: spy không mock, khẳng định không được gọi + không khoá nào invalidate | `7b26f56` |
+| R6 | đã sửa: `afterEach(vi.restoreAllMocks)` | `7b26f56` |
+| R7 | đã sửa: `isSettled` dùng `then(mark, mark)` | `7b26f56` |
+| R8 | đã sửa thứ tự import; giữ tên file (đổi tên không đáng) | `7b26f56` |
+| R9 | để sau: thêm ngoại lệ "404 được cho mutation (không retry)" vào docs/07 — ngoài phạm vi | — |
+| R10 | đã sửa: thêm comment giải thích liệt kê tay là chủ ý | `7b26f56` |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4283 · build ✅
 
 ## 6. Review lại
 
