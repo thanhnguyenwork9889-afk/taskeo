@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T035-project-file-unlink` |
 | Tạo từ | `develop` @ `2c84920` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử lý lối tắt khi file gốc bị xoá" (từ ghi chú T34 = T018: "gỡ lối tắt (bỏ gắn)", "lối tắt có file gốc đã xoá / mất quyền vẫn hiện", R10 của T018).
@@ -74,6 +74,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 | P1 | `49f20e0` | drive-files.test (isUnlinkableShortcut, withTargetState, isDriveFileItem targetMissing), labels.test; 8 đột biến đều đỏ (bỏ kiểm trashed / cha / mimeType, bỏ chặn file thường, mutate, cờ cho mọi lối tắt, isDriveFileItem lỏng / chặt) | ✅ | ✅ | ✅ 4016 | ✅ |
 | P2 | `8d96b07` | drive-shortcuts.unlink.test (34), drive-shortcut-targets.test (18, đếm đồng thời tối đa 5), drive-errors.test (isDriveFileUnavailable); 22 đột biến đều đỏ (T6/T7 ban đầu xanh → sửa test) | ✅ | ✅ | ✅ 4090 | ✅ |
 | P3 | `d6b7d61` | drive-files.test (+15: targetMissing theo phạm vi, không lọc không kiểm, unlinkFile lọc userId / thư mục dự án), files/[id]/route.test (14); 21 đột biến đều đỏ | ✅ | ✅ | ✅ 4121 | ✅ |
+| P4 | `98e94b6` | drive-files-api.test (+10 unlinkDriveFile), unlink-drive-file-state.test (mới), scoped-drive-files.hook.test (+8: nút chỉ ở lối tắt, ngoài `<a>`, khoá theo dòng, toast + gọi lại GET, 403 / 404, targetMissing không href, demo không fetch; ca 404 lệch quy ước 401/403 có lý do: mutation không retry); 17 đột biến đều đỏ | ✅ | ✅ | ✅ 4157 | ✅ |
+| P5 | `4859991` | — (docs 02 / 04 / 06) | — | — | — | — |
 
 ## 4. Review code
 
