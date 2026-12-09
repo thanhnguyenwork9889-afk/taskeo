@@ -68,12 +68,23 @@ export function taskActivityTypes(previous: TaskStatus | null, next: TaskStatus 
   return becomesDone ? ["task_done"] : [];
 }
 
-/** Dựng các dòng activity (mỗi type một dòng, câu mô tả mặc định theo type) để ghi xuống DB. */
+/**
+ * Dựng các dòng activity (mỗi type một dòng, cùng `createdAt = now`, giữ thứ tự `types`) để ghi xuống DB.
+ * `meta.message` = `messages[type]` nếu khác `undefined` (kể cả chuỗi rỗng), ngược lại câu mặc định theo type.
+ * Không sửa `types` hay `messages`.
+ */
 export function activityRows(
   userId: string,
   entityId: string,
   types: readonly ActivityType[],
   now: Date,
+  messages: Readonly<Partial<Record<ActivityType, string>>> = {},
 ): NewActivityRow[] {
-  return types.map((type) => ({ userId, type, entityId, meta: { message: ACTIVITY_MESSAGE[type] }, createdAt: now }));
+  return types.map((type) => ({
+    userId,
+    type,
+    entityId,
+    meta: { message: messages[type] ?? ACTIVITY_MESSAGE[type] },
+    createdAt: now,
+  }));
 }
