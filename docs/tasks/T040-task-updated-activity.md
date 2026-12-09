@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T040-task-updated-activity` |
 | Tạo từ | `develop` @ `0c1498d` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T102** "Server ghi Activity task_updated khi sửa công việc (khớp chế độ demo)".
@@ -87,13 +87,17 @@ Rủi ro / phụ thuộc:
 - Câu đổi dự án lấy tên từ DB (server) / state client (drawer); dự án vừa đổi tên ở tab khác thì lệch — chấp nhận. Tên dài được cắt 200 ký tự khi đọc.
 - Test `createTask` assert `select: { spaceId: true }` cũng phải sửa.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `1e58613` | `task-update-message.test.ts` (22): từng trường, 4 ưu tiên, 4 trạng thái, dự án có tên / null / thiếu tên, nhiều trường, `{}`, khoá undefined / khoá lạ, không mutate. Thấy đỏ trước (module chưa có) | ✅ | ✅ | ✅ | ✅ |
+| P2 | `4c910e8` | `activity-record.test.ts` +4: `messages` thay câu theo type, `""` giữ nguyên, undefined → mặc định, không mutate. Thấy đỏ 2 test trước khi sửa | ✅ | ✅ | ✅ 4406 | ✅ |
+| P3 | `043409e` | `workspace-actions.test.ts` +3 (câu `setTaskStatus` / `toggleTaskDone` không đổi, `task_updated` trước `task_done`); `task-drawer.hook.test.tsx` +1 (câu bỏ gắn / đổi dự án / ưu tiên gửi `updateTask`). Thay cách dựng câu, không đổi hành vi nên không có bước đỏ | ✅ | ✅ | ✅ | ✅ |
+| P4 | `59ab840` | `tasks.test.ts`: viết lại khối activity (các ca "không ghi" cũ nay ghi câu tương ứng), `it.each` từng trường, dự án lấy tên với 1 lần `findFirst`, non-DONE → DONE ghi `[task_updated, task_done]` cùng `now` sau `updateMany`, status trùng / count 0 / P2003 / not_found / invalid_project không ghi, `createMany` reject ném lại không `getTask`. Thấy đỏ 17 test trước khi sửa. Route test mock `@/server/tasks`, không sửa | ✅ | ✅ | ✅ 4420 | ✅ |
+| P5 | `f892e6d` | — (docs 03 / 04 / 06) | — | — | — | — |
 
 ## 4. Review code
 
