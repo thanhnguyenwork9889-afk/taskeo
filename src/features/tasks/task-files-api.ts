@@ -1,4 +1,4 @@
-import { eitherSignal, isTimeoutSignal } from "@/components/layout/abort-signal";
+import { isTimeoutSignal, withEitherSignal } from "@/components/layout/abort-signal";
 import { API_FALLBACK_MESSAGE, ApiEnvelopeError, isRecord, requestJson } from "@/components/layout/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE, withSafeUrl } from "@/components/layout/create-doc-api";
 import { DOC_KINDS } from "@/domain/labels";
@@ -70,9 +70,9 @@ export async function fetchTaskFiles(
   { timeoutMs = TASK_FILES_LOAD_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<TaskFileItem[]> {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const combined = signal ? eitherSignal(signal, timeout) : timeout;
+  const request = (combined: AbortSignal) => requestJson(taskFilesPath(taskId), { signal: combined }, filesFromBody);
   try {
-    return await requestJson(taskFilesPath(taskId), { signal: combined }, filesFromBody);
+    return await (signal ? withEitherSignal(signal, timeout, request) : request(timeout));
   } catch (error) {
     if (!signal?.aborted && isTimeoutSignal(timeout)) throw new ApiEnvelopeError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;

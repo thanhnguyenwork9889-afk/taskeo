@@ -465,16 +465,16 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
       );
       renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
 
-      // Query thử lại 1 lần (retry của từng query) → chờ quá 1 s; để dư hạn cho máy CI chậm.
-      const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 5000 });
+      // Quá hạn phía client không thử lại (T042 · P6) → khối lỗi hiện ngay sau lần gọi đầu.
+      const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 3000 });
       const alert = retry.closest("[role=alert]");
       expect(alert).toHaveTextContent("Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.");
       expect(screen.queryByRole("status", { name: "Đang tải tài liệu" })).not.toBeInTheDocument();
-      expect(hanging).toHaveBeenCalledTimes(2);
+      expect(hanging).toHaveBeenCalledTimes(1);
     } finally {
       timeoutSpy.mockRestore();
     }
-  }, 10_000);
+  });
 
   it("Picker đang nạp / đang chọn → ô chọn và nút X khoá, section aria-busy (R1)", async () => {
     resetFakePicker();
