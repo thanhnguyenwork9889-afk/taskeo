@@ -12,8 +12,10 @@ import {
   resetFakePicker,
   stubRoutes,
 } from "@/test/fake-picker";
+import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "./attach-doc-api";
 import { PICKER_INVALID_MESSAGE } from "./attach-doc-state";
+import { SEARCH_FILES_QUERY_KEY } from "./search-query";
 import { useAttachDoc, type AttachTarget } from "./use-attach-doc";
 
 // Test giữ hành vi của `useAttachDoc` (T033 · P1): viết và chạy xanh **trên code cũ** trước khi tách phần
@@ -51,6 +53,7 @@ function okRoutes() {
 
 function setup() {
   const shell = pickerHookShell();
+  seedDriveListCache(shell.queryClient);
   const invalidate = vi.spyOn(shell.queryClient, "invalidateQueries");
   const onDone = vi.fn();
   const hook = renderHook(() => useAttachDoc({ onDone }), { wrapper: shell.wrapper });
@@ -69,9 +72,9 @@ beforeEach(() => {
 });
 
 describe("useAttachDoc", () => {
-  it("chọn được file → đúng một POST /api/files/attach, làm mới drive-files, báo và gọi onDone", async () => {
+  it("chọn được file → đúng một POST /api/files/attach, làm mới drive-files + search/files, báo và gọi onDone", async () => {
     const fetchSpy = okRoutes();
-    const { result, invalidate, notify, onDone } = setup();
+    const { result, invalidate, notify, onDone, queryClient } = setup();
 
     await openPicker(result);
     act(() => emitPickerResult(PICKED));
@@ -82,6 +85,9 @@ describe("useAttachDoc", () => {
     expect(posts[0]?.method).toBe("POST");
     expect(JSON.parse(String(posts[0]?.body))).toEqual({ driveFileId: PICKED.id, spaceId: "s1", projectId: "p1" });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["drive-files"] });
+    // T037: danh sách Tài liệu của Ctrl+K (khoá riêng) cũng được làm mới; ba nguồn tìm kiếm khác thì không.
+    for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
+    for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
     expect(notify).toHaveBeenCalledWith("Đã gắn “Kế hoạch quý”");
     expect(result.current.phase).toBe("idle");
     expect(result.current.error).toBeNull();
@@ -206,13 +212,13 @@ describe("useAttachDoc", () => {
     expect(fakePicker.disposers[0]).toHaveBeenCalled();
   });
 
-  it("unmount lúc đang gắn → vẫn làm mới drive-files, không báo, không onDone", async () => {
+  it("unmount lúc đang gắn → vẫn làm mới drive-files + search/files, không báo, không onDone", async () => {
     const attach = deferred<Response>();
     stubRoutes({
       [PICKER_TOKEN_PATH]: () => jsonResponse(PICKER_TOKEN_BODY),
       [ATTACH_FILE_PATH]: () => attach.promise,
     });
-    const { result, unmount, invalidate, notify, onDone } = setup();
+    const { result, unmount, invalidate, notify, onDone, queryClient } = setup();
 
     await openPicker(result);
     act(() => emitPickerResult(PICKED));
@@ -221,6 +227,7 @@ describe("useAttachDoc", () => {
     await act(async () => attach.resolve(jsonResponse({ data: { file: ATTACHED_FILE } }, 201)));
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["drive-files"] }));
+    expect(isInvalidated(queryClient, SEARCH_FILES_QUERY_KEY)).toBe(true);
     expect(notify).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
   });

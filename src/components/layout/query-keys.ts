@@ -1,5 +1,11 @@
 import type { QueryKey } from "@tanstack/react-query";
-import { SEARCH_PROJECTS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX, SEARCH_SPACES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY } from "./search-query";
+import {
+  SEARCH_FILES_QUERY_KEY,
+  SEARCH_PROJECTS_QUERY_KEY,
+  SEARCH_QUERY_KEY_PREFIX,
+  SEARCH_SPACES_QUERY_KEY,
+  SEARCH_TASKS_QUERY_KEY,
+} from "./search-query";
 
 // Key TanStack Query dùng chung giữa `components/layout` và `features/` (T017).
 // `components/layout` không import `features/`, nên key nằm ở đây để hộp thoại tạo tài liệu
@@ -20,10 +26,21 @@ import { SEARCH_PROJECTS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX, SEARCH_SPACES_QUERY
 // `error` chảy sang cả hai bên — mọi nhánh `instanceof` ở cả hai phía bắt chéo thành `false`
 // (mất xử lý 401 và mất nhánh 403 `drive_not_connected`). Hộp thoại tìm kiếm vì vậy dùng **key
 // riêng** dưới tiền tố `["search", …]` khai trong `search-query.ts`; giá phải trả là `/api/tasks`
-// và `/api/files` có thể được gọi hai lần khi cả hai bên cùng mount (chặn bởi `staleTime` 60 s).
+// và `/api/files` có thể được gọi hai lần khi cả hai bên cùng mount. Khoá riêng cũng có nghĩa
+// invalidate `DRIVE_FILES_QUERY_KEY` **không** chạm `["search","files"]`: chỗ ghi file nào cũng phải
+// làm mới qua `driveFileListKeys()` / `invalidateDriveFileLists` (T037) để Ctrl+K thấy file mới ngay.
 
 /** Tiền tố key danh sách file Drive (`GET /api/files`); invalidate key này làm mới mọi danh sách. */
 export const DRIVE_FILES_QUERY_KEY = ["drive-files"] as const;
+
+/**
+ * Các khoá danh sách file Drive cần làm mới sau khi tạo / gắn / bỏ gắn tài liệu (T037). Khoá search
+ * riêng của hộp thoại Ctrl+K vẫn giữ (T023 · R1) nên không nằm dưới tiền tố `drive-files`, vì vậy
+ * phải liệt kê cả hai. Trả mảng mới mỗi lần, không lộ hằng khoá.
+ */
+export function driveFileListKeys(): QueryKey[] {
+  return [[...DRIVE_FILES_QUERY_KEY], [...SEARCH_FILES_QUERY_KEY]];
+}
 
 /** Danh sách không gian từ `GET /api/spaces` (chế độ configured). */
 export const API_SPACES_QUERY_KEY = ["api-spaces"] as const;
