@@ -29,6 +29,10 @@ vi.mock("@/server/google/drive-provision", () => ({
   provisionSpaceFolder: vi.fn(),
   provisionProjectFolder: vi.fn(),
 }));
+// Kiểm thư mục đã lưu (T036): mặc định còn dùng được. `vi.fn(impl)` giữ impl sau `resetAllMocks`.
+vi.mock("@/server/google/drive-folder-trash", () => ({
+  checkDriveFolderUsable: vi.fn(async () => "ok"),
+}));
 
 import {
   attachFile,

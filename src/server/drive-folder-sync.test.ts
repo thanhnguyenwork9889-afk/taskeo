@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db, provisionSpaceFolder, provisionProjectFolder } = vi.hoisted(() => ({
+const { db, provisionSpaceFolder, provisionProjectFolder, checkDriveFolderUsable } = vi.hoisted(() => ({
   db: {
     space: { findFirst: vi.fn(), updateMany: vi.fn() },
     project: { findFirst: vi.fn(), updateMany: vi.fn() },
   },
   provisionSpaceFolder: vi.fn(),
   provisionProjectFolder: vi.fn(),
+  checkDriveFolderUsable: vi.fn(),
 }));
 
 vi.mock("@/server/db", () => ({ prisma: db }));
 vi.mock("@/server/google/drive-provision", () => ({ provisionSpaceFolder, provisionProjectFolder }));
+vi.mock("@/server/google/drive-folder-trash", () => ({ checkDriveFolderUsable }));
 
 import { ensureProjectFolderId, ensureSpaceFolderId } from "./drive-folder-sync";
 
@@ -29,14 +31,89 @@ function expectAllWhereHaveUserId(): void {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  checkDriveFolderUsable.mockResolvedValue("ok");
 });
 
+/** Thứ tự gọi lần đầu của từng mock phải tăng dần. */
+function expectCallOrder(...mocks: { mock: { invocationCallOrder: number[] } }[]): void {
+  const orders = mocks.map((mock) => mock.mock.invocationCallOrder[0]);
+  for (const order of orders) expect(order).toBeTypeOf("number");
+  expect(orders).toEqual([...orders].sort((a, b) => a - b));
+}
+
 describe("ensureSpaceFolderId", () => {
-  it("đã có driveFolderId → trả luôn, không provision, không đụng DB", async () => {
+  it("đã có driveFolderId, kiểm \"ok\" (còn sống / vừa khôi phục) → id cũ, không provision, không đụng DB", async () => {
+    expect(await ensureSpaceFolderId(USER, { ...SPACE, driveFolderId: "f-space" }, LOG)).toBe("f-space");
+    expect(checkDriveFolderUsable).toHaveBeenCalledExactlyOnceWith(USER, "f-space");
+    expect(provisionSpaceFolder).not.toHaveBeenCalled();
+    expect(space.updateMany).not.toHaveBeenCalled();
+    expect(space.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("đã có id, kiểm \"not_connected\" → giữ hành vi cũ: id cũ, không provision, không đụng DB", async () => {
+    checkDriveFolderUsable.mockResolvedValue("not_connected");
+
     expect(await ensureSpaceFolderId(USER, { ...SPACE, driveFolderId: "f-space" }, LOG)).toBe("f-space");
     expect(provisionSpaceFolder).not.toHaveBeenCalled();
     expect(space.updateMany).not.toHaveBeenCalled();
     expect(space.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("đã có id, kiểm \"error\" → null, không provision, không đụng DB", async () => {
+    checkDriveFolderUsable.mockResolvedValue("error");
+
+    expect(await ensureSpaceFolderId(USER, { ...SPACE, driveFolderId: "f-space" }, LOG)).toBeNull();
+    expect(provisionSpaceFolder).not.toHaveBeenCalled();
+    expect(space.updateMany).not.toHaveBeenCalled();
+    expect(space.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("đã có id, kiểm \"gone\" → xoá có điều kiện id cũ, provision, ghi có điều kiện, đọc lại → id mới", async () => {
+    checkDriveFolderUsable.mockResolvedValue("gone");
+    provisionSpaceFolder.mockResolvedValue("f-new");
+    space.updateMany.mockResolvedValue({ count: 1 });
+    space.findFirst.mockResolvedValue({ driveFolderId: "f-new" });
+
+    expect(await ensureSpaceFolderId(USER, { ...SPACE, driveFolderId: "f-old" }, LOG)).toBe("f-new");
+
+    expect(space.updateMany.mock.calls).toEqual([
+      [{ where: { id: "s1", userId: USER, driveFolderId: "f-old" }, data: { driveFolderId: null } }],
+      [{ where: { id: "s1", userId: USER, driveFolderId: null }, data: { driveFolderId: "f-new" } }],
+    ]);
+    expect(provisionSpaceFolder).toHaveBeenCalledExactlyOnceWith(USER, { id: "s1", name: "Không gian" });
+    const [clear, write] = space.updateMany.mock.invocationCallOrder;
+    const [provision] = provisionSpaceFolder.mock.invocationCallOrder;
+    const [read] = space.findFirst.mock.invocationCallOrder;
+    expect(clear).toBeLessThan(provision);
+    expect(provision).toBeLessThan(write);
+    expect(write).toBeLessThan(read);
+    expectAllWhereHaveUserId();
+  });
+
+  it("\"gone\" nhưng xoá id cũ lỗi → log an toàn, vẫn tạo bù và đọc lại (không ném)", async () => {
+    checkDriveFolderUsable.mockResolvedValue("gone");
+    provisionSpaceFolder.mockResolvedValue("f-new");
+    space.updateMany.mockRejectedValueOnce(new Error("SECRET")).mockResolvedValueOnce({ count: 0 });
+    space.findFirst.mockResolvedValue({ driveFolderId: "f-old" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      // Không xoá được id cũ → ghi có điều kiện không khớp → đọc lại id cũ (không đè).
+      expect(await ensureSpaceFolderId(USER, { ...SPACE, driveFolderId: "f-old" }, LOG)).toBe("f-old");
+      expect(log.mock.calls).toEqual([
+        ["[files] Không lưu được driveFolderId", { userId: USER, spaceId: "s1", error: "Error" }],
+      ]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("SECRET");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("chưa có id → không kiểm thư mục", async () => {
+    provisionSpaceFolder.mockResolvedValue(null);
+
+    await ensureSpaceFolderId(USER, SPACE, LOG);
+    expect(checkDriveFolderUsable).not.toHaveBeenCalled();
   });
 
   it("null → provision, ghi có điều kiện driveFolderId: null, đọc lại", async () => {
@@ -122,16 +199,104 @@ describe("ensureSpaceFolderId", () => {
 describe("ensureProjectFolderId", () => {
   const SPACE_WITH_FOLDER = { ...SPACE, driveFolderId: "f-space" };
 
-  it("dự án đã có driveFolderId → trả luôn, không provision gì", async () => {
-    const result = await ensureProjectFolderId(
-      USER,
-      { space: SPACE, project: { ...PROJECT, driveFolderId: "f-project" } },
-      LOG,
-    );
+  const PROJECT_WITH_FOLDER = { ...PROJECT, driveFolderId: "f-project" };
+
+  it("dự án đã có id, cả hai kiểm \"ok\" → id cũ; kiểm thư mục không gian TRƯỚC thư mục dự án", async () => {
+    const result = await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG);
     expect(result).toBe("f-project");
+    expect(checkDriveFolderUsable.mock.calls).toEqual([
+      [USER, "f-space"],
+      [USER, "f-project"],
+    ]);
     expect(provisionSpaceFolder).not.toHaveBeenCalled();
     expect(provisionProjectFolder).not.toHaveBeenCalled();
+    expect(space.updateMany).not.toHaveBeenCalled();
     expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("dự án đã có id, không gian kiểm \"error\" → null, không kiểm thư mục dự án", async () => {
+    checkDriveFolderUsable.mockResolvedValueOnce("error");
+
+    expect(
+      await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG),
+    ).toBeNull();
+    expect(checkDriveFolderUsable).toHaveBeenCalledExactlyOnceWith(USER, "f-space");
+    expect(provisionProjectFolder).not.toHaveBeenCalled();
+    expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("dự án đã có id, không gian chưa có thư mục và tạo bù thất bại → null, không kiểm dự án", async () => {
+    provisionSpaceFolder.mockResolvedValue(null);
+
+    expect(await ensureProjectFolderId(USER, { space: SPACE, project: PROJECT_WITH_FOLDER }, LOG)).toBeNull();
+    expect(checkDriveFolderUsable).not.toHaveBeenCalled();
+    expect(provisionProjectFolder).not.toHaveBeenCalled();
+  });
+
+  it("dự án đã có id, kiểm dự án \"not_connected\" → id cũ, không provision", async () => {
+    checkDriveFolderUsable.mockResolvedValueOnce("ok").mockResolvedValueOnce("not_connected");
+
+    expect(await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG)).toBe(
+      "f-project",
+    );
+    expect(provisionProjectFolder).not.toHaveBeenCalled();
+    expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("dự án đã có id, kiểm dự án \"error\" → null, không provision", async () => {
+    checkDriveFolderUsable.mockResolvedValueOnce("ok").mockResolvedValueOnce("error");
+
+    expect(
+      await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG),
+    ).toBeNull();
+    expect(provisionProjectFolder).not.toHaveBeenCalled();
+    expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("dự án \"gone\" → xoá có điều kiện id cũ, provision trong thư mục không gian, ghi có điều kiện, đọc lại", async () => {
+    checkDriveFolderUsable.mockResolvedValueOnce("ok").mockResolvedValueOnce("gone");
+    provisionProjectFolder.mockResolvedValue("f-project-new");
+    project.updateMany.mockResolvedValue({ count: 1 });
+    project.findFirst.mockResolvedValue({ driveFolderId: "f-project-new" });
+
+    expect(await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG)).toBe(
+      "f-project-new",
+    );
+
+    expect(project.updateMany.mock.calls).toEqual([
+      [{ where: { id: "p1", userId: USER, driveFolderId: "f-project" }, data: { driveFolderId: null } }],
+      [{ where: { id: "p1", userId: USER, driveFolderId: null }, data: { driveFolderId: "f-project-new" } }],
+    ]);
+    expect(provisionProjectFolder).toHaveBeenCalledExactlyOnceWith(USER, {
+      spaceId: "s1",
+      parentFolderId: "f-space",
+      project: { id: "p1", name: "Dự án" },
+    });
+    const [clear, write] = project.updateMany.mock.invocationCallOrder;
+    const [provision] = provisionProjectFolder.mock.invocationCallOrder;
+    const [read] = project.findFirst.mock.invocationCallOrder;
+    expect(clear).toBeLessThan(provision);
+    expect(provision).toBeLessThan(write);
+    expect(write).toBeLessThan(read);
+    expect(space.updateMany).not.toHaveBeenCalled();
+    expectAllWhereHaveUserId();
+  });
+
+  it("cả không gian và dự án \"gone\" → tạo lại thư mục không gian trước, dự án nằm trong thư mục mới", async () => {
+    checkDriveFolderUsable.mockResolvedValue("gone");
+    provisionSpaceFolder.mockResolvedValue("f-space-new");
+    space.updateMany.mockResolvedValue({ count: 1 });
+    space.findFirst.mockResolvedValue({ driveFolderId: "f-space-new" });
+    provisionProjectFolder.mockResolvedValue("f-project-new");
+    project.updateMany.mockResolvedValue({ count: 1 });
+    project.findFirst.mockResolvedValue({ driveFolderId: "f-project-new" });
+
+    expect(await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG)).toBe(
+      "f-project-new",
+    );
+    expect(provisionProjectFolder.mock.calls[0][1].parentFolderId).toBe("f-space-new");
+    expectCallOrder(space.findFirst, project.updateMany);
+    expectAllWhereHaveUserId();
   });
 
   it("không gian có thư mục → provision dự án trong đó, ghi có điều kiện, đọc lại", async () => {
