@@ -1,0 +1,109 @@
+# T035 · Bỏ gắn file ở không gian / dự án + xử lý lối tắt khi file gốc bị xoá
+
+| | |
+|---|---|
+| Nhánh | `feat/T035-project-file-unlink` |
+| Tạo từ | `develop` @ `2c84920` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử lý lối tắt khi file gốc bị xoá" (từ ghi chú T34 = T018: "gỡ lối tắt (bỏ gắn)", "lối tắt có file gốc đã xoá / mất quyền vẫn hiện", R10 của T018).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ở chế độ `configured`, trong khối Tài liệu của trang dự án và tab Tài liệu của trang không gian (`ScopedDriveFiles`, T034), người dùng gỡ được một file đã **gắn** (lối tắt Drive do T018 tạo) mà không đụng tới file gốc; và lối tắt có file gốc đã bị xoá / vào thùng rác / mất quyền được nhận ra và hiện rõ thay vì là một liên kết hỏng.
+
+**Hiện trạng:** gắn file (T018) tạo lối tắt `application/vnd.google-apps.shortcut` trong thư mục `Taskeo / <không gian> [/ <dự án>]`, có `appProperties.taskeoTargetKind`. `GET /api/files` liệt kê lối tắt (`shortcut: true`, `url` dựng từ `targetId`), nhưng `trashed=false` chỉ áp lên chính lối tắt: file gốc đã xoá thì lối tắt vẫn hiện và mở ra trang lỗi của Google. Không có cách bỏ gắn nào trong app.
+
+**Phạm vi:**
+- **Bỏ gắn = chuyển lối tắt vào thùng rác Drive** (`files.update { trashed: true }`), không xoá vĩnh viễn — người dùng khôi phục được từ thùng rác Drive; file gốc không đổi. Chỉ áp cho **lối tắt** nằm trong thư mục Drive của chính user (thư mục không gian hoặc dự án). File thường (tạo bằng "Tạo tài liệu") không có nút bỏ gắn.
+- **Server Drive:** hàm bỏ gắn: `files.get(id, "id,mimeType,parents,trashed")` → không phải lối tắt / đã vào thùng rác / không có cha nào thuộc thư mục của user / 404 / 403 quyền → `not_found`, không gọi `update`; ngược lại `files.update` `trashed: true`. Cùng khuôn `ok` / `not_connected` / `not_found` / `error`, hạn 10 s, log an toàn một dòng, không ném. `DriveFilesClient` thêm `files.update`.
+- **Server Drive:** hàm kiểm file đích của nhiều lối tắt: `files.get(targetId, "id,trashed")` song song có giới hạn (tối đa 5 request cùng lúc), hạn riêng 5 s. Từng đích → `ok` / `missing` (trashed, 404, 403 do quyền) / `unknown` (rate limit, lỗi khác, quá hạn). Không ném; không scope → mọi đích `unknown`.
+- **Tầng truy vấn + API:**
+  - `listFiles` khi có `spaceId` hoặc `projectId`: sau khi ánh xạ, kiểm đích của các lối tắt trong kết quả (theo `driveTargetId`), đặt `targetMissing: true` cho đích `missing`. `unknown` → không đặt (hiện như thường, fail-open). Danh sách **không lọc** (Tài liệu gần đây, `/docs`, Ctrl+K) không kiểm, không thêm lời gọi Drive.
+  - `DELETE /api/files/[id]` (id lối tắt, kiểm bằng `driveFileIdSchema`) → `200 { data: { id }, error: null }` · 400 id sai · 401 · 403 `drive_not_connected` · 404 (không phải lối tắt của user / đã gỡ / Drive 404) · 502 Google lỗi / quá hạn · 503 demo. Thư mục được phép = mọi thư mục không gian / dự án của user (như danh sách không lọc).
+- **Domain:** `DriveFileItem.targetMissing?: boolean` (chỉ có ở lối tắt trong danh sách theo phạm vi); `isDriveFileItem` nhận `undefined` hoặc boolean. Nhãn tiếng Việt trong `domain/labels.ts`: "Bỏ gắn", "File gốc đã bị xoá" (+ title giải thích), câu thông báo thành công / lỗi.
+- **Giao diện (`ScopedDriveFiles`):**
+  - Mỗi dòng lối tắt có nút "Bỏ gắn" (icon, `aria-label="Bỏ gắn <tên file>"`), đặt **cạnh** dòng (không lồng trong `<a>`). Không hỏi xác nhận (gỡ khôi phục được). Đang gửi → nút khoá; xong → toast "Đã bỏ gắn …", danh sách file Drive (mọi query `driveFiles`) làm mới; lỗi → toast câu lỗi theo mã (403 chưa kết nối, 404 đã gỡ rồi → vẫn làm mới danh sách, 502 thử lại sau).
+  - Dòng `targetMissing` → nhãn "File gốc đã bị xoá" thay cho "Đã gắn", không phải liên kết, vẫn có nút "Bỏ gắn".
+- **Docs:** 02 (bỏ gắn = thùng rác, kiểm file đích, giới hạn), 04 (file mới), 06 (`DELETE /api/files/[id]`, `targetMissing` trong `GET /api/files`).
+
+**Ngoài phạm vi:**
+- Xoá file thường (file do app tạo) hay xoá vĩnh viễn; bỏ gắn ở `/docs`, Tài liệu gần đây, Ctrl+K.
+- Đánh dấu đích hỏng ở danh sách không lọc; đồng bộ tên lối tắt theo file gốc (dòng T85); phân trang >100 file (T86).
+- File gắn vào **công việc** (TaskFile, T028/T033): lưu id file đích nên không bị ảnh hưởng khi bỏ gắn ở dự án; xử lý TaskFile có đích đã xoá → để sau.
+- CSRF (T79), hạn chờ thống nhất phía client (T80).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] AC1 — Test hàm Drive bỏ gắn (client giả): không scope → không `getDrive`; lối tắt trong thư mục được phép → `files.update` đúng `fileId`, `requestBody: { trashed: true }`, có `signal`; file không phải lối tắt / đã trashed / cha ngoài danh sách / 404 / 403 quyền → `not_found`, không `update`; 403 rate limit, lỗi khác, quá hạn → `error`, log không có token / URL / tên file.
+- [ ] AC2 — Test hàm kiểm đích: trashed / 404 / 403 quyền → `missing`; rate limit / lỗi khác / quá hạn → `unknown`; không bao giờ quá 5 request cùng lúc; danh sách rỗng → không gọi Drive.
+- [ ] AC3 — Test `listFiles`: theo `projectId` / `spaceId` đặt `targetMissing: true` đúng lối tắt có đích `missing`, file thường và đích `ok` / `unknown` không có cờ; danh sách không lọc không gọi hàm kiểm; test cũ xanh.
+- [ ] AC4 — Test route `DELETE /api/files/[id]`: 200 / 400 / 401 / 403 `drive_not_connected` / 404 / 502 / 503 đúng như phạm vi; `unlinkFile` chỉ cho phép thư mục của chính user (user khác → 404).
+- [ ] AC5 — Test component: dòng lối tắt có nút "Bỏ gắn", file thường không có; bấm → gọi `DELETE` đúng id, nút khoá khi đang gửi, xong thì danh sách gọi lại API và có toast; lỗi 403 / 404 hiện đúng câu; dòng `targetMissing` có nhãn "File gốc đã bị xoá" và không có `href`.
+- [ ] AC6 — Chế độ demo không đổi (không có nút bỏ gắn, không gọi API).
+- [ ] AC7 — typecheck, lint, test, build xanh; mỗi phần có đột biến chứng minh test đỏ được (ghi ở mục 3).
+
+**Tài liệu bị ảnh hưởng:** 02 Google · 04 kiến trúc · 06 API.
+
+## 2. Kế hoạch từng phần
+
+(Repo không có agent `planner`; kế hoạch do Claude lập theo bảng chọn agent trong skill `/task`.)
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | **Domain.** `types.ts`: `DriveFileItem.targetMissing?: boolean`, `UnlinkFileResponse { id }`. `drive-files.ts`: `DRIVE_UNLINK_FIELDS = "id,mimeType,parents,trashed"`, `DRIVE_TARGET_STATE_FIELDS = "id,trashed"`, `isUnlinkableShortcut(raw, allowedParentIds)` (mimeType lối tắt, chưa trashed, có cha thuộc danh sách), `withTargetState(items, missingTargetIds)` (đặt cờ, không mutate); `isDriveFileItem` nhận `targetMissing` undefined / boolean. `labels.ts`: nhãn "Bỏ gắn", "File gốc đã bị xoá" + title, câu toast | `src/domain/{types,drive-files,labels}.ts` (+test) | feature-builder | `isUnlinkableShortcut` (file thường / trashed / cha ngoài / không cha / đúng); `withTargetState` (chỉ lối tắt, không mutate, file thường không cờ); `isDriveFileItem` từ chối `targetMissing: "true"` |
+| P2 | **Drive.** `unlinkDriveShortcut(userId, { fileId, allowedParentIds }, deps)` trong `drive-shortcuts.ts`; `checkShortcutTargets(userId, targetIds, deps)` trong file mới `drive-shortcut-targets.ts` (giới hạn 5 song song, hạn 5 s, trả `Map<id, "ok"\|"missing"\|"unknown">`). `DriveFilesClient` thêm `files.update`. Dùng lại `classifyDriveError` / `isDriveRateLimitReason` / `logFields` | `src/server/google/{drive-shortcuts,drive-shortcut-targets,drive-folders}.ts` (+test) | google-integrator | AC1, AC2 (đếm request đồng thời bằng client giả có hàng đợi) |
+| P3 | **Truy vấn + route.** `listFiles`: nhánh có phạm vi gọi `deps.checkShortcutTargets` (import động như `attachShortcut`) rồi `withTargetState`. `unlinkFile(userId, fileId, deps)` → `ok` / `not_found` / `drive_not_connected` / `drive_error`, thư mục được phép từ `buildFolderIndex` của mọi không gian / dự án user. Route `src/app/api/files/[id]/route.ts` `DELETE` (theo khuôn `tasks/[id]/files/[driveFileId]`, `params: Promise`, import động) | `src/server/drive-files.ts` (+test), `src/app/api/files/[id]/route.ts` (+test) | api-builder | AC3, AC4 |
+| P4 | **Client.** `drive-files-api.ts`: `unlinkDriveFile(id)` (lỗi `ApiRequestError` theo mã). Hook `use-unlink-drive-file.ts` (`useMutation`, invalidate tiền tố `driveFiles`, toast, 404 cũng làm mới). `file-row.tsx`: nhãn `targetMissing`, không link khi hỏng, slot `action` đặt cạnh dòng. `scoped-drive-files.tsx`: nút "Bỏ gắn" cho lối tắt | `src/features/docs/{drive-files-api,use-unlink-drive-file,file-row,scoped-drive-files}.ts(x)` (+`.test.ts` cho hàm thuần chọn câu lỗi, `scoped-drive-files.hook.test.tsx`) | feature-builder | AC5, AC6 |
+| P5 | Docs 02 / 04 / 06 | `docs/0{2,4,6}-*.md` | tự làm | không |
+
+Thứ tự: P1 → P2 → P3 → P4 → P5 (P2 và P4 có thể chạy song song sau P1 vì khác vùng file, nhưng P4 cần hình dạng response từ P3 — chạy tuần tự cho an toàn).
+
+Rủi ro / phụ thuộc:
+- Kiểm đích tốn tối đa ~100 `files.get` cho một danh sách theo phạm vi (thực tế chỉ lối tắt, thường ít); giới hạn 5 song song + hạn 5 s, quá hạn thì fail-open. Nếu chậm khi kiểm thật → giảm xuống chỉ kiểm khi `limit` ≤ 100 hoặc cache theo `staleTime` sẵn có của query.
+- Với `drive.file`, app chỉ đọc được file đích đã chọn qua Picker; mất quyền → 403/404 → coi là `missing` (đúng ý: người dùng không mở được nữa).
+- Lối tắt tạo trước T018 không có; mọi lối tắt app thấy đều do app tạo nên `files.update` được phép.
+- `[id]` route mới cạnh `files/attach`: Next.js ưu tiên đoạn tĩnh `attach` hơn `[id]`, và `attach` chỉ có `POST` — kiểm build.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T83 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
