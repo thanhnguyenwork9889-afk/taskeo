@@ -5,6 +5,11 @@ import {
   CALENDAR_VIEW_LABEL,
   CALENDAR_WEEKDAYS,
   SEARCH_GROUP_LABEL,
+  TARGET_MISSING_LABEL,
+  TARGET_MISSING_TITLE,
+  UNLINK_LABEL,
+  unlinkAriaLabel,
+  unlinkedMessage,
 } from "@/domain/labels";
 import { SEARCH_GROUP_ORDER } from "@/domain/search";
 
@@ -84,5 +89,19 @@ describe("SEARCH_GROUP_LABEL", () => {
     const labels = SEARCH_GROUP_ORDER.map((group) => SEARCH_GROUP_LABEL[group]);
     for (const label of labels) expect(label.trim().length).toBeGreaterThan(0);
     expect(new Set(labels).size).toBe(SEARCH_GROUP_ORDER.length);
+  });
+});
+
+describe("nhãn bỏ gắn / file gốc đã xoá (T035)", () => {
+  it("đúng chuỗi hiển thị", () => {
+    expect(UNLINK_LABEL).toBe("Bỏ gắn");
+    expect(TARGET_MISSING_LABEL).toBe("File gốc đã bị xoá");
+    expect(TARGET_MISSING_TITLE).toMatch(/thùng rác/);
+    expect(TARGET_MISSING_TITLE).toMatch(/bỏ gắn/i);
+  });
+
+  it("ghép tên file", () => {
+    expect(unlinkAriaLabel("Đề cương")).toBe("Bỏ gắn Đề cương");
+    expect(unlinkedMessage("Đề cương")).toBe("Đã bỏ gắn “Đề cương”");
   });
 });

@@ -194,3 +194,19 @@ export function driveErrorReason(error: unknown): DriveErrorReason | undefined {
 export function isDriveRateLimitReason(reason: DriveErrorReason | undefined): boolean {
   return reason !== undefined && RATE_LIMIT_REASONS.has(reason);
 }
+
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+
+/**
+ * Lỗi Google cho biết file không còn dùng được với app: 404, hoặc 403 không phải rate limit / hạn
+ * mức. Với scope `drive.file`, 403 còn lại (reason quyền, reason lạ hay không có reason) gần như
+ * luôn là file chưa / không còn được cấp cho app. Chỉ áp cho lỗi gaxios (kind `google`); lỗi khác,
+ * kể cả đối tượng thường có `status: 404`, → `false`. Không bao giờ ném.
+ */
+export function isDriveFileUnavailable(error: unknown): boolean {
+  const info = classifyDriveError(error);
+  if (info.kind !== "google") return false;
+  if (info.status === HTTP_NOT_FOUND) return true;
+  return info.status === HTTP_FORBIDDEN && !isDriveRateLimitReason(driveErrorReason(error));
+}

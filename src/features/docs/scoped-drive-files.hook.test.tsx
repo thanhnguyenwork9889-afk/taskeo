@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DRIVE_FILES_QUERY_KEY } from "@/components/layout/query-keys";
 import type { DriveFileItem } from "@/domain/types";
-import { deferred, errorResponse, jsonResponse, stubRoutes, type FetchHandler } from "@/test/fake-picker";
+import { callsTo, deferred, errorResponse, jsonResponse, stubRoutes, type FetchHandler } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { ScopedDriveFileCount, ScopedDriveFiles } from "./scoped-drive-files";
@@ -255,5 +255,135 @@ describe("ScopedDriveFiles · làm mới", () => {
 
     expect(await screen.findByRole("link", { name: /Ghi chú chung/ })).toBeInTheDocument();
     expect(count()).toHaveTextContent(/^2$/);
+  });
+});
+
+// T035 · P4: nút "Bỏ gắn" cho lối tắt, nhãn file gốc đã xoá. 404 dùng ở đây là có chủ đích: mutation
+// không retry, và 404 là mã server trả khi lối tắt đã được gỡ.
+describe("ScopedDriveFiles · bỏ gắn lối tắt (T035)", () => {
+  const SHORTCUT_PATH = `${FILES_PATH}/${LOOSE.id}`;
+  const unlinkButton = (name: string) => screen.queryByRole("button", { name: `Bỏ gắn ${name}` });
+
+  /** GET danh sách theo `listHandler`, DELETE theo `deleteHandler`. */
+  function stubUnlink(deleteHandler: FetchHandler, listHandler: FetchHandler = () => filesResponse(FILES)) {
+    return stubFiles((url, init) => (init?.method === "DELETE" ? deleteHandler(url, init) : listHandler(url, init)));
+  }
+
+  const deletes = (spy: ReturnType<typeof stubFiles>) =>
+    spy.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([input]) => String(input));
+  const lists = (spy: ReturnType<typeof stubFiles>) => callsTo(spy, FILES_PATH).filter((init) => init?.method !== "DELETE");
+
+  it("lối tắt có nút Bỏ gắn (title 'Bỏ gắn'), file thường không có; nút không nằm trong liên kết", async () => {
+    stubFiles();
+    await renderBlock(SPACE);
+
+    await screen.findByRole("link", { name: /Kế hoạch quý/ });
+    const button = unlinkButton(LOOSE.name);
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveAttribute("title", "Bỏ gắn");
+    expect(button?.closest("a")).toBeNull();
+    expect(unlinkButton(PLAN.name)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ghi chú chung/ })).toHaveAttribute("href", LOOSE.url);
+  });
+
+  it("bấm → DELETE đúng id, nút khoá đến khi danh sách tải lại xong; xong → toast, dòng biến mất", async () => {
+    const pending = deferred<Response>();
+    const refetch = deferred<Response>();
+    let listCalls = 0;
+    const spy = stubUnlink(
+      () => pending.promise,
+      () => {
+        listCalls += 1;
+        return listCalls === 1 ? filesResponse(FILES) : refetch.promise;
+      },
+    );
+    const { notify } = await renderBlock(PROJECT);
+    await screen.findByRole("link", { name: /Ghi chú chung/ });
+
+    await userEvent.click(unlinkButton(LOOSE.name)!);
+
+    expect(deletes(spy)).toEqual([SHORTCUT_PATH]);
+    await waitFor(() => expect(unlinkButton(LOOSE.name)).toBeDisabled());
+    expect(lists(spy)).toHaveLength(1);
+    await act(async () => pending.resolve(jsonResponse({ data: { id: LOOSE.id }, error: null })));
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(`Đã bỏ gắn “${LOOSE.name}”`));
+    await waitFor(() => expect(lists(spy)).toHaveLength(2));
+    // Refetch chưa xong → mutation vẫn pending, nút vẫn khoá (R1: không cho bấm lần hai ra 404).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(unlinkButton(LOOSE.name)).toBeDisabled();
+
+    await act(async () => refetch.resolve(filesResponse([PLAN])));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /Ghi chú chung/ })).not.toBeInTheDocument());
+    expect(unlinkButton(LOOSE.name)).not.toBeInTheDocument();
+  });
+
+  it("chỉ khoá nút của dòng đang gửi", async () => {
+    const second = driveFile({ id: "f3", name: "Lối tắt khác", shortcut: true, url: "https://docs.google.com/document/d/f3/edit" });
+    stubUnlink(() => new Promise<Response>(() => undefined), () => filesResponse([PLAN, LOOSE, second]));
+    await renderBlock(SPACE);
+    await screen.findByRole("link", { name: /Lối tắt khác/ });
+
+    await userEvent.click(unlinkButton(LOOSE.name)!);
+
+    await waitFor(() => expect(unlinkButton(LOOSE.name)).toBeDisabled());
+    expect(unlinkButton(second.name)).toBeEnabled();
+  });
+
+  it("403 drive_not_connected → toast chưa kết nối, không gọi lại danh sách", async () => {
+    const spy = stubUnlink(() => errorResponse(403, "drive_not_connected"));
+    const { notify } = await renderBlock(SPACE);
+    await screen.findByRole("link", { name: /Ghi chú chung/ });
+
+    await userEvent.click(unlinkButton(LOOSE.name)!);
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Bạn chưa kết nối Google Drive"));
+    expect(lists(spy)).toHaveLength(1);
+    expect(unlinkButton(LOOSE.name)).toBeEnabled();
+  });
+
+  it("404 → toast 'đã được bỏ gắn trước đó' và vẫn gọi lại danh sách", async () => {
+    const spy = stubUnlink(() => jsonResponse({ data: null, error: { message: "x", code: "not_found" } }, 404));
+    const { notify } = await renderBlock(SPACE);
+    await screen.findByRole("link", { name: /Ghi chú chung/ });
+
+    await userEvent.click(unlinkButton(LOOSE.name)!);
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("File này đã được bỏ gắn trước đó"));
+    await waitFor(() => expect(lists(spy)).toHaveLength(2));
+  });
+
+  it("targetMissing → nhãn 'File gốc đã bị xoá' (có title), không có liên kết, vẫn có nút Bỏ gắn", async () => {
+    const broken = { ...LOOSE, targetMissing: true };
+    stubFiles(() => filesResponse([PLAN, broken]));
+    await renderBlock(SPACE);
+    await screen.findByRole("link", { name: /Kế hoạch quý/ });
+
+    const badge = screen.getByText("File gốc đã bị xoá");
+    expect(badge).toHaveAttribute("title", expect.stringContaining("File gốc trên Drive đã bị xoá"));
+    expect(screen.queryByText("Đã gắn")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ghi chú chung/ })).not.toBeInTheDocument();
+    expect(badge.closest("a")).toBeNull();
+    expect(document.querySelector(`a[href="${LOOSE.url}"]`)).toBeNull();
+    expect(unlinkButton(LOOSE.name)).toBeInTheDocument();
+  });
+
+  it("lối tắt bình thường vẫn có nhãn 'Đã gắn'", async () => {
+    stubFiles();
+    await renderBlock(SPACE);
+    const link = await screen.findByRole("link", { name: /Ghi chú chung/ });
+    expect(within(link).getByText("Đã gắn")).toBeInTheDocument();
+  });
+
+  it("demo → không có nút Bỏ gắn, không gọi API", async () => {
+    const spy = stubFiles();
+    await renderBlock(SPACE, { isDemo: true });
+
+    expect(screen.getByRole("button", { name: "Tạo tài liệu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Bỏ gắn/ })).not.toBeInTheDocument();
+    expect(fileUrls(spy)).toHaveLength(0);
+    expect(deletes(spy)).toHaveLength(0);
   });
 });

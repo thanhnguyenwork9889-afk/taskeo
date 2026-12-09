@@ -7,6 +7,8 @@ import {
   DRIVE_SHORTCUT_CREATE_FIELDS,
   DRIVE_SHORTCUT_MIME,
   DRIVE_TARGET_FIELDS,
+  DRIVE_TARGET_STATE_FIELDS,
+  DRIVE_UNLINK_FIELDS,
   DRIVE_RESOLVE_FIELDS,
   DRIVE_FILE_UNNAMED,
   DRIVE_NOT_CONNECTED_CODE,
@@ -23,10 +25,12 @@ import {
   driveTargetId,
   escapeDriveQueryValue,
   isDriveFileItem,
+  isUnlinkableShortcut,
   mergeRecent,
   pickRawDriveFile,
   toDriveFileItem,
   toDriveFileName,
+  withTargetState,
   type FolderSpace,
 } from "./drive-files";
 import type { DocKind, DriveFileItem } from "./types";
@@ -514,6 +518,13 @@ describe("isDriveFileItem", () => {
     expect(isDriveFileItem({ ...valid, projectId: "p1", projectName: "Luận văn" })).toBe(true);
   });
 
+  it("accepts targetMissing true / false / absent / undefined (T035)", () => {
+    expect(isDriveFileItem({ ...valid, shortcut: true, targetMissing: true })).toBe(true);
+    expect(isDriveFileItem({ ...valid, shortcut: true, targetMissing: false })).toBe(true);
+    expect(isDriveFileItem({ ...valid, targetMissing: undefined })).toBe(true);
+    expect("targetMissing" in valid).toBe(false);
+  });
+
   it.each([[null], [undefined], ["x"], [1], [[]]])("rejects non-object %j", (value) => {
     expect(isDriveFileItem(value)).toBe(false);
   });
@@ -532,6 +543,9 @@ describe("isDriveFileItem", () => {
     ["missing spaceName", { spaceName: undefined }],
     ["undefined projectId", { projectId: undefined }],
     ["numeric projectName", { projectName: 2 }],
+    ["string targetMissing", { targetMissing: "true" }],
+    ["null targetMissing", { targetMissing: null }],
+    ["numeric targetMissing", { targetMissing: 1 }],
   ])("rejects %s", (_label, overrides) => {
     expect(isDriveFileItem({ ...valid, ...overrides })).toBe(false);
   });
@@ -582,5 +596,100 @@ describe("driveTargetId", () => {
     const snapshot = { ...file };
     expect(driveTargetId(file)).toBe(TARGET_ID);
     expect(file).toEqual(snapshot);
+  });
+});
+
+describe("T035 field constants", () => {
+  it("files.get trước khi bỏ gắn / khi kiểm đích", () => {
+    expect(DRIVE_UNLINK_FIELDS).toBe("id,mimeType,parents,trashed");
+    expect(DRIVE_TARGET_STATE_FIELDS).toBe("id,trashed");
+  });
+});
+
+describe("isUnlinkableShortcut", () => {
+  const allowed: ReadonlySet<string> = new Set(["fs1", "fp1"]);
+  const sc = (overrides: Record<string, unknown> = {}) => ({
+    mimeType: SHORTCUT_MIME,
+    trashed: false,
+    parents: ["fp1"],
+    ...overrides,
+  });
+
+  it("lối tắt chưa trashed, có cha thuộc danh sách → true", () => {
+    expect(isUnlinkableShortcut(sc(), allowed)).toBe(true);
+    expect(isUnlinkableShortcut(sc({ parents: ["other", "fs1"] }), allowed)).toBe(true);
+    expect(isUnlinkableShortcut(sc({ trashed: undefined }), allowed)).toBe(true);
+    expect(isUnlinkableShortcut(sc({ trashed: null }), allowed)).toBe(true);
+  });
+
+  it.each([
+    ["file thường", { mimeType: DOC_MIME }],
+    ["thiếu mimeType", { mimeType: undefined }],
+    ["mimeType null", { mimeType: null }],
+    ["đã trashed", { trashed: true }],
+    ["cha ngoài danh sách", { parents: ["other"] }],
+    ["không có cha", { parents: [] }],
+    ["parents null", { parents: null }],
+    ["thiếu parents", { parents: undefined }],
+  ])("%s → false", (_label, overrides) => {
+    expect(isUnlinkableShortcut(sc(overrides), allowed)).toBe(false);
+  });
+
+  it("danh sách thư mục rỗng → false", () => {
+    expect(isUnlinkableShortcut(sc(), new Set())).toBe(false);
+  });
+
+  it("không mutate input", () => {
+    const value = Object.freeze(sc({ parents: Object.freeze(["fp1"]) }));
+    const snapshot = JSON.stringify(value);
+    isUnlinkableShortcut(value, allowed);
+    expect(JSON.stringify(value)).toBe(snapshot);
+  });
+});
+
+describe("withTargetState", () => {
+  const AT = "2026-11-01T00:00:00.000Z";
+  const OTHER_TARGET = "2ZyX_wvu-TSRqpo";
+  const sc = (id: string, target: string): DriveFileItem => ({
+    ...item(id, AT),
+    url: driveEditUrl("doc", target),
+    shortcut: true,
+  });
+
+  it("chỉ đặt cờ cho lối tắt có đích trong tập", () => {
+    const missing = sc("sc1", TARGET_ID);
+    const fine = sc("sc2", OTHER_TARGET);
+    const result = withTargetState([missing, fine], new Set([TARGET_ID]));
+    expect(result).toEqual([{ ...missing, targetMissing: true }, fine]);
+    expect(result[1]).not.toHaveProperty("targetMissing");
+  });
+
+  it("file thường có id trùng id đích → không đặt cờ", () => {
+    const regular = item(TARGET_ID, AT);
+    const result = withTargetState([regular], new Set([TARGET_ID]));
+    expect(result).toEqual([regular]);
+    expect(result[0]).not.toHaveProperty("targetMissing");
+  });
+
+  it("lối tắt không suy được id đích → không đặt cờ", () => {
+    const broken = { ...sc("sc3", TARGET_ID), url: null };
+    expect(withTargetState([broken], new Set([TARGET_ID]))[0]).not.toHaveProperty("targetMissing");
+  });
+
+  it("tập rỗng → các item như cũ; danh sách rỗng → mảng rỗng", () => {
+    const items = [sc("sc1", TARGET_ID), item("f1", AT)];
+    expect(withTargetState(items, new Set())).toEqual(items);
+    expect(withTargetState([], new Set([TARGET_ID]))).toEqual([]);
+  });
+
+  it("không mutate input, trả mảng mới", () => {
+    const first = Object.freeze(sc("sc1", TARGET_ID));
+    const items = Object.freeze([first, Object.freeze(item("f1", AT))]);
+    const snapshot = JSON.stringify(items);
+    const result = withTargetState(items, new Set([TARGET_ID]));
+    expect(result).not.toBe(items);
+    expect(JSON.stringify(items)).toBe(snapshot);
+    expect(first).not.toHaveProperty("targetMissing");
+    expect(result[0]).not.toBe(first);
   });
 });

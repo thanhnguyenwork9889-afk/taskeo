@@ -79,6 +79,21 @@ export const ATTACHED_LABEL = "Đã gắn";
 export const DETACHED_LABEL = "Đã bỏ gắn";
 export const ATTACHED_TITLE = "Lối tắt tới file gốc trên Drive, được gắn vào thư mục Taskeo";
 
+/** Nút gỡ lối tắt khỏi thư mục không gian / dự án (T035); lối tắt vào thùng rác Drive, file gốc không đổi. */
+export const UNLINK_LABEL = "Bỏ gắn";
+/** `aria-label` của nút bỏ gắn trên một dòng file. */
+export function unlinkAriaLabel(name: string): string {
+  return `${UNLINK_LABEL} ${name}`;
+}
+/** Câu báo sau khi bỏ gắn file khỏi không gian / dự án. */
+export function unlinkedMessage(name: string): string {
+  return `${DETACHED_LABEL} “${name}”`;
+}
+/** Nhãn thay "Đã gắn" khi file đích của lối tắt không còn mở được (T035). */
+export const TARGET_MISSING_LABEL = "File gốc đã bị xoá";
+export const TARGET_MISSING_TITLE =
+  "File gốc trên Drive đã bị xoá, vào thùng rác hoặc bạn không còn quyền mở. Bỏ gắn để dọn lối tắt này.";
+
 export const DOC_KIND_STYLE: Record<DocKind, string> = {
   doc: "bg-blue-50 text-blue-600",
   sheet: "bg-emerald-50 text-emerald-700",

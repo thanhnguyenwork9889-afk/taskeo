@@ -4,17 +4,21 @@ import {
   buildFolderIndex,
   chunk,
   DRIVE_PARENTS_PER_QUERY,
+  driveTargetId,
   mergeRecent,
   toDriveFileItem,
   toDriveFileName,
+  withTargetState,
   type RawDriveFile,
 } from "@/domain/drive-files";
 import type { DocKind, DriveFileItem } from "@/domain/types";
 import { FILE_LIST_MAX, type AttachFileInput, type CreateFileInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 import { ensureProjectFolderId, ensureSpaceFolderId } from "@/server/drive-folder-sync";
+import { driveErrorLogFields } from "@/server/google/drive-errors";
 import { createDriveFile, listDriveFiles } from "@/server/google/drive-files";
-import type { attachDriveShortcut } from "@/server/google/drive-shortcuts";
+import type { checkShortcutTargets } from "@/server/google/drive-shortcut-targets";
+import type { attachDriveShortcut, unlinkDriveShortcut } from "@/server/google/drive-shortcuts";
 import { hasGoogleScope } from "@/server/google/granted-scopes";
 import { GOOGLE_SCOPES } from "@/server/google/scopes";
 import { MAX_PROJECTS_PER_SPACE } from "@/server/projects";
@@ -22,7 +26,8 @@ import { MAX_SPACES } from "@/server/spaces";
 
 // Phạm vi nạp: module này chỉ được `GET` / `POST /api/files` (và `POST /api/files/attach`) import động
 // sau khi đã có phiên (chế độ `configured`), nên chế độ demo không bao giờ nạp
-// `@/server/google/drive-files` / Prisma. `./google/drive-shortcuts` chỉ được import động khi gắn.
+// `@/server/google/drive-files` / Prisma. `./google/drive-shortcuts` chỉ được import động khi gắn /
+// bỏ gắn; `./google/drive-shortcut-targets` chỉ khi liệt kê có phạm vi và có lối tắt.
 
 export interface ListFilesParams {
   spaceId?: string;
@@ -37,9 +42,18 @@ export type ListFilesResult =
 
 export interface ListFilesDeps {
   listDriveFiles: typeof listDriveFiles;
+  /** Kiểm file đích của lối tắt (T035); chỉ gọi khi lọc theo `spaceId` / `projectId`. */
+  checkShortcutTargets: typeof checkShortcutTargets;
 }
 
-const defaultDeps: ListFilesDeps = { listDriveFiles };
+const defaultDeps: ListFilesDeps = {
+  listDriveFiles,
+  // Import động: danh sách không lọc / không có lối tắt không nạp module kiểm đích.
+  checkShortcutTargets: async (userId, targetIds) => {
+    const { checkShortcutTargets } = await import("./google/drive-shortcut-targets");
+    return checkShortcutTargets(userId, targetIds);
+  },
+};
 
 /** Kế hoạch gọi Drive: thư mục được phép (index) + các chuỗi `q` + `pageSize` mỗi `q`. */
 interface DrivePlan {
@@ -88,12 +102,7 @@ async function planDriveQuery(userId: string, params: ListFilesParams): Promise<
 
   // Không lọc: `q` không kèm parents (hàng trăm thư mục không vừa một `q`); lấy FILE_LIST_MAX file
   // mới nhất rồi giữ file nằm trong thư mục của user qua index.
-  const spaces = await prisma.space.findMany({
-    where: { userId },
-    take: MAX_SPACES,
-    select: { ...projectSelect, projects: scopedProjects(userId) },
-  });
-  const index = buildFolderIndex(spaces);
+  const index = buildFolderIndex(await loadAllFolders(userId));
   const queries = index.size === 0 ? [] : [buildDriveFilesQuery({ kind })];
   return { index, queries, pageSize: FILE_LIST_MAX };
 }
@@ -105,16 +114,58 @@ function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): str
   );
 }
 
+/** Không gian + dự án của user (thư mục để lọc kết quả không lọc và để bỏ gắn). */
+function loadAllFolders(userId: string) {
+  return prisma.space.findMany({
+    where: { userId },
+    take: MAX_SPACES,
+    select: { ...projectSelect, projects: scopedProjects(userId) },
+  });
+}
+
+/**
+ * Đặt `targetMissing` cho lối tắt có file đích `missing` (T035). Chỉ kiểm các file thật sự trả về;
+ * không có lối tắt (suy được id đích) → không gọi Drive. `unknown` → không đặt cờ (fail-open);
+ * việc kiểm ném lỗi → trả `files` nguyên vẹn, log một dòng an toàn.
+ */
+async function markMissingTargets(
+  userId: string,
+  files: DriveFileItem[],
+  deps: ListFilesDeps,
+): Promise<DriveFileItem[]> {
+  const targetIds = files
+    .filter((file) => file.shortcut)
+    .map(driveTargetId)
+    .filter((id): id is string => id !== null);
+  if (targetIds.length === 0) return files;
+  let states: Awaited<ReturnType<ListFilesDeps["checkShortcutTargets"]>>;
+  try {
+    states = await deps.checkShortcutTargets(userId, targetIds);
+  } catch (error) {
+    // Fail-open: nạp module / gọi kiểm lỗi → trả danh sách không cờ. Chỉ log tên lỗi đã phân loại.
+    console.error(`${FILES_LOG.prefix} Không kiểm được file đích của lối tắt`, {
+      userId,
+      ...driveErrorLogFields(error),
+    });
+    return files;
+  }
+  const missing = new Set([...states].filter(([, state]) => state === "missing").map(([id]) => id));
+  return withTargetState(files, missing);
+}
+
 /**
  * File Google Docs / Sheets / Slides trong thư mục Drive của user, mới sửa nhất trước, tối đa
  * `limit`. `projectId` → thư mục dự án; `spaceId` → thư mục không gian + thư mục các dự án của nó;
  * không lọc → mọi thư mục của user. Chưa có thư mục nào trong phạm vi → `[]`, không gọi Google.
+ * Có phạm vi → lối tắt có file đích đã mất được đặt `targetMissing: true`; không lọc → không kiểm.
+ * `deps` thiếu trường nào thì dùng mặc định trường đó.
  */
 export async function listFiles(
   userId: string,
   params: ListFilesParams,
-  deps: ListFilesDeps = defaultDeps,
+  overrides: Partial<ListFilesDeps> = {},
 ): Promise<ListFilesResult> {
+  const deps: ListFilesDeps = { ...defaultDeps, ...overrides };
   const plan = await planDriveQuery(userId, params);
   if (!plan) return { ok: false, reason: "not_found" };
   if (plan.queries.length === 0) return { ok: true, files: [] };
@@ -127,7 +178,9 @@ export async function listFiles(
   const items = result.files
     .map((file) => toDriveFileItem(file, plan.index))
     .filter((item): item is DriveFileItem => item !== null && (!params.kind || item.kind === params.kind));
-  return { ok: true, files: mergeRecent([items], params.limit) };
+  const files = mergeRecent([items], params.limit);
+  if (!params.spaceId && !params.projectId) return { ok: true, files };
+  return { ok: true, files: await markMissingTargets(userId, files, deps) };
 }
 
 export type CreateFileResult =
@@ -316,4 +369,46 @@ export async function attachFile(
   if (file) return { ok: true, file };
   logUnmapped("Lối tắt Drive vừa tạo không ánh xạ được", userId, target);
   return { ok: false, reason: "drive_error" };
+}
+
+export type UnlinkFileResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "drive_not_connected" | "drive_error" };
+
+export interface UnlinkFileDeps {
+  unlinkShortcut: typeof unlinkDriveShortcut;
+}
+
+const defaultUnlinkDeps: UnlinkFileDeps = {
+  // Import động: chỉ nạp module lối tắt khi thật sự bỏ gắn.
+  unlinkShortcut: async (userId, input) => {
+    const { unlinkDriveShortcut } = await import("./google/drive-shortcuts");
+    return unlinkDriveShortcut(userId, input);
+  },
+};
+
+/**
+ * Bỏ gắn (T035): chuyển lối tắt `fileId` vào thùng rác Drive. Lối tắt phải nằm trong một thư mục
+ * không gian / dự án của chính user (như danh sách không lọc); user chưa có thư mục nào → `not_found`,
+ * không gọi Google. Không phải lối tắt / đã gỡ / không thuộc thư mục của user → `not_found`.
+ */
+export async function unlinkFile(
+  userId: string,
+  fileId: string,
+  deps: UnlinkFileDeps = defaultUnlinkDeps,
+): Promise<UnlinkFileResult> {
+  const allowedParentIds = new Set(buildFolderIndex(await loadAllFolders(userId)).keys());
+  if (allowedParentIds.size === 0) return { ok: false, reason: "not_found" };
+
+  const result = await deps.unlinkShortcut(userId, { fileId, allowedParentIds });
+  switch (result.status) {
+    case "ok":
+      return { ok: true };
+    case "not_found":
+      return { ok: false, reason: "not_found" };
+    case "not_connected":
+      return { ok: false, reason: "drive_not_connected" };
+    case "error":
+      return { ok: false, reason: "drive_error" };
+  }
 }

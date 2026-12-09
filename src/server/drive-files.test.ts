@@ -19,12 +19,26 @@ vi.mock("@/server/db", () => ({ prisma: db }));
 const listDriveFiles = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/google/drive-files", () => ({ listDriveFiles, createDriveFile: vi.fn() }));
+const checkShortcutTargets = vi.hoisted(() => vi.fn());
+const unlinkDriveShortcut = vi.hoisted(() => vi.fn());
+
+// Module thật nạp googleapis; test chỉ cần biết hàm mặc định có được gọi không.
+vi.mock("@/server/google/drive-shortcut-targets", () => ({ checkShortcutTargets }));
+vi.mock("@/server/google/drive-shortcuts", () => ({ attachDriveShortcut: vi.fn(), unlinkDriveShortcut }));
 vi.mock("@/server/google/drive-provision", () => ({
   provisionSpaceFolder: vi.fn(),
   provisionProjectFolder: vi.fn(),
 }));
 
-import { attachFile, createFile, listFiles, type AttachFileDeps, type CreateFileDeps } from "./drive-files";
+import {
+  attachFile,
+  createFile,
+  listFiles,
+  unlinkFile,
+  type AttachFileDeps,
+  type CreateFileDeps,
+  type UnlinkFileDeps,
+} from "./drive-files";
 
 const USER = "user-1";
 const { space, project } = db;
@@ -83,6 +97,7 @@ beforeEach(() => {
     return null;
   });
   listDriveFiles.mockResolvedValue({ status: "ok", files: [] });
+  checkShortcutTargets.mockResolvedValue(new Map());
 });
 
 const PROJECT_SELECT = { id: true, name: true, driveFolderId: true };
@@ -823,5 +838,268 @@ describe("attachFile", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+describe("listFiles — kiểm file đích của lối tắt (T035)", () => {
+  const T_OK = "targetOk000001";
+  const T_MISSING = "targetMissing01";
+  const T_UNKNOWN = "targetUnknown01";
+  const T_PROJECT = "targetProject01";
+
+  function shortcut(id: string, parent: string, targetId: string, modifiedTime = "2026-11-26T00:00:00.000Z"): RawDriveFile {
+    return raw(id, parent, modifiedTime, {
+      mimeType: DRIVE_SHORTCUT_MIME,
+      webViewLink: null,
+      shortcutDetails: { targetId, targetMimeType: DOC_KIND_MIME.doc },
+    });
+  }
+
+  function states(entries: [string, "ok" | "missing" | "unknown"][]) {
+    return vi.fn().mockResolvedValue(new Map(entries));
+  }
+
+  it("spaceId: chỉ lối tắt có đích missing được đặt targetMissing; ok / unknown / file thường không có cờ", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [
+        shortcut("sc-ok", "f-s1", T_OK, "2026-11-26T00:00:00.000Z"),
+        shortcut("sc-missing", "f-s1", T_MISSING, "2026-11-25T00:00:00.000Z"),
+        shortcut("sc-unknown", "f-p1", T_UNKNOWN, "2026-11-24T00:00:00.000Z"),
+        raw(T_MISSING, "f-s1", "2026-11-23T00:00:00.000Z"),
+      ],
+    });
+    const check = states([
+      [T_OK, "ok"],
+      [T_MISSING, "missing"],
+      [T_UNKNOWN, "unknown"],
+    ]);
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.files.map((file) => [file.id, file.targetMissing])).toEqual([
+      ["sc-ok", undefined],
+      ["sc-missing", true],
+      ["sc-unknown", undefined],
+      [T_MISSING, undefined],
+    ]);
+    expect(result.files.find((file) => file.id === "sc-ok")).not.toHaveProperty("targetMissing");
+  });
+
+  it("truyền id đích (không phải id lối tắt) của đúng các lối tắt trong kết quả, bỏ file thường", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [
+        shortcut("sc-ok", "f-s1", T_OK),
+        shortcut("sc-missing", "f-p1", T_MISSING),
+        raw("plain-file-1", "f-s1", "2026-11-20T00:00:00.000Z"),
+      ],
+    });
+    const check = states([]);
+
+    await listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(check).toHaveBeenCalledTimes(1);
+    const [userId, ids] = check.mock.calls[0];
+    expect(userId).toBe(USER);
+    expect([...ids].sort()).toEqual([T_MISSING, T_OK].sort());
+  });
+
+  it("chỉ kiểm file thật sự trả về: lối tắt bị cắt theo limit / ngoài phạm vi / lệch kind không được kiểm", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [
+        shortcut("sc-new", "f-s1", T_OK, "2026-11-26T00:00:00.000Z"),
+        shortcut("sc-old", "f-s1", T_MISSING, "2026-11-01T00:00:00.000Z"),
+        shortcut("sc-outside", "f-s2", T_UNKNOWN, "2026-11-27T00:00:00.000Z"),
+      ],
+    });
+    const check = states([]);
+
+    await listFiles(USER, { spaceId: "s1", limit: 1 }, { checkShortcutTargets: check });
+
+    expect(check).toHaveBeenCalledWith(USER, [T_OK]);
+  });
+
+  it("projectId: đặt cờ cho lối tắt có đích missing trong thư mục dự án", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [shortcut("sc-project", "f-p1", T_PROJECT), shortcut("sc-project-ok", "f-p1", T_OK)],
+    });
+    const check = states([
+      [T_PROJECT, "missing"],
+      [T_OK, "ok"],
+    ]);
+
+    const result = await listFiles(USER, { projectId: "p1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(check).toHaveBeenCalledWith(USER, expect.arrayContaining([T_PROJECT, T_OK]));
+    expect(result).toMatchObject({
+      ok: true,
+      files: [
+        { id: "sc-project", targetMissing: true },
+        { id: "sc-project-ok", shortcut: true },
+      ],
+    });
+    if (result.ok) expect(result.files[1].targetMissing).toBeUndefined();
+  });
+
+  it("mặc định nạp checkShortcutTargets từ module google khi có phạm vi", async () => {
+    listDriveFiles.mockResolvedValue({ status: "ok", files: [shortcut("sc-missing", "f-s1", T_MISSING)] });
+    checkShortcutTargets.mockResolvedValue(new Map([[T_MISSING, "missing"]]));
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 });
+
+    expect(checkShortcutTargets).toHaveBeenCalledWith(USER, [T_MISSING]);
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing", targetMissing: true }] });
+  });
+
+  it("không lọc: không bao giờ kiểm đích, kể cả khi có lối tắt", async () => {
+    listDriveFiles.mockResolvedValue({ status: "ok", files: [shortcut("sc-missing", "f-s1", T_MISSING)] });
+    const check = states([[T_MISSING, "missing"]]);
+
+    const result = await listFiles(USER, { limit: 20 }, { checkShortcutTargets: check });
+
+    expect(check).not.toHaveBeenCalled();
+    expect(checkShortcutTargets).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing" }] });
+    if (result.ok) expect(result.files[0].targetMissing).toBeUndefined();
+  });
+
+  it("có phạm vi nhưng không có lối tắt nào → không kiểm", async () => {
+    listDriveFiles.mockResolvedValue({ status: "ok", files: [raw("plain-file-1", "f-s1", "2026-11-20T00:00:00.000Z")] });
+    const check = states([]);
+
+    await listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check });
+    await listFiles(USER, { projectId: "p1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("lối tắt không suy được id đích (thiếu targetId) → không gửi đi kiểm", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [raw("sc-no-target", "f-s1", "2026-11-20T00:00:00.000Z", {
+        mimeType: DRIVE_SHORTCUT_MIME,
+        webViewLink: null,
+        shortcutDetails: { targetId: null, targetMimeType: DOC_KIND_MIME.doc },
+      })],
+    });
+    const check = states([]);
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(check).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-no-target", shortcut: true }] });
+  });
+
+  it("checkShortcutTargets ném → vẫn ok, file không có cờ, log đúng một dòng an toàn (fail-open)", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [shortcut("sc-missing", "f-s1", T_MISSING), raw("plain-file-1", "f-s1", "2026-11-20T00:00:00.000Z")],
+    });
+    const secret = Object.assign(new Error(`lộ ${T_MISSING} sc-missing token-abc`), { name: "TypeError" });
+    const check = vi.fn().mockRejectedValue(secret);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check });
+
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing", shortcut: true }, { id: "plain-file-1" }] });
+    if (result.ok) expect(result.files.every((file) => file.targetMissing === undefined)).toBe(true);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[files] Không kiểm được file đích của lối tắt", { userId: USER, error: "TypeError" });
+    const logged = JSON.stringify(log.mock.calls);
+    for (const leak of [T_MISSING, "sc-missing", "token-abc", "lộ", "stack"]) expect(logged).not.toContain(leak);
+    log.mockRestore();
+  });
+
+  it("nạp module google mặc định thất bại → vẫn ok, không cờ, một dòng log", async () => {
+    listDriveFiles.mockResolvedValue({ status: "ok", files: [shortcut("sc-missing", "f-s1", T_MISSING)] });
+    checkShortcutTargets.mockRejectedValue(new Error("import failed"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await listFiles(USER, { spaceId: "s1", limit: 20 });
+
+    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing" }] });
+    if (result.ok) expect(result.files[0].targetMissing).toBeUndefined();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[files] Không kiểm được file đích của lối tắt", { userId: USER, error: "Error" });
+    log.mockRestore();
+  });
+
+  it("Drive lỗi khi liệt kê → không kiểm đích", async () => {
+    listDriveFiles.mockResolvedValue({ status: "error" });
+    const check = states([]);
+
+    await expect(listFiles(USER, { spaceId: "s1", limit: 20 }, { checkShortcutTargets: check })).resolves.toEqual({
+      ok: false,
+      reason: "drive_error",
+    });
+    expect(check).not.toHaveBeenCalled();
+  });
+});
+
+describe("unlinkFile (T035)", () => {
+  const FILE_ID = "1AbCdEfGhIjKlMnOpQrStUv";
+
+  function makeDeps(status: "ok" | "not_found" | "not_connected" | "error" = "ok") {
+    return { unlinkShortcut: vi.fn().mockResolvedValue({ status }) } satisfies UnlinkFileDeps;
+  }
+
+  it("truy vấn không gian + dự án lọc theo userId, có take", async () => {
+    await unlinkFile(USER, FILE_ID, makeDeps());
+
+    expect(space.findMany).toHaveBeenCalledTimes(1);
+    const args = space.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ userId: USER });
+    expect(args.take).toBeGreaterThan(0);
+    expect(args.select).toEqual({ ...PROJECT_SELECT, projects: SCOPED_PROJECTS });
+  });
+
+  it("thư mục được phép = mọi thư mục không gian + dự án khác null của user", async () => {
+    const deps = makeDeps();
+
+    await expect(unlinkFile(USER, FILE_ID, deps)).resolves.toEqual({ ok: true });
+
+    expect(deps.unlinkShortcut).toHaveBeenCalledTimes(1);
+    const [userId, input] = deps.unlinkShortcut.mock.calls[0];
+    expect(userId).toBe(USER);
+    expect(input.fileId).toBe(FILE_ID);
+    expect([...input.allowedParentIds].sort()).toEqual(["f-p1", "f-s1", "f-s2"]);
+  });
+
+  it("thư mục của user khác không lọt vào: chỉ dùng kết quả truy vấn theo userId", async () => {
+    space.findMany.mockImplementation(async ({ where }: { where: { userId: string } }) =>
+      where.userId === USER ? [] : SPACES,
+    );
+    const deps = makeDeps();
+
+    await expect(unlinkFile(USER, FILE_ID, deps)).resolves.toEqual({ ok: false, reason: "not_found" });
+    expect(deps.unlinkShortcut).not.toHaveBeenCalled();
+  });
+
+  it("user không có thư mục nào → not_found, không gọi Drive", async () => {
+    fixture = [{ id: "s3", name: "Không thư mục", driveFolderId: null, projects: [{ id: "p3", name: "Trống", driveFolderId: null }] }];
+    const deps = makeDeps();
+
+    await expect(unlinkFile(USER, FILE_ID, deps)).resolves.toEqual({ ok: false, reason: "not_found" });
+    expect(deps.unlinkShortcut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["not_found", { ok: false, reason: "not_found" }],
+    ["not_connected", { ok: false, reason: "drive_not_connected" }],
+    ["error", { ok: false, reason: "drive_error" }],
+  ] as const)("Drive %s → %o", async (status, expected) => {
+    await expect(unlinkFile(USER, FILE_ID, makeDeps(status))).resolves.toEqual(expected);
+  });
+
+  it("mặc định nạp unlinkDriveShortcut từ module google", async () => {
+    unlinkDriveShortcut.mockResolvedValue({ status: "ok" });
+
+    await expect(unlinkFile(USER, FILE_ID)).resolves.toEqual({ ok: true });
+    expect(unlinkDriveShortcut).toHaveBeenCalledWith(USER, { fileId: FILE_ID, allowedParentIds: expect.any(Set) });
   });
 });

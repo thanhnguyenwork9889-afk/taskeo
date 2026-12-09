@@ -1,13 +1,15 @@
 import { isDriveFileItem } from "@/domain/drive-files";
-import type { DocKind, DriveFileItem } from "@/domain/types";
+import type { DocKind, DriveFileItem, UnlinkFileResponse } from "@/domain/types";
 import { isDriveUrl } from "@/domain/validation";
 
-// Gọi `GET /api/files` từ trình duyệt (T015). Không import server/: dạng phản hồi
+// Gọi `GET /api/files` (T015) và `DELETE /api/files/[id]` (T035) từ trình duyệt. Không import server/: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây.
 
 const FILES_PATH = "/api/files";
 const FALLBACK_MESSAGE = "Không tải được danh sách tài liệu";
 const MALFORMED_MESSAGE = "Phản hồi danh sách tài liệu không hợp lệ";
+const UNLINK_FALLBACK_MESSAGE = "Không bỏ gắn được file";
+const UNLINK_MALFORMED_MESSAGE = "Phản hồi bỏ gắn file không hợp lệ";
 const MAX_NETWORK_RETRIES = 1;
 
 /** Lỗi khi API trả mã không OK hoặc phản hồi sai hình dạng. */
@@ -62,9 +64,9 @@ function filesFromBody(body: unknown): DriveFileItem[] | null {
   return safe.every(isDriveFileItem) ? safe : null;
 }
 
-function errorFromBody(body: unknown, status: number): ApiRequestError {
+function errorFromBody(body: unknown, status: number, fallback = FALLBACK_MESSAGE): ApiRequestError {
   const error = isRecord(body) && isRecord(body.error) ? body.error : {};
-  const message = typeof error.message === "string" && error.message.trim() ? error.message : FALLBACK_MESSAGE;
+  const message = typeof error.message === "string" && error.message.trim() ? error.message : fallback;
   const code = typeof error.code === "string" ? error.code : undefined;
   return new ApiRequestError(message, status, code);
 }
@@ -87,6 +89,29 @@ export async function fetchDriveFiles(params: DriveFilesParams, signal?: AbortSi
   const files = body.ok ? filesFromBody(body.value) : null;
   if (!files) throw new ApiRequestError(MALFORMED_MESSAGE, response.status);
   return files;
+}
+
+/** `{ data: { id } }` (id không rỗng) → `{ id }`; sai hình dạng → `null`. */
+function unlinkFromBody(body: unknown): UnlinkFileResponse | null {
+  if (!isRecord(body) || !isRecord(body.data)) return null;
+  const { id } = body.data;
+  return typeof id === "string" && id.trim() ? { id } : null;
+}
+
+/**
+ * Bỏ gắn một lối tắt khỏi thư mục không gian / dự án (`DELETE /api/files/[id]`, T035).
+ * Mã không OK (kèm `code`, ví dụ 403 `drive_not_connected`), JSON hỏng hoặc sai hình dạng → `ApiRequestError`.
+ */
+export async function unlinkDriveFile(id: string): Promise<UnlinkFileResponse> {
+  const response = await fetch(`${FILES_PATH}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Accept: "application/json" },
+  });
+  const body = await readBody(response);
+  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status, UNLINK_FALLBACK_MESSAGE);
+  const data = body.ok ? unlinkFromBody(body.value) : null;
+  if (!data) throw new ApiRequestError(UNLINK_MALFORMED_MESSAGE, response.status);
+  return data;
 }
 
 /**
