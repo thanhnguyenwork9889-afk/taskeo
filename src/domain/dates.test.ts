@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, toISODate } from "./dates";
+import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate } from "./dates";
 
 describe("dates", () => {
   it("adds days across month and year boundaries", () => {
@@ -85,3 +85,46 @@ describe("isValidCalendarDate (dates, không zod — T029 · R24)", () => {
   });
 });
 
+
+describe("startOfLocalDayIso (T039)", () => {
+  const originalTz = process.env.TZ;
+
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  it.each([["2026-12-03"], ["2026-01-01"], ["2026-03-08"], ["2026-11-01"], ["2028-02-29"]])(
+    "returns local midnight of %s as a UTC instant",
+    (date) => {
+      const iso = startOfLocalDayIso(date);
+      const [year, month, day] = date.split("-").map(Number);
+      expect(iso).toBe(new Date(year, month - 1, day).toISOString());
+      const parsed = new Date(iso);
+      expect(parsed.getHours()).toBe(0);
+      expect(parsed.getMinutes()).toBe(0);
+      expect(parsed.getSeconds()).toBe(0);
+      expect(parsed.getMilliseconds()).toBe(0);
+      expect(toISODate(parsed)).toBe(date);
+    },
+  );
+
+  it("returns an ISO 8601 instant ending in Z", () => {
+    expect(startOfLocalDayIso("2026-12-03")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
+
+  it("uses the machine time zone: Asia/Ho_Chi_Minh (UTC+7)", () => {
+    process.env.TZ = "Asia/Ho_Chi_Minh";
+    // Chặn việc đổi TZ lúc chạy không có hiệu lực (khi đó test dưới xanh/đỏ vô nghĩa).
+    expect(new Date(2026, 11, 3).getTimezoneOffset()).toBe(-420);
+    expect(startOfLocalDayIso("2026-12-03")).toBe("2026-12-02T17:00:00.000Z");
+  });
+
+  it("uses the machine time zone: America/New_York on the DST switch day", () => {
+    process.env.TZ = "America/New_York";
+    expect(new Date(2026, 2, 8).getTimezoneOffset()).toBe(300);
+    // 2026-03-08 đổi sang giờ mùa hè lúc 02:00; nửa đêm vẫn là EST (UTC-5).
+    expect(startOfLocalDayIso("2026-03-08")).toBe("2026-03-08T05:00:00.000Z");
+    expect(startOfLocalDayIso("2026-03-09")).toBe("2026-03-09T04:00:00.000Z");
+  });
+});

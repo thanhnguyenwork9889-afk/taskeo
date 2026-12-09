@@ -1,5 +1,6 @@
 import "server-only";
 import { activityFromRecord } from "@/domain/activity-record";
+import { ACTIVITY_TYPES } from "@/domain/labels";
 import type { Activity } from "@/domain/types";
 import { prisma } from "@/server/db";
 
@@ -14,11 +15,24 @@ const activitySelect = {
 
 /**
  * Hoạt động gần nhất của người dùng, mới nhất trước (`id` phá hoà khi trùng `createdAt`).
- * Bản ghi có `type` lạ bị loại sau khi đọc, nên có thể trả ít hơn `limit`.
+ *
+ * - `type` được lọc ngay trong truy vấn (`type ∈ ACTIVITY_TYPES`), nên bản ghi loại lạ không chiếm
+ *   chỗ trong `take`: trả đủ `limit` phần tử ⇔ đã chạm trần (thẻ Hoạt động dựa vào điều này).
+ * - `from` (tuỳ chọn): chỉ lấy bản ghi `createdAt >= from`; không gửi thì không lọc thời gian.
+ * - `activityFromRecord` vẫn chạy làm lưới cuối (map sang `Activity`, bỏ `type` lạ nếu lọt qua). Vì
+ *   `activityTypeSchema` dựng từ chính `ACTIVITY_TYPES`, nó không loại thêm bản ghi nào sau `take`;
+ *   `meta` hỏng chỉ khiến dùng câu mặc định theo `type`.
  */
-export async function listActivities(userId: string, limit: number): Promise<Activity[]> {
+export async function listActivities(
+  userId: string,
+  { limit, from }: { limit: number; from?: Date },
+): Promise<Activity[]> {
   const records = await prisma.activity.findMany({
-    where: { userId },
+    where: {
+      userId,
+      type: { in: [...ACTIVITY_TYPES] },
+      ...(from ? { createdAt: { gte: from } } : {}),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit,
     select: activitySelect,

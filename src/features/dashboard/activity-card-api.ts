@@ -29,11 +29,18 @@ export class ActivityCardRequestError extends Error {
 export interface ActivitiesParams {
   /** Số hoạt động tối đa muốn lấy (`1`–`ACTIVITY_LIST_MAX`). */
   limit: number;
+  /**
+   * Mốc ISO 8601 **có** múi giờ (`toISOString()` cho `Z`): server chỉ trả bản ghi `createdAt >= from`.
+   * Bỏ trống → không lọc thời gian (như `workspace-api.ts`).
+   */
+  from?: string;
 }
 
-/** URL `GET /api/activities`: `?limit=` đã encode. */
-export function activitiesUrl({ limit }: ActivitiesParams): string {
-  return `${ACTIVITIES_PATH}?${new URLSearchParams({ limit: String(limit) }).toString()}`;
+/** URL `GET /api/activities`: `?limit=` và `&from=` (nếu có) đã encode — `+` của `±hh:mm` thành `%2B`. */
+export function activitiesUrl({ limit, from }: ActivitiesParams): string {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (from !== undefined) query.set("from", from);
+  return `${ACTIVITIES_PATH}?${query.toString()}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -79,7 +86,7 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
 
 const taskListSchema = taskReadSchema.array();
 // `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `server/activities.ts` đã
-// loại bản ghi `type` lạ trước khi trả, `message` luôn được `activityFromRecord` điền sẵn.
+// lọc `type` ngay trong truy vấn (và còn lưới `activityFromRecord`), `message` luôn được `activityFromRecord` điền sẵn.
 const activityListSchema = activitySchema.array();
 
 /** Tải toàn bộ công việc của người dùng (`GET /api/tasks`, không lọc): thẻ tự tổng hợp số liệu. */
@@ -87,7 +94,7 @@ export async function fetchTasks(signal?: AbortSignal): Promise<Task[]> {
   return fetchList(TASKS_PATH, taskListSchema, signal);
 }
 
-/** Tải nhật ký hoạt động gần nhất (`GET /api/activities?limit=`) cho biểu đồ 7 ngày. */
+/** Tải nhật ký hoạt động gần nhất (`GET /api/activities?limit=&from=`) cho biểu đồ 7 ngày. */
 export async function fetchActivities(params: ActivitiesParams, signal?: AbortSignal): Promise<Activity[]> {
   return fetchList(activitiesUrl(params), activityListSchema, signal);
 }

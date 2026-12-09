@@ -7,7 +7,6 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
-  completionWindowStart,
   summarizeTasks,
   type DailyCount,
   type TaskSummary,
@@ -49,8 +48,8 @@ function ActivityCardBody() {
   if (state === "demo") return <DemoActivity />;
   if (state === "loading") return <ActivityCardSkeleton />;
   if (state === "error") return <ActivityCardError onRetry={retry} retrying={retrying} error={error} />;
-  // Ngày đầu cửa sổ lấy từ `domain/stats` chứ không chép lại phép tính, để không lệch với biểu đồ.
-  const complete = activityWindowComplete(activities, limit, completionWindowStart(today));
+  // Danh sách đã được tải từ đầu cửa sổ (`from`), nên chỉ cần biết có chạm trần hay không.
+  const complete = activityWindowComplete(activities, limit);
   return (
     <ActivityBody
       summary={summarizeTasks(tasks, today)}

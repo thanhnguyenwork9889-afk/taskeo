@@ -1,0 +1,141 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { Suspense, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { UIContext, type UIContextValue, type ViewerInfo } from "@/components/layout/ui-context";
+import { toISODate } from "@/domain/dates";
+import type { Activity, ISODate } from "@/domain/types";
+import { RENDER_NOW } from "@/test/render";
+import { activityWindowFrom } from "./activity-card-state";
+import { useActivityCard } from "./use-activity-card";
+
+// Chỗ nối `useUI().today` → `activityWindowFrom` → `activitiesQueryOptions({ from })` của hook thẻ
+// "Hoạt động của tôi" (T039 · R1), và việc giữ dữ liệu cũ khi `today` đổi lúc nửa đêm (R2).
+// Không dùng `renderInShell` vì cần đổi `today` của `UIContext` giữa hai lượt render; provider dựng
+// đúng thứ tự của `app-shell.tsx`: QueryClient → UIContext → Suspense. Hook không chạm router.
+// Tên `.hook.test.tsx`: docs/07 "Hai tầng test".
+
+const TODAY: ISODate = toISODate(RENDER_NOW);
+const NEXT_DAY: ISODate = toISODate(new Date(RENDER_NOW.getTime() + 24 * 60 * 60 * 1000));
+const ACTIVITY_PREFIX = "/api/activities?limit=200&from=";
+
+function activity(id: string): Activity {
+  return { id, type: "task_done", entityId: null, message: `Hoàn thành ${id}`, createdAt: "2026-12-01T08:00:00.000Z" };
+}
+
+function json(body: unknown): Response {
+  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
+function expectedActivitiesUrl(today: ISODate): string {
+  return `${ACTIVITY_PREFIX}${encodeURIComponent(activityWindowFrom(today))}`;
+}
+
+/** `/api/tasks` → `[]`; `/api/activities…` → `activities(url)` (có thể treo bằng promise). */
+function stubFetch(activities: (url: string) => Promise<Activity[]>) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/tasks") return json({ data: [], error: null });
+    if (url.startsWith("/api/activities")) return json({ data: await activities(url), error: null });
+    throw new Error(`Không có route giả cho ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const urls = () => fetchMock.mock.calls.map(([input]) => String(input));
+  return {
+    fetchMock,
+    activityUrls: () => urls().filter((url) => url.startsWith("/api/activities")),
+    taskCalls: () => urls().filter((url) => url === "/api/tasks").length,
+  };
+}
+
+function Probe() {
+  const { state, activities } = useActivityCard();
+  return (
+    <p data-testid="probe">
+      {state}:{activities.map((item) => item.id).join(",")}
+    </p>
+  );
+}
+
+/** Dựng provider một lần; `rerender(today)` đổi `today` mà giữ nguyên QueryClient và viewer. */
+async function renderProbe(today: ISODate, isDemo: boolean) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const viewer: ViewerInfo = {
+    name: "Thanh",
+    email: "thanh@example.com",
+    image: null,
+    isDemo,
+    driveConnected: false,
+    calendarConnected: false,
+    calendarEventsConnected: false,
+  };
+  const viewerPromise = Promise.resolve(viewer);
+  const tree = (day: ISODate): ReactNode => {
+    const value: UIContextValue = {
+      viewerPromise,
+      now: RENDER_NOW,
+      today: day,
+      query: "",
+      setQuery: vi.fn(),
+      notify: vi.fn(),
+      openCreate: vi.fn(),
+      openSearch: vi.fn(),
+    };
+    return (
+      <QueryClientProvider client={queryClient}>
+        <UIContext.Provider value={value}>
+          <Suspense fallback={<p>Đang tải (test)</p>}>
+            <Probe />
+          </Suspense>
+        </UIContext.Provider>
+      </QueryClientProvider>
+    );
+  };
+  // `useViewer()` suspend ở lượt đầu: phải là `act` được await (xem `renderSuspendedInShell`).
+  let result!: ReturnType<typeof render>;
+  await act(async () => {
+    result = render(tree(today));
+  });
+  return { rerender: (day: ISODate) => result.rerender(tree(day)) };
+}
+
+const probeText = () => screen.getByTestId("probe").textContent;
+
+describe("useActivityCard · from theo today", () => {
+  it("configured → GET /api/activities?limit=200&from=<activityWindowFrom(today)>", async () => {
+    const server = stubFetch(async () => [activity("a1")]);
+    await renderProbe(TODAY, false);
+
+    await waitFor(() => expect(probeText()).toBe("ready:a1"));
+    expect(server.activityUrls()).toEqual([expectedActivitiesUrl(TODAY)]);
+    expect(server.activityUrls()[0].startsWith(ACTIVITY_PREFIX)).toBe(true);
+  });
+
+  it("demo → không gọi fetch", async () => {
+    const server = stubFetch(async () => [activity("a1")]);
+    await renderProbe(TODAY, true);
+
+    await waitFor(() => expect(probeText()).toBe("demo:"));
+    expect(server.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("today đổi → gọi from mới; lúc chờ vẫn ready với dữ liệu cũ; tasks không tải lại", async () => {
+    let resolveNext: (items: Activity[]) => void = () => {};
+    const server = stubFetch((url) =>
+      url === expectedActivitiesUrl(TODAY)
+        ? Promise.resolve([activity("a1")])
+        : new Promise<Activity[]>((resolve) => (resolveNext = resolve)),
+    );
+    const view = await renderProbe(TODAY, false);
+    await waitFor(() => expect(probeText()).toBe("ready:a1"));
+
+    view.rerender(NEXT_DAY);
+    await waitFor(() => expect(server.activityUrls()).toEqual([expectedActivitiesUrl(TODAY), expectedActivitiesUrl(NEXT_DAY)]));
+    // Request cửa sổ mới còn treo: không nháy khung chờ, vẫn hiện số của cửa sổ cũ.
+    expect(probeText()).toBe("ready:a1");
+    expect(server.taskCalls()).toBe(1);
+
+    await act(async () => resolveNext([activity("a2")]));
+    await waitFor(() => expect(probeText()).toBe("ready:a2"));
+  });
+});
