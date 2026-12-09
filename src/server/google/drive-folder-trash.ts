@@ -66,9 +66,10 @@ async function ensureUsable(
 }
 
 /**
- * `ok`: dùng được (còn sống hoặc vừa khôi phục) · `gone`: 404 / không khôi phục được ·
- * `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi · `error`: lỗi khác
- * hoặc quá hạn.
+ * `ok`: dùng được (còn sống hoặc vừa khôi phục, kể cả thư mục con bị trash theo cha: Drive chuyển
+ * nó ra gốc "Drive của tôi") · `gone`: 404, hoặc (phòng hờ, chưa gặp thật) khôi phục xong vẫn
+ * `trashed: true` · `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi ·
+ * `error`: lỗi khác hoặc quá hạn.
  */
 export type FolderUsability = "ok" | "gone" | "not_connected" | "error";
 

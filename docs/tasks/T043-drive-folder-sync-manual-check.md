@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T043-drive-folder-sync-manual-check` |
 | Tạo từ | `develop` @ `3fc0bc4` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục Drive ở configured (tài khoản Google thật): đổi tên / xoá không gian, dự án; thư mục trong thùng rác; thư mục đã xoá vĩnh viễn".
@@ -31,7 +31,7 @@ Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục 
 - **K6 · Thư mục không gian trong thùng rác** (người dùng / Claude bỏ vào thùng rác trên drive.google.com), rồi lần lượt: tạo tài liệu ở không gian, gắn file, tạo dự án → thư mục được khôi phục, `driveFolderId` không đổi, file / thư mục dự án mới nằm đúng trong thư mục đó (không nằm trong thùng rác).
 - **K7 · Thư mục dự án trong thùng rác**, rồi tạo tài liệu ở dự án → thư mục dự án được khôi phục, file nằm đúng chỗ.
 - **K8 · Thư mục đã xoá vĩnh viễn** (thư mục của không gian thử), rồi tạo tài liệu → thư mục mới được tạo, `driveFolderId` trong DB đổi sang id mới, file nằm trong thư mục mới.
-- **K9 · Thư mục gốc "Taskeo" trong thùng rác**, rồi tạo tài liệu ở không gian thử → thư mục gốc mới + thư mục không gian mới bên trong (thư mục con của gốc đã trash khôi phục không được → coi như mất, theo T036 P2b), file nằm đúng chỗ. Làm **cuối cùng**.
+- **K9 · Thư mục gốc "Taskeo" trong thùng rác**, rồi tạo tài liệu ở không gian thử → thư mục gốc mới + thư mục không gian mới bên trong (thư mục con của gốc đã trash khôi phục không được → coi như mất, theo T036 P2b), file nằm đúng chỗ. Làm **cuối cùng**. *(Thực tế khác kỳ vọng này: xem K9 và F1 ở mục 3.)*
 - Mỗi ca ghi: Đạt / Lỗi / Không kiểm được (lý do), kèm bằng chứng (ảnh chụp Drive / app, request trong network, giá trị `driveFolderId` trong DB, `appProperties` đọc qua Drive API).
 - Lỗi phát hiện → mỗi lỗi một phần sửa (P2…) theo quy trình (agent phụ trách vùng file, test trước, verifier).
 
@@ -48,7 +48,7 @@ Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục 
 - [ ] Nếu có code sửa: typecheck, lint, test, build xanh.
 - [ ] Dữ liệu thử được dọn hoặc ghi rõ còn lại gì (không gian / thư mục "T043 thử", thư mục gốc "Taskeo" cũ / mới sau K9).
 
-**Tài liệu bị ảnh hưởng:** không (trừ khi phần sửa đổi hành vi; khi đó 02 / 04 / 06 tương ứng).
+**Tài liệu bị ảnh hưởng:** 02 Google (mục thư mục gốc và *Thư mục trong thùng rác*), 04 kiến trúc (dòng `drive-folder-trash.ts`) — sửa cho đúng hành vi thật của Drive ở F1 (P2, bước 5). Không đổi API / biến môi trường / scope.
 
 ## 2. Kế hoạch từng phần
 
@@ -64,7 +64,7 @@ Thứ tự ca: K5 (mở hộp thoại xoá A / A1 rồi Huỷ) → K1, K2 (đổ
 
 Rủi ro / phụ thuộc:
 - **K9 đụng không gian thật:** trash gốc kéo theo mọi thư mục con. Trong lúc gốc ở thùng rác, mọi thao tác tạo tài liệu / gắn file / tạo dự án ở không gian thật sẽ tạo thư mục mới dưới gốc mới và đổi `driveFolderId` thật → không thao tác gì khác, khôi phục ngay sau khi lấy bằng chứng. Sau khi khôi phục, gốc cũ (cũ hơn theo `createdTime`) lại là gốc; gốc mới và thư mục A mới bị bỏ rơi → xoá A trong app trước rồi mới xử lý gốc mới.
-- Chưa rõ Drive thật có cho khôi phục riêng thư mục con bị trash theo cha không (T036 P2b coi là `"gone"`): ghi hành vi thật.
+- Chưa rõ Drive thật có cho khôi phục riêng thư mục con bị trash theo cha không (T036 P2b coi là `"gone"`): ghi hành vi thật. *(Đã rõ ở K9: khôi phục được, Drive đưa ra gốc "Drive của tôi" — F1.)*
 - **Không đảo ngược được:** K8 xoá vĩnh viễn (chỉ trên thư mục C, Claude hỏi lại trước khi bấm); xoá trong app là xoá cứng DB → ghi id thư mục trước khi xoá; thùng rác Drive tự xoá sau 30 ngày.
 - `drive.file` có thể đang bị thu hồi sau T041 (K1): không cấp lại được thì mọi ca "Không kiểm được". Lượt gắn file của K6 cần người dùng thao tác trong Picker (iframe).
 - `appProperties` chỉ đọc được bằng OAuth client của app (Drive UI / API Explorer không thấy) → dựa vào probe. Probe dùng `getGoogleAuth` của app nên có thể ghi lại token vừa refresh vào DB, như app.
@@ -127,9 +127,19 @@ Tự kiểm lại: R3 đúng — `isStoredFolderGone` coi `"error"` là chưa m�
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: mục 1 ghi docs 02 + 04 bị ảnh hưởng (sửa cho đúng hành vi Drive ở F1), không đổi API / env / scope | (commit này) |
+| R2 | đã sửa: docs 04 dòng `drive-folder-trash.ts` thêm "thư mục con bị trash theo cha cũng khôi phục được, Drive đưa ra gốc Drive của tôi — T043" và "(phòng hờ) vẫn trashed → gone" | (commit này) |
+| R3 | đã sửa (`api-builder`): comment `ensureProjectFolderId` thêm ngoại lệ fail-open khi thư mục không gian còn trong thùng rác | (commit này) |
+| R4 | đã sửa (`api-builder`): comment `createFile` — không có thư mục đích dùng được → `drive_error`, không tạo ở chỗ khác; lưu ý thư mục vừa khôi phục khi cha còn trong thùng rác nằm ngoài "Taskeo". Comment `resolveTargetFolder` / `attachFile` không nói điều sai, giữ nguyên | (commit này) |
+| R5 | đã sửa: docs 02 tách phần đã kiểm thật (một thư mục không gian) khỏi phần suy ra từ code | (commit này) |
+| R6 | đã sửa: mục 1 (K9) và mục 2 (rủi ro) thêm chú thích trỏ tới K9 / F1 | (commit này) |
+| R7 | để bước 7 (tick tiêu chí khi đối chiếu) | — |
+| R8 | để bước 7 (điền hash merge) | — |
+| R9 | đã sửa (`google-integrator`): docstring `FolderUsability` khớp `ensureDriveFolderUsable` | (commit này) |
+| R10 | bỏ qua: id rút gọn không dùng để truy cập được, cần để đối chiếu bằng chứng | — |
+| R11 | bỏ qua: ghi nhận đúng tác dụng phụ; probe ở scratchpad, không commit | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa (`verifier`): typecheck ✅ · lint ✅ · test ✅ 166 file / 4458 test · build ✅. Chỉ đổi comment và docs, không đổi code chạy.
 
 ## 6. Review lại
 

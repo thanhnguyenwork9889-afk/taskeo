@@ -134,7 +134,9 @@ export async function ensureSpaceFolderId(
 /**
  * Id thư mục Drive của dự án (nằm trong thư mục không gian). Luôn bảo đảm thư mục không gian
  * **trước** qua `ensureSpaceFolderId` (kiểm / khôi phục / tạo bù; khôi phục thư mục cha cũng kéo
- * thư mục con ra khỏi thùng rác) — `null` thì dừng, không kiểm thư mục dự án.
+ * thư mục con ra khỏi thùng rác) — `null` thì dừng, không kiểm thư mục dự án. Ngoại lệ: kiểm thư mục
+ * không gian lỗi (fail-open → id cũ) mà nó vẫn trong thùng rác thì bước dưới khôi phục riêng thư
+ * mục dự án → Drive đưa nó ra gốc "Drive của tôi" (ngoài "Taskeo"), id giữ nguyên.
  *
  * - Dự án đã có id → kiểm cùng quy tắc như không gian: chưa mất (kể cả lỗi khi kiểm) → id cũ; mất
  *   → xoá id cũ có điều kiện (`driveFolderId: <id cũ>`) rồi tạo bù; đọc lại vẫn ra id cũ → `null`.
