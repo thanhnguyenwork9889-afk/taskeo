@@ -597,7 +597,7 @@ describe("listActivitiesQuerySchema", () => {
   it("exposes the list limits and query keys", () => {
     expect(ACTIVITY_LIST_DEFAULT).toBe(50);
     expect(ACTIVITY_LIST_MAX).toBe(200);
-    expect(LIST_ACTIVITIES_QUERY_KEYS).toEqual(["limit"]);
+    expect(LIST_ACTIVITIES_QUERY_KEYS).toEqual(["limit", "from"]);
   });
 
   it("defaults limit to 50 when not sent", () => {
@@ -638,6 +638,68 @@ describe("listActivitiesQuerySchema", () => {
     const query = { limit: "10" };
     listActivitiesQuerySchema.parse(query);
     expect(query).toEqual({ limit: "10" });
+  });
+
+  it("leaves from undefined when not sent or empty (T039)", () => {
+    expect(listActivitiesQuerySchema.parse({}).from).toBeUndefined();
+    expect(listActivitiesQuerySchema.parse({ from: "" }).from).toBeUndefined();
+    expect(listActivitiesQuerySchema.parse({ limit: "200", from: "" })).toEqual({ limit: 200, from: undefined });
+  });
+
+  it.each([
+    ["2026-12-03T00:00:00Z", "2026-12-03T00:00:00.000Z"],
+    ["2026-12-03T00:00:00+07:00", "2026-12-02T17:00:00.000Z"],
+    ["2026-12-03T00:00:00.123+07:00", "2026-12-02T17:00:00.123Z"],
+    ["2026-12-02T17:00:00.000Z", "2026-12-02T17:00:00.000Z"],
+    ["2026-03-08T00:00:00-05:00", "2026-03-08T05:00:00.000Z"],
+  ])("parses from %j into a Date (T039)", (from, expected) => {
+    const parsed = listActivitiesQuerySchema.parse({ limit: "200", from });
+    expect(parsed.from).toBeInstanceOf(Date);
+    expect(parsed.from?.toISOString()).toBe(expected);
+    expect(parsed.limit).toBe(200);
+  });
+
+  it.each([
+    ["2026-12-03T00:00:00"],
+    ["2026-02-31T00:00:00Z"],
+    ["2026-12-03"],
+    ["abc"],
+    ["2026-12-03T00:00Z"],
+    ["2026-12-03T00:00+07:00"],
+    ["2026-12-03T00:00:00+24:00"],
+    ["2026-12-03T00:00:00+0700"],
+    ["2026-12-03T24:00:00Z"],
+    [" "],
+    [" 2026-12-03T00:00:00Z"],
+  ])("rejects from %j (T039)", (from) => {
+    const result = listActivitiesQuerySchema.safeParse({ from });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(["from"]);
+      expect(result.error.issues[0]?.message).toBe("from phải là mốc thời gian ISO 8601 có múi giờ");
+    }
+  });
+
+  it("reads from via queryToObject, decoding %2B as + (T039)", () => {
+    const result = queryToObject(
+      new URLSearchParams("limit=200&from=2026-12-03T00:00:00%2B07:00"),
+      LIST_ACTIVITIES_QUERY_KEYS,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(listActivitiesQuerySchema.parse(result.value)).toEqual({
+        limit: 200,
+        from: new Date("2026-12-02T17:00:00.000Z"),
+      });
+    }
+  });
+
+  it("reports a duplicate from key (T039)", () => {
+    const result = queryToObject(
+      new URLSearchParams("from=2026-12-03T00:00:00Z&from=2026-12-04T00:00:00Z"),
+      LIST_ACTIVITIES_QUERY_KEYS,
+    );
+    expect(result).toEqual({ ok: false, key: "from" });
   });
 });
 
