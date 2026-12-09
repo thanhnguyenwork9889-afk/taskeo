@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T039-activities-from-param` |
 | Tạo từ | `develop` @ `4e6a713` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T90** "Activities: thêm ?from= hoặc cờ hasMore để không sót khi chạm trần 200".
@@ -41,18 +41,18 @@ dạng. Lọc `type` ngay trong truy vấn DB để "đủ `limit` phần tử" 
 - Route thống kê thay cho `GET /api/tasks` (T91), rate limit (T73).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] AC1 `GET /api/activities?from=2026-12-03T00:00:00%2B07:00&limit=…` chỉ trả bản ghi có `createdAt >= from`
+- [x] AC1 `GET /api/activities?from=2026-12-03T00:00:00%2B07:00&limit=…` chỉ trả bản ghi có `createdAt >= from`
   (test route / hàm truy vấn với Prisma mock: `where.createdAt.gte` đúng `Date` đã parse).
-- [ ] AC2 `from` sai (không phải ISO, thiếu múi giờ, ngày không tồn tại) → 400; `from` gửi hai lần → 400;
+- [x] AC2 `from` sai (không phải ISO, thiếu múi giờ, ngày không tồn tại) → 400; `from` gửi hai lần → 400;
   `from=` rỗng hoặc không gửi → hành vi cũ (không lọc thời gian).
-- [ ] AC3 Truy vấn Prisma có `type: { in: ACTIVITY_TYPES }` trong `where` (test khẳng định đối số `findMany`),
+- [x] AC3 Truy vấn Prisma có `type: { in: ACTIVITY_TYPES }` trong `where` (test khẳng định đối số `findMany`),
   nên bản ghi `type` lạ không chiếm chỗ trong `take`.
-- [ ] AC4 Thẻ Hoạt động ở configured gọi `/api/activities?limit=200&from=<ISO của 0 giờ địa phương ngày đầu cửa sổ>`;
+- [x] AC4 Thẻ Hoạt động ở configured gọi `/api/activities?limit=200&from=<ISO của 0 giờ địa phương ngày đầu cửa sổ>`;
   query key chứa `from`. Chế độ demo vẫn không gửi request nào.
-- [ ] AC5 `activityWindowComplete`: `length >= limit` → `false` (hiện "Chỉ tính 200 hoạt động gần nhất");
+- [x] AC5 `activityWindowComplete`: `length >= limit` → `false` (hiện "Chỉ tính 200 hoạt động gần nhất");
   `length < limit` → `true`. Có test đột biến chứng minh test đỏ khi quay về logic cũ.
-- [ ] AC6 `GET /api/activities?limit=200` (không `from`, như `workspace-api.ts`) vẫn trả như trước, không lỗi.
-- [ ] AC7 `docs/06-api.md` mô tả `?from=` và việc lọc `type` trong DB; typecheck, lint, test, build xanh.
+- [x] AC6 `GET /api/activities?limit=200` (không `from`, như `workspace-api.ts`) vẫn trả như trước, không lỗi.
+- [x] AC7 `docs/06-api.md` mô tả `?from=` và việc lọc `type` trong DB; typecheck, lint, test, build xanh.
 
 **Tài liệu bị ảnh hưởng:** 06 API · 04 kiến trúc (nếu có nhắc thẻ Hoạt động / trần 200).
 
@@ -123,15 +123,18 @@ Vòng 1 (diff `bccbcbb..HEAD`, cùng ba reviewer của bước 4): không còn C
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** `GET /api/activities` nhận `?from=` (ISO 8601 có múi giờ và giây; sai / lặp → 400; rỗng = không gửi) và lọc `type ∈ ACTIVITY_TYPES` + `createdAt >= from` ngay trong truy vấn Prisma, nên "trả đủ `limit`" ⇔ "đã chạm trần". Thẻ "Hoạt động của tôi" gửi `from` = 0 giờ địa phương của ngày đầu cửa sổ 7 ngày (`activityWindowFrom`), key mang `from`, `keepPreviousData` để qua nửa đêm không nháy khung chờ; cảnh báo "Chỉ tính 200 hoạt động gần nhất" khi `length >= limit` (đúng 200 vẫn cảnh báo — dương tính giả chấp nhận, không bao giờ sót). Lớp workspace vẫn gọi `?limit=200` không `from`. Không migration, không route mới, không scope Google.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** 7/7 đạt (đánh dấu ở mục 1), tất cả bằng test tự động có đột biến: AC1/AC3/AC6 `server/activities.test.ts` + `route.test.ts`; AC2 `validation.test.ts` + `route.test.ts`; AC4 `activity-card-query.test.ts` + `use-activity-card.hook.test.tsx`; AC5 `activity-card-state.test.ts`; AC7 docs + 4 lệnh xanh (typecheck, lint, test 4380 / 164 file, build) ở `verifier` cuối.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/06-api.md` (dòng route, mục Activity, ghi chú T022 / T029), `docs/04-architecture.md` (`server/activities.ts`, thẻ Hoạt động), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T90 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay ở configured với tài khoản thật (thẻ gọi `?limit=200&from=…`, cảnh báo khi > 200 hoạt động trong 7 ngày).
+- R4 (LOW): test "key mới trả 401 trong lúc hiện placeholder → thẻ hiện lỗi".
+- Lớp workspace (`workspace-api.ts`) vẫn tải 200 hoạt động mới nhất không theo cửa sổ; route thống kê thay `GET /api/tasks` (T91); rate limit (T73).
+- Sự cố trong lúc làm: agent kiểm đột biến bằng `cp` (alias `cp -i`) để sót một đột biến và tiến trình treo — lần sau dặn `/bin/cp -f` và kiểm `ps` trước khi chạy verifier.
