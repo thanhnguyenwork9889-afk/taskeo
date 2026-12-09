@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T034-space-docs-drive` |
 | Tạo từ | `develop` @ `e277ec9` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T81** "Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (kèm nút Tạo / Gắn tài liệu theo ID DB)" (giai đoạn 4 · Google Drive, phụ thuộc T59 = T029). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -65,7 +65,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | (commit này) | `scoped-drive-files-state.test.ts` (20, node), `scoped-drive-files.hook.test.tsx` (17, jsdom). Đột biến: (a) bỏ `spaceId` khỏi params → đỏ 3; (b) số đếm khi loading → đỏ 3; (c) dòng phụ không gian dùng `driveFileSubtitle` → đỏ 3; (d) số đếm dùng key khác thật (`limit: 99`) → đỏ 5 (thử `kind: undefined` vẫn xanh vì `hashKey` bỏ `undefined` — không phải key khác). Ca Thử lại dùng 502 vì `driveFilesErrorInfo` ẩn nút với mọi 4xx; query không retry `ApiRequestError` nên không chập chờn | ✅ | ✅ | ✅ 3984 | ✅ |
-| P2 | | | | | | |
+| P2 | (commit này) | `space-detail-docs.hook.test.tsx` (5), `project-detail-docs.hook.test.tsx` (4); thêm `scoped-doc-count.tsx` (rẽ demo / configured cho số đếm). Đột biến: (a) bỏ nhánh `isDemo` ở `DocsPanel` → đỏ 1 (chỉ khẳng định "không gọi fetch" không bắt được, vì demo vốn không gọi API — bắt nhờ khẳng định file store hiện ra); (b) trang dự án truyền scope space → đỏ 1; (c) badge tab configured dùng số store → đỏ 2. Test cũ hai trang xanh, không sửa | ✅ | ✅ | ✅ 3993 | ✅ |
 
 ## 4. Review code
 
