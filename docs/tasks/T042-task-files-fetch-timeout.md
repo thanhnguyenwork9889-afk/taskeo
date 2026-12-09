@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T042-task-files-fetch-timeout` |
 | Tạo từ | `develop` @ `6eba4f3` |
-| Trạng thái | 4-review (mở lại, xem mục 8) |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
@@ -122,9 +122,9 @@ Vòng 1 (`git diff 6065494..HEAD`, chỉ 3 file test + docs/tasks): `layer-revie
 
 **Sheet nhiệm vụ:** dòng T110 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
-**Việc để sau:**
-- Hết hạn thì query thử lại 1 lần nên khoảng 21 s mới thấy khối lỗi; xem lại khi làm hạn chờ thống nhất (dòng sheet T80).
-- R5 (LOW): nhánh dự phòng của `eitherSignal` giữ listener tới khi GC; chỉ đáng sửa nếu helper dùng với signal sống lâu.
+**Việc để sau:** (đã làm ở mục 8)
+- ~~Hết hạn thì query thử lại 1 lần nên khoảng 21 s mới thấy khối lỗi~~ → P6.
+- ~~R5 (LOW): nhánh dự phòng của `eitherSignal` giữ listener tới khi GC~~ → P7.
 
 ## 8. Mở lại: làm nốt việc để sau
 
@@ -135,11 +135,11 @@ Người dùng yêu cầu (2026-12-09) làm luôn hai mục "Việc để sau" c
 2. Nhánh dự phòng (không có `AbortSignal.any`) gỡ listener trên hai signal nguồn ngay khi request xong, không đợi GC.
 
 **Tiêu chí nghiệm thu:**
-- [ ] `taskFilesQueryOptions(id).retry` trả `false` cho `ApiEnvelopeError` status 0 + `CREATE_DOC_TIMEOUT_CODE`, giữ kết quả của `shouldRetryApiQuery` cho các lỗi khác (TypeError, 500, 401).
-- [ ] Test drawer: GET treo → GET chỉ gọi **1** lần trước khi hiện khối lỗi + Thử lại.
-- [ ] `withEitherSignal(a, b, run)` thay `eitherSignal`: ở nhánh dự phòng, sau khi `run` xong (thành công hoặc lỗi) hai signal nguồn không còn listener (abort chúng sau đó không chạm signal gộp); lý do abort giữ như cũ. `fetchPickerToken` và `fetchTaskFiles` dùng hàm mới, test cũ của hai hàm vẫn xanh.
-- [ ] Docs 04 / 06 không còn ghi "quá hạn thử lại 1 lần".
-- [ ] typecheck / lint / test / build xanh.
+- [x] `taskFilesQueryOptions(id).retry` trả `false` cho `ApiEnvelopeError` status 0 + `CREATE_DOC_TIMEOUT_CODE`, giữ kết quả của `shouldRetryApiQuery` cho các lỗi khác (TypeError, 500, 401).
+- [x] Test drawer: GET treo → GET chỉ gọi **1** lần trước khi hiện khối lỗi + Thử lại.
+- [x] `withEitherSignal(a, b, run)` thay `eitherSignal`: ở nhánh dự phòng, sau khi `run` xong (thành công hoặc lỗi) hai signal nguồn không còn listener (abort chúng sau đó không chạm signal gộp); lý do abort giữ như cũ. `fetchPickerToken` và `fetchTaskFiles` dùng hàm mới, test cũ của hai hàm vẫn xanh.
+- [x] Docs 04 / 06 không còn ghi "quá hạn thử lại 1 lần".
+- [x] typecheck / lint / test / build xanh.
 
 **Kế hoạch:**
 
@@ -156,3 +156,16 @@ P6 ∥ P7 (khác file).
 | P6 | `ecd1611` | `task-files-query.test.ts`: `shouldRetryTaskFilesQuery` — quá hạn → false; TypeError / status 0 không code / 500 / 401 bằng `shouldRetryApiQuery` ở lần 0 và 1; giá trị tuyệt đối 500 / 401. Drawer: GET gọi 1 lần, `findBy` 3 s, bỏ hạn riêng của ca. Đột biến: nhánh quá hạn trả `shouldRetryApiQuery` → 2 đỏ; `retry: shouldRetryApiQuery` → 2 đỏ | ✅ | ✅ | ✅ 4458 | ✅ |
 | P7 | `d1d46e4` | `abort-signal.test.ts` 19 ca: 4 ca cũ chuyển sang `withEitherSignal` (hai nhánh), + trả đúng giá trị / ném lại lỗi của `run` (hai nhánh), + nhánh dự phòng: sau `run` resolve / reject, abort signal nguồn không chạm signal gộp. Đột biến: bỏ `cleanup.abort()` → 2 đỏ | ✅ | ✅ | ✅ 4458 | ✅ |
 | P8 | `27ce075` | — | ✅ | ✅ | ✅ 4458 | ✅ |
+
+**Review (`git diff 7ff1201..HEAD`):** `layer-reviewer` sạch; `typescript-reviewer` approve, không CRITICAL / HIGH / MEDIUM.
+
+| # | Mức | File | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| R7 | LOW | `docs/tasks/T042-task-files-fetch-timeout.md` | mục 1–7 còn nhắc `eitherSignal` | bỏ qua: mục 1–7 là ghi nhận lần làm đầu, giữ tên lúc đó; mục 8 ghi rõ đã đổi sang `withEitherSignal` |
+| R8 | LOW | `src/features/tasks/task-files-api.test.ts` | chưa có ca `fetchTaskFiles` truyền signal ngoài rồi quá hạn giữa chừng (đi qua `withEitherSignal` thật) | bỏ qua: đường này đã có ca ở `attach-doc-api.test.ts:154` (`fetchPickerToken(controller.signal, { timeoutMs: 5 })`, cùng helper, cùng điều kiện catch); `withEitherSignal` có test riêng cho cả hai nhánh |
+
+Không có phát hiện cần sửa → bỏ bước 5–6 của lần mở lại.
+
+**Final lần mở lại:** typecheck / lint / test (4458) / build xanh sau P8 (chỉ docs đổi sau đó). Đạt 5/5 tiêu chí ở trên. Tài liệu đã cập nhật: 04, 06, `docs/tasks/README.md`. Hai mục "Việc để sau" của mục 7 đã xong; không còn việc để sau.
+
+**Merge lần hai vào develop:** commit `<hash2>`, 2026-12-09
