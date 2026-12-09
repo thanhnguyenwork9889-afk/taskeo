@@ -640,6 +640,7 @@ describe("TaskDrawer · configured · lịch", () => {
 
 // F1 (T041 · P2): hai section anh em (lịch / tài liệu) từng cùng `key={task.id}` → React báo
 // "Encountered two children with the same key" mỗi lần drawer render ở configured.
+// TASK_2 phải có dueDate: không có hạn thì công tắc lịch luôn khoá, `waitFor(toBeEnabled)` ở ca 2 sẽ không bao giờ qua.
 const TASK_2 = { ...TASK, id: "t2", title: "Chốt ngân sách", dueDate: "2026-12-20" };
 const LINKED_T2: TaskFileItem = { ...LINKED, driveFileId: "drivefile_0009", name: "Ngân sách 2027", url: null };
 
@@ -663,10 +664,11 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
     }
   });
 
-  it("đổi công việc → hai section remount: công tắc không còn khoá của việc cũ, danh sách tài liệu là của việc mới", async () => {
+  it("đổi công việc → section lịch remount (công tắc không kẹt theo PUT cũ), section tài liệu hiện file của việc mới", async () => {
     const errors = vi.spyOn(console, "error");
     try {
-      const gate = new Promise<void>(() => {}); // PUT của t1 treo mãi: công tắc t1 kẹt ở "đang gửi".
+      // Cố ý treo PUT lịch của t1 mãi để công tắc t1 kẹt ở "đang gửi"; RTL unmount + unstubGlobals dọn sau test.
+      const gate = new Promise<void>(() => {});
       const server = fakeServer((url, init) => {
         if (url === "/api/tasks/t2/files" && (init.method ?? "GET") === "GET") return json({ data: { files: [LINKED_T2] }, error: null });
         return calendarOk(server.db, gate)(url, init);

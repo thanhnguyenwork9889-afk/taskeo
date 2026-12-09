@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T041-drive-task-files-manual-check` |
 | Tạo từ | `develop` @ `760ed0b` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên kết trong drawer công việc ở configured (tài khoản Google thật)".
@@ -60,8 +60,6 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) 
 
 ## 3. Thực hiện + kiểm thử
 
-| Ca | Kết quả | Bằng chứng / ghi chú |
-|---|---|---|
 Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local`, browser pane của app (vùng xem 846 px; thêm một lượt 375 px), tài khoản Google thật của người dùng đã cấp `drive.file`. Công việc "T030 thử lịch" ở không gian "T017 thử" (3 file Drive trong không gian). Làm chậm mạng bằng cách bọc `window.fetch` trong trang (browser pane không có throttling của DevTools).
 
 | Ca | Kết quả | Bằng chứng / ghi chú |
@@ -81,7 +79,7 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local`,
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | `19e184f` (K2–K8), K1 ghi cùng commit trạng thái | — | — | — | — | — |
+| P1 | `19e184f` (K2–K8), `de7c2d7` (K1) | — | — | — | — | — |
 | P2 | `14a72f0` | `task-drawer.hook.test.tsx`: 2 ca (không có `console.error` trùng key; đổi công việc → hai section remount, công tắc lịch không kẹt theo PUT cũ). Đỏ trước khi sửa (2 failed), xanh sau | ✅ | ✅ | ✅ 165 file / 4423 test | ✅ |
 
 ## 4. Review code
@@ -108,9 +106,17 @@ Tự kiểm lại:
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | bỏ qua: không tái hiện được (configured đi nhánh `TaskFilesSection`; 2 ca mới đỏ trên code của `develop`, xem mục 4) | — |
+| R2 | đã sửa: đổi tên ca 2 thành "đổi công việc → section lịch remount (công tắc không kẹt theo PUT cũ), section tài liệu hiện file của việc mới" | (commit này) |
+| R3 | bỏ qua: không áp dụng (`LinkedFiles` không có state cục bộ, chỉ chạy ở demo, có từ trước) | — |
+| R4 | đã sửa: hai comment nói "key theo id công việc" thay cho `key={task.id}` | (commit này) |
+| R5 | đã sửa: xoá dòng tiêu đề bảng mồ côi ở mục 3 | (commit này) |
+| R6 | đã sửa: hàng P1 ghi `de7c2d7` cho K1 | (commit này) |
+| R7 | để sau (LOW): dò chuỗi con "same key" — mẫu thông điệp của React ổn định qua nhiều bản; đổi câu chữ thì ca 2 vẫn canh remount qua công tắc lịch | — |
+| R8 | đã sửa: comment một dòng cho `new Promise<void>(() => {})` cố ý treo | (commit này) |
+| R9 | đã sửa: comment ở `TASK_2` ghi `dueDate` là điều kiện để công tắc bật | (commit này) |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 165 file / 4423 test · build ✅ (`verifier`).
 
 ## 6. Review lại
 

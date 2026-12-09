@@ -26,7 +26,7 @@ import { usePickTaskFile, useTaskFiles, type PickTaskFile, type TaskFiles } from
 // - Danh sách: `GET /api/tasks/[id]/files` (đọc DB, nên vẫn xem / bỏ gắn được khi chưa kết nối Drive).
 // - Gắn: ô chọn file Drive của không gian (`GET /api/files?spaceId=`, chỉ khi đã kết nối Drive) và nút
 //   Google Picker; cả hai gửi `POST /api/tasks/[id]/files`. Chưa kết nối → lời mời kết nối thay chỗ.
-// Gọi `useViewer()` nên phần thân nằm trong `<Suspense>` riêng; drawer đặt `key={task.id}`.
+// Gọi `useViewer()` nên phần thân nằm trong `<Suspense>` riêng; drawer đặt key theo id công việc.
 // Lượt gửi từ ô chọn / nút X (`pending`) và lượt Picker (`phase`) loại trừ nhau hai chiều: `busy` gộp cả
 // hai, khoá mọi nút gửi và đặt `aria-busy` cho section (review R1).
 
