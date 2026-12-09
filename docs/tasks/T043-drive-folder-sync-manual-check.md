@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T043-drive-folder-sync-manual-check` |
 | Tạo từ | `develop` @ `3fc0bc4` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục Drive ở configured (tài khoản Google thật): đổi tên / xoá không gian, dự án; thư mục trong thùng rác; thư mục đã xoá vĩnh viễn".
@@ -43,10 +43,10 @@ Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục 
 - Sửa ô TC14 ở tab Test case của sheet (chỉ sửa ô D / I của dòng nhiệm vụ; nêu trong báo cáo cuối nếu ghi chú TC14 còn lệch).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] K1–K9 mỗi ca có kết quả ghi ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
-- [ ] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH: đã sửa (có test hồi quy đỏ được trên code cũ) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
-- [ ] Nếu có code sửa: typecheck, lint, test, build xanh.
-- [ ] Dữ liệu thử được dọn hoặc ghi rõ còn lại gì (không gian / thư mục "T043 thử", thư mục gốc "Taskeo" cũ / mới sau K9).
+- [x] K1–K9 mỗi ca có kết quả ghi ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
+- [x] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH: đã sửa (có test hồi quy đỏ được trên code cũ) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
+- [x] Nếu có code sửa: typecheck, lint, test, build xanh.
+- [x] Dữ liệu thử được dọn hoặc ghi rõ còn lại gì (không gian / thư mục "T043 thử", thư mục gốc "Taskeo" cũ / mới sau K9).
 
 **Tài liệu bị ảnh hưởng:** 02 Google (mục thư mục gốc và *Thư mục trong thùng rác*), 04 kiến trúc (dòng `drive-folder-trash.ts`) — sửa cho đúng hành vi thật của Drive ở F1 (P2, bước 5). Không đổi API / biến môi trường / scope.
 
@@ -127,15 +127,15 @@ Tự kiểm lại: R3 đúng — `isStoredFolderGone` coi `"error"` là chưa m�
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: mục 1 ghi docs 02 + 04 bị ảnh hưởng (sửa cho đúng hành vi Drive ở F1), không đổi API / env / scope | (commit này) |
-| R2 | đã sửa: docs 04 dòng `drive-folder-trash.ts` thêm "thư mục con bị trash theo cha cũng khôi phục được, Drive đưa ra gốc Drive của tôi — T043" và "(phòng hờ) vẫn trashed → gone" | (commit này) |
-| R3 | đã sửa (`api-builder`): comment `ensureProjectFolderId` thêm ngoại lệ fail-open khi thư mục không gian còn trong thùng rác | (commit này) |
-| R4 | đã sửa (`api-builder`): comment `createFile` — không có thư mục đích dùng được → `drive_error`, không tạo ở chỗ khác; lưu ý thư mục vừa khôi phục khi cha còn trong thùng rác nằm ngoài "Taskeo". Comment `resolveTargetFolder` / `attachFile` không nói điều sai, giữ nguyên | (commit này) |
-| R5 | đã sửa: docs 02 tách phần đã kiểm thật (một thư mục không gian) khỏi phần suy ra từ code | (commit này) |
-| R6 | đã sửa: mục 1 (K9) và mục 2 (rủi ro) thêm chú thích trỏ tới K9 / F1 | (commit này) |
+| R1 | đã sửa: mục 1 ghi docs 02 + 04 bị ảnh hưởng (sửa cho đúng hành vi Drive ở F1), không đổi API / env / scope | `f166e16` |
+| R2 | đã sửa: docs 04 dòng `drive-folder-trash.ts` thêm "thư mục con bị trash theo cha cũng khôi phục được, Drive đưa ra gốc Drive của tôi — T043" và "(phòng hờ) vẫn trashed → gone" | `f166e16` |
+| R3 | đã sửa (`api-builder`): comment `ensureProjectFolderId` thêm ngoại lệ fail-open khi thư mục không gian còn trong thùng rác | `f166e16` |
+| R4 | đã sửa (`api-builder`): comment `createFile` — không có thư mục đích dùng được → `drive_error`, không tạo ở chỗ khác; lưu ý thư mục vừa khôi phục khi cha còn trong thùng rác nằm ngoài "Taskeo". Comment `resolveTargetFolder` / `attachFile` không nói điều sai, giữ nguyên | `f166e16` |
+| R5 | đã sửa: docs 02 tách phần đã kiểm thật (một thư mục không gian) khỏi phần suy ra từ code | `f166e16` |
+| R6 | đã sửa: mục 1 (K9) và mục 2 (rủi ro) thêm chú thích trỏ tới K9 / F1 | `f166e16` |
 | R7 | để bước 7 (tick tiêu chí khi đối chiếu) | — |
 | R8 | để bước 7 (điền hash merge) | — |
-| R9 | đã sửa (`google-integrator`): docstring `FolderUsability` khớp `ensureDriveFolderUsable` | (commit này) |
+| R9 | đã sửa (`google-integrator`): docstring `FolderUsability` khớp `ensureDriveFolderUsable` | `f166e16` |
 | R10 | bỏ qua: id rút gọn không dùng để truy cập được, cần để đối chiếu bằng chứng | — |
 | R11 | bỏ qua: ghi nhận đúng tác dụng phụ; probe ở scratchpad, không commit | — |
 
@@ -143,19 +143,27 @@ Kết quả 4 lệnh sau khi sửa (`verifier`): typecheck ✅ · lint ✅ · te
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff a37de85..f166e16`, `layer-reviewer` + `typescript-reviewer` + `security-reviewer`): không có CRITICAL / HIGH / MEDIUM. Cả ba xác nhận R1–R6, R9 sửa đúng, khớp code; lý do bỏ qua R10 / R11 và để bước 7 cho R7 / R8 hợp lý. LOW mới:
+- `typescript-reviewer`: comment `createFile` (R4) "quá rộng" — cho rằng đường thường khôi phục cha nên con vẫn trong "Taskeo". **Bỏ qua: không tái hiện được** — ở K9 chính thư mục không gian A (con của gốc "Taskeo" đang trong thùng rác) được khôi phục theo đường thường và ra gốc "Drive của tôi"; comment đúng.
+- `layer-reviewer`: comment `ensureProjectFolderId` nói ca fail-open của thư mục dự án như sự thật, trong khi docs 02 ghi là suy ra → để sau (LOW).
+- `security-reviewer`: có thể đổi "không tạo file ở chỗ khác" thành "ra ngoài thư mục đích đã lưu" → để sau (LOW, tuỳ chọn).
+→ Sạch, sang bước 7.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Kiểm tay đồng bộ thư mục Drive (T036) ở `configured` với tài khoản Google thật, 9 ca K1–K9 trên dữ liệu thử "T043 thử A / B / C", bằng chứng Drive / DB đọc bằng probe chỉ đọc. K1–K8 đạt: đổi tên không gian / dự án → thư mục đổi tên (khoảng trắng được chuẩn hoá); xoá → thư mục giữ lại, đổi tên "(đã xoá khỏi Taskeo)", gỡ `appProperties`, thư mục dự án con vẫn bên trong; câu trong hộp thoại xoá đúng, không tràn ở 375 px; thư mục không gian / dự án trong thùng rác được khôi phục khi tạo tài liệu, gắn file, tạo dự án (id giữ nguyên, file đúng chỗ); thư mục bị xoá vĩnh viễn → thư mục mới, `driveFolderId` đổi. K9 khác kỳ vọng (F1, LOW): khi gốc "Taskeo" trong thùng rác, Drive vẫn khôi phục được thư mục không gian con nhưng đưa nó ra gốc "Drive của tôi" (không tạo gốc mới, không mất dữ liệu). Người dùng chọn sửa tài liệu cho đúng và tách việc "đưa thư mục về lại dưới Taskeo" thành dòng mới: P2 + bước 5 sửa docs 02 / 04 và comment (`drive-folder-trash.ts`, `drive-folder-sync.ts`, `drive-files.ts`, tên một ca test), không đổi code chạy. Review 3 reviewer, sửa 2 MEDIUM tài liệu + 2 MEDIUM comment + các LOW nhỏ, review lại sạch. Dữ liệu thử đã xoá khỏi app, 3 thư mục còn lại đã bỏ vào thùng rác Drive; gốc "Taskeo" khôi phục nguyên vẹn. Lần kiểm cuối (`verifier`): typecheck / lint / test (166 file, 4458 test) / build xanh.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 4 (đánh dấu ở mục 1).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (thư mục gốc trong thùng rác; *Thư mục trong thùng rác (T036)*), `docs/04-architecture.md` (dòng `drive-folder-trash.ts`), `docs/tasks/README.md`. 01 / 03 / 06 không bị ảnh hưởng.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
-**Sheet nhiệm vụ:** dòng T111 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+**Sheet nhiệm vụ:** dòng T111 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo); thêm dòng mới cho F1.
 
 **Việc để sau:**
--
+- F1 (tách dòng mới trong sheet): thư mục không gian / dự án được khôi phục khi thư mục cha (gốc "Taskeo") còn trong thùng rác nằm ở gốc "Drive của tôi" — đưa về lại dưới gốc "Taskeo" hiện hành (`addParents` / `removeParents`, tạo gốc mới nếu cần), hoặc khôi phục cả gốc.
+- Chưa kiểm thật: tạo không gian mới trong lúc gốc "Taskeo" ở thùng rác (suy ra: tạo gốc mới); ca fail-open của thư mục dự án (LOW comment `ensureProjectFolderId`).
+- LOW: đổi câu "không tạo file ở chỗ khác" ở comment `createFile` cho rõ hơn (tuỳ chọn).
+- TC14 ở tab Test case của sheet vẫn ghi "Thư mục Drive của không gian được giữ lại … (T036)" — đã khớp, không cần sửa; có thể đổi Trạng thái TC14 sang Đạt (K4) khi người dùng muốn.
+- Thư mục "T043 thử …" trong thùng rác Drive tự xoá sau 30 ngày.
