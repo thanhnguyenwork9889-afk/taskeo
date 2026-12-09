@@ -143,7 +143,7 @@ Vòng 1 (`git diff a0bbc0d..1a21d94`, cả 3 reviewer): sạch, không CRITICAL 
 
 **Tài liệu đã cập nhật:** 03 (type server ghi), 04 (`tasks.ts`, `activity-record.ts`, `task-update-message.ts`), 06 (mục Activity, đoạn T029), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `48b51ba`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T102 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
