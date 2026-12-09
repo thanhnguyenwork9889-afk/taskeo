@@ -1,3 +1,4 @@
+import { keepPreviousData } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { shouldRetryActivityCard } from "./activity-card-api";
@@ -123,6 +124,12 @@ describe("activitiesQueryOptions", () => {
     expect(tomorrow).not.toEqual(today);
     expect(tomorrow.slice(0, API_ACTIVITIES_QUERY_KEY.length)).toEqual([...API_ACTIVITIES_QUERY_KEY]);
     expect(flattenKey(tomorrow)).toContain(FROM_NEXT_DAY);
+  });
+
+  // R2 (T039): qua nửa đêm key đổi, giữ dữ liệu cửa sổ cũ thay vì nháy khung chờ.
+  it("placeholderData là keepPreviousData; tasks không có placeholderData", () => {
+    expect(activitiesQueryOptions(ACTIVITIES_BASE).placeholderData).toBe(keepPreviousData);
+    expect(tasksQueryOptions(TASKS_BASE)).not.toHaveProperty("placeholderData");
   });
 
   it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {

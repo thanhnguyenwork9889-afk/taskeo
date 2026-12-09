@@ -1,3 +1,4 @@
+import { keepPreviousData } from "@tanstack/react-query";
 import type { Activity, Task } from "@/domain/types";
 import { ACTIVITY_LIST_MAX } from "@/domain/validation";
 import { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY } from "@/components/layout/query-keys";
@@ -67,6 +68,10 @@ export function activitiesQueryOptions({ isDemo, limit, from }: ActivitiesQueryI
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<Activity[]> => fetchActivities({ limit, from }, signal),
     retry: shouldRetryActivityCard,
     staleTime: ACTIVITY_CARD_STALE_TIME_MS,
+    // Qua nửa đêm `from` đổi → key mới. Giữ dữ liệu của cửa sổ cũ (status "success",
+    // `isPlaceholderData`) trong lúc tải cửa sổ mới, để thẻ không nháy khung chờ (T039 · R2).
+    // Key mới lỗi thì TanStack bỏ placeholder → `data` undefined → thẻ hiện lỗi như thường.
+    placeholderData: keepPreviousData,
     enabled: !isDemo,
   };
 }
