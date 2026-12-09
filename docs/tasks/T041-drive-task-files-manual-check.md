@@ -47,7 +47,8 @@ Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
 | P1 | Chạy K1–K8 trên dev server `configured` trong browser pane; người dùng đăng nhập Google và cung cấp một công việc thuộc không gian có thư mục Drive (có ít nhất 2 file); ghi kết quả + bằng chứng vào mục 3 | `docs/tasks/T041-*.md` | tự làm (+ người dùng đăng nhập, thao tác Picker nếu cần) | — |
-| P2…Pn | (chỉ khi P1 có ca Lỗi) mỗi lỗi một phần sửa | theo lỗi, thường `src/features/tasks/*`, `src/components/layout/use-drive-picker.ts` | `feature-builder` | test hồi quy `.test.ts` (logic) / `.hook.test.tsx` (nối dây) tái hiện lỗi trước khi sửa |
+| P2 | Sửa F1: key riêng cho hai section anh em trong drawer (`calendar-${id}` / `files-${id}`), giữ hành vi remount khi đổi công việc | `src/features/tasks/task-drawer.tsx`, `task-drawer.hook.test.tsx` | `feature-builder` | `.hook.test.tsx`: render drawer configured không có `console.error` trùng key; đổi công việc thì hai section remount (state cũ không sót) |
+| P3…Pn | (chỉ khi P1 có ca Lỗi) mỗi lỗi một phần sửa | theo lỗi, thường `src/features/tasks/*`, `src/components/layout/use-drive-picker.ts` | `feature-builder` | test hồi quy `.test.ts` (logic) / `.hook.test.tsx` (nối dây) tái hiện lỗi trước khi sửa |
 
 Rủi ro / phụ thuộc:
 - Cần người dùng đăng nhập Google trong browser pane (Claude không nhập mật khẩu). Picker là iframe của Google: nếu Claude không thao tác được trong iframe, người dùng chọn file, Claude quan sát request / UI.
@@ -55,20 +56,28 @@ Rủi ro / phụ thuộc:
 - Gắn / bỏ gắn ghi vào DB dev và file Drive thật của người dùng (chỉ bản ghi `TaskFile`, không tạo / xoá file trên Drive).
 - Nếu P1 không có lỗi: bước 4–6 chỉ review diff tài liệu (layer-reviewer), không có code.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Ca | Kết quả | Bằng chứng / ghi chú |
 |---|---|---|
-| K1 | | |
-| K2 | | |
-| K3 | | |
-| K4 | | |
-| K5 | | |
-| K6 | | |
-| K7 | | |
-| K8 | | |
+Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local`, browser pane của app (vùng xem 846 px; thêm một lượt 375 px), tài khoản Google thật của người dùng đã cấp `drive.file`. Công việc "T030 thử lịch" ở không gian "T017 thử" (3 file Drive trong không gian). Làm chậm mạng bằng cách bọc `window.fetch` trong trang (browser pane không có throttling của DevTools).
+
+| Ca | Kết quả | Bằng chứng / ghi chú |
+|---|---|---|
+| K1 | chưa kiểm | Tài khoản đã cấp `drive.file` (đăng nhập không tick "Kết nối Google Drive luôn" vẫn giữ quyền cũ), nên drawer hiện ô chọn + nút Picker. Muốn thấy lời mời thì phải tắt công tắc Google ở sidebar (`disconnectGoogleDrive` thu hồi **mọi** quyền Google, cả Calendar) — chờ người dùng quyết. Bố cục phần đã kết nối ở 375 px: không tràn ngang (`scrollWidth` 375 = `innerWidth`), tên file, X, ô chọn, nút Picker xếp gọn. |
+| K2 | Đạt (ghi chú LOW) | Mở drawer lần đầu sau khi tải lại trang, GET `/api/tasks/[id]/files` bị làm chậm 3 s: hiện `DriveFilesSkeleton` (`role="status"`, nhãn "Đang tải tài liệu"), nút Picker vẫn hiện. Tải xong: danh sách 1 file + ô chọn. Section cao 153 px → 185 px (+32 px vì ô chọn chỉ hiện khi danh sách đã tải — cố ý, để lọc file đã gắn). Không tràn ngang (`scrollWidth` 831 < 846). Lệch nhẹ, ghi LOW, không sửa. |
+| K3 | Đạt | Chọn "T017 Doc không gian" ở ô danh sách → đúng một POST `/api/tasks/[id]/files` 201, rồi GET `/api/tasks` + GET files. File hiện trong danh sách đã gắn, biến khỏi ô chọn; `Task.linkedFileIds` từ `/api/tasks` khớp. Tải lại trang: vẫn còn. |
+| K4 | Đạt | Mở Picker thật (iframe Google): chọn file đã gắn → POST 409 → câu đỏ "“T017 Doc không gian” đã được gắn vào công việc này.", không lộ mã kỹ thuật; mở lại Picker thì câu lỗi cũ biến mất. Chọn "T017 Sheet dự án" → nút "Đang gắn…", POST 201, file vào danh sách, biến khỏi ô chọn; tải lại vẫn còn. Đóng Picker bằng Hủy của Google → không có POST, nút về "Chọn từ Google Drive". Lấy token chậm: nút "Đang mở Google Drive…" + nút Hủy của app; bấm Hủy (click trong trang 100 ms sau khi mở, vì pha nạp quá ngắn để bấm bằng chuột) → Picker không mở, 0 POST, nút về bình thường. Toast "Đã gắn" không bắt được ở lượt Picker (toast tự tắt sau `TOAST_MS` trước khi mình bắt đầu theo dõi); toast của luồng bỏ gắn dùng cùng `notify` thì bắt được (K8). |
+| K5 | Đạt | Esc khi focus ở trong iframe Picker: không có gì xảy ra (Picker không tự đóng bằng Esc, drawer giữ nguyên). Bấm ra nền mờ rồi Esc (focus ở trang): drawer đóng, Picker bị dọn khỏi DOM (0 phần tử `.picker-dialog`), không có lỗi `error` / `unhandledrejection`, focus về nút tên công việc. Mở lại drawer: nút Picker ở trạng thái thường, không khoá. |
+| K6 | Đạt | Liên kết có `href` đúng file Docs (`…/document/d/<id>/edit`), `target="_blank"`, `rel="noopener noreferrer"`; bấm → trang mở docs.google.com ở tab mới (browser pane chặn tab mở từ thao tác của Claude và báo lại), tab app giữ nguyên. |
+| K7 | Đạt | Bỏ gắn: MutationObserver ghi section `aria-busy="true"` và cả 4 điều khiển (X ×2, ô chọn, nút Picker) `disabled` trong lúc gửi, rồi về `aria-busy` không có, 0 điều khiển khoá. Gắn bằng ô chọn và bằng Picker: ảnh chụp lúc gửi cho thấy ô chọn, nút Picker, nút X đều mờ / khoá. |
+| K8 | Đạt | Bấm X "T017 Sheet dự án" → DELETE, toast "Đã bỏ gắn “T017 Sheet dự án”", file biến khỏi danh sách, quay lại ô chọn. Tải lại: chỉ còn "T017 Doc không gian". |
+
+**Phát hiện thêm (ngoài K1–K8):**
+- **F1 · MEDIUM · lỗi React trùng key** — mỗi lần drawer render ở `configured`, console báo "Encountered two children with the same key" với key = id công việc (Next.js dev overlay cũng hiện "1 Issue"). Nguồn: [`task-drawer.tsx:153-154`](../../src/features/tasks/task-drawer.tsx) — `<TaskCalendarSection key={task.id} />` và `<TaskFilesSection key={task.id} />` là hai phần tử anh em cùng key (từ `9e2a867`, T030 P6, khi thêm section lịch cạnh section file của T033). React nói hành vi khi trùng key "không được hỗ trợ": khi đổi công việc, hai section có thể bị nhập nhầm danh tính thay vì remount sạch. → Sửa ở **P2**.
+- Esc khi đang mở bảng lỗi của Next.js dev overlay đóng luôn drawer — chỉ có ở dev, không xử lý.
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
