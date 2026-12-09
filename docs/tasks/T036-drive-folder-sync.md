@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T036-drive-folder-sync` |
 | Tạo từ | `develop` @ `89b7abb` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án; xử lý thư mục nằm trong thùng rác" (từ ghi chú T31 = T013: "đổi tên / xoá thư mục khi sửa không gian, thư mục trong thùng rác").
@@ -40,16 +40,16 @@ Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đ
 - Chuyển thư mục khi đổi không gian của dự án (API hiện không cho đổi `spaceId`).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Test hàm thuần tên "đã xoá": tên thường, tên dài sát giới hạn (hậu tố còn nguyên, tổng ≤ 200 code point), tên rỗng.
-- [ ] Test module Drive với client giả: đổi tên gọi `files.update` đúng `fileId` + tên chuẩn hoá; detach gọi `update` với tên "đã xoá" và `appProperties` các khoá Taskeo = `null`, **không** gửi `trashed`; chưa có scope → không gọi Google; 404 → im lặng; lỗi khác / quá hạn → không ném, log một dòng không có token / URL.
-- [ ] Test `ensureDriveFolderUsable`: còn sống → không gọi `update`; trong thùng rác → `update { trashed: false }`; 404 → `"gone"`.
-- [ ] Test `updateSpace` / `updateProject`: đổi tên có `driveFolderId` → gọi đổi tên Drive; không đổi tên / tên giống cũ / không có `driveFolderId` / không thấy bản ghi → không gọi; Drive lỗi → kết quả như cũ.
-- [ ] Test `deleteSpace` / `deleteProject`: có `driveFolderId` → gọi detach với tên cũ; không có → không gọi; bản ghi của user khác → `false`, không gọi Drive; Drive lỗi → vẫn `true`.
-- [ ] Test `ensureSpaceFolderId` / `ensureProjectFolderId`: thư mục trong thùng rác → khôi phục, trả id cũ; `"gone"` → tạo thư mục mới, ghi có điều kiện thay id cũ, trả id mới; dự án: kiểm thư mục không gian trước; kiểm lỗi → id cũ (R3). Test cũ của `createFile` / `attachFile` / `createProject` còn xanh.
-- [ ] Route `PATCH` / `DELETE` `/api/spaces/[id]` và `/api/projects/[id]` giữ nguyên mã trạng thái và hình dạng phản hồi (test route có sẵn xanh).
-- [ ] Hộp thoại xoá không gian / dự án ở `configured` có câu về thư mục Drive (test jsdom); demo không có câu này.
-- [ ] Chế độ demo không đổi; 4 lệnh typecheck / lint / test / build xanh.
-- [ ] Docs 02, 04, 06 cập nhật.
+- [x] Test hàm thuần tên "đã xoá": tên thường, tên dài sát giới hạn (hậu tố còn nguyên, tổng ≤ 200 code point), tên rỗng.
+- [x] Test module Drive với client giả: đổi tên gọi `files.update` đúng `fileId` + tên chuẩn hoá; detach gọi `update` với tên "đã xoá" và `appProperties` các khoá Taskeo = `null`, **không** gửi `trashed`; chưa có scope → không gọi Google; 404 → im lặng; lỗi khác / quá hạn → không ném, log một dòng không có token / URL.
+- [x] Test `ensureDriveFolderUsable`: còn sống → không gọi `update`; trong thùng rác → `update { trashed: false }`; 404 → `"gone"`.
+- [x] Test `updateSpace` / `updateProject`: đổi tên có `driveFolderId` → gọi đổi tên Drive; không đổi tên / tên giống cũ / không có `driveFolderId` / không thấy bản ghi → không gọi; Drive lỗi → kết quả như cũ.
+- [x] Test `deleteSpace` / `deleteProject`: có `driveFolderId` → gọi detach với tên cũ; không có → không gọi; bản ghi của user khác → `false`, không gọi Drive; Drive lỗi → vẫn `true`.
+- [x] Test `ensureSpaceFolderId` / `ensureProjectFolderId`: thư mục trong thùng rác → khôi phục, trả id cũ; `"gone"` → tạo thư mục mới, ghi có điều kiện thay id cũ, trả id mới; dự án: kiểm thư mục không gian trước; kiểm lỗi → id cũ (R3). Test cũ của `createFile` / `attachFile` / `createProject` còn xanh.
+- [x] Route `PATCH` / `DELETE` `/api/spaces/[id]` và `/api/projects/[id]` giữ nguyên mã trạng thái và hình dạng phản hồi (test route có sẵn xanh).
+- [x] Hộp thoại xoá không gian / dự án ở `configured` có câu về thư mục Drive (test jsdom); demo không có câu này.
+- [x] Chế độ demo không đổi; 4 lệnh typecheck / lint / test / build xanh.
+- [x] Docs 02, 04, 06 cập nhật.
 
 **Tài liệu bị ảnh hưởng:** 02 Google · 04 kiến trúc · 06 API.
 
@@ -157,15 +157,22 @@ Phát hiện mới:
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Ở chế độ `configured`, thư mục Drive của không gian / dự án đi theo vòng đời của nó. Đổi tên trong app → `renameDriveFolder` đổi tên thư mục. Xoá → đọc tên + id trong cùng câu `delete … select` (lọc `userId`), rồi `detachDriveFolder` giữ thư mục, đổi tên `"<tên> (đã xoá khỏi Taskeo)"`, gỡ `appProperties` Taskeo; hộp thoại xoá báo điều này. Trước khi ghi vào thư mục đã lưu (tạo dự án, tạo tài liệu, gắn file), `ensure*` gọi `checkDriveFolderUsable`: trong thùng rác → khôi phục; mất hẳn hoặc khôi phục không được (cha vẫn trong thùng rác) → tạo thư mục mới, thay id có điều kiện; kiểm lỗi → dùng id cũ (fail-open). Tất cả best-effort, không đổi mã trạng thái API; demo không đổi. Review bắt được 1 CRITICAL (tạo / gắn file bỏ qua bước kiểm khi đã có id) và đã sửa. Hạn client tạo / gắn file 45 → 60 s. Test: 4169 (develop) → 4268.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** 10/10 đạt (đánh dấu ở mục 1), tất cả bằng test tự động có kiểm đột biến. Chưa kiểm tay với tài khoản Google thật.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 02 (đổi tên / xoá / thùng rác, hạn ≈ 50 s, client 60 s), 04 (2 module mới, bước kiểm ở `drive-folder-sync`), 06 (PATCH / DELETE không gian, dự án).
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T84 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay ở `configured` với tài khoản thật: đổi tên / xoá không gian, dự án; bỏ thư mục vào thùng rác rồi tạo tài liệu; xoá vĩnh viễn rồi tạo tài liệu; xoá thư mục "Taskeo".
+- TC14 ở tab Test case của sheet ghi "Thư mục Drive không bị xoá" → nên thành "được giữ lại và đổi tên … (đã xoá khỏi Taskeo)".
+- File trong thư mục dự án đã xoá không còn hiện trong app (có thể chuyển về thư mục không gian).
+- R5 / R17: chạy song song detach và xoá sự kiện Calendar; bớt kiểm scope lặp; cân nhắc `after()` cho PATCH / DELETE.
+- R9: bỏ provision khi xoá id cũ không khớp (`count === 0`); R19: untrash lỗi 5xx đang fail-open.
+- R11 / R12 / R13 / R20: gom helper lỗi Prisma, bớt `findFirst` thừa ở `updateSpace`, thu hẹp ép kiểu `appProperties`, bỏ mock thừa.
+- R15 (có từ trước): `handleUnexpected` chỉ log `error.name` + mã Prisma.
+- Test jsdom `project-detail-docs.hook.test.tsx` chập chờn khi máy tải nặng (`findByRole` quá hạn).
