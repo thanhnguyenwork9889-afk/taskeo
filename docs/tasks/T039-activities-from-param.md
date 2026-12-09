@@ -80,7 +80,7 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `c11ef4e` | +27 (`validation.test.ts` 19, `dates.test.ts` 8); đột biến: bỏ `offset` → 4 đỏ, bỏ `from` → 17, bỏ key `"from"` → 3, bỏ transform `Date` → 6, `Date.UTC` → 7, giữa trưa → 7 | ✅ | ✅ | ✅ 4358 | ✅ |
 
 ## 4. Review code
 
