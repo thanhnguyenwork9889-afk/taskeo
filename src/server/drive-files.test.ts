@@ -396,6 +396,21 @@ describe("listFiles — kết quả Drive", () => {
   });
 });
 
+/**
+ * `ensure*` giả như bản thật khi thư mục đã lưu còn dùng được: trả id đã lưu, chưa có → id mới.
+ * Ca thùng rác / đã mất ghi đè bằng `mockResolvedValue`.
+ */
+function passthroughEnsure(): Pick<CreateFileDeps, "ensureSpaceFolderId" | "ensureProjectFolderId"> {
+  return {
+    ensureSpaceFolderId: vi.fn<CreateFileDeps["ensureSpaceFolderId"]>(
+      async (_userId, target) => target.driveFolderId ?? "f-new-space",
+    ),
+    ensureProjectFolderId: vi.fn<CreateFileDeps["ensureProjectFolderId"]>(
+      async (_userId, target) => target.project.driveFolderId ?? "f-new-project",
+    ),
+  };
+}
+
 describe("createFile", () => {
   const NOW = new Date("2026-11-27T08:00:00.000Z");
   const SPACE_ROW = { id: "s1", name: "Công việc", driveFolderId: "f-s1" };
@@ -423,8 +438,7 @@ describe("createFile", () => {
     return {
       createDriveFile: driveOk(),
       hasDriveScope: vi.fn().mockResolvedValue(true),
-      ensureSpaceFolderId: vi.fn().mockResolvedValue("f-new-space"),
-      ensureProjectFolderId: vi.fn().mockResolvedValue("f-new-project"),
+      ...passthroughEnsure(),
       now: () => NOW,
       ...overrides,
     } satisfies CreateFileDeps;
@@ -469,8 +483,9 @@ describe("createFile", () => {
     const result = await createFile(USER, { name: rawName, kind: "sheet", spaceId: "s1" }, deps);
 
     expect(project.findFirst).not.toHaveBeenCalled();
-    expect(deps.hasDriveScope).not.toHaveBeenCalled();
-    expect(deps.ensureSpaceFolderId).not.toHaveBeenCalled();
+    expect(deps.hasDriveScope).toHaveBeenCalledWith(USER);
+    expect(deps.ensureSpaceFolderId).toHaveBeenCalledWith(USER, SPACE_ROW, LOG);
+    expect(deps.ensureProjectFolderId).not.toHaveBeenCalled();
     expect(deps.createDriveFile).toHaveBeenCalledWith(USER, {
       name: toDriveFileName(rawName),
       kind: "sheet",
@@ -502,7 +517,8 @@ describe("createFile", () => {
     const result = await createFile(USER, { name: "Trình bày", kind: "slide", spaceId: "s1", projectId: "p1" }, deps);
 
     expect(deps.createDriveFile).toHaveBeenCalledWith(USER, { name: "Trình bày", kind: "slide", parentId: "f-p1" });
-    expect(deps.ensureProjectFolderId).not.toHaveBeenCalled();
+    expect(deps.ensureProjectFolderId).toHaveBeenCalledWith(USER, { space: SPACE_ROW, project: PROJECT_ROW }, LOG);
+    expect(deps.ensureSpaceFolderId).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       ok: true,
       file: { kind: "slide", url, spaceId: "s1", spaceName: "Công việc", projectId: "p1", projectName: "Website" },
@@ -559,6 +575,63 @@ describe("createFile", () => {
 
   it("chưa có scope khi cần tạo bù → drive_not_connected, không gọi ensure / createDriveFile", async () => {
     project.findFirst.mockResolvedValue({ ...PROJECT_ROW, driveFolderId: null });
+    const deps = makeDeps({ hasDriveScope: vi.fn().mockResolvedValue(false) });
+
+    const result = await createFile(USER, { name: "A", kind: "doc", spaceId: "s1", projectId: "p1" }, deps);
+
+    expect(result).toEqual({ ok: false, reason: "drive_not_connected" });
+    expect(deps.ensureSpaceFolderId).not.toHaveBeenCalled();
+    expect(deps.ensureProjectFolderId).not.toHaveBeenCalled();
+    expect(deps.createDriveFile).not.toHaveBeenCalled();
+  });
+
+  it("thư mục không gian đã lưu nhưng đã mất → ensureSpaceFolderId tạo bù, file vào id mới (T036)", async () => {
+    const deps = makeDeps({
+      ensureSpaceFolderId: vi.fn().mockResolvedValue("f-recreated-space"),
+      createDriveFile: driveOk({ parents: ["f-recreated-space"] }),
+    });
+
+    const result = await createFile(USER, { name: "A", kind: "doc", spaceId: "s1" }, deps);
+
+    expect(deps.ensureSpaceFolderId).toHaveBeenCalledWith(USER, SPACE_ROW, LOG);
+    expect(deps.createDriveFile).toHaveBeenCalledWith(USER, { name: "A", kind: "doc", parentId: "f-recreated-space" });
+    expect(result).toMatchObject({ ok: true, file: { spaceId: "s1", projectId: null } });
+  });
+
+  it("thư mục dự án đã lưu nhưng đã mất → ensureProjectFolderId tạo bù, file vào id mới (T036)", async () => {
+    const deps = makeDeps({
+      ensureProjectFolderId: vi.fn().mockResolvedValue("f-recreated-project"),
+      createDriveFile: driveOk({ parents: ["f-recreated-project"] }),
+    });
+
+    const result = await createFile(USER, { name: "A", kind: "doc", spaceId: "s1", projectId: "p1" }, deps);
+
+    expect(deps.ensureProjectFolderId).toHaveBeenCalledWith(USER, { space: SPACE_ROW, project: PROJECT_ROW }, LOG);
+    expect(deps.createDriveFile).toHaveBeenCalledWith(USER, {
+      name: "A",
+      kind: "doc",
+      parentId: "f-recreated-project",
+    });
+    expect(result).toMatchObject({ ok: true, file: { projectId: "p1", projectName: "Website" } });
+  });
+
+  it.each([
+    ["không gian", undefined],
+    ["dự án", "p1"],
+  ] as const)("thư mục %s đã lưu, ensure trả null → drive_error, không gọi createDriveFile", async (_label, projectId) => {
+    const deps = makeDeps({
+      ensureSpaceFolderId: vi.fn().mockResolvedValue(null),
+      ensureProjectFolderId: vi.fn().mockResolvedValue(null),
+    });
+
+    const result = await createFile(USER, { name: "A", kind: "doc", spaceId: "s1", projectId }, deps);
+
+    expect(result).toEqual({ ok: false, reason: "drive_error" });
+    expect(projectId ? deps.ensureProjectFolderId : deps.ensureSpaceFolderId).toHaveBeenCalled();
+    expect(deps.createDriveFile).not.toHaveBeenCalled();
+  });
+
+  it("thư mục đã lưu nhưng chưa có scope → drive_not_connected, không kiểm thư mục / gọi Drive", async () => {
     const deps = makeDeps({ hasDriveScope: vi.fn().mockResolvedValue(false) });
 
     const result = await createFile(USER, { name: "A", kind: "doc", spaceId: "s1", projectId: "p1" }, deps);
@@ -676,8 +749,7 @@ describe("attachFile", () => {
     return {
       attachShortcut: attachOk(),
       hasDriveScope: vi.fn().mockResolvedValue(true),
-      ensureSpaceFolderId: vi.fn().mockResolvedValue("f-new-space"),
-      ensureProjectFolderId: vi.fn().mockResolvedValue("f-new-project"),
+      ...passthroughEnsure(),
       now: () => NOW,
       ...overrides,
     } satisfies AttachFileDeps;
@@ -719,7 +791,8 @@ describe("attachFile", () => {
     const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1" }, deps);
 
     expect(project.findFirst).not.toHaveBeenCalled();
-    expect(deps.hasDriveScope).not.toHaveBeenCalled();
+    expect(deps.hasDriveScope).toHaveBeenCalledWith(USER);
+    expect(deps.ensureSpaceFolderId).toHaveBeenCalledWith(USER, SPACE_ROW, LOG);
     expect(deps.attachShortcut).toHaveBeenCalledWith(USER, { targetId: TARGET, parentId: "f-s1" });
     expect(result).toEqual({
       ok: true,
@@ -744,7 +817,8 @@ describe("attachFile", () => {
     const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1", projectId: "p1" }, deps);
 
     expect(deps.attachShortcut).toHaveBeenCalledWith(USER, { targetId: TARGET, parentId: "f-p1" });
-    expect(deps.ensureProjectFolderId).not.toHaveBeenCalled();
+    expect(deps.ensureProjectFolderId).toHaveBeenCalledWith(USER, { space: SPACE_ROW, project: PROJECT_ROW }, LOG);
+    expect(deps.ensureSpaceFolderId).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       ok: true,
       file: { spaceId: "s1", spaceName: "Công việc", projectId: "p1", projectName: "Website", shortcut: true },
@@ -790,6 +864,58 @@ describe("attachFile", () => {
 
   it("chưa có scope khi cần tạo bù → drive_not_connected, không tạo bù / gắn", async () => {
     space.findFirst.mockResolvedValue({ ...SPACE_ROW, driveFolderId: null });
+    const deps = makeDeps({ hasDriveScope: vi.fn().mockResolvedValue(false) });
+
+    const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1" }, deps);
+
+    expect(result).toEqual({ ok: false, reason: "drive_not_connected" });
+    expect(deps.ensureSpaceFolderId).not.toHaveBeenCalled();
+    expect(deps.attachShortcut).not.toHaveBeenCalled();
+  });
+
+  it("thư mục không gian đã lưu nhưng đã mất → tạo bù, gắn vào id mới (T036)", async () => {
+    const deps = makeDeps({
+      ensureSpaceFolderId: vi.fn().mockResolvedValue("f-recreated-space"),
+      attachShortcut: attachOk({ parents: ["f-recreated-space"] }),
+    });
+
+    const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1" }, deps);
+
+    expect(deps.ensureSpaceFolderId).toHaveBeenCalledWith(USER, SPACE_ROW, LOG);
+    expect(deps.attachShortcut).toHaveBeenCalledWith(USER, { targetId: TARGET, parentId: "f-recreated-space" });
+    expect(result).toMatchObject({ ok: true, file: { spaceId: "s1", projectId: null, shortcut: true } });
+  });
+
+  it("thư mục dự án đã lưu nhưng đã mất → tạo bù, gắn vào id mới (T036)", async () => {
+    const deps = makeDeps({
+      ensureProjectFolderId: vi.fn().mockResolvedValue("f-recreated-project"),
+      attachShortcut: attachOk({ parents: ["f-recreated-project"] }),
+    });
+
+    const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1", projectId: "p1" }, deps);
+
+    expect(deps.ensureProjectFolderId).toHaveBeenCalledWith(USER, { space: SPACE_ROW, project: PROJECT_ROW }, LOG);
+    expect(deps.attachShortcut).toHaveBeenCalledWith(USER, { targetId: TARGET, parentId: "f-recreated-project" });
+    expect(result).toMatchObject({ ok: true, file: { projectId: "p1", projectName: "Website", shortcut: true } });
+  });
+
+  it.each([
+    ["không gian", undefined],
+    ["dự án", "p1"],
+  ] as const)("thư mục %s đã lưu, ensure trả null → drive_error, không gắn", async (_label, projectId) => {
+    const deps = makeDeps({
+      ensureSpaceFolderId: vi.fn().mockResolvedValue(null),
+      ensureProjectFolderId: vi.fn().mockResolvedValue(null),
+    });
+
+    const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1", projectId }, deps);
+
+    expect(result).toEqual({ ok: false, reason: "drive_error" });
+    expect(projectId ? deps.ensureProjectFolderId : deps.ensureSpaceFolderId).toHaveBeenCalled();
+    expect(deps.attachShortcut).not.toHaveBeenCalled();
+  });
+
+  it("thư mục đã lưu nhưng chưa có scope → drive_not_connected, không kiểm thư mục / gắn", async () => {
     const deps = makeDeps({ hasDriveScope: vi.fn().mockResolvedValue(false) });
 
     const result = await attachFile(USER, { driveFileId: TARGET, spaceId: "s1" }, deps);

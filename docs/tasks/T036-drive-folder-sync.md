@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T036-drive-folder-sync` |
 | Tạo từ | `develop` @ `89b7abb` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án; xử lý thư mục nằm trong thùng rác" (từ ghi chú T31 = T013: "đổi tên / xoá thư mục khi sửa không gian, thư mục trong thùng rác").
@@ -27,7 +27,7 @@ Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đ
 - **Hàm thuần** (`src/domain/drive-folder-name.ts`): dựng tên thư mục "đã xoá" (hậu tố cố định, tổng không quá giới hạn 200 code point, tên rỗng → tên mặc định).
 - **Đổi tên:** `updateSpace` / `updateProject` khi input có `name` **khác** tên cũ và bản ghi có `driveFolderId` → sau khi DB ghi thành công gọi `renameDriveFolder`. Drive lỗi / quá hạn / chưa kết nối không đổi kết quả PATCH (vẫn 200, cùng hình dạng).
 - **Xoá:** `deleteSpace` / `deleteProject` đọc `name` + `driveFolderId` trong cùng bước xoá (lọc `userId`), xoá DB, rồi nếu có `driveFolderId` gọi `detachDriveFolder`. Xoá không gian chỉ xử lý thư mục không gian (thư mục dự án con nằm bên trong, giữ nguyên). Drive lỗi không đổi kết quả DELETE.
-- **Thư mục trong thùng rác:** `ensureSpaceFolderId` / `ensureProjectFolderId` khi đã có id lưu → kiểm bằng `ensureDriveFolderUsable` (dự án: bảo đảm thư mục không gian trước, rồi mới kiểm thư mục dự án). `"gone"` → xoá id cũ có điều kiện (`driveFolderId = <id cũ>`), tạo thư mục mới như đường tạo bù hiện có (ghi có điều kiện + đọc lại). Lỗi khi kiểm → `null` như lỗi tạo bù hiện tại (nơi gọi trả 502 / bỏ qua như cũ). Chưa có scope → giữ hành vi cũ.
+- **Thư mục trong thùng rác:** `ensureSpaceFolderId` / `ensureProjectFolderId` khi đã có id lưu → kiểm bằng `ensureDriveFolderUsable` (dự án: bảo đảm thư mục không gian trước, rồi mới kiểm thư mục dự án). `"gone"` → xoá id cũ có điều kiện (`driveFolderId = <id cũ>`), tạo thư mục mới như đường tạo bù hiện có (ghi có điều kiện + đọc lại). Lỗi khi kiểm → dùng id cũ như trước T036 (fail-open; đổi ở bước 5 theo R3, trước đó là `null`). Chưa có scope → giữ hành vi cũ.
 - **Giao diện:** hộp thoại xoá không gian / dự án ở `configured` thêm một câu: thư mục Google Drive được giữ lại và đổi tên thành "… (đã xoá khỏi Taskeo)". Demo không đổi.
 - **Docs:** 02 (thay dòng "Không đồng bộ khi sửa / xoá" bằng hành vi mới, thêm khôi phục thùng rác), 04 (module mới), 06 (`PATCH` / `DELETE` không gian, dự án: tác dụng phụ Drive best-effort). Sửa TC14 nếu cần cho khớp ("Thư mục Drive không bị xoá, được đổi tên").
 
@@ -45,7 +45,7 @@ Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đ
 - [ ] Test `ensureDriveFolderUsable`: còn sống → không gọi `update`; trong thùng rác → `update { trashed: false }`; 404 → `"gone"`.
 - [ ] Test `updateSpace` / `updateProject`: đổi tên có `driveFolderId` → gọi đổi tên Drive; không đổi tên / tên giống cũ / không có `driveFolderId` / không thấy bản ghi → không gọi; Drive lỗi → kết quả như cũ.
 - [ ] Test `deleteSpace` / `deleteProject`: có `driveFolderId` → gọi detach với tên cũ; không có → không gọi; bản ghi của user khác → `false`, không gọi Drive; Drive lỗi → vẫn `true`.
-- [ ] Test `ensureSpaceFolderId` / `ensureProjectFolderId`: thư mục trong thùng rác → khôi phục, trả id cũ; `"gone"` → tạo thư mục mới, ghi có điều kiện thay id cũ, trả id mới; dự án: kiểm thư mục không gian trước; kiểm lỗi → `null`. Test cũ của `createFile` / `attachFile` / `createProject` còn xanh.
+- [ ] Test `ensureSpaceFolderId` / `ensureProjectFolderId`: thư mục trong thùng rác → khôi phục, trả id cũ; `"gone"` → tạo thư mục mới, ghi có điều kiện thay id cũ, trả id mới; dự án: kiểm thư mục không gian trước; kiểm lỗi → id cũ (R3). Test cũ của `createFile` / `attachFile` / `createProject` còn xanh.
 - [ ] Route `PATCH` / `DELETE` `/api/spaces/[id]` và `/api/projects/[id]` giữ nguyên mã trạng thái và hình dạng phản hồi (test route có sẵn xanh).
 - [ ] Hộp thoại xoá không gian / dự án ở `configured` có câu về thư mục Drive (test jsdom); demo không có câu này.
 - [ ] Chế độ demo không đổi; 4 lệnh typecheck / lint / test / build xanh.
@@ -123,9 +123,23 @@ Reviewer đã chạy: `layer-reviewer`; TypeScript và bảo mật do agent `gen
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: `resolveTargetFolder` luôn kiểm scope (thiếu → 403 như cũ, không gọi Google) rồi luôn gọi `ensure*` (tự trả id cũ khi dùng được, khôi phục / tạo lại khi cần) | (commit này) |
+| R2 | đã sửa: 12 test mới cho `createFile` / `attachFile` có id lưu (thư mục mất → dùng id mới làm `parentId`; `ensure*` null → `drive_error`; thiếu scope → 403). Đột biến: trả lại early return → 14 test đỏ | (commit này) |
+| R3 | đã sửa: kiểm lỗi → dùng id cũ (fail-open), chỉ `"gone"` mới tạo lại; mục 1, docs 02 cập nhật. Đột biến: coi `"error"` như tạo lại → 4 đỏ | (commit này) |
+| R4 | đã sửa: JSDoc `createFile` và docs 02 ghi ca xấu ≈ 50 s | (commit này) |
+| R5 | bỏ qua (chấp nhận): ghi độ trễ cộng dồn ~18 s vào docs 06; chạy song song detach / Calendar để sau | (commit này, docs) |
+| R6 | đã sửa: khôi phục README từ `853ae0a` + dòng T036 | `b8640dd` |
+| R7 | đã sửa: đọc lại ra đúng id đã mất → `null`. Đột biến: bỏ chặn → 2 đỏ | (commit này) |
+| R8 | đã sửa: `updateProject` đổi tên theo `driveFolderId` đọc sau update (không lộ ra phản hồi). Đột biến: dùng id đọc trước → 3 đỏ | (commit này) |
+| R9 | để sau (LOW): bỏ provision khi bước xoá id cũ `count === 0` | |
+| R10 | bỏ qua: người dùng đã chọn khôi phục (2026-12-09) | |
+| R11 | để sau (LOW): gom `isRecordNotFound` / `hasPrismaCode` vào một helper chung | |
+| R12 | để sau (LOW) | |
+| R13 | để sau (LOW) | |
+| R14 | bỏ qua: chỉ ở mức kiểu, giá trị log đúng | |
+| R15 | để sau (LOW, có từ trước T036): `handleUnexpected` chỉ nên log `error.name` + mã Prisma | |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4268 · build ✅. Lần chạy đầu có 1 test jsdom ngoài diff lỗi (`project-detail-docs.hook.test.tsx`, `findByRole` quá hạn); chạy riêng 3 lần và chạy lại toàn bộ 2 lần đều xanh → chập chờn khi máy tải nặng, không do T036 (ghi vào việc để sau).
 
 ## 6. Review lại
 

@@ -47,15 +47,20 @@ export async function saveDriveFolderId(
   }
 }
 
-/** Đọc lại id đã lưu; lỗi → log an toàn, `null`. */
+/**
+ * Đọc lại id đã lưu; lỗi → log an toàn, `null`. `goneId` (id cũ vừa kiểm là `"gone"`): đọc lại vẫn
+ * ra đúng id đó nghĩa là bước xoá id cũ đã lỗi (ghi có điều kiện không khớp) → `null`, không trả
+ * về thư mục đã biết là mất.
+ */
 async function rereadDriveFolderId(
   read: () => Promise<{ driveFolderId: string | null } | null>,
   message: string,
   logContext: LogContext,
+  goneId: string | null,
 ): Promise<string | null> {
   try {
-    const stored = await read();
-    return stored?.driveFolderId ?? null;
+    const stored = (await read())?.driveFolderId ?? null;
+    return stored !== null && stored === goneId ? null : stored;
   } catch (error) {
     logDriveDbError(message, logContext, error);
     return null;
@@ -63,30 +68,29 @@ async function rereadDriveFolderId(
 }
 
 /**
- * Quyết định với id thư mục đã lưu (T036), qua `checkDriveFolderUsable` (không ném):
- * - `"ok"` (còn sống / vừa khôi phục khỏi thùng rác) hoặc `"not_connected"` (chưa có scope — giữ
- *   hành vi cũ, không gọi Google) → `"use"`: dùng id cũ.
- * - `"gone"` (404 / khôi phục xong vẫn trong thùng rác) → `"recreate"`: xoá id cũ rồi tạo thư mục mới.
- * - `"error"` (lỗi khác / quá hạn, đã log) → `"fail"`: nơi gọi trả `null` như lỗi tạo bù.
+ * Id thư mục đã lưu có phải đã mất hẳn không (T036), qua `checkDriveFolderUsable` (không ném).
+ * Chỉ `"gone"` (404 / khôi phục xong vẫn trong thùng rác) → `true`: xoá id cũ rồi tạo thư mục mới.
+ * Còn lại dùng id cũ như trước T036: `"ok"` (còn sống / vừa khôi phục khỏi thùng rác),
+ * `"not_connected"` (chưa có scope, không gọi Google) và `"error"` (5xx / quá hạn / rate limit thoáng
+ * qua, đã log) — fail-open, để lỗi tạm thời không làm mất thư mục hay biến lệnh ghi thành 502.
  */
-async function verifyStoredFolder(userId: string, folderId: string): Promise<"use" | "recreate" | "fail"> {
-  const usability = await checkDriveFolderUsable(userId, folderId);
-  if (usability === "ok" || usability === "not_connected") return "use";
-  return usability === "gone" ? "recreate" : "fail";
+async function isStoredFolderGone(userId: string, folderId: string): Promise<boolean> {
+  return (await checkDriveFolderUsable(userId, folderId)) === "gone";
 }
 
 /**
  * Id thư mục Drive của không gian.
  *
- * - Đã có id → kiểm thư mục (`verifyStoredFolder`): dùng được → id cũ; lỗi khi kiểm → `null`;
- *   thư mục mất → xoá id cũ **có điều kiện** (`driveFolderId: <id cũ>`, không xoá id mà request
- *   khác vừa ghi) rồi đi tiếp đường tạo bù bên dưới.
+ * - Đã có id → kiểm thư mục (`isStoredFolderGone`): chưa mất (kể cả lỗi khi kiểm) → id cũ; mất →
+ *   xoá id cũ **có điều kiện** (`driveFolderId: <id cũ>`, không xoá id mà request khác vừa ghi)
+ *   rồi đi tiếp đường tạo bù bên dưới. Đọc lại vẫn ra id cũ (xoá lỗi) → `null`.
  * - Chưa có (hoặc vừa xoá) → tạo bù, ghi có điều kiện (`driveFolderId: null`, không đè id ghi đồng
  *   thời) rồi đọc lại id đã lưu: request thua cuộc đua dùng thư mục của request thắng (thư mục của
  *   nó thành thư mục rỗng mồ côi — chấp nhận), để thư mục con luôn nằm trong thư mục mà
  *   `Space.driveFolderId` trỏ tới.
  *
- * `null` khi kiểm lỗi, không tạo được, đọc lại lỗi hoặc không gian đã bị xoá. Không bao giờ ném.
+ * `null` khi không tạo được, đọc lại lỗi / vẫn ra id đã mất hoặc không gian đã bị xoá. Không bao
+ * giờ ném.
  */
 export async function ensureSpaceFolderId(
   userId: string,
@@ -96,9 +100,7 @@ export async function ensureSpaceFolderId(
   const logContext = { userId, spaceId: space.id, ...log.context };
   const oldId = space.driveFolderId;
   if (oldId) {
-    const verdict = await verifyStoredFolder(userId, oldId);
-    if (verdict === "use") return oldId;
-    if (verdict === "fail") return null;
+    if (!(await isStoredFolderGone(userId, oldId))) return oldId;
     await saveDriveFolderId(
       () =>
         prisma.space.updateMany({
@@ -124,6 +126,7 @@ export async function ensureSpaceFolderId(
     () => prisma.space.findFirst({ where: { id: space.id, userId }, select: { driveFolderId: true } }),
     `${log.prefix} Không đọc lại được driveFolderId của không gian`,
     logContext,
+    oldId,
   );
 }
 
@@ -132,8 +135,8 @@ export async function ensureSpaceFolderId(
  * **trước** qua `ensureSpaceFolderId` (kiểm / khôi phục / tạo bù; khôi phục thư mục cha cũng kéo
  * thư mục con ra khỏi thùng rác) — `null` thì dừng, không kiểm thư mục dự án.
  *
- * - Dự án đã có id → kiểm cùng quy tắc như không gian: dùng được → id cũ; lỗi → `null`; mất → xoá
- *   id cũ có điều kiện (`driveFolderId: <id cũ>`) rồi tạo bù.
+ * - Dự án đã có id → kiểm cùng quy tắc như không gian: chưa mất (kể cả lỗi khi kiểm) → id cũ; mất
+ *   → xoá id cũ có điều kiện (`driveFolderId: <id cũ>`) rồi tạo bù; đọc lại vẫn ra id cũ → `null`.
  * - Tạo bù: tạo thư mục dự án trong thư mục không gian vừa bảo đảm, ghi có điều kiện rồi đọc lại —
  *   cùng cách xử lý cuộc đua như không gian.
  *
@@ -152,9 +155,7 @@ export async function ensureProjectFolderId(
   if (!parentFolderId) return null;
   const oldId = project.driveFolderId;
   if (oldId) {
-    const verdict = await verifyStoredFolder(userId, oldId);
-    if (verdict === "use") return oldId;
-    if (verdict === "fail") return null;
+    if (!(await isStoredFolderGone(userId, oldId))) return oldId;
     await saveDriveFolderId(
       () =>
         prisma.project.updateMany({
@@ -184,5 +185,6 @@ export async function ensureProjectFolderId(
     () => prisma.project.findFirst({ where: { id: project.id, userId }, select: { driveFolderId: true } }),
     `${log.prefix} Không đọc lại được driveFolderId của dự án`,
     logContext,
+    oldId,
   );
 }

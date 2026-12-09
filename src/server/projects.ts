@@ -233,7 +233,9 @@ export async function createProject(
  * Sửa các trường gửi lên; dự án lạ → `not_found`, đổi tên trùng trong không gian → `conflict`.
  *
  * Đổi tên (tên khác tên cũ) và dự án có `driveFolderId` → sau khi DB ghi thành công, đổi tên thư mục
- * Drive theo tên đã lưu (`renameDriveFolder`, best-effort: không ném, tối đa ~10 s). Nhánh
+ * Drive theo tên đã lưu (`renameDriveFolder`, best-effort: không ném, tối đa ~10 s). `driveFolderId`
+ * lấy từ lần đọc **sau** update (như `updateSpace`), không phải lần đọc trước — thư mục có thể vừa
+ * được tạo lại giữa hai lần đọc. `projectFromRecord` chỉ chọn trường công khai, id không lọt ra. Nhánh
  * `not_found` / `conflict` (kể cả P2002) không gọi Drive. Drive lỗi không đổi kết quả.
  */
 export async function updateProject(
@@ -243,7 +245,7 @@ export async function updateProject(
 ): Promise<UpdateProjectResult> {
   const current = await prisma.project.findFirst({
     where: { id, userId },
-    select: { spaceId: true, name: true, driveFolderId: true },
+    select: { spaceId: true, name: true },
   });
   if (!current) return { ok: false, reason: "not_found" };
   if (input.name !== undefined && (await nameTaken(userId, current.spaceId, input.name, id))) {
@@ -258,10 +260,14 @@ export async function updateProject(
     throw error;
   }
 
-  const project = await getProject(userId, id);
-  if (!project) return { ok: false, reason: "not_found" };
-  if (input.name !== undefined && input.name !== current.name && current.driveFolderId) {
-    await renameDriveFolder(userId, { folderId: current.driveFolderId, name: project.name, kind: "project" });
+  const updated = await prisma.project.findFirst({
+    where: { id, userId },
+    select: { ...projectSelect, driveFolderId: true },
+  });
+  if (!updated) return { ok: false, reason: "not_found" };
+  const project = projectFromRecord(updated);
+  if (input.name !== undefined && input.name !== current.name && updated.driveFolderId) {
+    await renameDriveFolder(userId, { folderId: updated.driveFolderId, name: project.name, kind: "project" });
   }
   return { ok: true, project };
 }
