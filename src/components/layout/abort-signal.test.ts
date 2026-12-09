@@ -11,6 +11,10 @@ function waitForAbort(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
 }
 
+/**
+ * Thay `AbortSignal` toàn cục bằng object kế thừa static, không có `any`. Stub không gọi được như hàm/constructor
+ * và `instanceof AbortSignal` sai trong các ca dùng stub — chỉ dùng static `any` / `abort` / `timeout`.
+ */
 function stubNoAbortSignalAny(): void {
   vi.stubGlobal("AbortSignal", Object.assign(Object.create(AbortSignal), { any: undefined, timeout: AbortSignal.timeout }));
 }

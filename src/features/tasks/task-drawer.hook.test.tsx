@@ -446,7 +446,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
   it("GET file của công việc treo → quá hạn hiện khối lỗi + Thử lại, không kẹt khung chờ (T042 · P4)", async () => {
     // Chỉ hạn của GET danh sách hết ngay; mọi `AbortSignal.timeout` khác giữ bản gốc.
     const original = AbortSignal.timeout.bind(AbortSignal);
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
       ms === TASK_FILES_LOAD_TIMEOUT_MS ? AbortSignal.abort(new DOMException("t", "TimeoutError")) : original(ms),
     );
     try {
@@ -465,16 +465,16 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
       );
       renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
 
-      // Query thử lại 1 lần (retry của từng query) → chờ quá 1 s.
-      const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 3000 });
+      // Query thử lại 1 lần (retry của từng query) → chờ quá 1 s; để dư hạn cho máy CI chậm.
+      const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 5000 });
       const alert = retry.closest("[role=alert]");
       expect(alert).toHaveTextContent("Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.");
       expect(screen.queryByRole("status", { name: "Đang tải tài liệu" })).not.toBeInTheDocument();
       expect(hanging).toHaveBeenCalledTimes(2);
     } finally {
-      vi.restoreAllMocks();
+      timeoutSpy.mockRestore();
     }
-  });
+  }, 10_000);
 
   it("Picker đang nạp / đang chọn → ô chọn và nút X khoá, section aria-busy (R1)", async () => {
     resetFakePicker();

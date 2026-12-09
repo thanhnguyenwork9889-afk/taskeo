@@ -40,7 +40,10 @@ function stubHangingFetch() {
   const fake = vi.fn<FetchFn>(
     (_input, init) =>
       new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        const signal = init?.signal;
+        if (!signal) return;
+        if (signal.aborted) return reject(signal.reason);
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       }),
   );
   vi.stubGlobal("fetch", fake);
@@ -153,18 +156,26 @@ describe("fetchTaskFiles hạn chờ (T042)", () => {
 
   it("signal ngoài đã huỷ → ném lại lỗi abort, không đổi thành timeout", async () => {
     const abortError = new DOMException("Đã huỷ", "AbortError");
-    // fetch giả bỏ qua abort, reject sau khi hạn 1 ms chắc chắn đã hết.
+    // Hạn chờ đã hết sẵn (không phụ thuộc thứ tự timer thật): cả signal ngoài lẫn hạn chờ đều đã abort.
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort(new DOMException("t", "TimeoutError")));
     vi.stubGlobal(
       "fetch",
-      vi.fn<FetchFn>(() => new Promise<Response>((_resolve, reject) => setTimeout(() => reject(abortError), 20))),
+      vi.fn<FetchFn>(async () => Promise.reject(abortError)),
     );
     const controller = new AbortController();
     controller.abort();
 
-    const result = fetchTaskFiles("t1", controller.signal, { timeoutMs: 1 });
+    try {
+      const result = fetchTaskFiles("t1", controller.signal, { timeoutMs: 1 });
 
-    await expect(result).rejects.toBe(abortError);
-    await expect(result).rejects.not.toBeInstanceOf(ApiEnvelopeError);
+      await expect(result).rejects.toBe(abortError);
+      await expect(result).rejects.not.toBeInstanceOf(ApiEnvelopeError);
+      expect(timeoutSpy).toHaveBeenCalledWith(1);
+    } finally {
+      timeoutSpy.mockRestore();
+    }
   });
 
   it("init.signal truyền cho fetch huỷ khi controller ngoài huỷ", async () => {
