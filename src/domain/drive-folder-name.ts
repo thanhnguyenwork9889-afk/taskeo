@@ -19,3 +19,25 @@ export function toDriveFolderName(raw: string, fallback: string): string {
   const cut = Array.from(cleaned).slice(0, DRIVE_FOLDER_NAME_MAX).join("").trim();
   return cut === "" ? fallback : cut;
 }
+
+/** Loại thư mục Drive do Taskeo tạo cho một bản ghi. */
+export type DriveFolderKind = "space" | "project";
+
+/** Tên thư mục mặc định theo loại (dùng khi tên rỗng sau chuẩn hoá). */
+export function defaultDriveFolderName(kind: DriveFolderKind): string {
+  return kind === "space" ? DEFAULT_SPACE_FOLDER_NAME : DEFAULT_PROJECT_FOLDER_NAME;
+}
+
+/** Hậu tố gắn vào tên thư mục khi không gian / dự án bị xoá khỏi Taskeo (thư mục được giữ lại). */
+export const DETACHED_FOLDER_SUFFIX = " (đã xoá khỏi Taskeo)";
+
+/**
+ * Tên thư mục "đã xoá": chuẩn hoá bằng `toDriveFolderName` (rỗng → tên mặc định theo `kind`), cắt phần tên
+ * theo code point (không cắt đôi emoji) để tổng kể cả hậu tố không quá `DRIVE_FOLDER_NAME_MAX`, rồi nối hậu tố.
+ */
+export function toDetachedDriveFolderName(raw: string, kind: DriveFolderKind): string {
+  const base = toDriveFolderName(raw, defaultDriveFolderName(kind));
+  const maxBase = DRIVE_FOLDER_NAME_MAX - Array.from(DETACHED_FOLDER_SUFFIX).length;
+  const cut = Array.from(base).slice(0, maxBase).join("").trimEnd();
+  return `${cut}${DETACHED_FOLDER_SUFFIX}`;
+}
