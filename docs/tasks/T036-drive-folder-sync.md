@@ -80,7 +80,7 @@ Rủi ro / phụ thuộc:
 - Câu trong hộp thoại hiện ở mọi tài khoản `configured`, kể cả chưa kết nối Drive (client không có `driveFolderId` của dự án). Giữ đúng mục 1.
 - TC14 chỉ có ở sheet (tab Test case): cập nhật ở bước 7.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09), đồng ý cả đề xuất "khôi phục xong vẫn `trashed` → `"gone"`" ở P2b.
 
 ## 3. Thực hiện + kiểm thử
 
