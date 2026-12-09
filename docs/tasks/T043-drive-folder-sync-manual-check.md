@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T043-drive-folder-sync-manual-check` |
 | Tạo từ | `develop` @ `3fc0bc4` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục Drive ở configured (tài khoản Google thật): đổi tên / xoá không gian, dự án; thư mục trong thùng rác; thư mục đã xoá vĩnh viễn".
@@ -101,6 +101,7 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local` 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `3d7cbb4` | — | — | — | — | — |
+| P2 | `5b8253b` | — (chỉ đổi chữ: docs 02, comment `drive-folder-trash.ts` / `drive-folder-sync.ts`, tên một ca ở `drive-folder-trash.test.ts`; không đổi logic, assertion) | ✅ | ✅ | ✅ 166 file / 4458 test | ✅ |
 
 ## 4. Review code
 
