@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T040-task-updated-activity` |
 | Tạo từ | `develop` @ `0c1498d` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T102** "Server ghi Activity task_updated khi sửa công việc (khớp chế độ demo)".
@@ -133,7 +133,7 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4421/4
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff a0bbc0d..1a21d94`, cả 3 reviewer): sạch, không CRITICAL / HIGH / MEDIUM. Ghi nhận LOW, không sửa: `step` bị TS thu hẹp về `"task"` trong `catch` (chỉ đáng lo nếu sau này bật `no-unnecessary-condition`); hai nhánh guard `undefined` mới trong `taskUpdateMessage` không tới được nên không có test riêng; `handleUnexpected` log `error.message` của Prisma ở server (hành vi sẵn có).
 
 ## 7. Final
 
