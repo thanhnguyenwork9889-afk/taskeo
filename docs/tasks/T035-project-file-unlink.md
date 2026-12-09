@@ -65,7 +65,7 @@ Rủi ro / phụ thuộc:
 - Lối tắt tạo trước T018 không có; mọi lối tắt app thấy đều do app tạo nên `files.update` được phép.
 - `[id]` route mới cạnh `files/attach`: Next.js ưu tiên đoạn tĩnh `attach` hơn `[id]`, và `attach` chỉ có `POST` — kiểm build.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
