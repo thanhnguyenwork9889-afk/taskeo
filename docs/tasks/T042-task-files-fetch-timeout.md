@@ -1,0 +1,112 @@
+# T042 · Hạn chờ phía client cho GET danh sách file của công việc
+
+| | |
+|---|---|
+| Nhánh | `fix/T042-task-files-fetch-timeout` |
+| Tạo từ | `develop` @ `6eba4f3` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** `GET /api/tasks/[id]/files` (phần "Tài liệu liên kết" trong drawer công việc ở configured) có hạn chờ
+phía client. Hiện `fetchTaskFiles` chỉ truyền `signal` của TanStack Query (huỷ khi unmount / đổi khoá), không có
+hạn chờ: request treo thì phần Tài liệu liên kết kẹt ở khung chờ mãi, và sau gắn / bỏ gắn chỉ có
+`TASK_FILES_REFRESH_WAIT_MS` (5 s) cứu việc mở khoá nút chứ không cứu danh sách.
+
+**Phạm vi:**
+- `src/features/tasks/task-files-api.ts`: `fetchTaskFiles` gộp `signal` của query với `AbortSignal.timeout`
+  (`TASK_FILES_LOAD_TIMEOUT_MS = 10_000`; route chỉ đọc DB, không gọi Google — cùng lý do `DELETE` dùng 15 s nhưng
+  GET còn được thử lại 1 lần nên lấy 10 s). Quá hạn → `ApiEnvelopeError` status 0, code `CREATE_DOC_TIMEOUT_CODE`
+  (cùng lớp với POST / DELETE). Query bị huỷ (signal ngoài abort) → ném lại lỗi abort gốc, **không** đổi thành lỗi
+  quá hạn.
+- Dùng chung helper gộp signal: `eitherSignal` + `isTimeout` hiện nằm riêng trong `attach-doc-api.ts`
+  (`isTimeout` còn chép ở `create-doc-api.ts`, `task-files-api.ts`). Đưa về một chỗ trong `src/components/layout/`
+  và cho cả ba file dùng, không chép thêm bản thứ tư.
+- `src/features/tasks/task-files-state.ts`: `op: "load"` quá hạn có câu riêng (vd. "Tải tài liệu liên kết quá lâu.
+  Thử lại sau giây lát."); sửa comment "Tải danh sách không có hạn chờ phía client".
+- Khối lỗi + nút "Thử lại" hiện có của `TaskFilesSection` dùng được cho ca quá hạn (không thêm UI mới).
+
+**Ngoài phạm vi:**
+- Hạn chờ thống nhất cho mọi request (dòng sheet T80) — chỉ dùng lại helper, không đổi hạn của route khác.
+- Đổi `shouldRetryApiQuery` (status 0 vẫn thử lại 1 lần như lỗi mạng).
+- Hạn chờ phía server của route GET.
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] `fetchTaskFiles` với `fetch` không bao giờ trả về → reject `ApiEnvelopeError` status 0, code
+      `CREATE_DOC_TIMEOUT_CODE` sau đúng `timeoutMs` (test với `timeoutMs` nhỏ / fake timer).
+- [ ] Signal của query abort trước hạn → reject bằng lỗi abort (không phải `ApiEnvelopeError` timeout); test đỏ nếu
+      bỏ nhánh `!signal?.aborted`.
+- [ ] `fetchTaskFiles` vẫn truyền signal cho `fetch` mà abort khi signal của query abort (huỷ request thật).
+- [ ] `taskFileErrorMessage(timeoutError, { op: "load" })` trả câu quá hạn riêng; `attach` / `detach` giữ câu cũ.
+- [ ] `TaskFilesSection` với GET quá hạn hiện khối lỗi có nút "Thử lại" thay vì khung chờ mãi (test jsdom).
+- [ ] Chỉ còn **một** định nghĩa `isTimeout` / `eitherSignal` trong `src/`; test hiện có của `attach-doc-api`,
+      `create-doc-api`, `task-files-api` vẫn xanh.
+- [ ] typecheck / lint / test / build xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (dòng T033 về `task-files-api.ts`, chỗ đặt helper signal) · 06 API (dòng
+`GET /api/tasks/[id]/files`: ghi hạn chờ client).
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | File helper mới `abort-signal.ts` export `eitherSignal(a, b)` + `isTimeoutSignal(signal)` (chuyển từ `attach-doc-api.ts`); xoá 3 bản `isTimeout` riêng, cả ba file import helper | `src/components/layout/abort-signal.ts` (mới), `attach-doc-api.ts`, `create-doc-api.ts`, `src/features/tasks/task-files-api.ts` | `feature-builder` | `abort-signal.test.ts` (node): giữ lý do của signal abort trước; signal đã abort sẵn; không có `AbortSignal.any` (`vi.stubGlobal`) vẫn abort; `isTimeoutSignal` true khi `AbortSignal.timeout` hết hạn, false khi `abort()` thường / chưa abort. Đột biến: `eitherSignal` trả `a` → đỏ. Grep còn đúng 1 định nghĩa |
+| P2 | `TASK_FILES_LOAD_TIMEOUT_MS = 10_000`; `fetchTaskFiles(taskId, signal?, { timeoutMs })` gộp signal theo mẫu `fetchPickerToken`; quá hạn → `ApiEnvelopeError(…, 0, CREATE_DOC_TIMEOUT_CODE)`, signal ngoài abort → ném lại lỗi gốc | `task-files-api.ts` (+ `.test.ts`) | `feature-builder` | hạn mặc định 10 s; fetch treo tới khi signal abort + `timeoutMs: 10` → status 0, đúng code; signal ngoài abort sẵn → lỗi abort, không phải timeout (đột biến: bỏ `!signal?.aborted` → đỏ); `init.signal` abort khi controller ngoài abort (đột biến: truyền signal timeout thay signal gộp → đỏ); `TypeError` giữ nguyên |
+| P3 | Câu `loadTimeout` "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát." cho `op: "load"`; sửa comment "Tải danh sách không có hạn chờ phía client" | `task-files-state.ts` (+ `.test.ts`) | `feature-builder` | load quá hạn → câu riêng; attach / detach quá hạn giữ câu cũ; load status 0 không code → câu chung. Đột biến: bỏ nhánh load → đỏ |
+| P4 | Test giao diện: GET quá hạn → khối lỗi + nút "Thử lại", không kẹt khung chờ | `src/features/tasks/task-drawer.hook.test.tsx` (thêm ca) | `feature-builder` | spy `AbortSignal.timeout` trả signal đã abort lý do `TimeoutError`; GET giả treo tới khi `init.signal` abort; `findByRole("button", { name: "Thử lại" })` timeout ~3 s (có 1 lượt thử lại). Đột biến: bỏ phần gộp ở P2 → đỏ |
+| P5 | Docs 04 (dòng T033, chỗ đặt helper) và 06 (dòng GET: hạn chờ client 10 s) | `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
+
+Thứ tự: P1 ∥ P3 (khác file) → P2 → P4 → P5.
+
+Rủi ro / phụ thuộc:
+- `shouldRetryApiQuery` thử lại status 0 một lần → thực tế ~21 s mới thấy lỗi (chấp nhận, ngoài phạm vi); test P4 cần `findBy` timeout > 1 s.
+- `reason instanceof DOMException` có thể lệch realm trong jsdom → `isTimeoutSignal` nên so `reason.name === "TimeoutError"` (kèm kiểm là object).
+- Không dùng `vi.useFakeTimers` với user-event; hẹn giờ của `AbortSignal.timeout` không bị fake → P2 dùng `timeoutMs` nhỏ, P4 dùng spy và chỉ render GET, gỡ bằng `vi.restoreAllMocks`.
+- Fetch giả (`vi.stubGlobal("fetch", …)`) phải tự reject khi `init.signal` abort, nếu không ca treo làm treo cả test.
+- Nhánh dự phòng không có `AbortSignal.any`: nhớ `vi.unstubAllGlobals`.
+
+Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T110 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
