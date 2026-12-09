@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T034-space-docs-drive` |
 | Tạo từ | `develop` @ `e277ec9` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T81** "Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (kèm nút Tạo / Gắn tài liệu theo ID DB)" (giai đoạn 4 · Google Drive, phụ thuộc T59 = T029). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -86,11 +86,17 @@ Reviewer đã chạy: `layer-reviewer` (kèm rà kiểu TypeScript — repo khô
 
 ## 5. Fix bug
 
+Commit trước bước 5: `abf208e`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa: docs 02 — tab / khối Tài liệu gọi `GET /api/files?spaceId\|projectId&limit=100`, số đếm "–" / "100+", demo giữ store, thẻ dự án / Tổng quan vẫn đọc store | (commit này) |
+| R2 | đã sửa: docs 04 — mục `docs/` thêm `scoped-drive-files-state.ts`, `scoped-drive-files.tsx`, `scoped-doc-count.tsx`, nơi dùng, query key chung, `total` | (commit này) |
+| R3 | đã sửa: docs 06 — nơi gọi mới `GET /api/files` ở trang không gian / dự án, invalidate làm mới cả hai | (commit này) |
+| R4–R7, R9, R10 | để sau (LOW, chất lượng / gọn code, không đổi hành vi) | — |
+| R8 | giữ nguyên: ngoại lệ có lý do — `driveFilesErrorInfo` ẩn nút Thử lại với mọi 4xx; query không retry `ApiRequestError` nên 502 không chập chờn | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: bước 5 chỉ đổi `docs/` (không đụng mã), 4 lệnh giữ như P2 (xanh, 3993 test); chạy lại ở bước 7.
 
 ## 6. Review lại
 
