@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { actionErrorPlacement } from "@/components/layout/action-error";
-import { useUI } from "@/components/layout/ui-context";
+import { useUI, useViewer } from "@/components/layout/ui-context";
 import { Modal } from "@/components/ui/modal";
 import type { Project } from "@/domain/types";
 import { usePending } from "@/components/ui/use-pending";
@@ -27,6 +27,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
   const state = useWorkspace();
   const router = useRouter();
   const { notify } = useUI();
+  const { isDemo } = useViewer();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
   const [error, setError] = useState("");
@@ -64,6 +65,12 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
           <li>{impact.tasks} công việc</li>
           <li>{impact.files} tài liệu</li>
         </ul>
+        {/* T036: xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
+        {!isDemo && (
+          <p className="text-muted">
+            Thư mục Google Drive của dự án được giữ lại và đổi tên thành “{project.name} (đã xoá khỏi Taskeo)”.
+          </p>
+        )}
         <p className="rounded-lg bg-red-50 p-3 font-medium text-red-800">Thao tác này không thể hoàn tác.</p>
         {error && (
           <p role="alert" className="font-medium text-red-700">
