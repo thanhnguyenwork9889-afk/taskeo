@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T037-refresh-files-after-create` |
 | Tạo từ | `develop` @ `7a72fb7` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T87** "Làm mới danh sách file ngay sau khi tạo / gắn tài liệu (hộp thoại Ctrl+K đang trễ tới 60 s)".
@@ -65,7 +65,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `a675f7f` | `query-keys.test.ts` +4 ca `driveFileListKeys` (cập nhật ca chốt export); `invalidate-drive-files.test.ts` (QueryClient thật: đúng 3 query bị invalidate, 3 khoá search khác giữ nguyên; promise chờ mọi invalidate). Đột biến: bỏ `SEARCH_FILES` khỏi danh sách → 5 ca đỏ; bỏ `Promise.all` (fire-and-forget) → đúng ca promise đỏ | ✅ | ✅ | ✅ 4274 | ✅ |
-| P2 | | | | | | |
+| P2 | `fb96a05` | `use-attach-doc.hook.test.tsx` (thành công + unmount: 2 khoá danh sách invalidate, 3 khoá search khác không); mới `use-create-doc-submit.hook.test.tsx` (2 ca: thành công / lỗi 401 không invalidate); mới `use-unlink-drive-file.hook.test.tsx` (5 ca: thành công, 404 làm mới, 401 không, `pendingIds` giữ tới khi invalidate `search/files` xong ×2); helper `src/test/drive-file-list-cache.ts`. Đột biến: create chỉ drive-files → 1 ca đỏ; attach chỉ drive-files → 2 đỏ; unlink chỉ drive-files → 4 đỏ (401 xanh, đúng); unlink `void` thay `await` → đúng 2 ca pending đỏ; create invalidate cả nhánh lỗi → ca 401 đỏ | ✅ | ✅ | ✅ 4281 | ✅ |
 
 ## 4. Review code
 
