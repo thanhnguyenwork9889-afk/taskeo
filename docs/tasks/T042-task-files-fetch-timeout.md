@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T042-task-files-fetch-timeout` |
 | Tạo từ | `develop` @ `6eba4f3` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
@@ -77,6 +77,8 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 | P1 | `3b44e11` | `abort-signal.test.ts` 13 ca (eitherSignal có / không `AbortSignal.any`, isTimeoutSignal kể cả reason khác realm). Đột biến: `eitherSignal` trả `a` → 4 đỏ; `isTimeoutSignal` trả `signal.aborted` → 2 đỏ | ✅ | ✅ | ✅ 4440 | ✅ |
 | P2 | `6baf6ea` | `task-files-api.test.ts` +5 ca (hạn mặc định 10 s; fetch treo → status 0 + mã timeout; signal ngoài đã huỷ → lỗi abort gốc; `init.signal` huỷ theo controller ngoài; `TypeError` giữ nguyên); ca cũ kiểm `init.signal` đổi từ `toBe(signal)` sang `toBeInstanceOf(AbortSignal)`. Đột biến: bỏ `!signal?.aborted` → 1 đỏ; truyền signal timeout thay signal gộp → 1 đỏ | ✅ | ✅ | ✅ 4445 | ✅ |
 | P3 | `f7f6890` | `task-files-state.test.ts` +3 ca (load quá hạn → câu riêng; attach / detach giữ câu cũ; load status 0 không code → câu chung). Đột biến: bỏ nhánh load → 2 đỏ | ✅ | ✅ | ✅ 4440 | ✅ |
+| P4 | `fb27781` | `task-drawer.hook.test.tsx` +1 ca: spy `AbortSignal.timeout` chỉ với `TASK_FILES_LOAD_TIMEOUT_MS`, GET file treo → khối lỗi có câu quá hạn + nút Thử lại, hết khung chờ, GET gọi 2 lần (1 lượt thử lại); ~1,4 s. Đột biến: `fetchTaskFiles` truyền thẳng signal ngoài → đỏ (không thấy Thử lại) | ✅ | ✅ | ✅ 4446 | ✅ |
+| P5 | `2e1aad6` | — (docs 04 dòng T033, docs 06 dòng GET `/api/tasks/[id]/files`) | ✅ | ✅ | ✅ 4446 | ✅ |
 
 ## 4. Review code
 

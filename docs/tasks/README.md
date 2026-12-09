@@ -46,7 +46,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T039 | [`GET /api/activities?from=` để thẻ Hoạt động không sót cảnh báo trần 200 (dòng T90)](T039-activities-from-param.md) | `feat/T039-activities-from-param` | done | `19ecc36` |
 | T040 | [Server ghi Activity `task_updated` khi sửa công việc (dòng T102)](T040-task-updated-activity.md) | `feat/T040-task-updated-activity` | done | `48b51ba` |
 | T041 | [Kiểm tay Tài liệu liên kết trong drawer công việc ở configured (dòng T108)](T041-drive-task-files-manual-check.md) | `test/T041-drive-task-files-manual-check` | done | `7727346` |
-| T042 | [Hạn chờ phía client cho GET danh sách file của công việc (dòng T110)](T042-task-files-fetch-timeout.md) | `fix/T042-task-files-fetch-timeout` | 3-build | |
+| T042 | [Hạn chờ phía client cho GET danh sách file của công việc (dòng T110)](T042-task-files-fetch-timeout.md) | `fix/T042-task-files-fetch-timeout` | 4-review | |
 
 ## Việc chờ làm (backlog)
 
