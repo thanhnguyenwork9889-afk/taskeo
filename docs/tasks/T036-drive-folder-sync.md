@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T036-drive-folder-sync` |
 | Tạo từ | `develop` @ `89b7abb` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án; xử lý thư mục nằm trong thùng rác" (từ ghi chú T31 = T013: "đổi tên / xoá thư mục khi sửa không gian, thư mục trong thùng rác").
@@ -86,7 +86,16 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09), đồng ý c
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `ec0830b` | 7 (`drive-folder-name`); đột biến: bỏ trừ độ dài hậu tố → 2 đỏ, `.slice` thay `Array.from` → 1 đỏ | ✅ | ✅ | ✅ 4226 | ✅ |
+| P2b | `bad9b80` | 22 (`drive-folder-trash`); đột biến: `!trashed`, 403 → gone, nuốt lỗi thành gone, bỏ kiểm sau untrash → đều đỏ | ✅ | ✅ | ✅ 4226 | ✅ |
+| P6 | `5941397` | 4 (2 hộp thoại × configured / demo, jsdom); đột biến: bỏ `!isDemo`, bỏ câu → đều đỏ | ✅ | ✅ | ✅ 4226 | ✅ |
+| P2a | `b1d1521` | 24 (`drive-folder-lifecycle`); đột biến: bỏ kiểm scope, thêm `trashed`, bỏ nhánh 404/403, log lỗi gốc → đều đỏ | ✅ | ✅ | ✅ 4226 | ✅ |
+| P3 | `2f732a8` | 10 (`spaces`); đột biến: bỏ so tên, sai tên khi detach, bỏ `userId` ở `delete` → đều đỏ | ✅ | ✅ | ✅ 4254 | ✅ |
+| P4 | `8ca11ca` | 11 (`projects`); đột biến: rename trước `updateMany`, bỏ kiểm `driveFolderId`, sai tên detach, bỏ `userId` → đều đỏ | ✅ | ✅ | ✅ 4254 | ✅ |
+| P5 | `0b231b4` | 13 (`drive-folder-sync`) + mock ở `drive-files.test.ts`; đột biến: bỏ `driveFolderId: oldId`, đảo thứ tự kiểm, coi `not_connected` như `error` → đều đỏ | ✅ | ✅ | ✅ 4254 | ✅ |
+| P7 | `7afbe9a` | — (docs 02, 04, 06) | ✅ | ✅ | ✅ 4254 | ✅ |
+
+Ghi chú: P1 / P2b / P6 / P2a kiểm chung một lần (4226 test), P3 / P4 / P5 / P7 kiểm chung một lần (4254 test, `src/server` chạy 2 lần không chập chờn). Agent `planner`, `typescript-reviewer`, `security-reviewer` không có trong phiên này: kế hoạch dùng agent `Plan`.
 
 ## 4. Review code
 
