@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T037-refresh-files-after-create` |
 | Tạo từ | `develop` @ `7a72fb7` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T87** "Làm mới danh sách file ngay sau khi tạo / gắn tài liệu (hộp thoại Ctrl+K đang trễ tới 60 s)".
@@ -33,14 +33,14 @@ Vì vậy danh sách Tài liệu của Ctrl+K giữ bản cũ tới khi hết `s
 - Đổi tên file trên Drive (T85), phân trang (T86).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Tạo tài liệu thành công → query `["search","files"]` trong cache bị invalidate (cùng lượt với `["drive-files", …]`); tạo thất bại → không invalidate gì.
-- [ ] Gắn file bằng Picker thành công → `["search","files"]` và `["drive-files", …]` bị invalidate, kể cả khi hộp thoại đã bị gỡ.
-- [ ] Bỏ gắn thành công, hoặc lỗi thuộc `unlinkErrorRefreshesList` → `["search","files"]` cũng bị invalidate; mutation chỉ hết `pending` sau khi các lượt làm mới xong.
-- [ ] Ba thao tác trên **không** invalidate `["search","tasks" | "spaces" | "projects"]`.
-- [ ] Khoá riêng của T023 giữ nguyên: test chốt "bốn khoá search khác `hashKey` và không là tiền tố của khoá drive-files" vẫn xanh.
-- [ ] Mỗi tiêu chí trên có test đỏ được (tạm phá chỗ sửa → đúng ca đó đỏ), ghi ở mục 3.
-- [ ] Comment code và docs 04 / 06 không còn ghi danh sách Ctrl+K trễ tới 60 s sau tạo / gắn.
-- [ ] typecheck, lint, test, build xanh.
+- [x] Tạo tài liệu thành công → query `["search","files"]` trong cache bị invalidate (cùng lượt với `["drive-files", …]`); tạo thất bại → không invalidate gì.
+- [x] Gắn file bằng Picker thành công → `["search","files"]` và `["drive-files", …]` bị invalidate, kể cả khi hộp thoại đã bị gỡ.
+- [x] Bỏ gắn thành công, hoặc lỗi thuộc `unlinkErrorRefreshesList` → `["search","files"]` cũng bị invalidate; mutation chỉ hết `pending` sau khi các lượt làm mới xong.
+- [x] Ba thao tác trên **không** invalidate `["search","tasks" | "spaces" | "projects"]`.
+- [x] Khoá riêng của T023 giữ nguyên: test chốt "bốn khoá search khác `hashKey` và không là tiền tố của khoá drive-files" vẫn xanh.
+- [x] Mỗi tiêu chí trên có test đỏ được (tạm phá chỗ sửa → đúng ca đó đỏ), ghi ở mục 3.
+- [x] Comment code và docs 04 / 06 không còn ghi danh sách Ctrl+K trễ tới 60 s sau tạo / gắn.
+- [x] typecheck, lint, test, build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (mục `query-keys.ts`), 06 API (đoạn hộp thoại Ctrl+K).
 
@@ -117,15 +117,18 @@ Kết luận: sạch (không CRITICAL / HIGH) sau 1 vòng.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Nguyên nhân: hộp thoại Ctrl+K có khoá riêng `["search","files"]` (T023 · R1) nằm ngoài tiền tố `["drive-files"]`, mà tạo / gắn / bỏ gắn tài liệu chỉ invalidate tiền tố đó → danh sách Ctrl+K chờ hết `staleTime` 60 s. Sửa: `driveFileListKeys()` (`query-keys.ts`) là nguồn duy nhất liệt kê hai khoá, `invalidateDriveFileLists(queryClient)` (`invalidate-drive-files.ts`, `Promise.all`) dùng ở cả ba chỗ ghi (`use-create-doc-submit.ts`, `use-attach-doc.ts`, `features/docs/use-unlink-drive-file.ts`); giữ nguyên thời điểm gọi, bỏ gắn vẫn giữ khoá nút tới khi **cả hai** lượt làm mới xong. Không chia cache, không đổi `staleTime`. Demo không thêm request (invalidate query không có trong cache là no-op).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** 8/8 đạt (đánh dấu ở mục 1). Mọi tiêu chí có test tự động, mỗi chỗ sửa có đột biến làm đúng ca đó đỏ (mục 3, 5). Chưa kiểm tay ở configured với tài khoản thật.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 04 (mục `query-keys.ts` + `use-unlink-drive-file.ts`), 06 (đoạn hộp thoại Ctrl+K), `docs/tasks/README.md`. Không đổi route, biến môi trường, scope Google hay DB.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T87 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay ở configured: tạo / gắn / bỏ gắn rồi mở Ctrl+K thấy ngay thay đổi.
+- R9 / R14: ghi ngoại lệ "404 được dùng cho đường lỗi của mutation (không retry)" vào docs/07.
+- R12: thêm biến thể 404 chặn `drive-files` trong test pending của unlink.
+- R13: `release` trong `invalidate-drive-files.test.ts` ném lỗi khi hash lạ.
