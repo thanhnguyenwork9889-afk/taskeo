@@ -1,0 +1,103 @@
+# T034 · Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật
+
+| | |
+|---|---|
+| Nhánh | `feat/T034-space-docs-drive` |
+| Tạo từ | `develop` @ `e277ec9` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T81** "Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (kèm nút Tạo / Gắn tài liệu theo ID DB)" (giai đoạn 4 · Google Drive, phụ thuộc T59 = T029). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Ở chế độ `configured`, tab *Tài liệu* của trang không gian (`/spaces/[id]`) và khối *Tài liệu dự án* của trang dự án (`/projects/[id]`) hiện file Google Docs / Sheets / Slides thật trong thư mục Drive tương ứng, qua `GET /api/files?spaceId=` / `?projectId=` (id DB). Hiện hai chỗ này đọc `files` của `WorkspaceState`, mà từ T029 danh sách đó luôn rỗng ở `configured` ([02](../02-google-cloud.md) dòng 114). Nút *Tạo tài liệu* và *Gắn file từ Drive* ở hai chỗ này mở hộp thoại có sẵn với không gian / dự án hiện tại được chọn sẵn (id DB), và danh sách tự làm mới sau khi tạo / gắn.
+
+Hiện trạng đã có, không phải làm lại:
+- API `GET /api/files` lọc `spaceId` (thư mục không gian + các thư mục dự án của nó) / `projectId`, `limit` ≤ 100, mã lỗi 401 / 403 `drive_not_connected` / 404 / 502 (T015).
+- `useDriveFileList`, `driveFilesViewState`, `DriveConnectPrompt` / `DriveFilesSkeleton` / `DriveFilesError`, `FileRow` (không `demo`) ở `src/features/docs` — trang `/docs` đang dùng.
+- Hộp thoại tạo (`openCreate({ kind: "doc", spaceId, projectId })`, T017) và gắn (`openCreate({ kind: "attach", spaceId, projectId })`, T018) đã nhận id DB và invalidate `DRIVE_FILES_QUERY_KEY` sau khi thành công.
+
+**Phạm vi:**
+- Một khối danh sách file Drive dùng chung theo phạm vi (không gian hoặc dự án) trong `src/features/docs`, đủ trạng thái: chưa kết nối Drive (lời mời), đang tải (khung chờ), lỗi (câu tiếng Việt + Thử lại), rỗng (mời tạo / gắn), rỗng khi đang tìm kiếm, danh sách.
+- Trang không gian: tab Tài liệu ở `configured` dùng khối trên với `spaceId`; thêm nút *Gắn file từ Drive* cạnh *Tạo tài liệu*. Dòng phụ của mỗi file = tên dự án, hoặc "Không gắn dự án" khi file nằm thẳng trong thư mục không gian.
+- Trang dự án: khối *Tài liệu dự án* ở `configured` dùng khối trên với `projectId`. Dòng phụ = "Gắn từ Drive" (lối tắt) hoặc "Tài liệu Drive".
+- Số đếm tài liệu trên hai trang (badge tab *Tài liệu* + thẻ thống kê *Tài liệu* ở trang không gian; badge khối và dòng "N tài liệu" ở header trang dự án) ở `configured` lấy từ cùng truy vấn; chưa có dữ liệu (đang tải / lỗi / chưa kết nối) thì hiện "–" thay vì 0.
+- Chế độ demo giữ nguyên hành vi hiện tại (đọc store, hộp thoại dán liên kết ở dự án).
+
+**Ngoài phạm vi:**
+- Số đếm tài liệu ở thẻ dự án (`project-card.tsx`) và thẻ *Không gian của bạn* ở Tổng quan (`spaces-card.tsx`): cần một truy vấn / số đếm theo từng không gian / dự án → việc riêng.
+- Bỏ gắn file ở dự án, lối tắt trỏ tới file đã xoá (dòng T83); phân trang > 100 file (dòng T86).
+- Thay đổi API / server / Prisma.
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] AC1 · Configured, đã kết nối Drive: tab Tài liệu ở `/spaces/<id>` gọi `GET /api/files?spaceId=<id DB>&limit=100` và hiện từng file (tên, mở tab mới tới `url`), dòng phụ là tên dự án hoặc "Không gắn dự án".
+- [ ] AC2 · Configured: khối *Tài liệu dự án* ở `/projects/<id>` gọi `GET /api/files?projectId=<id DB>&limit=100` và hiện file của dự án.
+- [ ] AC3 · Cả hai chỗ có đủ trạng thái: chưa kết nối Drive (theo phiên hoặc 403 `drive_not_connected`) → lời mời kết nối; đang tải → khung chờ; lỗi (401 / 5xx / mạng) → câu lỗi + nút Thử lại gọi lại API; rỗng → mời tạo / gắn; rỗng khi ô tìm kiếm có chữ → "không khớp tìm kiếm". Ô tìm kiếm ở top bar lọc theo tên file.
+- [ ] AC4 · Tab Tài liệu ở trang không gian có nút *Tạo tài liệu* mở `openCreate({ kind: "doc", spaceId })` và nút *Gắn file từ Drive* mở `openCreate({ kind: "attach", spaceId })`; ở trang dự án hai nút truyền thêm `projectId`. Sau khi tạo / gắn thành công, danh sách ở trang đang mở hiện file mới mà không cần tải lại trang (invalidate `DRIVE_FILES_QUERY_KEY` có sẵn trúng key của khối mới).
+- [ ] AC5 · Số đếm tài liệu trên hai trang ở `configured` bằng số file trả về (sau lọc tìm kiếm thì vẫn là tổng, không phải số đang hiện); chưa có dữ liệu → "–".
+- [ ] AC6 · Chế độ demo: tab / khối Tài liệu, số đếm và hộp thoại dán liên kết ở dự án y như trước (test cũ giữ xanh, thêm một test khẳng định demo không gọi `/api/files`).
+- [ ] AC7 · typecheck, lint, test, build xanh.
+
+**Tài liệu bị ảnh hưởng:** 02 (dòng 114: tab Tài liệu không còn rỗng ở configured), 04 (khối `ScopedDriveFiles` trong `features/docs`), 06 (giao diện configured gọi `GET /api/files?spaceId|projectId` từ trang không gian / dự án).
+
+## 2. Kế hoạch từng phần
+
+Repo không có agent `planner` (`.claude/agents/` chỉ có `api-builder`, `feature-builder`, `google-integrator`, `layer-reviewer`, `verifier`); kế hoạch do Claude lập từ code đã đọc. Toàn bộ thuộc vùng `src/features` → `feature-builder`.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Khối danh sách file Drive theo phạm vi: hàm thuần chọn dòng phụ theo phạm vi (`scopedFileSubtitle(file, scope)`) và chuỗi số đếm (`driveFileCountLabel(state, total)` → số hoặc "–"); component `ScopedDriveFiles` (tự bọc `<Suspense>`, dùng `useDriveFileList({ spaceId \| projectId, limit: 100 }, query)`, render 6 trạng thái, nút Tạo / Gắn qua `openCreate` + `AttachDriveButton`); hook nhỏ `useScopedDriveFileCount(scope)` dùng chung query key để đếm | `src/features/docs/scoped-drive-files.tsx`, `src/features/docs/scoped-drive-files-state.ts` (+ có thể chỉnh nhẹ `use-drive-files.ts` để trả thêm `total`) | `feature-builder` | `scoped-drive-files-state.test.ts` (dòng phụ 2 phạm vi × dự án có / không; số đếm theo từng trạng thái); `scoped-drive-files.hook.test.tsx` (mock `fetch`: đúng URL theo phạm vi, 6 trạng thái, Thử lại gọi lại, lọc tìm kiếm, nút Tạo / Gắn gọi `openCreate` đúng tham số, invalidate `DRIVE_FILES_QUERY_KEY` → refetch). Đột biến: bỏ `spaceId` khỏi params, đổi thứ tự trạng thái, bỏ invalidate-trúng-key |
+| P2 | Nối vào hai trang: `space-detail.tsx` (`DocsPanel` rẽ demo / configured, badge tab + thẻ thống kê dùng số đếm), `project-detail.tsx` (khối *Tài liệu dự án* rẽ demo / configured, badge + "N tài liệu" ở header). Demo giữ nguyên. Giữ hàm < 50 dòng (tách component con nếu cần) | `src/features/spaces/space-detail.tsx`, `src/features/projects/project-detail.tsx` | `feature-builder` | `space-detail-docs.hook.test.tsx`, `project-detail-docs.hook.test.tsx`: configured → gọi `/api/files?spaceId=` / `?projectId=` với id route, hiện file + số đếm, "–" khi đang tải; demo → không gọi `/api/files`, hiện file store. Đột biến: bỏ nhánh `isDemo`, truyền nhầm `spaceId` cho trang dự án |
+
+Docs 02 / 04 / 06 cập nhật ở bước 7.
+
+Rủi ro / phụ thuộc:
+- `useViewer()` có thể suspend: mọi chỗ gọi `useDriveFileList` / số đếm phải nằm trong `<Suspense>` (trang không gian / dự án hiện không bọc). Fallback của số đếm là "–".
+- Số đếm và danh sách phải dùng **cùng** query key (`driveFilesQueryKey({ spaceId, limit: 100 })`) để chỉ gọi API một lần và cùng được invalidate.
+- `limit` tối đa 100: không gian > 100 file thì số đếm hiện "100" — ghi chú "100+" hay để nguyên là quyết định nhỏ trong P1 (đề xuất: hiện "100+" khi trả đúng 100).
+- Quy tắc test hai tầng: `.test.ts` và `.hook.test.tsx` không trùng tên gốc; đường lỗi chỉ dùng 401 / 403.
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+| P2 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T81 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
