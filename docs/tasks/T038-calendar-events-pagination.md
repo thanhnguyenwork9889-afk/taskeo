@@ -115,7 +115,7 @@ Vòng 1 (`git diff f57feaf..HEAD`, cùng hai reviewer như bước 4): không c�
 
 **Tài liệu đã cập nhật:** 06 (`GET /api/calendar/events`), 02 (giới hạn Calendar), 04 (cây file, hằng `RANGE_EVENTS_*`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `dc5a19e`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T88 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
