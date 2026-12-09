@@ -638,6 +638,60 @@ describe("TaskDrawer · configured · lịch", () => {
   });
 });
 
+// F1 (T041 · P2): hai section anh em (lịch / tài liệu) từng cùng `key={task.id}` → React báo
+// "Encountered two children with the same key" mỗi lần drawer render ở configured.
+const TASK_2 = { ...TASK, id: "t2", title: "Chốt ngân sách", dueDate: "2026-12-20" };
+const LINKED_T2: TaskFileItem = { ...LINKED, driveFileId: "drivefile_0009", name: "Ngân sách 2027", url: null };
+
+function duplicateKeyErrors(spy: { mock: { calls: unknown[][] } }) {
+  return spy.mock.calls.filter((args) => args.some((a) => typeof a === "string" && a.includes("same key")));
+}
+
+describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
+  it("render drawer configured không có console.error trùng key", async () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      const server = fakeServer(() => undefined);
+      server.db.taskFiles = [LINKED];
+      renderInShell(<Drawer id="t1" />, { ...CONFIGURED, driveConnected: true });
+
+      expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
+      expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
+      expect(duplicateKeyErrors(errors)).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("đổi công việc → hai section remount: công tắc không còn khoá của việc cũ, danh sách tài liệu là của việc mới", async () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      const gate = new Promise<void>(() => {}); // PUT của t1 treo mãi: công tắc t1 kẹt ở "đang gửi".
+      const server = fakeServer((url, init) => {
+        if (url === "/api/tasks/t2/files" && (init.method ?? "GET") === "GET") return json({ data: { files: [LINKED_T2] }, error: null });
+        return calendarOk(server.db, gate)(url, init);
+      });
+      server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }, TASK_2];
+      server.db.taskFiles = [LINKED];
+      const { rerender } = renderInShell(<Drawer id="t1" />, { ...CONFIGURED, driveConnected: true });
+
+      await screen.findByRole("link", { name: LINKED.name });
+      await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeDisabled());
+
+      rerender(<Drawer id="t2" />);
+
+      expect(await screen.findByText(LINKED_T2.name)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
+      expect(screen.getByLabelText("Tên công việc")).toHaveValue("Chốt ngân sách");
+      expect(duplicateKeyErrors(errors)).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
 describe("TaskDrawer · demo", () => {
   it("vẫn có công tắc lịch và phần tài liệu liên kết cũ, không gọi API (không có /api/tasks/*/files)", async () => {
     const fetchMock = vi.fn();

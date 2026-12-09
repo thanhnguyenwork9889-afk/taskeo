@@ -150,8 +150,13 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           </label>
         </div>
 
-        <TaskCalendarSection key={task.id} task={task} />
-        {capabilities.taskFileLinks ? <LinkedFiles task={task} files={files} save={save} /> : <TaskFilesSection key={task.id} task={task} />}
+        {/* Key riêng cho từng section anh em (T041 · F1): vẫn remount khi đổi công việc, không trùng key. */}
+        <TaskCalendarSection key={`calendar-${task.id}`} task={task} />
+        {capabilities.taskFileLinks ? (
+          <LinkedFiles task={task} files={files} save={save} />
+        ) : (
+          <TaskFilesSection key={`files-${task.id}`} task={task} />
+        )}
 
         <section>
           <h3 className="mb-4 text-sm font-semibold">Nhật ký hoạt động</h3>
