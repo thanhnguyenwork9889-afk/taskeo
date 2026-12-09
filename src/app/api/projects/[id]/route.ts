@@ -47,6 +47,9 @@ export async function GET(_request: Request, { params }: ProjectRouteContext): P
 /**
  * PATCH /api/projects/[id] { name?, description?, status?, dueDate? } (ít nhất một trường)
  * → 200 { data: Project, error: null } | 404 | 409 trùng tên trong không gian
+ *
+ * Tác dụng phụ (`configured`, best-effort): đổi tên mà dự án có thư mục Drive → đổi tên thư mục theo
+ * (chờ tối đa ~10 s). Drive lỗi / chưa kết nối không đổi mã trạng thái hay hình dạng phản hồi.
  */
 export async function PATCH(request: Request, { params }: ProjectRouteContext): Promise<Response> {
   try {
@@ -71,7 +74,12 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext): 
   }
 }
 
-/** DELETE /api/projects/[id] → 204 (body rỗng) | 404. Công việc của dự án giữ lại với `projectId = null`. */
+/**
+ * DELETE /api/projects/[id] → 204 (body rỗng) | 404. Công việc của dự án giữ lại với `projectId = null`.
+ *
+ * Tác dụng phụ (`configured`, best-effort): thư mục Drive của dự án được giữ lại, đổi tên thành
+ * "… (đã xoá khỏi Taskeo)" (chờ tối đa ~10 s). Drive lỗi không đổi mã trạng thái.
+ */
 export async function DELETE(_request: Request, { params }: ProjectRouteContext): Promise<Response> {
   try {
     const viewer = await getApiUserId();

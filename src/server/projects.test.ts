@@ -3,7 +3,15 @@ import type { ProjectRecord } from "@/domain/project-record";
 
 // Lệnh ghi của createProject chỉ được gọi qua `tx` trong `$transaction`; `db.project` không có
 // `create`, nên gọi nhầm `prisma.project.create` (ngoài transaction) thì test hỏng.
-const { db, tx, provisionSpaceFolder, provisionProjectFolder } = vi.hoisted(() => ({
+const {
+  db,
+  tx,
+  provisionSpaceFolder,
+  provisionProjectFolder,
+  renameDriveFolder,
+  detachDriveFolder,
+  checkDriveFolderUsable,
+} = vi.hoisted(() => ({
   db: {
     space: { findFirst: vi.fn(), updateMany: vi.fn() },
     project: {
@@ -12,7 +20,7 @@ const { db, tx, provisionSpaceFolder, provisionProjectFolder } = vi.hoisted(() =
       count: vi.fn(),
       aggregate: vi.fn(),
       updateMany: vi.fn(),
-      deleteMany: vi.fn(),
+      delete: vi.fn(),
     },
     $transaction: vi.fn(),
   },
@@ -22,10 +30,16 @@ const { db, tx, provisionSpaceFolder, provisionProjectFolder } = vi.hoisted(() =
   },
   provisionSpaceFolder: vi.fn(),
   provisionProjectFolder: vi.fn(),
+  renameDriveFolder: vi.fn(),
+  detachDriveFolder: vi.fn(),
+  checkDriveFolderUsable: vi.fn(),
 }));
 
 vi.mock("@/server/db", () => ({ prisma: db }));
 vi.mock("@/server/google/drive-provision", () => ({ provisionSpaceFolder, provisionProjectFolder }));
+vi.mock("@/server/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
+// `ensureSpaceFolderId` (drive-folder-sync, không mock) kiểm thư mục đã lưu qua module này.
+vi.mock("@/server/google/drive-folder-trash", () => ({ checkDriveFolderUsable }));
 
 import {
   createProject,
@@ -62,7 +76,7 @@ function uniqueViolation(): Error {
 
 /** Mọi lời gọi Prisma phải lọc theo userId; lệnh tạo phải ghi userId vào từng `data`. */
 function expectAllWhereHaveUserId(): void {
-  const mocks = [space.findFirst, space.updateMany, project.findMany, project.findFirst, project.count, project.aggregate, project.updateMany, project.deleteMany];
+  const mocks = [space.findFirst, space.updateMany, project.findMany, project.findFirst, project.count, project.aggregate, project.updateMany, project.delete];
   for (const mock of mocks) {
     for (const [args] of mock.mock.calls) {
       expect(args.where.userId).toBe(USER);
@@ -84,6 +98,9 @@ beforeEach(() => {
   tx.activity.createMany.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }));
   provisionSpaceFolder.mockResolvedValue(null);
   provisionProjectFolder.mockResolvedValue(null);
+  renameDriveFolder.mockResolvedValue(undefined);
+  detachDriveFolder.mockResolvedValue(undefined);
+  checkDriveFolderUsable.mockResolvedValue("ok");
 });
 
 describe("escapeLikePattern", () => {
@@ -663,9 +680,17 @@ describe("createProject", () => {
 });
 
 describe("updateProject", () => {
-  function arrangeUpdate(updated: Partial<ProjectRecord> = {}): void {
+  /** Bản ghi đọc trước của `updateProject` (`{ spaceId, name, driveFolderId }`). */
+  function current(overrides: { name?: string; driveFolderId?: string | null } = {}) {
+    return { spaceId: SPACE, name: "Dự án", driveFolderId: null, ...overrides };
+  }
+
+  function arrangeUpdate(
+    updated: Partial<ProjectRecord> = {},
+    before: { name?: string; driveFolderId?: string | null } = {},
+  ): void {
     project.findFirst
-      .mockResolvedValueOnce({ spaceId: SPACE }) // đọc dự án
+      .mockResolvedValueOnce(current(before)) // đọc dự án
       .mockResolvedValueOnce(null) // kiểm trùng tên (nếu có)
       .mockResolvedValue(record(updated)); // đọc lại
     project.updateMany.mockResolvedValue({ count: 1 });
@@ -693,7 +718,7 @@ describe("updateProject", () => {
   });
 
   it("không có name thì không kiểm trùng; data chỉ có trường gửi lên, không có key undefined", async () => {
-    project.findFirst.mockResolvedValueOnce({ spaceId: SPACE }).mockResolvedValue(record({ status: "DONE" }));
+    project.findFirst.mockResolvedValueOnce(current()).mockResolvedValue(record({ status: "DONE" }));
     project.updateMany.mockResolvedValue({ count: 1 });
 
     await updateProject(USER, "p1", { status: "DONE", description: undefined });
@@ -705,14 +730,14 @@ describe("updateProject", () => {
   });
 
   it("mô tả rỗng → null, dueDate → Date UTC, dueDate null giữ null, bỏ khoá lạ", async () => {
-    project.findFirst.mockResolvedValueOnce({ spaceId: SPACE }).mockResolvedValue(record());
+    project.findFirst.mockResolvedValueOnce(current()).mockResolvedValue(record());
     project.updateMany.mockResolvedValue({ count: 1 });
     const input = { description: "", dueDate: "2026-03-01", spaceId: "s-x", userId: "x" } as unknown as Parameters<
       typeof updateProject
     >[2];
 
     await updateProject(USER, "p1", input);
-    project.findFirst.mockResolvedValueOnce({ spaceId: SPACE }).mockResolvedValue(record());
+    project.findFirst.mockResolvedValueOnce(current()).mockResolvedValue(record());
     await updateProject(USER, "p1", { dueDate: null, description: "Có chữ" });
 
     expect(project.updateMany.mock.calls[0][0].data).toEqual({
@@ -739,14 +764,14 @@ describe("updateProject", () => {
   });
 
   it("updateMany count 0 (bị xoá giữa chừng) → not_found", async () => {
-    project.findFirst.mockResolvedValueOnce({ spaceId: SPACE });
+    project.findFirst.mockResolvedValueOnce(current());
     project.updateMany.mockResolvedValue({ count: 0 });
 
     expect(await updateProject(USER, "p1", { status: "DONE" })).toEqual({ ok: false, reason: "not_found" });
   });
 
   it("tên trùng với dự án khác (kiểm trước) → conflict, không cập nhật", async () => {
-    project.findFirst.mockResolvedValueOnce({ spaceId: SPACE }).mockResolvedValueOnce({ id: "p2" });
+    project.findFirst.mockResolvedValueOnce(current()).mockResolvedValueOnce({ id: "p2" });
 
     expect(await updateProject(USER, "p1", { name: "Trùng" })).toEqual({ ok: false, reason: "conflict" });
     expect(project.updateMany).not.toHaveBeenCalled();
@@ -766,19 +791,122 @@ describe("updateProject", () => {
 
     await expect(updateProject(USER, "p1", { name: "A" })).rejects.toBe(error);
   });
+
+  describe("đổi tên thư mục Drive (best-effort)", () => {
+    it("đổi tên + có driveFolderId → rename với tên mới đã lưu, kind project, sau updateMany", async () => {
+      arrangeUpdate({ name: "Tên mới" }, { name: "Tên cũ", driveFolderId: "folder-p1" });
+
+      const result = await updateProject(USER, "p1", { name: "Tên mới" });
+
+      expect(result).toEqual({ ok: true, project: expect.objectContaining({ name: "Tên mới" }) });
+      expect(project.findFirst.mock.calls[0][0].select).toEqual({ spaceId: true, name: true, driveFolderId: true });
+      expect(renameDriveFolder).toHaveBeenCalledTimes(1);
+      expect(renameDriveFolder).toHaveBeenCalledWith(USER, { folderId: "folder-p1", name: "Tên mới", kind: "project" });
+      expect(project.updateMany.mock.invocationCallOrder[0]).toBeLessThan(renameDriveFolder.mock.invocationCallOrder[0]);
+    });
+
+    it("không gửi name → không rename", async () => {
+      project.findFirst
+        .mockResolvedValueOnce(current({ driveFolderId: "folder-p1" }))
+        .mockResolvedValue(record({ status: "DONE" }));
+      project.updateMany.mockResolvedValue({ count: 1 });
+
+      expect((await updateProject(USER, "p1", { status: "DONE" })).ok).toBe(true);
+      expect(renameDriveFolder).not.toHaveBeenCalled();
+    });
+
+    it("tên giống tên cũ → không rename", async () => {
+      arrangeUpdate({ name: "Tên cũ" }, { name: "Tên cũ", driveFolderId: "folder-p1" });
+
+      expect((await updateProject(USER, "p1", { name: "Tên cũ" })).ok).toBe(true);
+      expect(renameDriveFolder).not.toHaveBeenCalled();
+    });
+
+    it("driveFolderId null → không rename", async () => {
+      arrangeUpdate({ name: "Tên mới" }, { name: "Tên cũ", driveFolderId: null });
+
+      expect((await updateProject(USER, "p1", { name: "Tên mới" })).ok).toBe(true);
+      expect(renameDriveFolder).not.toHaveBeenCalled();
+    });
+
+    it("không thấy dự án / updateMany count 0 / đọc lại null → not_found, không rename", async () => {
+      project.findFirst.mockResolvedValue(null);
+      expect(await updateProject(USER, "p-other", { name: "X" })).toEqual({ ok: false, reason: "not_found" });
+
+      project.findFirst.mockReset();
+      project.findFirst
+        .mockResolvedValueOnce(current({ name: "Tên cũ", driveFolderId: "folder-p1" }))
+        .mockResolvedValueOnce(null);
+      project.updateMany.mockResolvedValue({ count: 0 });
+      expect(await updateProject(USER, "p1", { name: "Tên mới" })).toEqual({ ok: false, reason: "not_found" });
+
+      project.findFirst.mockReset();
+      project.findFirst
+        .mockResolvedValueOnce(current({ name: "Tên cũ", driveFolderId: "folder-p1" }))
+        .mockResolvedValue(null);
+      project.updateMany.mockResolvedValue({ count: 1 });
+      expect(await updateProject(USER, "p1", { name: "Tên mới" })).toEqual({ ok: false, reason: "not_found" });
+
+      expect(renameDriveFolder).not.toHaveBeenCalled();
+    });
+
+    it("trùng tên (kiểm trước) → conflict, không rename", async () => {
+      project.findFirst
+        .mockResolvedValueOnce(current({ name: "Tên cũ", driveFolderId: "folder-p1" }))
+        .mockResolvedValueOnce({ id: "p2" });
+
+      expect(await updateProject(USER, "p1", { name: "Trùng" })).toEqual({ ok: false, reason: "conflict" });
+      expect(renameDriveFolder).not.toHaveBeenCalled();
+    });
+
+    it("updateMany ném P2002 → conflict, không rename", async () => {
+      arrangeUpdate({ name: "A" }, { name: "Tên cũ", driveFolderId: "folder-p1" });
+      project.updateMany.mockRejectedValue(uniqueViolation());
+
+      expect(await updateProject(USER, "p1", { name: "A" })).toEqual({ ok: false, reason: "conflict" });
+      expect(renameDriveFolder).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("deleteProject", () => {
-  it("xoá theo id + userId, true khi có bản ghi bị xoá", async () => {
-    project.deleteMany.mockResolvedValue({ count: 1 });
+  function notFoundError(): Error {
+    return Object.assign(new Error("Record to delete does not exist"), { code: "P2025" });
+  }
+
+  it("xoá theo id + userId (đọc name, driveFolderId cùng bước), true; không có thư mục → không gọi Drive", async () => {
+    project.delete.mockResolvedValue({ name: "Dự án", driveFolderId: null });
 
     expect(await deleteProject(USER, "p1")).toBe(true);
-    expect(project.deleteMany.mock.calls[0][0].where).toEqual({ id: "p1", userId: USER });
+    const args = project.delete.mock.calls[0][0];
+    expect(args.where).toEqual({ id: "p1", userId: USER });
+    expect(args.select).toEqual({ name: true, driveFolderId: true });
+    expect(detachDriveFolder).not.toHaveBeenCalled();
+    expectAllWhereHaveUserId();
   });
 
-  it("false khi id không thuộc người dùng", async () => {
-    project.deleteMany.mockResolvedValue({ count: 0 });
+  it("có driveFolderId → detach với tên CŨ, kind project, sau khi xoá DB", async () => {
+    project.delete.mockResolvedValue({ name: "Tên cũ", driveFolderId: "folder-p1" });
+
+    expect(await deleteProject(USER, "p1")).toBe(true);
+    expect(detachDriveFolder).toHaveBeenCalledTimes(1);
+    expect(detachDriveFolder).toHaveBeenCalledWith(USER, { folderId: "folder-p1", name: "Tên cũ", kind: "project" });
+    expect(project.delete.mock.invocationCallOrder[0]).toBeLessThan(detachDriveFolder.mock.invocationCallOrder[0]);
+  });
+
+  it("P2025 (không có / của người khác) → false, không gọi Drive", async () => {
+    project.delete.mockRejectedValue(notFoundError());
 
     expect(await deleteProject(USER, "p-other")).toBe(false);
+    expect(detachDriveFolder).not.toHaveBeenCalled();
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("lỗi DB khác ném tiếp, không gọi Drive", async () => {
+    const error = new Error("mất kết nối");
+    project.delete.mockRejectedValue(error);
+
+    await expect(deleteProject(USER, "p1")).rejects.toBe(error);
+    expect(detachDriveFolder).not.toHaveBeenCalled();
   });
 });
