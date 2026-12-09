@@ -13,9 +13,12 @@ import {
 } from "./activity-card-query";
 
 const TASKS_BASE: TasksQueryInput = { isDemo: false };
-const ACTIVITIES_BASE: ActivitiesQueryInput = { isDemo: false, limit: ACTIVITY_CARD_ACTIVITY_LIMIT };
+const FROM = "2026-12-02T17:00:00.000Z";
+const FROM_NEXT_DAY = "2026-12-03T17:00:00.000Z";
+const FROM_ENCODED = "2026-12-02T17%3A00%3A00.000Z";
+const ACTIVITIES_BASE: ActivitiesQueryInput = { isDemo: false, limit: ACTIVITY_CARD_ACTIVITY_LIMIT, from: FROM };
 
-/** Mọi phần tử (kể cả bên trong object params) không được chứa ngày hay chuỗi ISO. */
+/** Gộp key thành chuỗi để kiểm có / không có ngày ở bất kỳ phần tử nào (kể cả trong object params). */
 function flattenKey(key: readonly unknown[]): string {
   return JSON.stringify(key);
 }
@@ -46,6 +49,10 @@ describe("activitiesQueryKey", () => {
 
   it("đổi limit → key khác", () => {
     expect(activitiesQueryKey({ limit: 50 })).not.toEqual(activitiesQueryKey({ limit: 200 }));
+  });
+
+  it("đổi from → key khác", () => {
+    expect(activitiesQueryKey({ limit: 200, from: FROM })).not.toEqual(activitiesQueryKey({ limit: 200, from: FROM_NEXT_DAY }));
   });
 });
 
@@ -97,9 +104,9 @@ describe("activitiesQueryOptions", () => {
     expect(activitiesQueryOptions(ACTIVITIES_BASE).enabled).toBe(true);
   });
 
-  it("queryKey mang tiền tố api-activities và chứa limit", () => {
+  it("queryKey mang tiền tố api-activities và chứa limit + from", () => {
     const { queryKey } = activitiesQueryOptions(ACTIVITIES_BASE);
-    expect(queryKey).toEqual(["api-activities", { limit: 200 }]);
+    expect(queryKey).toEqual(["api-activities", { limit: 200, from: FROM }]);
     expect(queryKey.slice(0, API_ACTIVITIES_QUERY_KEY.length)).toEqual([...API_ACTIVITIES_QUERY_KEY]);
   });
 
@@ -109,8 +116,13 @@ describe("activitiesQueryOptions", () => {
     expect(small).not.toEqual(full);
   });
 
-  it("queryKey không chứa ngày / chuỗi ISO", () => {
-    expect(flattenKey(activitiesQueryOptions(ACTIVITIES_BASE).queryKey)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  // Cố ý: sang ngày mới thì cửa sổ 7 ngày dời đi, key đổi để TanStack tải lại đúng cửa sổ mới.
+  it("hai ngày khác nhau (from khác) → hai key khác, cùng tiền tố", () => {
+    const today = activitiesQueryOptions(ACTIVITIES_BASE).queryKey;
+    const tomorrow = activitiesQueryOptions({ ...ACTIVITIES_BASE, from: FROM_NEXT_DAY }).queryKey;
+    expect(tomorrow).not.toEqual(today);
+    expect(tomorrow.slice(0, API_ACTIVITIES_QUERY_KEY.length)).toEqual([...API_ACTIVITIES_QUERY_KEY]);
+    expect(flattenKey(tomorrow)).toContain(FROM_NEXT_DAY);
   });
 
   it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {
@@ -119,14 +131,14 @@ describe("activitiesQueryOptions", () => {
     expect(options.retry).toBe(shouldRetryActivityCard);
   });
 
-  it("queryFn gọi /api/activities?limit=200 và truyền signal của TanStack", async () => {
+  it("queryFn gọi /api/activities?limit=200&from=… và truyền signal của TanStack", async () => {
     const fake = vi.fn(async () => okResponse());
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = activitiesQueryOptions(ACTIVITIES_BASE);
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual([]);
     expect(fake).toHaveBeenCalledWith(
-      "/api/activities?limit=200",
+      `/api/activities?limit=200&from=${FROM_ENCODED}`,
       expect.objectContaining({ signal: controller.signal }),
     );
   });
@@ -136,6 +148,15 @@ describe("activitiesQueryOptions", () => {
     vi.stubGlobal("fetch", fake);
     const { queryFn } = activitiesQueryOptions({ ...ACTIVITIES_BASE, limit: 20 });
     await queryFn({ signal: new AbortController().signal });
-    expect(fake).toHaveBeenCalledWith("/api/activities?limit=20", expect.anything());
+    expect(fake).toHaveBeenCalledWith(`/api/activities?limit=20&from=${FROM_ENCODED}`, expect.anything());
+  });
+
+  it("không có from → queryFn gọi URL cũ, key không mang from", async () => {
+    const fake = vi.fn(async () => okResponse());
+    vi.stubGlobal("fetch", fake);
+    const options = activitiesQueryOptions({ isDemo: false, limit: 200 });
+    await options.queryFn({ signal: new AbortController().signal });
+    expect(fake).toHaveBeenCalledWith("/api/activities?limit=200", expect.anything());
+    expect(flattenKey(options.queryKey)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });

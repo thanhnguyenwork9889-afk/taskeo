@@ -12,8 +12,10 @@ export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 // import cũ không phải sửa. Chỉ thẻ này **fetch** dưới hai key đó: hộp thoại tìm kiếm và lớp
 // workspace dùng key riêng vì khác `queryFn` / lớp lỗi (xem ghi chú ở `query-keys.ts`).
 //
-// Key **không** chứa ngày: hai route trả toàn bộ dữ liệu của người dùng, `today` chỉ tham gia lúc
-// tính ở client — nhét ngày vào key sẽ tải lại cùng một dữ liệu mỗi khi sang ngày mới.
+// Key của tasks không chứa ngày (route trả toàn bộ công việc, `today` chỉ tham gia lúc tính ở client).
+// Key của activities **cố ý** chứa `from` (T039): nhật ký chỉ tải trong cửa sổ 7 ngày, nên sang ngày
+// mới thì cửa sổ dời đi, key đổi và TanStack tải lại đúng cửa sổ mới. Tiền tố
+// `API_ACTIVITIES_QUERY_KEY` giữ nguyên nên các chỗ invalidate theo tiền tố vẫn trúng.
 
 /**
  * Số liệu công việc đổi thường xuyên hơn lịch hôm nay (T020 dùng 5 phút): đánh dấu hoàn thành
@@ -22,13 +24,13 @@ export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 export const ACTIVITY_CARD_STALE_TIME_MS = 60_000;
 
 /**
- * Lấy tối đa số hoạt động mà server cho phép trong một lượt — đây là trần cứng, muốn hơn phải
- * sửa server (ngoài phạm vi T022). Biểu đồ chỉ đếm `task_done`, nên người dùng có nhiều hoạt động
- * khác có thể bị cắt mất các ngày đầu của cửa sổ 7 ngày; P3 có hàm phát hiện trường hợp đó.
+ * Lấy tối đa số hoạt động mà server cho phép trong một lượt — đây là trần cứng. Chỉ tải trong cửa sổ
+ * 7 ngày (`from`), nhưng người dùng có hơn chừng ấy hoạt động trong cửa sổ vẫn bị cắt mất các ngày đầu;
+ * `activityWindowComplete` phát hiện việc chạm trần để thẻ cảnh báo.
  */
 export const ACTIVITY_CARD_ACTIVITY_LIMIT = ACTIVITY_LIST_MAX;
 
-/** Key đầy đủ của nhật ký hoạt động theo tham số (`limit` khác là key khác). */
+/** Key đầy đủ của nhật ký hoạt động theo tham số (`limit` hoặc `from` khác là key khác). */
 export function activitiesQueryKey<P>(params: P): readonly [...typeof API_ACTIVITIES_QUERY_KEY, P] {
   return [...API_ACTIVITIES_QUERY_KEY, params];
 }
@@ -54,13 +56,15 @@ export interface ActivitiesQueryInput {
   isDemo: boolean;
   /** Số hoạt động tối đa muốn lấy, thường là `ACTIVITY_CARD_ACTIVITY_LIMIT`. */
   limit: number;
+  /** Mốc đầu cửa sổ (ISO có múi giờ), thường là `activityWindowFrom(today)`; bỏ trống → không lọc. */
+  from?: string;
 }
 
-/** Nhật ký hoạt động gần nhất cho biểu đồ 7 ngày; chỉ bật ở chế độ configured. */
-export function activitiesQueryOptions({ isDemo, limit }: ActivitiesQueryInput) {
+/** Nhật ký hoạt động trong cửa sổ 7 ngày cho biểu đồ; chỉ bật ở chế độ configured. */
+export function activitiesQueryOptions({ isDemo, limit, from }: ActivitiesQueryInput) {
   return {
-    queryKey: activitiesQueryKey({ limit }),
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<Activity[]> => fetchActivities({ limit }, signal),
+    queryKey: activitiesQueryKey({ limit, from }),
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<Activity[]> => fetchActivities({ limit, from }, signal),
     retry: shouldRetryActivityCard,
     staleTime: ACTIVITY_CARD_STALE_TIME_MS,
     enabled: !isDemo,

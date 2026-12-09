@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addDays, toISODate } from "@/domain/dates";
+import { completionWindowStart } from "@/domain/stats";
 import type { Activity } from "@/domain/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 import {
   activityCardErrorInfo,
   activityCardViewState,
   activityWindowComplete,
+  activityWindowFrom,
   pickActivityCardError,
   type ActivityCardStateInput,
   type ActivityQueryState,
@@ -143,68 +145,58 @@ function at(date: string): string {
 }
 
 describe("activityWindowComplete", () => {
-  const WINDOW_START = "2026-11-25";
+  // Server đã lọc `createdAt >= from` (đầu cửa sổ), nên mọi phần tử đều nằm trong cửa sổ: chạm trần
+  // nghĩa là các ngày cũ hơn trong cửa sổ có thể đã bị cắt, bất kể bản ghi cũ nhất rơi vào ngày nào.
 
   it("danh sách rỗng → đủ", () => {
-    expect(activityWindowComplete([], 200, WINDOW_START)).toBe(true);
+    expect(activityWindowComplete([], 200)).toBe(true);
   });
 
-  it("chưa chạm trần → đủ dù bản ghi cũ nhất muộn hơn đầu cửa sổ", () => {
+  it("chưa chạm trần (length < limit) → đủ", () => {
     const list = [activity("a", at("2026-11-30")), activity("b", at("2026-11-29"))];
-    expect(activityWindowComplete(list, 200, WINDOW_START)).toBe(true);
+    expect(activityWindowComplete(list, 200)).toBe(true);
+    expect(activityWindowComplete(list, 3)).toBe(true);
   });
 
-  it("chạm trần nhưng bản ghi cũ nhất trước đầu cửa sổ → đủ", () => {
+  it("length === limit → chưa đủ, kể cả khi bản ghi cũ nhất trước đầu cửa sổ cũ (logic cũ coi là đủ)", () => {
+    // Ca đột biến: logic cũ so ngày cũ nhất với đầu cửa sổ và trả `true` ở đây → bỏ sót cảnh báo.
     const list = [activity("a", at("2026-11-30")), activity("b", at("2026-11-20"))];
-    expect(activityWindowComplete(list, 2, WINDOW_START)).toBe(true);
+    expect(activityWindowComplete(list, 2)).toBe(false);
   });
 
-  it("chạm trần và bản ghi cũ nhất sau đầu cửa sổ → chưa đủ", () => {
-    const list = [activity("a", at("2026-11-30")), activity("b", at("2026-11-28"))];
-    expect(activityWindowComplete(list, 2, WINDOW_START)).toBe(false);
-  });
-
-  it("bản ghi cũ nhất đúng bằng đầu cửa sổ → đủ", () => {
-    const list = [activity("a", at("2026-11-30")), activity("b", at(WINDOW_START))];
-    expect(activityWindowComplete(list, 2, WINDOW_START)).toBe(true);
-  });
-
-  it("danh sách không sắp xếp, bản ghi cũ nhất nằm giữa → vẫn tính đúng", () => {
-    const list = [
-      activity("a", at("2026-11-30")),
-      activity("b", at("2026-11-20")),
-      activity("c", at("2026-11-29")),
-    ];
-    expect(activityWindowComplete(list, 3, WINDOW_START)).toBe(true);
-  });
-
-  it("createdAt rác bị bỏ qua khi tìm ngày nhỏ nhất", () => {
-    const list = [activity("a", "không phải ngày"), activity("b", at("2026-11-28"))];
-    expect(activityWindowComplete(list, 2, WINDOW_START)).toBe(false);
-  });
-
-  it("tất cả createdAt đều rác → đủ (không suy luận được)", () => {
+  it("length === limit với createdAt rác → vẫn chưa đủ (không dựa vào ngày)", () => {
     const list = [activity("a", "rác"), activity("b", "")];
-    expect(activityWindowComplete(list, 2, WINDOW_START)).toBe(true);
-  });
-
-  it.each([0, -1])("limit = %i → đủ (không suy luận được)", (limit) => {
-    const list = [activity("a", at("2026-11-30"))];
-    expect(activityWindowComplete(list, limit, WINDOW_START)).toBe(true);
-  });
-
-  it("mốc UTC rơi sang ngày khác ở giờ địa phương → so theo **ngày địa phương** của mốc đó", () => {
-    // 18:00Z là 01:00 hôm sau ở UTC+7: ngày kỳ vọng phải tính bằng chính `toISODate`,
-    // viết cứng chuỗi ngày thì test sẽ đỏ / xanh tuỳ múi giờ của máy chạy.
-    const instant = "2026-11-25T18:00:00.000Z";
-    const localDay = toISODate(new Date(instant));
-    const list = [activity("a", at("2026-12-10")), activity("b", instant)];
-    expect(activityWindowComplete(list, 2, localDay)).toBe(true);
-    expect(activityWindowComplete(list, 2, addDays(localDay, -1))).toBe(false);
+    expect(activityWindowComplete(list, 2)).toBe(false);
   });
 
   it("vượt trần (length > limit) vẫn coi là chạm trần", () => {
     const list = [activity("a", at("2026-11-30")), activity("b", at("2026-11-29"))];
-    expect(activityWindowComplete(list, 1, WINDOW_START)).toBe(false);
+    expect(activityWindowComplete(list, 1)).toBe(false);
+  });
+
+  it.each([0, -1])("limit = %i → đủ (không suy luận được)", (limit) => {
+    const list = [activity("a", at("2026-11-30"))];
+    expect(activityWindowComplete(list, limit)).toBe(true);
+    expect(activityWindowComplete([], limit)).toBe(true);
+  });
+});
+
+describe("activityWindowFrom", () => {
+  it.each(["2026-12-09", "2026-03-01", "2027-01-03"])("today = %s → 0 giờ địa phương của ngày today − 6", (today) => {
+    const from = activityWindowFrom(today);
+    const parsed = new Date(from);
+    expect(parsed.getHours()).toBe(0);
+    expect(parsed.getMinutes()).toBe(0);
+    expect(parsed.getSeconds()).toBe(0);
+    expect(parsed.getMilliseconds()).toBe(0);
+    expect(toISODate(parsed)).toBe(addDays(today, -6));
+  });
+
+  it("trả chuỗi ISO có múi giờ (Z) để server nhận được", () => {
+    expect(activityWindowFrom("2026-12-09")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
+
+  it("khớp ngày đầu cửa sổ của biểu đồ (completionWindowStart)", () => {
+    expect(toISODate(new Date(activityWindowFrom("2026-12-09")))).toBe(completionWindowStart("2026-12-09"));
   });
 });

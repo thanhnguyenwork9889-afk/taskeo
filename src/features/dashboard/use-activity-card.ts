@@ -1,10 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useViewer } from "@/components/layout/ui-context";
+import { useUI, useViewer } from "@/components/layout/ui-context";
 import type { Activity, Task } from "@/domain/types";
 import { ACTIVITY_CARD_ACTIVITY_LIMIT, activitiesQueryOptions, tasksQueryOptions } from "./activity-card-query";
-import { activityCardViewState, pickActivityCardError, type ActivityCardViewState } from "./activity-card-state";
+import {
+  activityCardViewState,
+  activityWindowFrom,
+  pickActivityCardError,
+  type ActivityCardViewState,
+} from "./activity-card-state";
 
 export interface ActivityCardData {
   state: ActivityCardViewState;
@@ -18,14 +23,17 @@ export interface ActivityCardData {
 }
 
 /**
- * Số liệu cho thẻ "Hoạt động của tôi": gọi `GET /api/tasks` + `GET /api/activities` (chỉ khi
+ * Số liệu cho thẻ "Hoạt động của tôi": gọi `GET /api/tasks` + `GET /api/activities?from=` (chỉ khi
  * configured) rồi gộp hai query thành một trạng thái hiển thị. Trả dữ liệu thô để thẻ tự tính
  * `summarizeTasks` / `completionsByDay`. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
  */
 export function useActivityCard(): ActivityCardData {
   const { isDemo } = useViewer();
+  const { today } = useUI();
+  // Chỉ tải hoạt động trong cửa sổ 7 ngày; `from` nằm trong key nên sang ngày mới thẻ tự tải lại.
+  const from = activityWindowFrom(today);
   const tasksQuery = useQuery(tasksQueryOptions({ isDemo }));
-  const activitiesQuery = useQuery(activitiesQueryOptions({ isDemo, limit: ACTIVITY_CARD_ACTIVITY_LIMIT }));
+  const activitiesQuery = useQuery(activitiesQueryOptions({ isDemo, limit: ACTIVITY_CARD_ACTIVITY_LIMIT, from }));
   const state = activityCardViewState({
     isDemo,
     tasks: { status: tasksQuery.status, error: tasksQuery.error, hasData: tasksQuery.data !== undefined },

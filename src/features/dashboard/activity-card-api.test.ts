@@ -96,6 +96,23 @@ describe("activitiesUrl", () => {
     expect(activitiesUrl({ limit: 7 })).toBe("/api/activities?limit=7");
     expect(activitiesUrl(LIMIT)).toBe(`/api/activities?limit=${ACTIVITY_LIST_MAX}`);
   });
+
+  it("không có from → URL như cũ, không có tham số from", () => {
+    expect(activitiesUrl({ limit: 200, from: undefined })).toBe("/api/activities?limit=200");
+    expect(activitiesUrl({ limit: 200 })).not.toContain("from");
+  });
+
+  it("from dạng Z → nối sau limit, `:` được encode", () => {
+    expect(activitiesUrl({ limit: 200, from: "2026-12-02T17:00:00.000Z" })).toBe(
+      "/api/activities?limit=200&from=2026-12-02T17%3A00%3A00.000Z",
+    );
+  });
+
+  it("from có `+hh:mm` → `+` encode thành %2B (không bị đọc thành dấu cách)", () => {
+    const url = activitiesUrl({ limit: 200, from: "2026-12-03T00:00:00+07:00" });
+    expect(url).toBe("/api/activities?limit=200&from=2026-12-03T00%3A00%3A00%2B07%3A00");
+    expect(new URL(url, "http://x").searchParams.get("from")).toBe("2026-12-03T00:00:00+07:00");
+  });
 });
 
 describe("ActivityCardRequestError", () => {
@@ -240,6 +257,15 @@ describe("fetchActivities", () => {
     expect(fake).toHaveBeenCalledWith(
       "/api/activities?limit=200",
       expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
+    );
+  });
+
+  it("có from → gọi URL kèm from đã encode", async () => {
+    const fake = stubFetch(jsonResponse({ data: [], error: null }));
+    await fetchActivities({ limit: 200, from: "2026-12-02T17:00:00.000Z" });
+    expect(fake).toHaveBeenCalledWith(
+      "/api/activities?limit=200&from=2026-12-02T17%3A00%3A00.000Z",
+      expect.anything(),
     );
   });
 

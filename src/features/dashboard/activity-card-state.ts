@@ -1,4 +1,5 @@
-import { toISODate } from "@/domain/dates";
+import { startOfLocalDayIso } from "@/domain/dates";
+import { completionWindowStart } from "@/domain/stats";
 import type { Activity, ISODate } from "@/domain/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 
@@ -76,31 +77,24 @@ export function activityCardErrorInfo(error: unknown): ActivityCardErrorInfo {
   return { message: TRANSIENT_MESSAGE, canRetry: true };
 }
 
-/** Ngày địa phương nhỏ nhất trong danh sách; bỏ qua `createdAt` không parse được. `null` nếu bỏ hết. */
-function oldestActivityDate(activities: Activity[]): ISODate | null {
-  let oldest: ISODate | null = null;
-  for (const activity of activities) {
-    const date = new Date(activity.createdAt);
-    if (Number.isNaN(date.getTime())) continue;
-    const iso = toISODate(date);
-    if (oldest === null || iso < oldest) oldest = iso;
-  }
-  return oldest;
+/**
+ * Mốc `from` gửi cho `GET /api/activities`: 0 giờ (giờ máy người dùng) của ngày đầu cửa sổ biểu đồ,
+ * dạng ISO có `Z`. Ngày đầu lấy từ `completionWindowStart` của `domain/stats` để không lệch với biểu đồ.
+ */
+export function activityWindowFrom(today: ISODate): string {
+  return startOfLocalDayIso(completionWindowStart(today));
 }
 
 /**
- * Cửa sổ thống kê đã được phủ đủ chưa. `false` **chỉ khi** danh sách đã chạm trần `limit` *và* bản ghi
- * cũ nhất vẫn muộn hơn `windowStart` — khi đó các ngày đầu cửa sổ có thể bị đếm thiếu, nên thẻ cần
- * cảnh báo. Không giả định danh sách đã sắp xếp: lấy **ngày nhỏ nhất** trong danh sách, không lấy
- * phần tử cuối. Danh sách rỗng, `limit <= 0` hoặc mọi `createdAt` đều hỏng → `true` (không suy ra được gì).
+ * Cửa sổ thống kê đã được phủ đủ chưa. Danh sách được tải với `?from=` = đầu cửa sổ
+ * (`activityWindowFrom`), nên **mọi** phần tử đã nằm trong cửa sổ, và server lọc `type` ngay trong
+ * truy vấn nên "đủ `limit` phần tử" ⇔ "đã chạm trần". Chạm trần (`length >= limit`) → các ngày cũ hơn
+ * trong cửa sổ có thể bị cắt → `false`, thẻ cảnh báo. `length < limit` → đủ. `limit <= 0` → `true`
+ * (không suy ra được gì).
  *
- * Hạn chế đã biết: `length < limit` có thể bỏ sót cảnh báo, vì server loại bản ghi `type` lạ **sau**
- * `take: limit` (`server/activities.ts`) nên một lượt đã chạm trần vẫn có thể trả về ít hơn `limit`
- * phần tử. Muốn chắc chắn phải để server báo (`?from=` hoặc cờ `hasMore`) — ngoài phạm vi T022.
+ * Đúng `limit` phần tử thì vẫn cảnh báo dù có thể cửa sổ chỉ có đúng chừng ấy: dương tính giả được
+ * chấp nhận, đổi lại không bao giờ bỏ sót.
  */
-export function activityWindowComplete(activities: Activity[], limit: number, windowStart: ISODate): boolean {
-  if (limit <= 0 || activities.length < limit || activities.length === 0) return true;
-  const oldest = oldestActivityDate(activities);
-  if (oldest === null) return true;
-  return oldest <= windowStart;
+export function activityWindowComplete(activities: Activity[], limit: number): boolean {
+  return limit <= 0 || activities.length < limit;
 }
