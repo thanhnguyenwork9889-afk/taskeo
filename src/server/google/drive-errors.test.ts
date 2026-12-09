@@ -8,6 +8,7 @@ import {
   classifyDriveError,
   driveErrorLogFields,
   driveErrorReason,
+  isDriveFileUnavailable,
   isDriveRateLimitReason,
   isInvalidGrantError,
   isSilentDriveError,
@@ -292,6 +293,39 @@ describe("isDriveRateLimitReason", () => {
 
   it.each(["forbidden", "insufficientFilePermissions", "appNotAuthorizedToFile", "invalid", "badRequest", undefined] as const)("%s → false", (reason) => {
     expect(isDriveRateLimitReason(reason)).toBe(false);
+  });
+});
+
+describe("isDriveFileUnavailable", () => {
+  it("404 → true", () => {
+    expect(isDriveFileUnavailable(gaxiosLike({ status: 404, symbol: true }))).toBe(true);
+  });
+
+  it.each(["forbidden", "insufficientFilePermissions", "appNotAuthorizedToFile", "lạ"])("403 reason %s → true", (reason) => {
+    expect(isDriveFileUnavailable(gaxiosWithReason({ responseReason: reason }))).toBe(true);
+  });
+
+  it("403 không có reason → true", () => {
+    expect(isDriveFileUnavailable(gaxiosLike({ status: 403, symbol: true }))).toBe(true);
+  });
+
+  it.each(["rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded", "quotaExceeded", "sharingRateLimitExceeded"])(
+    "403 rate limit %s → false",
+    (reason) => {
+      expect(isDriveFileUnavailable(gaxiosWithReason({ responseReason: reason }))).toBe(false);
+    },
+  );
+
+  it.each([400, 401, 429, 500, 503])("gaxios %i → false", (status) => {
+    expect(isDriveFileUnavailable(gaxiosLike({ status, symbol: true }))).toBe(false);
+  });
+
+  it("lỗi không phải gaxios có status 404 → false", () => {
+    expect(isDriveFileUnavailable(Object.assign(new Error("x"), { status: 404 }))).toBe(false);
+  });
+
+  it.each([null, undefined, "404", {}, new GoogleNotConnectedError()])("giá trị khác %# → false, không ném", (value) => {
+    expect(isDriveFileUnavailable(value)).toBe(false);
   });
 });
 

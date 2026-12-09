@@ -71,7 +71,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `49f20e0` | drive-files.test (isUnlinkableShortcut, withTargetState, isDriveFileItem targetMissing), labels.test; 8 đột biến đều đỏ (bỏ kiểm trashed / cha / mimeType, bỏ chặn file thường, mutate, cờ cho mọi lối tắt, isDriveFileItem lỏng / chặt) | ✅ | ✅ | ✅ 4016 | ✅ |
 
 ## 4. Review code
 

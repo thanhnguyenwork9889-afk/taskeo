@@ -17,7 +17,7 @@ import {
   classifyDriveError,
   driveErrorLogFields,
   driveErrorReason,
-  isDriveRateLimitReason,
+  isDriveFileUnavailable,
   isSilentDriveError,
 } from "./drive-errors";
 import type { DriveFilesClient } from "./drive-folders";
@@ -27,7 +27,6 @@ const RESOLVE_LOG_MESSAGE = "[google/drive] Không đọc được file Drive đ
 const FORBIDDEN_LOG_MESSAGE = "[google/drive] Không đọc được file đích (403, kiểm tra appId Google Picker)";
 
 const HTTP_FORBIDDEN = 403;
-const HTTP_NOT_FOUND = 404;
 
 export type TargetCheck =
   | { status: "invalid_target" }
@@ -64,15 +63,9 @@ async function getFileOrInvalid(
     const { data } = await drive.files.get({ fileId, fields }, { signal });
     return { status: "ok", data };
   } catch (error) {
-    const info = classifyDriveError(error);
-    if (info.kind !== "google") throw error;
-    if (info.status === HTTP_NOT_FOUND) return { status: "invalid_target" };
-    if (info.status === HTTP_FORBIDDEN) {
-      if (isDriveRateLimitReason(driveErrorReason(error))) throw error;
-      console.error(FORBIDDEN_LOG_MESSAGE, logFields(userId, error));
-      return { status: "invalid_target" };
-    }
-    throw error;
+    if (!isDriveFileUnavailable(error)) throw error;
+    if (classifyDriveError(error).status === HTTP_FORBIDDEN) console.error(FORBIDDEN_LOG_MESSAGE, logFields(userId, error));
+    return { status: "invalid_target" };
   }
 }
 
