@@ -153,9 +153,11 @@ interface CalendarReadValue<T extends CalendarEvent> {
  * `CALENDAR_TOTAL_TIMEOUT_MS` và cùng một `signal`. Hai hàm chỉ khác `maxResults`, `maxPages`, hàm
  * map và hai chuỗi thông báo (`CalendarReadSpec`); mọi bất biến an toàn nằm ở đây nên không lệch nhau.
  *
- * Dừng đọc khi `nextPageToken` vắng / không phải chuỗi / rỗng / trùng một token đã gửi (Google lặp
- * lại, kể cả chu kỳ A → B → A → không đọc lại trang), hoặc khi đã gọi đủ `maxPages` (khi đó `truncated` = trang cuối vẫn còn
- * token hợp lệ — nghĩa là *có thể* còn sự kiện: Google có thể trả token cho một trang rỗng). Bất kỳ trang nào lỗi / quá hạn thì cả lần đọc thất bại: không trả nửa chừng.
+ * Dừng đọc khi `nextPageToken` vắng / không phải chuỗi / rỗng, hoặc trùng một token đã gửi
+ * (Google lặp lại, kể cả theo chu kỳ A, B, A: không đọc lại trang và **không** báo `truncated`).
+ * Đã gọi đủ `maxPages` mà còn token hợp lệ thì dừng với `truncated: true` — nghĩa là *có thể*
+ * còn sự kiện (Google có thể trả token cho một trang rỗng). Bất kỳ trang nào lỗi / quá hạn thì
+ * cả lần đọc thất bại: không trả nửa chừng.
  *
  * `null` từ `work` nghĩa là chưa có scope — phân biệt được với "có scope, lịch trống" (`[]`).
  * Không bao giờ ném.

@@ -916,6 +916,7 @@ describe("getCalendarEventsInRange · phân trang (T038)", () => {
     expect(result).toMatchObject({ status: "ok", truncated: false });
     expect(eventIds(result)).toEqual(["p1", "p2", "p3"]);
   });
+
   it("AC4 · nextPageToken trùng token vừa gửi → dừng, không gọi thêm", async () => {
     const { calendar, list } = fakeCalendar();
     list
