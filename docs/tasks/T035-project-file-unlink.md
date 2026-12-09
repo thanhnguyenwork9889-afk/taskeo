@@ -130,7 +130,7 @@ Không còn CRITICAL / HIGH → sang bước 7.
 
 **Tài liệu đã cập nhật:** 02 (bỏ gắn = thùng rác, kiểm file đích, chi phí gọi Drive), 04 (file mới ở server / google / features, route `[id]/`), 06 (`DELETE /api/files/[id]`, `targetMissing` trong `GET /api/files`).
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `a9cdd6c`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T83 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
