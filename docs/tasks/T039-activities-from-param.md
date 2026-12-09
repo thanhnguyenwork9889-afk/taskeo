@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T039-activities-from-param` |
 | Tạo từ | `develop` @ `4e6a713` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T90** "Activities: thêm ?from= hoặc cờ hasMore để không sót khi chạm trần 200".
@@ -99,11 +99,15 @@ Không có CRITICAL / HIGH. `layer-reviewer` và security: không có phát hi�
 
 ## 5. Fix bug
 
+Diff trước bước 5: `bccbcbb`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: thêm `use-activity-card.hook.test.tsx` (3 test: URL `?limit=200&from=<activityWindowFrom(today)>` ở configured; demo không gọi `fetch`; đổi sang ngày sau → request mới với `from` mới). Đột biến: bỏ `from` trong hook → 2 test đỏ | `e0b114d` |
+| R2 | đã sửa: `placeholderData: keepPreviousData` cho `activitiesQueryOptions` (tasks không đổi); test query khẳng định `keepPreviousData`, test hook: trong lúc chờ cửa sổ mới vẫn `ready` với dữ liệu cũ, `/api/tasks` không gọi lại. Đột biến: bỏ dòng → test query + test hook đỏ | `e0b114d` |
+| R3 | bỏ qua: không tái hiện được — `timestamp` PostgreSQL nhận năm 0 (= 1 TCN), không ra 500 | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4380 (164 file) · build ✅. `tsc --listFilesOnly` có in `use-activity-card.hook.test.tsx` (file được kiểm kiểu).
 
 ## 6. Review lại
 
