@@ -68,7 +68,7 @@ Rủi ro / phụ thuộc:
 - Fetch giả (`vi.stubGlobal("fetch", …)`) phải tự reject khi `init.signal` abort, nếu không ca treo làm treo cả test.
 - Nhánh dự phòng không có `AbortSignal.any`: nhớ `vi.unstubAllGlobals`.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 
 ## 3. Thực hiện + kiểm thử
 
