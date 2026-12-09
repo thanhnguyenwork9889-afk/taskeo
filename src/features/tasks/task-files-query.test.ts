@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { shouldRetryApiQuery } from "@/components/layout/api-envelope";
+import { ApiEnvelopeError, shouldRetryApiQuery } from "@/components/layout/api-envelope";
+import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
 import type { TaskFileItem } from "@/domain/types";
 import { fetchTaskFiles } from "./task-files-api";
-import { taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";
+import { shouldRetryTaskFilesQuery, taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";
 
 vi.mock("./task-files-api", () => ({ fetchTaskFiles: vi.fn() }));
 
@@ -24,9 +25,33 @@ describe("taskFilesQueryOptions", () => {
     expect(fetchTaskFiles).toHaveBeenCalledWith("t1", signal);
   });
 
-  it("khoá và retry dùng chung với phần còn lại của app", () => {
+  it("khoá theo id công việc, retry riêng của query file", () => {
     const options = taskFilesQueryOptions("t1");
     expect(options.queryKey).toEqual(taskFilesQueryKey("t1"));
-    expect(options.retry).toBe(shouldRetryApiQuery);
+    expect(options.retry).toBe(shouldRetryTaskFilesQuery);
+  });
+});
+
+describe("shouldRetryTaskFilesQuery", () => {
+  it("quá hạn phía client (status 0 + CREATE_DOC_TIMEOUT_CODE) → không thử lại", () => {
+    const timeout = new ApiEnvelopeError("quá lâu", 0, CREATE_DOC_TIMEOUT_CODE);
+    expect(shouldRetryTaskFilesQuery(0, timeout)).toBe(false);
+  });
+
+  it.each([
+    ["lỗi mạng (TypeError)", new TypeError("Failed to fetch")],
+    ["status 0 không có code quá hạn", new ApiEnvelopeError("mạng", 0)],
+    ["5xx", new ApiEnvelopeError("lỗi máy chủ", 500)],
+    ["401", new ApiEnvelopeError("chưa đăng nhập", 401, "UNAUTHORIZED")],
+  ])("%s → giống hệt shouldRetryApiQuery", (_name, error) => {
+    for (const failureCount of [0, 1]) {
+      expect(shouldRetryTaskFilesQuery(failureCount, error)).toBe(shouldRetryApiQuery(failureCount, error));
+    }
+  });
+
+  it("đúng giá trị mong đợi: 5xx thử lại 1 lần, 401 không thử lại", () => {
+    expect(shouldRetryTaskFilesQuery(0, new ApiEnvelopeError("x", 500))).toBe(true);
+    expect(shouldRetryTaskFilesQuery(1, new ApiEnvelopeError("x", 500))).toBe(false);
+    expect(shouldRetryTaskFilesQuery(0, new ApiEnvelopeError("x", 401))).toBe(false);
   });
 });
