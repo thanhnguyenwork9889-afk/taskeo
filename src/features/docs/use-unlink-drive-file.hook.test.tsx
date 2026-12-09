@@ -81,8 +81,9 @@ describe("useUnlinkDriveFile (T037)", () => {
     await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
     // Chỉ chờ lượt bị chặn tới cổng — không đòi khoá kia xong trước, để không ràng buộc gọi song song.
     await waitFor(() => expect(blockedReached).toBe(true));
-    // Xả vài lượt microtask để mutation (nếu không chờ lượt bị chặn) kịp hết pending.
-    for (let i = 0; i < 5; i += 1) await act(async () => {});
+    // Một nhịp macrotask: notifyManager của TanStack báo thay đổi `useMutationState` qua `setTimeout(0)`,
+    // nên mutation không chờ lượt bị chặn sẽ kịp hết pending và lộ ra ở dòng dưới (xả microtask là không đủ).
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(result.current.pendingIds).toEqual([FILE.id]);
 
     await act(async () => gate.resolve());
