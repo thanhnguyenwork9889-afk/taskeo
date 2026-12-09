@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T039-activities-from-param` |
 | Tạo từ | `develop` @ `4e6a713` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T90** "Activities: thêm ?from= hoặc cờ hasMore để không sót khi chạm trần 200".
@@ -83,6 +83,7 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 | P1 | `c11ef4e` | +27 (`validation.test.ts` 19, `dates.test.ts` 8); đột biến: bỏ `offset` → 4 đỏ, bỏ `from` → 17, bỏ key `"from"` → 3, bỏ transform `Date` → 6, `Date.UTC` → 7, giữa trưa → 7 | ✅ | ✅ | ✅ 4358 | ✅ |
 | P2 | `22e6ca2` | +3 server (`type.in`, `createdAt.gte`, không `from` → không lọc thời gian), +9 route (5 `from` sai → 400, lặp → 400, rỗng / thiếu, `%2B07:00`); sửa 4 khẳng định cũ; đột biến: bỏ `type.in` → 3 đỏ, bỏ `gte` → 1, route không truyền `from` → 1 | ✅ | ✅ | ✅ 4376 | ✅ |
 | P3 | `710ec1d` | api +4, query +3 / sửa 4, state viết lại `activityWindowComplete` + `activityWindowFrom`; đột biến: logic cũ → 2 đỏ, bỏ `from` khỏi URL → 5, khỏi key → 2, `from` = hôm nay → 4. Agent để sót đột biến M4 và một `cp -i` treo; đã dừng agent, đối chiếu bản sao, khôi phục 1 dòng trước khi chạy verifier | ✅ | ✅ | ✅ 4376 | ✅ |
+| P4 | `c670939` | — (chỉ docs 06, 04) | — | — | — | — |
 
 ## 4. Review code
 
