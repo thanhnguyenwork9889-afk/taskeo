@@ -58,13 +58,13 @@ Rủi ro / phụ thuộc:
 - `limit` tối đa 100: không gian > 100 file thì số đếm hiện "100" — ghi chú "100+" hay để nguyên là quyết định nhỏ trong P1 (đề xuất: hiện "100+" khi trả đúng 100).
 - Quy tắc test hai tầng: `.test.ts` và `.hook.test.tsx` không trùng tên gốc; đường lỗi chỉ dùng 401 / 403.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | (commit này) | `scoped-drive-files-state.test.ts` (20, node), `scoped-drive-files.hook.test.tsx` (17, jsdom). Đột biến: (a) bỏ `spaceId` khỏi params → đỏ 3; (b) số đếm khi loading → đỏ 3; (c) dòng phụ không gian dùng `driveFileSubtitle` → đỏ 3; (d) số đếm dùng key khác thật (`limit: 99`) → đỏ 5 (thử `kind: undefined` vẫn xanh vì `hashKey` bỏ `undefined` — không phải key khác). Ca Thử lại dùng 502 vì `driveFilesErrorInfo` ẩn nút với mọi 4xx; query không retry `ApiRequestError` nên không chập chờn | ✅ | ✅ | ✅ 3984 | ✅ |
 | P2 | | | | | | |
 
 ## 4. Review code

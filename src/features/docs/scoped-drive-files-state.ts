@@ -1,0 +1,35 @@
+import type { DriveFileItem } from "@/domain/types";
+import type { DriveFilesParams } from "./drive-files-api";
+import type { DriveFilesViewState } from "./drive-files-state";
+
+// Phần thuần của khối file Drive theo phạm vi (T034): tham số truy vấn, dòng phụ, chuỗi số đếm.
+
+/** Khối đang hiện file của một không gian hay một dự án (id DB). */
+export type DriveFileScope = { kind: "space"; spaceId: string } | { kind: "project"; projectId: string };
+
+/** Giới hạn trên của `GET /api/files` (chưa phân trang). */
+export const SCOPED_FILES_LIMIT = 100;
+
+const NO_COUNT = "–";
+
+/**
+ * Tham số `GET /api/files` theo phạm vi. Danh sách và số đếm đều đi qua hàm này nên tạo ra **cùng**
+ * query key (`driveFilesQueryKey`) — một lần gọi API, cùng được invalidate. Thứ tự key cố định
+ * `spaceId | projectId` → `limit` cho dễ đọc; TanStack tự sắp key khi băm nên thứ tự không đổi hash.
+ */
+export function scopedDriveFilesParams(scope: DriveFileScope): DriveFilesParams {
+  if (scope.kind === "space") return { spaceId: scope.spaceId, limit: SCOPED_FILES_LIMIT };
+  return { projectId: scope.projectId, limit: SCOPED_FILES_LIMIT };
+}
+
+/** Dòng phụ: không gian → tên dự án / "Không gắn dự án"; dự án → "Gắn từ Drive" (lối tắt) / "Tài liệu Drive". */
+export function scopedFileSubtitle(file: DriveFileItem, scope: DriveFileScope): string {
+  if (scope.kind === "space") return file.projectName ?? "Không gắn dự án";
+  return file.shortcut ? "Gắn từ Drive" : "Tài liệu Drive";
+}
+
+/** Số đếm tài liệu: có dữ liệu → tổng (chạm giới hạn → "100+"); chưa có dữ liệu → "–". */
+export function driveFileCountLabel(state: DriveFilesViewState, total: number): string {
+  if (state !== "list" && state !== "empty") return NO_COUNT;
+  return total >= SCOPED_FILES_LIMIT ? `${SCOPED_FILES_LIMIT}+` : String(total);
+}
