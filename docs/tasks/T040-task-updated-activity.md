@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T040-task-updated-activity` |
 | Tạo từ | `develop` @ `0c1498d` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T102** "Server ghi Activity task_updated khi sửa công việc (khớp chế độ demo)".
@@ -119,9 +119,17 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: biến `step` trong `writeTaskUpdate`, chỉ P2003 ở pha `updateMany` → `invalid_project`, P2003 từ `createMany` ném lại (→ 500). Test mới thấy đỏ trước khi sửa | `1a21d94` |
+| R2 | bỏ qua: race đã có từ T008 (comment trong code đã nêu), sửa cần đổi điều kiện `updateMany` — ngoài phạm vi, để sau | — |
+| R3 | đã sửa: destructure `priority` / `status`, kiểm `undefined` thay `!`; câu không đổi (22/22 test) | `1a21d94` |
+| R4 | bỏ qua (LOW): đúng thiết kế, khớp demo (ghi ở mục 1 "ngoài phạm vi"); rate limit chung là việc khác | — |
+| R5 | bỏ qua (LOW): tên dự án ≤ 200, đã cắt 200 khi đọc, render bằng text node React; để sau | — |
+| R6 | bỏ qua (LOW): chỉ là cách viết, để sau | — |
+| R7 | bỏ qua: không tái hiện được — `tasks.test.ts` đã có ca `{ description: "" }` và `{ dueDate: null }` trong `it.each` | — |
+| R8 | bỏ qua: không tái hiện được — `server/activities.ts` sắp `[{ createdAt: "desc" }, { id: "desc" }]`, câu docs đúng | — |
+| R9 | bỏ qua (LOW): hành vi cũ, không do T040 | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4421/4421 (lần đầu 1 lỗi ở `project-detail-docs.hook.test.tsx` — file không liên quan, chạy riêng 3 lần và chạy lại toàn bộ đều xanh: test chập chờn khi máy tải nặng) · build ✅
 
 ## 6. Review lại
 
