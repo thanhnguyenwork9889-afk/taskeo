@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T042-task-files-fetch-timeout` |
 | Tạo từ | `develop` @ `6eba4f3` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
@@ -82,11 +82,16 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer` (không có phát hiện), `typescript-reviewer`. Không chạy `security-reviewer`: diff chỉ ở client, không đụng auth, token, `src/app/api`, Prisma hay input người dùng.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/features/tasks/task-drawer.hook.test.tsx:449,475` | `vi.restoreAllMocks()` trong `finally` gỡ mọi spy, không chỉ spy `AbortSignal.timeout` của ca này | typescript-reviewer |
+| R2 | LOW | `src/features/tasks/task-drawer.hook.test.tsx:466` | `findBy` timeout 3 s dựa vào độ trễ retry ~1 s; máy CI chậm có thể chập chờn | typescript-reviewer |
+| R3 | LOW | `src/components/layout/abort-signal.test.ts:15` | `stubNoAbortSignalAny` dùng `Object.create(AbortSignal)`: không gọi được như hàm, `instanceof AbortSignal` sai trong các ca dùng stub | typescript-reviewer |
+| R4 | LOW | `src/features/tasks/task-files-api.test.ts:154-172` | ca "signal ngoài đã huỷ" dựa vào thứ tự hai timer thật (1 ms trước 20 ms) | typescript-reviewer |
+| R5 | LOW | `src/components/layout/abort-signal.ts:11-13` | nhánh dự phòng giữ listener trên hai signal tới khi GC khi không signal nào abort (`AbortSignal.any` native dùng tham chiếu yếu) | typescript-reviewer |
+| R6 | LOW | `src/features/tasks/task-files-api.test.ts:39-45` | `stubHangingFetch` không xử lý `init.signal` đã abort sẵn → treo mãi | typescript-reviewer |
 
 ## 5. Fix bug
 
