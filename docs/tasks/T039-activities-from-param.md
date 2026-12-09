@@ -74,7 +74,7 @@ Rủi ro / phụ thuộc:
 - Đúng 200 hoạt động trong cửa sổ → vẫn cảnh báo dù có thể đủ (dương tính giả, chấp nhận; không bao giờ bỏ sót).
 - Đổi `process.env.TZ` trong test phải khôi phục ở `afterEach`.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-09)
 
 ## 3. Thực hiện + kiểm thử
 
