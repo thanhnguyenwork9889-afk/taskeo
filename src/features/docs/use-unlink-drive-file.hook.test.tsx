@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import type { InvalidateOptions, InvalidateQueryFilters } from "@tanstack/react-query";
+import { hashKey, type InvalidateOptions, type InvalidateQueryFilters, type QueryKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
+import { DRIVE_FILES_QUERY_KEY } from "@/components/layout/query-keys";
 import { SEARCH_FILES_QUERY_KEY } from "@/components/layout/search-query";
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { deferred, errorResponse, jsonResponse, pickerHookShell, stubRoutes, type FetchHandler } from "@/test/fake-picker";
@@ -58,23 +59,30 @@ describe("useUnlinkDriveFile (T037)", () => {
     for (const key of [...DRIVE_LIST_KEYS, ...OTHER_SEARCH_KEYS]) expect(isInvalidated(queryClient, key)).toBe(false);
   });
 
-  it.each([
-    ["thành công", ok],
-    ["404", gone],
-  ])("%s → pendingIds giữ id tới khi lượt làm mới search/files resolve", async (_label, handler) => {
+  // Chặn từng khoá một (so đúng hash khoá helper truyền — tiền tố `["drive-files"]` và `["search","files"]`):
+  // bản chỉ chờ một trong hai lượt làm mới sẽ hết pending sớm ở biến thể chặn khoá còn lại.
+  it.each<[string, string, FetchHandler, QueryKey]>([
+    ["thành công", "drive-files", ok, DRIVE_FILES_QUERY_KEY],
+    ["thành công", "search/files", ok, SEARCH_FILES_QUERY_KEY],
+    ["404", "search/files", gone, SEARCH_FILES_QUERY_KEY],
+  ])("%s → pendingIds giữ id tới khi lượt làm mới %s resolve", async (_label, _keyLabel, handler, blockedKey) => {
     const { result, queryClient, notify } = setup(handler);
     const gate = deferred<void>();
+    let blockedReached = false;
     const original = queryClient.invalidateQueries.bind(queryClient);
     queryClient.invalidateQueries = async (filters?: InvalidateQueryFilters, options?: InvalidateOptions) => {
       await original(filters, options);
-      if (filters?.queryKey?.[0] === SEARCH_FILES_QUERY_KEY[0]) await gate.promise;
+      if (hashKey(filters?.queryKey ?? []) !== hashKey(blockedKey)) return;
+      blockedReached = true;
+      await gate.promise;
     };
 
     act(() => result.current.unlink(FILE));
     await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(isInvalidated(queryClient, SEARCH_FILES_QUERY_KEY)).toBe(true));
-    // Đợi thêm một vòng để mutation (nếu không chờ) kịp hết pending.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    // Chỉ chờ lượt bị chặn tới cổng — không đòi khoá kia xong trước, để không ràng buộc gọi song song.
+    await waitFor(() => expect(blockedReached).toBe(true));
+    // Xả vài lượt microtask để mutation (nếu không chờ lượt bị chặn) kịp hết pending.
+    for (let i = 0; i < 5; i += 1) await act(async () => {});
     expect(result.current.pendingIds).toEqual([FILE.id]);
 
     await act(async () => gate.resolve());

@@ -5,8 +5,8 @@ import { useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import type { DriveFileItem } from "@/domain/types";
 import type { CreateFileBody } from "./create-doc-api";
 import { createDocErrorMessage } from "./create-doc-state";
-import { closePendingTab, finishPendingTab, openPendingTab } from "./pending-tab";
 import { invalidateDriveFileLists } from "./invalidate-drive-files";
+import { closePendingTab, finishPendingTab, openPendingTab } from "./pending-tab";
 import { useUI } from "./ui-context";
 
 // Luồng gửi của hộp thoại tạo tài liệu (T017): mở tab chờ, gọi API, chuyển tab / báo đã tạo / báo lỗi.

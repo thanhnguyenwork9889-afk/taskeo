@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DriveFileItem } from "@/domain/types";
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { pickerHookShell } from "@/test/fake-picker";
@@ -41,6 +41,10 @@ function setup(mutateAsync: (body: CreateFileBody) => Promise<DriveFileItem>) {
 }
 
 describe("useCreateDocSubmit (T037)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("tạo thành công → drive-files và search/files bị invalidate, ba nguồn tìm kiếm khác không", async () => {
     const { result, queryClient } = setup(async () => CREATED_FILE);
 
@@ -53,11 +57,11 @@ describe("useCreateDocSubmit (T037)", () => {
   });
 
   it("tạo lỗi 401 → câu hết phiên, đóng tab chờ, không invalidate gì", async () => {
-    const invalidateSpy = vi.fn();
     const { result, queryClient, tab } = setup(async () => {
       throw new CreateDocRequestError("unauthorized", 401, "unauthorized");
     });
-    vi.spyOn(queryClient, "invalidateQueries").mockImplementation(invalidateSpy);
+    // Spy không mock: nếu luồng lỗi lỡ gọi invalidate thì cache thật cũng bị đánh dấu.
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
     await act(() => result.current.submit(BODY));
 
