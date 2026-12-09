@@ -1,5 +1,5 @@
 import type { DriveFileItem, PickerTokenResponse } from "@/domain/types";
-import { eitherSignal, isTimeoutSignal } from "./abort-signal";
+import { isTimeoutSignal, withEitherSignal } from "./abort-signal";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, fileFromBody, requestJson } from "./create-doc-api";
 
 // Gọi API cho hộp thoại "Gắn file từ Drive" ở chế độ configured (T018): `GET /api/drive/picker-token`,
@@ -53,9 +53,10 @@ export async function fetchPickerToken(
   { timeoutMs = PICKER_TOKEN_CLIENT_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<PickerTokenResponse> {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const combined = signal ? eitherSignal(signal, timeout) : timeout;
+  const request = (combined: AbortSignal) =>
+    requestJson(PICKER_TOKEN_PATH, { signal: combined, cache: "no-store" }, pickerTokenFromBody);
   try {
-    return await requestJson(PICKER_TOKEN_PATH, { signal: combined, cache: "no-store" }, pickerTokenFromBody);
+    return await (signal ? withEitherSignal(signal, timeout, request) : request(timeout));
   } catch (error) {
     if (!signal?.aborted && isTimeoutSignal(timeout)) throw new CreateDocRequestError(TIMEOUT_MESSAGE, 0, CREATE_DOC_TIMEOUT_CODE);
     throw error;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { eitherSignal, isTimeoutSignal } from "./abort-signal";
+import { isTimeoutSignal, withEitherSignal } from "./abort-signal";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,41 +19,92 @@ function stubNoAbortSignalAny(): void {
   vi.stubGlobal("AbortSignal", Object.assign(Object.create(AbortSignal), { any: undefined, timeout: AbortSignal.timeout }));
 }
 
+/** Gọi `withEitherSignal` và trả signal gộp mà `run` nhận được. */
+async function combinedOf(a: AbortSignal, b: AbortSignal): Promise<AbortSignal> {
+  return withEitherSignal(a, b, async (signal) => signal);
+}
+
 describe.each([
   ["có AbortSignal.any", () => {}],
   ["không có AbortSignal.any", stubNoAbortSignalAny],
-])("eitherSignal (%s)", (_name, setup) => {
-  it("chưa signal nào abort → kết quả chưa abort", () => {
+])("withEitherSignal (%s)", (_name, setup) => {
+  it("chưa signal nào abort → signal gộp chưa abort", async () => {
     setup();
-    const combined = eitherSignal(new AbortController().signal, new AbortController().signal);
+    const combined = await combinedOf(new AbortController().signal, new AbortController().signal);
     expect(combined.aborted).toBe(false);
   });
 
-  it("signal thứ hai abort → kết quả abort với lý do của nó", () => {
+  it("signal thứ hai abort trong lúc run → signal gộp abort với lý do của nó", async () => {
     setup();
     const a = new AbortController();
     const b = new AbortController();
-    const combined = eitherSignal(a.signal, b.signal);
-    b.abort("lý do b");
+    const combined = await withEitherSignal(a.signal, b.signal, async (signal) => {
+      b.abort("lý do b");
+      return signal;
+    });
     expect(combined.aborted).toBe(true);
     expect(combined.reason).toBe("lý do b");
   });
 
-  it("giữ lý do của signal abort trước, signal abort sau không ghi đè", () => {
+  it("giữ lý do của signal abort trước, signal abort sau không ghi đè", async () => {
     setup();
     const a = new AbortController();
     const b = new AbortController();
-    const combined = eitherSignal(a.signal, b.signal);
-    a.abort("trước");
-    b.abort("sau");
+    const combined = await withEitherSignal(a.signal, b.signal, async (signal) => {
+      a.abort("trước");
+      b.abort("sau");
+      return signal;
+    });
     expect(combined.reason).toBe("trước");
   });
 
-  it("một signal đã abort sẵn → kết quả abort ngay với lý do đó", () => {
+  it("một signal đã abort sẵn → signal gộp abort ngay với lý do đó", async () => {
     setup();
-    const combined = eitherSignal(new AbortController().signal, AbortSignal.abort("có sẵn"));
+    const combined = await combinedOf(new AbortController().signal, AbortSignal.abort("có sẵn"));
     expect(combined.aborted).toBe(true);
     expect(combined.reason).toBe("có sẵn");
+  });
+
+  it("trả về đúng giá trị của run", async () => {
+    setup();
+    const result = await withEitherSignal(new AbortController().signal, new AbortController().signal, async () => 42);
+    expect(result).toBe(42);
+  });
+
+  it("run reject → ném lại nguyên lỗi", async () => {
+    setup();
+    const error = new Error("hỏng");
+    await expect(
+      withEitherSignal(new AbortController().signal, new AbortController().signal, async () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("withEitherSignal (không có AbortSignal.any) — gỡ listener khi run xong", () => {
+  it("run resolve rồi abort signal nguồn → signal gộp vẫn chưa abort", async () => {
+    stubNoAbortSignalAny();
+    const a = new AbortController();
+    const combined = await combinedOf(a.signal, new AbortController().signal);
+    a.abort("muộn");
+    expect(combined.aborted).toBe(false);
+  });
+
+  it("run reject rồi abort signal nguồn → signal gộp vẫn chưa abort, lỗi ném lại nguyên", async () => {
+    stubNoAbortSignalAny();
+    const a = new AbortController();
+    const b = new AbortController();
+    const error = new Error("hỏng");
+    let combined: AbortSignal | undefined;
+    await expect(
+      withEitherSignal(a.signal, b.signal, async (signal) => {
+        combined = signal;
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    b.abort("muộn");
+    expect(combined?.aborted).toBe(false);
   });
 });
 
