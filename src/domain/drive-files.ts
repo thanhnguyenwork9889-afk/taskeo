@@ -54,6 +54,12 @@ export const DRIVE_TARGET_FIELDS = "id,name,mimeType,trashed,parents";
  */
 export const DRIVE_RESOLVE_FIELDS = "id,name,mimeType,trashed,shortcutDetails(targetId,targetMimeType)";
 
+/** Trường `files.get` khi đọc lối tắt trước khi bỏ gắn (T035). */
+export const DRIVE_UNLINK_FIELDS = "id,mimeType,parents,trashed";
+
+/** Trường `files.get` khi kiểm file đích của lối tắt còn hay đã xoá (T035). */
+export const DRIVE_TARGET_STATE_FIELDS = "id,trashed";
+
 const EDIT_URL_PATH: Record<DocKind, string> = { doc: "document", sheet: "spreadsheets", slide: "presentation" };
 
 /** Liên kết sửa file Google theo loại; `id` không phải ID Drive hợp lệ → `null`. */
@@ -83,6 +89,34 @@ function idFromEditUrl(value: string): string | null {
 export function driveTargetId(file: DriveFileItem): string | null {
   if (!file.shortcut) return file.id;
   return file.url === null ? null : idFromEditUrl(file.url);
+}
+
+/** File Drive đọc bằng `DRIVE_UNLINK_FIELDS`. */
+export interface RawUnlinkCandidate {
+  mimeType?: string | null;
+  trashed?: boolean | null;
+  parents?: readonly string[] | null;
+}
+
+/** Bỏ gắn được (T035): là lối tắt, chưa vào thùng rác và có ít nhất một cha thuộc `allowedParentIds`. */
+export function isUnlinkableShortcut(raw: RawUnlinkCandidate, allowedParentIds: ReadonlySet<string>): boolean {
+  if (raw.mimeType !== DRIVE_SHORTCUT_MIME || raw.trashed === true) return false;
+  return (raw.parents ?? []).some((id) => allowedParentIds.has(id));
+}
+
+/**
+ * Đặt `targetMissing: true` cho lối tắt có id đích (`driveTargetId`) trong `missingTargetIds` (T035).
+ * Trả mảng mới; item được đặt cờ là bản sao, item khác giữ nguyên; file thường không bao giờ có cờ.
+ */
+export function withTargetState(
+  items: readonly DriveFileItem[],
+  missingTargetIds: ReadonlySet<string>,
+): DriveFileItem[] {
+  return items.map((file) => {
+    if (!file.shortcut) return file;
+    const targetId = driveTargetId(file);
+    return targetId !== null && missingTargetIds.has(targetId) ? { ...file, targetMissing: true } : file;
+  });
 }
 
 /** Chuẩn hoá tên file Drive giống tên thư mục (`toDriveFolderName`); rỗng → `DEFAULT_DRIVE_FILE_NAME`. */
@@ -271,12 +305,14 @@ function isNullableString(value: unknown): boolean {
 /** Kiểm hình dạng `DriveFileItem` nhận từ API (client dùng chung). `url` phải null hoặc liên kết Drive HTTPS. */
 export function isDriveFileItem(value: unknown): value is DriveFileItem {
   if (!isRecord(value)) return false;
-  const { id, name, kind, url, modifiedAt, spaceId, projectId, spaceName, projectName, shortcut } = value;
+  const { id, name, kind, url, modifiedAt, spaceId, projectId, spaceName, projectName, shortcut, targetMissing } =
+    value;
   const strings = [id, name, modifiedAt, spaceId, spaceName].every((field) => typeof field === "string");
   const kindOk = typeof kind === "string" && Object.hasOwn(DOC_KIND_MIME, kind);
   const urlOk = url === null || (typeof url === "string" && isDriveUrl(url));
   const nullablesOk = [projectId, projectName].every(isNullableString);
-  return strings && kindOk && urlOk && nullablesOk && typeof shortcut === "boolean";
+  const flagsOk = typeof shortcut === "boolean" && (targetMissing === undefined || typeof targetMissing === "boolean");
+  return strings && kindOk && urlOk && nullablesOk && flagsOk;
 }
 
 /** Gộp nhiều danh sách: bỏ trùng `id`, xếp `modifiedAt` mới nhất trước, lấy tối đa `limit`. */
