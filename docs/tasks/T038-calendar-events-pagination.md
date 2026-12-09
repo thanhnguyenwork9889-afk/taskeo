@@ -65,7 +65,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | (commit này) | domain: PAGE_SIZE / MAX_PAGES / LIMIT = 2000, mặt nạ có `nextPageToken` (đột biến: bỏ token khỏi mặt nạ, MAX_PAGES = 1, LIMIT = 250 → đỏ). Server: `maxResults` đổi sang `RANGE_EVENTS_PAGE_SIZE` để P1 xanh một mình. `truncated` trong `RangeEventsResponse` dời sang P3 (thêm sớm thì route lỗi kiểu) | ✅ | ✅ | ✅ 4285 | ✅ |
+| P1 | `22b75fd` | domain: PAGE_SIZE / MAX_PAGES / LIMIT = 2000, mặt nạ có `nextPageToken` (đột biến: bỏ token khỏi mặt nạ, MAX_PAGES = 1, LIMIT = 250 → đỏ). Server: `maxResults` đổi sang `RANGE_EVENTS_PAGE_SIZE` để P1 xanh một mình. `truncated` trong `RangeEventsResponse` dời sang P3 (thêm sớm thì route lỗi kiểu) | ✅ | ✅ | ✅ 4285 | ✅ |
+| P2 | (commit này) | server: đọc theo `pageToken`, tối đa 8 trang, `truncated` ở kết quả range; today giữ một trang. 15 test mới (AC1–AC5 + biên). Đột biến: bỏ `pageToken`, bỏ trần trang, bỏ kiểm token trùng, `truncated` luôn false, bỏ `throwIfAborted` giữa trang → đều đỏ | ✅ | ✅ | ✅ 4300 | ✅ |
 
 ## 4. Review code
 

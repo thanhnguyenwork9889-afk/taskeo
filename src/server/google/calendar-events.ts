@@ -11,6 +11,7 @@ import type { calendar_v3 } from "googleapis";
 
 import {
   CALENDAR_EVENT_FIELDS,
+  RANGE_EVENTS_MAX_PAGES,
   RANGE_EVENTS_PAGE_SIZE,
   TODAY_EVENTS_LIMIT,
   toRangeCalendarEvents,
@@ -88,25 +89,34 @@ export interface CalendarWindow {
 /** Tên của T020 cho cửa sổ một ngày: giữ nguyên để nơi gọi `getTodayCalendarEvents` không phải đổi. */
 export type TodayEventsWindow = CalendarWindow;
 
-/** Kết quả chung: `not_connected` và `error` không bao giờ mang chi tiết lỗi ra ngoài. */
-export type CalendarEventsOutcome<T extends CalendarEvent> =
-  | { status: "ok"; events: T[] }
+/**
+ * Kết quả chung: `not_connected` và `error` không bao giờ mang chi tiết lỗi ra ngoài.
+ * `Extra` là các trường thêm của nhánh `ok` (range có `truncated`, today không có gì).
+ */
+export type CalendarEventsOutcome<T extends CalendarEvent, Extra extends object = Record<never, never>> =
+  | ({ status: "ok"; events: T[] } & Extra)
   | { status: "not_connected" }
   | { status: "error" };
 
-/** Kết quả của `getTodayCalendarEvents` (thẻ "Lịch làm việc hôm nay"). */
+/** Kết quả của `getTodayCalendarEvents` (thẻ "Lịch làm việc hôm nay"): luôn một trang. */
 export type TodayEventsResult = CalendarEventsOutcome<CalendarEvent>;
 
-/** Kết quả của `getCalendarEventsInRange` (lưới tuần / tháng). */
-export type RangeEventsResult = CalendarEventsOutcome<CalendarRangeEvent>;
+/**
+ * Kết quả của `getCalendarEventsInRange` (lưới tuần / tháng). `truncated: true` khi đã đọc đủ
+ * `RANGE_EVENTS_MAX_PAGES` trang mà Google vẫn còn `nextPageToken` — danh sách bị cắt ở đuôi.
+ */
+export type RangeEventsResult = CalendarEventsOutcome<CalendarRangeEvent, { truncated: boolean }>;
 
 /**
  * Phần khác nhau giữa hai hàm xuất. `toEvents` là hàm thuần của `@/domain/calendar-events`:
  * tự lọc phần tử lạ, tự cắt theo `limit` mặc định khớp `maxResults`, không bao giờ ném.
  */
 interface CalendarReadSpec<T extends CalendarEvent> {
-  /** `maxResults` của trang đầu; phải khớp giới hạn mặc định của `toEvents`. */
+  /** `maxResults` của mỗi trang. `maxResults × maxPages` phải khớp giới hạn mặc định của `toEvents`. */
   maxResults: number;
+  /** Số lần gọi `events.list` tối đa (≥ 1). `1` = chỉ trang đầu, không bao giờ gửi `pageToken`. */
+  maxPages: number;
+  /** Chạy **một lần** trên `items` đã gộp của mọi trang (sắp xếp / cắt toàn cục). */
   toEvents(raw: readonly unknown[], timeZone: string): T[];
   /** Dòng log duy nhất khi thất bại (chỉ kèm `userId` + tên lỗi đã phân loại + mã HTTP). */
   logMessage: string;
@@ -116,6 +126,8 @@ interface CalendarReadSpec<T extends CalendarEvent> {
 
 const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
   maxResults: TODAY_EVENTS_LIMIT,
+  // Thẻ chỉ hiện tối đa `TODAY_EVENTS_LIMIT` dòng: một trang là đủ.
+  maxPages: 1,
   toEvents: (raw, timeZone) => toTodayCalendarEvents(raw, { timeZone }),
   logMessage: "[google/calendar] Không lấy được sự kiện hôm nay",
   timeoutMessage: "Quá hạn lấy sự kiện hôm nay từ Google Calendar",
@@ -123,15 +135,27 @@ const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
 
 const RANGE_SPEC: CalendarReadSpec<CalendarRangeEvent> = {
   maxResults: RANGE_EVENTS_PAGE_SIZE,
+  maxPages: RANGE_EVENTS_MAX_PAGES,
   toEvents: (raw, timeZone) => toRangeCalendarEvents(raw, { timeZone }),
   logMessage: "[google/calendar] Không lấy được sự kiện trong khoảng",
   timeoutMessage: "Quá hạn lấy sự kiện trong khoảng từ Google Calendar",
 };
 
+/** Kết quả đọc thành công: sự kiện đã map và cờ "còn trang chưa đọc vì chạm trần". */
+interface CalendarReadValue<T extends CalendarEvent> {
+  events: T[];
+  truncated: boolean;
+}
+
 /**
- * Đường đọc dùng chung của hai hàm xuất: kiểm scope → `getCalendar` → một `events.list` duy nhất,
- * tất cả trong hạn tổng `CALENDAR_TOTAL_TIMEOUT_MS`. Hai hàm chỉ khác `maxResults`, hàm map và
- * hai chuỗi thông báo (`CalendarReadSpec`); mọi bất biến an toàn nằm ở đây nên không lệch nhau.
+ * Đường đọc dùng chung của hai hàm xuất: kiểm scope → `getCalendar` → `events.list` theo trang
+ * (`nextPageToken` → `pageToken`, tối đa `spec.maxPages` lần), tất cả trong **một** hạn tổng
+ * `CALENDAR_TOTAL_TIMEOUT_MS` và cùng một `signal`. Hai hàm chỉ khác `maxResults`, `maxPages`, hàm
+ * map và hai chuỗi thông báo (`CalendarReadSpec`); mọi bất biến an toàn nằm ở đây nên không lệch nhau.
+ *
+ * Dừng đọc khi `nextPageToken` vắng / không phải chuỗi / rỗng / trùng token vừa gửi (Google lặp
+ * lại → không vòng vô hạn), hoặc khi đã gọi đủ `maxPages` (khi đó `truncated` = trang cuối vẫn còn
+ * token hợp lệ). Bất kỳ trang nào lỗi / quá hạn thì cả lần đọc thất bại: không trả nửa chừng.
  *
  * `null` từ `work` nghĩa là chưa có scope — phân biệt được với "có scope, lịch trống" (`[]`).
  * Không bao giờ ném.
@@ -141,40 +165,57 @@ async function readCalendarEvents<T extends CalendarEvent>(
   window: CalendarWindow,
   deps: CalendarEventsDeps,
   spec: CalendarReadSpec<T>,
-): Promise<CalendarEventsOutcome<T>> {
+): Promise<CalendarEventsOutcome<T, { truncated: boolean }>> {
   const outcome = await runWithDeadline(
-    async (signal): Promise<T[] | null> => {
+    async (signal): Promise<CalendarReadValue<T> | null> => {
       if (!(await deps.hasCalendarScope(userId))) return null;
       signal.throwIfAborted();
       const calendar = await deps.getCalendar(userId);
-      signal.throwIfAborted();
-      const res = await calendar.events.list(
-        {
-          calendarId: PRIMARY_CALENDAR_ID,
-          // `singleEvents: true` bung sự kiện lặp thành từng lần riêng, và là **điều kiện bắt buộc**
-          // của `orderBy: "startTime"` — lệch một trong hai thì Google trả 400.
-          singleEvents: true,
-          orderBy: "startTime",
-          showDeleted: false,
-          timeMin: window.timeMin,
-          timeMax: window.timeMax,
-          // Múi giờ của phản hồi; sự kiện cả ngày vẫn về dạng `date` nên không ảnh hưởng.
-          timeZone: window.timeZone,
-          maxResults: spec.maxResults,
-          fields: CALENDAR_EVENT_FIELDS,
-        },
-        { signal },
-      );
-      const items: unknown = res.data.items;
-      // `spec.toEvents` tự lọc phần tử lạ; ở đây chỉ chặn `items` vắng / sai kiểu.
-      return Array.isArray(items) ? spec.toEvents(items, window.timeZone) : [];
+
+      // Tham số chung của mọi trang; chỉ `pageToken` thay đổi giữa các trang.
+      const baseParams = {
+        calendarId: PRIMARY_CALENDAR_ID,
+        // `singleEvents: true` bung sự kiện lặp thành từng lần riêng, và là **điều kiện bắt buộc**
+        // của `orderBy: "startTime"` — lệch một trong hai thì Google trả 400.
+        singleEvents: true,
+        orderBy: "startTime",
+        showDeleted: false,
+        timeMin: window.timeMin,
+        timeMax: window.timeMax,
+        // Múi giờ của phản hồi; sự kiện cả ngày vẫn về dạng `date` nên không ảnh hưởng.
+        timeZone: window.timeZone,
+        maxResults: spec.maxResults,
+        fields: CALENDAR_EVENT_FIELDS,
+      } satisfies calendar_v3.Params$Resource$Events$List;
+
+      const items: unknown[] = [];
+      let pageToken: string | undefined;
+      let truncated = false;
+      for (let pages = 1; ; pages += 1) {
+        // Cả trước trang đầu (sau `getCalendar`) lẫn giữa các trang: không gọi mới sau hạn tổng.
+        signal.throwIfAborted();
+        const params = pageToken === undefined ? baseParams : { ...baseParams, pageToken };
+        const res = await calendar.events.list(params, { signal });
+        const pageItems: unknown = res.data.items;
+        // `spec.toEvents` tự lọc phần tử lạ; ở đây chỉ bỏ trang có `items` vắng / sai kiểu.
+        if (Array.isArray(pageItems)) items.push(...pageItems);
+
+        const next: unknown = res.data.nextPageToken;
+        if (typeof next !== "string" || next === "" || next === pageToken) break;
+        if (pages >= spec.maxPages) {
+          truncated = true;
+          break;
+        }
+        pageToken = next;
+      }
+      return { events: spec.toEvents(items, window.timeZone), truncated };
     },
     deps.totalTimeoutMs ?? CALENDAR_TOTAL_TIMEOUT_MS,
     spec.timeoutMessage,
   );
 
   if (outcome.ok) {
-    return outcome.value === null ? { status: "not_connected" } : { status: "ok", events: outcome.value };
+    return outcome.value === null ? { status: "not_connected" } : { status: "ok", ...outcome.value };
   }
   if (isSilentDriveError(classifyDriveError(outcome.error).kind)) return { status: "not_connected" };
   console.error(spec.logMessage, { userId, ...driveErrorLogFields(outcome.error) });
@@ -194,17 +235,20 @@ async function readCalendarEvents<T extends CalendarEvent>(
  *
  * Không bao giờ ném. Hết hạn thì request đang bay bị huỷ; kết quả muộn bị bỏ qua.
  *
- * Giới hạn đã biết: chỉ lịch `primary` và chỉ trang đầu (`maxResults = TODAY_EVENTS_LIMIT`,
- * `nextPageToken` bị bỏ qua — thẻ cũng chỉ hiện tối đa bấy nhiêu dòng); không cache nên mỗi lần
- * tải thẻ là một `events.list` (T73); bước refresh token trong `getGoogleAuth` không nhận signal
- * nên có thể chạy tiếp ở nền sau khi hết hạn.
+ * Giới hạn đã biết: chỉ lịch `primary` và **cố ý** chỉ trang đầu (`maxPages = 1`,
+ * `maxResults = TODAY_EVENTS_LIMIT`, không bao giờ gửi `pageToken`; `nextPageToken` trong phản hồi
+ * bị bỏ qua — thẻ cũng chỉ hiện tối đa bấy nhiêu dòng); không cache nên mỗi lần tải thẻ là một
+ * `events.list` (T73); bước refresh token trong `getGoogleAuth` không nhận signal nên có thể chạy
+ * tiếp ở nền sau khi hết hạn.
  */
 export async function getTodayCalendarEvents(
   userId: string,
   window: TodayEventsWindow,
   deps: CalendarEventsDeps = defaultDeps,
 ): Promise<TodayEventsResult> {
-  return readCalendarEvents(userId, window, deps, TODAY_SPEC);
+  const result = await readCalendarEvents(userId, window, deps, TODAY_SPEC);
+  // Một trang nên `truncated` vô nghĩa ở đây: bỏ để hình dạng kết quả today không đổi.
+  return result.status === "ok" ? { status: "ok", events: result.events } : result;
 }
 
 /**
@@ -223,11 +267,15 @@ export async function getTodayCalendarEvents(
  *
  * Không bao giờ ném. Hết hạn thì request đang bay bị huỷ; kết quả muộn bị bỏ qua.
  *
- * Giới hạn đã biết: chỉ lịch `primary` và **chỉ trang đầu** — `maxResults = RANGE_EVENTS_LIMIT`,
- * `nextPageToken` bị bỏ qua. Cửa sổ có nhiều sự kiện hơn trần sẽ **mất phần đuôi cửa sổ**: vì
- * `orderBy: "startTime"` nên phần bị mất là các ngày cuối, các ngày đầu vẫn đủ. Không cache nên
- * mỗi lần đổi cửa sổ là một `events.list` (T73); bước refresh token trong `getGoogleAuth` không
- * nhận signal nên có thể chạy tiếp ở nền sau khi hết hạn.
+ * - Đọc tiếp theo `nextPageToken` (trang `RANGE_EVENTS_PAGE_SIZE`), tối đa `RANGE_EVENTS_MAX_PAGES`
+ *   lần gọi trong cùng hạn tổng 10 s và cùng signal; một trang lỗi / quá hạn thì cả lần đọc là
+ *   `error` (hoặc `not_connected` với lỗi im lặng), không trả nửa chừng.
+ *
+ * Giới hạn đã biết: chỉ lịch `primary`; trần `RANGE_EVENTS_LIMIT` sự kiện thô. Cửa sổ dày hơn trần
+ * bị **cắt phần đuôi** (vì `orderBy: "startTime"` nên mất các ngày cuối, các ngày đầu vẫn đủ) và
+ * kết quả báo `truncated: true` để giao diện nói rõ. Không cache nên mỗi lần đổi cửa sổ là tới
+ * `RANGE_EVENTS_MAX_PAGES` lần `events.list` (T73); bước refresh token trong `getGoogleAuth`
+ * không nhận signal nên có thể chạy tiếp ở nền sau khi hết hạn.
  */
 export async function getCalendarEventsInRange(
   userId: string,

@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALENDAR_EVENT_FIELDS, RANGE_EVENTS_PAGE_SIZE, TODAY_EVENTS_LIMIT } from "@/domain/calendar-events";
+import {
+  CALENDAR_EVENT_FIELDS,
+  RANGE_EVENTS_LIMIT,
+  RANGE_EVENTS_MAX_PAGES,
+  RANGE_EVENTS_PAGE_SIZE,
+  TODAY_EVENTS_LIMIT,
+} from "@/domain/calendar-events";
 import type { CalendarEvent, CalendarRangeEvent } from "@/domain/types";
 
 const mocks = vi.hoisted(() => ({
@@ -469,6 +475,7 @@ describe("getCalendarEventsInRange", () => {
     await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
       status: "ok",
       events: [],
+      truncated: false,
     });
     expect(getCalendar).toHaveBeenCalledWith(USER);
     expect(list).toHaveBeenCalledTimes(1);
@@ -522,7 +529,7 @@ describe("getCalendarEventsInRange", () => {
       "evt-nghi",
       "evt-hop",
     ]);
-    expect(result).toEqual({ status: "ok", events: RANGE_EXPECTED });
+    expect(result).toEqual({ status: "ok", events: RANGE_EXPECTED, truncated: false });
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
@@ -539,6 +546,7 @@ describe("getCalendarEventsInRange", () => {
     await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
       status: "ok",
       events: [],
+      truncated: false,
     });
     expect(errorSpy).not.toHaveBeenCalled();
   });
@@ -663,6 +671,263 @@ describe("getCalendarEventsInRange", () => {
     expect(mocks.hasGoogleScope).toHaveBeenCalledWith(USER, GOOGLE_SCOPES.calendarRead);
     expect(mocks.getGoogleAuth).not.toHaveBeenCalled();
     expect(mocks.googleCalendar).not.toHaveBeenCalled();
+  });
+});
+
+/** Sự kiện có giờ (30 phút) bắt đầu `startIso`, nằm trong `RANGE_WINDOW`. */
+function timedItem(id: string, startIso: string) {
+  const end = new Date(Date.parse(startIso) + 30 * 60_000).toISOString();
+  return { id, summary: id, start: { dateTime: startIso }, end: { dateTime: end } };
+}
+
+/** Một trang phản hồi `events.list`; `nextPageToken` vắng khi không truyền (có thể sai kiểu). */
+function page(items: unknown, nextPageToken?: unknown): EventsListResult {
+  const data: Record<string, unknown> = { items };
+  if (nextPageToken !== undefined) data.nextPageToken = nextPageToken;
+  return { data } as EventsListResult;
+}
+
+/** `count` sự kiện có giờ liên tiếp (cách 1 phút) từ `baseMs`, id `${prefix}-${i}`. */
+function manyItems(prefix: string, count: number, baseMs: number) {
+  return Array.from({ length: count }, (_, i) =>
+    timedItem(`${prefix}-${i}`, new Date(baseMs + i * 60_000).toISOString()),
+  );
+}
+
+function sentParams(list: ReturnType<typeof fakeCalendar>["list"]) {
+  return list.mock.calls.map(([params]) => params);
+}
+
+function eventIds(result: Awaited<ReturnType<typeof getCalendarEventsInRange>>) {
+  return result.status === "ok" ? result.events.map((event) => event.id) : null;
+}
+
+const P1 = timedItem("p1", "2026-11-02T02:00:00Z");
+const P2 = timedItem("p2", "2026-11-20T02:00:00Z");
+
+describe("getCalendarEventsInRange · phân trang (T038)", () => {
+  it("AC1 · 3 trang A → B → hết: đúng pageToken, tham số khác giữ nguyên, cùng signal, gộp đủ", async () => {
+    const { calendar, list } = fakeCalendar();
+    list
+      .mockResolvedValueOnce(page([P1], "tok-A"))
+      .mockResolvedValueOnce(page([P2], "tok-B"))
+      // Trang cuối có sự kiện cả ngày sớm hơn mọi trang trước: chỉ lên đầu nếu `toEvents` chạy
+      // một lần trên mảng đã gộp (map từng trang rồi nối thì thứ tự theo trang).
+      .mockResolvedValueOnce(
+        page([
+          timedItem("p3", "2026-12-01T02:00:00Z"),
+          { id: "p3-ca-ngay", start: { date: "2026-10-27" }, end: { date: "2026-10-28" } },
+        ]),
+      );
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+
+    expect(list).toHaveBeenCalledTimes(3);
+    const [first, second, third] = sentParams(list);
+    expect(first).not.toHaveProperty("pageToken");
+    expect(first).toEqual({
+      calendarId: "primary",
+      singleEvents: true,
+      orderBy: "startTime",
+      showDeleted: false,
+      timeMin: RANGE_WINDOW.timeMin,
+      timeMax: RANGE_WINDOW.timeMax,
+      timeZone: RANGE_WINDOW.timeZone,
+      maxResults: RANGE_EVENTS_PAGE_SIZE,
+      fields: CALENDAR_EVENT_FIELDS,
+    });
+    expect(second).toEqual({ ...first, pageToken: "tok-A" });
+    expect(third).toEqual({ ...first, pageToken: "tok-B" });
+
+    const signals = list.mock.calls.map(([, options]) => options?.signal);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+    expect(signals[1]).toBe(signals[0]);
+    expect(signals[2]).toBe(signals[0]);
+    expect(signals[0]?.aborted).toBe(false);
+
+    expect(eventIds(result)).toEqual(["p3-ca-ngay", "p1", "p2", "p3"]);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("trang giữa có items không phải mảng → bỏ trang đó, vẫn đọc tiếp theo token", async () => {
+    const { calendar, list } = fakeCalendar();
+    list
+      .mockResolvedValueOnce(page([P1], "tok-A"))
+      .mockResolvedValueOnce(page({ id: "x" }, "tok-B"))
+      .mockResolvedValueOnce(page([P2]));
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(eventIds(result)).toEqual(["p1", "p2"]);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+  });
+
+  it("AC2 · Google luôn trả nextPageToken → đúng 8 lần gọi, truncated: true, ≤ 2000 sự kiện", async () => {
+    const { calendar, list } = fakeCalendar();
+    const base = Date.parse("2026-10-26T00:00:00Z");
+    let n = 0;
+    list.mockImplementation(async () => {
+      n += 1;
+      return page(manyItems(`p${n}`, RANGE_EVENTS_PAGE_SIZE, base + n * 86_400_000), `tok-${n}`);
+    });
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+
+    expect(RANGE_EVENTS_MAX_PAGES).toBe(8);
+    expect(list).toHaveBeenCalledTimes(RANGE_EVENTS_MAX_PAGES);
+    expect(sentParams(list).map((params) => params?.pageToken)).toEqual([
+      undefined,
+      "tok-1",
+      "tok-2",
+      "tok-3",
+      "tok-4",
+      "tok-5",
+      "tok-6",
+      "tok-7",
+    ]);
+    expect(result).toMatchObject({ status: "ok", truncated: true });
+    const events = result.status === "ok" ? result.events : [];
+    expect(events).toHaveLength(RANGE_EVENTS_PAGE_SIZE * RANGE_EVENTS_MAX_PAGES);
+    expect(events.length).toBeLessThanOrEqual(RANGE_EVENTS_LIMIT);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("đủ 8 trang, trang cuối hết token → truncated: false", async () => {
+    const { calendar, list } = fakeCalendar();
+    let n = 0;
+    list.mockImplementation(async () => {
+      n += 1;
+      const next = n < RANGE_EVENTS_MAX_PAGES ? `tok-${n}` : undefined;
+      return page([timedItem(`p${n}`, `2026-11-0${n}T02:00:00Z`)], next);
+    });
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(RANGE_EVENTS_MAX_PAGES);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+    expect(result.status === "ok" ? result.events : []).toHaveLength(RANGE_EVENTS_MAX_PAGES);
+  });
+
+  it("trang thứ 8 trả lại đúng token vừa gửi → dừng, truncated: false", async () => {
+    const { calendar, list } = fakeCalendar();
+    let n = 0;
+    list.mockImplementation(async () => {
+      n += 1;
+      // Trang 8 (đã gửi `tok-7`) trả lại `tok-7`.
+      const next = `tok-${Math.min(n, RANGE_EVENTS_MAX_PAGES - 1)}`;
+      return page([timedItem(`p${n}`, `2026-11-0${n}T02:00:00Z`)], next);
+    });
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(RANGE_EVENTS_MAX_PAGES);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+  });
+
+  it("AC3 · trang 2 ném lỗi gaxios → error, không trả nửa chừng, đúng một dòng log an toàn", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValueOnce(page([P1], "tok-A")).mockRejectedValueOnce(fakeGaxiosError(500));
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(sentParams(list)[1]?.pageToken).toBe("tok-A");
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "GaxiosError", status: 500 });
+  });
+
+  it("AC3 · trang 2 invalid_grant → not_connected, không log", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValueOnce(page([P1], "tok-A")).mockRejectedValueOnce(fakeRevokedError());
+    const { deps } = fakeDeps(calendar);
+
+    await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({
+      status: "not_connected",
+    });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("AC3 · trang 2 treo quá hạn tổng → error, signal của trang 2 bị abort bằng TimeoutError", async () => {
+    vi.useFakeTimers();
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValueOnce(page([P1], "tok-A")).mockReturnValueOnce(neverResolves());
+    const { deps } = fakeDeps(calendar, { totalTimeoutMs: 50 });
+
+    const pending = getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    await vi.advanceTimersByTimeAsync(50);
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(list).toHaveBeenCalledTimes(2);
+    const signal = list.mock.calls[1]?.[1]?.signal;
+    expect(signal?.aborted).toBe(true);
+    expect(signal?.reason).toMatchObject({ name: "TimeoutError" });
+    expect(vi.getTimerCount()).toBe(0);
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "TimeoutError" });
+  });
+
+  it("trang 1 về sau hạn tổng (kèm token) → không gọi trang 2", async () => {
+    vi.useFakeTimers();
+    const { calendar, list } = fakeCalendar();
+    const late = deferred<EventsListResult>();
+    list.mockReturnValueOnce(late.promise).mockResolvedValue(page([]));
+    const { deps } = fakeDeps(calendar, { totalTimeoutMs: 50 });
+
+    const pending = getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(pending).resolves.toEqual({ status: "error" });
+
+    late.resolve(page([P1], "tok-A"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list).toHaveBeenCalledTimes(1);
+    expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "TimeoutError" });
+  });
+
+  it.each([
+    ["rỗng", ""],
+    ["null", null],
+    ["số", 42],
+    ["object", { token: "x" }],
+  ])("AC4 · nextPageToken %s → dừng sau trang 1, truncated: false", async (_label, token) => {
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValueOnce(page([P1], token)).mockResolvedValue(page([P2]));
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+    expect(eventIds(result)).toEqual(["p1"]);
+  });
+
+  it("AC4 · nextPageToken trùng token vừa gửi → dừng, không gọi thêm", async () => {
+    const { calendar, list } = fakeCalendar();
+    list
+      .mockResolvedValueOnce(page([P1], "tok-A"))
+      .mockResolvedValueOnce(page([P2], "tok-A"))
+      .mockResolvedValue(page([timedItem("lap", "2026-11-25T02:00:00Z")], "tok-A"));
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getCalendarEventsInRange(USER, RANGE_WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ status: "ok", truncated: false });
+    expect(eventIds(result)).toEqual(["p1", "p2"]);
+  });
+
+  it("AC5 · fields có nextPageToken; today gọi đúng một lần, không gửi pageToken dù phản hồi có token", async () => {
+    expect(CALENDAR_EVENT_FIELDS).toContain("nextPageToken");
+    const { calendar, list } = fakeCalendar();
+    list.mockResolvedValue({ data: { items: RAW_ITEMS, nextPageToken: "tok-A" } });
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getTodayCalendarEvents(USER, WINDOW, deps);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(sentParams(list)[0]).not.toHaveProperty("pageToken");
+    expect(result).toEqual({ status: "ok", events: EXPECTED_EVENTS });
+    expect(result).not.toHaveProperty("truncated");
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 });
 
