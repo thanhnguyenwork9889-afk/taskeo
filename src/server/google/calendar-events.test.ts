@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALENDAR_EVENT_FIELDS, RANGE_EVENTS_LIMIT, TODAY_EVENTS_LIMIT } from "@/domain/calendar-events";
+import { CALENDAR_EVENT_FIELDS, RANGE_EVENTS_PAGE_SIZE, TODAY_EVENTS_LIMIT } from "@/domain/calendar-events";
 import type { CalendarEvent, CalendarRangeEvent } from "@/domain/types";
 
 const mocks = vi.hoisted(() => ({
@@ -461,7 +461,7 @@ describe("getCalendarEventsInRange", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("gọi events.list đúng tham số cửa sổ 42 ngày, maxResults = RANGE_EVENTS_LIMIT", async () => {
+  it("gọi events.list đúng tham số cửa sổ 42 ngày, maxResults = RANGE_EVENTS_PAGE_SIZE", async () => {
     const { calendar, list } = fakeCalendar();
     list.mockResolvedValue({ data: { items: [] } });
     const { deps, getCalendar } = fakeDeps(calendar);
@@ -481,14 +481,14 @@ describe("getCalendarEventsInRange", () => {
         timeMin: RANGE_WINDOW.timeMin,
         timeMax: RANGE_WINDOW.timeMax,
         timeZone: RANGE_WINDOW.timeZone,
-        maxResults: RANGE_EVENTS_LIMIT,
+        maxResults: RANGE_EVENTS_PAGE_SIZE,
         fields: CALENDAR_EVENT_FIELDS,
       },
       { signal: expect.any(AbortSignal) },
     );
     const [params, options] = list.mock.calls[0] ?? [];
-    expect(params?.maxResults).toBe(RANGE_EVENTS_LIMIT);
-    expect(RANGE_EVENTS_LIMIT).toBe(250);
+    expect(params?.maxResults).toBe(RANGE_EVENTS_PAGE_SIZE);
+    expect(RANGE_EVENTS_PAGE_SIZE).toBe(250);
     // `orderBy: "startTime"` chỉ hợp lệ khi `singleEvents: true` (nếu không Google trả 400).
     expect(params?.singleEvents).toBe(true);
     expect(params?.orderBy).toBe("startTime");
@@ -509,7 +509,7 @@ describe("getCalendarEventsInRange", () => {
     const [todayParams, rangeParams] = list.mock.calls.map(([params]) => params);
     expect({ ...todayParams, maxResults: undefined }).toEqual({ ...rangeParams, maxResults: undefined });
     expect(todayParams?.maxResults).toBe(TODAY_EVENTS_LIMIT);
-    expect(rangeParams?.maxResults).toBe(RANGE_EVENTS_LIMIT);
+    expect(rangeParams?.maxResults).toBe(RANGE_EVENTS_PAGE_SIZE);
   });
 
   it("items có dữ liệu → ok với khoảng ngày inclusive, cả ngày lên trước", async () => {

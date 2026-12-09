@@ -6,6 +6,8 @@ import {
   DEFAULT_EVENT_COLOR,
   EVENT_COLOR_BY_ID,
   RANGE_EVENTS_LIMIT,
+  RANGE_EVENTS_MAX_PAGES,
+  RANGE_EVENTS_PAGE_SIZE,
   TODAY_EVENTS_LIMIT,
   UNTITLED_EVENT_TITLE,
   isEventColor,
@@ -56,8 +58,13 @@ describe("hằng số dùng chung", () => {
 describe("CALENDAR_EVENT_FIELDS", () => {
   it("xin đúng các trường thẻ cần, không hơn", () => {
     expect(CALENDAR_EVENT_FIELDS).toBe(
-      "timeZone,items(id,summary,location,status,colorId,start(dateTime,date),end(dateTime,date))",
+      "nextPageToken,timeZone,items(id,summary,location,status,colorId,start(dateTime,date),end(dateTime,date))",
     );
+  });
+
+  it("xin nextPageToken ở cấp ngoài (thiếu nó thì phân trang dừng ở trang đầu)", () => {
+    const outer = CALENDAR_EVENT_FIELDS.slice(0, CALENDAR_EVENT_FIELDS.indexOf("items("));
+    expect(outer.split(",")).toContain("nextPageToken");
   });
 });
 
@@ -551,8 +558,14 @@ describe("toRangeCalendarEvents · thứ tự và limit", () => {
     return Array.from({ length: count }, (_, index) => timed({ id: `ev-${index}` }));
   }
 
-  it("RANGE_EVENTS_LIMIT là 250", () => {
-    expect(RANGE_EVENTS_LIMIT).toBe(250);
+  it("RANGE_EVENTS_PAGE_SIZE là 250, RANGE_EVENTS_MAX_PAGES là 8", () => {
+    expect(RANGE_EVENTS_PAGE_SIZE).toBe(250);
+    expect(RANGE_EVENTS_MAX_PAGES).toBe(8);
+  });
+
+  it("RANGE_EVENTS_LIMIT = cỡ trang × số trang tối đa = 2000", () => {
+    expect(RANGE_EVENTS_LIMIT).toBe(RANGE_EVENTS_PAGE_SIZE * RANGE_EVENTS_MAX_PAGES);
+    expect(RANGE_EVENTS_LIMIT).toBe(2000);
   });
 
   it("cả ngày lên trước, rồi theo mốc bắt đầu tăng dần", () => {

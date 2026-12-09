@@ -11,7 +11,7 @@ import type { calendar_v3 } from "googleapis";
 
 import {
   CALENDAR_EVENT_FIELDS,
-  RANGE_EVENTS_LIMIT,
+  RANGE_EVENTS_PAGE_SIZE,
   TODAY_EVENTS_LIMIT,
   toRangeCalendarEvents,
   toTodayCalendarEvents,
@@ -122,7 +122,7 @@ const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
 };
 
 const RANGE_SPEC: CalendarReadSpec<CalendarRangeEvent> = {
-  maxResults: RANGE_EVENTS_LIMIT,
+  maxResults: RANGE_EVENTS_PAGE_SIZE,
   toEvents: (raw, timeZone) => toRangeCalendarEvents(raw, { timeZone }),
   logMessage: "[google/calendar] Không lấy được sự kiện trong khoảng",
   timeoutMessage: "Quá hạn lấy sự kiện trong khoảng từ Google Calendar",

@@ -65,7 +65,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | (commit này) | domain: PAGE_SIZE / MAX_PAGES / LIMIT = 2000, mặt nạ có `nextPageToken` (đột biến: bỏ token khỏi mặt nạ, MAX_PAGES = 1, LIMIT = 250 → đỏ). Server: `maxResults` đổi sang `RANGE_EVENTS_PAGE_SIZE` để P1 xanh một mình. `truncated` trong `RangeEventsResponse` dời sang P3 (thêm sớm thì route lỗi kiểu) | ✅ | ✅ | ✅ 4285 | ✅ |
 
 ## 4. Review code
 
