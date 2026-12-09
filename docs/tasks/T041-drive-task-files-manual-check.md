@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T041-drive-task-files-manual-check` |
 | Tạo từ | `develop` @ `760ed0b` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên kết trong drawer công việc ở configured (tài khoản Google thật)".
@@ -86,11 +86,23 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local`,
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (trên `git diff develop...HEAD` @ `de7c2d7`): `layer-reviewer`, `typescript-reviewer`. Không chạy `security-reviewer`: diff không đụng auth, token, `src/server/google`, `crypto.ts`, `src/app/api`, Prisma hay xử lý input.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | HIGH | `task-drawer.hook.test.tsx` ca 1 | Nghi ca 1 đi nhánh `LinkedFiles` (không có key) nên có thể xanh cả trên code cũ, không canh được lỗi | typescript |
+| R2 | MEDIUM | `task-drawer.hook.test.tsx` ca 2 | Tên ca nói "hai section remount" nhưng chỉ chứng minh `TaskCalendarSection` remount (công tắc hết khoá); danh sách tài liệu đổi có thể chỉ vì query khoá theo id công việc | typescript |
+| R3 | MEDIUM | `task-drawer.tsx:155-156` | `LinkedFiles` không có key: nếu giữ state cục bộ thì state rò sang công việc mới | typescript |
+| R4 | LOW | `task-calendar-section.tsx:39`, `task-files-section.tsx:29` | Comment còn ghi drawer đặt `key={task.id}`, lỗi thời sau P2 | layer |
+| R5 | LOW | `T041-…md` mục 3 | Dòng tiêu đề bảng "Ca / Kết quả" mồ côi ngay trước dòng Môi trường | layer |
+| R6 | LOW | `T041-…md` mục 3 bảng phần | Hàng P1 không nêu hash commit ghi K1 (`de7c2d7`) | layer |
+| R7 | LOW | `task-drawer.hook.test.tsx` | Dò chuỗi con "same key": React đổi câu chữ thì test xanh giả | typescript |
+| R8 | LOW | `task-drawer.hook.test.tsx` ca 2 | `new Promise<void>(() => {})` cố ý treo nhưng không có comment | typescript |
+| R9 | LOW | `task-drawer.hook.test.tsx` ca 2 | `waitFor(toBeEnabled)` phụ thuộc `TASK_2` có `dueDate`, không ghi chú | typescript |
+
+Tự kiểm lại:
+- **R1:** ở configured `API_CAPABILITIES.taskFileLinks = false` (`src/store/workspace-context.ts:100`), nên drawer đi nhánh `TaskFilesSection`, không phải `LinkedFiles`. Chạy lại 2 ca mới trên `task-drawer.tsx` của `develop`: cả hai đỏ (`2 failed`), console có "same key" với `t1` và `t2`; trả file về bản của nhánh xong. → không tái hiện được.
+- **R3:** `LinkedFiles` (`task-drawer.tsx:208`) không có `useState` / `useRef`, chỉ chạy ở demo, có từ trước T041. → không áp dụng.
 
 ## 5. Fix bug
 
