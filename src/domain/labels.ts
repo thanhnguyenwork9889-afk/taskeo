@@ -1,3 +1,4 @@
+import { RANGE_EVENTS_LIMIT } from "@/domain/calendar-events";
 import type { CalendarView } from "@/domain/calendar-window";
 import type { SearchGroupId } from "@/domain/search";
 import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/domain/types";
@@ -132,6 +133,18 @@ export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
   { short: "T7", full: "Thứ Bảy" },
   { short: "CN", full: "Chủ nhật" },
 ];
+
+/**
+ * Ghi chú dưới lưới trang Lịch khi server đã đọc tới trần `limit` sự kiện mà Google vẫn còn trang
+ * (T038, cờ `truncated` của `GET /api/calendar/events`). Lịch xếp theo giờ bắt đầu nên phần bị
+ * bỏ là các ngày **cuối** cửa sổ.
+ */
+export function calendarTruncatedNote(limit: number): string {
+  return `Lịch quá dày: chỉ hiện ${limit} sự kiện đầu của khoảng này`;
+}
+
+/** Câu hiện trên trang Lịch, số lấy từ trần chung `RANGE_EVENTS_LIMIT` của `domain/calendar-events`. */
+export const CALENDAR_TRUNCATED_NOTE = calendarTruncatedNote(RANGE_EVENTS_LIMIT);
 
 /** Tiêu đề 4 nhóm kết quả của hộp thoại tìm kiếm Ctrl+K (T023), theo `SEARCH_GROUP_ORDER`. */
 export const SEARCH_GROUP_LABEL: Record<SearchGroupId, string> = {

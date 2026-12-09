@@ -1,5 +1,5 @@
-import type { CalendarRangeEvent, ISODate } from "@/domain/types";
-import { fetchCalendarEvents, shouldRetryCalendarEvents } from "./calendar-events-api";
+import type { ISODate } from "@/domain/types";
+import { fetchCalendarEvents, shouldRetryCalendarEvents, type CalendarEventsPage } from "./calendar-events-api";
 
 // Tuỳ chọn TanStack Query cho lưới trang Lịch (T021). Tách khỏi hook để test được
 // "demo / chưa cấp quyền Calendar thì không gọi API" mà không cần React.
@@ -56,7 +56,7 @@ export interface CalendarEventsQueryInput {
 export function calendarEventsQueryOptions({ isDemo, calendarConnected, timeZone, from, to }: CalendarEventsQueryInput) {
   return {
     queryKey: calendarRangeQueryKey({ tz: timeZone, from, to }),
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<CalendarRangeEvent[]> =>
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<CalendarEventsPage> =>
       fetchCalendarEvents({ from, to, tz: timeZone }, signal),
     retry: shouldRetryCalendarEvents,
     staleTime: CALENDAR_RANGE_STALE_TIME_MS,

@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { RANGE_EVENTS_LIMIT } from "@/domain/calendar-events";
 import { WEEK_START_DAY, type CalendarView } from "@/domain/calendar-window";
 import {
   CALENDAR_DIRECTION_LABEL,
+  CALENDAR_TRUNCATED_NOTE,
   CALENDAR_VIEW_LABEL,
   CALENDAR_WEEKDAYS,
   SEARCH_GROUP_LABEL,
   TARGET_MISSING_LABEL,
+  calendarTruncatedNote,
   TARGET_MISSING_TITLE,
   UNLINK_LABEL,
   unlinkAriaLabel,
@@ -103,5 +106,17 @@ describe("nhãn bỏ gắn / file gốc đã xoá (T035)", () => {
   it("ghép tên file", () => {
     expect(unlinkAriaLabel("Đề cương")).toBe("Bỏ gắn Đề cương");
     expect(unlinkedMessage("Đề cương")).toBe("Đã bỏ gắn “Đề cương”");
+  });
+});
+
+describe("ghi chú lịch bị cắt (T038)", () => {
+  it("ghép đúng số sự kiện vào câu", () => {
+    expect(calendarTruncatedNote(2000)).toBe("Lịch quá dày: chỉ hiện 2000 sự kiện đầu của khoảng này");
+    expect(calendarTruncatedNote(250)).toBe("Lịch quá dày: chỉ hiện 250 sự kiện đầu của khoảng này");
+  });
+
+  it("câu trên trang Lịch lấy số từ RANGE_EVENTS_LIMIT", () => {
+    expect(CALENDAR_TRUNCATED_NOTE).toBe(calendarTruncatedNote(RANGE_EVENTS_LIMIT));
+    expect(CALENDAR_TRUNCATED_NOTE).toContain(String(RANGE_EVENTS_LIMIT));
   });
 });

@@ -66,7 +66,9 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `22b75fd` | domain: PAGE_SIZE / MAX_PAGES / LIMIT = 2000, mặt nạ có `nextPageToken` (đột biến: bỏ token khỏi mặt nạ, MAX_PAGES = 1, LIMIT = 250 → đỏ). Server: `maxResults` đổi sang `RANGE_EVENTS_PAGE_SIZE` để P1 xanh một mình. `truncated` trong `RangeEventsResponse` dời sang P3 (thêm sớm thì route lỗi kiểu) | ✅ | ✅ | ✅ 4285 | ✅ |
-| P2 | (commit này) | server: đọc theo `pageToken`, tối đa 8 trang, `truncated` ở kết quả range; today giữ một trang. 15 test mới (AC1–AC5 + biên). Đột biến: bỏ `pageToken`, bỏ trần trang, bỏ kiểm token trùng, `truncated` luôn false, bỏ `throwIfAborted` giữa trang → đều đỏ | ✅ | ✅ | ✅ 4300 | ✅ |
+| P2 | `fb53afd` | server: đọc theo `pageToken`, tối đa 8 trang, `truncated` ở kết quả range; today giữ một trang. 15 test mới (AC1–AC5 + biên). Đột biến: bỏ `pageToken`, bỏ trần trang, bỏ kiểm token trùng, `truncated` luôn false, bỏ `throwIfAborted` giữa trang → đều đỏ | ✅ | ✅ | ✅ 4300 | ✅ |
+| P3 | `fb23792` | route trả `{ events, truncated }`, `RangeEventsResponse.truncated`; 2 test route mới (true / false giữ khoá). Đột biến `truncated: false` cứng → đỏ | ✅ | ✅ | ✅ 4330 | ✅ |
+| P4 | (commit P4) | client: `truncated` vắng → false, sai kiểu → lỗi hình dạng; `calendarTruncated` (hàm thuần); ghi chú ở trang Lịch, chuỗi `CALENDAR_TRUNCATED_NOTE` trong `labels.ts`; `calendar-view.test.tsx` mới (jsdom). Đột biến: bỏ kiểm kiểu, luôn ẩn ghi chú → đỏ. Ghi nhận: lớp chặn `calendarTruncated` theo trạng thái thừa trên giao diện (lưới không vẽ ở lỗi / tải), chỉ test thuần phủ | ✅ | ✅ | ✅ 4330 | ✅ |
 
 ## 4. Review code
 
