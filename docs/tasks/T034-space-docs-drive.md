@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T034-space-docs-drive` |
 | Tạo từ | `develop` @ `e277ec9` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T81** "Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (kèm nút Tạo / Gắn tài liệu theo ID DB)" (giai đoạn 4 · Google Drive, phụ thuộc T59 = T029). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -69,11 +69,20 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer` (kèm rà kiểu TypeScript — repo không có `typescript-reviewer`). Không chạy `security-reviewer`: repo không có agent này, và diff chỉ đụng UI `src/features` (không auth, token, API, Prisma, input server). Không có CRITICAL / HIGH; Claude đã đọc lại từng phát hiện trong code.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `docs/02-google-cloud.md:114` | Còn ghi tab Tài liệu đọc `files` của `WorkspaceState`, nối API "là việc để sau" — nay sai | Layer |
+| R2 | MEDIUM | `docs/04-architecture.md:93` | Mục `docs/` chưa có `scoped-drive-files*.ts(x)`, `scoped-doc-count.tsx`, `total` của `useDriveFileList`, query key dùng chung; `spaces/` / `projects/` chưa nhắc nhánh demo / configured | Layer |
+| R3 | MEDIUM | `docs/06-api.md:31` | `GET /api/files` chưa ghi nơi gọi mới (trang không gian / dự án, `limit=100`) và việc invalidate làm mới cả hai | Layer |
+| R4 | LOW | `src/features/spaces/space-detail.tsx:31-39, ~164, ~193` | `number \| ReactNode` thừa; `Record<Tab, ReactNode>` làm mất kiểu chặt hai tab số; `demo` của thẻ thống kê nhận chuỗi đã pad còn badge nhận số thô | Layer (TS) |
+| R5 | LOW | `src/features/docs/scoped-drive-files.tsx` | 3 export không ai dùng (`ScopedDriveFilesActions`, `ScopedDriveFileList`, `useScopedDriveFileCount`); `ScopedDriveFileCount` và `ScopedDocCount` lồng hai lớp Suspense | Layer |
+| R6 | LOW | `scoped-doc-count.tsx`, `scoped-drive-files-state.ts`, `scoped-drive-files.tsx`, hai trang | "–" lặp 3 nơi; số hàng khung chờ 3 viết cứng ở hai trang | Layer |
+| R7 | LOW | `src/features/docs/scoped-drive-files-state.test.ts:98-104` | Ca "cùng phạm vi → cùng query key" không đỏ được | Layer |
+| R8 | LOW | `src/features/docs/scoped-drive-files.hook.test.tsx:346-361` | Ca Thử lại dùng 502, lệch quy ước 401 / 403 (lý do có ghi: `driveFilesErrorInfo` ẩn nút với mọi 4xx; query không retry `ApiRequestError`) | Layer |
+| R9 | LOW | `space-detail-docs.hook.test.tsx`, `project-detail-docs.hook.test.tsx` | Trang dự án không có ca 401 / 403 ở tầng trang (đã phủ ở `scoped-drive-files.hook.test.tsx`) | Layer |
+| R10 | LOW | `src/features/docs/use-drive-files.ts:36` | Dòng `return` ~140 ký tự | Layer |
 
 ## 5. Fix bug
 
