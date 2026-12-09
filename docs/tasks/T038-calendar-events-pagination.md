@@ -1,0 +1,103 @@
+# T038 · Phân trang `events.list` cho lưới Lịch tuần / tháng
+
+| | |
+|---|---|
+| Nhánh | `fix/T038-calendar-events-pagination` |
+| Tạo từ | `develop` @ `241240c` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-09 |
+
+Nguồn: sheet nhiệm vụ, dòng **T88** "Lịch: phân trang events.list (lịch dày đang mất các ngày cuối cửa sổ)".
+
+## 1. Docs – yêu cầu
+
+**Bối cảnh:** `getCalendarEventsInRange` (`src/server/google/calendar-events.ts`, T021) gọi `events.list` **một lần** với `maxResults = RANGE_EVENTS_LIMIT = 250` và bỏ `nextPageToken`. Mặt nạ `fields` (`CALENDAR_EVENT_FIELDS`) cũng không xin `nextPageToken`, nên Google không trả nó. Vì `orderBy: "startTime"`, lịch có hơn 250 sự kiện trong cửa sổ 42 ngày sẽ mất các ngày **cuối** cửa sổ mà không báo gì.
+
+**Mục tiêu:** lưới tuần / tháng hiện đủ sự kiện của cả cửa sổ cho lịch dày, bằng cách đọc tiếp các trang theo `nextPageToken`, có trần an toàn; khi chạm trần thì giao diện nói rõ là danh sách bị cắt.
+
+**Phạm vi:**
+- Server: `getCalendarEventsInRange` đọc nhiều trang (`pageToken`), cỡ trang `RANGE_EVENTS_PAGE_SIZE = 250`, tối đa `RANGE_EVENTS_MAX_PAGES = 8` trang → trần tổng `RANGE_EVENTS_LIMIT = 2000` (= cỡ trang × số trang, dùng chung cho lát cắt domain). Tất cả các trang nằm trong hạn tổng 10 s sẵn có và cùng một `signal`.
+- Mặt nạ `fields` thêm `nextPageToken`.
+- Kết quả range mang thêm `truncated: boolean` (`true` khi đã đọc đủ `RANGE_EVENTS_MAX_PAGES` trang mà Google vẫn còn `nextPageToken`). `GET /api/calendar/events` trả `{ events, truncated }`.
+- Một trang bất kỳ lỗi / quá hạn → cả lần đọc là `error` (502) như hiện nay; không trả nửa chừng. `nextPageToken` lặp lại hoặc rỗng → dừng (trần số trang chặn vòng lặp vô hạn).
+- Client (`features/calendar/calendar-events-api.ts`) kiểm `truncated` (thiếu → `false` để tương thích; sai kiểu → phản hồi sai hình dạng). Trang Lịch hiện một dòng ghi chú nhỏ khi `truncated` (ví dụ "Lịch quá dày: chỉ hiện 2000 sự kiện đầu của khoảng này"), chữ đặt trong `domain/labels.ts`.
+- Chế độ demo không đổi.
+
+**Ngoài phạm vi:**
+- `GET /api/calendar/today` / `getTodayCalendarEvents`: thẻ chỉ hiện tối đa 20 dòng nên vẫn một trang (chỉ thêm `nextPageToken` vào mặt nạ là vô hại).
+- Lịch phụ ngoài `primary`, cache / rate limit (T73), sửa nhãn sự kiện nhiều ngày và "+N" (dòng T89).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] AC1 · Google trả 3 trang (token A → B → hết): `getCalendarEventsInRange` gọi `events.list` 3 lần, lần 2 / 3 mang đúng `pageToken`, mọi tham số khác (cửa sổ, `singleEvents`, `orderBy`, `timeZone`, `fields`, `maxResults = 250`) giữ nguyên, cùng `signal`; kết quả gộp đủ sự kiện của cả 3 trang, `truncated: false`.
+- [ ] AC2 · Google luôn trả `nextPageToken`: dừng sau đúng 8 lần gọi, `truncated: true`, số sự kiện ≤ 2000.
+- [ ] AC3 · Trang 2 ném lỗi (hoặc treo quá hạn tổng) → `error`, log một dòng an toàn như cũ; `invalid_grant` ở trang 2 → `not_connected`.
+- [ ] AC4 · `nextPageToken` rỗng hoặc trùng token vừa gửi → dừng, không gọi thêm.
+- [ ] AC5 · `CALENDAR_EVENT_FIELDS` có `nextPageToken`; `getTodayCalendarEvents` vẫn gọi đúng một lần, không gửi `pageToken`.
+- [ ] AC6 · Route `GET /api/calendar/events` trả `data.truncated` đúng theo kết quả server; các mã 400 / 401 / 403 / 502 / 503 không đổi.
+- [ ] AC7 · Client: phản hồi thiếu `truncated` → coi là `false`; `truncated` không phải boolean → lỗi phản hồi sai hình dạng; trang Lịch hiện dòng ghi chú khi `truncated`, không hiện khi `false`.
+- [ ] AC8 · `toRangeCalendarEvents` mặc định cắt ở 2000 (trần mới), test cũ về thứ tự / lọc vẫn xanh.
+- [ ] AC9 · typecheck, lint, test, build xanh.
+
+**Tài liệu bị ảnh hưởng:** 06 API (`GET /api/calendar/events`: bỏ câu "chỉ trang đầu", thêm `truncated`, trần 2000), 04 kiến trúc nếu có nhắc giới hạn trang đầu.
+
+## 2. Kế hoạch từng phần
+
+(Agent `planner` không có trong phiên này; kế hoạch do Claude lập từ đọc code.)
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Hằng mới `RANGE_EVENTS_PAGE_SIZE = 250`, `RANGE_EVENTS_MAX_PAGES = 8`, `RANGE_EVENTS_LIMIT = 2000`; `CALENDAR_EVENT_FIELDS` thêm `nextPageToken`; `RangeEventsResponse` thêm `truncated: boolean` | `src/domain/calendar-events.ts`, `src/domain/types.ts` (+ test) | `feature-builder` | trần mặc định 2000 của `toRangeCalendarEvents`; mặt nạ có `nextPageToken`; quan hệ LIMIT = PAGE_SIZE × MAX_PAGES |
+| P2 | Vòng đọc nhiều trang cho range trong `readCalendarEvents` (spec range có `maxPages`, today giữ 1 trang); `RangeEventsResult` ok mang `truncated`; dừng khi token rỗng / trùng; cập nhật JSDoc "giới hạn đã biết" | `src/server/google/calendar-events.ts` (+ test) | `google-integrator` | AC1–AC5, kèm đột biến: bỏ `pageToken`, bỏ trần trang, bỏ kiểm token trùng |
+| P3 | Route trả `{ events, truncated }` | `src/app/api/calendar/events/route.ts` (+ test) | `api-builder` | AC6 |
+| P4 | Client kiểm `truncated` (thiếu → false); hook / view đưa cờ xuống; dòng ghi chú ở trang Lịch; chữ trong `domain/labels.ts` | `src/features/calendar/calendar-events-api.ts`, `use-calendar-events.ts`, `calendar-view.tsx`, `src/domain/labels.ts` (+ test `.test.ts` / `.test.tsx`) | `feature-builder` | AC7 |
+| P5 | Cập nhật docs 06 (và 04 nếu có) | `docs/06-api.md` | tự làm | — |
+
+Thứ tự: P1 → P2 → P3 → P4 → P5 (P3 và P4 cùng phụ thuộc P1–P2, khác file nên có thể song song).
+
+Rủi ro / phụ thuộc:
+- 8 trang trong hạn tổng 10 s: mỗi trang thường vài trăm ms; quá hạn thì `error` như hiện nay (không tệ hơn trước cho lịch thưa vì lịch thưa chỉ 1 trang).
+- Phản hồi tối đa 2000 sự kiện (~400 KB JSON) cho tháng cực dày: chấp nhận.
+- `toSortedEvents` xếp sự kiện cả ngày lên trước rồi mới cắt; với trần mới, số sự kiện thô ≤ 2000 nên lát cắt không bỏ gì.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T88 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
