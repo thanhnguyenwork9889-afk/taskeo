@@ -204,7 +204,8 @@ export async function createTask(userId: string, input: CreateTaskInput, now: Da
 
 /**
  * `updateMany` rồi ghi `activities` trong cùng `$transaction` (lỗi ném ra → Prisma rollback cả hai).
- * count 0 (bị xoá / của người khác) → `not_found`, không ghi activity; P2003 → `invalid_project`; lỗi khác ném lại.
+ * count 0 (bị xoá / của người khác) → `not_found`, không ghi activity; P2003 từ `updateMany` → `invalid_project`;
+ * lỗi khác (kể cả P2003 từ `createMany`) ném lại.
  */
 async function writeTaskUpdate(
   userId: string,
@@ -212,18 +213,22 @@ async function writeTaskUpdate(
   data: TaskUpdateData,
   activities: NewActivityRow[],
 ): Promise<"ok" | "not_found" | "invalid_project"> {
+  // Pha đang chạy khi lỗi ném ra. Không bắt lỗi rồi chạy tiếp trong callback: Postgres đã abort transaction.
+  let step: "task" | "activity" = "task";
   try {
     // Trong callback chỉ gọi `tx.*`; count 0 → thoát trước khi ghi activity.
     const updated = await prisma.$transaction(async (tx) => {
       const { count } = await tx.task.updateMany({ where: { id, userId }, data });
       if (count === 0) return false;
+      step = "activity";
       await tx.activity.createMany({ data: activities });
       return true;
     });
     return updated ? "ok" : "not_found";
   } catch (error) {
-    // Dự án bị xoá giữa bước kiểm và bước ghi → khoá ngoại báo P2003.
-    if (isForeignKeyViolation(error)) return "invalid_project";
+    // Chỉ P2003 từ `updateMany` (khoá ngoại `Task.projectId`: dự án bị xoá giữa bước kiểm và bước ghi)
+    // → `invalid_project`. P2003 từ `createMany` (khoá ngoại `Activity.userId`: user bị xoá) ném lại → 500.
+    if (step === "task" && isForeignKeyViolation(error)) return "invalid_project";
     throw error;
   }
 }

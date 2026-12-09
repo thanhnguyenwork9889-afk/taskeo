@@ -21,6 +21,7 @@ export function taskUpdateMessage(changes: TaskUpdateMessageChanges, ctx: TaskUp
   const fields = MESSAGE_FIELDS.filter((field) => changes[field] !== undefined);
   if (fields.length !== 1) return ACTIVITY_MESSAGE.task_updated;
 
+  const { priority, status } = changes;
   switch (fields[0]) {
     case "title":
       return "Cập nhật tên công việc";
@@ -29,9 +30,11 @@ export function taskUpdateMessage(changes: TaskUpdateMessageChanges, ctx: TaskUp
     case "dueDate":
       return "Cập nhật hạn chót";
     case "priority":
-      return `Đặt ưu tiên: ${PRIORITY_LABEL[changes.priority!]}`;
+      if (priority === undefined) return ACTIVITY_MESSAGE.task_updated;
+      return `Đặt ưu tiên: ${PRIORITY_LABEL[priority]}`;
     case "status":
-      return `Chuyển sang ${STATUS_LABEL[changes.status!].toLowerCase()}`;
+      if (status === undefined) return ACTIVITY_MESSAGE.task_updated;
+      return `Chuyển sang ${STATUS_LABEL[status].toLowerCase()}`;
     case "projectId":
       return projectMessage(changes.projectId ?? null, ctx.projectName);
   }

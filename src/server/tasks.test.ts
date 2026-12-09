@@ -829,6 +829,15 @@ describe("updateTask", () => {
       expect(task.findFirst).toHaveBeenCalledTimes(1);
     });
 
+    it("P2003 từ activity.createMany (user bị xoá) → ném lại đúng lỗi đó, không invalid_project, không getTask", async () => {
+      arrangeUpdate();
+      const error = prismaError("P2003");
+      tx.activity.createMany.mockRejectedValue(error);
+
+      await expect(updateTask(USER, "t1", { status: "DONE" }, NOW)).rejects.toBe(error);
+      expect(task.findFirst).toHaveBeenCalledTimes(1);
+    });
+
     it("not_found / invalid_project trước tx → không mở $transaction, không ghi activity", async () => {
       task.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ status: "TODO", completedAt: null });
       project.findFirst.mockResolvedValue(null);
