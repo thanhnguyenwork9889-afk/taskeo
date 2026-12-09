@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T040-task-updated-activity` |
 | Tạo từ | `develop` @ `0c1498d` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T102** "Server ghi Activity task_updated khi sửa công việc (khớp chế độ demo)".
@@ -101,11 +101,19 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-09) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer` trên `git diff develop...HEAD` (@ `99aacd2`). Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/server/tasks.ts` `writeTaskUpdate` (catch) | `createMany` activity nay nằm trong cùng `try`; P2003 từ khoá ngoại `Activity.userId` (user bị xoá giữa chừng) bị báo nhầm thành `invalid_project` (400) | typescript |
+| R2 | MEDIUM | `src/server/tasks.ts` `updateTask` | `current.status` đọc ngoài transaction: hai PATCH đồng thời sang DONE có thể ghi trùng `task_done` (nay kèm `task_updated`) | security, typescript (LOW) |
+| R3 | LOW | `src/domain/task-update-message.ts` switch `priority` / `status` | Non-null assertion `changes.priority!` / `changes.status!`; TS không chứng minh được | typescript |
+| R4 | LOW | `src/server/tasks.ts` `messageChanges` | Gửi lại đúng giá trị cũ vẫn ghi `task_updated` → user có thể tự làm đầy bảng Activity của mình | security |
+| R5 | LOW | `src/domain/task-update-message.ts` câu dự án | `projectName` không cắt khi ghi (≤ ~223 ký tự vì tên dự án ≤ 200), có thể chứa ký tự bidi; chỉ chủ tài khoản thấy | security |
+| R6 | LOW | `src/server/tasks.ts` `messageChanges` / `pickTaskFields` | Hai hàm cùng duyệt 4 trường, `messageChanges` nhận cả `input` lẫn `data` | typescript |
+| R7 | LOW | `src/server/tasks.test.ts` | Đề nghị thêm ca `{ description: "" }` và `{ dueDate: null }` ở server | typescript |
+| R8 | LOW | `docs/06-api.md` đoạn T040 | Câu "thứ tự trong danh sách theo `id`" chưa đối chiếu với `server/activities.ts` | layer |
+| R9 | LOW | `src/features/tasks/task-drawer.tsx` ô dự án | Id dự án không có trong state → `projectId: null`, câu "Bỏ gắn dự án" (hành vi cũ) | typescript |
 
 ## 5. Fix bug
 
