@@ -163,7 +163,7 @@ Phát hiện mới:
 
 **Tài liệu đã cập nhật:** 02 (đổi tên / xoá / thùng rác, hạn ≈ 50 s, client 60 s), 04 (2 module mới, bước kiểm ở `drive-folder-sync`), 06 (PATCH / DELETE không gian, dự án).
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `408dd1e`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T84 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
