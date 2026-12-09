@@ -129,7 +129,7 @@ Vòng 1 (diff `bccbcbb..HEAD`, cùng ba reviewer của bước 4): không còn C
 
 **Tài liệu đã cập nhật:** `docs/06-api.md` (dòng route, mục Activity, ghi chú T022 / T029), `docs/04-architecture.md` (`server/activities.ts`, thẻ Hoạt động), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `19ecc36`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T90 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
