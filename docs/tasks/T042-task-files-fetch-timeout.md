@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T042-task-files-fetch-timeout` |
 | Tạo từ | `develop` @ `6eba4f3` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
@@ -97,9 +97,14 @@ Reviewer đã chạy: `layer-reviewer` (không có phát hiện), `typescript-re
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: giữ `timeoutSpy`, gỡ bằng `timeoutSpy.mockRestore()` | `6c12117` |
+| R2 | đã sửa: `findBy` 5000 ms, ca có hạn riêng 10 s (mặc định vitest 5 s sẽ cắt trước) | `6c12117` |
+| R3 | đã sửa: JSDoc cảnh báo cho `stubNoAbortSignalAny` (giữ cách stub) | `6c12117` |
+| R4 | đã sửa: spy `AbortSignal.timeout` trả signal đã hết hạn, không dựa vào thứ tự timer thật. Đột biến bỏ `!signal?.aborted` → đỏ | `6c12117` |
+| R5 | bỏ qua: helper chỉ dùng với signal ngắn hạn của từng request; môi trường đích có `AbortSignal.any` | — |
+| R6 | đã sửa: `stubHangingFetch` reject ngay khi signal đã abort, listener `{ once: true }` | `6c12117` |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4446 · build ✅
 
 ## 6. Review lại
 
