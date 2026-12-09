@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T034-space-docs-drive` |
 | Tạo từ | `develop` @ `e277ec9` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T81** "Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (kèm nút Tạo / Gắn tài liệu theo ID DB)" (giai đoạn 4 · Google Drive, phụ thuộc T59 = T029). Sheet chuyển `Chưa làm` → `Đang làm` khi khởi tạo.
@@ -100,7 +100,7 @@ Kết quả 4 lệnh sau khi sửa: bước 5 chỉ đổi `docs/` (không đụ
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`layer-reviewer` trên `git diff abf208e..HEAD`): không còn CRITICAL / HIGH; R1–R3 khớp code. Hai LOW mới về câu chữ docs 02 (thẻ dự án nằm ở trang không gian, không phải Tổng quan; hộp thoại xoá không gian / dự án cũng đếm tài liệu từ store) — đã sửa luôn trong bước 7 cùng commit final.
 
 ## 7. Final
 
