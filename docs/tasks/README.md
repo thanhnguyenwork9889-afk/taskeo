@@ -38,7 +38,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T031 | [Sự kiện hạn chót: chống trùng, xoá theo không gian, sửa race](T031-calendar-event-followups.md) | `fix/T031-calendar-event-followups` | done | `7cfd996` |
 | T032 | [Hết cảnh báo instant "dropped segment", dời marker connection() về đúng trang (dòng T92)](T032-instant-dropped-segment.md) | `fix/T032-instant-dropped-segment` | done | `14da1f0` |
 | T033 | [UI gắn / bỏ gắn file Drive trong drawer công việc (dòng T82)](T033-task-drawer-drive-files.md) | `feat/T033-task-drawer-drive-files` | done | `2451c20` |
-| T034 | [Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (dòng T81)](T034-space-docs-drive.md) | `feat/T034-space-docs-drive` | done | — |
+| T034 | [Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (dòng T81)](T034-space-docs-drive.md) | `feat/T034-space-docs-drive` | done | `4620f77` |
 
 ## Việc chờ làm (backlog)
 

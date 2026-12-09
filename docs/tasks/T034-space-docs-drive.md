@@ -110,7 +110,7 @@ Vòng 1 (`layer-reviewer` trên `git diff abf208e..HEAD`): không còn CRITICAL 
 
 **Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (tab Tài liệu dùng API, số đếm nào còn đọc store), `docs/04-architecture.md` (mục `features/docs/`), `docs/06-api.md` (nơi gọi mới `GET /api/files`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `4620f77`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T81 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
