@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T041-drive-task-files-manual-check` |
 | Tạo từ | `develop` @ `760ed0b` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên kết trong drawer công việc ở configured (tài khoản Google thật)".
@@ -36,9 +36,9 @@ Nguồn: sheet nhiệm vụ, dòng **T108** "Kiểm tay phần Tài liệu liên
 - Viết e2e tự động (dòng B10 / T48).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] K1–K8 mỗi ca có kết quả ghi ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
-- [ ] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH: đã sửa (có test hồi quy) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
-- [ ] Nếu có code sửa: typecheck, lint, test, build xanh.
+- [x] K1–K8 mỗi ca có kết quả ghi ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
+- [x] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH: đã sửa (có test hồi quy) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
+- [x] Nếu có code sửa: typecheck, lint, test, build xanh.
 
 **Tài liệu bị ảnh hưởng:** không (trừ khi phần sửa đổi hành vi; khi đó 04 / 06 tương ứng).
 
@@ -124,15 +124,18 @@ Vòng 1 (`git diff d2377ca..HEAD`, `layer-reviewer` + `typescript-reviewer`): kh
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Kiểm tay phần Tài liệu liên kết của drawer công việc ở `configured` với tài khoản Google thật: cả 8 ca K1–K8 đạt (K1 sau khi người dùng tắt công tắc Google ở sidebar; K2 có một ghi chú LOW về +32 px khi ô chọn hiện ra sau lúc tải). Phát hiện thêm F1: `TaskCalendarSection` và `TaskFilesSection` trong drawer cùng `key={task.id}` → lỗi React trùng key mỗi lần render, và công tắc lịch có thể kẹt theo PUT của công việc cũ khi đổi công việc. P2 đổi sang `calendar-${id}` / `files-${id}`, thêm 2 ca jsdom (đỏ trên code cũ, xanh sau); kiểm lại trên dev server không còn lỗi console. Review 2 reviewer, sửa R2/R4/R5/R6/R8/R9 (comment, tên test, tài liệu), bỏ R1/R3 sau khi kiểm lại, review lại sạch. Lần kiểm cuối: typecheck / lint / test (165 file, 4423 test) / build xanh.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 3 (đánh dấu ở mục 1).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** không có tài liệu đánh số nào bị ảnh hưởng (không đổi kiến trúc, API, biến môi trường, scope); `docs/tasks/README.md`.
 
 **Merge vào develop:** commit `<hash>`, ngày
 
 **Sheet nhiệm vụ:** dòng T108 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- R7 (LOW): test trùng key dò chuỗi con "same key" của thông điệp React.
+- K2 (LOW): phần Tài liệu liên kết cao thêm 32 px khi tải xong vì ô chọn chỉ hiện sau khi có danh sách (có thể giữ chỗ cho ô chọn trong khung chờ).
+- Toast "Đã gắn" của luồng Picker chưa bắt được bằng mắt (cùng `notify` với luồng bỏ gắn đã thấy).
+- Người dùng bật lại công tắc Google ở sidebar (đã tắt để kiểm K1 — Drive và Calendar đều đang bị thu hồi). Công việc "T030 thử lịch" hiện không còn file gắn nào sau các ca kiểm.
