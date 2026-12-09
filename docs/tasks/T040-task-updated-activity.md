@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T040-task-updated-activity` |
 | Tạo từ | `develop` @ `0c1498d` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T102** "Server ghi Activity task_updated khi sửa công việc (khớp chế độ demo)".
@@ -43,17 +43,17 @@ khớp câu mà chế độ demo ghi cho cùng thao tác.
 - Đổi giao diện thẻ Hoạt động / thống kê (chỉ đếm `task_done`, không đổi).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] PATCH một trường (title / description / priority / dueDate / projectId / status) → đúng 1 dòng
+- [x] PATCH một trường (title / description / priority / dueDate / projectId / status) → đúng 1 dòng
       `task_updated` với `meta.message` bằng câu demo ghi cho thao tác đó (test `server/tasks.test.ts`).
-- [ ] PATCH status khác `DONE` → `DONE` ghi `task_updated` **và** `task_done`, cùng `createdAt`, trong cùng
+- [x] PATCH status khác `DONE` → `DONE` ghi `task_updated` **và** `task_done`, cùng `createdAt`, trong cùng
       transaction; PATCH nhiều trường ghi câu "Cập nhật công việc".
-- [ ] PATCH bị từ chối (400 / 404, dự án lạ, công việc của người khác) hoặc chỉ gửi status trùng status cũ →
+- [x] PATCH bị từ chối (400 / 404, dự án lạ, công việc của người khác) hoặc chỉ gửi status trùng status cũ →
       không ghi activity nào; ghi activity lỗi → thay đổi công việc bị rollback (test transaction).
-- [ ] Hàm thuần dựng câu mô tả có unit test cho từng trường, nhiều trường, `projectId: null`; demo dùng cùng
+- [x] Hàm thuần dựng câu mô tả có unit test cho từng trường, nhiều trường, `projectId: null`; demo dùng cùng
       nguồn câu (test `workspace-actions` vẫn xanh, không đổi câu đang có).
-- [ ] `GET /api/activities` trả các dòng `task_updated` mới với `message` đúng (activityFromRecord đã hỗ trợ,
+- [x] `GET /api/activities` trả các dòng `task_updated` mới với `message` đúng (activityFromRecord đã hỗ trợ,
       không cần sửa) — drawer configured hiện lịch sử sửa.
-- [ ] typecheck, lint, test, build xanh; docs 03 / 04 / 06 cập nhật.
+- [x] typecheck, lint, test, build xanh; docs 03 / 04 / 06 cập nhật.
 
 **Tài liệu bị ảnh hưởng:** 03 DB (danh sách type server ghi) · 04 kiến trúc (`tasks.ts`, `activity-record.ts`) · 06 API (mục Activity, PATCH)
 
@@ -137,15 +137,19 @@ Vòng 1 (`git diff a0bbc0d..1a21d94`, cả 3 reviewer): sạch, không CRITICAL 
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** `PATCH /api/tasks/[id]` nay ghi `task_updated` (kèm `task_done` khi sang `DONE`) trong cùng transaction với thay đổi. Câu mô tả dựng ở server bằng hàm thuần `taskUpdateMessage` (`domain/task-update-message.ts`) từ các trường thực sự được ghi; demo (`setTaskStatus`) và drawer dùng cùng hàm nên câu hai chế độ khớp nhau, câu cũ không đổi. `activityRows` nhận `messages` tuỳ chọn; `projectSpaceId` đọc thêm `name` (không thêm truy vấn). Review: sửa R1 (P2003 từ `activity.createMany` không còn bị báo nhầm `invalid_project`) và R3 (bỏ non-null assertion).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 6 (đánh dấu ở mục 1). Tiêu chí 5 kiểm bằng code + test: `activityFromRecord` nhận `task_updated`, drawer đọc `activities` của workspace (configured lấy từ `GET /api/activities?limit=200`) lọc theo `entityId`; chưa bấm tay ở configured với tài khoản thật.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 03 (type server ghi), 04 (`tasks.ts`, `activity-record.ts`, `task-update-message.ts`), 06 (mục Activity, đoạn T029), `docs/tasks/README.md`.
 
 **Merge vào develop:** commit `<hash>`, ngày
 
 **Sheet nhiệm vụ:** dòng T102 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Ghi `task_updated` khi bật / tắt lịch (`PUT` / `DELETE /api/tasks/[id]/calendar`) và gắn / bỏ gắn file (`/api/tasks/[id]/files`) như demo.
+- R2: đọc status ngoài transaction → hai PATCH đồng thời sang DONE có thể ghi trùng `task_done` (có từ T008).
+- R4–R6 (LOW): PATCH gửi lại giá trị cũ vẫn ghi activity (rate limit / so giá trị cũ); cắt `projectName` khi ghi; gộp `messageChanges` với `pickTaskFields`.
+- Kiểm tay ở configured: sửa từng trường trong drawer → lịch sử hiện câu đúng.
+- `project-detail-docs.hook.test.tsx` chập chờn khi máy tải nặng (1 lần đỏ ở bước 5).
