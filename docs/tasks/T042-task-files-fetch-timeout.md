@@ -118,7 +118,7 @@ Vòng 1 (`git diff 6065494..HEAD`, chỉ 3 file test + docs/tasks): `layer-revie
 
 **Tài liệu đã cập nhật:** 04 (dòng T033 về `task-files-api.ts` + `abort-signal.ts`), 06 (dòng `GET /api/tasks/[id]/files`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `e0cf745`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T110 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
