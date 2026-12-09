@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T036-drive-folder-sync` |
 | Tạo từ | `develop` @ `89b7abb` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án; xử lý thư mục nằm trong thùng rác" (từ ghi chú T31 = T013: "đổi tên / xoá thư mục khi sửa không gian, thư mục trong thùng rác").
@@ -143,7 +143,17 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4268 �
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff f98034f..HEAD`, cùng ba reviewer): **không còn CRITICAL / HIGH**. R1, R2, R3, R4, R7, R8 xác nhận đã sửa đúng; `layer-reviewer` không có phát hiện; bảo mật chỉ có LOW (trùng R9, và 403 kéo dài bị coi là dùng được do fail-open — chấp nhận).
+
+Phát hiện mới:
+
+| # | Mức | Vấn đề | Xử lý |
+|---|---|---|---|
+| R16 | MEDIUM | Hạn client 45 s (`create-doc-api.ts`, `attach-doc-api.ts`) ngắn hơn ca xấu phía server ≈ 50 s sau R1 → client bỏ cuộc khi server vẫn tạo file (mồ côi / trùng khi thử lại); docs 02 dòng 122 còn ghi ~30 s / 45 s | đã sửa: hạn tạo / gắn file 60 s (test hằng số cập nhật), comment + docs 02 dòng 122. `task-files-api.ts` giữ 45 s (gắn file vào công việc không qua bước kiểm thư mục). Thay đổi chỉ là hằng số + chữ, không chạy vòng review thứ 2; `verifier` bước 7 phủ |
+| R17 | LOW | Scope kiểm 3–5 lần mỗi lần tạo / gắn file | để sau |
+| R18 | LOW | Mô tả "khôi phục thêm một lời gọi" chưa chính xác (get + untrash chung hạn 10 s) | đã sửa trong docs 02 dòng 122 |
+| R19 | LOW | Untrash lỗi 5xx → fail-open trả id thư mục đang trong thùng rác (giống trước T036) | để sau |
+| R20 | LOW | Mock `checkDriveFolderUsable` ở `drive-files.test.ts` có thể thừa | để sau |
 
 ## 7. Final
 

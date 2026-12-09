@@ -6,8 +6,8 @@ import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, fileFromBody, requestJs
 
 export const PICKER_TOKEN_PATH = "/api/drive/picker-token";
 export const ATTACH_FILE_PATH = "/api/files/attach";
-/** Hạn chờ `POST /api/files/attach` ở client; lớn hơn tổng hạn phía server (~30 s). */
-export const ATTACH_FILE_CLIENT_TIMEOUT_MS = 45_000;
+/** Hạn chờ `POST /api/files/attach` ở client; lớn hơn ca xấu phía server (≈ 50 s từ T036: kiểm + tạo thư mục không gian / dự án + tạo lối tắt). */
+export const ATTACH_FILE_CLIENT_TIMEOUT_MS = 60_000;
 /** Hạn chờ `GET /api/drive/picker-token` ở client: quá hạn thì hộp thoại không kẹt ở "Đang mở Google Drive…". */
 export const PICKER_TOKEN_CLIENT_TIMEOUT_MS = 15_000;
 const TIMEOUT_MESSAGE = "Máy chủ phản hồi quá lâu";
