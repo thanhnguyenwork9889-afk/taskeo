@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T037-refresh-files-after-create` |
 | Tạo từ | `develop` @ `7a72fb7` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T87** "Làm mới danh sách file ngay sau khi tạo / gắn tài liệu (hộp thoại Ctrl+K đang trễ tới 60 s)".
@@ -98,12 +98,22 @@ Reviewer đã chạy: `layer-reviewer`, typescript-review (agent `typescript-rev
 | R8 | đã sửa thứ tự import; giữ tên file (đổi tên không đáng) | `7b26f56` |
 | R9 | để sau: thêm ngoại lệ "404 được cho mutation (không retry)" vào docs/07 — ngoài phạm vi | — |
 | R10 | đã sửa: thêm comment giải thích liệt kê tay là chủ ý | `7b26f56` |
+| R11 (vòng review lại) | đã sửa: thay 5 lượt xả microtask bằng một nhịp macrotask `setTimeout(0)` (notifyManager của TanStack báo `useMutationState` qua `setTimeout(0)`), comment nói đúng cơ chế. Đột biến `await refresh()` → `void refresh()` → đúng 3 ca pending đỏ; hoàn nguyên → 6/6 xanh | `dccf653` |
 
 Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4283 · build ✅
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 96fb030..HEAD`, cùng hai reviewer của bước 4): không có CRITICAL / HIGH. R1 được xác nhận đã có test đỏ được cho từng khoá ở cả hai file (suy luận đột biến `Promise.race` / chỉ chờ một khoá; bản tuần tự hợp lệ vẫn xanh).
+
+| # | Mức | File | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| R11 | MEDIUM | `use-unlink-drive-file.hook.test.tsx:84-86` | Vòng xả `act` chỉ chạy microtask, còn TanStack báo thay đổi qua `setTimeout(0)`; ca bắt được đột biến là nhờ nhịp 50 ms ngầm của `waitFor`, không như comment tả | đã sửa `dccf653` |
+| R12 | LOW | `use-unlink-drive-file.hook.test.tsx:64-68` | Nhánh 404 chỉ chặn search/files (onSuccess / onError dùng chung `refresh()` nên không có rủi ro thật) | để sau |
+| R13 | LOW | `invalidate-drive-files.test.ts:51` | `releases.get(hash)?.()` bỏ qua im lặng khi truyền nhầm hash | để sau |
+| R14 | LOW | `docs/07-workflow.md` | R9 cần một mục để sau để khỏi quên | ghi ở mục 7 · Việc để sau |
+
+Kết luận: sạch (không CRITICAL / HIGH) sau 1 vòng.
 
 ## 7. Final
 
