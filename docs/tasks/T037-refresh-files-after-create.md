@@ -58,13 +58,13 @@ Rủi ro / phụ thuộc:
 - Hộp thoại Ctrl+K đóng → query `search/files` không có observer, invalidate chỉ đánh dấu stale, lần mở sau tải lại: đúng ý. Đang mở → refetch ngay.
 - Demo: các query không tồn tại trong cache, invalidate là no-op; không thêm request.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `a675f7f` | `query-keys.test.ts` +4 ca `driveFileListKeys` (cập nhật ca chốt export); `invalidate-drive-files.test.ts` (QueryClient thật: đúng 3 query bị invalidate, 3 khoá search khác giữ nguyên; promise chờ mọi invalidate). Đột biến: bỏ `SEARCH_FILES` khỏi danh sách → 5 ca đỏ; bỏ `Promise.all` (fire-and-forget) → đúng ca promise đỏ | ✅ | ✅ | ✅ 4274 | ✅ |
 | P2 | | | | | | |
 
 ## 4. Review code
