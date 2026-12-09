@@ -1,5 +1,6 @@
-import { ACTIVITY_MESSAGE, DEFAULT_SPACE_ICON, SPACE_PALETTE, STATUS_LABEL, tintForColor } from "@/domain/labels";
+import { ACTIVITY_MESSAGE, DEFAULT_SPACE_ICON, SPACE_PALETTE, tintForColor } from "@/domain/labels";
 import { completedAtFor } from "@/domain/task-completion";
+import { taskUpdateMessage } from "@/domain/task-update-message";
 import type {
   Activity,
   ActivityType,
@@ -90,7 +91,7 @@ export function updateTask(state: WorkspaceState, id: string, changes: TaskChang
 }
 
 export function setTaskStatus(state: WorkspaceState, id: string, status: TaskStatus, now: Date): WorkspaceState {
-  return updateTask(state, id, { status }, `Chuyển sang ${STATUS_LABEL[status].toLowerCase()}`, now);
+  return updateTask(state, id, { status }, taskUpdateMessage({ status }), now);
 }
 
 export function toggleTaskDone(state: WorkspaceState, id: string, now: Date): WorkspaceState {

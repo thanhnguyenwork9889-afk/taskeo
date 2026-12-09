@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
-import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
+import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
 import { PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
@@ -674,6 +674,35 @@ describe("TaskDrawer · demo", () => {
       expect(screen.getByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toHaveAttribute("aria-checked", String(before)),
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("TaskDrawer · câu mô tả gửi updateTask (T040 · P3)", () => {
+  it("đổi dự án / bỏ dự án / ưu tiên gửi đúng câu taskUpdateMessage như trước", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const updateTask = vi.fn(async () => actionOk({ ...TASK } as WorkspaceState["tasks"][number]));
+    const value: WorkspaceContextValue = {
+      state: { ...DEMO_STATE, tasks: [{ ...TASK, projectId: "p1" }] } as WorkspaceState,
+      actions: { ...demoWorkspaceActions, updateTask },
+      capabilities: DEMO_CAPABILITIES,
+    };
+    const ui = (
+      <WorkspaceContext.Provider value={value}>
+        <Drawer id="t1" />
+      </WorkspaceContext.Provider>
+    );
+    await renderSuspendedInShell(ui, { workspace: "none" });
+
+    const project = await screen.findByLabelText("Dự án");
+    fireEvent.change(project, { target: { value: "" } });
+    fireEvent.change(project, { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Ưu tiên"), { target: { value: "URGENT" } });
+
+    expect(updateTask.mock.calls).toEqual([
+      ["t1", { projectId: null }, "Bỏ gắn dự án"],
+      ["t1", { projectId: "p1" }, "Chuyển đến dự án Ra mắt"],
+      ["t1", { priority: "URGENT" }, "Đặt ưu tiên: Khẩn cấp"],
+    ]);
   });
 });
 

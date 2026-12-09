@@ -9,6 +9,7 @@ import {
   kindFromDriveUrl,
   projectDeletionImpact,
   projectNameExists,
+  setTaskStatus,
   spaceDeletionImpact,
   toggleTaskDone,
   updateProject,
@@ -54,6 +55,29 @@ describe("workspace actions", () => {
   it("clears completedAt when a done task is reopened", () => {
     const state = toggleTaskDone(createSeedState(NOW), "t-3", NOW);
     expect(state.tasks.find((t) => t.id === "t-3")).toMatchObject({ status: "TODO", completedAt: null });
+  });
+
+  it("setTaskStatus logs the status sentence built from STATUS_LABEL", () => {
+    const before = createSeedState(NOW);
+    const after = setTaskStatus(before, "t-2", "IN_PROGRESS", NOW);
+    const logged = after.activities.filter((a) => a.entityId === "t-2");
+    expect(logged.map((a) => [a.type, a.message])).toEqual([["task_updated", "Chuyển sang đang tiến hành"]]);
+    expect(before.tasks.find((t) => t.id === "t-2")?.status).toBe("TODO");
+    expect(before.activities).toHaveLength(createSeedState(NOW).activities.length);
+  });
+
+  it("setTaskStatus to DONE logs task_updated before task_done", () => {
+    const state = setTaskStatus(createSeedState(NOW), "t-2", "DONE", NOW);
+    const logged = state.activities.filter((a) => a.entityId === "t-2");
+    expect(logged.map((a) => a.type)).toEqual(["task_updated", "task_done"]);
+    expect(logged[0]).toMatchObject({ message: "Chuyển sang xong", createdAt: NOW.toISOString() });
+  });
+
+  it("toggleTaskDone on a done task logs the TODO sentence without task_done", () => {
+    const before = createSeedState(NOW);
+    const state = toggleTaskDone(before, "t-3", NOW);
+    const logged = state.activities.slice(before.activities.length);
+    expect(logged.map((a) => [a.type, a.message])).toEqual([["task_updated", "Chuyển sang chưa bắt đầu"]]);
   });
 
   it("records the message for each task change", () => {

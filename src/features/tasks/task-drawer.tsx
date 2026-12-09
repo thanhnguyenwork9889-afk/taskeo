@@ -7,6 +7,7 @@ import { DateDraftInput } from "@/components/ui/date-draft-input";
 import { DocIcon } from "@/components/ui/doc-icon";
 import { formatDateTime } from "@/domain/dates";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
+import { taskUpdateMessage } from "@/domain/task-update-message";
 import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import type { TaskChanges } from "@/domain/workspace-actions";
@@ -64,7 +65,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             key={`title-${task.id}`}
             defaultValue={task.title}
             maxLength={TASK_TITLE_MAX}
-            onBlur={(event) => void saveText(event.currentTarget, task.title, (title) => saveAndCheck({ title }, "Cập nhật tên công việc"), true)}
+            onBlur={(event) => void saveText(event.currentTarget, task.title, (title) => saveAndCheck({ title }, taskUpdateMessage({ title })), true)}
             className={cx(field, "mt-2 font-semibold text-ink")}
           />
         </label>
@@ -75,7 +76,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             defaultValue={task.description}
             maxLength={TASK_DESCRIPTION_MAX}
             onBlur={(event) =>
-              void saveText(event.currentTarget, task.description, (description) => saveAndCheck({ description }, "Cập nhật mô tả"), false)
+              void saveText(event.currentTarget, task.description, (description) => saveAndCheck({ description }, taskUpdateMessage({ description })), false)
             }
             placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
             className={cx(field, "mt-2 min-h-24 py-3 font-normal leading-6")}
@@ -89,7 +90,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
               value={task.projectId ?? ""}
               onChange={(event) => {
                 const project = projects.find((p) => p.id === event.target.value);
-                save({ projectId: project?.id ?? null }, project ? `Chuyển đến dự án ${project.name}` : "Bỏ gắn dự án");
+                const changes = { projectId: project?.id ?? null };
+                save(changes, taskUpdateMessage(changes, { projectName: project?.name }));
               }}
               className={cx(field, "mt-2")}
             >
@@ -127,7 +129,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
               value={task.priority}
               onChange={(event) => {
                 const priority = event.target.value as Priority;
-                save({ priority }, `Đặt ưu tiên: ${PRIORITY_LABEL[priority]}`);
+                save({ priority }, taskUpdateMessage({ priority }));
               }}
               className={cx(field, "mt-2")}
             >
@@ -142,7 +144,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             Hạn chót
             <DateDraftInput
               value={task.dueDate}
-              onCommit={(dueDate) => saveAndCheck({ dueDate }, "Cập nhật hạn chót")}
+              onCommit={(dueDate) => saveAndCheck({ dueDate }, taskUpdateMessage({ dueDate }))}
               className={cx(field, "mt-2")}
             />
           </label>
