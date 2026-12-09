@@ -73,6 +73,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) 
 |---|---|---|---|---|---|---|
 | P1 | `49f20e0` | drive-files.test (isUnlinkableShortcut, withTargetState, isDriveFileItem targetMissing), labels.test; 8 đột biến đều đỏ (bỏ kiểm trashed / cha / mimeType, bỏ chặn file thường, mutate, cờ cho mọi lối tắt, isDriveFileItem lỏng / chặt) | ✅ | ✅ | ✅ 4016 | ✅ |
 | P2 | `8d96b07` | drive-shortcuts.unlink.test (34), drive-shortcut-targets.test (18, đếm đồng thời tối đa 5), drive-errors.test (isDriveFileUnavailable); 22 đột biến đều đỏ (T6/T7 ban đầu xanh → sửa test) | ✅ | ✅ | ✅ 4090 | ✅ |
+| P3 | `d6b7d61` | drive-files.test (+15: targetMissing theo phạm vi, không lọc không kiểm, unlinkFile lọc userId / thư mục dự án), files/[id]/route.test (14); 21 đột biến đều đỏ | ✅ | ✅ | ✅ 4121 | ✅ |
 
 ## 4. Review code
 

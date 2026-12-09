@@ -1,14 +1,17 @@
 "use client";
 
 import { Suspense } from "react";
-import { FileText, Plus, SearchX, type LucideIcon } from "lucide-react";
+import { FileText, Link2Off, Plus, SearchX, type LucideIcon } from "lucide-react";
 import { useUI } from "@/components/layout/ui-context";
-import { primaryButton } from "@/components/ui/styles";
+import { control, cx, primaryButton } from "@/components/ui/styles";
+import { UNLINK_LABEL, unlinkAriaLabel } from "@/domain/labels";
+import type { DriveFileItem } from "@/domain/types";
 import { AttachDriveButton } from "./attach-drive-button";
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./drive-files-states";
 import { FileRow } from "./file-row";
 import { driveFileCountLabel, scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "./scoped-drive-files-state";
 import { useDriveFileList } from "./use-drive-files";
+import { useUnlinkDriveFile } from "./use-unlink-drive-file";
 
 // Khối file Drive theo phạm vi không gian / dự án (T034), chỉ dùng ở chế độ configured
 // (nơi gọi tự rẽ nhánh demo). Không tự vẽ card: trang không gian và aside trang dự án đã có card.
@@ -69,6 +72,7 @@ export function ScopedDriveFileList({ scope }: { scope: DriveFileScope }) {
 function ScopedDriveFileListBody({ scope }: { scope: DriveFileScope }) {
   const { query } = useUI();
   const { state, files, error, retry, retrying } = useDriveFileList(scopedDriveFilesParams(scope), query);
+  const { unlink, pendingIds } = useUnlinkDriveFile();
   if (state === "demo") return null;
   if (state === "connect") return <DriveConnectPrompt />;
   if (state === "loading") return <DriveFilesSkeleton rows={SKELETON_ROWS} />;
@@ -77,9 +81,41 @@ function ScopedDriveFileListBody({ scope }: { scope: DriveFileScope }) {
   return (
     <div>
       {files.map((file) => (
-        <FileRow key={file.id} file={file} subtitle={scopedFileSubtitle(file, scope)} />
+        <FileRow
+          key={file.id}
+          file={file}
+          subtitle={scopedFileSubtitle(file, scope)}
+          action={file.shortcut ? <UnlinkButton file={file} pending={pendingIds.includes(file.id)} onUnlink={unlink} /> : undefined}
+        />
       ))}
     </div>
+  );
+}
+
+interface UnlinkButtonProps {
+  file: DriveFileItem;
+  pending: boolean;
+  onUnlink: (file: DriveFileItem) => void;
+}
+
+/** Nút icon "Bỏ gắn" cạnh dòng lối tắt (T035); không hỏi xác nhận vì lối tắt vào thùng rác Drive. */
+function UnlinkButton({ file, pending, onUnlink }: UnlinkButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={unlinkAriaLabel(file.name)}
+      title={UNLINK_LABEL}
+      aria-busy={pending || undefined}
+      disabled={pending}
+      onClick={() => onUnlink(file)}
+      className={cx(
+        control,
+        "flex w-11 shrink-0 items-center justify-center text-muted hover:bg-brand-faint hover:text-brand-ink",
+        "disabled:cursor-not-allowed disabled:opacity-60",
+      )}
+    >
+      <Link2Off className="h-4 w-4" aria-hidden />
+    </button>
   );
 }
 

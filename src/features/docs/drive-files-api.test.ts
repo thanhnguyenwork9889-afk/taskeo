@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DriveFileItem } from "@/domain/types";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import { ApiRequestError, driveFilesUrl, fetchDriveFiles, shouldRetryDriveFiles } from "./drive-files-api";
+import { ApiRequestError, driveFilesUrl, fetchDriveFiles, shouldRetryDriveFiles, unlinkDriveFile } from "./drive-files-api";
 
 const FILE: DriveFileItem = {
   id: "f1",
@@ -167,5 +167,51 @@ describe("shouldRetryDriveFiles", () => {
     const error = new TypeError("Failed to fetch");
     expect(shouldRetryDriveFiles(0, error)).toBe(true);
     expect(shouldRetryDriveFiles(1, error)).toBe(false);
+  });
+});
+
+describe("unlinkDriveFile (T035)", () => {
+  it("200 → { id }, gọi DELETE /api/files/<id> với id đã mã hoá", async () => {
+    const fake = stubFetch(jsonResponse({ data: { id: "a/b c" }, error: null }));
+    await expect(unlinkDriveFile("a/b c")).resolves.toEqual({ id: "a/b c" });
+    expect(fake).toHaveBeenCalledWith("/api/files/a%2Fb%20c", expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it("id thường → URL không đổi", async () => {
+    const fake = stubFetch(jsonResponse({ data: { id: "s9" }, error: null }));
+    await unlinkDriveFile("s9");
+    expect(fake).toHaveBeenCalledWith("/api/files/s9", expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it("403 drive_not_connected → ApiRequestError mang status, code", async () => {
+    stubFetch(jsonResponse({ data: null, error: { message: "Chưa kết nối Drive", code: DRIVE_NOT_CONNECTED_CODE } }, 403));
+    const error = await rejection(unlinkDriveFile("s9"));
+    expect(error.status).toBe(403);
+    expect(error.code).toBe(DRIVE_NOT_CONNECTED_CODE);
+  });
+
+  it("404 → ApiRequestError status 404", async () => {
+    stubFetch(jsonResponse({ data: null, error: { message: "Không tìm thấy", code: "not_found" } }, 404));
+    const error = await rejection(unlinkDriveFile("s9"));
+    expect(error.status).toBe(404);
+    expect(error.code).toBe("not_found");
+  });
+
+  it("lỗi với body không phải JSON → ApiRequestError giữ status", async () => {
+    stubFetch(new Response("<html>Bad gateway</html>", { status: 502 }));
+    const error = await rejection(unlinkDriveFile("s9"));
+    expect(error.status).toBe(502);
+    expect(error.message.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["JSON hỏng", new Response("{not json", { status: 200 })],
+    ["data null", jsonResponse({ data: null, error: null })],
+    ["id không phải chuỗi", jsonResponse({ data: { id: 9 }, error: null })],
+    ["id rỗng", jsonResponse({ data: { id: "  " }, error: null })],
+    ["thiếu data", jsonResponse({ ok: true })],
+  ])("200 sai hình dạng (%s) → ApiRequestError", async (_label, response) => {
+    stubFetch(response);
+    await rejection(unlinkDriveFile("s9"));
   });
 });
