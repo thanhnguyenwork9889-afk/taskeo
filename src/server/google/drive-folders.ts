@@ -48,7 +48,11 @@ export interface DriveFilesClient {
       params: drive_v3.Params$Resource$Files$Create,
       options?: DriveRequestOptions,
     ): Promise<{ data: drive_v3.Schema$File }>;
-    /** Sửa metadata một file. Chỉ dùng để chuyển lối tắt Taskeo vào thùng rác khi bỏ gắn (T035). */
+    /**
+     * Sửa metadata một file. Dùng để: chuyển lối tắt Taskeo vào thùng rác khi bỏ gắn (T035); đổi tên
+     * thư mục không gian / dự án, và khi xoá thì đổi tên + gỡ `appProperties` Taskeo (giữ thư mục,
+     * không `trashed`); khôi phục thư mục Taskeo khỏi thùng rác (`trashed: false`) (T036).
+     */
     update(
       params: drive_v3.Params$Resource$Files$Update,
       options?: DriveRequestOptions,
