@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T042-task-files-fetch-timeout` |
 | Tạo từ | `develop` @ `6eba4f3` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
@@ -35,16 +35,16 @@ hạn chờ: request treo thì phần Tài liệu liên kết kẹt ở khung ch
 - Hạn chờ phía server của route GET.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `fetchTaskFiles` với `fetch` không bao giờ trả về → reject `ApiEnvelopeError` status 0, code
+- [x] `fetchTaskFiles` với `fetch` không bao giờ trả về → reject `ApiEnvelopeError` status 0, code
       `CREATE_DOC_TIMEOUT_CODE` sau đúng `timeoutMs` (test với `timeoutMs` nhỏ / fake timer).
-- [ ] Signal của query abort trước hạn → reject bằng lỗi abort (không phải `ApiEnvelopeError` timeout); test đỏ nếu
+- [x] Signal của query abort trước hạn → reject bằng lỗi abort (không phải `ApiEnvelopeError` timeout); test đỏ nếu
       bỏ nhánh `!signal?.aborted`.
-- [ ] `fetchTaskFiles` vẫn truyền signal cho `fetch` mà abort khi signal của query abort (huỷ request thật).
-- [ ] `taskFileErrorMessage(timeoutError, { op: "load" })` trả câu quá hạn riêng; `attach` / `detach` giữ câu cũ.
-- [ ] `TaskFilesSection` với GET quá hạn hiện khối lỗi có nút "Thử lại" thay vì khung chờ mãi (test jsdom).
-- [ ] Chỉ còn **một** định nghĩa `isTimeout` / `eitherSignal` trong `src/`; test hiện có của `attach-doc-api`,
+- [x] `fetchTaskFiles` vẫn truyền signal cho `fetch` mà abort khi signal của query abort (huỷ request thật).
+- [x] `taskFileErrorMessage(timeoutError, { op: "load" })` trả câu quá hạn riêng; `attach` / `detach` giữ câu cũ.
+- [x] `TaskFilesSection` với GET quá hạn hiện khối lỗi có nút "Thử lại" thay vì khung chờ mãi (test jsdom).
+- [x] Chỉ còn **một** định nghĩa `isTimeout` / `eitherSignal` trong `src/`; test hiện có của `attach-doc-api`,
       `create-doc-api`, `task-files-api` vẫn xanh.
-- [ ] typecheck / lint / test / build xanh.
+- [x] typecheck / lint / test / build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (dòng T033 về `task-files-api.ts`, chỗ đặt helper signal) · 06 API (dòng
 `GET /api/tasks/[id]/files`: ghi hạn chờ client).
@@ -108,19 +108,20 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4446 �
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 6065494..HEAD`, chỉ 3 file test + docs/tasks): `layer-reviewer` sạch; `typescript-reviewer` sạch, xác nhận R1–R4, R6 sửa đúng, đồng ý bỏ qua R5. Một LOW ghi nhận không sửa: khi `findBy` thất bại thì `fetch` stub nằm lại tới hết ca, đã được `unstubGlobals: true` dọn. Không còn CRITICAL / HIGH → `7-final`.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** `fetchTaskFiles` (`GET /api/tasks/[id]/files`) có hạn chờ phía client `TASK_FILES_LOAD_TIMEOUT_MS = 10_000`, gộp với signal của TanStack Query. Quá hạn → `ApiEnvelopeError` status 0 + `CREATE_DOC_TIMEOUT_CODE`, query thử lại 1 lần rồi phần Tài liệu liên kết hiện khối lỗi "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát." + nút Thử lại thay vì kẹt khung chờ. Query bị huỷ giữ lỗi abort gốc. Helper `eitherSignal` / `isTimeoutSignal` dồn về `src/components/layout/abort-signal.ts` (bỏ 3 bản `isTimeout` chép; so `reason.name` thay vì `instanceof DOMException`).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 7 (mục 1). Test: `abort-signal.test.ts` 13 ca, `task-files-api.test.ts` +5, `task-files-state.test.ts` +3, `task-drawer.hook.test.tsx` +1; mỗi phần có đột biến làm test đỏ. Lần cuối: typecheck / lint / test (4446) / build xanh.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 04 (dòng T033 về `task-files-api.ts` + `abort-signal.ts`), 06 (dòng `GET /api/tasks/[id]/files`), `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T110 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Hết hạn thì query thử lại 1 lần nên khoảng 21 s mới thấy khối lỗi; xem lại khi làm hạn chờ thống nhất (dòng sheet T80).
+- R5 (LOW): nhánh dự phòng của `eitherSignal` giữ listener tới khi GC; chỉ đáng sửa nếu helper dùng với signal sống lâu.
