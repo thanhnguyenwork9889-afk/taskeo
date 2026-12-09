@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T039-activities-from-param` |
 | Tạo từ | `develop` @ `4e6a713` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T90** "Activities: thêm ?from= hoặc cờ hasMore để không sót khi chạm trần 200".
@@ -111,7 +111,15 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4380 (
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (diff `bccbcbb..HEAD`, cùng ba reviewer của bước 4): không còn CRITICAL / HIGH / MEDIUM.
+
+- `layer-reviewer`: không có.
+- security: không có — `keepPreviousData` chỉ giữ dữ liệu trong observer đang mount; đăng xuất `queryClient.clear()` + tải lại toàn trang nên không lộ sang phiên khác.
+- typescript: đã đối chiếu `queryObserver.ts` của TanStack — key mới lỗi (kể cả 401) → bỏ placeholder → thẻ hiện lỗi; "Thử lại" không đưa placeholder về; test hook đỏ khi bỏ `from`, khi dùng sai `today` / sai hàm cửa sổ, khi bỏ `placeholderData`; không có cảnh báo `act`.
+
+| # | Mức | File:dòng | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| R4 | LOW | `src/features/dashboard/activity-card-query.ts:71-73`, `use-activity-card.hook.test.tsx` | Chưa có test cho "key mới trả 401 trong lúc hiện placeholder → thẻ hiện lỗi" (hành vi hiện tại đúng) | để sau |
 
 ## 7. Final
 

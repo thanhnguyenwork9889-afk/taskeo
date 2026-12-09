@@ -43,7 +43,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T036 | [Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án + thư mục trong thùng rác (dòng T84)](T036-drive-folder-sync.md) | `feat/T036-drive-folder-sync` | done | `408dd1e` |
 | T037 | [Làm mới danh sách file của Ctrl+K ngay sau khi tạo / gắn / bỏ gắn tài liệu (dòng T87)](T037-refresh-files-after-create.md) | `fix/T037-refresh-files-after-create` | done | `2132088` |
 | T038 | [Phân trang `events.list` cho lưới Lịch tuần / tháng (dòng T88)](T038-calendar-events-pagination.md) | `fix/T038-calendar-events-pagination` | done | `dc5a19e` |
-| T039 | [`GET /api/activities?from=` để thẻ Hoạt động không sót cảnh báo trần 200 (dòng T90)](T039-activities-from-param.md) | `feat/T039-activities-from-param` | 6-rereview | — |
+| T039 | [`GET /api/activities?from=` để thẻ Hoạt động không sót cảnh báo trần 200 (dòng T90)](T039-activities-from-param.md) | `feat/T039-activities-from-param` | 7-final | — |
 
 ## Việc chờ làm (backlog)
 
