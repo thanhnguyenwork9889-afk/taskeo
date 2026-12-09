@@ -157,7 +157,7 @@ Vòng 1 (`git diff a37de85..f166e16`, `layer-reviewer` + `typescript-reviewer` +
 
 **Tài liệu đã cập nhật:** `docs/02-google-cloud.md` (thư mục gốc trong thùng rác; *Thư mục trong thùng rác (T036)*), `docs/04-architecture.md` (dòng `drive-folder-trash.ts`), `docs/tasks/README.md`. 01 / 03 / 06 không bị ảnh hưởng.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `f3609a8`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T111 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo); thêm dòng mới cho F1.
 
