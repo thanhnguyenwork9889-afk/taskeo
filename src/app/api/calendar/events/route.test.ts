@@ -108,7 +108,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.getApiUserId.mockResolvedValue({ ok: true, userId: "user_1" });
-  mocks.getCalendarEventsInRange.mockResolvedValue({ status: "ok", events: EVENTS });
+  mocks.getCalendarEventsInRange.mockResolvedValue({ status: "ok", events: EVENTS, truncated: false });
 });
 
 afterEach(() => {
@@ -165,10 +165,10 @@ describe("GET /api/calendar/events — phiên", () => {
 });
 
 describe("GET /api/calendar/events — kết quả", () => {
-  it("trả 200 { data: { events }, error: null } và gọi hàm server với userId + cửa sổ 42 ngày", async () => {
+  it("trả 200 { data: { events, truncated }, error: null } và gọi hàm server với userId + cửa sổ 42 ngày", async () => {
     const response = await GET(request(rangeQuery(MONTH_FROM, MONTH_TO, DEFAULT_TIME_ZONE)));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: { events: EVENTS }, error: null });
+    expect(await response.json()).toEqual({ data: { events: EVENTS, truncated: false }, error: null });
     // Ghim thẳng cửa sổ: Asia/Ho_Chi_Minh là +07 cố định, 00:00 26/10 → 00:00 07/12.
     expect(mocks.getCalendarEventsInRange).toHaveBeenCalledWith("user_1", {
       timeZone: DEFAULT_TIME_ZONE,
@@ -211,10 +211,27 @@ describe("GET /api/calendar/events — kết quả", () => {
   });
 
   it("trả 200 với danh sách rỗng khi cửa sổ không có sự kiện", async () => {
-    mocks.getCalendarEventsInRange.mockResolvedValue({ status: "ok", events: [] });
+    mocks.getCalendarEventsInRange.mockResolvedValue({ status: "ok", events: [], truncated: false });
     const response = await GET(request(rangeQuery(MONTH_FROM, MONTH_TO)));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: { events: [] }, error: null });
+    expect(await response.json()).toEqual({ data: { events: [], truncated: false }, error: null });
+  });
+
+  it("server báo truncated: true (cửa sổ vượt trần RANGE_EVENTS_LIMIT) → data.truncated = true", async () => {
+    mocks.getCalendarEventsInRange.mockResolvedValue({ status: "ok", events: EVENTS, truncated: true });
+    const response = await GET(request(rangeQuery(MONTH_FROM, MONTH_TO)));
+    expect(response.status).toBe(200);
+    const json = await response.json();
+    expect(json).toEqual({ data: { events: EVENTS, truncated: true }, error: null });
+    expect(json.data.truncated).toBe(true);
+  });
+
+  it("server báo truncated: false → data.truncated = false (có mặt, không bị bỏ khỏi JSON)", async () => {
+    mocks.getCalendarEventsInRange.mockResolvedValue({ status: "ok", events: EVENTS, truncated: false });
+    const response = await GET(request(rangeQuery(MONTH_FROM, MONTH_TO)));
+    expect(response.status).toBe(200);
+    const json = await response.json();
+    expect(json.data).toHaveProperty("truncated", false);
   });
 
   it("trả 403 có code calendar_not_connected khi chưa cấp quyền Calendar", async () => {

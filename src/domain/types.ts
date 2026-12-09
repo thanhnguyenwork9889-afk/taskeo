@@ -193,4 +193,9 @@ export interface TodayEventsResponse {
 /** Phần `data` của `GET /api/calendar/events`: sự kiện lịch `primary` trong một khoảng ngày. */
 export interface RangeEventsResponse {
   events: CalendarRangeEvent[];
+  /**
+   * `true` khi cửa sổ có nhiều sự kiện hơn trần `RANGE_EVENTS_LIMIT` và danh sách bị cắt ở đuôi
+   * (giữ các sự kiện sớm nhất); `false` khi `events` là đủ cả cửa sổ.
+   */
+  truncated: boolean;
 }
