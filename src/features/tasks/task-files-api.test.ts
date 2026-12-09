@@ -7,6 +7,7 @@ import type { TaskFileItem } from "@/domain/types";
 import {
   TASK_FILE_CLIENT_TIMEOUT_MS,
   TASK_FILE_DETACH_TIMEOUT_MS,
+  TASK_FILES_LOAD_TIMEOUT_MS,
   deleteTaskFile,
   fetchTaskFiles,
   isTaskFileItem,
@@ -97,7 +98,7 @@ describe("fetchTaskFiles", () => {
     expect(fake).toHaveBeenCalledTimes(1);
     expect(fake.mock.calls[0][0]).toBe("/api/tasks/t%2F1/files");
     expect(fake.mock.calls[0][1]?.method ?? "GET").toBe("GET");
-    expect(fake.mock.calls[0][1]?.signal).toBe(signal);
+    expect(fake.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("danh sách rỗng → []", async () => {
@@ -135,6 +136,53 @@ describe("fetchTaskFiles", () => {
     const error = await rejection(fetchTaskFiles("t1"));
     expect(error.status).toBe(404);
     expect(error.message).toBe("Không tìm thấy công việc");
+  });
+});
+
+describe("fetchTaskFiles hạn chờ (T042)", () => {
+  it("hạn mặc định 10 s", () => {
+    expect(TASK_FILES_LOAD_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it("fetch treo quá hạn → ApiEnvelopeError status 0, code timeout", async () => {
+    stubHangingFetch();
+    const error = await rejection(fetchTaskFiles("t1", undefined, { timeoutMs: 10 }));
+    expect(error.status).toBe(0);
+    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
+  });
+
+  it("signal ngoài đã huỷ → ném lại lỗi abort, không đổi thành timeout", async () => {
+    const abortError = new DOMException("Đã huỷ", "AbortError");
+    // fetch giả bỏ qua abort, reject sau khi hạn 1 ms chắc chắn đã hết.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<FetchFn>(() => new Promise<Response>((_resolve, reject) => setTimeout(() => reject(abortError), 20))),
+    );
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = fetchTaskFiles("t1", controller.signal, { timeoutMs: 1 });
+
+    await expect(result).rejects.toBe(abortError);
+    await expect(result).rejects.not.toBeInstanceOf(ApiEnvelopeError);
+  });
+
+  it("init.signal truyền cho fetch huỷ khi controller ngoài huỷ", async () => {
+    const fake = stubHangingFetch();
+    const controller = new AbortController();
+
+    const result = fetchTaskFiles("t1", controller.signal, { timeoutMs: 60_000 });
+    const passed = fake.mock.calls[0][1]?.signal;
+    expect(passed?.aborted).toBe(false);
+    controller.abort();
+
+    expect(passed?.aborted).toBe(true);
+    await expect(result).rejects.not.toBeInstanceOf(ApiEnvelopeError);
+  });
+
+  it("lỗi mạng khác không bị đổi thành timeout", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(fetchTaskFiles("t1", undefined, { timeoutMs: 1_000 })).rejects.toBeInstanceOf(TypeError);
   });
 });
 
