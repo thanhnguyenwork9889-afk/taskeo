@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T035-project-file-unlink` |
 | Tạo từ | `develop` @ `2c84920` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử lý lối tắt khi file gốc bị xoá" (từ ghi chú T34 = T018: "gỡ lối tắt (bỏ gắn)", "lối tắt có file gốc đã xoá / mất quyền vẫn hiện", R10 của T018).
@@ -35,13 +35,13 @@ Nguồn: sheet nhiệm vụ, dòng **T83** "Bỏ gắn file ở dự án + xử 
 - CSRF (T79), hạn chờ thống nhất phía client (T80).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] AC1 — Test hàm Drive bỏ gắn (client giả): không scope → không `getDrive`; lối tắt trong thư mục được phép → `files.update` đúng `fileId`, `requestBody: { trashed: true }`, có `signal`; file không phải lối tắt / đã trashed / cha ngoài danh sách / 404 / 403 quyền → `not_found`, không `update`; 403 rate limit, lỗi khác, quá hạn → `error`, log không có token / URL / tên file.
-- [ ] AC2 — Test hàm kiểm đích: trashed / 404 / 403 quyền → `missing`; rate limit / lỗi khác / quá hạn → `unknown`; không bao giờ quá 5 request cùng lúc; danh sách rỗng → không gọi Drive.
-- [ ] AC3 — Test `listFiles`: theo `projectId` / `spaceId` đặt `targetMissing: true` đúng lối tắt có đích `missing`, file thường và đích `ok` / `unknown` không có cờ; danh sách không lọc không gọi hàm kiểm; test cũ xanh.
-- [ ] AC4 — Test route `DELETE /api/files/[id]`: 200 / 400 / 401 / 403 `drive_not_connected` / 404 / 502 / 503 đúng như phạm vi; `unlinkFile` chỉ cho phép thư mục của chính user (user khác → 404).
-- [ ] AC5 — Test component: dòng lối tắt có nút "Bỏ gắn", file thường không có; bấm → gọi `DELETE` đúng id, nút khoá khi đang gửi, xong thì danh sách gọi lại API và có toast; lỗi 403 / 404 hiện đúng câu; dòng `targetMissing` có nhãn "File gốc đã bị xoá" và không có `href`.
-- [ ] AC6 — Chế độ demo không đổi (không có nút bỏ gắn, không gọi API).
-- [ ] AC7 — typecheck, lint, test, build xanh; mỗi phần có đột biến chứng minh test đỏ được (ghi ở mục 3).
+- [x] AC1 — Test hàm Drive bỏ gắn (client giả): không scope → không `getDrive`; lối tắt trong thư mục được phép → `files.update` đúng `fileId`, `requestBody: { trashed: true }`, có `signal`; file không phải lối tắt / đã trashed / cha ngoài danh sách / 404 / 403 quyền → `not_found`, không `update`; 403 rate limit, lỗi khác, quá hạn → `error`, log không có token / URL / tên file.
+- [x] AC2 — Test hàm kiểm đích: trashed / 404 / 403 quyền → `missing`; rate limit / lỗi khác / quá hạn → `unknown`; không bao giờ quá 5 request cùng lúc; danh sách rỗng → không gọi Drive.
+- [x] AC3 — Test `listFiles`: theo `projectId` / `spaceId` đặt `targetMissing: true` đúng lối tắt có đích `missing`, file thường và đích `ok` / `unknown` không có cờ; danh sách không lọc không gọi hàm kiểm; test cũ xanh.
+- [x] AC4 — Test route `DELETE /api/files/[id]`: 200 / 400 / 401 / 403 `drive_not_connected` / 404 / 502 / 503 đúng như phạm vi; `unlinkFile` chỉ cho phép thư mục của chính user (user khác → 404).
+- [x] AC5 — Test component: dòng lối tắt có nút "Bỏ gắn", file thường không có; bấm → gọi `DELETE` đúng id, nút khoá khi đang gửi, xong thì danh sách gọi lại API và có toast; lỗi 403 / 404 hiện đúng câu; dòng `targetMissing` có nhãn "File gốc đã bị xoá" và không có `href`.
+- [x] AC6 — Chế độ demo không đổi (không có nút bỏ gắn, không gọi API).
+- [x] AC7 — typecheck, lint, test, build xanh; mỗi phần có đột biến chứng minh test đỏ được (ghi ở mục 3).
 
 **Tài liệu bị ảnh hưởng:** 02 Google · 04 kiến trúc · 06 API.
 
@@ -124,15 +124,17 @@ Không còn CRITICAL / HIGH → sang bước 7.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Ở chế độ `configured`, khối Tài liệu của trang dự án và tab Tài liệu của trang không gian có nút "Bỏ gắn" trên mỗi dòng lối tắt (file gắn qua Picker, T018). Bấm → `DELETE /api/files/[id]` → server kiểm đó là lối tắt chưa vào thùng rác, nằm trong thư mục không gian / dự án của chính user, rồi chuyển **lối tắt** vào thùng rác Drive (`files.update { trashed: true }`); file gốc không đổi, khôi phục được từ thùng rác. Nút khoá tới khi danh sách tải lại; câu lỗi theo mã (403 chưa kết nối, 404 đã gỡ — vẫn làm mới, 401, lỗi chung). Danh sách theo phạm vi kiểm file đích của từng lối tắt (tối đa 5 song song, hạn 5 s, fail-open): đích đã vào thùng rác / 404 / 403 quyền → `targetMissing: true`, giao diện ghi "File gốc đã bị xoá", không mở được, vẫn bỏ gắn được; ô chọn file của drawer công việc bỏ các lối tắt đó. Danh sách không lọc (Tài liệu gần đây, `/docs`, Ctrl+K) không kiểm. Demo không đổi. Không thêm scope, biến môi trường hay bảng DB. 4169 test (từ 3993).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** AC1–AC7 đạt (đánh dấu ở mục 1), đều bằng test tự động kèm đột biến; chưa kiểm tay ở `configured` với tài khoản thật.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 02 (bỏ gắn = thùng rác, kiểm file đích, chi phí gọi Drive), 04 (file mới ở server / google / features, route `[id]/`), 06 (`DELETE /api/files/[id]`, `targetMissing` trong `GET /api/files`).
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `<hash>`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T83 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay ở `configured` với tài khoản thật: bỏ gắn một lối tắt (thấy trong thùng rác Drive, file gốc còn), xoá file gốc rồi tải lại trang dự án (nhãn "File gốc đã bị xoá"), bố cục nút cạnh dòng ở aside hẹp.
+- R9 (gom câu "chưa kết nối Drive"), R10 (cache trạng thái đích / rate limit, cùng T73), R11 (403 ở bước `update` → `not_found`).
+- Nhãn file gốc đã mất chưa có ở danh sách không lọc; file gắn vào công việc (TaskFile) có đích đã xoá chưa được đánh dấu.
