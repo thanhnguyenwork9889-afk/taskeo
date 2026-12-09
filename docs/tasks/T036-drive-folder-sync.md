@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T036-drive-folder-sync` |
 | Tạo từ | `develop` @ `89b7abb` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T84** "Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án; xử lý thư mục nằm trong thùng rác" (từ ghi chú T31 = T013: "đổi tên / xoá thư mục khi sửa không gian, thư mục trong thùng rác").
@@ -99,11 +99,25 @@ Ghi chú: P1 / P2b / P6 / P2a kiểm chung một lần (4226 test), P3 / P4 / P5
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`; TypeScript và bảo mật do agent `general-purpose` đóng vai (phiên này không có `typescript-reviewer` / `security-reviewer`). Bảo mật: không có CRITICAL / HIGH / MEDIUM.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | CRITICAL | `src/server/drive-files.ts:243-244` | `resolveTargetFolder` trả `driveFolderId` đã lưu ngay, không qua `ensure*` → `createFile` / `attachFile` không bao giờ kiểm / khôi phục thư mục trong thùng rác (ca thường gặp). Chỉ `createProject` được hưởng P5. Đã xác nhận bằng đọc code | typescript |
+| R2 | HIGH | `src/server/drive-files.test.ts:32-35` | Mock `checkDriveFolderUsable` = `"ok"` và không ca nào kiểm nó được gọi khi đã có id → R1 lọt qua với test xanh | typescript |
+| R3 | MEDIUM | `src/server/drive-folder-sync.ts` (`verifyStoredFolder`) | `"error"` (5xx / quá hạn / 403 rate limit thoáng qua) → `null`: trước đây id lưu dùng được ngay, nay `createProject` mất thư mục dự án và `createFile` / `attachFile` thành 502 | typescript |
+| R4 | MEDIUM | `src/server/drive-files.ts:262-264` | Comment "tối đa ~30 s" đã cũ: thêm 1–2 lần kiểm, ca xấu ~50 s | typescript |
+| R5 | MEDIUM | `src/server/task-calendar.ts:422`, `spaces.ts` | `DELETE` không gian chờ detach (≤ 10 s) rồi mới xoá sự kiện Calendar (ngân sách riêng) → trễ cộng dồn (~18 s) | typescript, security (LOW) |
+| R6 | MEDIUM | `docs/tasks/README.md` | Commit `2a074ad` làm README rỗng | layer |
+| R7 | LOW | `src/server/drive-folder-sync.ts` (nhánh `"gone"`) | Xoá id cũ lỗi → ghi có điều kiện không khớp → đọc lại trả id cũ đã biết là mất; thư mục mới thành mồ côi | typescript |
+| R8 | LOW | `src/server/projects.ts:263-264` | `updateProject` đổi tên theo `driveFolderId` đọc **trước** update (không gian dùng id đọc sau) → có thể đổi tên thư mục cũ | typescript |
+| R9 | LOW | `src/server/drive-folder-sync.ts:136-150, 185-199` | N request đồng thời cùng thấy `"gone"` → N thư mục được tạo, chỉ 1 được lưu (mồ côi rỗng, có giới hạn) | security |
+| R10 | LOW | `src/server/google/drive-folder-trash.ts:57-66` | Thư mục người dùng cố ý bỏ vào thùng rác bị khôi phục tự động | security |
+| R11 | LOW | `src/server/spaces.ts:131`, `projects.ts:69` | `isRecordNotFound` / `hasPrismaCode` lặp ở 2 file | layer, typescript |
+| R12 | LOW | `src/server/spaces.ts:118-119` | Thêm một `findFirst` mỗi PATCH có `name`, kể cả không gian không có thư mục | typescript |
+| R13 | LOW | `src/server/google/drive-folder-lifecycle.ts:108-112` | `as unknown as` bỏ kiểm kiểu toàn bộ object `appProperties` | typescript |
+| R14 | LOW | `src/server/google/drive-folder-trash.ts:91-106` | `step` gán trong closure, TS thu hẹp thành `"get"` (chỉ ở mức kiểu) | typescript |
+| R15 | LOW (có từ trước) | `src/server/http.ts:71` | `handleUnexpected` log `error.message` + `stack`; lỗi Prisma khác P2025 từ `delete*` đi tới đây | security |
 
 ## 5. Fix bug
 
