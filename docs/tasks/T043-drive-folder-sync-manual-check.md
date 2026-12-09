@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T043-drive-folder-sync-manual-check` |
 | Tạo từ | `develop` @ `3fc0bc4` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục Drive ở configured (tài khoản Google thật): đổi tên / xoá không gian, dự án; thư mục trong thùng rác; thư mục đã xoá vĩnh viễn".
@@ -105,11 +105,23 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local` 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (trên `git diff develop...HEAD` @ `54f84ae`): `layer-reviewer`, `typescript-reviewer`, `security-reviewer` (diff đụng `src/server/google`, dù chỉ comment). Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `T043-…md` mục 1 · *Tài liệu bị ảnh hưởng* | Ghi "không" nhưng P2 đã sửa docs 02 | layer |
+| R2 | MEDIUM | `docs/04-architecture.md:38` | Mô tả `drive-folder-trash.ts` "404 hoặc vẫn trashed → gone" như ca thường; sau P2 "vẫn trashed" chỉ là phòng hờ, thư mục con bị trash theo cha khôi phục được | layer |
+| R3 | MEDIUM | `src/server/drive-folder-sync.ts:134-137` | Comment `ensureProjectFolderId` ("khôi phục thư mục cha cũng kéo thư mục con ra khỏi thùng rác") không nêu ngoại lệ: bước kiểm không gian trả `"error"` (fail-open, dùng id cũ) thì vẫn kiểm thư mục dự án khi cha còn trong thùng rác → khôi phục riêng → Drive đưa nó ra gốc "Drive của tôi" | typescript, layer (LOW) |
+| R4 | MEDIUM | `src/server/drive-files.ts:259-262` | Comment `createFile` "không tạo file ra ngoài thư mục Taskeo" không còn tuyệt đối: thư mục được khôi phục khi cha còn trong thùng rác nằm ngoài "Taskeo" (K9), file mới tạo vào đó cũng vậy | typescript |
+| R5 | LOW | `docs/02-google-cloud.md:100, 105` | Gắn "kiểm thật ở T043" cho cả phần suy ra từ code (gốc mới khi tạo không gian; các thư mục không gian khác lần lượt ra gốc "Drive của tôi") — K9 chỉ kiểm thư mục A | layer |
+| R6 | LOW | `T043-…md` mục 1 (K9) và mục 2 (rủi ro) | Còn giữ kỳ vọng cũ ("khôi phục không được → coi như mất", "chưa rõ…") mà không trỏ tới F1 | layer |
+| R7 | LOW | `T043-…md` mục 1 · tiêu chí nghiệm thu | Chưa tick | layer |
+| R8 | LOW | `docs/tasks/README.md:50` | Cột merge trống | layer |
+| R9 | LOW | `src/server/google/drive-folder-trash.ts:68-69` | Docstring `FolderUsability`: `gone` = "404 / không khôi phục được" chưa nói nhánh sau là phòng hờ | typescript |
+| R10 | LOW | `T043-…md` mục 3 | Có id Drive / bản ghi rút gọn (8 ký tự + "…"); không dùng để truy cập được | security |
+| R11 | LOW | `T043-…md` mục 2 | Ghi chú probe có thể ghi lại token vừa refresh vào DB (như app); probe ở scratchpad, không commit | security |
+
+Tự kiểm lại: R3 đúng — `isStoredFolderGone` coi `"error"` là chưa mất nên `ensureSpaceFolderId` trả id cũ (`drive-folder-sync.ts:78`), `ensureProjectFolderId` đi tiếp tới bước kiểm thư mục dự án. R4 đúng ngay ở luồng thường của K9 (thư mục không gian A ra gốc "Drive của tôi", tài liệu tạo vào đó), không cần tới ngoại lệ của R3.
 
 ## 5. Fix bug
 
