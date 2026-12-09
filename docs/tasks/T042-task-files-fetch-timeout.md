@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T042-task-files-fetch-timeout` |
 | Tạo từ | `develop` @ `6eba4f3` |
-| Trạng thái | 3-build (mở lại, xem mục 8) |
+| Trạng thái | 4-review (mở lại, xem mục 8) |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T110** "Hạn chờ phía client cho GET /api/tasks/[id]/files (danh sách file đã gắn vào công việc)".
@@ -153,3 +153,6 @@ P6 ∥ P7 (khác file).
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
+| P6 | `ecd1611` | `task-files-query.test.ts`: `shouldRetryTaskFilesQuery` — quá hạn → false; TypeError / status 0 không code / 500 / 401 bằng `shouldRetryApiQuery` ở lần 0 và 1; giá trị tuyệt đối 500 / 401. Drawer: GET gọi 1 lần, `findBy` 3 s, bỏ hạn riêng của ca. Đột biến: nhánh quá hạn trả `shouldRetryApiQuery` → 2 đỏ; `retry: shouldRetryApiQuery` → 2 đỏ | ✅ | ✅ | ✅ 4458 | ✅ |
+| P7 | `d1d46e4` | `abort-signal.test.ts` 19 ca: 4 ca cũ chuyển sang `withEitherSignal` (hai nhánh), + trả đúng giá trị / ném lại lỗi của `run` (hai nhánh), + nhánh dự phòng: sau `run` resolve / reject, abort signal nguồn không chạm signal gộp. Đột biến: bỏ `cleanup.abort()` → 2 đỏ | ✅ | ✅ | ✅ 4458 | ✅ |
+| P8 | `27ce075` | — | ✅ | ✅ | ✅ 4458 | ✅ |
