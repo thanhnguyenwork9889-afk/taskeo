@@ -45,7 +45,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T038 | [Phân trang `events.list` cho lưới Lịch tuần / tháng (dòng T88)](T038-calendar-events-pagination.md) | `fix/T038-calendar-events-pagination` | done | `dc5a19e` |
 | T039 | [`GET /api/activities?from=` để thẻ Hoạt động không sót cảnh báo trần 200 (dòng T90)](T039-activities-from-param.md) | `feat/T039-activities-from-param` | done | `19ecc36` |
 | T040 | [Server ghi Activity `task_updated` khi sửa công việc (dòng T102)](T040-task-updated-activity.md) | `feat/T040-task-updated-activity` | done | `48b51ba` |
-| T041 | [Kiểm tay Tài liệu liên kết trong drawer công việc ở configured (dòng T108)](T041-drive-task-files-manual-check.md) | `test/T041-drive-task-files-manual-check` | done | — |
+| T041 | [Kiểm tay Tài liệu liên kết trong drawer công việc ở configured (dòng T108)](T041-drive-task-files-manual-check.md) | `test/T041-drive-task-files-manual-check` | done | `7727346` |
 
 ## Việc chờ làm (backlog)
 

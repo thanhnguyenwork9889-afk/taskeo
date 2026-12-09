@@ -130,7 +130,7 @@ Vòng 1 (`git diff d2377ca..HEAD`, `layer-reviewer` + `typescript-reviewer`): kh
 
 **Tài liệu đã cập nhật:** không có tài liệu đánh số nào bị ảnh hưởng (không đổi kiến trúc, API, biến môi trường, scope); `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Merge vào develop:** commit `7727346`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T108 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
