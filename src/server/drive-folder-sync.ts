@@ -69,7 +69,8 @@ async function rereadDriveFolderId(
 
 /**
  * Id thư mục đã lưu có phải đã mất hẳn không (T036), qua `checkDriveFolderUsable` (không ném).
- * Chỉ `"gone"` (404 / khôi phục xong vẫn trong thùng rác) → `true`: xoá id cũ rồi tạo thư mục mới.
+ * Chỉ `"gone"` (404 / phòng hờ: khôi phục xong vẫn trong thùng rác) → `true`: xoá id cũ rồi tạo
+ * thư mục mới.
  * Còn lại dùng id cũ như trước T036: `"ok"` (còn sống / vừa khôi phục khỏi thùng rác),
  * `"not_connected"` (chưa có scope, không gọi Google) và `"error"` (5xx / quá hạn / rate limit thoáng
  * qua, đã log) — fail-open, để lỗi tạm thời không làm mất thư mục hay biến lệnh ghi thành 502.

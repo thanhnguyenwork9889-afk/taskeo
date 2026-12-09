@@ -55,7 +55,8 @@ Nguồn: sheet nhiệm vụ, dòng **T111** "Kiểm tay đồng bộ thư mục 
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
 | P1 | Chạy K1–K9 trên dev server `configured` trong browser pane, ghi kết quả + bằng chứng vào mục 3. Công cụ phụ: **probe chỉ đọc** ở scratchpad (không commit) — vitest của repo với config riêng (alias `@` → `src`, `server-only` → `src/test/server-only-stub.ts`, chạy bằng `node --env-file=.env.local node_modules/vitest/vitest.mjs run --config <scratch>/t043-probe/vitest.probe.mts`): tìm Space / Project "T043 thử" kèm `driveFolderId`, gọi `files.get` (`id,name,parents,trashed,explicitlyTrashed,createdTime,appProperties`) qua `defaultDeps.getDrive(userId)` của app, liệt kê mọi thư mục gốc `taskeoRole=root`. Chỉ gọi get / list; lỗi chỉ in `driveErrorLogFields`, không in token / URL / `DATABASE_URL` | `docs/tasks/T043-*.md` | tự làm (+ người dùng: đăng nhập, bật lại `drive.file`, Picker, xác nhận xoá vĩnh viễn) | — |
-| P2…Pn | (chỉ khi P1 có ca Lỗi) mỗi lỗi một phần sửa | `src/server/google/*` → `google-integrator`; `src/server/*.ts` → `api-builder`; `src/features/spaces\|projects/*` → `feature-builder` | theo vùng | test hồi quy `.test.ts` với client Drive giả (`DriveProvisionDeps`) / `.hook.test.tsx` cho K5, đỏ trên code cũ |
+| P2 | Sửa F1: docs 02 mục *Thư mục trong thùng rác (T036)* và comment `ensureDriveFolderUsable` mô tả đúng hành vi Drive khi thư mục cha còn trong thùng rác (khôi phục → về gốc "Drive của tôi", không phải `"gone"`); giữ nhánh `"gone"` sau khôi phục như phòng hờ. Không đổi code chạy | `docs/02-google-cloud.md`, `src/server/google/drive-folder-trash.ts` (comment) | tự làm (docs) + `google-integrator` (comment) | — (chỉ chữ; 4 lệnh xanh) |
+| P3…Pn | (chỉ khi P1 có ca Lỗi) mỗi lỗi một phần sửa | `src/server/google/*` → `google-integrator`; `src/server/*.ts` → `api-builder`; `src/features/spaces\|projects/*` → `feature-builder` | theo vùng | test hồi quy `.test.ts` với client Drive giả (`DriveProvisionDeps`) / `.hook.test.tsx` cho K5, đỏ trên code cũ |
 
 Dữ liệu thử: không gian A "T043 thử A" (dự án A1 + một công việc), B "T043 thử B" (dự án B1 + công việc, cho K4), C "T043 thử C" (cho K8). Probe lần đầu ghi id + `createdTime` của gốc "Taskeo" hiện có.
 
@@ -93,11 +94,13 @@ Môi trường: `next dev` (Next.js 16.4.6) ở `configured` với `.env.local` 
 - **F1 · LOW · docs / comment sai với hành vi thật của Drive** — `docs/02-google-cloud.md:105` ("khôi phục xong vẫn `trashed` (thư mục cha vẫn trong thùng rác, ví dụ "Taskeo" bị xoá) … → `"gone"`") và comment ở `src/server/google/drive-folder-trash.ts:24-25` mô tả nhánh không xảy ra ở ca này: khôi phục thư mục con bị trash theo cha thì Drive đưa nó về gốc "Drive của tôi" thay vì giữ `trashed`. Hệ quả: thư mục không gian được khôi phục nằm ngoài "Taskeo"; các thư mục không gian khác vẫn trong gốc đã trash cho tới khi app cần ghi vào chúng (mỗi cái lại ra gốc "Drive của tôi"); không gian mới tạo lúc này sẽ có thư mục gốc mới. Nhánh `"gone"` sau khôi phục vẫn có thể cần cho ca khác (ổ dùng chung / quyền), không gỡ.
 - Quan sát K4 (B1 giữ `appProperties` của dự án đã xoá) và K5 (số đếm cũ khi dữ liệu tạo ngoài giao diện): không phải lỗi, xem bảng.
 
-**Dọn dữ liệu:** xoá không gian A và C trong app (`DELETE /api/spaces/[id]` → 204 ×2). DB không còn bản ghi "T043 thử". Còn lại trên Drive (không trong thùng rác): "T043 thử A đổi tên (đã xoá khỏi Taskeo)" ở gốc "Drive của tôi" (bên trong: A1 "T043 thử A1 đổi", A2 "(đã xoá khỏi Taskeo)", tài liệu K6 / K9, lối tắt "T043 nguồn gắn" — đích đã mất ở K8); trong "Taskeo": "T043 thử B (đã xoá khỏi Taskeo)" (có B1) và "T043 thử C (đã xoá khỏi Taskeo)" (tài liệu K8). Thư mục gốc "Taskeo" duy nhất, đã khôi phục.
+**Dọn dữ liệu:** xoá không gian A và C trong app (`DELETE /api/spaces/[id]` → 204 ×2). DB không còn bản ghi "T043 thử". Còn lại trên Drive (không trong thùng rác): "T043 thử A đổi tên (đã xoá khỏi Taskeo)" ở gốc "Drive của tôi" (bên trong: A1 "T043 thử A1 đổi", A2 "(đã xoá khỏi Taskeo)", tài liệu K6 / K9, lối tắt "T043 nguồn gắn" — đích đã mất ở K8); trong "Taskeo": "T043 thử B (đã xoá khỏi Taskeo)" (có B1) và "T043 thử C (đã xoá khỏi Taskeo)" (tài liệu K8). Thư mục gốc "Taskeo" duy nhất, đã khôi phục. Người dùng chọn bỏ 3 thư mục thử còn lại vào thùng rác Drive → đã làm (probe: cả 3 `trashed: true`, gốc `trashed: false`); tự xoá sau 30 ngày.
+
+**Xử lý F1 (người dùng chọn 2026-12-09):** sửa docs 02 + comment cho đúng hành vi thật ở P2; việc đưa thư mục đã khôi phục về lại dưới "Taskeo" tách thành dòng mới trong sheet (bước 7).
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | (commit này) | — | — | — | — | — |
+| P1 | `3d7cbb4` | — | — | — | — | — |
 
 ## 4. Review code
 
