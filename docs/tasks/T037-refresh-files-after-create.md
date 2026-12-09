@@ -123,7 +123,7 @@ Kết luận: sạch (không CRITICAL / HIGH) sau 1 vòng.
 
 **Tài liệu đã cập nhật:** 04 (mục `query-keys.ts` + `use-unlink-drive-file.ts`), 06 (đoạn hộp thoại Ctrl+K), `docs/tasks/README.md`. Không đổi route, biến môi trường, scope Google hay DB.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-09
+**Merge vào develop:** commit `2132088`, 2026-12-09
 
 **Sheet nhiệm vụ:** dòng T87 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
