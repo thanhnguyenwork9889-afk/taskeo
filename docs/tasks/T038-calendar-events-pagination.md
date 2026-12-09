@@ -59,7 +59,7 @@ Rủi ro / phụ thuộc:
 - Phản hồi tối đa 2000 sự kiện (~400 KB JSON) cho tháng cực dày: chấp nhận.
 - `toSortedEvents` xếp sự kiện cả ngày lên trước rồi mới cắt; với trần mới, số sự kiện thô ≤ 2000 nên lát cắt không bỏ gì.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-09) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
