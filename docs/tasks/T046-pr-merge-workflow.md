@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
@@ -116,11 +116,29 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (2026-12-10) trên `git diff develop...HEAD`: `layer-reviewer` (luôn luôn) và `code-reviewer` cho các lệnh shell trong SKILL.md (không có file `.ts` / `.tsx` nên không chạy `typescript-reviewer`; không đụng auth / token / API nên không chạy `security-reviewer`). Cả hai đã chạy thử lệnh chỉ-đọc; `layer-reviewer` tái hiện R1 trong repo tạm, `code-reviewer` tái hiện R4, R5, R6. Không có CRITICAL. Tự kiểm: R1 khớp với máy này (`develop` thường mở ở thư mục repo chính, nhiệm vụ làm ở `workspace-wt/`); R3 đúng theo luồng (commit link PR chưa có thì không nằm trong PR).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | HIGH | `SKILL.md:32`, `:140` | Lối thay thế khi `develop` mở ở worktree khác là `git fetch origin develop:develop`, nhưng git từ chối fetch vào nhánh đang checkout ở **bất kỳ** worktree nào; còn `git switch develop` (chạy trước) cũng bị từ chối. Khởi tạo bước 2 và lượt B bước 4 hỏng đúng ca của máy này | layer + code |
+| R2 | HIGH | `SKILL.md:24`, `:131` | `continue` mâu thuẫn: `pr-open` → lượt A, nhưng `pr-open` hoặc `done` mà nhánh còn → lượt B. Ca chưa push / chưa có link PR (không có `gh`) có thể chạy nhầm lượt B | layer |
+| R3 | HIGH | `SKILL.md:124–126`, `:144` | Người dùng merge **trước khi** Claude ghi link PR (ca không có `gh`): commit `PR link` không nằm trong PR, lượt B cấm sửa file → file nhiệm vụ và README trên `develop` kẹt `pr-open`, không link; `/task status` báo sai | layer |
+| R4 | HIGH | `SKILL.md:41` | Khối cấp mã lỗi `10#: invalid integer constant` khi `max` rỗng (repo mới, chưa có dòng / nhánh nào) | code |
+| R5 | MEDIUM | `SKILL.md:124` | sed lấy owner/repo sai với `https://user@github.com/…`, `ssh://git@github.com/…`, URL có `/` cuối; dạng `https://user:token@…` làm lộ token ra output | code |
+| R6 | MEDIUM | `SKILL.md:133` | "`origin/<nhánh>` còn mà khác TIP" chưa có lệnh; `git rev-parse origin/<nhánh>` khi nhánh đã bị GitHub xoá in `fatal` (rc 128), dễ hiểu nhầm | code |
+| R7 | MEDIUM | `SKILL.md:134–139` | Bước 3 tìm merge commit theo "cha thứ hai = TIP" ra rỗng khi người dùng bấm *Update branch* / đẩy thêm commit trên GitHub, hoặc TIP vào `develop` theo đường khác; chưa nói xử lý khi rỗng. Bước 1 "dừng" chưa nói cách xử | layer + code |
+| R8 | MEDIUM | `SKILL.md:105–146` | Không có đường cho PR cần sửa (review / Preview lỗi / người dùng yêu cầu) hoặc PR bị đóng không merge: sau lượt A trạng thái đã `done` | layer |
+| R9 | MEDIUM | `SKILL.md:134`, `07:105` | Squash / rebase: lượt B "hỏi người dùng" nhưng không nói cách kết thúc (`branch -d` từ chối, sheet thiếu hash) | layer |
+| R10 | MEDIUM | `SKILL.md:158–165`, `08:135` | Release không nhắc migration: deploy production chạy ngay khi người dùng bấm Merge PR `develop` → `main`, nên phải áp migration lên Neon `main` **trước** khi bấm | layer |
+| R11 | MEDIUM | `SKILL.md:112`, `:126` | Tiêu chí "chờ PR" (chỉ kiểm được trên Preview / sau merge) không bao giờ được đối chiếu lại vì lượt B cấm sửa file nhiệm vụ | layer |
+| R12 | LOW | `SKILL.md:137` | `awk '$3==t'` chỉ xét cha thứ hai; octopus merge (GitHub không tạo) thì sót | code |
+| R13 | LOW | `SKILL.md:141` | `ls-remote --heads origin <nhánh>` khớp theo đuôi tên, luôn exit 0; `branch -d` khi HEAD đang là nhánh đó thì từ chối | code |
+| R14 | LOW | `T046-…md` mục 1 tiêu chí 1 | Tiêu chí "`merge --no-ff` chỉ còn ngữ cảnh không làm" đọc theo nghĩa đen chưa đạt (lượt A bước 4 gộp `origin/develop` vào nhánh nhiệm vụ — đúng ý) | layer |
+| R15 | LOW | `07:18` | Ghi hook "chặn"; thực tế hook bắt hỏi (`ask`) và không bắt push / merge vào `develop`. Comment đầu `protect-main.mjs` còn "Chỉ merge develop → main" | layer |
+| R16 | LOW | `SKILL.md:162` | Release bước 3 "đã `git pull --ff-only`" mà không nói ở đâu; cũng vướng worktree như R1 | layer |
+| R17 | LOW | `07:86` | Ghi cố định `thanhnguyenwork9889-afk/taskeo` trong 07 (skill đọc từ `origin`) | layer |
+
+Tương thích hook: `layer-reviewer` đối chiếu từng lệnh trong skill với `protect-main.mjs` — không lệnh nào bị bắt hỏi sai; `gh pr merge`, `gh api …/merge` bị bắt hỏi đúng như docs.
 
 ## 5. Fix bug
 
