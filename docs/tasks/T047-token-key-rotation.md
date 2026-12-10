@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T047-token-key-rotation` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T046 (nhánh `feat/T046-token-key-rotation`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T046.
@@ -29,14 +29,14 @@ Nguồn: sheet nhiệm vụ, dòng **T74**.
 - Sửa `scripts/dev-create-doc.mjs` ngoài việc cần để nó giải mã được trong lúc đang đổi khoá (nếu planner thấy cần).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Unit test `crypto`: payload mã hoá bằng khoá hiện tại → giải mã được; bằng khoá cũ (đặt `TOKEN_ENCRYPTION_KEY_PREVIOUS`) → giải mã được; bằng khoá thứ ba → `TokenDecryptError`; `encrypt()` khi có cả hai khoá tạo payload chỉ khoá hiện tại giải mã được.
-- [ ] Unit test: `TOKEN_ENCRYPTION_KEY_PREVIOUS` rỗng / không đặt → hành vi như trước; đặt sai dạng → `Error` cấu hình (không phải `TokenDecryptError`), message không chứa giá trị.
-- [ ] `TOKEN_ENCRYPTION_KEY_PREVIOUS` không nằm trong `AUTH_ENV_VARS`: thiếu nó không làm app thành `misconfigured`.
-- [ ] Test cho logic của script (phân loại từng giá trị: khoá mới / khoá cũ / không giải mã được / rỗng; dữ liệu cần ghi): dry-run không ghi gì; `--apply` chỉ ghi giá trị dùng khoá cũ, với điều kiện ciphertext cũ; chạy lần hai không còn gì để ghi; thiếu một khoá hoặc hai khoá trùng nhau → dừng trước khi chạm DB.
-- [ ] Script không in token, khoá, ciphertext hay chuỗi kết nối đầy đủ (đọc code + test đầu ra).
-- [ ] `docs/08-deploy.md` có mục quy trình cất khoá + đổi khoá + ca mất khoá; `docs/01-environment.md` và các `.env*.example` có biến mới (để trống, ghi chú); `docs/02-google-cloud.md` trỏ "khôi phục khoá cũ" về mục đó; `docs/04-architecture.md` ghi script mới và hành vi khoá cũ của `crypto.ts`.
-- [ ] Kiểm tay trên dev (người dùng đặt biến, chờ PR): đổi khoá dev theo tài liệu, chạy script trên Neon `dev`, Drive / Calendar vẫn chạy mà không phải kết nối Google lại.
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
+- [x] Unit test `crypto`: payload mã hoá bằng khoá hiện tại → giải mã được; bằng khoá cũ (đặt `TOKEN_ENCRYPTION_KEY_PREVIOUS`) → giải mã được; bằng khoá thứ ba → `TokenDecryptError`; `encrypt()` khi có cả hai khoá tạo payload chỉ khoá hiện tại giải mã được.
+- [x] Unit test: `TOKEN_ENCRYPTION_KEY_PREVIOUS` rỗng / không đặt → hành vi như trước; đặt sai dạng → `Error` cấu hình (không phải `TokenDecryptError`), message không chứa giá trị.
+- [x] `TOKEN_ENCRYPTION_KEY_PREVIOUS` không nằm trong `AUTH_ENV_VARS`: thiếu nó không làm app thành `misconfigured`.
+- [x] Test cho logic của script (phân loại từng giá trị: khoá mới / khoá cũ / không giải mã được / rỗng; dữ liệu cần ghi): dry-run không ghi gì; `--apply` chỉ ghi giá trị dùng khoá cũ, với điều kiện ciphertext cũ; chạy lần hai không còn gì để ghi; thiếu một khoá hoặc hai khoá trùng nhau → dừng trước khi chạm DB.
+- [x] Script không in token, khoá, ciphertext hay chuỗi kết nối đầy đủ (đọc code + test đầu ra).
+- [x] `docs/08-deploy.md` có mục quy trình cất khoá + đổi khoá + ca mất khoá; `docs/01-environment.md` và các `.env*.example` có biến mới (để trống, ghi chú); `docs/02-google-cloud.md` trỏ "khôi phục khoá cũ" về mục đó; `docs/04-architecture.md` ghi script mới và hành vi khoá cũ của `crypto.ts`.
+- [ ] **chờ PR** — Kiểm tay trên dev (người dùng đặt biến): đổi khoá dev theo tài liệu, chạy script trên Neon `dev`, Drive / Calendar vẫn chạy mà không phải kết nối Google lại.
+- [x] 4 lệnh (typecheck, lint, test, build) xanh.
 
 **Tài liệu bị ảnh hưởng:** 01 môi trường · 02 Google · 04 kiến trúc · 08 deploy
 
@@ -162,15 +162,25 @@ Sau `e8e7a87`: typecheck ✅ · lint ✅ · test ✅ 4604 · build ✅. Dừng �
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Đổi `TOKEN_ENCRYPTION_KEY` không còn bắt người dùng kết nối Google lại. Thêm lõi AES-GCM thuần `src/server/token-cipher.mts` (dùng chung cho app và script Node). `crypto.ts` giải mã thử khoá hiện tại rồi tới `TOKEN_ENCRYPTION_KEY_PREVIOUS` (tuỳ chọn; đặt sai dạng thì báo lỗi cấu hình ngay), và luôn mã hoá bằng khoá hiện tại. Script `scripts/rotate-token-key.mjs` (logic thuần ở `src/server/token-key-rotation.mts`) mã hoá lại `access_token` / `refresh_token` / `id_token`:
+- mặc định chỉ đếm (dry-run); ghi khi có `--apply --expect-host=<hostname>`;
+- ghi theo dòng, chỉ khi ciphertext trong DB vẫn là bản cũ;
+- lỗi của từng dòng được đếm riêng, script chạy tiếp các dòng khác;
+- thoát mã 0 / 1 / 2;
+- không in token, khoá hay chuỗi kết nối.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+`dev-create-doc.mjs` bỏ bản chép tay phần giải mã và dùng lõi chung. Tài liệu có quy trình cất khoá, đổi khoá từng bước, và các ca sự cố.
 
-**Tài liệu đã cập nhật:**
+**Tiêu chí nghiệm thu:** 7 / 8 đạt. Còn tiêu chí kiểm tay đổi khoá dev, đánh dấu chờ PR: người dùng đặt biến ở `.env.local` và Environment Preview, rồi chạy script trên Neon `dev`.
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Tài liệu đã cập nhật:** 01 (biến mới), 02 (trỏ về quy trình khôi phục khoá), 04 (file mới, ngoại lệ `server/*.mts`), 08 (mục 8: cất khoá, đổi khoá, sự cố), `.env.example`, `.env.production.example`.
+
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
 **Sheet nhiệm vụ:** dòng T74 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- R16: siết regex base64 của `parseKey`.
+- R17: AAD / định dạng `v2` cho payload token.
+- R27–R29: chặn thêm `hostaddr` trong query; gộp câu hướng dẫn dry-run; `ZeroFreeBSTR` và tắt đồng bộ clipboard trong docs.
+- Chia lô `findMany` bằng cursor nếu bảng Account lớn.
