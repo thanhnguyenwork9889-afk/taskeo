@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T044-task-calendar-files-activity` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: sheet nhiệm vụ, dòng **T112** "Server ghi Activity task_updated khi bật / tắt lịch và gắn / bỏ gắn file Drive vào công việc (khớp chế độ demo)".
@@ -126,11 +126,15 @@ Ghi chú: lần chạy `npm test` sau P1 + P4 có 1 test đỏ ở `project-deta
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer` (không có phát hiện), vai typescript + security (agent `general-purpose`, vì repo không có `typescript-reviewer` / `security-reviewer`) trên `git diff develop...HEAD` @ `8e77a6d`. Không có CRITICAL / HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/server/task-calendar.ts:297` | Chỉ xoá bù khi `source.calendarEventId === null`; nhưng `upsertTaskCalendarEvent` (`google/calendar-task-events.ts:294`) khi id cũ E ≠ id cố định D mà patch E không được thì tạo / khôi phục D và trả D → transaction lỗi để D mồ côi. Đã kiểm lại trên code: đúng | typescript |
+| R2 | LOW | `src/server/task-files.ts:115`, `:130` | TS thu hẹp `step` về `"file"` trong catch (gán trong closure không được tính); chạy đúng, nhưng viết `step === "activity"` sau này sẽ lỗi "no overlap" | typescript |
+| R3 | LOW | `src/server/task-calendar.ts:333` | Tắt lịch: Google đã xoá sự kiện mà transaction lỗi → 500, DB giữ id; thử lại tự lành (`gone`). Có từ trước | typescript |
+| R4 | LOW | `src/server/task-calendar.ts` nhánh xoá bù | Commit thật ra thành công nhưng client nhận lỗi → xoá nhầm sự kiện DB đang trỏ; lần đồng bộ sau `gone` bỏ id, tự lành | typescript |
+| R5 | LOW | `src/domain/task-update-message.ts` | Tên file ≤ 200 ký tự + tiền tố → bị cắt đuôi khi đọc (200). Không rủi ro bảo mật (tên đã làm sạch Cc/Cf, React escape). Đã nêu ở mục 2 (T114 R5) | security |
 
 ## 5. Fix bug
 
