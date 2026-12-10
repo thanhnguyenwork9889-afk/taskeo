@@ -1,11 +1,13 @@
-# T046 · Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá
+# T047 · Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá
 
 | | |
 |---|---|
-| Nhánh | `feat/T046-token-key-rotation` |
+| Nhánh | `feat/T047-token-key-rotation` |
 | Tạo từ | `develop` @ `1f2b917` |
 | Trạng thái | 1-docs |
 | Ngày tạo | 2026-12-09 |
+
+Đổi mã: trước là T046 (nhánh `feat/T046-token-key-rotation`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T046.
 
 Nguồn: sheet nhiệm vụ, dòng **T74**.
 
