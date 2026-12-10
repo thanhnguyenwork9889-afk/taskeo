@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T044-vercel-preview-env` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T045 (dòng T72, merge qua PR) và T046 (dòng T74, đổi khoá token).
@@ -84,11 +84,19 @@ Ghi chú môi trường: worktree ban đầu dùng junction `node_modules` → T
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (2026-12-10, trên `git diff develop...HEAD`, 20 file): `layer-reviewer` (không có phát hiện), `typescript-reviewer`, `security-reviewer`. Đã tự kiểm lại R1 bằng `node` (các chuỗi dưới đều ra `pathname === "/api/auth"`), R2 và R4 bằng cách đọc `@auth/core/lib/actions/callback/index.js:25-35` và `next-auth/lib/env.js:5-11`.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/config/env.ts` `resolveRedirectProxyIssue` | Kiểm trên URL đã chuẩn hoá (`url.pathname`, `url.protocol`), còn Auth.js nối chuỗi thô `${redirectProxyUrl}/callback/google` làm `redirect_uri`. Các chuỗi `https:h/api/auth`, `https:///h/api/auth`, `https://h/./api/auth`, `https://h/api/auth/../auth`, `HTTPS://H.VERCEL.APP/api/auth`, `https://h:443/api/auth` được coi là hợp lệ nhưng gửi Google `redirect_uri` sai / khác URI đã đăng ký — lỗi chỉ lộ lúc bấm đăng nhập. Đề xuất: bắt buộc `value === \`${url.origin}/api/auth\`` (gộp luôn kiểm `?`/`#`/khoảng trắng/user:pass) + thêm ca test | typescript |
+| R2 | MEDIUM | `docs/08-deploy.md` mục 7 (rủi ro do `@auth/core`) | Proxy chuyển tiếp code OAuth về bất kỳ origin nào trong `state` giải mã được (thư viện ghi: "We rely on the state being encrypted using a shared secret"), không allowlist. Vòng tin cậy = mọi bản Preview + máy local (chung `AUTH_SECRET`); ai push được nhánh thì đọc được env Preview (secret dev, Neon `dev`, `TOKEN_ENCRYPTION_KEY`). Rủi ro chấp nhận được khi Preview chỉ cho người tin cậy, nhưng docs chưa nêu | security |
+| R3 | LOW | `docs/08-deploy.md` mục 1 bước 5 / mục 7 | Không cảnh báo Protection Bypass for Automation / Shareable Links: tạo chúng là mở Preview (Neon `dev` thật) cho người ngoài | security |
+| R4 | LOW | `docs/08-deploy.md` mục 7 | Không cảnh báo đặt `AUTH_URL` / `NEXTAUTH_URL` trên Preview: `reqWithEnvURL` ghi đè origin của request, mọi Preview khai cùng origin trong `state`, luồng proxy hỏng | security |
+| R5 | LOW | `docs/08-deploy.md` mục 7 bước 3 | Chép giá trị từ `.env.local` mà không đối chiếu trước `AUTH_GOOGLE_ID` là client `Taskeo Dev` và `DATABASE_URL` trỏ branch `dev` | security |
+| R6 | LOW | `src/config/env.ts` | Không giới hạn host proxy (vd. `*.vercel.app`). Chỉ người sửa env Vercel đặt được biến; đánh đổi với domain tuỳ chỉnh | typescript, security |
+| R7 | LOW | `src/server/auth/auth.ts:59` | `effectiveRedirectProxyUrl()` chạy lúc nạp module: `NEXT_PUBLIC_APP_ENV` sai → import `auth.ts` ném lỗi. Fail fast, thống nhất với app | typescript |
+| R8 | LOW | `vitest.config.mts` project `node` | Không bật `unstubEnvs: true`; hiện dựa vào `afterEach(vi.unstubAllEnvs)` từng file (đang đủ) | typescript |
+| R9 | LOW | `src/server/auth/session.test.ts` (2 ca `getViewer` cuối) | Hai ca gần trùng nhau (`not_allowed_in_production` và `invalid` đều kiểm cùng một field log) | typescript |
 
 ## 5. Fix bug
 

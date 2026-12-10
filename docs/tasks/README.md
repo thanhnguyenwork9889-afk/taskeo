@@ -48,7 +48,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T041 | [Kiểm tay Tài liệu liên kết trong drawer công việc ở configured (dòng T108)](T041-drive-task-files-manual-check.md) | `test/T041-drive-task-files-manual-check` | done | `7727346` |
 | T042 | [Hạn chờ phía client cho GET danh sách file của công việc (dòng T110)](T042-task-files-fetch-timeout.md) | `fix/T042-task-files-fetch-timeout` | done | `e0cf745`, `e4f7fe8` |
 | T043 | [Kiểm tay đồng bộ thư mục Drive ở configured (dòng T111)](T043-drive-folder-sync-manual-check.md) | `test/T043-drive-folder-sync-manual-check` | done | `f3609a8` |
-| T044 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T044-vercel-preview-env.md) | `chore/T044-vercel-preview-env` | 4-review | |
+| T044 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T044-vercel-preview-env.md) | `chore/T044-vercel-preview-env` | 5-fix | |
 
 ## Việc chờ làm (backlog)
 
