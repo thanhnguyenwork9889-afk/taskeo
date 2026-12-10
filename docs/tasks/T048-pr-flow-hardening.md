@@ -93,7 +93,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `cc28285` | B, W bằng `git for-each-ref --format='%(worktreepath)'`, MAIN bằng `git worktree list --porcelain \| head -1 \| cut -c10-`; bỏ hai awk có biến vị trí; ghi chú chung đường dẫn bị trích dẫn cho B / W / MAIN (T5), bỏ câu riêng của W. Chạy ở máy: nhánh T048 → `C:/Users/nguye/Documents/code/workspace`, `main` → rỗng, `develop` → rỗng (không thư mục nào mở), MAIN → `C:/Users/nguye/Documents/code/workspace`. Biến vị trí còn lại: chỉ dòng tìm merge commit (P2 sửa) | — chỉ docs, 4 lệnh ở P10 | — | — | — |
 
 ## 4. Review code
 
