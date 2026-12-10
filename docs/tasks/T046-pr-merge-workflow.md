@@ -105,7 +105,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `a4833ae` | chạy khối lệnh cấp mã trích từ SKILL.md → `T048`; grep `for-each-ref`, `10#` có; `merge --no-ff` còn ở bước 7 / Release (P2, P3 sửa) | — chỉ docs, 4 lệnh chạy ở P8 | — | — | — |
 
 ## 4. Review code
 
