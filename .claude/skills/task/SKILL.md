@@ -11,7 +11,7 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 ## Luật cứng (không có ngoại lệ trừ khi người dùng nói rõ trong chat)
 
 1. **Không đụng `main` / `master`**: không merge, rebase, cherry-pick, commit, reset, push vào hai nhánh này. Chỉ làm khi người dùng cho phép rõ ràng *cho lần đó*; một lần cho phép không áp dụng cho lần sau. Hook `protect-main.mjs` sẽ bắt hỏi lại — đừng tìm cách lách.
-2. Nhánh nhiệm vụ luôn tạo từ `develop`. Không commit thẳng lên `develop`.
+2. Nhánh nhiệm vụ luôn tạo từ `develop` mới nhất (thực tế là `origin/develop`, xem Khởi tạo bước 5). Không commit thẳng lên `develop`.
 3. Nhánh nhiệm vụ vào `develop` **chỉ qua Pull Request**, sau khi bước 7 lượt A qua; **người dùng** bấm Merge trên GitHub (kiểu *merge commit*). Claude không `git merge` vào `develop` ở máy, không `gh pr merge`, không push thẳng lên `develop` (kể cả `git push origin HEAD:develop`).
 4. Không push khi người dùng chưa đồng ý (push là việc ra ngoài). Hỏi trước **mỗi** lượt push; một lần đồng ý chỉ áp dụng cho lượt push đã nêu (ví dụ hai lần push của bước 7 lượt A).
 5. Mọi bước đều ghi vào file nhiệm vụ trong `docs/tasks/` rồi commit trên nhánh nhiệm vụ.
@@ -29,7 +29,7 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 ## Khởi tạo (`new`)
 
 1. `git status --short` phải sạch; nếu không, dừng và hỏi người dùng (commit, stash, hay bỏ).
-2. `git fetch origin --prune`. Nhánh mới tạo từ `origin/develop` (bước 5), không cần `git switch develop` — lệnh đó bị từ chối khi `develop` đang mở ở worktree khác. Muốn cập nhật cả `develop` ở máy thì làm như bước 7 lượt B mục 4.
+2. Nhánh mới tạo từ `origin/develop` (bước 5; `git fetch` ở dòng đầu khối lệnh bước 3), không cần `git switch develop` — lệnh đó bị từ chối khi `develop` đang mở ở worktree khác. Muốn cập nhật cả `develop` ở máy thì làm như bước 7 lượt B mục 4.
 3. Mã mới = mã lớn nhất + 1, định dạng `T` + 3 chữ số. "Lớn nhất" tính trên **cả** `docs/tasks/README.md` của `origin/develop` và `develop` ở máy **và** tên nhánh ở máy / trên `origin` dạng `*/T<số>-*` — vì có thể có phiên khác đang làm song song (sự cố trùng T044, 2026-12-10). Lệnh (Git Bash):
    ```bash
    git fetch origin --prune --quiet
@@ -134,29 +134,44 @@ Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng
 
 Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà nhánh nhiệm vụ ở máy vẫn còn. Bước 2 quyết định PR đã merge chưa; chưa thì quay về đúng chỗ của lượt A.
 
-1. `git fetch origin --prune`; `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). Kiểm nhánh trên `origin`:
+1. `git fetch origin --prune`; `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). Tìm thư mục đang mở nhánh (dùng ở bước 1 và 5; rỗng = không thư mục nào mở) và kiểm nhánh trên `origin`:
    ```bash
+   B=$(git worktree list --porcelain | awk -v b="branch refs/heads/<nhánh>" '/^worktree /{w=substr($0,10)} $0==b{print w}')
    R=$(git rev-parse --verify -q "origin/<nhánh>") || R=
    ```
-   `R` khác rỗng và khác `TIP`: `TIP` là tổ tiên của `R` (người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi `git merge --ff-only "origin/<nhánh>"` trên nhánh, đặt `TIP=$R`; không phải tổ tiên → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
-2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge). Không thành công → chưa merge theo kiểu merge commit:
-   - `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` báo không có (exit 2) và chưa có PR → lượt A bước 5 (chưa push).
-   - Đã push mà mục 7 chưa có link PR và người dùng chưa đưa link → lượt A bước 7.
-   - Có PR: hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase. Squash / rebase: `git cherry origin/develop "$TIP"` toàn dòng `-` (mọi thay đổi đã có trong `develop`) thì xác nhận được; hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
-3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP`:
+   `R` khác rỗng và khác `TIP`: `TIP` là tổ tiên của `R` (người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi đưa nhánh lên `R`: `B` có → `git -C "$B" merge --ff-only "origin/<nhánh>"`, `B` rỗng → `git fetch origin "<nhánh>:<nhánh>"`; đặt `TIP=$R`. Không phải tổ tiên → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
+2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
+   ```bash
+   U=$(git for-each-ref --format='%(upstream)' "refs/heads/<nhánh>")
+   G=$(git for-each-ref --format='%(upstream:track)' "refs/heads/<nhánh>")
+   ```
+   - `U` rỗng (chưa có upstream) → chưa từng push: về **lượt A bước 4** (gộp `develop` mới, verifier nếu có code mới, rồi hỏi push).
+   - `U` có, `G` khác `[gone]` (nhánh còn trên GitHub), mục 7 chưa có link PR và người dùng chưa đưa link → lượt A bước 7.
+   - Còn lại (có link PR, hoặc `G` = `[gone]` — nhánh đã bị xoá trên GitHub, thường là sau khi merge): hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase. Squash / rebase xác nhận bằng so cây — gộp `TIP` vào `develop` không đổi gì:
+     ```bash
+     T=$(git merge-tree --write-tree origin/develop "$TIP" 2>/dev/null) && [ "$T" = "$(git rev-parse 'origin/develop^{tree}')" ] && echo "đã có trong develop"
+     ```
+     Không in → không xác nhận được (có thể `develop` đã sửa tiếp các file đó): hỏi người dùng hash commit squash. Hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
+3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP`; dự phòng là merge đầu tiên trên mạch chính của `develop` chứa `TIP`:
    ```bash
    M=$(git log --merges --format='%H %P' "$TIP"..origin/develop | awk -v t="$TIP" '{for(i=3;i<=NF;i++) if($i==t){print $1; exit}}')
-   [ -n "$M" ] || M=$(git log --merges --ancestry-path --reverse --format=%H "$TIP"..origin/develop | head -1)
+   [ -n "$M" ] || M=$(git log --first-parent --merges --ancestry-path --topo-order --reverse --format=%H "$TIP"..origin/develop | head -1)
+   git log -1 --format=%s "$M"
    ```
-   Số PR đọc từ subject `Merge pull request #N from …` (`git log -1 --format=%s "$M"`). Vẫn rỗng, hoặc subject không phải của PR → dừng, báo `TIP` vào `develop` theo đường khác, hỏi người dùng.
-4. Cập nhật `develop` ở máy — **không** `git switch develop` (bị từ chối khi `develop` đang mở ở worktree khác). Tìm thư mục đang giữ `develop`:
+   Subject phải có dạng `Merge pull request #N from <owner>/<nhánh>` (đúng tên nhánh này); số PR đọc từ đó. `M` rỗng, hoặc subject không khớp tên nhánh (ví dụ merge của một PR khác có chứa `TIP`) → dừng, báo, hỏi người dùng; không tự nhận.
+4. Cập nhật `develop` ở máy tới `origin/develop` (đã fetch ở bước 1) — **không** `git switch develop` (bị từ chối khi `develop` đang mở ở worktree khác). Tìm thư mục đang giữ `develop`:
    ```bash
    W=$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch refs\/heads\/develop$/{print w}')
    ```
    - `W` rỗng (không thư mục nào mở `develop`) → `git fetch origin develop:develop`.
-   - `W` có và `git -C "$W" status --porcelain` rỗng → `git -C "$W" pull --ff-only`.
-   - `W` có mà đang có thay đổi chưa commit → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
-5. Xoá nhánh ở máy: `git branch -d <nhánh>` (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Nhánh đang mở trong một worktree riêng → hỏi người dùng trước khi `git worktree remove <thư mục>`; đang mở ở thư mục hiện tại → chuyển thư mục đó sang nhánh khác trước (`develop` nếu không thư mục nào khác giữ nó). `-d` từ chối dù bước 2 đã xác nhận → báo, hỏi người dùng trước khi `-D`. Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
+   - `W` có và `git -C "$W" status --porcelain` rỗng → `git -C "$W" merge --ff-only origin/develop`.
+   - `W` có mà đang có thay đổi chưa commit, hoặc `W` bắt đầu bằng `"` (git trích dẫn đường dẫn có ký tự đặc biệt) → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
+5. Xoá nhánh ở máy (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Git không xoá nhánh đang mở ở một thư mục, nên tuỳ `B` (bước 1); `MAIN=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')` là thư mục repo chính:
+   - `B` rỗng → `git branch -d <nhánh>`.
+   - `B` là một worktree riêng (khác `MAIN`) → hỏi người dùng, rồi chạy **từ thư mục repo chính**: `git -C "$MAIN" worktree remove "$B"` và `git -C "$MAIN" branch -d <nhánh>`. Nếu phiên đang làm trong `B` thì báo người dùng các lượt sau làm ở `MAIN`.
+   - `B` là `MAIN` → `W` rỗng thì `git -C "$MAIN" switch develop` rồi `git branch -d <nhánh>`; `W` có (develop đang mở ở worktree khác) → hỏi người dùng chuyển `MAIN` sang nhánh nào.
+   - `-d` từ chối dù bước 2 đã xác nhận → báo, hỏi người dùng trước khi `-D`.
+   - Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
 6. **Cập nhật sheet nhiệm vụ** (khi dòng *Nguồn* của file nhiệm vụ trỏ tới sheet):
    - *Trạng thái* = `Xong`; *Ghi chú* viết lại theo mẫu `Task T<số> trong code, đã merge vào develop qua PR #N (<hash merge 7 ký tự>). <đã làm gì>. <đã kiểm gì>. Để sau: …`.
    - Tiêu chí "chờ PR": đối chiếu lại (Preview, sau merge) nếu làm được ngay; kết quả — hoặc "chưa kiểm" — ghi vào *Ghi chú* và báo cáo cuối lượt.

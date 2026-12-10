@@ -13,9 +13,9 @@ develop         nhánh tích hợp. Nhiệm vụ xong thì vào đây qua Pull R
 ```
 
 - Tên nhánh: `<loại>/T<số>-<slug>`, loại theo conventional commits: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`. Ví dụ `feat/T003-task-api`.
-- Luôn tạo nhánh từ `develop` mới nhất. Không commit thẳng lên `develop`, `main`, `master`, và không push thẳng lên chúng (kể cả `git push origin HEAD:develop`).
+- Luôn tạo nhánh từ `develop` mới nhất (lệnh tạo từ `origin/develop`, nên không cần mở `develop` ở máy). Không commit thẳng lên `develop`, `main`, `master`, và không push thẳng lên chúng (kể cả `git push origin HEAD:develop`).
 - Nhiệm vụ xong (bước 7 lượt A) thì Claude push nhánh và mở **Pull Request** vào `develop`; người dùng xem rồi bấm Merge trên GitHub; lượt B Claude kéo `develop` về và xoá nhánh nhiệm vụ (`git branch -d`, và trên GitHub nếu còn). Lịch sử vẫn còn trong `develop` qua merge commit; file ở `docs/tasks/` thì giữ lại. Chi tiết ở mục [Pull Request](#pull-request). Các nhiệm vụ trước T046 merge `--no-ff` ở máy; cột cuối README của chúng ghi hash merge.
-- **Không** merge, rebase, push hay commit vào `main` / `master` khi chưa được người dùng cho phép. Hook `.claude/hooks/protect-main.mjs` bắt hỏi lại người dùng trước các lệnh này (không chặn hẳn; cũng không bắt push / merge vào `develop`) (sửa hook thì chạy `node .claude/hooks/protect-main.test.mjs`). Hook là lưới an toàn cho Claude trên máy này; bảo vệ thật nằm ở branch protection trên GitHub.
+- **Không** merge, rebase, push hay commit vào `main` / `master` khi chưa được người dùng cho phép. Hook `.claude/hooks/protect-main.mjs` bắt hỏi lại người dùng trước các lệnh này; nó không chặn hẳn và không bắt push / merge vào `develop`. Sửa hook thì chạy `node .claude/hooks/protect-main.test.mjs`. Hook là lưới an toàn cho Claude trên máy này; bảo vệ thật nằm ở branch protection trên GitHub.
 - Push lên GitHub là việc ra ngoài: hỏi người dùng trước **mỗi** lượt push. Claude không push `develop` hay `main` trong luồng PR (chúng chỉ đổi qua nút Merge trên GitHub).
 
 ## Bảy bước của một nhiệm vụ
@@ -102,7 +102,7 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 
 **Xem Preview:** Vercel tự deploy nhánh của PR và gắn link vào PR. Preview dùng Neon `dev` và bộ secret dev (xem [01](01-environment.md)), đăng nhập qua redirect proxy. PR có migration → chạy `npm run db:migrate` lên `dev` trước khi xem. Preview chưa dựng (chưa làm checklist 08 mục 7) → kiểm ở máy; check Vercel đỏ khi đó không chặn Merge.
 
-**Merge commit, không squash / rebase:** lượt B xác nhận PR đã merge bằng `git merge-base --is-ancestor <đỉnh nhánh> origin/develop` và tìm merge commit có cha thứ hai là đỉnh nhánh. Squash hay rebase đổi hash nên lượt B sẽ báo "chưa merge", phải hỏi người dùng, xác nhận bằng `git cherry` và xoá nhánh bằng `-D` khi được đồng ý.
+**Merge commit, không squash / rebase:** lượt B xác nhận PR đã merge bằng `git merge-base --is-ancestor <đỉnh nhánh> origin/develop` và tìm merge commit có cha thứ hai là đỉnh nhánh. Squash hay rebase đổi hash nên lượt B sẽ báo "chưa merge", phải hỏi người dùng, xác nhận bằng so cây (`git merge-tree --write-tree`) và xoá nhánh bằng `-D` khi được đồng ý.
 
 **PR cần sửa** (review trên GitHub, Preview lỗi): quay lại bước 5–6 trên chính nhánh đó, chạy lại lượt A (push mới phải hỏi lại); PR tự cập nhật. **PR bị đóng không merge:** Claude báo và hỏi, không tự xoá nhánh.
 
