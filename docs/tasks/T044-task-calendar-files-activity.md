@@ -162,7 +162,7 @@ Vòng 1 (`git diff 2ccec6d..HEAD`, cùng hai reviewer): `layer-reviewer` không 
 
 **Tài liệu đã cập nhật:** 03 (Activity), 04 (`task-calendar.ts`, `task-files.ts`, `task-update-message.ts`), 06 (4 route + mục Activity + đoạn configured).
 
-**Merge vào develop:** commit `<hash>`, 2026-12-10
+**Merge vào develop:** commit `2f312a3`, 2026-12-10
 
 **Sheet nhiệm vụ:** dòng T112 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
 
