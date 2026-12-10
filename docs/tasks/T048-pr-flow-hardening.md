@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -106,11 +106,24 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer` (tài liệu, quy ước repo), `code-reviewer` (logic lệnh shell trong SKILL.md, có chạy thử trên repo). Không có `typescript-reviewer` hay `security-reviewer` vì diff không có file `.ts`/`.tsx` và không đụng auth, token hay API. Không có CRITICAL hoặc HIGH.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `.claude/skills/task/SKILL.md` ~129–130 (lượt A bước 8) | Câu "PR đã merge rồi → bỏ qua bước này" mơ hồ, có thể bị đọc là bỏ cả phần Kiểm base. Nếu PR đã merge vào `main`, ca "sang lượt B" sẽ không bao giờ chạy. Phần kiểm base cũng không nói rõ chỉ chạy khi đã có link. Cách sửa: tách 8a (kiểm base, chạy khi có link) và 8b (ghi link, bỏ nếu đã merge). | code-reviewer |
+| R2 | MEDIUM | `.claude/skills/task/SKILL.md` ~160 (lượt B bước 2, ca `U` rỗng và `R` rỗng) | Ca này kết luận "chưa từng push" mà không so cây. Kịch bản lỗi: push tay không có `-u`, PR squash, GitHub tự xoá nhánh. Khi đó skill hỏi push lại nhánh đã có trong `develop`. Cách sửa: chạy so cây đầu mục "Còn lại", trước mọi ca dựa trên `U`/`G`. | code-reviewer |
+| R3 | MEDIUM | `docs/07-workflow.md`:109 | Đoạn squash vẫn ghi "báo chưa merge", trái với SKILL (giờ so cây trước). Đoạn này cũng thiếu ca T1 "máy đi trước" và ca T3 (`U` rỗng, `R` có). | layer-reviewer |
+| R4 | MEDIUM | `docs/07-workflow.md`:135 | Đường "merge nhầm vào main" bảo kiểm env production, còn SKILL chỉ nói kiểm migration. Hai chỗ phải thống nhất. | layer-reviewer |
+| R5 | MEDIUM | `docs/tasks/T048-pr-flow-hardening.md` mục 1 | Tiêu chí nghiệm thu chưa đánh dấu. Việc này thuộc bước 7 (lượt A bước 2), không sửa ở bước 5. | layer-reviewer |
+| R6 | LOW | `.claude/skills/task/SKILL.md` ~153 (ghi chú trước bước 2) | Ghi chú "đường dẫn bắt đầu bằng dấu nháy kép" gán cho cả `B`, `W` và `MAIN`. Thực tế `for-each-ref %(worktreepath)` trả đường dẫn thô, chỉ `MAIN` (lấy từ porcelain) có thể bị quote. | code-reviewer |
+| R7 | LOW | `.claude/skills/task/SKILL.md` bước 1 và bước 4 (`B`, `W`) | Worktree bị xoá tay (prunable) vẫn trả đường dẫn, nên `git -C` lỗi "cannot change to" và có thể bị hiểu nhầm. Cách sửa: chạy `git worktree prune` đầu bước 1, hoặc ghi cách xử lý lỗi này. | code-reviewer |
+| R8 | LOW | `.claude/skills/task/SKILL.md` ~137–148 (bước 1, ca `R` rỗng) | Nhánh đã bị GitHub xoá mà máy còn commit chưa push thì vẫn an toàn (bước 3 dừng), nhưng thông báo không nêu lý do. Cách sửa: gợi ý `git log --oneline origin/develop..<nhánh>`. | code-reviewer |
+| R9 | LOW | `.claude/skills/task/SKILL.md` ~152 (ca "Đã vào `main`") | Ca này không phân biệt merge nhầm với `develop` bị reset sau release (hiếm). Cách sửa: kiểm subject của merge commit trên `main`, không khớp thì hỏi. | code-reviewer |
+| R10 | LOW | `.claude/skills/task/SKILL.md`:147 | "hỏi push như lượt A bước 8" nên trỏ tới bước 5/6, nơi có lời hỏi push. | layer-reviewer, code-reviewer |
+| R11 | LOW | `.claude/skills/task/SKILL.md`:164 | "bỏ bước 3" bị chôn ở cuối dòng, nên tách thành gạch đầu dòng riêng. | layer-reviewer |
+| R12 | LOW | `docs/tasks/T048-pr-flow-hardening.md` mục 3 | Bảng lệch cột: chữ dài nằm ở cột "Test thêm", kết quả P10 nằm sai cột. | layer-reviewer |
+| R13 | LOW | tiêu đề T048, dòng README T048 | Có ký tự `$0`. Vô hại trong file docs nhưng trái tinh thần ghi chú sửa skill; nên đổi thành chữ. | layer-reviewer |
+| R14 | LOW | `docs/tasks/README.md` dòng T046 | Link PR #5 không có ghi chú là PR này đã vào `main`. | layer-reviewer |
 
 ## 5. Fix bug
 
