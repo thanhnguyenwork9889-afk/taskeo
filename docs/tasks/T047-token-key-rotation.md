@@ -133,7 +133,17 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4598 �
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff eed97df..HEAD`, layer + typescript + security): không có CRITICAL / HIGH; R1–R13, R15 xác nhận đã sửa. Phát hiện mới:
+
+| # | Mức | File | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| R18 | MEDIUM | `token-key-rotation.mts` `formatSummary` / `rotationExitCode`, `docs/08-deploy.md` bước 5 | Dry-run không in câu "có thể bỏ khoá cũ" như docs nói, và thoát 0 dù còn giá trị khoá cũ | sửa: dry-run in kết luận rõ (còn / không còn khoá cũ), thoát 2 khi còn khoá cũ |
+| R19 | MEDIUM | `docs/08-deploy.md` bước 4 | R14 mới sửa một phần: `Read-Host` vẫn hiện chuỗi kết nối và khoá khi dán; clipboard còn giữ khoá sau bước 4 | sửa: `Read-Host -AsSecureString`, xoá clipboard, nhắc Clipboard history |
+| R20 | LOW | `docs/08-deploy.md` bước 2 | Không bắt kiểm mục khoá cũ trong trình quản lý mật khẩu trước khi ghi đè biến *Sensitive* | sửa (docs) |
+| R21 | LOW | `docs/08-deploy.md` bước 5 | Không nói làm gì với giá trị "không giải mã được" có từ trước | sửa (docs) |
+| R22 | LOW | `token-key-rotation.mts` `validateRotationEnv` | `--expect-host` phân biệt hoa thường; mật khẩu chưa mã hoá % có thể làm `new URL` đọc sai host | sửa: hạ chữ thường; docs ghi mật khẩu phải mã hoá % (chuỗi Neon đã đúng); từ chối `host=` trong query |
+| R23 | LOW | `rotate-token-key.mjs`, `token-key-rotation.mts`, test, docs 04 | Dòng chế độ in hai lần; `emptyCounts` còn ép kiểu; `describeError` / `errorLabel` lệch nhau; thụt lề thừa trong test; " ." thừa ở docs 04; comment mã thoát của script | sửa |
+
 
 ## 7. Final
 
