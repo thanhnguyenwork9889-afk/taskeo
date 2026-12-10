@@ -64,7 +64,13 @@ function readDatabaseHost(databaseUrl: string): string {
   if (!HOSTNAME_PATTERN.test(dbHost) || url.searchParams.has("host")) throw fail();
   // Mật khẩu chưa mã hoá % (chứa / ? #) làm URL parser đọc sai host: host phải nằm ngay sau '@' cuối.
   const at = databaseUrl.lastIndexOf("@");
-  if (at !== -1 && !databaseUrl.slice(at + 1).toLowerCase().startsWith(dbHost)) throw fail();
+  if (at !== -1) {
+    // Host phải đứng ngay sau "@" cuối và kết thúc ở ranh giới (":", "/", "?", "#" hoặc hết chuỗi):
+    // chỉ so tiền tố thì "u:1/x@ultra/db" (host đọc nhầm là "u") vẫn lọt.
+    const afterAt = databaseUrl.slice(at + 1).toLowerCase();
+    const next = afterAt.charAt(dbHost.length);
+    if (!afterAt.startsWith(dbHost) || (next !== "" && !":/?#".includes(next))) throw fail();
+  }
   return dbHost;
 }
 

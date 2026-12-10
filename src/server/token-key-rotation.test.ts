@@ -336,6 +336,26 @@ describe("validateRotationEnv", () => {
     expect(message).not.toMatch(/\bu\b/);
   });
 
+  it("rejects a host that only matches the text after the last @ as a prefix", () => {
+    const message = messageOf(() =>
+      validateRotationEnv({ ...okEnv, DATABASE_URL: "postgresql://u:1/x@ultra/db" }, []),
+    );
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("ultra");
+  });
+
+  it("accepts a standard Neon pooler URL without a port", () => {
+    const result = validateRotationEnv(
+      {
+        ...okEnv,
+        DATABASE_URL:
+          "postgresql://user:pass@ep-cool-name-123456-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+      },
+      [],
+    );
+    expect(result.dbHost).toBe("ep-cool-name-123456-pooler.ap-southeast-1.aws.neon.tech");
+  });
+
   it("rejects a missing or unparsable DATABASE_URL without printing it", () => {
     expect(() => validateRotationEnv({ ...okEnv, DATABASE_URL: undefined }, [])).toThrow(/DATABASE_URL/);
     const message = messageOf(() => validateRotationEnv({ ...okEnv, DATABASE_URL: "not a url s3cretpass" }, []));

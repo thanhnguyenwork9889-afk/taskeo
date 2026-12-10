@@ -172,10 +172,10 @@ Production (người dùng tự làm; Claude không nhập secret). Khoá luôn 
    ```powershell
    node scripts/rotate-token-key.mjs --apply --expect-host=<host ở dòng Database>
    ```
-   Script thoát mã 2 và in lý do khi còn việc (còn giá trị khoá cũ: dòng đổi giữa chừng do app vừa refresh token, dòng ghi lỗi): chạy lại lệnh `--apply`. Mã 1 là lỗi cấu hình / kết nối.
+   Dry-run còn giá trị khoá cũ cũng thoát mã 2, đó là bình thường. Sau `--apply`, script thoát mã 2 và in lý do khi còn việc (còn giá trị khoá cũ: dòng đổi giữa chừng do app vừa refresh token, dòng ghi lỗi): chạy lại lệnh `--apply`. Mã 1 là lỗi cấu hình / kết nối.
 5. **Kiểm**, trước khi bỏ khoá cũ:
    - chạy lại `node scripts/rotate-token-key.mjs` (dry-run): số giá trị dùng khoá cũ và số "không giải mã được" đều phải là 0; script in "có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS" và thoát mã 0;
-   - còn giá trị "không giải mã được" mà dry-run ở bước 4 (trước `--apply`) cũng đã có đúng chừng đó: đó là token hỏng từ trước (khoá cũ hơn nữa, dữ liệu hỏng), không phải do lần đổi này. Người dùng đó phải ngắt kết nối và kết nối Google lại; khi số đó về 0 (hoặc bạn đã chắc chắn nguồn gốc từng giá trị) mới bỏ khoá cũ. Số tăng so với bước 4 → dừng, kiểm lại khoá;
+   - còn giá trị "không giải mã được": **chỉ** coi là token hỏng từ trước khi dry-run đầu tiên ở bước 4 đã đếm được giá trị "khoá cũ" (khác 0) **và** số "không giải mã được" nhỏ, không tăng so với bước 4. Dán nhầm khoá CŨ thì mọi token khoá cũ thật đều rơi vào "không giải mã được" ở cả hai lần chạy (số bằng nhau, "khoá cũ" = 0): khi đó **dừng**, giữ nguyên `TOKEN_ENCRYPTION_KEY_PREVIOUS`, lấy lại đúng khoá cũ từ trình quản lý mật khẩu rồi chạy lại từ bước 4. Token hỏng thật: người dùng đó ngắt kết nối và kết nối Google lại; bỏ khoá cũ khi đã hiểu nguồn gốc từng giá trị;
    - mở app, dùng thử Drive / Calendar lần nữa: token đã mã hoá lại phải đọc được bằng khoá mới trên Vercel (lỗi ở đây = khoá nhập vào script khác khoá trên Vercel; khoá cũ vẫn còn nên chưa mất gì — xem *Ca sự cố*).
    Rồi xoá biến khỏi cửa sổ và đóng nó:
    ```powershell
