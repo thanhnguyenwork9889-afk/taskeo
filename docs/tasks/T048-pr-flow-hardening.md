@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -102,6 +102,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 | P7 | `1781939` | 07 mục *Pull Request*: đoạn *Không có `gh`* dặn mở đúng link, không dùng banner / *New pull request*, kiểm `base: develop ← compare`; đoạn mới *Kiểm base khi nhận link PR*; đoạn mới *PR merge nhầm vào `main`* (sự cố PR #5 / #6, thứ tự kiểm develop trước main, hai hướng xử lý, cách đã làm `d66cfa9`); đoạn *Biến vị trí trong skill* có ví dụ ký hiệu và ba lệnh thay thế. Kiểm: grep `nhầm`, `Kiểm base`, `base: develop ← compare` có | — chỉ docs, 4 lệnh ở P10 | — | — | — |
 | P8 | `a8e017b` | comment đầu `protect-main.mjs`: `main` chỉ nhận code qua PR release, người dùng bấm Merge; `gh pr merge` / `gh api …/merge` bị hỏi lại (khớp `ghReason`); hook không bắt ghi vào `develop` → branch protection. Không đổi logic (diff 2+ / 1−, chỉ comment) | `node .claude/hooks/protect-main.test.mjs` → all 41 passed | — | — | — |
 | P9 | — | kiểm skill đã nạp thật: người dùng gõ `/task status zzz` (2026-12-10) trên nhánh T048. Trong bản đã nạp: `zzz` chỉ xuất hiện ở dòng mục *Tham số* ("Đọc status zzz:" — chỗ đặt ARGUMENTS); các lệnh còn nguyên văn: `git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>"`, `… refs/heads/develop`, `git worktree list --porcelain \| head -1 \| cut -c10-`, `while read -r c p1 rest`, `case " $rest " in *" $TIP "*`, `"$R..$TIP"`. Không còn chỗ nào bị thay. Lệnh `status` in bảng, nhánh `fix/T048-pr-flow-hardening`, `git status --short` sạch | — | — | — | — |
+| P10 | — | `verifier` trên nhánh T048 (sau P9) | typecheck ✅ · lint ✅ · test ✅ 167 file / 4531 test · build ✅ (Next.js 16.4.6) | — | — | — |
 
 ## 4. Review code
 
