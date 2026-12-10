@@ -603,6 +603,22 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
 
     expect(deps.deleteEvent).not.toHaveBeenCalled();
   });
+
+  it("transaction ném khi source có sự kiện cũ nhưng upsert trả id khác (tạo / khôi phục id cố định) → xoá sự kiện trả về, ném lại", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps, OLD_EVENT);
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    const failure = new Error("db down");
+    tx.activity.createMany.mockRejectedValue(failure);
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+
+    await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(deps.upsertEvent).toHaveBeenCalledWith(USER, OLD_EVENT, expectedBody());
+    expect(deps.deleteEvent).toHaveBeenCalledTimes(1);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(getTask).not.toHaveBeenCalled();
+  });
 });
 
 describe("disableTaskCalendar", () => {

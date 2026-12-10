@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T044-task-calendar-files-activity` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: sheet nhiệm vụ, dòng **T112** "Server ghi Activity task_updated khi bật / tắt lịch và gắn / bỏ gắn file Drive vào công việc (khớp chế độ demo)".
@@ -140,9 +140,13 @@ Reviewer đã chạy: `layer-reviewer` (không có phát hiện), vai typescript
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa: điều kiện xoá bù đổi thành `eventId !== source.calendarEventId`; test mới (OLD_EVENT, upsert trả NEW_EVENT, `createMany` reject → xoá NEW_EVENT), đỏ trên code cũ; docs 04 / 06 sửa câu tương ứng | (commit này) |
+| R2 | đã sửa: `let step = "file" as "file" \| "activity"` + comment lý do; không đổi hành vi | (commit này) |
+| R3 | bỏ qua: tự lành khi thử lại (`gone` → bỏ id, ghi activity), có từ trước T044 | — |
+| R4 | bỏ qua: tự lành ở lần đồng bộ sau; hiếm (đứt kết nối đúng lúc commit) | — |
+| R5 | bỏ qua: để T114 (R5 của T040, cắt khi ghi) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4486 · build ✅
 
 ## 6. Review lại
 

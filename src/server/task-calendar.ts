@@ -272,8 +272,9 @@ async function patchIfChangedSince(
  * Thua đua vì hạn chót bị xoá đồng thời → xoá sự kiện vừa ghi (và bỏ id nếu DB trỏ tới nó), trả
  * `no_due_date`. Ghi thành công mà tên / hạn chót đã đổi trong lúc gọi Google → patch thêm (R8).
  * Ghi id và Activity `task_updated` "Bật đồng bộ lịch" trong cùng transaction, chỉ khi ghi được id
- * (`count > 0`; bật lại công việc đang bật vẫn ghi, thua đua thì không). Transaction ném → sự kiện vừa
- * TẠO MỚI (lúc đọc chưa có id) bị xoá best-effort rồi ném lại lỗi gốc; sự kiện cũ được cập nhật thì giữ.
+ * (`count > 0`; bật lại công việc đang bật vẫn ghi, thua đua thì không). Transaction ném → sự kiện
+ * upsert trả về mà KHÁC id DB đang trỏ lúc đọc (tạo mới, hoặc tạo / khôi phục id cố định khi patch id cũ
+ * thất bại) bị xoá best-effort rồi ném lại lỗi gốc; upsert trả lại đúng id cũ thì giữ (DB vẫn trỏ tới nó).
  */
 export async function enableTaskCalendar(
   userId: string,
@@ -294,7 +295,7 @@ export async function enableTaskCalendar(
   try {
     count = await writeEnabledEventId(userId, id, source.calendarEventId, eventId);
   } catch (error) {
-    if (source.calendarEventId === null) {
+    if (eventId !== source.calendarEventId) {
       await deleteEventBestEffort(userId, id, "enable", () => deps.deleteEvent(userId, eventId));
     }
     throw error;

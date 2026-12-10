@@ -112,7 +112,9 @@ export async function attachTaskFile(
 
   // Pha đang chạy khi lỗi ném ra: chỉ lỗi của `taskFile.create` được ánh xạ (bài học R1 của T040).
   // Không bắt lỗi rồi chạy tiếp trong callback: Postgres đã abort transaction.
-  let step: "file" | "activity" = "file";
+  // Ép kiểu khi khởi tạo: với chú thích kiểu thường, TS thu hẹp `step` về "file" và không thấy phép gán
+  // trong callback, nên trong catch coi `step === "file"` luôn đúng.
+  let step = "file" as "file" | "activity";
   let record;
   try {
     record = await prisma.$transaction(async (tx) => {
