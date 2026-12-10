@@ -66,7 +66,7 @@ Rủi ro / phụ thuộc:
 - Bảng Account nhỏ, `findMany` một lần; chia lô bằng cursor để sau nếu cần.
 - Kiểm tay trên dev cần người dùng đổi biến ở `.env.local` và Environment Preview cùng lúc (chung Neon `dev`).
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-10)
 
 ## 3. Thực hiện + kiểm thử
 
