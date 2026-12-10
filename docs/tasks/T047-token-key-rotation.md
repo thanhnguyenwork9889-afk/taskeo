@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T047-token-key-rotation` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T046 (nhánh `feat/T046-token-key-rotation`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T046.
@@ -144,6 +144,21 @@ Vòng 1 (`git diff eed97df..HEAD`, layer + typescript + security): không có CR
 | R22 | LOW | `token-key-rotation.mts` `validateRotationEnv` | `--expect-host` phân biệt hoa thường; mật khẩu chưa mã hoá % có thể làm `new URL` đọc sai host | sửa: hạ chữ thường; docs ghi mật khẩu phải mã hoá % (chuỗi Neon đã đúng); từ chối `host=` trong query |
 | R23 | LOW | `rotate-token-key.mjs`, `token-key-rotation.mts`, test, docs 04 | Dòng chế độ in hai lần; `emptyCounts` còn ép kiểu; `describeError` / `errorLabel` lệch nhau; thụt lề thừa trong test; " ." thừa ở docs 04; comment mã thoát của script | sửa |
 
+
+Sửa vòng 1: commit `6210641` (R18–R23), 4 lệnh xanh (4602 test).
+
+Vòng 2 (`git diff 89488c1..HEAD`, layer + typescript + security): không có CRITICAL / HIGH; R18–R23 xác nhận đã sửa. Phát hiện còn lại:
+
+| # | Mức | File | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| R24 | MEDIUM | `docs/08-deploy.md` bước 5 | Dán nhầm khoá CŨ thì số "không giải mã được" bằng nhau ở hai lần chạy, docs có thể khiến bỏ khoá cũ → mất token | đã sửa `e8e7a87`: chỉ coi là token hỏng khi bước 4 có "khoá cũ" > 0 và số nhỏ, không tăng; ngược lại dừng, giữ khoá cũ |
+| R25 | LOW | `token-key-rotation.mts` `readDatabaseHost` | Kiểm host sau "@" chỉ so tiền tố (`u:1/x@ultra/db` lọt) | đã sửa `e8e7a87`: bắt ranh giới `: / ? #` hoặc hết chuỗi; thêm test, thêm test chuỗi Neon pooler chuẩn |
+| R26 | LOW | `docs/08-deploy.md` bước 4 | Không nói dry-run còn việc cũng thoát 2 | đã sửa `e8e7a87` |
+| R27 | LOW | `token-key-rotation.mts` | Chặn `host=` trong query phân biệt hoa thường, chưa chặn `hostaddr`; `@` trong query bị từ chối nhầm (fail closed) | để sau |
+| R28 | LOW | `formatSummary` | Dry-run có việc in hai câu hướng dẫn gần trùng | để sau |
+| R29 | LOW | `docs/08-deploy.md` bước 4 | `Read-Secret` không `ZeroFreeBSTR`; chưa nhắc tắt đồng bộ clipboard qua đám mây | để sau (docs đã yêu cầu đóng cửa sổ, xoá Clipboard history) |
+
+Sau `e8e7a87`: typecheck ✅ · lint ✅ · test ✅ 4604 · build ✅. Dừng ở 2 vòng theo quy trình; R24–R26 sửa nhỏ, tự kiểm lại (đọc diff + test), không chạy vòng 3.
 
 ## 7. Final
 
