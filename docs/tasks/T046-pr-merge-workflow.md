@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
@@ -209,6 +209,20 @@ Vòng 1 (2026-12-10, diff `79ec827..588a7db`, cùng hai reviewer bước 4): `la
 | S9 | LOW | Khởi tạo bước 2–3 | `git fetch` hai lần liên tiếp | code |
 | S10 | LOW | luật cứng 2, 07:16, 07:18 | "tạo từ `develop`" vs `origin/develop`; câu 07:18 hai ngoặc liền nhau | layer |
 | S11 | LOW | `protect-main.mjs:2` | comment đầu hook còn luồng cũ — để sau (ngoài phạm vi) | layer |
+
+Vòng 2 (2026-12-10, diff `1cfdaa1..3daf979`, cùng hai reviewer): **không có CRITICAL / HIGH**. `layer-reviewer` xác nhận S1–S10 sửa đúng, tham chiếu chéo khớp, hook không bắt hỏi thừa lệnh mới nào (`git -C "$MAIN" switch develop`, `git -C "$W" merge --ff-only`, `fetch "<nhánh>:<nhánh>"`, `worktree remove`). `code-reviewer` dựng repo tạm trong scratchpad (bare remote + clone + worktree có dấu cách, dấu tiếng Việt) và thử lượt B bước 1, 2, 4, 5: đều đúng (`[gone]` sau khi xoá nhánh trên remote; `merge-tree` xung đột → exit 1, không so; `worktree remove` từ `MAIN` rồi `branch -d` được; squash → `-d` báo not fully merged, khớp ghi chú `-D`). Bước 3 (fallback) chưa dựng ca thử.
+
+Còn lại (không chặn, ghi vào *Việc để sau* mục 7 — vượt 2 vòng sửa nên không sửa tiếp trong nhiệm vụ này):
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| T1 | MEDIUM | `SKILL.md` lượt B bước 1 | Nhánh ở máy **đi trước** `origin/<nhánh>` (commit chưa push, ví dụ `PR link`): rơi vào "dừng, báo force push" — báo sai; cần ca `R` là tổ tiên của `TIP` (bỏ qua hoặc hỏi push), chỉ gọi force push khi phân kỳ. An toàn (chỉ dừng hỏi) | layer |
+| T2 | LOW | lượt B bước 2 | Squash đã merge, nhánh GitHub chưa xoá, chưa có link → về lượt A bước 7 (mở PR lại); nên hỏi "PR đã merge / đóng chưa?" hoặc so cây trước | layer |
+| T3 | LOW | lượt B bước 2 | `U` rỗng vì người dùng push tay không `-u` → hỏi push lại (hiếm, an toàn) | layer |
+| T4 | LOW | lượt B bước 2–3 | Đường squash chưa nói bỏ bước 3 (dùng hash người dùng đưa) | layer |
+| T5 | LOW | lượt B bước 1, 4, 5 | Ghi chú đường dẫn bị trích dẫn (`"…`) chỉ có cho `W`, chưa cho `B` / `MAIN` (chỉ xảy ra với tên có ký tự xuống dòng) | layer + code |
+| T6 | LOW | lượt B bước 5 | Ca `B` = `MAIN`: `git branch -d` thiếu `-C "$MAIN"` | layer |
+| T7 | LOW | lượt B bước 2 | Squash mà `develop` đã sửa tiếp các file đó → so cây không khớp → hỏi hash (đúng hướng an toàn, giữ nguyên) | code |
 
 ## 7. Final
 
