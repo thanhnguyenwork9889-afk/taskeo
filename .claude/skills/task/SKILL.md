@@ -152,10 +152,12 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
      ```bash
      T=$(git merge-tree --write-tree origin/develop "$TIP" 2>/dev/null) && [ "$T" = "$(git rev-parse 'origin/develop^{tree}')" ] && echo "đã có trong develop"
      ```
-     Không in → không xác nhận được (có thể `develop` đã sửa tiếp các file đó): hỏi người dùng hash commit squash. Hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
-3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP`; dự phòng là merge đầu tiên trên mạch chính của `develop` chứa `TIP`:
+     Không in → không xác nhận được (có thể `develop` đã sửa tiếp các file đó): hỏi người dùng hash commit squash. Hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit. Đường squash / rebase **bỏ bước 3**: hash người dùng xác nhận là merge commit, sang bước 4.
+3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP` (`rev-list --parents` in commit rồi các cha; vòng `while read` tránh awk vì biến vị trí của awk bị trình nạp skill thay); dự phòng là merge đầu tiên trên mạch chính của `develop` chứa `TIP`:
    ```bash
-   M=$(git log --merges --format='%H %P' "$TIP"..origin/develop | awk -v t="$TIP" '{for(i=3;i<=NF;i++) if($i==t){print $1; exit}}')
+   M=$(git rev-list --merges --parents "$TIP"..origin/develop | while read -r c p1 rest; do
+     case " $rest " in *" $TIP "*) echo "$c"; break;; esac
+   done)
    [ -n "$M" ] || M=$(git log --first-parent --merges --ancestry-path --topo-order --reverse --format=%H "$TIP"..origin/develop | head -1)
    git log -1 --format=%s "$M"
    ```
