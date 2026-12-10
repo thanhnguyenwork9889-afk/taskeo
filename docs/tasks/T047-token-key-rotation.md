@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T047-token-key-rotation` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T046 (nhánh `feat/T046-token-key-rotation`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T046.
@@ -72,7 +72,14 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-10)
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `b90038b` | `token-cipher.test.ts` (26) | ✅ | ✅ | ✅ 4554 | ✅ |
+| P2 | `ad50166` | `crypto.test.ts` +15, `env.test.ts` +1 | ✅ | ✅ | ✅ 4590 | ✅ |
+| P3 | `161417e` | `token-key-rotation.test.ts` (21) | ✅ | ✅ | ✅ 4590 | ✅ |
+| P4 | `3013b32` | — (logic ở P3); chạy tay: thiếu biến, khoá trùng, tham số lạ → dừng; DB giả chỉ in host + tên lỗi | ✅ | ✅ | ✅ 4590 | ✅ |
+| P5 | `25ac7f0` | — ; chạy tay: rào chắn, import `.mts` được Node nạp | ✅ | ✅ | ✅ 4590 | ✅ |
+| P6 | `c974c28` | — (chỉ tài liệu) | — | — | — | — |
+
+Ghi chú: P2–P5 kiểm chung một lần `verifier` (4590 test). Chưa chạy script trên DB thật (tiêu chí kiểm tay, chờ PR).
 
 ## 4. Review code
 
