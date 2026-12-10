@@ -46,3 +46,19 @@ function projectMessage(projectId: string | null, projectName: string | null | u
   if (!projectName?.trim()) return ACTIVITY_MESSAGE.task_updated;
   return `Chuyển đến dự án ${projectName}`;
 }
+
+/** Câu `task_updated` khi bật / tắt đồng bộ lịch của công việc (demo và server dùng chung). */
+export const TASK_CALENDAR_ACTIVITY_MESSAGE = {
+  enabled: "Bật đồng bộ lịch",
+  disabled: "Tắt đồng bộ lịch",
+} as const;
+
+/** Câu `task_updated` khi liên kết một file vào công việc; tên giữ nguyên, không trim. */
+export function taskFileLinkMessage(name: string): string {
+  return `Liên kết ${name}`;
+}
+
+/** Câu `task_updated` khi bỏ liên kết một file khỏi công việc; tên giữ nguyên, không trim. */
+export function taskFileUnlinkMessage(name: string): string {
+  return `Bỏ liên kết ${name}`;
+}
