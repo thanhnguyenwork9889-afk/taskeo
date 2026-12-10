@@ -94,6 +94,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `cc28285` | B, W bằng `git for-each-ref --format='%(worktreepath)'`, MAIN bằng `git worktree list --porcelain \| head -1 \| cut -c10-`; bỏ hai awk có biến vị trí; ghi chú chung đường dẫn bị trích dẫn cho B / W / MAIN (T5), bỏ câu riêng của W. Chạy ở máy: nhánh T048 → `C:/Users/nguye/Documents/code/workspace`, `main` → rỗng, `develop` → rỗng (không thư mục nào mở), MAIN → `C:/Users/nguye/Documents/code/workspace`. Biến vị trí còn lại: chỉ dòng tìm merge commit (P2 sửa) | — chỉ docs, 4 lệnh ở P10 | — | — | — |
+| P2 | `6f626d2` | lượt B bước 3 dùng `git rev-list --merges --parents … \| while read -r c p1 rest` thay awk; đường squash / rebase ghi "bỏ bước 3, hash người dùng xác nhận là merge commit" (T4). Chạy khối lệnh trích từ SKILL.md: đỉnh `d363a3d` → subject PR #6, `ab339b5` → PR #5, `c95606f` (T045, merge ở máy) → `merge: T045 …` (không phải PR → quy trình dừng hỏi, đúng). `grep -nE '\$[0-9]' SKILL.md` → rỗng | — chỉ docs, 4 lệnh ở P10 | — | — | — |
 
 ## 4. Review code
 
