@@ -60,7 +60,7 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 
 - Đánh dấu *Sensitive* cho mọi biến trừ `NEXT_PUBLIC_APP_ENV`.
 - Không cần `AUTH_URL` / `AUTH_TRUST_HOST`: Auth.js tự tin host khi chạy trên Vercel.
-- `TOKEN_ENCRYPTION_KEY` mất là không giải mã được token đã lưu: cất thêm một bản ở trình quản lý mật khẩu (quy trình đầy đủ ở T74).
+- `TOKEN_ENCRYPTION_KEY` mất là không giải mã được token đã lưu: cất thêm một bản ở trình quản lý mật khẩu ([mục 8](#8-cất-giữ-và-đổi-token_encryption_key)).
 - **Không** đặt `AUTH_REDIRECT_PROXY_URL` cho Production: app sẽ chặn truy cập (`misconfigured`).
 - Không dán giá trị thật vào `.env.production.example` (file được commit).
 
@@ -111,7 +111,7 @@ Bản Preview dùng **bộ giá trị development** (như `.env.local`): Neon `d
    - Đánh dấu *Sensitive* cho mọi biến trừ `NEXT_PUBLIC_APP_ENV`.
    - **Không** đặt `AUTH_URL` / `NEXTAUTH_URL` cho Preview: next-auth thay origin của mọi request bằng giá trị đó, nên mọi bản Preview khai cùng một origin với redirect proxy và đăng nhập quay về sai chỗ.
    - Để trống `GOOGLE_PICKER_API_KEY`, `GOOGLE_CLOUD_PROJECT_NUMBER`: Picker trên Preview báo "chưa cấu hình" (ngoài phạm vi T045).
-   - Đổi một giá trị ở `.env.local` (vd. đổi khoá ở T047) thì sửa luôn biến Preview tương ứng.
+   - Đổi một giá trị ở `.env.local` (vd. đổi khoá, mục 8) thì sửa luôn biến Preview tương ứng.
 4. **Deploy lại develop.** **Deployments** → bản `develop` mới nhất → **⋯ → Redeploy**, bỏ tick *Use existing Build Cache*. Alias develop phải chạy bản có đủ biến **trước** khi các Preview khác đăng nhập được. Các Preview build trước khi đặt biến thì vẫn bị chặn; deploy lại nếu cần.
 5. **Kiểm tra** (cần đăng nhập Vercel vì Deployment Protection):
    1. Mở `https://<alias develop>/login`: tiêu đề tab `Taskeo · Dev`, có nút "Đăng nhập bằng Google". Bị chặn → `/login` nêu lý do (thiếu biến, `AUTH_REDIRECT_PROXY_URL` sai).
@@ -125,10 +125,59 @@ Lưu ý:
   - Neon `dev` chỉ chứa dữ liệu thử và tài khoản Google thử, không có dữ liệu thật;
   - nếu repo public: PR từ fork phải được thành viên project cho phép trước khi Vercel deploy — kiểm ở cài đặt Git của project Vercel (tên mục chưa xác minh trong T045, đối chiếu tài liệu Vercel hiện hành);
   - *Sensitive* chỉ ẩn giá trị trên giao diện Vercel; code chạy lúc build vẫn đọc được.
-  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev`, `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: T047) và reset mật khẩu role của Neon branch `dev` (Neon → Roles), rồi cập nhật các biến tương ứng (`DATABASE_URL`, `DIRECT_URL`…) ở cả Environment Preview lẫn `.env.local`.
+  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev`, `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: [mục 8](#8-cất-giữ-và-đổi-token_encryption_key)) và reset mật khẩu role của Neon branch `dev` (Neon → Roles), rồi cập nhật các biến tương ứng (`DATABASE_URL`, `DIRECT_URL`…) ở cả Environment Preview lẫn `.env.local`.
 - Consent screen ở Testing: người đăng nhập Preview phải là test user của project.
 - Neon `dev` dùng chung: PR có migration mới thì áp migration lên `dev` (`npm run db:migrate` ở máy) trước khi mở Preview của PR đó; migration phá dữ liệu ảnh hưởng cả máy local lẫn mọi Preview ([03-database.md](03-database.md#mỗi-môi-trường-một-database)).
 - Đổi `AUTH_SECRET` của Preview thì các Preview cũ chưa deploy lại sẽ không đăng nhập qua proxy được (lỗi check `state`).
+
+## 8. Cất giữ và đổi `TOKEN_ENCRYPTION_KEY`
+
+Token Google trong bảng `Account` (`access_token`, `refresh_token`, `id_token`) được mã hoá bằng `TOKEN_ENCRYPTION_KEY` (`src/server/crypto.ts`). Mất khoá là mất mọi token: người dùng phải kết nối Google lại. Biến trên Vercel đánh dấu *Sensitive* không đọc lại được, nên bản dự phòng duy nhất là trình quản lý mật khẩu.
+
+### Cất khoá
+
+- Mỗi khoá một mục riêng trong trình quản lý mật khẩu (Bitwarden, 1Password…), ví dụ `Taskeo · TOKEN_ENCRYPTION_KEY · production` và `Taskeo · TOKEN_ENCRYPTION_KEY · dev` (khoá dev dùng chung cho `.env.local` và Environment Preview).
+- Ghi kèm ngày tạo. Khi đổi khoá, **giữ mục khoá cũ** (đổi tên thêm `· cũ, thay ngày …`) cho tới khi bước 6 dưới đây xong.
+- Không dán khoá vào chat, issue, commit hay file `.env*.example`.
+
+### Đổi khoá (không bắt người dùng đăng nhập lại)
+
+App giải mã bằng khoá hiện tại, không được thì thử `TOKEN_ENCRYPTION_KEY_PREVIOUS`; luôn mã hoá bằng khoá hiện tại. Script `scripts/rotate-token-key.mjs` mã hoá lại token còn dùng khoá cũ (mặc định chỉ đếm, `--apply` mới ghi; chỉ ghi khi giá trị trong DB vẫn đúng là bản cũ, nên chạy được khi app đang hoạt động).
+
+Production (người dùng tự làm; Claude không nhập secret):
+
+1. **Sinh khoá mới** và lưu ngay vào trình quản lý mật khẩu trước khi đụng Vercel:
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+2. **Vercel → Settings → Environment Variables, Environment Production:** thêm `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá **cũ** (lấy từ trình quản lý mật khẩu), sửa `TOKEN_ENCRYPTION_KEY` = khoá **mới**. Cả hai *Sensitive*.
+3. **Redeploy** Production như mục 6, chờ **Ready**. Từ đây token mới ghi bằng khoá mới, token cũ vẫn đọc được.
+4. **Chạy script** trong một cửa sổ PowerShell mới (như mục 5), từ thư mục repo:
+   ```powershell
+   $env:DATABASE_URL = Read-Host "DATABASE_URL (Neon main)"
+   $env:TOKEN_ENCRYPTION_KEY = Read-Host "Khoá MỚI"
+   $env:TOKEN_ENCRYPTION_KEY_PREVIOUS = Read-Host "Khoá CŨ"
+   node scripts/rotate-token-key.mjs
+   ```
+   Đối chiếu dòng `Database: <host>` là Neon `main`, xem số giá trị dùng khoá cũ. Rồi ghi:
+   ```powershell
+   node scripts/rotate-token-key.mjs --apply
+   ```
+   Có dòng "đổi giữa chừng" (app vừa refresh token cùng lúc) thì chạy lại lệnh `--apply`.
+5. **Kiểm:** chạy lại `node scripts/rotate-token-key.mjs` (dry-run): số giá trị dùng khoá cũ phải là 0. Có giá trị "không giải mã được bằng khoá nào" → dữ liệu đã hỏng từ trước hoặc nhập nhầm khoá; dừng, đừng bỏ khoá cũ. Đóng cửa sổ PowerShell.
+6. **Bỏ khoá cũ:** xoá `TOKEN_ENCRYPTION_KEY_PREVIOUS` ở Environment Production, Redeploy. Mở app, dùng thử Drive / Calendar: chạy bình thường, không phải kết nối Google lại. Sau đó mới xoá (hoặc lưu trữ) mục khoá cũ trong trình quản lý mật khẩu.
+
+Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
+
+- Bước 2 làm ở **cả hai** nơi: `.env.local` (thêm dòng `TOKEN_ENCRYPTION_KEY_PREVIOUS`, sửa `TOKEN_ENCRYPTION_KEY`) và Environment Preview trên Vercel; Redeploy `develop` (mục 7, bước 4).
+- Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs` rồi thêm `--apply`.
+- Bản Preview build trước khi đổi biến chỉ biết khoá cũ: nó không đọc được token đã mã hoá lại và có thể ghi thêm token bằng khoá cũ. Deploy lại các Preview đang dùng, rồi chạy dry-run lần nữa trước khi bỏ khoá cũ ở bước 6 (xoá ở cả `.env.local` lẫn Environment Preview).
+
+### Ca sự cố
+
+- **Đổi nhầm khoá / quên giữ khoá cũ**, log có `kind: "decrypt_failed"` (hint "kiểm tra TOKEN_ENCRYPTION_KEY", xem [02-google-cloud.md](02-google-cloud.md)): đặt lại `TOKEN_ENCRYPTION_KEY` = khoá cũ (hoặc `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá cũ nếu đã có token ghi bằng khoá mới), Redeploy. Route không xoá token khi giải mã lỗi, nên khôi phục khoá là đủ.
+- **Mất khoá hẳn** (không còn bản nào): không cứu được token. Đặt khoá mới, Redeploy; mỗi người dùng vào app sẽ gặp lỗi Google, bấm ngắt kết nối (token bị xoá khỏi DB, trạng thái `disconnected-local`) rồi kết nối Google lại.
+- **Nghi lộ khoá:** đổi khoá theo quy trình trên ngay. Khoá bị lộ cùng bản sao DB vẫn giải được token cũ trong bản sao đó, nên cân nhắc thu hồi token ở Google (người dùng ngắt kết nối và kết nối lại).
 
 ## Về sau
 

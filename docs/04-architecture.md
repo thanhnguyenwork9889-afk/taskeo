@@ -11,7 +11,9 @@ src/
 │                         kiểm AUTH_REDIRECT_PROXY_URL (redirect proxy cho Vercel Preview)
 ├── server/            2. Chỉ chạy trên server ("server-only")
 │   ├── db.ts             Prisma client
-│   ├── crypto.ts         Mã hoá token Google (AES-256-GCM)
+│   ├── crypto.ts         Mã hoá token Google (AES-256-GCM): đọc TOKEN_ENCRYPTION_KEY, giải mã thử thêm TOKEN_ENCRYPTION_KEY_PREVIOUS (T047)
+│   ├── token-cipher.mts  Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng
+│   ├── token-key-rotation.mts  Logic thuần của scripts/rotate-token-key.mjs (phân loại khoá, kế hoạch ghi có điều kiện)
 │   ├── http.ts           Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
 │   ├── spaces.ts         Truy vấn không gian, luôn lọc theo userId
 │   ├── projects.ts       Truy vấn dự án: lọc userId, kiểm không gian thuộc user, trùng tên không phân biệt hoa thường; tạo dự án + activity project_created trong một transaction
@@ -120,7 +122,8 @@ src/
 └── proxy.ts           Chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth)
 
 scripts/
-└── dev-create-doc.mjs  Chỉ dùng dev: tạo Doc/Sheet/Slide trống trong thư mục Drive của một không gian để kiểm T015 (sao chép logic giải mã của src/server/crypto.ts — đổi định dạng token thì sửa theo)
+├── dev-create-doc.mjs  Chỉ dùng dev: tạo Doc/Sheet/Slide trống trong thư mục Drive của một không gian để kiểm T015 (giải mã bằng src/server/token-cipher.mts, thử cả khoá cũ)
+└── rotate-token-key.mjs  Mã hoá lại token Google bằng khoá mới khi đổi TOKEN_ENCRYPTION_KEY (dry-run mặc định, --apply để ghi; được chạy trên production) — docs/08-deploy.md mục 8
 ```
 
 ## Quy tắc import
