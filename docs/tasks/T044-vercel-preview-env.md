@@ -4,36 +4,69 @@
 |---|---|
 | Nhánh | `chore/T044-vercel-preview-env` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 1-docs |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-09 |
 
-Nguồn: sheet nhiệm vụ, dòng **T63**.
+Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T045 (dòng T72, merge qua PR) và T046 (dòng T74, đổi khoá token).
 
 ## 1. Docs – yêu cầu
 
-**Mục tiêu:** Vercel Preview chạy được với Neon branch `dev` (chung TOKEN_ENCRYPTION_KEY, nhãn Dev, NEXT_PUBLIC_APP_ENV=development); đăng nhập Google trên mọi bản Preview qua AUTH_REDIRECT_PROXY_URL trỏ alias nhánh develop (quyết định người dùng 2026-12-09).
+**Mục tiêu:** bản Vercel **Preview** (nhánh `develop` và mọi nhánh / PR khác `main`) chạy được thật — đăng nhập Google, đọc ghi dữ liệu — trên database **Neon `dev`**, tách hẳn khỏi Production (Neon `main`, secret riêng). Hiện tại Preview bị coi là production và bị chặn vì không có biến (T003).
+
+Quyết định (người dùng, 2026-12-09, trong chat):
+1. Preview dùng chung Neon branch `dev` với máy local (đúng tab Release: "1 branch cho preview/dev, 1 cho production"). Hệ quả: Preview dùng **chung `TOKEN_ENCRYPTION_KEY`** với `.env.local` (cùng DB thì phải cùng khoá), chung OAuth client dev, `NEXT_PUBLIC_APP_ENV=development` → nhãn "Dev", tiêu đề `Taskeo · Dev`. Không thêm môi trường thứ ba vào app.
+2. Đăng nhập Google trên URL ngẫu nhiên của từng PR: dùng **redirect proxy của Auth.js** (`AUTH_REDIRECT_PROXY_URL`, có sẵn trong `@auth/core` của next-auth 5.0.0-beta.32). Alias cố định của nhánh `develop` (`taskeo-git-develop-<scope>.vercel.app`) làm proxy; chỉ alias đó cần redirect URI trên OAuth client dev.
+
+Cách redirect proxy chạy (đọc từ `node_modules/@auth/core/lib`): mọi bản có `AUTH_REDIRECT_PROXY_URL` gửi Google `redirect_uri = <proxy>/callback/google` và bật check `state` (origin gốc nằm trong state). Bản nào có origin trùng proxy (`isOnRedirectProxy`) thì nhận callback và chuyển tiếp về origin gốc. Điều kiện: proxy và bản Preview cùng `AUTH_SECRET` — đúng vì cùng Environment Preview.
 
 **Phạm vi:**
--
+- Code nhỏ, chặn lỗi cấu hình (fail closed): `AUTH_REDIRECT_PROXY_URL` chỉ hợp lệ ở môi trường `development`, phải là URL `https:` kết thúc bằng `/api/auth`. Đặt ở production, hoặc sai dạng → `misconfigured` (bị chặn ở `/login`), không để Auth.js ném `TypeError` lúc bấm đăng nhập hay đưa luồng OAuth production qua bản Preview.
+- Sửa chú thích "Preview được coi là production" ở `src/config/app.ts` cho đúng: vẫn giữ `preview → production` khi **không** đặt `NEXT_PUBLIC_APP_ENV` (quên đặt biến thì vẫn chặt nhất), nhưng Preview chuẩn đặt `development` tường minh.
+- Docs: viết lại bảng hai môi trường (01) thành ba nơi chạy / hai bộ secret; checklist dựng Preview trên Vercel (08: biến Environment **Preview** từ giá trị dev, không bao giờ giá trị production; tìm alias develop; Deployment Protection); thêm redirect URI alias develop vào OAuth client dev (02); Neon `dev` dùng cho cả local và Preview, migration áp trước khi Preview của PR có migration mới chạy (03); `.env.example` thêm `AUTH_REDIRECT_PROXY_URL` (để trống ở local).
+- Checklist việc người dùng tự bấm (Vercel, Google Cloud Console) nằm trong 08; Claude chỉ kiểm tra URL đã deploy.
 
 **Ngoài phạm vi:**
--
+- Google Picker và Calendar trên Preview (referrer `*.vercel.app` của API key, biến Picker): để trống ở Preview → Picker báo "chưa cấu hình". Production đã có T77.
+- Quy trình PR, CI, branch protection: T045 (dòng T72), T52, T62.
+- Migration tự động khi deploy: T67. Backup / PITR: T69.
+- Đổi khoá `TOKEN_ENCRYPTION_KEY`: T046 (dòng T74).
+- Database Neon riêng cho từng PR (Neon branching tự động).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ]
+- [ ] Test `node`: `AUTH_REDIRECT_PROXY_URL` hợp lệ + đủ 5 biến ở `development` → `configured`; đặt ở `production` → `misconfigured`; sai dạng (không phải URL, `http:`, không kết thúc `/api/auth`) → `misconfigured`; không đặt → hành vi cũ không đổi (test cũ vẫn xanh).
+- [ ] Mỗi test mới đã thử đỏ bằng cách tạm phá bản sửa (ghi ở mục 3).
+- [ ] `src/config/app.ts`: chú thích mô tả đúng Preview; ánh xạ `preview → production` khi thiếu `NEXT_PUBLIC_APP_ENV` giữ nguyên (test cũ xanh).
+- [ ] 01, 02, 03, 08 và `.env.example` mô tả cùng một cấu hình: Preview = Neon `dev` + secret dev + `NEXT_PUBLIC_APP_ENV=development` + `AUTH_REDIRECT_PROXY_URL=https://<alias develop>/api/auth`; Production không có `AUTH_REDIRECT_PROXY_URL`; không còn câu "đừng bao giờ tick Preview".
+- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
+- [ ] Sau khi người dùng làm checklist 08 và nhánh được push: alias develop mở được `/login` (không bị chặn), tiêu đề `Taskeo · Dev`; bấm đăng nhập thì `redirect_uri` gửi Google là `https://<alias develop>/api/auth/callback/google`. Kiểm đăng nhập trọn vòng trên một bản Preview khác alias (cần người dùng đăng nhập Google — Claude không nhập mật khẩu). Chưa push / chưa làm checklist → ghi "chưa kiểm" ở mục 7, không chặn merge phần code + docs.
 
-**Tài liệu bị ảnh hưởng:** (01 môi trường · 02 Google · 03 DB · 04 kiến trúc · 06 API · không)
+**Tài liệu bị ảnh hưởng:** 01 môi trường · 02 Google · 03 DB · 08 deploy · `.env.example` · 04 kiến trúc (nếu đổi quy tắc chế độ chạy trong `src/config`)
 
 ## 2. Kế hoạch từng phần
 
+Lập bởi `planner` (2026-12-10). Một nguồn sự thật ở `src/config/env.ts` (không `server-only`). Đã kiểm lại trong `@auth/core/lib/utils/env.js:39`: `config.redirectProxyUrl ??= env.AUTH_REDIRECT_PROXY_URL`, nên muốn tắt proxy thì truyền `""`, không truyền `undefined`.
+
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
-| P1 | | | | |
+| P1 | Thêm `RedirectProxyIssue = "invalid" \| "not_allowed_in_production"` và các hàm thuần `resolveRedirectProxyIssue(appEnv, value)` (rỗng/undefined → `null`; production → `not_allowed_in_production`; không parse được, khác `https:`, path khác đúng `/api/auth`, có `/` cuối, query, hash, user:pass, khoảng trắng → `invalid`; không trim). Thêm `redirectProxyUrlIssue()`, `resolveEffectiveRedirectProxyUrl()` (có issue → `""`), `effectiveRedirectProxyUrl()`. `resolveAuthMode` thêm tham số 4, mặc định `null`; có issue → `misconfigured`, xét trước nhánh `configured` và `demo`. `getAuthMode` truyền issue vào. | `src/config/env.ts`, `env.test.ts` | `google-integrator` | node: các ca của `resolveRedirectProxyIssue` (hợp lệ / production / `it.each` 9 dạng sai); `resolveAuthMode` với issue (đủ 5 biến; thiếu hết ở development không được rơi về demo); `resolveEffectiveRedirectProxyUrl`; 3 ca `getAuthMode` qua `vi.stubEnv`. Test cũ thêm `stubEnv("AUTH_REDIRECT_PROXY_URL","")`. Đột biến: bỏ / dời dòng kiểm issue, bỏ nhánh production, bỏ kiểm `https:`, `endsWith` → `includes`, bỏ kiểm query/hash, `getAuthMode` không truyền issue, effective luôn trả value. |
+| P2 | `auth.ts`: thêm `redirectProxyUrl: effectiveRedirectProxyUrl()`, vì route `/api/auth` không đi qua `getAuthMode`, nên phải chặn cả ở đây. `session.ts`: log `misconfigured` kèm mã lý do (không kèm URL). Sửa chú thích `proxy.ts` và `app.ts`; giữ `VERCEL_ENV_MAP`. | `src/server/auth/auth.ts`, `session.ts`, `session.test.ts`, `src/proxy.ts`, `src/config/app.ts`, `app.test.ts` | `google-integrator` (sau P1) | node: log có `redirectProxyUrl: "invalid"` ở `getViewer` và `getApiUserId`; "NEXT_PUBLIC_APP_ENV=development thắng VERCEL_ENV=preview". Đột biến: bỏ field log; đảo thứ tự xét trong `resolveAppEnv`. `auth.ts` không test trực tiếp (phủ qua P1). |
+| P3 | Tách `MisconfiguredAlert` ra file riêng, props `{ appEnv, missing, redirectProxyIssue }` (chỉ mã lý do). Ở development: chỉ hiện "Thiếu biến" khi danh sách khác rỗng, và hiện câu giải thích cho từng lý do. Ở production: câu chung như cũ. | `src/app/(auth)/login/misconfigured-alert.tsx` (mới), `misconfigured-alert.test.tsx` (mới), `login-auth-panel.tsx` | `feature-builder` (sau P1) | jsdom: liệt kê biến thiếu; proxy sai mà không có dòng "Thiếu biến" rỗng; có cả hai; production chỉ hiện câu chung (không tên biến). Đột biến: xoá nhánh issue; luôn render "Thiếu biến"; bỏ kiểm `appEnv`. Kiểm `tsc --listFilesOnly` có in file test. |
+| P4 | 01: bảng 3 nơi chạy / 2 bộ secret, thêm biến `AUTH_REDIRECT_PROXY_URL`, bỏ câu "không tick Preview". 04: thêm dòng `env.ts`. `.env.example`: biến để trống, có chú thích. `.env.production.example`: ghi "không đặt". | `docs/01`, `docs/04`, `.env.example`, `.env.production.example` | tự làm | grep: hết "đừng bao giờ tick" / "được coi là production"; `AUTH_REDIRECT_PROXY_URL` ghi nhất quán ở mọi nơi. |
+| P5 | 08: thay đoạn "không tick Preview" bằng mục **Dựng Preview**: biến Environment Preview lấy từ giá trị dev; tìm alias develop; Deployment Protection; Redeploy không cache; cách kiểm `redirect_uri`. 02: OAuth client dev thêm redirect URI của alias develop. 03: Neon `dev` dùng chung cho local và Preview; migration phải áp lên `dev` trước khi Preview có migration mới chạy. | `docs/08`, `docs/02`, `docs/03` | tự làm | Đối chiếu với P4. |
+| P6 | Sau khi người dùng làm checklist 08 và push: mở `/login` ở alias develop (không bị chặn, tiêu đề `Taskeo · Dev`); xem `redirect_uri`; xem header `x-nextjs-prerender`. Đăng nhập trọn vòng do người dùng tự làm. | — | tự làm | Thủ công (tiêu chí 6). |
+
+Thứ tự: P1 → (P2 ∥ P3 ∥ P4 ∥ P5) → 4 lệnh → P6.
 
 Rủi ro / phụ thuộc:
--
+- Vercel Deployment Protection đang bật: callback qua alias develop và Preview của PR chỉ chủ project (đã đăng nhập Vercel) đi qua được. Giữ bật, vì tắt là mở Neon `dev` ra internet.
+- Alias develop phải được deploy với đủ biến Preview **trước**. Đổi biến xong phải Redeploy không dùng cache.
+- Proxy và Preview phải cùng `AUTH_SECRET`. Đổi secret thì các Preview cũ chưa build lại sẽ lỗi check `state`.
+- Neon `dev` dùng chung: migration phá huỷ làm hỏng local và các Preview cũ. Migration tự động là T67.
+- `TOKEN_ENCRYPTION_KEY` chung giữa Preview và `.env.local`: T046 (đổi khoá) phải hướng dẫn cập nhật cả Environment Preview. Báo chéo khi làm T046.
+- Docs 08 mục 6 nói `/login` giữ chế độ lúc build, nhưng `LoginAuthPanel` có `await connection()`: kiểm ở P6 rồi sửa docs cho đúng.
+- Consent screen đang ở Testing: người đăng nhập Preview phải là test user của OAuth client dev.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
