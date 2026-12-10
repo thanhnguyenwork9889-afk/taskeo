@@ -50,7 +50,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T043 | [Kiểm tay đồng bộ thư mục Drive ở configured (dòng T111)](T043-drive-folder-sync-manual-check.md) | `test/T043-drive-folder-sync-manual-check` | done | `f3609a8` |
 | T044 | [Ghi Activity khi bật / tắt lịch, gắn / bỏ gắn file vào công việc (dòng T112)](T044-task-calendar-files-activity.md) | `feat/T044-task-calendar-files-activity` | done | `2f312a3` |
 | T045 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T045-vercel-preview-env.md) | `chore/T045-vercel-preview-env` | done | `e230232` |
-| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | 3-build | |
+| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | 4-review | |
 
 ## Việc chờ làm (backlog)
 

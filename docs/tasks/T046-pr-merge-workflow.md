@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
@@ -65,6 +65,7 @@ Lập bởi `planner` (2026-12-10). Nhiệm vụ chỉ sửa tài liệu quy tr�
 | P5 | `d82c901` | 07: `record merge`, `git switch main` → 0; `--no-ff` chỉ còn câu lịch sử "các nhiệm vụ trước T046"; có mục *Pull Request* (ai làm gì, không có `gh`, Preview, merge commit, sau merge, checklist GitHub kèm *không* bật *Require linear history*, chỉ bật protection sau khi T046 merge), `pr-open`, cấp mã tránh trùng, bảng Lệnh | — chỉ docs, 4 lệnh ở P8 | — | — | — |
 | P6 | `9f27bfa` | `.github/pull_request_template.md` tạo mới; checklist rút từ tab *Review code* (tiêu chí, 4 lệnh, review, tự đọc diff, secret, API auth/userId/Zod, migration, docs, demo/misconfigured), không chép nguyên văn | — chỉ docs, 4 lệnh ở P8 | — | — | — |
 | P7 | `4b052c6` | `08-deploy.md` dòng T72 trỏ `07-workflow.md#pull-request` | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P8 | `ecdabb5` | kiểm chéo: `pr-open` có ở SKILL / 07 / template / README, cột *PR / merge* khớp SKILL ↔ README, anchor `#pull-request` có; sửa thêm `README.md` gốc dòng 07; khối cấp mã trích từ SKILL.md → `T048`; `node .claude/hooks/protect-main.test.mjs` 41/41. Typecheck lần đầu đỏ (`PageProps` / `LayoutProps` không có) vì worktree mới chưa có `.next/types`, chạy lại sau build thì xanh — không do T046 (không đổi `src/`) | — | ✅ | ✅ | ✅ 4531/4531 | ✅ |
 | P4 | `_template.md`: *Trạng thái* thêm `pr-open`; mục 7 `**Pull Request:** <link> · merge commit: (ghi vào sheet)`. README: dòng giải thích đầu bảng (cấp mã, trạng thái), tiêu đề cột *Merge vào develop* → *PR / merge*; dòng cũ giữ hash | `docs/tasks/_template.md`, `docs/tasks/README.md` | tự làm | `pr-open` có ở cả hai; "Merge vào develop" → 0 |
 | P5 | 07: sơ đồ nhánh, gạch đầu dòng nhánh, bảng 7 bước (bước 7 = PR), mục mới **Pull Request** (ai làm gì, không có `gh`, xem Preview, merge commit, sau merge, checklist GitHub cho người dùng + chỉ bật protection `develop` sau khi T046 merge, không bật *Require linear history*), trạng thái, mục Sheet (lượt B), bảng Lệnh, cấp mã tránh trùng; ghi kẽ hở `git push origin HEAD:develop` để branch protection chặn | `docs/07-workflow.md` | tự làm | `merge --no-ff`, `record merge`, `git switch main` chỉ còn ngữ cảnh "không làm"; đối chiếu tên bước / trạng thái / lệnh với SKILL.md |
 | P6 | PR template: mục tiêu + link file nhiệm vụ, cách test, link Preview, checklist rút gọn (tiêu chí, 4 lệnh, review, docs, không secret, migration đã áp lên Neon `dev`) | `.github/pull_request_template.md` (mới) | tự làm | file tồn tại; khớp ý tab Review code, không chép nguyên văn |
