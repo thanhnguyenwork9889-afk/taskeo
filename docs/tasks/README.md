@@ -51,7 +51,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T044 | [Ghi Activity khi bật / tắt lịch, gắn / bỏ gắn file vào công việc (dòng T112)](T044-task-calendar-files-activity.md) | `feat/T044-task-calendar-files-activity` | done | `2f312a3` |
 | T045 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T045-vercel-preview-env.md) | `chore/T045-vercel-preview-env` | done | `e230232` |
 | T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | done | [PR #5](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/5) |
-| T047 | [Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá (dòng T74)](T047-token-key-rotation.md) | `feat/T047-token-key-rotation` | 4-review | |
+| T047 | [Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá (dòng T74)](T047-token-key-rotation.md) | `feat/T047-token-key-rotation` | 5-fix | |
 | T048 | [Vá luồng Pull Request của /task (PR nhầm base, biến vị trí trong skill, T1–T7)](T048-pr-flow-hardening.md) | `fix/T048-pr-flow-hardening` | done | |
 
 ## Việc chờ làm (backlog)

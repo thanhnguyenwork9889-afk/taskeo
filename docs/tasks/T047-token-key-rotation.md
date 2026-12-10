@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T047-token-key-rotation` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T046 (nhánh `feat/T046-token-key-rotation`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T046.
@@ -83,11 +83,27 @@ Ghi chú: P2–P5 kiểm chung một lần `verifier` (4590 test). Chưa chạy 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (trên `git diff develop...HEAD`, sau `fb74b10`). Không có CRITICAL.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | HIGH | `docs/08-deploy.md` mục 8, bước 3–6 | Không cảnh báo rollback: sau `--apply`, rollback / Redeploy về bản trước bước 2 (không có khoá mới) thì không đọc được token, còn có thể ghi lại token bằng khoá cũ | security |
+| R2 | MEDIUM | `src/server/token-key-rotation.mts` `formatSummary` | Báo "có thể bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS`" khi `remainingPrevious === 0` dù còn giá trị không giải mã được (ví dụ nhập nhầm khoá cũ) hoặc dòng đổi giữa chừng; mã thoát vẫn 0 | security, typescript, layer |
+| R3 | MEDIUM | `token-key-rotation.mts` `rotateAccounts` | `updateRow` ném lỗi giữa chừng → mất số đếm, không biết đã ghi bao nhiêu dòng | typescript, security |
+| R4 | MEDIUM | `token-key-rotation.test.ts` | Thiếu ca: dòng lẫn trạng thái (khoá cũ / mới / không giải mã được / null), `updateRow` ném lỗi, ghi một phần, chạy lần hai trên "DB" giả có trạng thái | typescript |
+| R5 | MEDIUM | `scripts/rotate-token-key.mjs` | `--apply` ghi ngay, host chỉ in ra mà không đối chiếu; nhầm Neon `dev` / `main` chỉ lộ nếu người chạy tự đọc | security |
+| R6 | MEDIUM | `docs/08-deploy.md` mục 8 | Nhập nhầm khoá mới (một khoá hợp lệ khác) thì script mã hoá lại bằng khoá app không biết; dry-run cùng cặp khoá không phát hiện, bước dùng thử app nằm sau khi đã bỏ khoá cũ | security |
+| R7 | MEDIUM | `docs/04-architecture.md:12,160` | Docs vẫn nói mọi file `server/` có `server-only`; ngoại lệ `*.mts` và lý do chưa ghi ở mục quy tắc | layer |
+| R8 | MEDIUM | `docs/08-deploy.md` mục 8, bước 2–3 | Không cảnh báo: `TOKEN_ENCRYPTION_KEY_PREVIOUS` sai dạng thì mọi route Google lỗi ngay sau Redeploy (kiểm khoá cũ ở đầu `decrypt`, có chủ ý) | layer |
+| R9 | MEDIUM | `docs/08-deploy.md` mục 8, bước 6 | Dặn xoá mục khoá cũ; backup / PITR / branch Neon cũ vẫn cần khoá cũ để đọc | security |
+| R10 | LOW | `scripts/rotate-token-key.mjs` | `main()` không `.catch`, `new PrismaClient` ngoài `try`, `$disconnect` có thể che lỗi gốc → có thể in stack | typescript, security |
+| R11 | LOW | `scripts/dev-create-doc.mjs` `decrypt` | Thiếu `TOKEN_ENCRYPTION_KEY` báo "phải là 32 byte" thay vì "chưa được cấu hình" | typescript, layer |
+| R12 | LOW | `token-key-rotation.mts` `planRow` / `rotateAccounts` | Giải mã lặp (classify 2–3 lần mỗi cột), ép kiểu `as Record`, nhánh chết; `UpdateRow` kiểu lỏng `Record<string,string>` | typescript, layer |
+| R13 | LOW | `rotate-token-key.mjs` + `formatSummary` | Host database in hai lần | typescript, layer |
+| R14 | LOW | `docs/08-deploy.md` mục 8 | `Read-Host` hiện khoá khi dán; khoá sinh ra in ra console; không dặn xoá biến môi trường khỏi cửa sổ | security |
+| R15 | LOW | `token-key-rotation.mts` `validateRotationEnv` | Mật khẩu có `/` chưa mã hoá % có thể làm `new URL` hiểu nhầm một phần mật khẩu là host rồi in ra | security |
+| R16 | LOW | `src/server/token-cipher.mts` `parseKey` | `Buffer.from(…, "base64")` bỏ qua ký tự lạ, một số lỗi gõ vẫn ra 32 byte (có từ trước) | security |
+| R17 | LOW | `token-cipher.mts` | Không có AAD (ciphertext cột / dòng khác vẫn giải được); chuỗi rỗng không round-trip (có từ trước, `encryptOptional` chặn) | security, typescript |
 
 ## 5. Fix bug
 
