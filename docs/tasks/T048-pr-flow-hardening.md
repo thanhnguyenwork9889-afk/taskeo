@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -187,6 +187,21 @@ Cả hai xác nhận R1–R4, R6, R7, R10–R13 đã sửa đúng. `grep -nE '\$
 Commit sửa ở bước 5: `107d53d`.
 
 Kết luận vòng 1: sạch theo quy tắc bước 6 (không còn CRITICAL hoặc HIGH), nên *Trạng thái* = `7-final`. R15–R17 là MEDIUM nhỏ trong phạm vi, chờ người dùng quyết sửa trước bước 7 hay để sau.
+
+Vòng 2 (2026-12-10), diff `dd9f65a..aa7844b`. Reviewer: `layer-reviewer` và `code-reviewer`. `code-reviewer` chạy thử `worktree remove` trong một repo tạm.
+
+Cả hai xác nhận R15, R16, R17 đi đúng hướng. `grep -nE '\$[0-9]'` trên SKILL.md rỗng. `prune` chỉ còn ở câu cấm và ở `fetch --prune`. `git worktree remove` với thư mục đã mất chạy được (exit 0), không cần `--force`. **Không có CRITICAL hoặc HIGH.** Phát hiện mới:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R23 | MEDIUM | `.claude/skills/task/SKILL.md`:150 (dùng), :193 (định nghĩa) | Câu xử lý "cannot change to" dùng `"$MAIN"` ở bước 1 và 4, nhưng `MAIN` đến bước 5 mới được gán. Mỗi lần gọi Bash là một shell mới, nên lệnh thành `git -C ""`. Lỗi này do lần sửa R17 sinh ra. Đề xuất: gán `MAIN` ở bước 1 cạnh `B`, và nhắc gán lại trong cùng lệnh. | cả hai |
+| R24 | MEDIUM | `.claude/skills/task/SKILL.md`:150 | Worktree đã `lock` thì `worktree remove` từ chối ("cannot remove a locked working tree"). Câu hiện tại không nói phải làm gì. Đề xuất: báo người dùng. Chỉ khi họ đồng ý mới `git worktree unlock` rồi `remove`. Không tự thêm `-f`. "Chưa xoá → dừng" nên ghi rõ là dừng lượt B. | cả hai |
+| R25 | LOW | `docs/07-workflow.md`:109 | Chưa có R16 (người dùng phủ nhận squash thì xét upstream) và R15 (lấy hash và số PR bằng `git log --grep`). | layer-reviewer |
+| R26 | LOW | `.claude/skills/task/SKILL.md`:168–171 | Nếu lệnh tìm squash chạy trong shell không còn `TIP` thì `merge-base` rỗng, dải thành `HEAD..origin/develop`, kết quả sai mà không báo. Vẫn có bước người dùng xác nhận hash. Nên nhắc gán lại `TIP` trong cùng lệnh. | code-reviewer |
+| R27 | LOW | `.claude/skills/task/SKILL.md`:157–160 | So cây khớp, người dùng phủ nhận, `U` và `R` cùng rỗng: skill về lượt A bước 4 với danh sách commit có thể rỗng. Nên nói rõ "nội dung đã có trong develop" và hỏi đóng nhiệm vụ hay không. | code-reviewer |
+| R28 | LOW | `.claude/skills/task/SKILL.md`:167–173 | Hai gạch đầu dòng của đường squash cùng dẫn tới một lệnh, gộp lại được. Không phải lỗi. | layer-reviewer |
+
+Kết luận vòng 2: không còn CRITICAL hoặc HIGH, đã hết 2 vòng theo bước 6, nên *Trạng thái* = `7-final`. R23 là lỗi thật do sửa R17 sinh ra, sửa nhỏ. R24 nhỏ. Chờ người dùng quyết có sửa trước bước 7 không.
 
 ## 7. Final
 
