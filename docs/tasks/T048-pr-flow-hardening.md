@@ -1,0 +1,131 @@
+# T048 · Vá luồng Pull Request của /task (PR nhầm base, $0 trong skill, T1–T7)
+
+| | |
+|---|---|
+| Nhánh | `fix/T048-pr-flow-hardening` |
+| Tạo từ | `origin/develop` @ `d66cfa9` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-10 |
+
+Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** vá các lỗ hổng của luồng Pull Request mà T046 để lại, nhất là những lỗi lộ ra khi chạy thật lần đầu (PR #5 / #6, 2026-12-10).
+
+Hiện trạng đã kiểm:
+- **PR nhầm base:** GitHub mặc định chọn base `main`. Link compare `…/compare/develop...<nhánh>?expand=1` vẫn mở PR vào `main`: hai PR #5 và #6 của T046 vào `main` (kéo theo T034–T045). Lượt B chỉ báo "chưa merge"; Claude phải mở trang PR mới biết.
+- **`$0` trong skill bị thay mất:** khi chạy `/task <tham số>`, trình nạp skill thay `$0` bằng tham số đầu (ví dụ `/task new` hiện `awk '/^worktree /{w=substr(new,10)} new==b{print w}'`). Ba lệnh awk ở lượt B bước 1, 4, 5 (`B`, `W`, `MAIN`) vì thế sai khi Claude đọc skill. File trên đĩa vẫn đúng, nên kiểm bằng cách chạy lệnh trích từ file không bắt được lỗi này. Git 2.47 ở máy có `git for-each-ref --format='%(worktreepath)'`, thay được hai awk đầu mà không cần `$0`.
+- **T1–T7** (T046 mục 6, review lại vòng 2): T1 (MEDIUM) lượt B bước 1 báo nhầm "force push" khi nhánh ở máy đi trước `origin/<nhánh>`; T2 squash + nhánh GitHub còn + chưa có link → mở PR lại; T3 push tay không `-u`; T4 đường squash chưa nói bỏ bước 3; T5 ghi chú đường dẫn bị trích dẫn chỉ có cho `W`; T6 `branch -d` thiếu `-C "$MAIN"`; T7 giữ nguyên (đã đúng hướng an toàn).
+- **Comment đầu `.claude/hooks/protect-main.mjs`** còn mô tả luồng cũ ("Chỉ merge develop → main khi người dùng cho phép").
+
+**Phạm vi:**
+- `.claude/skills/task/SKILL.md`:
+  - Lượt A bước 7: URL compare có sẵn base. Dạng `…/compare/develop...<nhánh>?expand=1` đã ghi base nhưng vẫn ra `main` ở PR #5, nên phải tìm hiểu nguyên nhân (planner kiểm tài liệu GitHub; nghi PR #5 được tạo từ banner "Compare & pull request" chứ không từ link). Nhắc người dùng kiểm ô base; khi người dùng dán link PR, Claude kiểm base trước khi ghi link (trang PR công khai, hoặc `gh pr view`).
+  - Lượt B bước 2: khi `TIP` không có trong `origin/develop`, kiểm thêm `git merge-base --is-ancestor "$TIP" origin/main` → báo "PR merge nhầm vào `main`" kèm hướng xử lý (người dùng merge `main` vào `develop` qua PR, hoặc revert), không gọi là "chưa merge".
+  - Bỏ `$0` khỏi mọi lệnh trong skill: `B` và `W` dùng `git for-each-ref --format='%(worktreepath)' refs/heads/<nhánh>`; `MAIN` dùng lệnh không có `$0` (ví dụ `git worktree list --porcelain | head -1 | cut -c10-`). Rà cả `$1`, `$2`, `$ARGUMENTS` và các biến shell khác có thể bị trình nạp skill thay.
+  - T1–T6 như hiện trạng; T7 không đổi.
+- `docs/07-workflow.md` mục *Pull Request*: nhắc kiểm base khi tạo PR, ghi ca PR nhầm `main`, và cách đã xử lý lần này (merge `main` vào `develop`).
+- `.claude/hooks/protect-main.mjs`: chỉ sửa comment đầu file, không đổi logic; chạy lại `protect-main.test.mjs`.
+- Ghi chú cho người viết skill (trong SKILL.md hoặc 07): không dùng `$0` / `$1`… trong khối lệnh của skill.
+
+**Ngoài phạm vi:**
+- Cài `gh`, đổi cài đặt repo GitHub (người dùng tự làm theo checklist 07).
+- Đổi logic hook `protect-main.mjs`.
+- Sửa lịch sử `main` / `develop` (PR #5 / #6 giữ nguyên).
+- T047 (đổi khoá token).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] `grep -nE '\$[0-9]|\$ARGUMENTS' .claude/skills/task/SKILL.md` chỉ còn `$ARGUMENTS` ở mục *Tham số* (chỗ cố ý dùng); không còn `$0` trong lệnh awk.
+- [ ] Lệnh `B`, `W`, `MAIN` mới chạy đúng ở máy: `W` = thư mục repo chính khi nó mở `develop`; `B` của nhánh không mở ở đâu = rỗng; `MAIN` = `C:/Users/nguye/Documents/code/workspace`. Ghi lệnh + kết quả ở mục 3.
+- [ ] Lượt B bước 2 có ca "đã vào `main`": chạy thử với đỉnh nhánh T046 (`d363a3d`) so với `origin/main` ra "đã vào main".
+- [ ] Lượt A bước 7 nói rõ cách bảo đảm base `develop` và kiểm base khi nhận link PR; 07 có ghi chú tương ứng.
+- [ ] T1–T6 sửa; mỗi cái một dòng ở mục 3 hoặc mục 5.
+- [ ] Comment đầu `protect-main.mjs` mô tả đúng luồng PR; `node .claude/hooks/protect-main.test.mjs` xanh; 4 lệnh (typecheck, lint, test, build) xanh.
+
+**Tài liệu bị ảnh hưởng:** `.claude/skills/task/SKILL.md` · 07 quy trình · comment `protect-main.mjs` · không đổi 01/02/03/04/06.
+
+## 2. Kế hoạch từng phần
+
+Lập bởi `planner` (2026-12-10). Chỉ sửa skill / docs / comment hook: mọi phần do Claude chính tự làm, `verifier` ở P10. Đã chạy thử ở máy (thư mục repo chính đang mở nhánh T048):
+- `git for-each-ref --format='%(worktreepath)' refs/heads/develop` ra rỗng (không thư mục nào mở `develop`); với `refs/heads/main` ra rỗng; với nhánh T048 ra `C:/Users/nguye/Documents/code/workspace`.
+- `git worktree list --porcelain | head -1 | cut -c10-` ra `C:/Users/nguye/Documents/code/workspace`.
+- Vòng `while read -r c p1 rest` tìm merge commit: đỉnh `d363a3d` ra `d66cfa9` (PR #6), đỉnh `ab339b5` ra `c7dba6f` (PR #5).
+- `git merge-base --is-ancestor d363a3d origin/main` thành công (T046 đã vào `main`).
+
+| Phần | Việc | File | Agent | Cách kiểm |
+|---|---|---|---|---|
+| P1 | Lượt B bước 1, 4, 5: `B`, `W` bằng `%(worktreepath)`, `MAIN` bằng `head -1 \| cut -c10-`; một câu chung cho đường dẫn bị trích dẫn (T5) | SKILL.md | tự làm | không còn awk ở bước 1 / 4 / 5; chạy lệnh ở máy, ghi kết quả mục 3 |
+| P2 | Lượt B bước 3: vòng `while read` thay awk; đường squash / rebase bỏ bước 3 (T4) | SKILL.md | tự làm | đỉnh `d363a3d` → `d66cfa9`, `ab339b5` → `c7dba6f` |
+| P3 | Lượt B bước 2: ca "đã vào `main`" (sau ca `develop`); T2 (so cây trước khi về lượt A bước 7), T3 (`U` rỗng mà `R` có → như đã push, gợi ý `git branch -u`) | SKILL.md | tự làm | `is-ancestor d363a3d origin/main` = 0; thứ tự develop trước main |
+| P4 | T1 (bước 1: bốn ca của `R` — rỗng / bằng, ff, máy đi trước, phân kỳ), T6 (`-C "$MAIN"` cho `branch -d`) | SKILL.md | tự làm | grep `rev-list --count`, `branch -d` |
+| P5 | Lượt A bước 7–8: chỉ mở PR từ link (không banner "Compare & pull request"), xác nhận `base: develop`; nhận link PR → kiểm base (có `gh`: `gh pr view --json baseRefName`; không: trang PR qua trình duyệt tích hợp; không được thì hỏi); base sai → nhắc *Edit* đổi base | SKILL.md | tự làm | grep `base` ở bước 7, 8 |
+| P6 | Ghi chú cho người viết skill, viết **bằng chữ** (không có ký hiệu đô-la + chữ số, vì chính ghi chú cũng bị thay) | SKILL.md | tự làm | `grep -nE '\$[0-9]' SKILL.md` rỗng |
+| P7 | 07 mục *Pull Request*: kiểm base khi tạo PR và khi dán link; ca PR nhầm `main` và cách xử lý lần này; ghi chú về biến vị trí trong skill (có ví dụ ký hiệu — 07 không bị thay) | docs/07-workflow.md | tự làm | grep `nhầm`, `base` |
+| P8 | Comment đầu hook (không đổi logic) | .claude/hooks/protect-main.mjs | tự làm | diff chỉ dòng comment; hook test xanh |
+| P9 | Kiểm "nạp skill thật": (a) grep `\$[0-9]`, `$ARGUMENTS`, `${CLAUDE_` trong SKILL.md chỉ còn `$ARGUMENTS` ở mục *Tham số*; (b) gõ `/task status zzz` sau khi commit, xem nội dung skill đã nạp: `zzz` chỉ ở chỗ `$ARGUMENTS`, các lệnh `%(worktreepath)` và `while read -r c p1 rest` còn nguyên | SKILL.md | tự làm (+ người dùng gõ lệnh ở bước b) | như cột việc |
+| P10 | 4 lệnh | — | `verifier` | xanh |
+
+Thứ tự: P1 → P6 (cùng file, mỗi phần một commit) → P7 → P8 → P9 → P10.
+
+Lệnh thay thế (không có biến vị trí):
+```bash
+B=$(git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>")
+W=$(git for-each-ref --format='%(worktreepath)' refs/heads/develop)
+MAIN=$(git worktree list --porcelain | head -1 | cut -c10-)
+M=$(git rev-list --merges --parents "$TIP"..origin/develop | while read -r c p1 rest; do
+  case " $rest " in *" $TIP "*) echo "$c"; break;; esac
+done)
+```
+
+PR nhầm base — nguyên nhân khả dĩ: người dùng bấm banner "Compare & pull request" trên trang repo (luôn lấy nhánh mặc định `main` làm base), hoặc đổi ô base. Không còn dấu vết để xác minh. `git ls-remote origin refs/pull/<N>/head` chỉ cho head, không cho base.
+
+Rủi ro:
+- Trình nạp skill còn có thể thay `$ARGUMENTS[N]`, `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`; P9 grep cả các mẫu này.
+- P9 (b) chỉ làm được sau commit (skill đọc từ cây làm việc) — cần người dùng gõ `/task status zzz`, hoặc làm ở lượt A.
+- `MAIN` bằng `cut` sai khi đường dẫn bị trích dẫn — quy tắc T5 bắt.
+- Kiểm base qua trang PR cần trình duyệt tích hợp (repo có thể riêng tư) — không được thì hỏi; lượt B ca `origin/main` là lưới an toàn sau cùng.
+- Ca `main` ở bước 2 phải sau ca `develop`, nếu không mọi nhánh sau một lần release đều bị báo "nhầm main".
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+
+**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+
+**Việc để sau:**
+-
