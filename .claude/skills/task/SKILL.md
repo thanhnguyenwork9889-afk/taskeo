@@ -1,6 +1,6 @@
 ---
 name: task
-description: Chạy một nhiệm vụ của app Workspace theo quy trình 7 bước (docs → kế hoạch từng phần → thực hiện + kiểm thử → review code → fix bug → review lại → final), mỗi nhiệm vụ một nhánh từ develop, xong thì merge vào develop. Dùng khi người dùng gõ /task, hoặc giao một tính năng / sửa lỗi / thay đổi có nhiều bước cần ghi nhận.
+description: Chạy một nhiệm vụ của app Workspace theo quy trình 7 bước (docs → kế hoạch từng phần → thực hiện + kiểm thử → review code → fix bug → review lại → final), mỗi nhiệm vụ một nhánh từ develop, xong thì mở Pull Request vào develop để người dùng bấm Merge trên GitHub. Dùng khi người dùng gõ /task, hoặc giao một tính năng / sửa lỗi / thay đổi có nhiều bước cần ghi nhận.
 argument-hint: new [--yes] <mô tả> | continue [T00x] | status | release
 ---
 
@@ -12,8 +12,8 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 
 1. **Không đụng `main` / `master`**: không merge, rebase, cherry-pick, commit, reset, push vào hai nhánh này. Chỉ làm khi người dùng cho phép rõ ràng *cho lần đó*; một lần cho phép không áp dụng cho lần sau. Hook `protect-main.mjs` sẽ bắt hỏi lại — đừng tìm cách lách.
 2. Nhánh nhiệm vụ luôn tạo từ `develop`. Không commit thẳng lên `develop`.
-3. Merge vào `develop` chỉ sau khi bước 7 qua, bằng `git merge --no-ff`.
-4. Không push khi người dùng chưa đồng ý (push là việc ra ngoài).
+3. Nhánh nhiệm vụ vào `develop` **chỉ qua Pull Request**, sau khi bước 7 lượt A qua; **người dùng** bấm Merge trên GitHub (kiểu *merge commit*). Claude không `git merge` vào `develop` ở máy, không `gh pr merge`, không push thẳng lên `develop` (kể cả `git push origin HEAD:develop`).
+4. Không push khi người dùng chưa đồng ý (push là việc ra ngoài). Hỏi trước **mỗi** lượt push; một lần đồng ý chỉ áp dụng cho lượt push đã nêu (ví dụ hai lần push của bước 7 lượt A).
 5. Mọi bước đều ghi vào file nhiệm vụ trong `docs/tasks/` rồi commit trên nhánh nhiệm vụ.
 
 ## Tham số
@@ -29,8 +29,18 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 ## Khởi tạo (`new`)
 
 1. `git status --short` phải sạch; nếu không, dừng và hỏi người dùng (commit, stash, hay bỏ).
-2. `git switch develop`. Nếu `develop` có upstream thì `git pull --ff-only`; nếu pull lỗi, dừng và báo.
-3. Mã mới = mã lớn nhất trong `docs/tasks/README.md` + 1, định dạng `T` + 3 chữ số.
+2. `git switch develop`. Nếu `develop` có upstream thì `git pull --ff-only`; nếu pull lỗi, dừng và báo. `develop` đang mở ở worktree khác → `git fetch origin develop:develop` rồi tạo nhánh từ `develop` (bước 5 dùng `git switch -c <nhánh> develop`).
+3. Mã mới = mã lớn nhất + 1, định dạng `T` + 3 chữ số. "Lớn nhất" tính trên **cả** `docs/tasks/README.md` của `origin/develop` và `develop` ở máy **và** tên nhánh ở máy / trên `origin` dạng `*/T<số>-*` — vì có thể có phiên khác đang làm song song (sự cố trùng T044, 2026-12-10). Lệnh (Git Bash):
+   ```bash
+   git fetch origin --prune --quiet
+   max=$( { git show origin/develop:docs/tasks/README.md; git show develop:docs/tasks/README.md; } 2>/dev/null \
+           | grep -oE '^\| T[0-9]{3} \|' | grep -oE '[0-9]{3}';
+          git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin \
+           | grep -oE '/T[0-9]{3}-' | grep -oE '[0-9]{3}' )
+   max=$(printf '%s\n' $max | sort -n | tail -1)
+   printf 'T%03d\n' $((10#$max + 1))
+   ```
+   `10#` là bắt buộc (thiếu nó Bash đọc `047` là số hệ 8).
 4. Chọn loại (`feat` `fix` `refactor` `docs` `test` `chore` `perf` `ci`) và slug tiếng Anh ngắn, chữ thường, gạch nối.
 5. `git switch -c <loại>/T<số>-<slug>`.
 6. Chép `docs/tasks/_template.md` thành `docs/tasks/T<số>-<slug>.md`, điền bảng đầu (nhánh, commit của develop, ngày hôm nay). Thêm một dòng vào `docs/tasks/README.md`.

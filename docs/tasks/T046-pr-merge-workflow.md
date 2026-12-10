@@ -99,7 +99,7 @@ Rủi ro / phụ thuộc:
 - Worktree: `git switch develop` / `git branch -d` lỗi khi nhánh đang mở ở worktree khác → lối thay thế ở lượt B.
 - Người dùng squash / rebase trên GitHub: hash đổi, `is-ancestor` báo chưa merge → checklist 07 dặn tắt; lượt B gặp thì dừng báo.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, trong chat: "Duyệt, làm P1") · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
