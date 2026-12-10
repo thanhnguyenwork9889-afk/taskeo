@@ -136,10 +136,11 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
 
 1. `git fetch origin --prune`; `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). Tìm thư mục đang mở nhánh (dùng ở bước 1 và 5; rỗng = không thư mục nào mở) và kiểm nhánh trên `origin`:
    ```bash
-   B=$(git worktree list --porcelain | awk -v b="branch refs/heads/<nhánh>" '/^worktree /{w=substr($0,10)} $0==b{print w}')
+   B=$(git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>")
    R=$(git rev-parse --verify -q "origin/<nhánh>") || R=
    ```
    `R` khác rỗng và khác `TIP`: `TIP` là tổ tiên của `R` (người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi đưa nhánh lên `R`: `B` có → `git -C "$B" merge --ff-only "origin/<nhánh>"`, `B` rỗng → `git fetch origin "<nhánh>:<nhánh>"`; đặt `TIP=$R`. Không phải tổ tiên → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
+   Đường dẫn thư mục (`B` ở đây, `W` ở bước 4, `MAIN` ở bước 5) bắt đầu bằng dấu nháy kép → git đã trích dẫn vì có ký tự đặc biệt: không dùng nó trong lệnh, báo người dùng tự làm bước đó.
 2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
    ```bash
    U=$(git for-each-ref --format='%(upstream)' "refs/heads/<nhánh>")
@@ -161,12 +162,12 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    Subject phải có dạng `Merge pull request #N from <owner>/<nhánh>` (đúng tên nhánh này); số PR đọc từ đó. `M` rỗng, hoặc subject không khớp tên nhánh (ví dụ merge của một PR khác có chứa `TIP`) → dừng, báo, hỏi người dùng; không tự nhận.
 4. Cập nhật `develop` ở máy tới `origin/develop` (đã fetch ở bước 1) — **không** `git switch develop` (bị từ chối khi `develop` đang mở ở worktree khác). Tìm thư mục đang giữ `develop`:
    ```bash
-   W=$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch refs\/heads\/develop$/{print w}')
+   W=$(git for-each-ref --format='%(worktreepath)' refs/heads/develop)
    ```
    - `W` rỗng (không thư mục nào mở `develop`) → `git fetch origin develop:develop`.
    - `W` có và `git -C "$W" status --porcelain` rỗng → `git -C "$W" merge --ff-only origin/develop`.
-   - `W` có mà đang có thay đổi chưa commit, hoặc `W` bắt đầu bằng `"` (git trích dẫn đường dẫn có ký tự đặc biệt) → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
-5. Xoá nhánh ở máy (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Git không xoá nhánh đang mở ở một thư mục, nên tuỳ `B` (bước 1); `MAIN=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')` là thư mục repo chính:
+   - `W` có mà đang có thay đổi chưa commit → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
+5. Xoá nhánh ở máy (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Git không xoá nhánh đang mở ở một thư mục, nên tuỳ `B` (bước 1); `MAIN=$(git worktree list --porcelain | head -1 | cut -c10-)` là thư mục repo chính:
    - `B` rỗng → `git branch -d <nhánh>`.
    - `B` là một worktree riêng (khác `MAIN`) → hỏi người dùng, rồi chạy **từ thư mục repo chính**: `git -C "$MAIN" worktree remove "$B"` và `git -C "$MAIN" branch -d <nhánh>`. Nếu phiên đang làm trong `B` thì báo người dùng các lượt sau làm ở `MAIN`.
    - `B` là `MAIN` → `W` rỗng thì `git -C "$MAIN" switch develop` rồi `git branch -d <nhánh>`; `W` có (develop đang mở ở worktree khác) → hỏi người dùng chuyển `MAIN` sang nhánh nào.

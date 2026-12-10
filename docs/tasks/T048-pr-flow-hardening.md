@@ -87,7 +87,7 @@ Rủi ro:
 - Kiểm base qua trang PR cần trình duyệt tích hợp (repo có thể riêng tư) — không được thì hỏi; lượt B ca `origin/main` là lưới an toàn sau cùng.
 - Ca `main` ở bước 2 phải sau ca `develop`, nếu không mọi nhánh sau một lần release đều bị báo "nhầm main".
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, trong chat: "Duyệt, làm P1") · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
