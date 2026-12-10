@@ -234,7 +234,7 @@ Còn lại (không chặn, ghi vào *Việc để sau* mục 7 — vượt 2 vò
 
 **Kiểm cuối:** `verifier` typecheck ✅ · lint ✅ · test ✅ 4531/4531 · build ✅; `node .claude/hooks/protect-main.test.mjs` 41/41; khối cấp mã → `T048`.
 
-**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B
+**Pull Request:** [#5](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/5) (vào `develop`, mở 2026-12-10) · merge commit: ghi vào sheet ở bước 7 lượt B
 
 **Sheet nhiệm vụ:** dòng T72 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B mục 6; kết quả nêu trong báo cáo)
 
