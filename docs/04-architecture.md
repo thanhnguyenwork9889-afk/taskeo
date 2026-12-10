@@ -7,7 +7,8 @@ src/
 ├── config/            1. Tên app, môi trường, biến môi trường, chế độ chạy
 │   ├── app.ts            APP_NAME ("Taskeo"), môi trường development / production
 │   ├── auth-cookies.ts   Tên cookie phiên Auth.js (một nguồn cho proxy.ts và server/auth), khoá với mặc định Auth.js bằng test
-│   └── env.ts            Chế độ chạy demo / configured / misconfigured (demo chỉ ở development)
+│   └── env.ts            Chế độ chạy demo / configured / misconfigured (demo chỉ ở development);
+│                         kiểm AUTH_REDIRECT_PROXY_URL (redirect proxy cho Vercel Preview)
 ├── server/            2. Chỉ chạy trên server ("server-only")
 │   ├── db.ts             Prisma client
 │   ├── crypto.ts         Mã hoá token Google (AES-256-GCM)
