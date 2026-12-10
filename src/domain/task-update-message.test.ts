@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_MESSAGE, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "./labels";
-import { taskUpdateMessage, type TaskUpdateMessageChanges } from "./task-update-message";
+import {
+  TASK_CALENDAR_ACTIVITY_MESSAGE,
+  taskFileLinkMessage,
+  taskFileUnlinkMessage,
+  taskUpdateMessage,
+  type TaskUpdateMessageChanges,
+} from "./task-update-message";
 import type { Task } from "./types";
 
 const GENERIC = ACTIVITY_MESSAGE.task_updated;
@@ -93,5 +99,28 @@ describe("taskUpdateMessage – câu chung", () => {
     taskUpdateMessage(changes, ctx);
     expect(changes).toEqual(before.changes);
     expect(ctx).toEqual(before.ctx);
+  });
+});
+
+describe("TASK_CALENDAR_ACTIVITY_MESSAGE", () => {
+  it("đúng hai câu bật / tắt lịch", () => {
+    expect(TASK_CALENDAR_ACTIVITY_MESSAGE).toEqual({ enabled: "Bật đồng bộ lịch", disabled: "Tắt đồng bộ lịch" });
+  });
+});
+
+describe("taskFileLinkMessage / taskFileUnlinkMessage", () => {
+  it("tên có dấu", () => {
+    expect(taskFileLinkMessage("Báo cáo quý.docx")).toBe("Liên kết Báo cáo quý.docx");
+    expect(taskFileUnlinkMessage("Báo cáo quý.docx")).toBe("Bỏ liên kết Báo cáo quý.docx");
+  });
+
+  it("tên có emoji", () => {
+    expect(taskFileLinkMessage("🚀 Kế hoạch")).toBe("Liên kết 🚀 Kế hoạch");
+    expect(taskFileUnlinkMessage("🚀 Kế hoạch")).toBe("Bỏ liên kết 🚀 Kế hoạch");
+  });
+
+  it("tên có khoảng trắng được giữ nguyên, không trim", () => {
+    expect(taskFileLinkMessage("  Ghi chú  họp ")).toBe("Liên kết   Ghi chú  họp ");
+    expect(taskFileUnlinkMessage("  Ghi chú  họp ")).toBe("Bỏ liên kết   Ghi chú  họp ");
   });
 });

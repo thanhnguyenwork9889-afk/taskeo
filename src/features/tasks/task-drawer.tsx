@@ -7,7 +7,7 @@ import { DateDraftInput } from "@/components/ui/date-draft-input";
 import { DocIcon } from "@/components/ui/doc-icon";
 import { formatDateTime } from "@/domain/dates";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
-import { taskUpdateMessage } from "@/domain/task-update-message";
+import { taskFileLinkMessage, taskFileUnlinkMessage, taskUpdateMessage } from "@/domain/task-update-message";
 import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
 import type { TaskChanges } from "@/domain/workspace-actions";
@@ -223,7 +223,7 @@ function LinkedFiles({ task, files, save }: { task: Task; files: WorkspaceFile[]
           <button
             type="button"
             aria-label={`Bỏ liên kết ${file.name}`}
-            onClick={() => save({ linkedFileIds: task.linkedFileIds.filter((id) => id !== file.id) }, `Bỏ liên kết ${file.name}`)}
+            onClick={() => save({ linkedFileIds: task.linkedFileIds.filter((id) => id !== file.id) }, taskFileUnlinkMessage(file.name))}
             className={cx(control, "flex w-11 items-center justify-center")}
           >
             <X className="h-4 w-4" aria-hidden />
@@ -236,7 +236,7 @@ function LinkedFiles({ task, files, save }: { task: Task; files: WorkspaceFile[]
           value=""
           onChange={(event) => {
             const file = files.find((f) => f.id === event.target.value);
-            if (file) save({ linkedFileIds: [...task.linkedFileIds, file.id] }, `Liên kết ${file.name}`);
+            if (file) save({ linkedFileIds: [...task.linkedFileIds, file.id] }, taskFileLinkMessage(file.name));
           }}
           className={cx(field, "mt-2")}
         >
