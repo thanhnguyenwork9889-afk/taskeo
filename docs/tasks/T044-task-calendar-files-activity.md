@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T044-task-calendar-files-activity` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: sheet nhiệm vụ, dòng **T112** "Server ghi Activity task_updated khi bật / tắt lịch và gắn / bỏ gắn file Drive vào công việc (khớp chế độ demo)".
@@ -116,7 +116,13 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `c36d43c` | `task-update-message.test.ts` +4 (hằng lịch, câu liên kết / bỏ liên kết với tên có dấu, emoji, khoảng trắng). Đỏ 4 test trước khi viết code | ✅ | ✅ | ✅ 4463 | ✅ |
+| P4 | `bf2bac4` | `query-keys.test.ts`: `"task-files"` có hai khoá activities (thêm vào `LOGGED_KINDS`, danh sách chính xác, ca mảng mới). Đỏ 4 ca trước khi sửa | ✅ | ✅ | ✅ | ✅ |
+| P3 | `2502b36` | `task-files.test.ts`: tách mock `db` / `tx`; attach ghi 1 dòng "Liên kết <tên Drive>" sau `create`; mọi nhánh lỗi không mở tx / không ghi; `createMany` reject (P1001, P2003, P2002) ném lại; detach findFirst → deleteMany → createMany, không tìm thấy / count 0 không ghi, reject ném. Đỏ 14 test trước khi sửa | ✅ | ✅ | ✅ | ✅ |
+| P2 | `9d5b460` | `task-calendar.test.ts` +15: enable ghi "Bật đồng bộ lịch" trong tx sau `updateMany`, bật lại vẫn ghi, count 0 / not_found / no_due_date / not_connected / error không ghi; tx ném → xoá sự kiện mới (không xoá sự kiện cũ), xoá bù lỗi vẫn ném lỗi gốc; disable ghi "Tắt…" khi bỏ được id, không id / count 0 / delete error không ghi, tx ném → ném. Đỏ 10 test trước khi sửa | ✅ | ✅ | ✅ 4485 | ✅ |
+| P5 | (commit này) | — (docs 03 / 04 / 06) | — | — | — | — |
+
+Ghi chú: lần chạy `npm test` sau P1 + P4 có 1 test đỏ ở `project-detail-docs.hook.test.tsx` (không liên quan); chạy riêng 3 lần và trên code cũ đều xanh, chạy lại cả bộ xanh 4463/4463 — test chập chờn có sẵn. Agent P3 cũng gặp `calendar-events.test.ts` đỏ một lần khi chạy song song, chạy riêng xanh; lần chạy cả bộ sau P2 xanh 4485/4485.
 
 ## 4. Review code
 
