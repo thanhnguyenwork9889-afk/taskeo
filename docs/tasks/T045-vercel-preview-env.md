@@ -1,13 +1,15 @@
-# T044 · Tách môi trường Preview / Production trên Vercel
+# T045 · Tách môi trường Preview / Production trên Vercel
 
 | | |
 |---|---|
-| Nhánh | `chore/T044-vercel-preview-env` |
+| Nhánh | `chore/T045-vercel-preview-env` |
 | Tạo từ | `develop` @ `1f2b917` |
 | Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
-Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T045 (dòng T72, merge qua PR) và T046 (dòng T74, đổi khoá token).
+Đổi mã: trước là T044 (nhánh `chore/T044-vercel-preview-env`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T044.
+
+Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T046 (dòng T72, merge qua PR) và T047 (dòng T74, đổi khoá token).
 
 ## 1. Docs – yêu cầu
 
@@ -27,9 +29,9 @@ Cách redirect proxy chạy (đọc từ `node_modules/@auth/core/lib`): mọi b
 
 **Ngoài phạm vi:**
 - Google Picker và Calendar trên Preview (referrer `*.vercel.app` của API key, biến Picker): để trống ở Preview → Picker báo "chưa cấu hình". Production đã có T77.
-- Quy trình PR, CI, branch protection: T045 (dòng T72), T52, T62.
+- Quy trình PR, CI, branch protection: T046 (dòng T72), T52, T62.
 - Migration tự động khi deploy: T67. Backup / PITR: T69.
-- Đổi khoá `TOKEN_ENCRYPTION_KEY`: T046 (dòng T74).
+- Đổi khoá `TOKEN_ENCRYPTION_KEY`: T047 (dòng T74).
 - Database Neon riêng cho từng PR (Neon branching tự động).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
@@ -62,7 +64,7 @@ Rủi ro / phụ thuộc:
 - Alias develop phải được deploy với đủ biến Preview **trước**. Đổi biến xong phải Redeploy không dùng cache.
 - Proxy và Preview phải cùng `AUTH_SECRET`. Đổi secret thì các Preview cũ chưa build lại sẽ lỗi check `state`.
 - Neon `dev` dùng chung: migration phá huỷ làm hỏng local và các Preview cũ. Migration tự động là T67.
-- `TOKEN_ENCRYPTION_KEY` chung giữa Preview và `.env.local`: T046 (đổi khoá) phải hướng dẫn cập nhật cả Environment Preview. Báo chéo khi làm T046.
+- `TOKEN_ENCRYPTION_KEY` chung giữa Preview và `.env.local`: T047 (đổi khoá) phải hướng dẫn cập nhật cả Environment Preview. Báo chéo khi làm T047.
 - Docs 08 mục 6 nói `/login` giữ chế độ lúc build, nhưng `LoginAuthPanel` có `await connection()`: kiểm ở P6 rồi sửa docs cho đúng.
 - Consent screen đang ở Testing: người đăng nhập Preview phải là test user của OAuth client dev.
 
@@ -129,7 +131,7 @@ Bỏ qua: câu "ai push được nhánh đọc được biến Preview" là suy 
 
 **Tiêu chí nghiệm thu:** 5/6 đạt (đánh dấu ở mục 1). Tiêu chí 6 (kiểm thật trên Preview đã deploy, P6) **chưa kiểm**: cần push nhánh `develop` và người dùng làm checklist 08 mục 7; theo spec không chặn merge phần code + docs.
 
-**Kiểm cuối:** typecheck ✅ · lint ✅ · test ✅ 4503/4503 (167 file) · build ✅ (2026-12-10, worktree T044 với `node_modules` riêng).
+**Kiểm cuối:** typecheck ✅ · lint ✅ · test ✅ 4503/4503 (167 file) · build ✅ (2026-12-10, worktree T045 với `node_modules` riêng).
 
 **Tài liệu đã cập nhật:** 01 (môi trường, biến, chế độ chạy), 02 (redirect URI), 03 (Neon `dev` dùng chung), 04 (`env.ts`), 08 (mục 7 Dựng Preview, lưu ý bảo mật), `.env.example`, `.env.production.example`, `docs/tasks/README.md`.
 
@@ -140,6 +142,6 @@ Bỏ qua: câu "ai push được nhánh đọc được biến Preview" là suy 
 **Việc để sau:**
 - P6 · kiểm thật: người dùng làm checklist 08 mục 7 (alias develop, redirect URI, biến Preview, redeploy), rồi kiểm `/login` ở alias develop, `redirect_uri`, đăng nhập trọn vòng trên một Preview khác alias. Kiểm luôn khẳng định cũ "`/login` giữ chế độ lúc build" (header `x-nextjs-prerender`) và sửa 08 mục 6 nếu cần.
 - 08: xác minh tên mục "duyệt deploy PR từ fork" trên Vercel.
-- T046 (đổi khoá): hướng dẫn phải cập nhật cả `TOKEN_ENCRYPTION_KEY` của Environment Preview.
+- T047 (đổi khoá): hướng dẫn phải cập nhật cả `TOKEN_ENCRYPTION_KEY` của Environment Preview.
 - Picker / Calendar trên Preview (referrer API key `*.vercel.app`): ngoài phạm vi.
 - LOW bỏ qua: R6 (allowlist host proxy), R7, R8 — lý do ở mục 5.

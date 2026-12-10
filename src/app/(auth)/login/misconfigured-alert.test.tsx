@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MisconfiguredAlert } from "./misconfigured-alert";
 
-// Test jsdom cho thông báo chặn ở /login khi cấu hình đăng nhập sai (T044 · P3).
+// Test jsdom cho thông báo chặn ở /login khi cấu hình đăng nhập sai (T045 · P3).
 // Không có ca "not_allowed_in_production" ở development: resolveRedirectProxyIssue chỉ trả mã đó
 // khi appEnv === "production", nên tổ hợp này không xảy ra trong thực tế.
 

@@ -1,6 +1,6 @@
 # 08 · Deploy lên Vercel
 
-Checklist dựng production lần đầu (nhiệm vụ T003) và dựng Preview (T044, mục 7). Hai môi trường và biến của từng môi trường: [01-environment.md](01-environment.md#hai-môi-trường).
+Checklist dựng production lần đầu (nhiệm vụ T003) và dựng Preview (T045, mục 7). Hai môi trường và biến của từng môi trường: [01-environment.md](01-environment.md#hai-môi-trường).
 
 | | production | Preview (development) |
 |---|---|---|
@@ -110,8 +110,8 @@ Bản Preview dùng **bộ giá trị development** (như `.env.local`): Neon `d
 
    - Đánh dấu *Sensitive* cho mọi biến trừ `NEXT_PUBLIC_APP_ENV`.
    - **Không** đặt `AUTH_URL` / `NEXTAUTH_URL` cho Preview: next-auth thay origin của mọi request bằng giá trị đó, nên mọi bản Preview khai cùng một origin với redirect proxy và đăng nhập quay về sai chỗ.
-   - Để trống `GOOGLE_PICKER_API_KEY`, `GOOGLE_CLOUD_PROJECT_NUMBER`: Picker trên Preview báo "chưa cấu hình" (ngoài phạm vi T044).
-   - Đổi một giá trị ở `.env.local` (vd. đổi khoá ở T046) thì sửa luôn biến Preview tương ứng.
+   - Để trống `GOOGLE_PICKER_API_KEY`, `GOOGLE_CLOUD_PROJECT_NUMBER`: Picker trên Preview báo "chưa cấu hình" (ngoài phạm vi T045).
+   - Đổi một giá trị ở `.env.local` (vd. đổi khoá ở T047) thì sửa luôn biến Preview tương ứng.
 4. **Deploy lại develop.** **Deployments** → bản `develop` mới nhất → **⋯ → Redeploy**, bỏ tick *Use existing Build Cache*. Alias develop phải chạy bản có đủ biến **trước** khi các Preview khác đăng nhập được. Các Preview build trước khi đặt biến thì vẫn bị chặn; deploy lại nếu cần.
 5. **Kiểm tra** (cần đăng nhập Vercel vì Deployment Protection):
    1. Mở `https://<alias develop>/login`: tiêu đề tab `Taskeo · Dev`, có nút "Đăng nhập bằng Google". Bị chặn → `/login` nêu lý do (thiếu biến, `AUTH_REDIRECT_PROXY_URL` sai).
@@ -123,9 +123,9 @@ Lưu ý:
 - **Vòng tin cậy của Preview.** Redirect proxy chuyển mã OAuth về bất kỳ địa chỉ nào ghi trong `state`, miễn `state` giải mã được bằng `AUTH_SECRET` (`@auth/core/lib/actions/callback/index.js`: "We rely on the state being encrypted using a shared secret"); không có danh sách địa chỉ cho phép. Vì vậy mọi bản Preview và máy local cùng một vòng tin cậy, và **ai push được một nhánh lên repo là đọc được biến Preview** (secret dev, chuỗi kết nối Neon `dev`, `TOKEN_ENCRYPTION_KEY` dev) qua code chạy lúc build. Chấp nhận được với điều kiện:
   - chỉ người tin cậy có quyền push vào repo (GitHub → Settings → Collaborators);
   - Neon `dev` chỉ chứa dữ liệu thử và tài khoản Google thử, không có dữ liệu thật;
-  - nếu repo public: PR từ fork phải được thành viên project cho phép trước khi Vercel deploy — kiểm ở cài đặt Git của project Vercel (tên mục chưa xác minh trong T044, đối chiếu tài liệu Vercel hiện hành);
+  - nếu repo public: PR từ fork phải được thành viên project cho phép trước khi Vercel deploy — kiểm ở cài đặt Git của project Vercel (tên mục chưa xác minh trong T045, đối chiếu tài liệu Vercel hiện hành);
   - *Sensitive* chỉ ẩn giá trị trên giao diện Vercel; code chạy lúc build vẫn đọc được.
-  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev`, `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: T046) và reset mật khẩu role của Neon branch `dev` (Neon → Roles), rồi cập nhật các biến tương ứng (`DATABASE_URL`, `DIRECT_URL`…) ở cả Environment Preview lẫn `.env.local`.
+  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev`, `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: T047) và reset mật khẩu role của Neon branch `dev` (Neon → Roles), rồi cập nhật các biến tương ứng (`DATABASE_URL`, `DIRECT_URL`…) ở cả Environment Preview lẫn `.env.local`.
 - Consent screen ở Testing: người đăng nhập Preview phải là test user của project.
 - Neon `dev` dùng chung: PR có migration mới thì áp migration lên `dev` (`npm run db:migrate` ở máy) trước khi mở Preview của PR đó; migration phá dữ liệu ảnh hưởng cả máy local lẫn mọi Preview ([03-database.md](03-database.md#mỗi-môi-trường-một-database)).
 - Đổi `AUTH_SECRET` của Preview thì các Preview cũ chưa deploy lại sẽ không đăng nhập qua proxy được (lỗi check `state`).
@@ -134,5 +134,5 @@ Lưu ý:
 
 - Migrate tự động khi deploy: T67. Hiện tại mỗi lần có migration mới phải chạy bước 5 khi release `develop` → `main`, trước khi bản production mới được deploy.
 - Domain riêng + consent screen In production: T71.
-- Merge qua Pull Request: T72 (T045). Preview của mỗi PR dùng cấu hình ở mục 7.
+- Merge qua Pull Request: T72 (T046). Preview của mỗi PR dùng cấu hình ở mục 7.
 - Picker / Calendar trên Preview (referrer API key cho `*.vercel.app`): chưa làm.

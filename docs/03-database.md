@@ -42,7 +42,7 @@ Prisma CLI chỉ tự đọc file `.env`, không đọc `.env.local`, nên ba sc
 
 Không chạy `migrate dev` hay `migrate reset` trên production.
 
-Branch `dev` dùng chung giữa máy local và mọi bản Preview (T044): migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và Preview của nhánh cũ có thể chạy với schema đã đổi. Vì chung database nên Preview cũng dùng đúng `TOKEN_ENCRYPTION_KEY` của `.env.local` ([08-deploy.md](08-deploy.md#7-dựng-preview)).
+Branch `dev` dùng chung giữa máy local và mọi bản Preview (T045): migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và Preview của nhánh cũ có thể chạy với schema đã đổi. Vì chung database nên Preview cũng dùng đúng `TOKEN_ENCRYPTION_KEY` của `.env.local` ([08-deploy.md](08-deploy.md#7-dựng-preview)).
 
 ## Schema
 

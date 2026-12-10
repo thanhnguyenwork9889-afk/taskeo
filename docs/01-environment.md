@@ -19,7 +19,7 @@ Mở http://localhost:3000.
 
 ## Hai môi trường
 
-Taskeo có hai môi trường, `development` và `production`, với **hai bộ database, OAuth client và secret riêng**, không dùng chung. Môi trường `development` chạy ở hai nơi: máy local và bản **Preview** của Vercel (từ T044). Không có staging (bỏ ở T003).
+Taskeo có hai môi trường, `development` và `production`, với **hai bộ database, OAuth client và secret riêng**, không dùng chung. Môi trường `development` chạy ở hai nơi: máy local và bản **Preview** của Vercel (từ T045). Không có staging (bỏ ở T003).
 
 | | development · máy local | development · Vercel Preview | production |
 |---|---|---|---|
