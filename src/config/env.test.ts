@@ -187,6 +187,24 @@ describe("getAuthMode (reads process.env)", () => {
     expect(result).toBe("configured");
   });
 
+  it("returns configured when all auth variables are set but TOKEN_ENCRYPTION_KEY_PREVIOUS is not", () => {
+    // Arrange
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "");
+    vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", undefined);
+    stubAuthVars((name) => `test-${name}`);
+
+    // Act
+    const result = getAuthMode();
+
+    // Assert
+    expect(AUTH_ENV_VARS).toHaveLength(5);
+    expect(AUTH_ENV_VARS).not.toContain("TOKEN_ENCRYPTION_KEY_PREVIOUS");
+    expect(result).toBe("configured");
+  });
+
   it("returns demo when no auth variable is set, NODE_ENV=development and APP_ENV=development", () => {
     // Arrange
     vi.stubEnv("NODE_ENV", "development");
