@@ -137,21 +137,25 @@ Token Google trong bảng `Account` (`access_token`, `refresh_token`, `id_token`
 ### Cất khoá
 
 - Mỗi khoá một mục riêng trong trình quản lý mật khẩu (Bitwarden, 1Password…), ví dụ `Taskeo · TOKEN_ENCRYPTION_KEY · production` và `Taskeo · TOKEN_ENCRYPTION_KEY · dev` (khoá dev dùng chung cho `.env.local` và Environment Preview).
-- Ghi kèm ngày tạo. Khi đổi khoá, **giữ mục khoá cũ** (đổi tên thêm `· cũ, thay ngày …`) cho tới khi bước 6 dưới đây xong.
+- Ghi kèm ngày tạo. Khi đổi khoá, **giữ mục khoá cũ** (đổi tên thêm `· cũ, thay ngày …`): cần nó trong lúc đổi khoá và để đọc backup cũ (bước 6).
 - Không dán khoá vào chat, issue, commit hay file `.env*.example`.
 
 ### Đổi khoá (không bắt người dùng đăng nhập lại)
 
 App giải mã bằng khoá hiện tại, không được thì thử `TOKEN_ENCRYPTION_KEY_PREVIOUS`; luôn mã hoá bằng khoá hiện tại. Script `scripts/rotate-token-key.mjs` mã hoá lại token còn dùng khoá cũ (mặc định chỉ đếm, `--apply` mới ghi; chỉ ghi khi giá trị trong DB vẫn đúng là bản cũ, nên chạy được khi app đang hoạt động).
 
-Production (người dùng tự làm; Claude không nhập secret):
+Production (người dùng tự làm; Claude không nhập secret). Khoá luôn **dán từ trình quản lý mật khẩu** (copy / paste), không gõ tay: nhập nhầm một khoá hợp lệ khác thì script vẫn chạy và mã hoá lại bằng khoá app không biết.
 
-1. **Sinh khoá mới** và lưu ngay vào trình quản lý mật khẩu trước khi đụng Vercel:
+1. **Sinh khoá mới** thẳng vào clipboard (không in ra màn hình), dán ngay vào một mục mới trong trình quản lý mật khẩu trước khi đụng Vercel, rồi xoá clipboard:
    ```powershell
-   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64'))" | Set-Clipboard
    ```
-2. **Vercel → Settings → Environment Variables, Environment Production:** thêm `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá **cũ** (lấy từ trình quản lý mật khẩu), sửa `TOKEN_ENCRYPTION_KEY` = khoá **mới**. Cả hai *Sensitive*.
-3. **Redeploy** Production như mục 6, chờ **Ready**. Từ đây token mới ghi bằng khoá mới, token cũ vẫn đọc được.
+   ```powershell
+   Set-Clipboard -Value $null
+   ```
+2. **Vercel → Settings → Environment Variables, Environment Production:** thêm `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá **cũ**, sửa `TOKEN_ENCRYPTION_KEY` = khoá **mới**. Cả hai *Sensitive*. Dán thừa / thiếu ký tự ở `TOKEN_ENCRYPTION_KEY_PREVIOUS` (không ra 32 byte) thì mọi route Google lỗi ngay sau Redeploy (app kiểm khoá cũ ở mỗi lần giải mã, cố ý để sai cấu hình lộ sớm): sửa hoặc xoá biến đó rồi Redeploy lại.
+3. **Redeploy** Production như mục 6, chờ **Ready**. Mở app, dùng thử Drive / Calendar: phải chạy bình thường. Từ đây token mới ghi bằng khoá mới, token cũ vẫn đọc được.
+   - **Không rollback** (Instant Rollback, Redeploy bản cũ) về deployment build **trước bước 2** kể từ lúc này: bản đó chỉ biết khoá cũ, không đọc được token đã ghi bằng khoá mới và còn ghi thêm token bằng khoá cũ. Cần rollback code thì Redeploy một commit cũ **với biến hiện tại** (bỏ tick *Use existing Build Cache*), không chọn lại deployment cũ.
 4. **Chạy script** trong một cửa sổ PowerShell mới (như mục 5), từ thư mục repo:
    ```powershell
    $env:DATABASE_URL = Read-Host "DATABASE_URL (Neon main)"
@@ -159,18 +163,24 @@ Production (người dùng tự làm; Claude không nhập secret):
    $env:TOKEN_ENCRYPTION_KEY_PREVIOUS = Read-Host "Khoá CŨ"
    node scripts/rotate-token-key.mjs
    ```
-   Đối chiếu dòng `Database: <host>` là Neon `main`, xem số giá trị dùng khoá cũ. Rồi ghi:
+   Dry-run in `Database: <host>` và số giá trị theo từng loại. Đối chiếu host là Neon `main` (host Neon có dạng `ep-…-pooler.<vùng>.aws.neon.tech`). Có giá trị "không giải mã được" → nhiều khả năng dán nhầm một trong hai khoá: dừng, kiểm lại khoá, đừng `--apply`. Rồi ghi, với host vừa đối chiếu (script dừng nếu host khác):
    ```powershell
-   node scripts/rotate-token-key.mjs --apply
+   node scripts/rotate-token-key.mjs --apply --expect-host=<host ở dòng Database>
    ```
-   Có dòng "đổi giữa chừng" (app vừa refresh token cùng lúc) thì chạy lại lệnh `--apply`.
-5. **Kiểm:** chạy lại `node scripts/rotate-token-key.mjs` (dry-run): số giá trị dùng khoá cũ phải là 0. Có giá trị "không giải mã được bằng khoá nào" → dữ liệu đã hỏng từ trước hoặc nhập nhầm khoá; dừng, đừng bỏ khoá cũ. Đóng cửa sổ PowerShell.
-6. **Bỏ khoá cũ:** xoá `TOKEN_ENCRYPTION_KEY_PREVIOUS` ở Environment Production, Redeploy. Mở app, dùng thử Drive / Calendar: chạy bình thường, không phải kết nối Google lại. Sau đó mới xoá (hoặc lưu trữ) mục khoá cũ trong trình quản lý mật khẩu.
+   Script thoát mã khác 0 và in lý do khi còn việc (dòng đổi giữa chừng do app vừa refresh token, dòng ghi lỗi): chạy lại lệnh `--apply`.
+5. **Kiểm**, trước khi bỏ khoá cũ:
+   - chạy lại `node scripts/rotate-token-key.mjs` (dry-run): số giá trị dùng khoá cũ và số "không giải mã được" đều phải là 0, script báo có thể bỏ khoá cũ;
+   - mở app, dùng thử Drive / Calendar lần nữa: token đã mã hoá lại phải đọc được bằng khoá mới trên Vercel (lỗi ở đây = khoá nhập vào script khác khoá trên Vercel; khoá cũ vẫn còn nên chưa mất gì — xem *Ca sự cố*).
+   Rồi xoá biến khỏi cửa sổ và đóng nó:
+   ```powershell
+   Remove-Item Env:DATABASE_URL, Env:TOKEN_ENCRYPTION_KEY, Env:TOKEN_ENCRYPTION_KEY_PREVIOUS
+   ```
+6. **Bỏ khoá cũ:** xoá `TOKEN_ENCRYPTION_KEY_PREVIOUS` ở Environment Production, Redeploy. Dùng thử Drive / Calendar: chạy bình thường, không phải kết nối Google lại. Từ đây cũng không rollback về deployment của bước 3. **Giữ** mục khoá cũ trong trình quản lý mật khẩu (đổi tên `· cũ, chỉ để đọc backup`) cho tới khi mọi backup / điểm PITR / branch Neon tạo trước bước 4 hết hạn: khôi phục chúng cần khoá cũ. Đổi khoá vì nghi lộ thì xem thêm *Ca sự cố*.
 
 Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 
 - Bước 2 làm ở **cả hai** nơi: `.env.local` (thêm dòng `TOKEN_ENCRYPTION_KEY_PREVIOUS`, sửa `TOKEN_ENCRYPTION_KEY`) và Environment Preview trên Vercel; Redeploy `develop` (mục 7, bước 4).
-- Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs` rồi thêm `--apply`.
+- Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs`, rồi `--apply --expect-host=<host>` (host Neon `dev`).
 - Bản Preview build trước khi đổi biến chỉ biết khoá cũ: nó không đọc được token đã mã hoá lại và có thể ghi thêm token bằng khoá cũ. Deploy lại các Preview đang dùng, rồi chạy dry-run lần nữa trước khi bỏ khoá cũ ở bước 6 (xoá ở cả `.env.local` lẫn Environment Preview).
 
 ### Ca sự cố

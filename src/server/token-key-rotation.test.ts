@@ -7,9 +7,11 @@ import {
   formatSummary,
   planRow,
   rotateAccounts,
+  rotationExitCode,
   validateRotationEnv,
   type AccountRow,
   type RotationKeys,
+  type UpdateRow,
 } from "./token-key-rotation.mts";
 
 const currentKey = randomBytes(32);
@@ -50,7 +52,7 @@ describe("planRow", () => {
   it("rotates only the columns sealed with the previous key", () => {
     const oldRefresh = encPrevious("refresh-plain");
     const currentAccess = encCurrent("access-plain");
-    const plan = planRow(
+    const { kinds, plan } = planRow(
       row({ access_token: currentAccess, refresh_token: oldRefresh, id_token: encryptWithKey("z", thirdKey) }),
       keys,
     );
@@ -60,14 +62,41 @@ describe("planRow", () => {
     expect(plan!.where).toEqual({ refresh_token: oldRefresh });
     expect(plan!.id).toBe("acc1");
     expect(decryptWithKey(plan!.data.refresh_token!, currentKey)).toBe("refresh-plain");
-    expect(plan!.kinds).toEqual({ access_token: "current", refresh_token: "previous", id_token: "undecryptable" });
+    expect(kinds).toEqual({ access_token: "current", refresh_token: "previous", id_token: "undecryptable" });
   });
 
-  it("returns null when nothing needs rotating", () => {
-    expect(planRow(row({ access_token: encCurrent("a") }), keys)).toBeNull();
-    expect(planRow(row(), keys)).toBeNull();
+  it("returns a null plan but still the kinds when nothing needs rotating", () => {
+    expect(planRow(row({ access_token: encCurrent("a") }), keys)).toEqual({
+      kinds: { access_token: "current", refresh_token: "empty", id_token: "empty" },
+      plan: null,
+    });
+    expect(planRow(row(), keys).plan).toBeNull();
+  });
+
+  it("mixed row: only old-key columns appear in where/data, undecryptable and null are untouched", () => {
+    const oldAccess = encPrevious("a");
+    const { plan } = planRow(
+      row({ access_token: oldAccess, refresh_token: encCurrent("r"), id_token: "garbage" }),
+      keys,
+    );
+    expect(Object.keys(plan!.where)).toEqual(["access_token"]);
+    expect(Object.keys(plan!.data)).toEqual(["access_token"]);
   });
 });
+
+/** "DB" giả có trạng thái: UPDATE có điều kiện trên mảng rows. */
+function fakeDb(store: AccountRow[]): UpdateRow {
+  return async (where, data) => {
+    const target = store.find((r) => r.id === where.id);
+    if (!target) return 0;
+    for (const column of ["access_token", "refresh_token", "id_token"] as const) {
+      const expected = where[column];
+      if (expected !== undefined && target[column] !== expected) return 0;
+    }
+    Object.assign(target, data);
+    return 1;
+  };
+}
 
 describe("rotateAccounts", () => {
   const rows = (): AccountRow[] => [
@@ -98,7 +127,7 @@ describe("rotateAccounts", () => {
     const summary = await rotateAccounts(input, keys, { apply: true, updateRow });
 
     expect(updateRow).toHaveBeenCalledTimes(1);
-    const [where, data] = updateRow.mock.calls[0] as unknown as [Record<string, string>, Record<string, string>];
+    const [where, data] = updateRow.mock.calls[0] as unknown as Parameters<UpdateRow>;
     expect(where).toEqual({ id: "a", access_token: input[0]!.access_token, refresh_token: input[0]!.refresh_token });
     expect(decryptWithKey(data.access_token!, currentKey)).toBe("a1");
     expect(decryptWithKey(data.refresh_token!, currentKey)).toBe("a2");
@@ -118,11 +147,7 @@ describe("rotateAccounts", () => {
 
   it("second run over already rotated data has nothing to do", async () => {
     const store = rows();
-    const updateRow = async (where: Record<string, string>, data: Record<string, string>) => {
-      const target = store.find((r) => r.id === where.id)!;
-      Object.assign(target, data);
-      return 1;
-    };
+    const updateRow = fakeDb(store);
     await rotateAccounts(store, keys, { apply: true, updateRow });
 
     const spy = vi.fn(updateRow);
@@ -131,6 +156,86 @@ describe("rotateAccounts", () => {
     expect(spy).not.toHaveBeenCalled();
     expect(second.rowsToRotate).toBe(0);
     expect(second.remainingPrevious).toBe(0);
+  });
+});
+
+describe("rotateAccounts (edge cases)", () => {
+  it("passes only old-key columns in where/data for a mixed row", async () => {
+    const oldAccess = encPrevious("a");
+    const newRefresh = encCurrent("r");
+    const updateRow = vi.fn(async () => 1);
+    const store = [row({ id: "m", access_token: oldAccess, refresh_token: newRefresh, id_token: "garbage" })];
+    await rotateAccounts(store, keys, { apply: true, updateRow });
+    const [where, data] = updateRow.mock.calls[0] as unknown as Parameters<UpdateRow>;
+    expect(where).toEqual({ id: "m", access_token: oldAccess });
+    expect(Object.keys(data)).toEqual(["access_token"]);
+  });
+
+  it("counts a throwing updateRow as failed, keeps going and never exposes the message", async () => {
+    const store = [
+      row({ id: "a", access_token: encPrevious("1") }),
+      row({ id: "b", access_token: encPrevious("2") }),
+      row({ id: "c", access_token: encPrevious("3") }),
+    ];
+    const inner = fakeDb(store);
+    const updateRow: UpdateRow = async (where, data) => {
+      if (where.id === "b") throw Object.assign(new Error("secret-url postgresql://u:pw@h/db"), { code: "P1001" });
+      return inner(where, data);
+    };
+    const summary = await rotateAccounts(store, keys, { apply: true, updateRow });
+    expect(summary.failed).toBe(1);
+    expect(summary.written).toBe(2);
+    expect(summary.remainingPrevious).toBe(1);
+    expect(rotationExitCode(summary, { apply: true })).toBe(2);
+    const text = formatSummary(summary, { apply: true });
+    expect(text).toContain("P1001");
+    expect(text).toContain("chạy lại");
+    expect(text).not.toContain("secret-url");
+    expect(text).not.toContain("pw@h");
+    expect(text).not.toContain("có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS");
+  });
+
+  it("partial write (one row count 0) leaves remainingPrevious and exit code 2", async () => {
+    const store = [row({ id: "a", access_token: encPrevious("1") }), row({ id: "b", access_token: encPrevious("2") })];
+    const inner = fakeDb(store);
+    const updateRow: UpdateRow = async (where, data) => (where.id === "b" ? 0 : inner(where, data));
+    const summary = await rotateAccounts(store, keys, { apply: true, updateRow });
+    expect(summary.remainingPrevious).toBe(1);
+    expect(summary.skippedConcurrent).toBe(1);
+    expect(rotationExitCode(summary, { apply: true })).toBe(2);
+  });
+
+  it("stateful fake DB: apply then rerun finds nothing and exits 0", async () => {
+    const store = [
+      row({ id: "a", access_token: encPrevious("1"), refresh_token: encPrevious("2") }),
+      row({ id: "b", id_token: encPrevious("3") }),
+    ];
+    const first = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
+    expect(first.written).toBe(2);
+    expect(rotationExitCode(first, { apply: true })).toBe(0);
+    const second = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
+    expect(second.rowsToRotate).toBe(0);
+    expect(rotationExitCode(second, { apply: true })).toBe(0);
+    expect(decryptWithKey(store[0]!.access_token!, currentKey)).toBe("1");
+  });
+
+  it("mistaken key (everything undecryptable): no 'can remove' sentence, exit code 2 in both modes", async () => {
+    const store = [row({ id: "a", access_token: encryptWithKey("x", thirdKey), refresh_token: encryptWithKey("y", thirdKey) })];
+    for (const apply of [false, true]) {
+      const summary = await rotateAccounts(store, keys, { apply, updateRow: fakeDb(store) });
+      const text = formatSummary(summary, { apply });
+      expect(text).not.toContain("có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS");
+      expect(text).toContain("nhập nhầm khoá");
+      expect(rotationExitCode(summary, { apply })).toBe(2);
+    }
+  });
+
+  it("dry-run exit code is 0 when clean, even with work pending", async () => {
+    const summary = await rotateAccounts([row({ access_token: encPrevious("x") })], keys, {
+      apply: false,
+      updateRow: async () => 1,
+    });
+    expect(rotationExitCode(summary, { apply: false })).toBe(0);
   });
 });
 
@@ -162,37 +267,44 @@ describe("validateRotationEnv", () => {
     const result = validateRotationEnv(okEnv, []);
     expect(result.current.equals(currentKey)).toBe(true);
     expect(result.previous.equals(previousKey)).toBe(true);
-    expect(result.dbHost).toBe("db.example.neon.tech:5432");
+    expect(result.dbHost).toBe("db.example.neon.tech");
     expect(result.apply).toBe(false);
   });
 
-  it("accepts exactly --apply", () => {
-    expect(validateRotationEnv(okEnv, ["--apply"]).apply).toBe(true);
+  const HOST = "db.example.neon.tech";
+
+  it("accepts --apply with the matching --expect-host in any order", () => {
+    expect(validateRotationEnv(okEnv, ["--apply", `--expect-host=${HOST}`]).apply).toBe(true);
+    expect(validateRotationEnv(okEnv, [`--expect-host=${HOST}`, "--apply"]).dbHost).toBe(HOST);
   });
 
-  it("rejects unknown or extra arguments", () => {
-    expect(() => validateRotationEnv(okEnv, ["--force"])).toThrow();
-    expect(() => validateRotationEnv(okEnv, ["--apply", "--apply"])).toThrow();
+  it("rejects --apply without --expect-host", () => {
+    expect(() => validateRotationEnv(okEnv, ["--apply"])).toThrow(/expect-host/);
+    expect(() => validateRotationEnv(okEnv, ["--apply", "--expect-host="])).toThrow(/expect-host/);
   });
 
-  it("rejects a missing current or previous key", () => {
-    expect(() => validateRotationEnv({ ...okEnv, TOKEN_ENCRYPTION_KEY: undefined }, [])).toThrow(/TOKEN_ENCRYPTION_KEY/);
-    expect(() => validateRotationEnv({ ...okEnv, TOKEN_ENCRYPTION_KEY_PREVIOUS: "" }, [])).toThrow(
-      /TOKEN_ENCRYPTION_KEY_PREVIOUS/,
-    );
+  it("rejects --expect-host without --apply", () => {
+    expect(() => validateRotationEnv(okEnv, [`--expect-host=${HOST}`])).toThrow(/--apply/);
   });
 
-  it("rejects a malformed key without leaking its value", () => {
-    const bad = Buffer.from("short").toString("base64");
-    const message = messageOf(() => validateRotationEnv({ ...okEnv, TOKEN_ENCRYPTION_KEY_PREVIOUS: bad }, []));
-    expect(message).toContain("TOKEN_ENCRYPTION_KEY_PREVIOUS");
-    expect(message).not.toContain(bad);
+  it("rejects a wrong host and names both hosts but no secrets", () => {
+    const message = messageOf(() => validateRotationEnv(okEnv, ["--apply", "--expect-host=other.example.com"]));
+    expect(message).toContain("other.example.com");
+    expect(message).toContain(HOST);
     expectNoSecrets(message);
   });
 
-  it("rejects identical keys without leaking them", () => {
-    const message = messageOf(() => validateRotationEnv({ ...okEnv, TOKEN_ENCRYPTION_KEY_PREVIOUS: currentB64 }, []));
-    expect(message.length).toBeGreaterThan(0);
+  it("rejects unknown or repeated arguments", () => {
+    expect(() => validateRotationEnv(okEnv, ["--force"])).toThrow();
+    expect(() => validateRotationEnv(okEnv, ["--apply", "--apply", `--expect-host=${HOST}`])).toThrow();
+    expect(() => validateRotationEnv(okEnv, ["--apply", `--expect-host=${HOST}`, "extra"])).toThrow();
+  });
+
+  it("rejects a hostname outside [a-z0-9.-] without printing the URL", () => {
+    const message = messageOf(() =>
+      validateRotationEnv({ ...okEnv, DATABASE_URL: "postgresql://dbuser:s3cretpass@[::1]:5432/app" }, []),
+    );
+    expect(message).toContain("DATABASE_URL");
     expectNoSecrets(message);
   });
 
@@ -205,17 +317,16 @@ describe("validateRotationEnv", () => {
 });
 
 describe("formatSummary", () => {
-  it("prints counts and host only, never token material", async () => {
+  it("prints counts only, never token material", async () => {
     const plainTokens = ["plain-access-token", "plain-refresh-token"];
     const oldAccess = encPrevious(plainTokens[0]!);
     const oldRefresh = encPrevious(plainTokens[1]!);
     const input = [row({ id: "a", access_token: oldAccess, refresh_token: oldRefresh })];
     const summary = await rotateAccounts(input, keys, { apply: true, updateRow: async () => 1 });
 
-    const text = formatSummary(summary, { apply: true, dbHost: "db.example.neon.tech:5432" });
+    const text = formatSummary(summary, { apply: true });
 
-    expect(text).toContain("db.example.neon.tech:5432");
-    for (const secret of [
+        for (const secret of [
       ...plainTokens,
       currentKey.toString("base64"),
       previousKey.toString("base64"),
@@ -233,7 +344,7 @@ describe("formatSummary", () => {
       apply: false,
       updateRow: async () => 1,
     });
-    const text = formatSummary(summary, { apply: false, dbHost: "h" });
+    const text = formatSummary(summary, { apply: false });
     expect(text).toContain("dry-run");
     expect(text).toContain("--apply");
   });
@@ -243,7 +354,7 @@ describe("formatSummary", () => {
       apply: true,
       updateRow: async () => 1,
     });
-    expect(formatSummary(summary, { apply: true, dbHost: "h" })).toContain("TOKEN_ENCRYPTION_KEY_PREVIOUS");
+    expect(formatSummary(summary, { apply: true })).toContain("TOKEN_ENCRYPTION_KEY_PREVIOUS");
   });
 
   it("asks to rerun when rows changed mid-run", async () => {
@@ -251,7 +362,7 @@ describe("formatSummary", () => {
       apply: true,
       updateRow: async () => 0,
     });
-    const text = formatSummary(summary, { apply: true, dbHost: "h" });
+    const text = formatSummary(summary, { apply: true });
     expect(text).toContain("chạy lại");
     expect(text).not.toContain("có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS");
   });

@@ -84,7 +84,9 @@ function assertDevOnly() {
 
 /** Giải mã bằng khoá hiện tại, rồi khoá trước đó (nếu đặt). Không in token/khoá. */
 function decrypt(payload) {
-  const keys = [parseKey(process.env.TOKEN_ENCRYPTION_KEY ?? "", "TOKEN_ENCRYPTION_KEY")];
+  const currentRaw = process.env.TOKEN_ENCRYPTION_KEY;
+  if (!currentRaw) throw new Error("TOKEN_ENCRYPTION_KEY chưa được cấu hình");
+  const keys = [parseKey(currentRaw, "TOKEN_ENCRYPTION_KEY")];
   const previous = process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
   if (previous) keys.push(parseKey(previous, "TOKEN_ENCRYPTION_KEY_PREVIOUS"));
   for (const key of keys) {

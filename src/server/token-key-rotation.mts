@@ -26,8 +26,6 @@ export type RowPlan = {
   where: Partial<Record<TokenColumn, string>>;
   /** Ciphertext mới (khoá hiện tại) cho các cột đó. */
   data: Partial<Record<TokenColumn, string>>;
-  /** Loại của cả ba cột, để đếm. */
-  kinds: Record<TokenColumn, CipherKind>;
 };
 
 export type RotationSummary = {
@@ -38,19 +36,39 @@ export type RotationSummary = {
   written: number;
   /** Số dòng UPDATE ảnh hưởng 0 dòng vì giá trị đổi giữa chừng (app refresh token). */
   skippedConcurrent: number;
+  /** Số dòng mà updateRow ném lỗi. */
+  failed: number;
+  /** Số dòng lỗi theo nhãn lỗi (tên + mã, không có message). */
+  errorLabels: Record<string, number>;
   /** Số giá trị còn mã hoá bằng khoá cũ sau lần chạy này. */
   remainingPrevious: number;
 };
 
-export type UpdateRow = (where: Record<string, string>, data: Record<string, string>) => Promise<number>;
+export type UpdateRow = (
+  where: { id: string } & Partial<Record<TokenColumn, string>>,
+  data: Partial<Record<TokenColumn, string>>,
+) => Promise<number>;
+
+const HOSTNAME_PATTERN = /^[a-z0-9.-]+$/;
 
 export function validateRotationEnv(
   env: Record<string, string | undefined>,
   argv: string[],
 ): { current: Buffer; previous: Buffer; dbHost: string; apply: boolean } {
-  if (argv.length > 1 || (argv.length === 1 && argv[0] !== "--apply")) {
-    throw new Error("Tham số không hợp lệ. Chỉ chấp nhận không tham số (dry-run) hoặc đúng --apply.");
+  const usage =
+    "Tham số không hợp lệ. Chỉ chấp nhận không tham số (dry-run) hoặc --apply --expect-host=<hostname>.";
+  let apply = false;
+  let expectHost: string | null = null;
+  for (const arg of argv) {
+    if (arg === "--apply" && !apply) apply = true;
+    else if (arg.startsWith("--expect-host=") && expectHost === null) expectHost = arg.slice("--expect-host=".length);
+    else throw new Error(usage);
   }
+  if (expectHost !== null && !apply) throw new Error("--expect-host chỉ dùng cùng --apply.");
+  if (apply && !expectHost) {
+    throw new Error("--apply bắt buộc đi kèm --expect-host=<hostname> (hostname của database định ghi).");
+  }
+
   const currentRaw = env.TOKEN_ENCRYPTION_KEY;
   const previousRaw = env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
   if (!currentRaw) throw new Error("Thiếu TOKEN_ENCRYPTION_KEY (khoá mới).");
@@ -64,40 +82,68 @@ export function validateRotationEnv(
   if (!databaseUrl) throw new Error("Thiếu DATABASE_URL.");
   let dbHost: string;
   try {
-    dbHost = new URL(databaseUrl).host;
+    dbHost = new URL(databaseUrl).hostname;
   } catch {
     // Không đính kèm lỗi gốc: message của URL parser có thể chứa chuỗi kết nối.
-    throw new Error("DATABASE_URL không đúng định dạng URL.");
+    throw new Error("DATABASE_URL không đọc được host.");
   }
-  if (!dbHost) throw new Error("DATABASE_URL không có host.");
-  return { current, previous, dbHost, apply: argv[0] === "--apply" };
+  if (!HOSTNAME_PATTERN.test(dbHost)) throw new Error("DATABASE_URL không đọc được host.");
+  if (apply && expectHost !== dbHost) {
+    // Hostname không phải bí mật nên được in để người chạy đối chiếu.
+    throw new Error(`--expect-host (${String(expectHost)}) không khớp host của DATABASE_URL (${dbHost}).`);
+  }
+  return { current, previous, dbHost, apply };
 }
 
-/** Thử khoá hiện tại trước, rồi khoá cũ. */
+/** Giải mã đúng một lần mỗi giá trị: thử khoá hiện tại trước, rồi khoá cũ. */
+function classifyValue(value: string | null, keys: RotationKeys): { kind: CipherKind; previousPlain: string | null } {
+  if (!value) return { kind: "empty", previousPlain: null };
+  if (decryptWithKey(value, keys.current) !== null) return { kind: "current", previousPlain: null };
+  const plain = decryptWithKey(value, keys.previous);
+  if (plain !== null) return { kind: "previous", previousPlain: plain };
+  return { kind: "undecryptable", previousPlain: null };
+}
+
 export function classify(value: string | null, keys: RotationKeys): CipherKind {
-  if (!value) return "empty";
-  if (decryptWithKey(value, keys.current) !== null) return "current";
-  if (decryptWithKey(value, keys.previous) !== null) return "previous";
-  return "undecryptable";
+  return classifyValue(value, keys).kind;
 }
 
-/** Trả `null` nếu dòng không có cột nào cần đổi. */
-export function planRow(row: AccountRow, keys: RotationKeys): RowPlan | null {
+/** Phân loại ba cột của một dòng; giữ plaintext của các cột khoá cũ để mã hoá lại. */
+export function classifyRow(
+  row: AccountRow,
+  keys: RotationKeys,
+): { kinds: Record<TokenColumn, CipherKind>; previousPlain: Partial<Record<TokenColumn, string>> } {
+  const kinds: Record<TokenColumn, CipherKind> = {
+    access_token: "empty",
+    refresh_token: "empty",
+    id_token: "empty",
+  };
+  const previousPlain: Partial<Record<TokenColumn, string>> = {};
+  for (const column of TOKEN_COLUMNS) {
+    const result = classifyValue(row[column], keys);
+    kinds[column] = result.kind;
+    if (result.previousPlain !== null) previousPlain[column] = result.previousPlain;
+  }
+  return { kinds, previousPlain };
+}
+
+/** Luôn trả `kinds`; `plan` là `null` nếu dòng không có cột nào cần đổi. */
+export function planRow(
+  row: AccountRow,
+  keys: RotationKeys,
+): { kinds: Record<TokenColumn, CipherKind>; plan: RowPlan | null } {
+  const { kinds, previousPlain } = classifyRow(row, keys);
   const where: Partial<Record<TokenColumn, string>> = {};
   const data: Partial<Record<TokenColumn, string>> = {};
-  const kinds = {} as Record<TokenColumn, CipherKind>;
   for (const column of TOKEN_COLUMNS) {
-    const value = row[column];
-    const kind = classify(value, keys);
-    kinds[column] = kind;
-    if (kind !== "previous" || value === null) continue;
-    const plain = decryptWithKey(value, keys.previous);
-    if (plain === null) continue;
-    where[column] = value;
+    const plain = previousPlain[column];
+    const old = row[column];
+    if (plain === undefined || !old) continue;
+    where[column] = old;
     data[column] = encryptWithKey(plain, keys.current);
   }
-  if (Object.keys(data).length === 0) return null;
-  return { id: row.id, where, data, kinds };
+  if (Object.keys(data).length === 0) return { kinds, plan: null };
+  return { kinds, plan: { id: row.id, where, data } };
 }
 
 function emptyCounts(): Record<TokenColumn, Record<CipherKind, number>> {
@@ -108,9 +154,18 @@ function emptyCounts(): Record<TokenColumn, Record<CipherKind, number>> {
   return counts;
 }
 
+/** Chỉ tên lỗi và mã (nếu có), không bao giờ message. */
+function errorLabel(error: unknown): string {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  const code = (error as { code?: unknown; errorCode?: unknown } | null)?.code ??
+    (error as { errorCode?: unknown } | null)?.errorCode;
+  return typeof code === "string" || typeof code === "number" ? `${name} (code ${code})` : name;
+}
+
 /**
  * Duyệt từng dòng; khi `apply` thì gọi `updateRow({ id, ...ciphertextCũ }, dữLiệuMới)` và nhận số
- * dòng bị ảnh hưởng (như `updateMany().count`). Dry-run không gọi `updateRow`.
+ * dòng bị ảnh hưởng (như `updateMany().count`). Dry-run không gọi `updateRow`. Lỗi của một dòng
+ * được đếm vào `failed` rồi tiếp tục dòng khác.
  */
 export async function rotateAccounts(
   rows: readonly AccountRow[],
@@ -118,29 +173,35 @@ export async function rotateAccounts(
   options: { apply: boolean; updateRow: UpdateRow },
 ): Promise<RotationSummary> {
   const counts = emptyCounts();
+  const errorLabels: Record<string, number> = {};
   let rowsToRotate = 0;
   let written = 0;
   let skippedConcurrent = 0;
+  let failed = 0;
   let previousTotal = 0;
   let previousWritten = 0;
 
   for (const row of rows) {
-    const plan = planRow(row, keys);
-    const kinds = plan?.kinds ?? Object.fromEntries(TOKEN_COLUMNS.map((c) => [c, classify(row[c], keys)]));
+    const { kinds, plan } = planRow(row, keys);
     for (const column of TOKEN_COLUMNS) {
-      const kind = (kinds as Record<TokenColumn, CipherKind>)[column];
-      counts[column][kind] += 1;
-      if (kind === "previous") previousTotal += 1;
+      counts[column][kinds[column]] += 1;
+      if (kinds[column] === "previous") previousTotal += 1;
     }
     if (!plan) continue;
     rowsToRotate += 1;
     if (!options.apply) continue;
-    const affected = await options.updateRow({ id: plan.id, ...plan.where }, plan.data as Record<string, string>);
-    if (affected > 0) {
-      written += 1;
-      previousWritten += Object.keys(plan.data).length;
-    } else {
-      skippedConcurrent += 1;
+    try {
+      const affected = await options.updateRow({ id: plan.id, ...plan.where }, plan.data);
+      if (affected > 0) {
+        written += 1;
+        previousWritten += Object.keys(plan.data).length;
+      } else {
+        skippedConcurrent += 1;
+      }
+    } catch (error) {
+      failed += 1;
+      const label = errorLabel(error);
+      errorLabels[label] = (errorLabels[label] ?? 0) + 1;
     }
   }
 
@@ -150,8 +211,21 @@ export async function rotateAccounts(
     counts,
     written,
     skippedConcurrent,
+    failed,
+    errorLabels,
     remainingPrevious: previousTotal - previousWritten,
   };
+}
+
+function undecryptableTotal(summary: RotationSummary): number {
+  return TOKEN_COLUMNS.reduce((sum, c) => sum + summary.counts[c].undecryptable, 0);
+}
+
+/** 0: xong sạch. 2: còn việc hoặc cần chú ý (người chạy không được bỏ khoá cũ). */
+export function rotationExitCode(summary: RotationSummary, options: { apply: boolean }): 0 | 2 {
+  if (undecryptableTotal(summary) > 0 || summary.skippedConcurrent > 0 || summary.failed > 0) return 2;
+  if (options.apply && summary.remainingPrevious > 0) return 2;
+  return 0;
 }
 
 const KIND_LABELS: Record<CipherKind, string> = {
@@ -161,10 +235,9 @@ const KIND_LABELS: Record<CipherKind, string> = {
   empty: "trống",
 };
 
-/** Chuỗi nhiều dòng cho người chạy: chỉ số đếm và host, không có dữ liệu nhạy cảm. */
-export function formatSummary(summary: RotationSummary, options: { apply: boolean; dbHost: string }): string {
+/** Chuỗi nhiều dòng cho người chạy: chỉ số đếm, không có dữ liệu nhạy cảm (host in ở script). */
+export function formatSummary(summary: RotationSummary, options: { apply: boolean }): string {
   const lines = [
-    `Database: ${options.dbHost}`,
     `Chế độ: ${options.apply ? "APPLY (có ghi)" : "dry-run (không ghi gì)"}`,
     `Tổng số dòng Account: ${summary.totalRows}`,
   ];
@@ -174,17 +247,18 @@ export function formatSummary(summary: RotationSummary, options: { apply: boolea
   }
   lines.push(`Số dòng cần mã hoá lại bằng khoá mới: ${summary.rowsToRotate}`);
 
-  const undecryptable = TOKEN_COLUMNS.reduce((sum, c) => sum + summary.counts[c].undecryptable, 0);
+  const undecryptable = undecryptableTotal(summary);
   if (undecryptable > 0) {
     lines.push(
-      `Cảnh báo: ${undecryptable} giá trị không giải mã được bằng khoá nào, script không đụng tới (người dùng đó phải kết nối Google lại).`,
+      `Cảnh báo: ${undecryptable} giá trị không giải mã được bằng khoá nào, script không đụng tới. ` +
+        "Có thể đã nhập nhầm khoá cũ/mới, hoặc người dùng đó phải kết nối Google lại. Chưa được bỏ khoá cũ.",
     );
   }
 
   if (!options.apply) {
     lines.push(
       summary.rowsToRotate > 0
-        ? "Đây là dry-run, chưa ghi gì. Đối chiếu host ở trên rồi chạy lại với --apply để ghi."
+        ? "Đây là dry-run, chưa ghi gì. Đối chiếu host đã in rồi chạy lại với: --apply --expect-host=<hostname>"
         : "Đây là dry-run. Không có dòng nào cần đổi.",
     );
     return lines.join("\n");
@@ -196,10 +270,19 @@ export function formatSummary(summary: RotationSummary, options: { apply: boolea
       `Bỏ qua ${summary.skippedConcurrent} dòng vì giá trị đã đổi giữa chừng (app vừa refresh token). Hãy chạy lại script.`,
     );
   }
-  if (summary.remainingPrevious === 0) {
+  if (summary.failed > 0) {
+    const detail = Object.entries(summary.errorLabels)
+      .map(([label, n]) => `${label} x${n}`)
+      .join(", ");
+    lines.push(`Lỗi khi ghi ${summary.failed} dòng (${detail}). Hãy chạy lại script.`);
+  }
+  const clean = summary.remainingPrevious === 0 && undecryptable === 0 && summary.skippedConcurrent === 0 && summary.failed === 0;
+  if (clean) {
     lines.push("Không còn giá trị nào dùng khoá cũ: có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS rồi redeploy.");
-  } else {
+  } else if (summary.remainingPrevious > 0) {
     lines.push(`Còn ${summary.remainingPrevious} giá trị dùng khoá cũ: chưa được bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS.`);
+  } else {
+    lines.push("Chưa được bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS cho đến khi xử lý các mục ở trên.");
   }
   return lines.join("\n");
 }
