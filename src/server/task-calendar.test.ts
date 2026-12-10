@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "@/domain/types";
 
-const { db, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
-  db: { task: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() } },
+const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
+  // Không có `activity` trên `db`: ghi activity phải đi qua `tx` trong `$transaction`.
+  db: { task: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() }, $transaction: vi.fn() },
+  // `tx.task.updateMany` chuyển tiếp sang `db.task.updateMany` (đặt ở beforeEach), để các kiểm tra cũ trên
+  // `task.updateMany` (tham số, số lần, thứ tự) vẫn đúng; kiểm "ghi trong tx" bằng `tx.task.updateMany`.
+  tx: { task: { updateMany: vi.fn() }, activity: { createMany: vi.fn() } },
   getTask: vi.fn(),
   deleteTask: vi.fn(),
   deleteSpace: vi.fn(),
@@ -113,6 +117,9 @@ let allowGoogleModule = false;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  db.$transaction.mockImplementation(async (fn: (client: typeof tx) => unknown) => fn(tx));
+  tx.task.updateMany.mockImplementation((args: unknown) => task.updateMany(args));
+  tx.activity.createMany.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }));
   allowGoogleModule = false;
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -474,6 +481,130 @@ describe("enableTaskCalendar", () => {
   });
 });
 
+describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
+  function arrangeWin(deps: ReturnType<typeof makeDeps>, existing: string | null = null): void {
+    task.findFirst.mockResolvedValue(row({ calendarEventId: existing }));
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: existing ?? NEW_EVENT });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(makeTask({ addToCalendar: true }));
+  }
+
+  function expectEnabledRow(): void {
+    expect(tx.activity.createMany).toHaveBeenCalledTimes(1);
+    const { data } = tx.activity.createMany.mock.calls[0][0] as { data: unknown[] };
+    expect(data).toEqual([
+      {
+        userId: USER,
+        type: "task_updated",
+        entityId: ID,
+        meta: { message: "Bật đồng bộ lịch" },
+        createdAt: expect.any(Date),
+      },
+    ]);
+  }
+
+  it("count > 0 → ghi id + 1 dòng \"Bật đồng bộ lịch\" trong cùng transaction, sau updateMany", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps);
+
+    expect((await enableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.task.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: USER, calendarEventId: null, dueDate: { not: null } },
+      data: { calendarEventId: NEW_EVENT },
+    });
+    expectEnabledRow();
+    expect(tx.task.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.activity.createMany.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("bật lại công việc đang bật (đã có id) → vẫn ghi 1 dòng", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps, OLD_EVENT);
+
+    expect((await enableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+    expectEnabledRow();
+  });
+
+  it("count 0 (thua đua) → không ghi activity", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValueOnce(row()).mockResolvedValueOnce({ calendarEventId: "winnerevent" });
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(makeTask({ addToCalendar: true }));
+
+    expect((await enableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("not_found / no_due_date → không mở transaction, không ghi", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(row({ dueDate: null }));
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "no_due_date" });
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["not_connected", "error"] as const)("Google trả %s → không mở transaction, không ghi", async (kind) => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue(row());
+    deps.upsertEvent.mockResolvedValue({ kind });
+
+    expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: kind });
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("transaction ném + sự kiện vừa tạo mới → xoá best-effort sự kiện mới rồi ném lại lỗi gốc", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps);
+    const failure = new Error("db down");
+    tx.activity.createMany.mockRejectedValue(failure);
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+
+    await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(deps.deleteEvent).toHaveBeenCalledTimes(1);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(getTask).not.toHaveBeenCalled();
+  });
+
+  it("transaction ném + xoá bù cũng ném → vẫn ném lỗi gốc, log một dòng (op enable)", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps);
+    const failure = new Error("db down");
+    db.$transaction.mockRejectedValue(failure);
+    deps.deleteEvent.mockRejectedValue(new Error("google down"));
+
+    await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][1]).toEqual({ userId: USER, taskId: ID, op: "enable", error: "Error" });
+  });
+
+  it("transaction ném khi source đã có sự kiện (cập nhật sự kiện cũ) → không xoá, ném lại", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps, OLD_EVENT);
+    const failure = new Error("db down");
+    tx.activity.createMany.mockRejectedValue(failure);
+
+    await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+});
+
 describe("disableTaskCalendar", () => {
   it("không có công việc → not_found, không gọi Google", async () => {
     const deps = makeDeps();
@@ -558,6 +689,92 @@ describe("disableTaskCalendar", () => {
     getTask.mockResolvedValue(null);
 
     expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("disableTaskCalendar ghi activity task_updated (T044)", () => {
+  it.each(["ok", "gone", "not_connected"] as const)(
+    "có id, delete %s, count > 0 → bỏ id + 1 dòng \"Tắt đồng bộ lịch\" trong cùng transaction",
+    async (kind) => {
+      const deps = makeDeps();
+      task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+      deps.deleteEvent.mockResolvedValue({ kind });
+      task.updateMany.mockResolvedValue({ count: 1 });
+      getTask.mockResolvedValue(makeTask());
+
+      expect((await disableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.task.updateMany).toHaveBeenCalledWith({
+        where: { id: ID, userId: USER, calendarEventId: OLD_EVENT },
+        data: { calendarEventId: null },
+      });
+      expect(tx.activity.createMany).toHaveBeenCalledTimes(1);
+      expect(tx.activity.createMany.mock.calls[0][0]).toEqual({
+        data: [
+          {
+            userId: USER,
+            type: "task_updated",
+            entityId: ID,
+            meta: { message: "Tắt đồng bộ lịch" },
+            createdAt: expect.any(Date),
+          },
+        ],
+      });
+      expect(deps.deleteEvent.mock.invocationCallOrder[0]).toBeLessThan(db.$transaction.mock.invocationCallOrder[0]);
+      expect(tx.task.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.activity.createMany.mock.invocationCallOrder[0],
+      );
+    },
+  );
+
+  it("không có id → không mở transaction, không ghi", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: null });
+    getTask.mockResolvedValue(makeTask());
+
+    expect((await disableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("count 0 (đã đổi đồng thời) → không ghi", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(makeTask());
+
+    expect((await disableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+
+    expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("delete error → không mở transaction, không ghi", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "error" });
+
+    expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "error" });
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("transaction ném → ném lại, không đọc lại task", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    const failure = new Error("db down");
+    tx.activity.createMany.mockRejectedValue(failure);
+
+    await expect(disableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(getTask).not.toHaveBeenCalled();
   });
 });
 
