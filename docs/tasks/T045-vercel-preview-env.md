@@ -135,7 +135,7 @@ Bỏ qua: câu "ai push được nhánh đọc được biến Preview" là suy 
 
 **Tài liệu đã cập nhật:** 01 (môi trường, biến, chế độ chạy), 02 (redirect URI), 03 (Neon `dev` dùng chung), 04 (`env.ts`), 08 (mục 7 Dựng Preview, lưu ý bảo mật), `.env.example`, `.env.production.example`, `docs/tasks/README.md`.
 
-**Merge vào develop:** commit `<hash>`, 2026-12-10
+**Merge vào develop:** commit `e230232`, 2026-12-10 (trước đó gộp `develop` vào nhánh ở `c95606f` để giữ cả dòng T044 của nhiệm vụ khác trong README)
 
 **Sheet nhiệm vụ:** dòng T63 cập nhật sau merge, sau khi người dùng trả lời câu hỏi push (bước 7, mục 8; kết quả nêu trong báo cáo cuối lượt).
 
