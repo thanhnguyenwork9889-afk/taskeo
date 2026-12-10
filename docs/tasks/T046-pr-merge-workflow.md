@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
@@ -43,8 +43,8 @@ Hiện trạng đã kiểm (2026-12-10):
 - Vercel Preview cho PR: cấu hình ở T045 (08 mục 7); T046 chỉ dẫn người dùng xem link Preview Vercel gắn vào PR.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] SKILL.md và 07 không còn bước nào Claude `git merge` vào `develop` hay `main` ở máy, và không còn commit `record merge` lên `develop` (grep `merge --no-ff`, `record merge`, `git switch main` chỉ còn trong ngữ cảnh "không làm").
-- [ ] SKILL.md bước 7 có hai lượt A/B như phạm vi, có nhánh "không có `gh`" (URL compare + nội dung PR soạn sẵn), và có trạng thái `pr-open`; `_template.md`, README, 07 dùng cùng tên trạng thái.
+- [ ] SKILL.md và 07 không còn bước nào Claude `git merge` vào `develop` hay `main` ở máy, và không còn commit `record merge` lên `develop` (grep `record merge`, `git switch main` chỉ còn trong ngữ cảnh "không làm"; `merge --no-ff` chỉ còn ở lệnh gộp `origin/develop` **vào nhánh nhiệm vụ** — lượt A bước 4 — và câu lịch sử "các nhiệm vụ trước T046"). Sửa chữ tiêu chí ở bước 5 (R14).
+- [ ] SKILL.md bước 7 có hai lượt A/B như phạm vi, có nhánh "không có `gh`" (URL compare + nội dung PR soạn sẵn), và trạng thái `done` ghi từ commit `final summary` (bỏ `pr-open` ở bước 5, R3); `_template.md`, README, 07 dùng cùng tên trạng thái.
 - [ ] Khởi tạo lấy mã theo `origin/develop` + nhánh ở máy và trên `origin`; thử bằng lệnh ở máy hiện tại ra đúng `T048` (T047 đã có nhánh `feat/T047-token-key-rotation`). Ghi lệnh + kết quả ở mục 3.
 - [ ] `.github/pull_request_template.md` tồn tại, checklist khớp tab Review code (không chép nguyên văn sheet).
 - [ ] `node .claude/hooks/protect-main.test.mjs` vẫn xanh; 4 lệnh (typecheck, lint, test, build) xanh.
@@ -61,11 +61,6 @@ Lập bởi `planner` (2026-12-10). Nhiệm vụ chỉ sửa tài liệu quy tr�
 | P1 | Frontmatter `description` (merge qua PR). Luật cứng 3–4 (chỉ merge vào `develop` qua PR do người dùng bấm Merge, merge commit; mỗi lần push đều hỏi). Khởi tạo bước 3: cấp mã bằng lệnh dưới; ghi chú worktree | `.claude/skills/task/SKILL.md` | tự làm | `merge --no-ff` chỉ còn ngữ cảnh "không làm"; có `for-each-ref` và `10#` |
 | P2 | Bước 7 thành **lượt A / lượt B** (luồng dưới); bỏ `record merge`; mẫu ghi chú sheet `đã merge vào develop qua PR #N (<hash>)` | SKILL.md | tự làm | `record merge` → 0 dòng (trừ câu "không còn"); có `is-ancestor`, `remote get-url origin`, `compare/develop...`, `pr-open`; không hardcode owner/repo |
 | P3 | `continue` nhận biết lượt B; Release qua PR `develop` → `main` (bỏ `git switch main && git merge`); báo cáo cuối lượt thêm "chờ người dùng merge PR" | SKILL.md | tự làm | `git switch main`, `merge --no-ff develop` → 0; có `compare/main...develop` / `--base main` |
-| P4 | `b5cf83c` | `pr-open` có ở `_template.md` và README; "Merge vào develop" → 0; cột README đổi thành *PR / merge*, khớp tên cột SKILL.md bước 7 lượt A mục 8 | — chỉ docs, 4 lệnh ở P8 | — | — | — |
-| P5 | `d82c901` | 07: `record merge`, `git switch main` → 0; `--no-ff` chỉ còn câu lịch sử "các nhiệm vụ trước T046"; có mục *Pull Request* (ai làm gì, không có `gh`, Preview, merge commit, sau merge, checklist GitHub kèm *không* bật *Require linear history*, chỉ bật protection sau khi T046 merge), `pr-open`, cấp mã tránh trùng, bảng Lệnh | — chỉ docs, 4 lệnh ở P8 | — | — | — |
-| P6 | `9f27bfa` | `.github/pull_request_template.md` tạo mới; checklist rút từ tab *Review code* (tiêu chí, 4 lệnh, review, tự đọc diff, secret, API auth/userId/Zod, migration, docs, demo/misconfigured), không chép nguyên văn | — chỉ docs, 4 lệnh ở P8 | — | — | — |
-| P7 | `4b052c6` | `08-deploy.md` dòng T72 trỏ `07-workflow.md#pull-request` | — chỉ docs, 4 lệnh ở P8 | — | — | — |
-| P8 | `ecdabb5` | kiểm chéo: `pr-open` có ở SKILL / 07 / template / README, cột *PR / merge* khớp SKILL ↔ README, anchor `#pull-request` có; sửa thêm `README.md` gốc dòng 07; khối cấp mã trích từ SKILL.md → `T048`; `node .claude/hooks/protect-main.test.mjs` 41/41. Typecheck lần đầu đỏ (`PageProps` / `LayoutProps` không có) vì worktree mới chưa có `.next/types`, chạy lại sau build thì xanh — không do T046 (không đổi `src/`) | — | ✅ | ✅ | ✅ 4531/4531 | ✅ |
 | P4 | `_template.md`: *Trạng thái* thêm `pr-open`; mục 7 `**Pull Request:** <link> · merge commit: (ghi vào sheet)`. README: dòng giải thích đầu bảng (cấp mã, trạng thái), tiêu đề cột *Merge vào develop* → *PR / merge*; dòng cũ giữ hash | `docs/tasks/_template.md`, `docs/tasks/README.md` | tự làm | `pr-open` có ở cả hai; "Merge vào develop" → 0 |
 | P5 | 07: sơ đồ nhánh, gạch đầu dòng nhánh, bảng 7 bước (bước 7 = PR), mục mới **Pull Request** (ai làm gì, không có `gh`, xem Preview, merge commit, sau merge, checklist GitHub cho người dùng + chỉ bật protection `develop` sau khi T046 merge, không bật *Require linear history*), trạng thái, mục Sheet (lượt B), bảng Lệnh, cấp mã tránh trùng; ghi kẽ hở `git push origin HEAD:develop` để branch protection chặn | `docs/07-workflow.md` | tự làm | `merge --no-ff`, `record merge`, `git switch main` chỉ còn ngữ cảnh "không làm"; đối chiếu tên bước / trạng thái / lệnh với SKILL.md |
 | P6 | PR template: mục tiêu + link file nhiệm vụ, cách test, link Preview, checklist rút gọn (tiêu chí, 4 lệnh, review, docs, không secret, migration đã áp lên Neon `dev`) | `.github/pull_request_template.md` (mới) | tự làm | file tồn tại; khớp ý tab Review code, không chép nguyên văn |
@@ -113,6 +108,11 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 | P1 | `a4833ae` | chạy khối lệnh cấp mã trích từ SKILL.md → `T048`; grep `for-each-ref`, `10#` có; `merge --no-ff` còn ở bước 7 / Release (P2, P3 sửa) | — chỉ docs, 4 lệnh chạy ở P8 | — | — | — |
 | P2 | `bd5c502` | thử lệnh lượt B trên merge T045: tìm merge commit theo cha thứ hai ra `e230232`, `is-ancestor` đúng, đỉnh T046 báo chưa merge; `remote get-url` + sed ra owner/repo; grep: `record merge` 0, có `is-ancestor` / `remote get-url origin` / `compare/develop...` / `pr-open`, không hardcode owner/repo; `merge --no-ff` còn ở lượt A bước 4 (gộp develop *vào nhánh*) và Release (P3) | — chỉ docs, 4 lệnh ở P8 | — | — | — |
 | P3 | `f625c6d` | grep SKILL.md: `git switch main`, `merge --no-ff develop`, `record merge` → 0; có `compare/main...develop` và `--base main`; `merge --no-ff` chỉ còn ở lượt A bước 4 (gộp `origin/develop` vào nhánh nhiệm vụ) | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P4 | `b5cf83c` | `pr-open` có ở `_template.md` và README; "Merge vào develop" → 0; cột README đổi thành *PR / merge*, khớp tên cột SKILL.md bước 7 lượt A mục 8 | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P5 | `d82c901` | 07: `record merge`, `git switch main` → 0; `--no-ff` chỉ còn câu lịch sử "các nhiệm vụ trước T046"; có mục *Pull Request* (ai làm gì, không có `gh`, Preview, merge commit, sau merge, checklist GitHub kèm *không* bật *Require linear history*, chỉ bật protection sau khi T046 merge), `pr-open`, cấp mã tránh trùng, bảng Lệnh | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P6 | `9f27bfa` | `.github/pull_request_template.md` tạo mới; checklist rút từ tab *Review code* (tiêu chí, 4 lệnh, review, tự đọc diff, secret, API auth/userId/Zod, migration, docs, demo/misconfigured), không chép nguyên văn | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P7 | `4b052c6` | `08-deploy.md` dòng T72 trỏ `07-workflow.md#pull-request` | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P8 | `ecdabb5` | kiểm chéo: `pr-open` có ở SKILL / 07 / template / README, cột *PR / merge* khớp SKILL ↔ README, anchor `#pull-request` có; sửa thêm `README.md` gốc dòng 07; khối cấp mã trích từ SKILL.md → `T048`; `node .claude/hooks/protect-main.test.mjs` 41/41. Typecheck lần đầu đỏ (`PageProps` / `LayoutProps` không có) vì worktree mới chưa có `.next/types`, chạy lại sau build thì xanh — không do T046 (không đổi `src/`) | — | ✅ | ✅ | ✅ 4531/4531 | ✅ |
 
 ## 4. Review code
 
@@ -142,11 +142,33 @@ Tương thích hook: `layer-reviewer` đối chiếu từng lệnh trong skill v
 
 ## 5. Fix bug
 
+Commit trước bước 5: `79ec827`. Mọi sửa trong một commit (`fix(T046): address review findings`, hash ở mục 6).
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: Khởi tạo tạo nhánh bằng `git switch --no-track -c <nhánh> origin/develop` (không `switch develop`); lượt B mục 4 tìm thư mục giữ `develop` bằng `git worktree list --porcelain` → không có thì `git fetch origin develop:develop`, có và sạch thì `git -C <thư mục> pull --ff-only`, có mà bẩn thì báo người dùng. Release bước 3 dùng cùng cách (R16) | bước 5 |
+| R2 | đã sửa: `continue` chỉ còn quy tắc "`done` + nhánh ở máy còn → lượt B"; lượt B bước 2 phân loại khi chưa merge: chưa lên `origin` → lượt A bước 5, chưa có link → lượt A bước 7, có PR → hỏi (chờ / sửa / đóng / squash) | bước 5 |
+| R3 | đã sửa: *Trạng thái* = `done` ngay ở commit `final summary` (commit đầu có trong PR); commit link PR chỉ làm khi PR còn mở, đã merge thì link vào sheet. Bỏ trạng thái `pr-open` ở SKILL, 07, `_template.md`, README | bước 5 |
+| R4 | đã sửa: `$((10#${max:-0} + 1))`; thử trong repo rỗng ra `T001`, repo này ra `T048` | bước 5 |
+| R5 | đã sửa: `sed -E 's#^.*github\.com[:/]+##; s#/+$##; s#\.git$##'`, ghi chú không in URL gốc; thử 7 dạng URL (https, không `.git`, scp, `user@`, `user:token@`, `ssh://`, `/` cuối) đều ra `o/r`, không lộ token | bước 5 |
+| R6 | đã sửa: `R=$(git rev-parse --verify -q "origin/<nhánh>") \|\| R=`; khác TIP mà TIP là tổ tiên → hỏi rồi `merge --ff-only`; không phải → dừng (force push). Thử với nhánh không tồn tại: `R` rỗng, không in lỗi | bước 5 |
+| R7 | đã sửa: fallback `git log --merges --ancestry-path --reverse … \| head -1` + kiểm subject `Merge pull request #N`; rỗng → dừng hỏi. Thử trên T045 cả hai cách ra `e230232` | bước 5 |
+| R8 | đã sửa: mục *PR cần sửa* (về `5-fix`, sửa + review lại, chạy lại lượt A, push mới phải hỏi) và *PR bị đóng* (báo, hỏi, không xoá nhánh) trong SKILL và 07 | bước 5 |
+| R9 | đã sửa: lượt B bước 2 xác nhận squash / rebase bằng `git cherry origin/develop "$TIP"`, hash squash vào sheet, `branch -D` chỉ khi người dùng đồng ý, nhắc checklist GitHub | bước 5 |
+| R10 | đã sửa: Release bước 4 kiểm `git diff --name-only origin/main..origin/develop -- prisma/migrations`, nhắc áp migration lên Neon `main` (08 mục 5) trước khi bấm Merge, ghi vào mô tả PR; 07 thêm đoạn *Release có migration*; báo cáo cuối lượt nêu việc này | bước 5 |
+| R11 | đã sửa: lượt A bước 2 đánh dấu "chờ PR"; lượt B bước 6 đối chiếu lại, ghi kết quả / "chưa kiểm" vào ghi chú sheet và báo cáo | bước 5 |
+| R12 | đã sửa (rẻ): awk xét mọi cha từ thứ hai trở đi | bước 5 |
+| R13 | đã sửa (rẻ): `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` (exit 2 = không còn; thử ra 2); lượt B bước 5 nói chuyển thư mục khỏi nhánh trước `branch -d` | bước 5 |
+| R14 | đã sửa: chữ tiêu chí 1–2 ở mục 1 (ngoại lệ gộp `origin/develop` vào nhánh; bỏ `pr-open`) | bước 5 |
+| R15 | đã sửa: 07 dòng 18 "bắt hỏi lại (không chặn hẳn; không bắt push / merge vào `develop`)". Comment đầu `protect-main.mjs`: để sau (ngoài phạm vi, không sửa hook) | bước 5 |
+| R16 | đã sửa cùng R1 | bước 5 |
+| R17 | đã sửa: 07 ghi "repo của remote `origin`" thay tên repo cố định | bước 5 |
 
-Kết quả 4 lệnh sau khi sửa:
+Sửa thêm ngoài bảng: bảng mục 3 có các dòng P4–P8 bị chèn nhầm vào bảng kế hoạch mục 2 (script chèn tìm nhầm dòng P3 của kế hoạch) — đã chuyển về mục 3, nội dung không đổi.
+
+Thử lệnh sau khi sửa: khối cấp mã trích từ SKILL.md → `T048` (repo rỗng → `T001`); `node .claude/hooks/protect-main.test.mjs` 41/41.
+
+Kết quả 4 lệnh sau khi sửa (`verifier`): typecheck ✅ · lint ✅ · test ✅ 4531/4531 · build ✅.
 
 ## 6. Review lại
 

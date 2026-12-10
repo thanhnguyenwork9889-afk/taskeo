@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `loai/T000-slug` |
 | Tạo từ | `develop` @ `<commit>` |
-| Trạng thái | 1-docs · 2-plan · 3-build · 4-review · 5-fix · 6-rereview · 7-final · pr-open · done |
+| Trạng thái | 1-docs · 2-plan · 3-build · 4-review · 5-fix · 6-rereview · 7-final · done |
 | Ngày tạo | YYYY-MM-DD |
 
 Nguồn: sheet nhiệm vụ, dòng **T<xx>** "<tên dòng>" · hoặc: không có dòng trong sheet (<lý do / người dùng đề nghị>).

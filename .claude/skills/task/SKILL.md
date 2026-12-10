@@ -21,7 +21,7 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 Đọc `$ARGUMENTS`:
 
 - `new [--yes] <mô tả>` → **Khởi tạo**, rồi bước 1–2. Có `--yes` thì không chờ duyệt kế hoạch.
-- `continue [T00x]` → tìm nhiệm vụ (theo mã, hoặc theo nhánh hiện tại), đọc dòng *Trạng thái* trong file nhiệm vụ, chạy tiếp từ bước đó. *Trạng thái* `pr-open` → tiếp lượt A của bước 7 (chưa push / chưa có link PR). *Trạng thái* `pr-open` hoặc `done` mà nhánh nhiệm vụ ở máy vẫn còn → **lượt B** của bước 7 (người dùng đã / sắp bấm Merge). `done` và nhánh đã xoá → báo nhiệm vụ đã xong, không làm gì.
+- `continue [T00x]` → tìm nhiệm vụ (theo mã, hoặc theo nhánh hiện tại), đọc dòng *Trạng thái* trong file nhiệm vụ, chạy tiếp từ bước đó. *Trạng thái* `done` mà nhánh nhiệm vụ ở máy vẫn còn → **lượt B** của bước 7; bước 2 của lượt B tự nhận ra lượt A chưa xong (chưa push, chưa có PR) và quay về đúng bước. `done` và nhánh đã xoá → báo nhiệm vụ đã xong, không làm gì.
 - `status` → in bảng trong `docs/tasks/README.md` kèm nhánh hiện tại và `git status --short`. Không sửa gì.
 - `release` → xem mục **Release**.
 - Không có tham số → hỏi người dùng muốn `new` hay `continue`.
@@ -29,7 +29,7 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 ## Khởi tạo (`new`)
 
 1. `git status --short` phải sạch; nếu không, dừng và hỏi người dùng (commit, stash, hay bỏ).
-2. `git switch develop`. Nếu `develop` có upstream thì `git pull --ff-only`; nếu pull lỗi, dừng và báo. `develop` đang mở ở worktree khác → `git fetch origin develop:develop` rồi tạo nhánh từ `develop` (bước 5 dùng `git switch -c <nhánh> develop`).
+2. `git fetch origin --prune`. Nhánh mới tạo từ `origin/develop` (bước 5), không cần `git switch develop` — lệnh đó bị từ chối khi `develop` đang mở ở worktree khác. Muốn cập nhật cả `develop` ở máy thì làm như bước 7 lượt B mục 4.
 3. Mã mới = mã lớn nhất + 1, định dạng `T` + 3 chữ số. "Lớn nhất" tính trên **cả** `docs/tasks/README.md` của `origin/develop` và `develop` ở máy **và** tên nhánh ở máy / trên `origin` dạng `*/T<số>-*` — vì có thể có phiên khác đang làm song song (sự cố trùng T044, 2026-12-10). Lệnh (Git Bash):
    ```bash
    git fetch origin --prune --quiet
@@ -38,12 +38,12 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
           git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin \
            | grep -oE '/T[0-9]{3}-' | grep -oE '[0-9]{3}' )
    max=$(printf '%s\n' $max | sort -n | tail -1)
-   printf 'T%03d\n' $((10#$max + 1))
+   printf 'T%03d\n' $((10#${max:-0} + 1))
    ```
-   `10#` là bắt buộc (thiếu nó Bash đọc `047` là số hệ 8).
+   `10#` là bắt buộc (thiếu nó Bash đọc `047` là số hệ 8); `${max:-0}` cho repo chưa có mã nào.
 4. Chọn loại (`feat` `fix` `refactor` `docs` `test` `chore` `perf` `ci`) và slug tiếng Anh ngắn, chữ thường, gạch nối.
-5. `git switch -c <loại>/T<số>-<slug>`.
-6. Chép `docs/tasks/_template.md` thành `docs/tasks/T<số>-<slug>.md`, điền bảng đầu (nhánh, commit của develop, ngày hôm nay). Thêm một dòng vào `docs/tasks/README.md`.
+5. `git switch --no-track -c <loại>/T<số>-<slug> origin/develop` (`--no-track` để nhánh không nhận `origin/develop` làm upstream; upstream đặt ở lần `git push -u` của bước 7).
+6. Chép `docs/tasks/_template.md` thành `docs/tasks/T<số>-<slug>.md`, điền bảng đầu (nhánh, commit của `origin/develop`, ngày hôm nay). Thêm một dòng vào `docs/tasks/README.md`.
 7. Tìm dòng tương ứng trong **sheet nhiệm vụ** (xem mục *Sheet nhiệm vụ* dưới) và ghi vào dòng *Nguồn* của file nhiệm vụ (`sheet nhiệm vụ, dòng T<xx>`, hoặc `không có dòng trong sheet`). Có dòng mà *Trạng thái* chưa phải `Đang làm` → đổi thành `Đang làm` (không sửa được → nhờ người dùng tự đổi).
 
 ## Bước 1 · Docs
@@ -106,42 +106,61 @@ Chạy lại đúng các reviewer ở bước 4 trên diff của bước 5 (`git
 
 Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng; người dùng xem PR (và bản Vercel Preview của nó) và **tự bấm Merge** trên GitHub; **lượt B** chạy ở lần `/task continue` sau đó. Claude không merge vào `develop` ở máy và không commit gì lên `develop`.
 
+*Trạng thái* chuyển `done` ngay ở commit `final summary` (lượt A bước 3): người dùng có thể bấm Merge bất cứ lúc nào sau khi push, nên commit đầu tiên có trong PR đã phải mang trạng thái đúng. Link PR là phần bổ sung (bước 8).
+
 ### Lượt A · trước PR
 
 1. `verifier` lần cuối; cả 4 lệnh phải xanh.
-2. Đối chiếu từng tiêu chí nghiệm thu ở mục 1, đánh dấu cái đã đạt. Cái nào chưa đạt (trừ tiêu chí chỉ kiểm được sau merge / trên Preview — ghi rõ "chờ PR") → chưa mở PR; báo người dùng.
-3. Cập nhật tài liệu đánh số bị ảnh hưởng (01, 02, 03, 04, 06). Điền mục 7 (dòng *Pull Request* để trống), *Trạng thái* = `pr-open` trong file nhiệm vụ và README. Commit `docs(T<số>): final summary`.
+2. Đối chiếu từng tiêu chí nghiệm thu ở mục 1, đánh dấu cái đã đạt. Tiêu chí chỉ kiểm được trên Preview / sau merge → ghi "chờ PR" cạnh nó (lượt B đối chiếu lại). Cái nào chưa đạt mà không phải "chờ PR" → chưa mở PR; báo người dùng.
+3. Cập nhật tài liệu đánh số bị ảnh hưởng (01, 02, 03, 04, 06). Điền mục 7 (dòng *Pull Request*: "điền khi mở PR"), *Trạng thái* = `done` trong file nhiệm vụ và README. Commit `docs(T<số>): final summary`.
 4. Gộp `develop` mới nếu nó đã đi trước nhánh:
    ```bash
    git fetch origin --prune
    git merge-base --is-ancestor origin/develop HEAD || git merge --no-ff origin/develop -m "merge: develop into <nhánh>"
    ```
-   Xung đột → xem `git diff --name-only --diff-filter=U`: chỉ có file nhiệm vụ của mình hoặc `docs/tasks/README.md` (giữ dòng của cả hai bên) thì tự giải rồi commit; có file khác → `git merge --abort`, dừng, hỏi người dùng. `develop` mang code mới vào → chạy lại `verifier`.
-5. Hỏi người dùng cho push **một lần cho cả lượt A** (nêu rõ: push nhánh `<nhánh>` lên `origin` hai lần — trước khi mở PR và sau khi ghi link PR). Chưa được đồng ý → dừng ở đây, *Trạng thái* giữ `pr-open`.
+   Lệnh `merge` này gộp `develop` **vào nhánh nhiệm vụ** (được phép), không phải merge vào `develop`. Xung đột → xem `git diff --name-only --diff-filter=U`: chỉ có file nhiệm vụ của mình hoặc `docs/tasks/README.md` (giữ dòng của cả hai bên) thì tự giải rồi commit; có file khác → `git merge --abort`, dừng, hỏi người dùng. `develop` mang code mới vào → chạy lại `verifier`.
+5. Hỏi người dùng cho push **một lần cho cả lượt A** (nêu rõ: push nhánh `<nhánh>` lên `origin`, và một lần nữa ở bước 8 nếu PR còn mở). Chưa được đồng ý → dừng ở đây.
 6. `git push -u origin <nhánh>`.
-7. Mở PR vào `develop`. Tiêu đề: `<loại>(T<số>): <tên nhiệm vụ>` (tên lấy từ dòng `# T<số> · …`). Mô tả theo `.github/pull_request_template.md`, điền từ file nhiệm vụ: mục tiêu, tiêu chí nghiệm thu, tóm tắt mục 7, cách kiểm, link file nhiệm vụ trên nhánh; kết thúc bằng dòng ghi công Claude Code. Soạn vào file trong scratchpad.
+7. Mở PR vào `develop`. Tiêu đề: `<loại>(T<số>): <tên nhiệm vụ>` (tên lấy từ dòng `# T<số> · …`). Mô tả theo `.github/pull_request_template.md`, điền từ file nhiệm vụ: mục tiêu, tiêu chí nghiệm thu (kể cả "chờ PR"), tóm tắt mục 7, cách kiểm, đường dẫn file nhiệm vụ; kết thúc bằng dòng ghi công Claude Code. Soạn vào file trong scratchpad.
    - Có `gh` (`command -v gh` và `gh auth status` thành công): `gh pr create --base develop --head <nhánh> --title "…" --body-file <file>`.
-   - Không có `gh`: lấy `<owner/repo>` bằng `git remote get-url origin | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##'`, đưa người dùng URL `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` kèm tiêu đề và mô tả soạn sẵn (trong code block để dán), nhắc chọn base `develop`, và xin người dùng dán link PR sau khi tạo. Chưa có link → dừng lượt, lần sau tiếp từ bước 8.
+   - Không có `gh`: lấy `<owner/repo>` bằng `git remote get-url origin | sed -E 's#^.*github\.com[:/]+##; s#/+$##; s#\.git$##'` (bỏ cả phần `user:token@` nếu có, không in URL gốc), đưa người dùng URL `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` kèm tiêu đề và mô tả soạn sẵn (trong code block để dán), nhắc chọn base `develop`, và xin người dùng dán link PR sau khi tạo. Chưa có link → dừng lượt (lần `continue` sau tiếp từ bước 8).
    - Nhắc người dùng: Vercel tự deploy Preview cho PR; nếu Preview chưa dựng (checklist `docs/08-deploy.md` mục 7) thì kiểm ở máy. PR có migration → `npm run db:migrate` lên Neon `dev` trước khi xem Preview.
-8. Ghi link PR vào dòng *Pull Request* của mục 7 và cột *PR / merge* của README; *Trạng thái* = `done` ở cả hai (nghĩa "xong khi PR merge" — commit này là commit cuối của nhánh, nằm lại trên `develop` sau merge, nên không để `pr-open`). Commit `docs(T<số>): PR link`, `git push` (đã được đồng ý ở bước 5).
-9. Dừng lượt: báo "chờ người dùng xem PR / Preview và bấm Merge (kiểu *Create a merge commit*, không squash / rebase), rồi gõ `/task continue T<số>`".
+8. Có link PR **và PR còn mở** (người dùng chưa merge — hỏi nếu không rõ): ghi link vào dòng *Pull Request* của mục 7 và cột *PR / merge* của README, commit `docs(T<số>): PR link`, `git push` (đã được đồng ý ở bước 5). PR đã merge rồi → bỏ qua bước này; link ghi vào sheet ở lượt B.
+9. Dừng lượt: báo "chờ người dùng xem PR / Preview và bấm Merge (kiểu *Create a merge commit*, không squash / rebase), rồi gõ `/task continue T<số>`". Người dùng muốn sửa gì trước khi merge → xem *PR cần sửa* dưới.
+
+**PR cần sửa** (review trên GitHub, Preview lỗi, người dùng yêu cầu): *Trạng thái* = `5-fix`, sửa và review lại như bước 5–6 trên chính nhánh đó, rồi chạy lại lượt A từ bước 1 (bước 7 bỏ qua vì PR đã có; push mới phải hỏi lại). PR tự cập nhật khi nhánh được push. **PR bị đóng không merge** → báo người dùng, hỏi mở lại, mở PR mới hay bỏ nhiệm vụ; không tự xoá nhánh.
 
 ### Lượt B · sau khi người dùng merge
 
-Chạy khi `/task continue` gặp file nhiệm vụ có *Trạng thái* `pr-open` / `done` mà nhánh ở máy vẫn còn.
+Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà nhánh nhiệm vụ ở máy vẫn còn. Bước 2 quyết định PR đã merge chưa; chưa thì quay về đúng chỗ của lượt A.
 
-1. `git fetch origin --prune`; `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). `origin/<nhánh>` còn mà khác `TIP` → dừng, báo có commit chưa kéo về.
-2. `git merge-base --is-ancestor "$TIP" origin/develop` không thành công → dừng, báo "PR chưa merge, hoặc đã merge kiểu squash / rebase (hash đổi)"; hỏi người dùng.
-3. Tìm merge commit: commit có cha thứ hai là `TIP`:
+1. `git fetch origin --prune`; `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). Kiểm nhánh trên `origin`:
    ```bash
-   git log --merges --format='%H %P' "$TIP"..origin/develop | awk -v t="$TIP" '$3==t{print $1}'
+   R=$(git rev-parse --verify -q "origin/<nhánh>") || R=
    ```
-   Số PR đọc từ subject `Merge pull request #N from …` (`git log -1 --format=%s <hash>`).
-4. Kéo `develop`: `git switch develop && git pull --ff-only`. `develop` đang mở ở worktree khác → `git fetch origin develop:develop`.
-5. Xoá nhánh ở máy: `git branch -d <nhánh>` (dùng `-d`, không `-D`). Nhánh đang mở trong một worktree → hỏi người dùng trước khi `git worktree remove <thư mục>`. `git ls-remote --heads origin <nhánh>` còn kết quả → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
+   `R` khác rỗng và khác `TIP`: `TIP` là tổ tiên của `R` (người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi `git merge --ff-only "origin/<nhánh>"` trên nhánh, đặt `TIP=$R`; không phải tổ tiên → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
+2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge). Không thành công → chưa merge theo kiểu merge commit:
+   - `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` báo không có (exit 2) và chưa có PR → lượt A bước 5 (chưa push).
+   - Đã push mà mục 7 chưa có link PR và người dùng chưa đưa link → lượt A bước 7.
+   - Có PR: hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase. Squash / rebase: `git cherry origin/develop "$TIP"` toàn dòng `-` (mọi thay đổi đã có trong `develop`) thì xác nhận được; hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
+3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP`:
+   ```bash
+   M=$(git log --merges --format='%H %P' "$TIP"..origin/develop | awk -v t="$TIP" '{for(i=3;i<=NF;i++) if($i==t){print $1; exit}}')
+   [ -n "$M" ] || M=$(git log --merges --ancestry-path --reverse --format=%H "$TIP"..origin/develop | head -1)
+   ```
+   Số PR đọc từ subject `Merge pull request #N from …` (`git log -1 --format=%s "$M"`). Vẫn rỗng, hoặc subject không phải của PR → dừng, báo `TIP` vào `develop` theo đường khác, hỏi người dùng.
+4. Cập nhật `develop` ở máy — **không** `git switch develop` (bị từ chối khi `develop` đang mở ở worktree khác). Tìm thư mục đang giữ `develop`:
+   ```bash
+   W=$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch refs\/heads\/develop$/{print w}')
+   ```
+   - `W` rỗng (không thư mục nào mở `develop`) → `git fetch origin develop:develop`.
+   - `W` có và `git -C "$W" status --porcelain` rỗng → `git -C "$W" pull --ff-only`.
+   - `W` có mà đang có thay đổi chưa commit → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
+5. Xoá nhánh ở máy: `git branch -d <nhánh>` (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Nhánh đang mở trong một worktree riêng → hỏi người dùng trước khi `git worktree remove <thư mục>`; đang mở ở thư mục hiện tại → chuyển thư mục đó sang nhánh khác trước (`develop` nếu không thư mục nào khác giữ nó). `-d` từ chối dù bước 2 đã xác nhận → báo, hỏi người dùng trước khi `-D`. Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
 6. **Cập nhật sheet nhiệm vụ** (khi dòng *Nguồn* của file nhiệm vụ trỏ tới sheet):
    - *Trạng thái* = `Xong`; *Ghi chú* viết lại theo mẫu `Task T<số> trong code, đã merge vào develop qua PR #N (<hash merge 7 ký tự>). <đã làm gì>. <đã kiểm gì>. Để sau: …`.
-   - Không sửa file nhiệm vụ hay README ở lượt này (hash merge chỉ ghi vào sheet); kết quả nêu trong báo cáo cuối lượt.
+   - Tiêu chí "chờ PR": đối chiếu lại (Preview, sau merge) nếu làm được ngay; kết quả — hoặc "chưa kiểm" — ghi vào *Ghi chú* và báo cáo cuối lượt.
+   - Không sửa file nhiệm vụ hay README ở lượt này (hash merge và link PR còn thiếu chỉ ghi vào sheet); kết quả nêu trong báo cáo cuối lượt.
    - Sửa không được (không có docs connector, `update` bị từ chối, không tìm thấy dòng) → đưa người dùng nội dung ô D và I để tự dán; chưa đưa nội dung đó thì chưa coi nhiệm vụ là xong.
    - Không có dòng trong sheet → bỏ qua, nói rõ trong báo cáo. Dòng khác chỉ sửa khi người dùng yêu cầu (nêu ra nếu thấy ghi chú đã cũ).
 
@@ -158,12 +177,13 @@ Danh sách nhiệm vụ gốc (mã `T01`…, khác mã `T001`… của file nhi�
 Release cũng qua Pull Request; Claude **không** checkout, merge hay push `main`:
 
 1. `git fetch origin --prune`; `git log --oneline origin/main..origin/develop` và liệt kê nhiệm vụ đã merge trong đó.
-2. `git rev-list origin/develop..develop` có commit → dừng, báo: luồng PR không để commit cục bộ trên `develop`; hỏi người dùng xử lý.
-3. Chạy `verifier` trên `develop` (đã `git pull --ff-only`).
-4. Trình bày tóm tắt và hỏi người dùng có muốn mở PR `develop` → `main` không.
-5. Đồng ý → mở PR tiêu đề `release: <ngày>` (mô tả: danh sách nhiệm vụ + kết quả verifier + dòng ghi công Claude Code): có `gh` thì `gh pr create --base main --head develop --title "…" --body-file <file>`; không có thì đưa URL `https://github.com/<owner/repo>/compare/main...develop?expand=1` kèm nội dung soạn sẵn (`<owner/repo>` lấy như bước 7 lượt A).
-6. Người dùng xem và tự bấm Merge trên GitHub. Không chạy `gh pr merge` (hook `protect-main.mjs` bắt hỏi lại).
+2. `git rev-list origin/develop..develop` có in commit → dừng, báo: luồng PR không để commit cục bộ trên `develop`; hỏi người dùng xử lý.
+3. Cập nhật `develop` ở máy như bước 7 lượt B mục 4, rồi chạy `verifier` trong thư mục đang mở `develop` (không thư mục nào mở → hỏi người dùng trước khi chuyển thư mục repo chính sang `develop`; thư mục đó phải sạch).
+4. Migration: `git diff --name-only origin/main..origin/develop -- prisma/migrations` có file → nhắc người dùng áp migration lên Neon `main` (`docs/08-deploy.md` mục 5) **trước khi** bấm Merge, vì Vercel deploy production ngay khi PR vào `main`; ghi việc này vào mô tả PR.
+5. Trình bày tóm tắt và hỏi người dùng có muốn mở PR `develop` → `main` không.
+6. Đồng ý → mở PR tiêu đề `release: <ngày>` (mô tả: danh sách nhiệm vụ, kết quả verifier, migration cần áp, dòng ghi công Claude Code): có `gh` thì `gh pr create --base main --head develop --title "…" --body-file <file>`; không có thì đưa URL `https://github.com/<owner/repo>/compare/main...develop?expand=1` kèm nội dung soạn sẵn (`<owner/repo>` lấy như bước 7 lượt A).
+7. Người dùng xem và tự bấm Merge trên GitHub. Không chạy `gh pr merge` (hook `protect-main.mjs` bắt hỏi lại).
 
 ## Báo cáo cuối mỗi lượt
 
-Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, dán link PR khi không có `gh`, xem Preview và bấm Merge PR, quyết định khi review lặp quá 2 vòng). Có PR thì nêu link PR.
+Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, dán link PR khi không có `gh`, xem Preview và bấm Merge PR, áp migration lên Neon `main` trước khi merge PR release, quyết định khi review lặp quá 2 vòng). Có PR thì nêu link PR.

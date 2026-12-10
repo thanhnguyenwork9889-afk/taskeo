@@ -1,6 +1,6 @@
 # Nhiệm vụ
 
-Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Trạng thái: `1-docs` … `7-final`, `pr-open` (đang chờ push / link PR), `done` (đã mở PR, xong khi PR merge). Cột cuối: hash merge (nhiệm vụ merge ở máy, trước T046) hoặc link PR (từ T046).
+Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Trạng thái: `1-docs` … `7-final`, `done` (từ T046: ghi khi mở PR, nghĩa xong khi PR merge). Cột cuối: hash merge (nhiệm vụ merge ở máy, trước T046) hoặc link PR (từ T046).
 
 | Mã | Nhiệm vụ | Nhánh | Trạng thái | PR / merge |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T043 | [Kiểm tay đồng bộ thư mục Drive ở configured (dòng T111)](T043-drive-folder-sync-manual-check.md) | `test/T043-drive-folder-sync-manual-check` | done | `f3609a8` |
 | T044 | [Ghi Activity khi bật / tắt lịch, gắn / bỏ gắn file vào công việc (dòng T112)](T044-task-calendar-files-activity.md) | `feat/T044-task-calendar-files-activity` | done | `2f312a3` |
 | T045 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T045-vercel-preview-env.md) | `chore/T045-vercel-preview-env` | done | `e230232` |
-| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | 5-fix | |
+| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | 6-rereview | |
 
 ## Việc chờ làm (backlog)
 
