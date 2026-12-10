@@ -110,7 +110,7 @@ Rủi ro / phụ thuộc:
   (cùng cách T040, T114 R5 để sau).
 - Route test mock `@/server/task-*` nên không cần đổi; nếu đổi chữ ký hàm server thì phải sửa.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
