@@ -21,7 +21,7 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 Đọc `$ARGUMENTS`:
 
 - `new [--yes] <mô tả>` → **Khởi tạo**, rồi bước 1–2. Có `--yes` thì không chờ duyệt kế hoạch.
-- `continue [T00x]` → tìm nhiệm vụ (theo mã, hoặc theo nhánh hiện tại), đọc dòng *Trạng thái* trong file nhiệm vụ, chạy tiếp từ bước đó.
+- `continue [T00x]` → tìm nhiệm vụ (theo mã, hoặc theo nhánh hiện tại), đọc dòng *Trạng thái* trong file nhiệm vụ, chạy tiếp từ bước đó. *Trạng thái* `pr-open` → tiếp lượt A của bước 7 (chưa push / chưa có link PR). *Trạng thái* `pr-open` hoặc `done` mà nhánh nhiệm vụ ở máy vẫn còn → **lượt B** của bước 7 (người dùng đã / sắp bấm Merge). `done` và nhánh đã xoá → báo nhiệm vụ đã xong, không làm gì.
 - `status` → in bảng trong `docs/tasks/README.md` kèm nhánh hiện tại và `git status --short`. Không sửa gì.
 - `release` → xem mục **Release**.
 - Không có tham số → hỏi người dùng muốn `new` hay `continue`.
@@ -155,13 +155,15 @@ Danh sách nhiệm vụ gốc (mã `T01`…, khác mã `T001`… của file nhi�
 
 ## Release (`develop` → `main`)
 
-Chỉ chuẩn bị, **không merge**:
+Release cũng qua Pull Request; Claude **không** checkout, merge hay push `main`:
 
-1. `git log --oneline main..develop` (dùng `origin/main` nếu `main` không có ở local) và liệt kê nhiệm vụ đã merge trong đó.
-2. Chạy `verifier` trên `develop`.
-3. Trình bày tóm tắt và hỏi người dùng có cho phép merge `develop` vào `main` không.
-4. Chỉ khi người dùng trả lời đồng ý trong chat cho lần này: `git switch main`, `git merge --no-ff develop`, rồi hỏi tiếp trước khi push. Hook sẽ hỏi xác nhận thêm một lần — đó là bình thường.
+1. `git fetch origin --prune`; `git log --oneline origin/main..origin/develop` và liệt kê nhiệm vụ đã merge trong đó.
+2. `git rev-list origin/develop..develop` có commit → dừng, báo: luồng PR không để commit cục bộ trên `develop`; hỏi người dùng xử lý.
+3. Chạy `verifier` trên `develop` (đã `git pull --ff-only`).
+4. Trình bày tóm tắt và hỏi người dùng có muốn mở PR `develop` → `main` không.
+5. Đồng ý → mở PR tiêu đề `release: <ngày>` (mô tả: danh sách nhiệm vụ + kết quả verifier + dòng ghi công Claude Code): có `gh` thì `gh pr create --base main --head develop --title "…" --body-file <file>`; không có thì đưa URL `https://github.com/<owner/repo>/compare/main...develop?expand=1` kèm nội dung soạn sẵn (`<owner/repo>` lấy như bước 7 lượt A).
+6. Người dùng xem và tự bấm Merge trên GitHub. Không chạy `gh pr merge` (hook `protect-main.mjs` bắt hỏi lại).
 
 ## Báo cáo cuối mỗi lượt
 
-Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, quyết định khi review lặp quá 2 vòng).
+Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, dán link PR khi không có `gh`, xem Preview và bấm Merge PR, quyết định khi review lặp quá 2 vòng). Có PR thì nêu link PR.
