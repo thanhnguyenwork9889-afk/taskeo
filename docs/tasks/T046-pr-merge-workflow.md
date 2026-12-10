@@ -107,6 +107,7 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 |---|---|---|---|---|---|---|
 | P1 | `a4833ae` | chạy khối lệnh cấp mã trích từ SKILL.md → `T048`; grep `for-each-ref`, `10#` có; `merge --no-ff` còn ở bước 7 / Release (P2, P3 sửa) | — chỉ docs, 4 lệnh chạy ở P8 | — | — | — |
 | P2 | `bd5c502` | thử lệnh lượt B trên merge T045: tìm merge commit theo cha thứ hai ra `e230232`, `is-ancestor` đúng, đỉnh T046 báo chưa merge; `remote get-url` + sed ra owner/repo; grep: `record merge` 0, có `is-ancestor` / `remote get-url origin` / `compare/develop...` / `pr-open`, không hardcode owner/repo; `merge --no-ff` còn ở lượt A bước 4 (gộp develop *vào nhánh*) và Release (P3) | — chỉ docs, 4 lệnh ở P8 | — | — | — |
+| P3 | `f625c6d` | grep SKILL.md: `git switch main`, `merge --no-ff develop`, `record merge` → 0; có `compare/main...develop` và `--base main`; `merge --no-ff` chỉ còn ở lượt A bước 4 (gộp `origin/develop` vào nhánh nhiệm vụ) | — chỉ docs, 4 lệnh ở P8 | — | — | — |
 
 ## 4. Review code
 
