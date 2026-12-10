@@ -1,6 +1,8 @@
 import "server-only";
+import { activityRows } from "@/domain/activity-record";
 import { docKindFromMime } from "@/domain/drive-files";
 import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "@/domain/task-files";
+import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/domain/task-update-message";
 import type { TaskFileItem } from "@/domain/types";
 import type { AttachTaskFileInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
@@ -11,6 +13,10 @@ import type { resolveDriveTarget } from "@/server/google/drive-target";
 // import động trong `defaultDeps.resolveTarget`, tức chỉ khi thật sự gắn file.
 //
 // Quyền: mọi truy vấn `TaskFile` đi qua `Task` có `userId` — không có đường đọc / xoá chỉ theo `taskId`.
+//
+// Activity (T044): gắn / bỏ gắn thành công ghi một dòng `task_updated` ("Liên kết <tên>" / "Bỏ liên kết
+// <tên>", câu chung với demo ở `domain/task-update-message`) trong cùng `$transaction` với thay đổi
+// `TaskFile`; ghi activity lỗi → Prisma rollback, lỗi ném lại (route trả 500).
 
 export type AttachTaskFileResult =
   | { ok: true; file: TaskFileItem }
@@ -71,8 +77,12 @@ export async function listTaskFiles(userId: string, taskId: string): Promise<Tas
  *    `drive_not_connected`, `invalid_target` → `invalid_target`, `error` → `drive_error`.
  * 3. Lưu **id file đích** cùng `name` / `mimeType` lấy từ Drive (không lấy từ client).
  *
- * Đã gắn file đích này (`P2002`, kể cả hai request đồng thời) → `already_attached`; công việc bị xoá
- * giữa bước kiểm và bước ghi (`P2003`) → `not_found`; lỗi khác ném tiếp.
+ * 4. Cùng `$transaction` với bước 3: ghi `task_updated` "Liên kết <tên theo Drive>" (`createdAt = now`).
+ *
+ * Lỗi ở bước tạo `TaskFile`: đã gắn file đích này (`P2002`, kể cả hai request đồng thời) →
+ * `already_attached`; công việc bị xoá giữa bước kiểm và bước ghi (`P2003`) → `not_found`; lỗi khác ném
+ * tiếp. Lỗi ở bước ghi activity (kể cả `P2003` khi user bị xoá) luôn ném lại — transaction rollback nên
+ * không còn dòng `TaskFile`. Các nhánh lỗi trước bước 3 không mở transaction, không ghi activity.
  *
  * Đếm rồi tạo không nguyên tử (như `createTask`): hai request đồng thời có thể vượt
  * `MAX_FILES_PER_TASK` một chút — chấp nhận; trùng file thì khoá `(taskId, driveFileId)` chặn chắc.
@@ -85,6 +95,7 @@ export async function attachTaskFile(
   taskId: string,
   input: AttachTaskFileInput,
   deps: TaskFilesDeps = defaultDeps,
+  now: Date = new Date(),
 ): Promise<AttachTaskFileResult> {
   const task = await prisma.task.findFirst({
     where: { id: taskId, userId },
@@ -99,15 +110,25 @@ export async function attachTaskFile(
   if (target.status === "error") return { ok: false, reason: "drive_error" };
   if (!docKindFromMime(target.mimeType)) return { ok: false, reason: "invalid_target" };
 
+  // Pha đang chạy khi lỗi ném ra: chỉ lỗi của `taskFile.create` được ánh xạ (bài học R1 của T040).
+  // Không bắt lỗi rồi chạy tiếp trong callback: Postgres đã abort transaction.
+  let step: "file" | "activity" = "file";
   let record;
   try {
-    record = await prisma.taskFile.create({
-      data: { taskId, driveFileId: target.id, name: target.name, mimeType: target.mimeType },
-      select: fileRecordSelect,
+    record = await prisma.$transaction(async (tx) => {
+      const created = await tx.taskFile.create({
+        data: { taskId, driveFileId: target.id, name: target.name, mimeType: target.mimeType },
+        select: fileRecordSelect,
+      });
+      step = "activity";
+      await tx.activity.createMany({
+        data: activityRows(userId, taskId, ["task_updated"], now, { task_updated: taskFileLinkMessage(target.name) }),
+      });
+      return created;
     });
   } catch (error) {
-    if (isUniqueViolation(error)) return { ok: false, reason: "already_attached" };
-    if (isForeignKeyViolation(error)) return { ok: false, reason: "not_found" };
+    if (step === "file" && isUniqueViolation(error)) return { ok: false, reason: "already_attached" };
+    if (step === "file" && isForeignKeyViolation(error)) return { ok: false, reason: "not_found" };
     throw error;
   }
 
@@ -119,10 +140,29 @@ export async function attachTaskFile(
 }
 
 /**
- * Gỡ file khỏi công việc (chỉ xoá dòng `TaskFile`, không đụng Drive). `false` khi công việc không có,
- * của người khác, hoặc file chưa gắn — không phân biệt.
+ * Gỡ file khỏi công việc (chỉ xoá dòng `TaskFile`, không đụng Drive). Trong một `$transaction`: đọc tên
+ * file đang gắn (lọc `task.userId`), `deleteMany` cùng điều kiện, xoá được (count > 0) → ghi `task_updated`
+ * "Bỏ liên kết <tên>" (`createdAt = now`) và trả `true`.
+ *
+ * `false` khi công việc không có, của người khác, hoặc file chưa gắn — không phân biệt, không xoá, không
+ * ghi; cũng `false` (không ghi) khi request khác xoá trước giữa bước đọc và bước xoá (count 0).
+ * Lỗi trong transaction (kể cả ghi activity) → rollback, ném lại.
  */
-export async function detachTaskFile(userId: string, taskId: string, driveFileId: string): Promise<boolean> {
-  const { count } = await prisma.taskFile.deleteMany({ where: { taskId, driveFileId, task: { userId } } });
-  return count > 0;
+export async function detachTaskFile(
+  userId: string,
+  taskId: string,
+  driveFileId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const where = { taskId, driveFileId, task: { userId } };
+  return prisma.$transaction(async (tx) => {
+    const file = await tx.taskFile.findFirst({ where, select: { name: true } });
+    if (!file) return false;
+    const { count } = await tx.taskFile.deleteMany({ where });
+    if (count === 0) return false;
+    await tx.activity.createMany({
+      data: activityRows(userId, taskId, ["task_updated"], now, { task_updated: taskFileUnlinkMessage(file.name) }),
+    });
+    return true;
+  });
 }
