@@ -1,10 +1,10 @@
-# T048 · Vá luồng Pull Request của /task (PR nhầm base, $0 trong skill, T1–T7)
+# T048 · Vá luồng Pull Request của /task (PR nhầm base, biến vị trí trong skill, T1–T7)
 
 | | |
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -91,18 +91,18 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, 
 
 ## 3. Thực hiện + kiểm thử
 
-| Phần | Commit | Test thêm | typecheck | lint | test | build |
-|---|---|---|---|---|---|---|
-| P1 | `cc28285` | B, W bằng `git for-each-ref --format='%(worktreepath)'`, MAIN bằng `git worktree list --porcelain \| head -1 \| cut -c10-`; bỏ hai awk có biến vị trí; ghi chú chung đường dẫn bị trích dẫn cho B / W / MAIN (T5), bỏ câu riêng của W. Chạy ở máy: nhánh T048 → `C:/Users/nguye/Documents/code/workspace`, `main` → rỗng, `develop` → rỗng (không thư mục nào mở), MAIN → `C:/Users/nguye/Documents/code/workspace`. Biến vị trí còn lại: chỉ dòng tìm merge commit (P2 sửa) | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P2 | `6f626d2` | lượt B bước 3 dùng `git rev-list --merges --parents … \| while read -r c p1 rest` thay awk; đường squash / rebase ghi "bỏ bước 3, hash người dùng xác nhận là merge commit" (T4). Chạy khối lệnh trích từ SKILL.md: đỉnh `d363a3d` → subject PR #6, `ab339b5` → PR #5, `c95606f` (T045, merge ở máy) → `merge: T045 …` (không phải PR → quy trình dừng hỏi, đúng). `grep -nE '\$[0-9]' SKILL.md` → rỗng | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P3 | `7dc0b01` | lượt B bước 2: ca "đã vào `main`" xét sau `develop` (báo "PR merge nhầm vào `main`", hai hướng: PR `main` → `develop` hoặc revert, Claude không đụng `main`); so cây đưa lên đầu để dùng chung; T3 (`U` rỗng mà `R` có → coi như đã push, gợi ý `git branch -u`); T2 (nhánh còn trên GitHub, chưa có link → so cây trước, rồi hỏi đã tạo / đóng PR chưa mới về lượt A bước 7). Chạy thử: `d363a3d` → develop có, main có, so cây "đã có trong develop" (bước 2 dừng ở develop, đúng thứ tự); đỉnh T048 → develop không, main không, so cây không, `U` và `R` rỗng → về lượt A bước 4 (đúng: chưa push). `grep -nE '\$[0-9]'` rỗng | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P4 | `1aeb4a7` | T1: lượt B bước 1 tách bốn ca của `R` (rỗng / bằng → bước 2; ff lên `R`; máy đi trước → liệt kê commit chưa push, hỏi push hoặc `-D` khi đã merge; phân kỳ → mới báo force push). T6: `branch -d` ở bước 5 đều chạy `git -C "$MAIN"` (ca `B` rỗng và ca `B` = `MAIN`). Chạy thử phân loại: `TIP=HEAD~2, R=HEAD` → ff; `TIP=HEAD, R=HEAD~3` → máy đi trước 3; `R=HEAD` → bằng; `TIP=HEAD, R=feat/T047…` → phân kỳ. Không còn ký hiệu đô-la + chữ số | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P5 | `ca80650` | lượt A bước 7 (không `gh`): chỉ mở PR từ link compare, không dùng banner "Compare & pull request" / *New pull request* (lấy `main` làm base), xác nhận `base: develop ← compare: <nhánh>` trước khi bấm Create. Bước 8 mở đầu bằng **Kiểm base**: `gh pr view --json baseRefName,state` / trang PR qua trình duyệt tích hợp / hỏi người dùng; base sai và PR còn mở → nhắc *Edit* đổi base; đã merge vào `main` → sang lượt B ca "đã vào `main`". Kiểm: grep `base: develop ← compare` = 1, `Kiểm base` = 1; không còn ký hiệu đô-la + chữ số | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P6 | `dfdacc5` | mục mới *Ghi chú cho người sửa skill này* (trước *Báo cáo cuối mỗi lượt*), viết bằng chữ: trình nạp thay dấu đô-la liền chữ số và liền ARGUMENTS; trong lệnh dùng `for-each-ref --format`, `head` / `cut`, `while read`; ví dụ ký hiệu để ở 07; cách kiểm bằng grep. Kiểm: `grep -nE '\$[0-9]' SKILL.md` rỗng; `$ARGUMENTS` / `${CLAUDE_` chỉ còn dòng 21 (mục *Tham số*) | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P7 | `1781939` | 07 mục *Pull Request*: đoạn *Không có `gh`* dặn mở đúng link, không dùng banner / *New pull request*, kiểm `base: develop ← compare`; đoạn mới *Kiểm base khi nhận link PR*; đoạn mới *PR merge nhầm vào `main`* (sự cố PR #5 / #6, thứ tự kiểm develop trước main, hai hướng xử lý, cách đã làm `d66cfa9`); đoạn *Biến vị trí trong skill* có ví dụ ký hiệu và ba lệnh thay thế. Kiểm: grep `nhầm`, `Kiểm base`, `base: develop ← compare` có | — chỉ docs, 4 lệnh ở P10 | — | — | — |
-| P8 | `a8e017b` | comment đầu `protect-main.mjs`: `main` chỉ nhận code qua PR release, người dùng bấm Merge; `gh pr merge` / `gh api …/merge` bị hỏi lại (khớp `ghReason`); hook không bắt ghi vào `develop` → branch protection. Không đổi logic (diff 2+ / 1−, chỉ comment) | `node .claude/hooks/protect-main.test.mjs` → all 41 passed | — | — | — |
-| P9 | — | kiểm skill đã nạp thật: người dùng gõ `/task status zzz` (2026-12-10) trên nhánh T048. Trong bản đã nạp: `zzz` chỉ xuất hiện ở dòng mục *Tham số* ("Đọc status zzz:" — chỗ đặt ARGUMENTS); các lệnh còn nguyên văn: `git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>"`, `… refs/heads/develop`, `git worktree list --porcelain \| head -1 \| cut -c10-`, `while read -r c p1 rest`, `case " $rest " in *" $TIP "*`, `"$R..$TIP"`. Không còn chỗ nào bị thay. Lệnh `status` in bảng, nhánh `fix/T048-pr-flow-hardening`, `git status --short` sạch | — | — | — | — |
-| P10 | — | `verifier` trên nhánh T048 (sau P9) | typecheck ✅ · lint ✅ · test ✅ 167 file / 4531 test · build ✅ (Next.js 16.4.6) | — | — | — |
+| Phần | Commit | Việc đã làm và kiểm thêm | Kết quả kiểm |
+|---|---|---|---|
+| P1 | `cc28285` | B, W bằng `git for-each-ref --format='%(worktreepath)'`, MAIN bằng `git worktree list --porcelain \| head -1 \| cut -c10-`; bỏ hai awk có biến vị trí; ghi chú chung đường dẫn bị trích dẫn cho B / W / MAIN (T5), bỏ câu riêng của W. Chạy ở máy: nhánh T048 → `C:/Users/nguye/Documents/code/workspace`, `main` → rỗng, `develop` → rỗng (không thư mục nào mở), MAIN → `C:/Users/nguye/Documents/code/workspace`. Biến vị trí còn lại: chỉ dòng tìm merge commit (P2 sửa) | chỉ docs, 4 lệnh ở P10 |
+| P2 | `6f626d2` | lượt B bước 3 dùng `git rev-list --merges --parents … \| while read -r c p1 rest` thay awk; đường squash / rebase ghi "bỏ bước 3, hash người dùng xác nhận là merge commit" (T4). Chạy khối lệnh trích từ SKILL.md: đỉnh `d363a3d` → subject PR #6, `ab339b5` → PR #5, `c95606f` (T045, merge ở máy) → `merge: T045 …` (không phải PR → quy trình dừng hỏi, đúng). `grep -nE '\$[0-9]' SKILL.md` → rỗng | chỉ docs, 4 lệnh ở P10 |
+| P3 | `7dc0b01` | lượt B bước 2: ca "đã vào `main`" xét sau `develop` (báo "PR merge nhầm vào `main`", hai hướng: PR `main` → `develop` hoặc revert, Claude không đụng `main`); so cây đưa lên đầu để dùng chung; T3 (`U` rỗng mà `R` có → coi như đã push, gợi ý `git branch -u`); T2 (nhánh còn trên GitHub, chưa có link → so cây trước, rồi hỏi đã tạo / đóng PR chưa mới về lượt A bước 7). Chạy thử: `d363a3d` → develop có, main có, so cây "đã có trong develop" (bước 2 dừng ở develop, đúng thứ tự); đỉnh T048 → develop không, main không, so cây không, `U` và `R` rỗng → về lượt A bước 4 (đúng: chưa push). `grep -nE '\$[0-9]'` rỗng | chỉ docs, 4 lệnh ở P10 |
+| P4 | `1aeb4a7` | T1: lượt B bước 1 tách bốn ca của `R` (rỗng / bằng → bước 2; ff lên `R`; máy đi trước → liệt kê commit chưa push, hỏi push hoặc `-D` khi đã merge; phân kỳ → mới báo force push). T6: `branch -d` ở bước 5 đều chạy `git -C "$MAIN"` (ca `B` rỗng và ca `B` = `MAIN`). Chạy thử phân loại: `TIP=HEAD~2, R=HEAD` → ff; `TIP=HEAD, R=HEAD~3` → máy đi trước 3; `R=HEAD` → bằng; `TIP=HEAD, R=feat/T047…` → phân kỳ. Không còn ký hiệu đô-la + chữ số | chỉ docs, 4 lệnh ở P10 |
+| P5 | `ca80650` | lượt A bước 7 (không `gh`): chỉ mở PR từ link compare, không dùng banner "Compare & pull request" / *New pull request* (lấy `main` làm base), xác nhận `base: develop ← compare: <nhánh>` trước khi bấm Create. Bước 8 mở đầu bằng **Kiểm base**: `gh pr view --json baseRefName,state` / trang PR qua trình duyệt tích hợp / hỏi người dùng; base sai và PR còn mở → nhắc *Edit* đổi base; đã merge vào `main` → sang lượt B ca "đã vào `main`". Kiểm: grep `base: develop ← compare` = 1, `Kiểm base` = 1; không còn ký hiệu đô-la + chữ số | chỉ docs, 4 lệnh ở P10 |
+| P6 | `dfdacc5` | mục mới *Ghi chú cho người sửa skill này* (trước *Báo cáo cuối mỗi lượt*), viết bằng chữ: trình nạp thay dấu đô-la liền chữ số và liền ARGUMENTS; trong lệnh dùng `for-each-ref --format`, `head` / `cut`, `while read`; ví dụ ký hiệu để ở 07; cách kiểm bằng grep. Kiểm: `grep -nE '\$[0-9]' SKILL.md` rỗng; `$ARGUMENTS` / `${CLAUDE_` chỉ còn dòng 21 (mục *Tham số*) | chỉ docs, 4 lệnh ở P10 |
+| P7 | `1781939` | 07 mục *Pull Request*: đoạn *Không có `gh`* dặn mở đúng link, không dùng banner / *New pull request*, kiểm `base: develop ← compare`; đoạn mới *Kiểm base khi nhận link PR*; đoạn mới *PR merge nhầm vào `main`* (sự cố PR #5 / #6, thứ tự kiểm develop trước main, hai hướng xử lý, cách đã làm `d66cfa9`); đoạn *Biến vị trí trong skill* có ví dụ ký hiệu và ba lệnh thay thế. Kiểm: grep `nhầm`, `Kiểm base`, `base: develop ← compare` có | chỉ docs, 4 lệnh ở P10 |
+| P8 | `a8e017b` | comment đầu `protect-main.mjs`: `main` chỉ nhận code qua PR release, người dùng bấm Merge; `gh pr merge` / `gh api …/merge` bị hỏi lại (khớp `ghReason`); hook không bắt ghi vào `develop` → branch protection. Không đổi logic (diff 2+ / 1−, chỉ comment) | `node .claude/hooks/protect-main.test.mjs` → all 41 passed |
+| P9 | — | kiểm skill đã nạp thật: người dùng gõ `/task status zzz` (2026-12-10) trên nhánh T048. Trong bản đã nạp: `zzz` chỉ xuất hiện ở dòng mục *Tham số* ("Đọc status zzz:" — chỗ đặt ARGUMENTS); các lệnh còn nguyên văn: `git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>"`, `… refs/heads/develop`, `git worktree list --porcelain \| head -1 \| cut -c10-`, `while read -r c p1 rest`, `case " $rest " in *" $TIP "*`, `"$R..$TIP"`. Không còn chỗ nào bị thay. Lệnh `status` in bảng, nhánh `fix/T048-pr-flow-hardening`, `git status --short` sạch | chỉ docs/skill, không chạy 4 lệnh |
+| P10 | — | `verifier` trên nhánh T048 (sau P9) | typecheck ✅ · lint ✅ · test ✅ 167 file / 4531 test · build ✅ (Next.js 16.4.6) |
 
 ## 4. Review code
 
@@ -129,9 +129,30 @@ Reviewer đã chạy: `layer-reviewer` (tài liệu, quy ước repo), `code-rev
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: lượt A bước 8 chia hai phần. **Kiểm base** luôn làm khi có link, kể cả khi PR đã merge. **Ghi link** chỉ khi base là `develop` và PR còn mở. "PR đã merge vào `develop` → bỏ phần ghi link (phần kiểm base vẫn làm)". | xem dưới |
+| R2 | đã sửa: lượt B bước 2, mục "Còn lại" chạy **so cây trước**. Khớp thì sang đường squash, không xét upstream. Không khớp mới xét `U`/`G`. Ca T2 bỏ bước so cây trùng. | xem dưới |
+| R3 | đã sửa: 07, đoạn *Merge commit, không squash / rebase* mô tả so cây trước, bỏ chữ "báo chưa merge", nêu các ca upstream. Thêm đoạn *Máy đi trước GitHub* (T1). Ca T3 (push tay không `-u`) nằm trong đoạn squash. | xem dưới |
+| R4 | đã sửa: SKILL và 07 cùng nói kiểm `prisma/migrations` như Release bước 4, và người dùng đối chiếu biến môi trường production trên Vercel nếu có biến mới. | xem dưới |
+| R5 | để bước 7: đánh dấu tiêu chí nghiệm thu ở lượt A bước 2. | — |
+| R6 | đã sửa: ghi chú nêu rõ `B`/`W` (từ `for-each-ref`) là đường dẫn thô. Chỉ `MAIN` (từ porcelain) có thể bị trích dẫn. | xem dưới |
+| R7 | đã sửa: lượt B bước 1 chạy `git worktree prune` sau `fetch`. Thêm dòng: `git -C` báo "cannot change to" thì prune rồi tra lại, đừng hiểu là có thay đổi chưa commit. | xem dưới |
+| R8 | để sau (LOW, ca hiếm, vẫn an toàn vì bước 3 dừng). Ca `U` rỗng và `R` rỗng đã có gợi ý `git log --oneline origin/develop..<nhánh>`, nhưng ca `G` = `[gone]` chưa có. | — |
+| R9 | để sau (LOW, ca hiếm: `develop` bị reset sau release). | — |
+| R10 | đã sửa: "hỏi push như lượt A bước 5, rồi `git push`". | xem dưới |
+| R11 | đã sửa: đường squash thành danh sách riêng, "**Bỏ bước 3**" là một dòng. | xem dưới |
+| R12 | đã sửa: bảng mục 3 còn 4 cột (Phần, Commit, Việc đã làm và kiểm thêm, Kết quả kiểm). Kết quả P10 nằm đúng cột. | xem dưới |
+| R13 | đã sửa: tiêu đề T048 và dòng README dùng chữ "biến vị trí trong skill". Ký hiệu trong thân mục 1 giữ nguyên vì nó mô tả lỗi. | xem dưới |
+| R14 | để sau: dòng T046 thuộc nhiệm vụ khác. Ghi chú PR vào `main` đã có ở sheet và ở 07, đoạn *PR merge nhầm vào `main`*. | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Commit sửa: `fix(T048): address review findings` (SKILL.md, 07, file nhiệm vụ, README).
+
+Kết quả kiểm sau khi sửa (chỉ docs/skill, không đổi code nên không chạy lại 4 lệnh, P10 vẫn đúng):
+- `grep -nE '\$[0-9]' .claude/skills/task/SKILL.md` → rỗng. Dòng *Tham số* (dòng 21) chỉ còn ARGUMENTS.
+- `node .claude/hooks/protect-main.test.mjs` → all 41 passed.
+- Chạy thử lượt B bước 1–2 trên nhánh T048 (chưa push):
+  - `B` = `C:/Users/nguye/Documents/code/workspace`, `R` rỗng.
+  - Không ở `develop`, không ở `main`, so cây không khớp, `U` rỗng → ca "lượt A bước 4". Đúng.
+- So cây với `TIP` = `origin/develop~1` → in "đã có trong develop". Đường squash nhận đúng.
 
 ## 6. Review lại
 
