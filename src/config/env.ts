@@ -18,25 +18,27 @@ export type AuthMode = "demo" | "configured" | "misconfigured";
 
 /**
  * Vấn đề của `AUTH_REDIRECT_PROXY_URL` (redirect proxy của Auth.js cho bản Preview):
- * - "invalid": không phải URL `https:` trỏ đúng `/api/auth` (không `/` cuối, không query/hash,
- *   không user:pass, không khoảng trắng).
+ * - "invalid": không phải URL `https:` ở đúng dạng chuẩn `https://<host>[:cổng]/api/auth`
+ *   (host chữ thường, không `:443`, không `/` cuối, không query/hash, không user:pass, không khoảng trắng).
  * - "not_allowed_in_production": đặt ở production — luồng OAuth production không được đi qua Preview.
  * Chỉ là mã lý do, không bao giờ chứa giá trị URL.
  */
 export type RedirectProxyIssue = "invalid" | "not_allowed_in_production";
 
 const REDIRECT_PROXY_PATHNAME = "/api/auth";
-const WHITESPACE_PATTERN = /\s/;
 
 /**
  * Hàm thuần: kiểm `AUTH_REDIRECT_PROXY_URL`. Rỗng / không đặt → `null` (Auth.js cũng coi rỗng là tắt).
- * Không trim: Auth.js đọc giá trị thô, nên có khoảng trắng là sai dạng.
+ * Hợp lệ CHỈ KHI chuỗi thô đúng bằng dạng chuẩn `${url.origin}/api/auth` với protocol `https:`.
+ * Lý do: Auth.js không chuẩn hoá mà nối chuỗi thô `${redirectProxyUrl}/callback/google` làm
+ * redirect_uri, nên kiểm trên URL đã parse là chưa đủ (vd. `https:h.vercel.app/api/auth`,
+ * `/./api/auth`, host chữ hoa, `:443` đều parse ra pathname đúng nhưng chuỗi gửi Google khác).
+ * So sánh chính xác này cũng loại luôn khoảng trắng, query/hash (kể cả `?` / `#` rỗng), user:pass,
+ * `/` cuối và pathname khác. Không trim vì Auth.js đọc giá trị thô.
  */
 export function resolveRedirectProxyIssue(appEnv: AppEnv, value: string | undefined): RedirectProxyIssue | null {
   if (value === undefined || value === "") return null;
   if (appEnv === "production") return "not_allowed_in_production";
-  // URL parser bỏ khoảng trắng đầu/cuối và "?" / "#" rỗng, nên kiểm trên chuỗi gốc.
-  if (WHITESPACE_PATTERN.test(value) || value.includes("?") || value.includes("#")) return "invalid";
   let url: URL;
   try {
     url = new URL(value);
@@ -44,9 +46,7 @@ export function resolveRedirectProxyIssue(appEnv: AppEnv, value: string | undefi
     return "invalid";
   }
   if (url.protocol !== "https:") return "invalid";
-  if (url.pathname !== REDIRECT_PROXY_PATHNAME) return "invalid";
-  if (url.search !== "" || url.hash !== "") return "invalid";
-  if (url.username !== "" || url.password !== "") return "invalid";
+  if (value !== `${url.origin}${REDIRECT_PROXY_PATHNAME}`) return "invalid";
   return null;
 }
 

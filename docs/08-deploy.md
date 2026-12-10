@@ -20,7 +20,7 @@ Không có staging. Bản **Preview** của Vercel chạy môi trường `develo
 2. Bấm Deploy luôn, chưa cần biến. Bản đầu build từ `main` và sẽ **chặn truy cập** (chế độ `misconfigured`) — đúng như mong đợi.
 3. **Settings → Git → Production Branch** = `main`.
 4. **Settings → Build and Deployment → Node.js Version** = `24.x` (khớp `engines` trong `package.json`).
-5. **Settings → Deployment Protection → Vercel Authentication**: giữ **bật** (mặc định của gói Hobby). Nó chỉ chặn bản Preview, không chặn domain production. Preview đọc ghi Neon `dev` thật, nên tắt nó là mở dữ liệu đó ra internet.
+5. **Settings → Deployment Protection → Vercel Authentication**: giữ **bật** (mặc định của gói Hobby). Nó chỉ chặn bản Preview, không chặn domain production. Preview đọc ghi Neon `dev` thật, nên tắt nó là mở dữ liệu đó ra internet. Vì cùng lý do, **không** tạo *Protection Bypass for Automation* hay *Shareable Link* cho project này: mỗi cái là một đường vào Preview không cần đăng nhập Vercel.
 
 ## 2. Domain
 
@@ -97,7 +97,7 @@ Bản Preview dùng **bộ giá trị development** (như `.env.local`): Neon `d
 
 1. **Tìm alias develop.** Vercel → **Deployments**, lọc nhánh `develop` → mở bản mới nhất → mục *Domains*: alias dạng `taskeo-git-develop-<scope>.vercel.app`, không đổi giữa các lần deploy. Chưa có thì push nhánh `develop` một lần (cần người dùng cho phép push).
 2. **Redirect URI.** Google Cloud Console → OAuth client `Taskeo Dev` → thêm `https://<alias develop>/api/auth/callback/google` ([02-google-cloud.md](02-google-cloud.md)). Không thêm URL ngẫu nhiên nào.
-3. **Biến.** **Settings → Environment Variables**, mỗi biến chỉ tick Environment = **Preview** (để trống *Branch*: áp cho mọi nhánh), **không** tick Production:
+3. **Biến.** Trước khi chép, đối chiếu `.env.local` đúng là bộ development: `AUTH_GOOGLE_ID` là client `Taskeo Dev` (Cloud Console → Credentials), `DATABASE_URL` / `DIRECT_URL` trỏ branch `dev` (Neon → branch `dev` → Connect, so phần host `ep-…`). Rồi vào **Settings → Environment Variables**, mỗi biến chỉ tick Environment = **Preview** (để trống *Branch*: áp cho mọi nhánh), **không** tick Production:
 
    | Biến | Giá trị |
    |---|---|
@@ -109,6 +109,7 @@ Bản Preview dùng **bộ giá trị development** (như `.env.local`): Neon `d
    | `AUTH_REDIRECT_PROXY_URL` | `https://<alias develop>/api/auth` (không `/` cuối) |
 
    - Đánh dấu *Sensitive* cho mọi biến trừ `NEXT_PUBLIC_APP_ENV`.
+   - **Không** đặt `AUTH_URL` / `NEXTAUTH_URL` cho Preview: next-auth thay origin của mọi request bằng giá trị đó, nên mọi bản Preview khai cùng một origin với redirect proxy và đăng nhập quay về sai chỗ.
    - Để trống `GOOGLE_PICKER_API_KEY`, `GOOGLE_CLOUD_PROJECT_NUMBER`: Picker trên Preview báo "chưa cấu hình" (ngoài phạm vi T044).
    - Đổi một giá trị ở `.env.local` (vd. đổi khoá ở T046) thì sửa luôn biến Preview tương ứng.
 4. **Deploy lại develop.** **Deployments** → bản `develop` mới nhất → **⋯ → Redeploy**, bỏ tick *Use existing Build Cache*. Alias develop phải chạy bản có đủ biến **trước** khi các Preview khác đăng nhập được. Các Preview build trước khi đặt biến thì vẫn bị chặn; deploy lại nếu cần.
@@ -119,6 +120,11 @@ Bản Preview dùng **bộ giá trị development** (như `.env.local`): Neon `d
 
 Lưu ý:
 
+- **Vòng tin cậy của Preview.** Redirect proxy chuyển mã OAuth về bất kỳ địa chỉ nào ghi trong `state`, miễn `state` giải mã được bằng `AUTH_SECRET` (`@auth/core/lib/actions/callback/index.js`: "We rely on the state being encrypted using a shared secret"); không có danh sách địa chỉ cho phép. Vì vậy mọi bản Preview và máy local cùng một vòng tin cậy, và **ai push được một nhánh lên repo là đọc được biến Preview** (secret dev, chuỗi kết nối Neon `dev`, `TOKEN_ENCRYPTION_KEY` dev) qua code chạy lúc build. Chấp nhận được với điều kiện:
+  - chỉ người tin cậy có quyền push vào repo (GitHub → Settings → Collaborators);
+  - Neon `dev` chỉ chứa dữ liệu thử và tài khoản Google thử, không có dữ liệu thật;
+  - Vercel → Settings → Git: bật yêu cầu duyệt trước khi deploy PR từ fork (nếu repo public);
+  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev` và `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: T046), rồi cập nhật cả `.env.local`.
 - Consent screen ở Testing: người đăng nhập Preview phải là test user của project.
 - Neon `dev` dùng chung: PR có migration mới thì áp migration lên `dev` (`npm run db:migrate` ở máy) trước khi mở Preview của PR đó; migration phá dữ liệu ảnh hưởng cả máy local lẫn mọi Preview ([03-database.md](03-database.md#mỗi-môi-trường-một-database)).
 - Đổi `AUTH_SECRET` của Preview thì các Preview cũ chưa deploy lại sẽ không đăng nhập qua proxy được (lỗi check `state`).

@@ -24,6 +24,13 @@ describe("resolveRedirectProxyIssue", () => {
     expect(resolveRedirectProxyIssue("development", VALID_PROXY)).toBeNull();
   });
 
+  it.each(["https://h.vercel.app:8443/api/auth", "https://[::1]/api/auth"])(
+    "accepts %j in development because it is already in canonical form",
+    (value) => {
+      expect(resolveRedirectProxyIssue("development", value)).toBeNull();
+    },
+  );
+
   it("returns not_allowed_in_production for a valid URL in production", () => {
     expect(resolveRedirectProxyIssue("production", VALID_PROXY)).toBe("not_allowed_in_production");
   });
@@ -40,6 +47,18 @@ describe("resolveRedirectProxyIssue", () => {
     "https://h.vercel.app/api/auth#",
     "https://u:p@h.vercel.app/api/auth",
     " https://h.vercel.app/api/auth",
+    "   ",
+    // Auth.js nối chuỗi thô `${redirectProxyUrl}/callback/google`: các chuỗi dưới parse ra đúng
+    // pathname "/api/auth" nhưng không ở dạng chuẩn, nên redirect_uri gửi Google sẽ khác.
+    "https:h.vercel.app/api/auth",
+    "https:///h.vercel.app/api/auth",
+    "https://h.vercel.app/./api/auth",
+    "https://h.vercel.app/api/auth/../auth",
+    "HTTPS://H.VERCEL.APP/api/auth",
+    "https://H.vercel.app/api/auth",
+    "https://h.vercel.app:443/api/auth",
+    "https://h.vercel.app/api%2Fauth",
+    "https://[0:0::1]/api/auth",
   ])("returns invalid in development for %j", (value) => {
     expect(resolveRedirectProxyIssue("development", value)).toBe("invalid");
   });

@@ -126,29 +126,20 @@ describe("getViewer", () => {
     expect(mocks.auth).not.toHaveBeenCalled();
   });
 
-  it("logs the redirect proxy issue code (never the URL) in misconfigured mode", async () => {
-    mocks.getAuthMode.mockReturnValue("misconfigured");
-    mocks.missingAuthEnvVars.mockReturnValue([]);
-    mocks.redirectProxyUrlIssue.mockReturnValueOnce("not_allowed_in_production");
+  it.each(["not_allowed_in_production", "invalid"])(
+    "logs redirectProxyUrl: %s (the issue code, never the URL) in misconfigured mode",
+    async (issue) => {
+      mocks.getAuthMode.mockReturnValue("misconfigured");
+      mocks.missingAuthEnvVars.mockReturnValue([]);
+      mocks.redirectProxyUrlIssue.mockReturnValueOnce(issue);
 
-    await expect(getViewer()).resolves.toBeNull();
-    expect(console.error).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ missing: [], redirectProxyUrl: "not_allowed_in_production" }),
-    );
-  });
-
-  it("logs redirectProxyUrl: invalid in misconfigured mode", async () => {
-    mocks.getAuthMode.mockReturnValue("misconfigured");
-    mocks.missingAuthEnvVars.mockReturnValue([]);
-    mocks.redirectProxyUrlIssue.mockReturnValueOnce("invalid");
-
-    await expect(getViewer()).resolves.toBeNull();
-    expect(console.error).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ redirectProxyUrl: "invalid" }),
-    );
-  });
+      await expect(getViewer()).resolves.toBeNull();
+      expect(console.error).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ missing: [], redirectProxyUrl: issue }),
+      );
+    },
+  );
 
   // auth() tạo CSRF token bằng crypto.getRandomValues() khi chưa có cookie; với cacheComponents
   // giá trị ngẫu nhiên phải nằm sau connection(), nếu không prerender báo blocking-prerender-crypto.
