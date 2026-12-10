@@ -5,7 +5,8 @@ export const APP_NAME = "Taskeo";
 export const APP_ENVS = ["development", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
 
-// Vercel Preview được coi là production (chế độ chặt nhất: không demo, thông báo chặn chung chung, không nhãn).
+// Preview chuẩn đặt NEXT_PUBLIC_APP_ENV=development tường minh (Neon dev, secret dev), nên không tới bảng này.
+// preview → production chỉ là dự phòng chặt nhất khi quên đặt biến (không demo, thông báo chặn chung chung, không nhãn).
 const VERCEL_ENV_MAP: Record<string, AppEnv> = {
   production: "production",
   preview: "production",
@@ -24,7 +25,9 @@ function isAppEnv(value: string): value is AppEnv {
 /**
  * Xác định môi trường, theo thứ tự ưu tiên:
  * 1. NEXT_PUBLIC_APP_ENV (phải là một trong APP_ENVS).
+ *    Vercel Preview chuẩn đặt NEXT_PUBLIC_APP_ENV=development tường minh (dùng Neon dev, secret dev).
  * 2. NEXT_PUBLIC_VERCEL_ENV: production → production, preview → production, development → development.
+ *    `preview → production` chỉ là dự phòng chặt nhất khi quên đặt NEXT_PUBLIC_APP_ENV.
  * 3. NODE_ENV === "production" → production, còn lại development.
  * Giá trị sai → ném lỗi ngay (fail fast), không đoán.
  */

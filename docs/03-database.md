@@ -1,6 +1,6 @@
 # 03 · Database
 
-Postgres trên [Neon](https://neon.tech): một project `taskeo` (region `aws-ap-southeast-1`, Singapore), hai branch `main` (production) và `dev` (development). Hai môi trường **không dùng chung database**; mỗi branch có chuỗi kết nối riêng đặt vào biến của môi trường đó ([01-environment.md](01-environment.md#hai-môi-trường)).
+Postgres trên [Neon](https://neon.tech): một project `taskeo` (region `aws-ap-southeast-1`, Singapore), hai branch `main` (production) và `dev` (development, dùng cho cả máy local lẫn bản Vercel Preview). Hai môi trường **không dùng chung database**; mỗi branch có chuỗi kết nối riêng đặt vào biến của môi trường đó ([01-environment.md](01-environment.md#hai-môi-trường)).
 
 ## Thiết lập lần đầu (development)
 
@@ -35,12 +35,14 @@ Prisma CLI chỉ tự đọc file `.env`, không đọc `.env.local`, nên ba sc
 
 | Môi trường | Neon branch | Tạo / áp migration |
 |---|---|---|
-| development | `dev` | `npm run db:migrate` (tạo migration mới) |
+| development (máy local + Vercel Preview) | `dev` | `npm run db:migrate` (tạo migration mới). Preview không tự migrate: PR có migration mới thì chạy lệnh này ở máy trước khi mở Preview của PR |
 | production | `main` | `npm run db:deploy` với `DATABASE_URL` / `DIRECT_URL` của production, khi release `develop` → `main`, trước khi bản production mới được deploy |
 
 `npm run db:deploy` không đọc `.env.local`: nó lấy `DATABASE_URL` / `DIRECT_URL` từ biến môi trường của shell (hoặc của CI / Vercel khi build — tự động hoá ở T67). Chạy tay thì đặt hai biến của đúng branch trong shell bằng `Read-Host` (để chuỗi không vào lịch sử PowerShell), chạy xong đóng shell. Từng bước: [08-deploy.md](08-deploy.md#5-áp-migration-lên-neon-main).
 
 Không chạy `migrate dev` hay `migrate reset` trên production.
+
+Branch `dev` dùng chung giữa máy local và mọi bản Preview (T045): migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và Preview của nhánh cũ có thể chạy với schema đã đổi. Vì chung database nên Preview cũng dùng đúng `TOKEN_ENCRYPTION_KEY` của `.env.local` ([08-deploy.md](08-deploy.md#7-dựng-preview)).
 
 ## Schema
 
@@ -53,7 +55,7 @@ Mô hình dữ liệu: **Không gian → Dự án → Công việc**. Enum trong
 - Bỏ trạng thái "Quá hạn": quá hạn = `dueDate` < hôm nay và chưa xong.
 - Thêm bảng `TaskFile` (gắn file Drive vào công việc) và `Activity.meta` (nhật ký từng thay đổi).
 - `TaskFile` (dùng từ T028, không cần migration): khoá `(taskId, driveFileId)`, `onDelete: Cascade` theo `Task`. `driveFileId` luôn là id **file đích** (gắn qua lối tắt thì server quy về đích), `name` / `mimeType` lấy từ Drive lúc gắn và không tự cập nhật khi file đổi tên / bị xoá trên Drive. Tối đa 50 file mỗi công việc (`MAX_FILES_PER_TASK`, đếm rồi tạo, không atomic). Mọi đọc / xoá đi qua `Task.userId` (`src/server/task-files.ts`).
-- `Activity` (T008): server ghi `task_created`, `task_done`, `project_created` và (T040) `task_updated` trong cùng transaction với thay đổi; `meta = { message }` (câu theo `ACTIVITY_MESSAGE` trong `domain/labels.ts`, riêng `task_updated` theo `taskUpdateMessage` — có thể chứa tên dự án; đọc ra cắt tối đa 200 ký tự), `createdAt` = cùng mốc với `completedAt`. `entityId` không có khoá ngoại: xoá công việc / dự án không xoá activity (`completionsByDay` bỏ công việc không còn `DONE`); xoá user thì cascade.
+- `Activity` (T008): server ghi `task_created`, `task_done`, `project_created` và (T040) `task_updated` trong cùng transaction với thay đổi — từ T044 cả khi bật / tắt lịch và gắn / bỏ gắn file vào công việc; `meta = { message }` (câu theo `ACTIVITY_MESSAGE` trong `domain/labels.ts`, riêng `task_updated` theo `domain/task-update-message.ts` — có thể chứa tên dự án hoặc tên file Drive; đọc ra cắt tối đa 200 ký tự), `createdAt` = cùng mốc với `completedAt`. `entityId` không có khoá ngoại: xoá công việc / dự án không xoá activity (`completionsByDay` bỏ công việc không còn `DONE`); xoá user thì cascade.
 - `Task.calendarEventId` (dùng từ T030, không cần migration): id sự kiện Google Calendar trên lịch `primary` khi người dùng bật "Đẩy hạn chót lên Google Calendar"; client chỉ thấy `addToCalendar = calendarEventId !== null`. Chỉ `src/server/task-calendar.ts` ghi cột này, luôn có điều kiện trên giá trị đã đọc. Xoá không gian / dự án cascade công việc mà không xoá sự kiện (việc để sau).
 - `Task.space` dùng `onDelete: Cascade`; `Task.project` dùng `SetNull` (công việc rơi về không gian).
 - `Account` có `@@unique([userId, provider])` (T011, migration `20261126162202_account_unique_user_provider`): một user chỉ một tài khoản mỗi provider; thay cho `@@index([userId])` vì index mới có `userId` đứng đầu. Callback `signIn` chặn trước ở tầng app (xem [02-google-cloud.md](02-google-cloud.md)); ràng buộc là lớp chặn cuối ở DB.

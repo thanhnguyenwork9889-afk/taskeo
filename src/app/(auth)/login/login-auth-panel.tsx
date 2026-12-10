@@ -2,8 +2,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { signInWithGoogle } from "@/server/auth/actions";
 import { getAppEnv } from "@/config/app";
-import { getAuthMode, missingAuthEnvVars } from "@/config/env";
+import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/config/env";
 import { control, cx } from "@/components/ui/styles";
+import { MisconfiguredAlert } from "./misconfigured-alert";
 
 function GoogleLogo() {
   return (
@@ -13,24 +14,6 @@ function GoogleLogo() {
       <path fill="#FBBC05" d="M6.2 13.9a6 6 0 0 1 0-3.8V7.4H2.6a10 10 0 0 0 0 9.2Z" />
       <path fill="#EA4335" d="M12 5.9c1.6 0 3 .6 4.1 1.6l3.1-3A10 10 0 0 0 2.6 7.4l3.6 2.7A6.1 6.1 0 0 1 12 5.9Z" />
     </svg>
-  );
-}
-
-function MisconfiguredAlert() {
-  return (
-    <p role="alert" className="rounded-lg bg-red-50 p-3 text-left text-sm leading-6 text-red-700">
-      {getAppEnv() === "development" ? (
-        <>
-          Cấu hình đăng nhập chưa đủ. Thiếu biến: <code>{missingAuthEnvVars().join(", ")}</code>. Điền đủ trong{" "}
-          <code>.env.local</code> rồi khởi động lại.
-        </>
-      ) : (
-        <>
-          Cấu hình đăng nhập của môi trường này chưa đủ. Quản trị viên cần đặt đủ biến môi trường trên Vercel rồi
-          deploy lại.
-        </>
-      )}
-    </p>
   );
 }
 
@@ -96,7 +79,11 @@ export function LoginAuthPanelFallback() {
 export async function LoginAuthPanel() {
   await connection();
   const mode = getAuthMode();
-  if (mode === "misconfigured") return <MisconfiguredAlert />;
+  if (mode === "misconfigured") {
+    return (
+      <MisconfiguredAlert appEnv={getAppEnv()} missing={missingAuthEnvVars()} redirectProxyIssue={redirectProxyUrlIssue()} />
+    );
+  }
   if (mode === "configured") return <GoogleSignInForm />;
   return <DemoEntry />;
 }

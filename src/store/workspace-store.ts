@@ -2,6 +2,7 @@
 
 import { useContext, useSyncExternalStore } from "react";
 import { createSeedState } from "@/domain/seed";
+import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/domain/task-update-message";
 import type { Task, WorkspaceState } from "@/domain/types";
 import { workspaceStateSchema } from "@/domain/validation";
 import {
@@ -22,7 +23,6 @@ import {
   actionOk,
   DEMO_CAPABILITIES,
   DUPLICATE_STATUS,
-  TASK_CALENDAR_ACTIVITY_MESSAGE,
   WORKSPACE_ACTION_MESSAGE as MSG,
   WorkspaceContext,
   type WorkspaceActionResult,

@@ -111,12 +111,6 @@ export const WORKSPACE_ACTION_MESSAGE = {
   demoOnly: "Thao tác này chỉ có ở chế độ demo.",
 } as const;
 
-/** Dòng nhật ký demo khi bật / tắt đồng bộ lịch (như công tắc trong drawer trước T030). */
-export const TASK_CALENDAR_ACTIVITY_MESSAGE = {
-  enabled: "Bật đồng bộ lịch",
-  disabled: "Tắt đồng bộ lịch",
-} as const;
-
 /**
  * `null` = chưa mount provider nào: các hook rơi về store demo toàn cục. Chỉ dành cho test và chế độ
  * demo; ở configured mọi màn hình nằm trong `ApiWorkspaceProvider` (AppShell), component đặt ngoài
