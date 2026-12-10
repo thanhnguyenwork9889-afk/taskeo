@@ -96,13 +96,19 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 | Bấm **Merge** (kiểu *Create a merge commit*) | **Người dùng**. Claude không chạy `gh pr merge` (hook bắt hỏi lại) |
 | Lượt B: xác nhận đã merge, kéo `develop`, xoá nhánh, cập nhật sheet | Claude, ở lần `/task continue` sau đó |
 
-**Không có `gh`:** Claude đưa link `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` (owner/repo đọc từ `git remote get-url origin`) cùng tiêu đề và mô tả soạn sẵn; người dùng mở link, kiểm base là `develop`, dán mô tả, bấm *Create pull request*, rồi dán link PR lại cho Claude. Cài GitHub CLI và chạy `gh auth login` thì Claude tự mở PR được — việc này người dùng tự làm.
+**Không có `gh`:** Claude đưa link `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` (owner/repo đọc từ `git remote get-url origin`) cùng tiêu đề và mô tả soạn sẵn; người dùng mở **đúng link đó** (không dùng banner vàng "Compare & pull request" hay nút *New pull request* trên trang repo — chúng lấy nhánh mặc định `main` làm base), kiểm dòng `base: develop ← compare: <nhánh>`, dán mô tả, bấm *Create pull request*, rồi dán link PR lại cho Claude. Cài GitHub CLI và chạy `gh auth login` thì Claude tự mở PR được — việc này người dùng tự làm.
+
+**Kiểm base khi nhận link PR:** trước khi ghi link vào file nhiệm vụ, Claude kiểm base của PR là `develop` (`gh pr view <N> --json baseRefName`; không có `gh` thì đọc trang PR bằng trình duyệt tích hợp; không đọc được thì hỏi). Base sai mà PR còn mở → người dùng bấm *Edit* cạnh tiêu đề PR và đổi base sang `develop`. `git ls-remote origin refs/pull/<N>/head` chỉ cho head, không cho base.
+
+**PR merge nhầm vào `main`** (đã xảy ra: PR #5 và #6 của T046, 2026-12-10 — kéo cả T034–T046 lên production): lượt B thấy đỉnh nhánh không có trong `origin/develop` nhưng có trong `origin/main` (`git merge-base --is-ancestor <đỉnh> origin/main`) và báo "PR merge nhầm vào `main`" thay vì "chưa merge". Phép kiểm `main` luôn chạy **sau** phép kiểm `develop`, vì sau mỗi lần release `main` chứa mọi nhánh cũ. Hướng xử lý, người dùng chọn: (1) mở PR `main` → `develop` kiểu merge commit để `develop` có lại nhánh — cách đã làm lần đó (`develop` = `main` = `d66cfa9`); (2) revert trên `main` (deploy production lần nữa). Cả hai đều kiểm `prisma/migrations` mới như `/task release` bước 4 (áp lên Neon `main`), và người dùng đối chiếu biến môi trường production trên Vercel nếu các nhánh vừa lên mang biến mới. Claude không tự làm gì trên `main`.
 
 **Mô tả PR** theo [`.github/pull_request_template.md`](../.github/pull_request_template.md): mục tiêu, file nhiệm vụ, cách kiểm, Preview, checklist trước khi merge.
 
 **Xem Preview:** Vercel tự deploy nhánh của PR và gắn link vào PR. Preview dùng Neon `dev` và bộ secret dev (xem [01](01-environment.md)), đăng nhập qua redirect proxy. PR có migration → chạy `npm run db:migrate` lên `dev` trước khi xem. Preview chưa dựng (chưa làm checklist 08 mục 7) → kiểm ở máy; check Vercel đỏ khi đó không chặn Merge.
 
-**Merge commit, không squash / rebase:** lượt B xác nhận PR đã merge bằng `git merge-base --is-ancestor <đỉnh nhánh> origin/develop` và tìm merge commit có cha thứ hai là đỉnh nhánh. Squash hay rebase đổi hash nên lượt B sẽ báo "chưa merge", phải hỏi người dùng, xác nhận bằng so cây (`git merge-tree --write-tree`) và xoá nhánh bằng `-D` khi được đồng ý.
+**Merge commit, không squash / rebase:** lượt B xác nhận PR đã merge bằng `git merge-base --is-ancestor <đỉnh nhánh> origin/develop` và tìm merge commit có một cha (từ cha thứ hai) là đỉnh nhánh. Squash hay rebase đổi hash nên phép kiểm đó không thành công; lượt B khi đó **so cây trước** (`git merge-tree --write-tree origin/develop <đỉnh>` cho ra đúng cây của `origin/develop` = thay đổi đã có trong `develop`) rồi mới xét upstream. So cây khớp → hỏi người dùng xác nhận đã squash / rebase, không báo "chưa merge"; xoá nhánh bằng `-D` khi được đồng ý. So cây không khớp → xét upstream của nhánh: chưa từng push thì về lượt A bước 4; đã push tay không `-u` thì coi như đã push; còn lại thì hỏi người dùng trạng thái PR.
+
+**Máy đi trước GitHub:** lượt B so nhánh ở máy với `origin/<nhánh>`. Máy có commit chưa push (`origin/<nhánh>` là tổ tiên của nhánh ở máy) không phải force push: Claude liệt kê các commit đó và hỏi — PR còn mở thì push (hỏi trước), PR đã merge thì các commit đó không có trong PR và xoá nhánh cần `-D`. Hai bên phân kỳ mới là force push → dừng, hỏi.
 
 **PR cần sửa** (review trên GitHub, Preview lỗi): quay lại bước 5–6 trên chính nhánh đó, chạy lại lượt A (push mới phải hỏi lại); PR tự cập nhật. **PR bị đóng không merge:** Claude báo và hỏi, không tự xoá nhánh.
 
@@ -111,6 +117,8 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 **Sau merge:** file nhiệm vụ và README trên `develop` giữ link PR, trạng thái `done` (ghi từ commit `final summary`, nên đúng cả khi người dùng merge trước khi Claude kịp ghi link PR — khi đó link chỉ nằm ở sheet); hash merge chỉ ghi vào sheet. Không có commit `record merge` lên `develop` nữa.
 
 **Nhiệm vụ đang dở khi quy trình này vào `develop`** (ví dụ T047): skill được đọc từ cây làm việc của nhánh, nên phải gộp `develop` mới vào nhánh đó trước bước 7; README sẽ xung đột ở tiêu đề cột — giữ tiêu đề mới và dòng của cả hai bên.
+
+**Biến vị trí trong skill:** khi chạy `/task <tham số>`, trình nạp skill thay `$0`, `$1`… (và `$ARGUMENTS`) trong `SKILL.md` bằng tham số — kể cả trong khối lệnh, nên awk kiểu `awk '{print $1}'` hay `substr($0,10)` bị hỏng (ví dụ `/task new` biến `substr($0,10)` thành `substr(new,10)`). File trên đĩa vẫn đúng, nên chạy lệnh chép từ file không lộ lỗi. T048 thay các lệnh đó bằng `git for-each-ref --format='%(worktreepath)' refs/heads/<nhánh>` (thư mục đang mở nhánh), `git worktree list --porcelain | head -1 | cut -c10-` (thư mục repo chính) và `git rev-list --merges --parents … | while read -r c p1 rest` (tìm merge commit). Sửa skill xong: `grep -nE '\$[0-9]' .claude/skills/task/SKILL.md` phải rỗng.
 
 **Checklist trên GitHub** (người dùng tự làm, Claude không đổi cài đặt repo):
 
