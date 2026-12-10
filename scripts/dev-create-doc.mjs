@@ -13,18 +13,17 @@
 // VERCEL_ENV=production, hoặc DATABASE_URL không phải localhost mà thiếu ALLOW_DEV_SCRIPT=1.
 //
 // Cần: DATABASE_URL, TOKEN_ENCRYPTION_KEY, AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET; người dùng đã kết nối Drive.
+// Tuỳ chọn: TOKEN_ENCRYPTION_KEY_PREVIOUS (khoá cũ, dùng trong lúc đổi khoá).
 //
-// Script cố ý lặp lại logic giải mã token của src/server/crypto.ts thay vì import, vì src/ dùng
-// "server-only" và alias `@/` mà Node chạy trực tiếp không hiểu. Nếu định dạng trong crypto.ts đổi,
-// phải sửa ở đây theo.
-// BẮT BUỘC: mọi thay đổi định dạng mã hoá trong src/server/crypto.ts (tiền tố, IV, tag, thuật toán)
-// phải cập nhật phần "Giải mã" bên dưới, nếu không script sẽ giải mã sai.
+// Giải mã token bằng lõi chung src/server/token-cipher.mts (Node 24 chạy thẳng file .mts, lõi chỉ
+// import node:*), nên định dạng mã hoá chỉ có một bản. Thử TOKEN_ENCRYPTION_KEY trước, không được
+// thì thử TOKEN_ENCRYPTION_KEY_PREVIOUS để vẫn chạy được khi đang đổi khoá.
 //
-// An toàn: không in token, không ghi token ra đâu cả; lỗi chỉ in tên lỗi và mã HTTP.
+// An toàn: không in token hay khoá, không ghi token ra đâu cả; lỗi chỉ in tên lỗi và mã HTTP.
 
-import { createDecipheriv } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { google } from "googleapis";
+import { decryptWithKey, parseKey } from "../src/server/token-cipher.mts";
 
 const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -83,35 +82,17 @@ function assertDevOnly() {
   }
 }
 
-// --- Giải mã: bản sao của src/server/crypto.ts (định dạng `v1:iv:tag:ciphertext`, base64) ---
-const ALGORITHM = "aes-256-gcm";
-const IV_BYTES = 12;
-const TAG_BYTES = 16;
-const KEY_BYTES = 32;
-const PREFIX = "v1";
-
-function getKey() {
-  const raw = process.env.TOKEN_ENCRYPTION_KEY;
-  if (!raw) throw new Error("TOKEN_ENCRYPTION_KEY chưa được cấu hình");
-  const key = Buffer.from(raw, "base64");
-  if (key.length !== KEY_BYTES) {
-    throw new Error("TOKEN_ENCRYPTION_KEY phải là 32 byte mã hoá base64");
-  }
-  return key;
-}
-
+/** Giải mã bằng khoá hiện tại, rồi khoá trước đó (nếu đặt). Không in token/khoá. */
 function decrypt(payload) {
-  const [prefix, ivText, tagText, data] = payload.split(":");
-  const iv = Buffer.from(ivText ?? "", "base64");
-  const tag = Buffer.from(tagText ?? "", "base64");
-  if (prefix !== PREFIX || iv.length !== IV_BYTES || tag.length !== TAG_BYTES || !data) {
-    throw new Error("Token đã mã hoá không đúng định dạng (thiếu tiền tố v1 hoặc sai độ dài).");
+  const keys = [parseKey(process.env.TOKEN_ENCRYPTION_KEY ?? "", "TOKEN_ENCRYPTION_KEY")];
+  const previous = process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
+  if (previous) keys.push(parseKey(previous, "TOKEN_ENCRYPTION_KEY_PREVIOUS"));
+  for (const key of keys) {
+    const plain = decryptWithKey(payload, key);
+    if (plain !== null) return plain;
   }
-  const decipher = createDecipheriv(ALGORITHM, getKey(), iv, { authTagLength: TAG_BYTES });
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(Buffer.from(data, "base64")), decipher.final()]).toString("utf8");
+  throw new Error("Không giải mã được token đã mã hoá (sai định dạng hoặc sai khoá).");
 }
-// --- Hết phần sao chép ---
 
 /** Lỗi do script tự đặt thông điệp (không chứa dữ liệu nhạy cảm), được phép in nguyên văn. */
 class CliError extends Error {}
