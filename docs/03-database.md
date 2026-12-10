@@ -1,6 +1,6 @@
 # 03 · Database
 
-Postgres trên [Neon](https://neon.tech): một project `taskeo` (region `aws-ap-southeast-1`, Singapore), hai branch `main` (production) và `dev` (development). Hai môi trường **không dùng chung database**; mỗi branch có chuỗi kết nối riêng đặt vào biến của môi trường đó ([01-environment.md](01-environment.md#hai-môi-trường)).
+Postgres trên [Neon](https://neon.tech): một project `taskeo` (region `aws-ap-southeast-1`, Singapore), hai branch `main` (production) và `dev` (development, dùng cho cả máy local lẫn bản Vercel Preview). Hai môi trường **không dùng chung database**; mỗi branch có chuỗi kết nối riêng đặt vào biến của môi trường đó ([01-environment.md](01-environment.md#hai-môi-trường)).
 
 ## Thiết lập lần đầu (development)
 
@@ -35,12 +35,14 @@ Prisma CLI chỉ tự đọc file `.env`, không đọc `.env.local`, nên ba sc
 
 | Môi trường | Neon branch | Tạo / áp migration |
 |---|---|---|
-| development | `dev` | `npm run db:migrate` (tạo migration mới) |
+| development (máy local + Vercel Preview) | `dev` | `npm run db:migrate` (tạo migration mới). Preview không tự migrate: PR có migration mới thì chạy lệnh này ở máy trước khi mở Preview của PR |
 | production | `main` | `npm run db:deploy` với `DATABASE_URL` / `DIRECT_URL` của production, khi release `develop` → `main`, trước khi bản production mới được deploy |
 
 `npm run db:deploy` không đọc `.env.local`: nó lấy `DATABASE_URL` / `DIRECT_URL` từ biến môi trường của shell (hoặc của CI / Vercel khi build — tự động hoá ở T67). Chạy tay thì đặt hai biến của đúng branch trong shell bằng `Read-Host` (để chuỗi không vào lịch sử PowerShell), chạy xong đóng shell. Từng bước: [08-deploy.md](08-deploy.md#5-áp-migration-lên-neon-main).
 
 Không chạy `migrate dev` hay `migrate reset` trên production.
+
+Branch `dev` dùng chung giữa máy local và mọi bản Preview (T044): migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và Preview của nhánh cũ có thể chạy với schema đã đổi. Vì chung database nên Preview cũng dùng đúng `TOKEN_ENCRYPTION_KEY` của `.env.local` ([08-deploy.md](08-deploy.md#7-dựng-preview)).
 
 ## Schema
 
