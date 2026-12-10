@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TokenDecryptError, decrypt, encrypt, encryptOptional } from "./crypto";
+import { decryptWithKey, encryptWithKey } from "./token-cipher.mts";
 
 function makeKey(): string {
   return randomBytes(32).toString("base64");
@@ -18,6 +19,8 @@ function tamperPart(payload: string, index: number): string {
 describe("crypto", () => {
   beforeEach(() => {
     vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
+    // Không để khoá cũ của môi trường chạy test ảnh hưởng: mặc định "không đặt".
+    vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", undefined);
   });
 
   afterEach(() => {
@@ -235,6 +238,169 @@ describe("crypto", () => {
       // Assert
       expect(message).not.toBe("");
       expect(message).not.toContain(shortKey);
+    });
+  });
+
+  describe("previous key (TOKEN_ENCRYPTION_KEY_PREVIOUS)", () => {
+    function keyBuffer(base64: string): Buffer {
+      return Buffer.from(base64, "base64");
+    }
+
+    /** Bắt lỗi do `fn` ném; test hỏng nếu không có lỗi. */
+    function catchError(fn: () => unknown): unknown {
+      try {
+        fn();
+      } catch (error: unknown) {
+        return error;
+      }
+      throw new Error("không ném");
+    }
+
+    it("payload mã hoá bằng khoá hiện tại → giải mã được khi có khoá cũ", () => {
+      // Arrange
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", makeKey());
+      const payload = encrypt("ya29.current");
+
+      // Act
+      const result = decrypt(payload);
+
+      // Assert
+      expect(result).toBe("ya29.current");
+    });
+
+    it("payload mã hoá bằng khoá cũ → giải mã được khi KEY=mới, PREVIOUS=cũ", () => {
+      // Arrange
+      const oldKey = makeKey();
+      const payload = encryptWithKey("ya29.old", keyBuffer(oldKey));
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", oldKey);
+
+      // Act
+      const result = decrypt(payload);
+
+      // Assert
+      expect(result).toBe("ya29.old");
+    });
+
+    it("payload mã hoá bằng khoá thứ ba → TokenDecryptError", () => {
+      // Arrange
+      const payload = encryptWithKey("ya29.third", keyBuffer(makeKey()));
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", makeKey());
+
+      // Act
+      const error = catchError(() => decrypt(payload));
+
+      // Assert
+      expect(error).toBeInstanceOf(TokenDecryptError);
+    });
+
+    it("payload sai định dạng → TokenDecryptError dù có khoá cũ", () => {
+      // Arrange
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", makeKey());
+
+      // Act + Assert
+      expect(() => decrypt("not-a-payload")).toThrow(TokenDecryptError);
+    });
+
+    it("encrypt khi có cả hai khoá → chỉ khoá hiện tại giải mã được", () => {
+      // Arrange
+      const currentKey = makeKey();
+      const previousKey = makeKey();
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", currentKey);
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", previousKey);
+
+      // Act
+      const payload = encrypt("refresh-token");
+
+      // Assert
+      expect(decryptWithKey(payload, keyBuffer(currentKey))).toBe("refresh-token");
+      expect(decryptWithKey(payload, keyBuffer(previousKey))).toBeNull();
+    });
+
+    it.each([
+      ["không đặt", undefined],
+      ["chuỗi rỗng", ""],
+    ])("PREVIOUS %s → hành vi như trước", (_label, value) => {
+      // Arrange
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", value);
+      const payload = encrypt("token");
+      const foreign = encryptWithKey("token", keyBuffer(makeKey()));
+
+      // Act + Assert
+      expect(decrypt(payload)).toBe("token");
+      expect(() => decrypt(foreign)).toThrow(TokenDecryptError);
+    });
+
+    it.each([
+      ["16 byte", () => randomBytes(16).toString("base64")],
+      ["64 byte", () => randomBytes(64).toString("base64")],
+      ["không phải base64", () => "khong-phai-khoa"],
+    ])(
+      "PREVIOUS sai dạng (%s) → Error cấu hình, không phải TokenDecryptError, message không chứa giá trị",
+      (_label, build) => {
+        // Arrange
+        const badPrevious = build();
+        const payload = encrypt("token");
+        vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", badPrevious);
+
+        // Act
+        const error = catchError(() => decrypt(payload));
+
+        // Assert
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(TokenDecryptError);
+        expect((error as Error).name).toBe("Error");
+        expect((error as Error).message).toContain("TOKEN_ENCRYPTION_KEY_PREVIOUS");
+        expect((error as Error).message).toMatch(/32 byte/);
+        expect((error as Error).message).not.toContain(badPrevious);
+      },
+    );
+
+    it("PREVIOUS sai dạng → ném ngay cả khi payload giải được bằng khoá hiện tại (fail loud)", () => {
+      // Arrange
+      const payload = encrypt("token");
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", randomBytes(16).toString("base64"));
+
+      // Act + Assert
+      expect(() => decrypt(payload)).toThrow(/TOKEN_ENCRYPTION_KEY_PREVIOUS/);
+    });
+
+    it("PREVIOUS sai dạng không ảnh hưởng encrypt (chỉ dùng khoá hiện tại)", () => {
+      // Arrange
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", randomBytes(16).toString("base64"));
+
+      // Act
+      const payload = encrypt("token");
+
+      // Assert
+      expect(payload.startsWith("v1:")).toBe(true);
+    });
+
+    it("thiếu khoá hiện tại vẫn là lỗi cấu hình dù có khoá cũ", () => {
+      // Arrange
+      const oldKey = makeKey();
+      const payload = encryptWithKey("token", keyBuffer(oldKey));
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", oldKey);
+
+      // Act
+      const error = catchError(() => decrypt(payload));
+
+      // Assert
+      expect(error).not.toBeInstanceOf(TokenDecryptError);
+      expect((error as Error).message).toMatch(/chưa được cấu hình/);
+    });
+
+    it("PREVIOUS trùng KEY vẫn chạy", () => {
+      // Arrange
+      const key = makeKey();
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", key);
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", key);
+      const foreign = encryptWithKey("token", keyBuffer(makeKey()));
+
+      // Act + Assert
+      expect(decrypt(encrypt("token"))).toBe("token");
+      expect(() => decrypt(foreign)).toThrow(TokenDecryptError);
     });
   });
 

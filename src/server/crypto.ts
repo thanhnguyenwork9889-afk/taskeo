@@ -1,34 +1,38 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { KEY_BYTES } from "./token-cipher.mts";
+import { decryptWithKey, encryptWithKey, parseKey } from "./token-cipher.mts";
 
-const ALGORITHM = "aes-256-gcm";
-const IV_BYTES = 12;
-const TAG_BYTES = 16;
-const PREFIX = "v1";
+const CURRENT_KEY_VAR = "TOKEN_ENCRYPTION_KEY";
+const PREVIOUS_KEY_VAR = "TOKEN_ENCRYPTION_KEY_PREVIOUS";
 
-function getKey(): Buffer {
-  const raw = process.env.TOKEN_ENCRYPTION_KEY;
-  if (!raw) throw new Error("TOKEN_ENCRYPTION_KEY chưa được cấu hình");
-  const key = Buffer.from(raw, "base64");
-  if (key.length !== KEY_BYTES) {
-    throw new Error("TOKEN_ENCRYPTION_KEY phải là 32 byte mã hoá base64");
-  }
-  return key;
-}
-
-/** Mã hoá chuỗi thành dạng `v1:iv:tag:ciphertext` (base64). */
-export function encrypt(plain: string): string {
-  const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv(ALGORITHM, getKey(), iv, { authTagLength: TAG_BYTES });
-  const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return [PREFIX, iv, tag, data].map((part) => (typeof part === "string" ? part : part.toString("base64"))).join(":");
+/**
+ * Khoá hiện tại, đọc env mỗi lần gọi. Thiếu → `Error` "chưa được cấu hình"; sai dạng → `Error` của
+ * `parseKey` (message chỉ chứa tên biến, không chứa giá trị).
+ */
+function getCurrentKey(): Buffer {
+  const raw = process.env[CURRENT_KEY_VAR];
+  if (!raw) throw new Error(`${CURRENT_KEY_VAR} chưa được cấu hình`);
+  return parseKey(raw, CURRENT_KEY_VAR);
 }
 
 /**
- * Không giải mã được token đã lưu: payload sai định dạng, hoặc AES-GCM không xác thực được (khoá
- * `TOKEN_ENCRYPTION_KEY` đã đổi, tag / ciphertext bị sửa). Message cố định: không chứa payload,
+ * Khoá cũ tuỳ chọn, chỉ dùng để giải mã trong lúc đổi khoá (T047). Không đặt hoặc chuỗi rỗng →
+ * `null`. Đặt mà sai dạng → `Error` cấu hình của `parseKey` (không chứa giá trị).
+ */
+function getPreviousKey(): Buffer | null {
+  const raw = process.env[PREVIOUS_KEY_VAR];
+  if (!raw) return null;
+  return parseKey(raw, PREVIOUS_KEY_VAR);
+}
+
+/** Mã hoá chuỗi thành dạng `v1:iv:tag:ciphertext` (base64). Luôn dùng khoá hiện tại. */
+export function encrypt(plain: string): string {
+  return encryptWithKey(plain, getCurrentKey());
+}
+
+/**
+ * Không giải mã được token đã lưu: payload sai định dạng, hoặc AES-GCM không xác thực được bằng
+ * khoá hiện tại `TOKEN_ENCRYPTION_KEY` lẫn khoá cũ `TOKEN_ENCRYPTION_KEY_PREVIOUS` (nếu đặt) — khoá
+ * đã đổi mà không giữ khoá cũ, hoặc tag / ciphertext bị sửa. Message cố định: không chứa payload,
  * phần nào của payload hay message của OpenSSL; không gắn `cause`. Nơi khác nhận diện theo `name`
  * (`drive-errors.ts` → kind `decrypt_failed`).
  */
@@ -40,26 +44,21 @@ export class TokenDecryptError extends Error {
 }
 
 /**
- * Giải mã payload `v1:iv:tag:ciphertext`. Sai định dạng / giải mã thất bại → `TokenDecryptError`.
- * Lỗi cấu hình khoá (thiếu, sai độ dài) giữ nguyên `Error` của `getKey()`: đó là lỗi cấu hình,
- * không phải lỗi dữ liệu.
+ * Giải mã payload `v1:iv:tag:ciphertext`: thử khoá hiện tại, không được thì thử khoá cũ
+ * `TOKEN_ENCRYPTION_KEY_PREVIOUS` (nếu đặt); vẫn không được / sai định dạng → `TokenDecryptError`.
+ *
+ * Lỗi cấu hình khoá (thiếu khoá hiện tại, khoá nào sai độ dài) là `Error` thường, không phải
+ * `TokenDecryptError`: đó là lỗi cấu hình, không phải lỗi dữ liệu. Khoá cũ được kiểm ngay đầu hàm,
+ * kể cả khi payload giải được bằng khoá hiện tại: nếu chỉ kiểm khi cần tới, một khoá cũ đặt sai sẽ
+ * im lặng cho tới đúng lúc cần nó (token chưa mã hoá lại) — lúc đó mới vỡ, khó chẩn đoán. Fail loud
+ * ngay lần decrypt đầu tiên sau deploy để cấu hình sai lộ ra sớm.
  */
 export function decrypt(payload: string): string {
-  const key = getKey();
-  const [prefix, ivText, tagText, data] = payload.split(":");
-  const iv = Buffer.from(ivText ?? "", "base64");
-  const tag = Buffer.from(tagText ?? "", "base64");
-  if (prefix !== PREFIX || iv.length !== IV_BYTES || tag.length !== TAG_BYTES || !data) {
-    throw new TokenDecryptError();
-  }
-  try {
-    const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(Buffer.from(data, "base64")), decipher.final()]).toString("utf8");
-  } catch {
-    // Không giữ lỗi gốc: message của OpenSSL không giúp chẩn đoán và không được lọt vào log.
-    throw new TokenDecryptError();
-  }
+  const currentKey = getCurrentKey();
+  const previousKey = getPreviousKey();
+  const plain = decryptWithKey(payload, currentKey) ?? (previousKey ? decryptWithKey(payload, previousKey) : null);
+  if (plain === null) throw new TokenDecryptError();
+  return plain;
 }
 
 export function encryptOptional(value: string | null | undefined): string | null {
