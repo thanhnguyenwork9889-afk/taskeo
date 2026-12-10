@@ -167,6 +167,23 @@ Kiểm sau vòng 2:
 - Lệnh tìm squash: tạo commit giả lập bằng `git commit-tree` (không gắn nhánh nào), message `fix(T999): giả lập squash (#99)`, cha là `origin/develop`. Lệnh trả đúng một dòng `b074102 fix(T999): giả lập squash (#99)`.
 - Với T046 (`TIP` = `d363a3d`), lệnh trả merge commit `d66cfa9` vì body của nó chứa tiêu đề PR `chore(T046): …`. Ca này không đi đường squash (bước 2 đã thấy `TIP` ở `develop`). Ở đường squash thì nhiều dòng sẽ dẫn đến hỏi người dùng.
 
+Vòng 3 (sau review lại vòng 2; người dùng chọn sửa R23, R24; không mở vòng review thứ 3, tự kiểm bằng chạy thử; LOW R25–R28 để sau):
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R23 | đã sửa: `MAIN=$(git worktree list --porcelain \| head -1 \| cut -c10-)` gán ở lượt B bước 1, cạnh `B`. Bước 5 chỉ trỏ về bước 1. Thêm câu: mỗi lần gọi Bash là một shell mới, lệnh nào dùng `TIP`/`B`/`MAIN`/`W` thì gán lại biến đó trong cùng lệnh (gồm cả R26). Nếu chính `MAIN` không truy cập được thì dừng lượt B. | xem dưới |
+| R24 | đã sửa: `worktree remove` báo "locked" thì báo người dùng, không tự thêm `-f`. Chỉ khi họ đồng ý mới `worktree unlock` rồi `remove`. "Chưa xoá → dừng" đổi thành "dừng lượt B … rồi chạy lại `/task continue`". | xem dưới |
+
+Kiểm sau vòng 3:
+- `grep -nE '\$[0-9]'` trên SKILL.md rỗng. `MAIN=` chỉ còn một chỗ, ở bước 1.
+- Ở repo thật, `MAIN` = `C:/Users/nguye/Documents/code/workspace`.
+- Chạy thử trong repo tạm ở scratchpad (đã xoá sau khi chạy):
+  - Tạo hai worktree, khoá một cái, rồi xoá tay cả hai thư mục.
+  - `git -C` vào thư mục đã mất báo "cannot change to".
+  - `worktree remove` với worktree không khoá: rc 0.
+  - Với worktree đã khoá: rc 128, báo "cannot remove a locked working tree".
+  - `unlock` rồi `remove`: rc 0. `worktree list` còn lại đúng repo chính.
+
 ## 6. Review lại
 
 Vòng 1 (2026-12-10), diff `b93ff37..107d53d`. Reviewer: `layer-reviewer` và `code-reviewer` (lệnh shell trong SKILL.md).
