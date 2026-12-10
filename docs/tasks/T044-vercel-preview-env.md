@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T044-vercel-preview-env` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T045 (dòng T72, merge qua PR) và T046 (dòng T74, đổi khoá token).
@@ -20,7 +20,7 @@ Quyết định (người dùng, 2026-12-09, trong chat):
 Cách redirect proxy chạy (đọc từ `node_modules/@auth/core/lib`): mọi bản có `AUTH_REDIRECT_PROXY_URL` gửi Google `redirect_uri = <proxy>/callback/google` và bật check `state` (origin gốc nằm trong state). Bản nào có origin trùng proxy (`isOnRedirectProxy`) thì nhận callback và chuyển tiếp về origin gốc. Điều kiện: proxy và bản Preview cùng `AUTH_SECRET` — đúng vì cùng Environment Preview.
 
 **Phạm vi:**
-- Code nhỏ, chặn lỗi cấu hình (fail closed): `AUTH_REDIRECT_PROXY_URL` chỉ hợp lệ ở môi trường `development`, phải là URL `https:` kết thúc bằng `/api/auth`. Đặt ở production, hoặc sai dạng → `misconfigured` (bị chặn ở `/login`), không để Auth.js ném `TypeError` lúc bấm đăng nhập hay đưa luồng OAuth production qua bản Preview.
+- Code nhỏ, chặn lỗi cấu hình (fail closed): `AUTH_REDIRECT_PROXY_URL` chỉ hợp lệ ở môi trường `development`, phải là URL `https:` kết thúc bằng `/api/auth` (sau R1: phải trùng đúng dạng chuẩn `` `${url.origin}/api/auth` ``). Đặt ở production, hoặc sai dạng → `misconfigured` (bị chặn ở `/login`), không để Auth.js ném `TypeError` lúc bấm đăng nhập hay đưa luồng OAuth production qua bản Preview.
 - Sửa chú thích "Preview được coi là production" ở `src/config/app.ts` cho đúng: vẫn giữ `preview → production` khi **không** đặt `NEXT_PUBLIC_APP_ENV` (quên đặt biến thì vẫn chặt nhất), nhưng Preview chuẩn đặt `development` tường minh.
 - Docs: viết lại bảng hai môi trường (01) thành ba nơi chạy / hai bộ secret; checklist dựng Preview trên Vercel (08: biến Environment **Preview** từ giá trị dev, không bao giờ giá trị production; tìm alias develop; Deployment Protection); thêm redirect URI alias develop vào OAuth client dev (02); Neon `dev` dùng cho cả local và Preview, migration áp trước khi Preview của PR có migration mới chạy (03); `.env.example` thêm `AUTH_REDIRECT_PROXY_URL` (để trống ở local).
 - Checklist việc người dùng tự bấm (Vercel, Google Cloud Console) nằm trong 08; Claude chỉ kiểm tra URL đã deploy.
@@ -116,7 +116,12 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4503/4
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (2026-12-10, `git diff eb979a0..HEAD`, `layer-reviewer` + `typescript-reviewer` + `security-reviewer`): **không còn CRITICAL / HIGH / MEDIUM**. `typescript-reviewer` thử thêm ca biên bằng node (IDN Unicode → invalid, punycode → ok, tab/newline → invalid, `\`, `:`, `:0443`, host percent-encode, IP hex → invalid; alias `taskeo-git-develop-abc.vercel.app` → ok) — không có phát hiện. LOW đã xử lý luôn (chỉ docs):
+- mục 1 / P1 của file này còn mô tả quy tắc kiểm cũ → thêm ghi chú dạng chuẩn sau R1 (layer);
+- 01: host phải ASCII / punycode (layer, typescript);
+- 08 "nghi lộ biến Preview": thêm reset mật khẩu role Neon `dev` + cập nhật chuỗi kết nối; thêm câu *Sensitive* chỉ ẩn trên giao diện (security);
+- 08 "PR từ fork": tên mục trên Vercel chưa xác minh → viết lại thành điều cần kiểm, không khẳng định công tắc (security).
+Bỏ qua: câu "ai push được nhánh đọc được biến Preview" là suy luận từ cách Vercel build, không có nguồn trong repo — chấp nhận (layer). Dấu chấm cuối host được chấp nhận — vô hại vì chuỗi thô bằng chuỗi đăng ký (typescript).
 
 ## 7. Final
 

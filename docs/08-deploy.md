@@ -123,8 +123,9 @@ Lưu ý:
 - **Vòng tin cậy của Preview.** Redirect proxy chuyển mã OAuth về bất kỳ địa chỉ nào ghi trong `state`, miễn `state` giải mã được bằng `AUTH_SECRET` (`@auth/core/lib/actions/callback/index.js`: "We rely on the state being encrypted using a shared secret"); không có danh sách địa chỉ cho phép. Vì vậy mọi bản Preview và máy local cùng một vòng tin cậy, và **ai push được một nhánh lên repo là đọc được biến Preview** (secret dev, chuỗi kết nối Neon `dev`, `TOKEN_ENCRYPTION_KEY` dev) qua code chạy lúc build. Chấp nhận được với điều kiện:
   - chỉ người tin cậy có quyền push vào repo (GitHub → Settings → Collaborators);
   - Neon `dev` chỉ chứa dữ liệu thử và tài khoản Google thử, không có dữ liệu thật;
-  - Vercel → Settings → Git: bật yêu cầu duyệt trước khi deploy PR từ fork (nếu repo public);
-  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev` và `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: T046), rồi cập nhật cả `.env.local`.
+  - nếu repo public: PR từ fork phải được thành viên project cho phép trước khi Vercel deploy — kiểm ở cài đặt Git của project Vercel (tên mục chưa xác minh trong T044, đối chiếu tài liệu Vercel hiện hành);
+  - *Sensitive* chỉ ẩn giá trị trên giao diện Vercel; code chạy lúc build vẫn đọc được.
+  - nghi lộ biến Preview thì đổi `AUTH_SECRET`, secret OAuth client `Taskeo Dev`, `TOKEN_ENCRYPTION_KEY` (quy trình đổi khoá: T046) và reset mật khẩu role của Neon branch `dev` (Neon → Roles), rồi cập nhật các biến tương ứng (`DATABASE_URL`, `DIRECT_URL`…) ở cả Environment Preview lẫn `.env.local`.
 - Consent screen ở Testing: người đăng nhập Preview phải là test user của project.
 - Neon `dev` dùng chung: PR có migration mới thì áp migration lên `dev` (`npm run db:migrate` ở máy) trước khi mở Preview của PR đó; migration phá dữ liệu ảnh hưởng cả máy local lẫn mọi Preview ([03-database.md](03-database.md#mỗi-môi-trường-một-database)).
 - Đổi `AUTH_SECRET` của Preview thì các Preview cũ chưa deploy lại sẽ không đăng nhập qua proxy được (lỗi check `state`).
