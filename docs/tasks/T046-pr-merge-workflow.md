@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
@@ -43,12 +43,12 @@ Hiện trạng đã kiểm (2026-12-10):
 - Vercel Preview cho PR: cấu hình ở T045 (08 mục 7); T046 chỉ dẫn người dùng xem link Preview Vercel gắn vào PR.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] SKILL.md và 07 không còn bước nào Claude `git merge` vào `develop` hay `main` ở máy, và không còn commit `record merge` lên `develop` (grep `record merge`, `git switch main` chỉ còn trong ngữ cảnh "không làm"; `merge --no-ff` chỉ còn ở lệnh gộp `origin/develop` **vào nhánh nhiệm vụ** — lượt A bước 4 — và câu lịch sử "các nhiệm vụ trước T046"). Sửa chữ tiêu chí ở bước 5 (R14).
-- [ ] SKILL.md bước 7 có hai lượt A/B như phạm vi, có nhánh "không có `gh`" (URL compare + nội dung PR soạn sẵn), và trạng thái `done` ghi từ commit `final summary` (bỏ `pr-open` ở bước 5, R3); `_template.md`, README, 07 dùng cùng tên trạng thái.
-- [ ] Khởi tạo lấy mã theo `origin/develop` + nhánh ở máy và trên `origin`; thử bằng lệnh ở máy hiện tại ra đúng `T048` (T047 đã có nhánh `feat/T047-token-key-rotation`). Ghi lệnh + kết quả ở mục 3.
-- [ ] `.github/pull_request_template.md` tồn tại, checklist khớp tab Review code (không chép nguyên văn sheet).
-- [ ] `node .claude/hooks/protect-main.test.mjs` vẫn xanh; 4 lệnh (typecheck, lint, test, build) xanh.
-- [ ] Chính T046 được merge theo quy trình mới: Claude push nhánh + mở PR (hoặc đưa URL), người dùng bấm Merge, lượt B chạy đúng (xác nhận merge, kéo `develop`, xoá nhánh, cập nhật sheet). Cần người dùng cho phép push và tự bấm Merge.
+- [x] SKILL.md và 07 không còn bước nào Claude `git merge` vào `develop` hay `main` ở máy, và không còn commit `record merge` lên `develop` (grep `record merge`, `git switch main` chỉ còn trong ngữ cảnh "không làm"; `merge --no-ff` chỉ còn ở lệnh gộp `origin/develop` **vào nhánh nhiệm vụ** — lượt A bước 4 — và câu lịch sử "các nhiệm vụ trước T046"). Sửa chữ tiêu chí ở bước 5 (R14).
+- [x] SKILL.md bước 7 có hai lượt A/B như phạm vi, có nhánh "không có `gh`" (URL compare + nội dung PR soạn sẵn), và trạng thái `done` ghi từ commit `final summary` (bỏ `pr-open` ở bước 5, R3); `_template.md`, README, 07 dùng cùng tên trạng thái.
+- [x] Khởi tạo lấy mã theo `origin/develop` + nhánh ở máy và trên `origin`; thử bằng lệnh ở máy hiện tại ra đúng `T048` (T047 đã có nhánh `feat/T047-token-key-rotation`). Ghi lệnh + kết quả ở mục 3.
+- [x] `.github/pull_request_template.md` tồn tại, checklist khớp tab Review code (không chép nguyên văn sheet).
+- [x] `node .claude/hooks/protect-main.test.mjs` vẫn xanh; 4 lệnh (typecheck, lint, test, build) xanh.
+- [ ] Chính T046 được merge theo quy trình mới: Claude push nhánh + mở PR (hoặc đưa URL), người dùng bấm Merge, lượt B chạy đúng (xác nhận merge, kéo `develop`, xoá nhánh, cập nhật sheet). Cần người dùng cho phép push và tự bấm Merge. — **chờ PR** (lượt B đối chiếu)
 
 **Tài liệu bị ảnh hưởng:** 07 quy trình · 08 deploy (*Về sau*) · `docs/tasks/_template.md`, `docs/tasks/README.md` · `.claude/skills/task/SKILL.md` · không đổi 01/02/03/04/06.
 
@@ -226,15 +226,23 @@ Còn lại (không chặn, ghi vào *Việc để sau* mục 7 — vượt 2 vò
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** `/task` chuyển từ "Claude merge `--no-ff` vào `develop` ở máy" sang **merge qua Pull Request**: bước 7 chia lượt A (verifier, tiêu chí, mục 7 + *Trạng thái* `done`, gộp `develop` mới vào nhánh, hỏi push, push, mở PR — `gh pr create` hoặc link compare + nội dung soạn sẵn khi không có `gh`, ghi link nếu PR còn mở) và lượt B (xác nhận merge chỉ bằng git: `is-ancestor`, merge commit có cha là đỉnh nhánh, upstream `[gone]`, so cây khi squash; cập nhật `develop` ở thư mục đang giữ nó bằng `merge --ff-only`; xoá nhánh / worktree từ thư mục repo chính; cập nhật sheet). Bỏ commit `record merge` lên `develop`. Release `develop` → `main` qua PR, nhắc áp migration lên Neon `main` trước khi bấm Merge. Cấp mã mới theo README của `origin/develop` + `develop` **và** tên nhánh ở máy / trên `origin` (chống trùng mã như T044). Có đường *PR cần sửa*, *PR bị đóng*, squash / rebase. Thêm `.github/pull_request_template.md`; 07 có mục *Pull Request* và checklist cài đặt GitHub cho người dùng. Review: 17 phát hiện (4 HIGH) → sửa; vòng lại 1 còn 1 HIGH (S1) → sửa; vòng lại 2 sạch.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** 5/6 đạt (đánh dấu ở mục 1). Tiêu chí 6 (chính T046 đi qua quy trình mới) **chờ PR**: lượt A chạy ở lượt này, lượt B sau khi người dùng bấm Merge.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `.claude/skills/task/SKILL.md`, `docs/07-workflow.md`, `docs/08-deploy.md` (*Về sau*), `docs/tasks/_template.md`, `docs/tasks/README.md` (cột *PR / merge*), `README.md` gốc (dòng 07), `.github/pull_request_template.md` (mới). Không đổi 01 / 02 / 03 / 04 / 06.
+
+**Kiểm cuối:** `verifier` typecheck ✅ · lint ✅ · test ✅ 4531/4531 · build ✅; `node .claude/hooks/protect-main.test.mjs` 41/41; khối cấp mã → `T048`.
 
 **Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B
 
 **Sheet nhiệm vụ:** dòng T72 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B mục 6; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- T1–T7 (mục 6 vòng 2): lượt B báo nhầm "force push" khi nhánh ở máy đi trước `origin/<nhánh>` (MEDIUM, chỉ dừng hỏi); squash mà nhánh GitHub chưa xoá; push tay không `-u`; đường squash bỏ bước 3; ghi chú đường dẫn trích dẫn cho `B` / `MAIN`; `branch -d` thiếu `-C "$MAIN"`.
+- Comment đầu `.claude/hooks/protect-main.mjs` còn luồng cũ (R15 / S11).
+- Người dùng làm checklist GitHub ở 07 mục *Pull Request*: cho phép merge commit, tắt squash / rebase, tự xoá nhánh; **sau khi T046 merge** mới bật protection cho `develop` / `main` (không bật *Require linear history*).
+- Cài GitHub CLI + `gh auth login` (tuỳ chọn) để Claude tự mở PR.
+- T047 đang dở: gộp `develop` mới (có T046) vào nhánh trước bước 7 để chạy theo quy trình PR; README sẽ xung đột ở tiêu đề cột.
+- CI trên checkout sạch (T52): chạy `next typegen` hoặc build trước typecheck (worktree mới thiếu `.next/types` làm typecheck đỏ — gặp ở P8).
+- Lệnh dự phòng tìm merge commit (lượt B bước 3) chưa có ca thử dựng sẵn.
