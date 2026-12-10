@@ -1,0 +1,154 @@
+# T044 · Server ghi Activity khi bật / tắt lịch và gắn / bỏ gắn file Drive vào công việc
+
+| | |
+|---|---|
+| Nhánh | `feat/T044-task-calendar-files-activity` |
+| Tạo từ | `develop` @ `1f2b917` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-10 |
+
+Nguồn: sheet nhiệm vụ, dòng **T112** "Server ghi Activity task_updated khi bật / tắt lịch và gắn / bỏ gắn file Drive vào công việc (khớp chế độ demo)".
+
+## 1. Docs – yêu cầu
+
+**Bối cảnh:** T040 cho `PATCH /api/tasks/[id]` ghi `task_updated`, nhưng để ngoài phạm vi bốn route ghi
+khác của công việc. Chế độ demo ghi `task_updated` cho cả bốn thao tác:
+- bật / tắt lịch: `TASK_CALENDAR_ACTIVITY_MESSAGE` ("Bật đồng bộ lịch" / "Tắt đồng bộ lịch"), hằng hiện nằm ở
+  `src/store/workspace-context.ts` (server không import được từ `store/`);
+- liên kết / bỏ liên kết file: "Liên kết <tên file>" / "Bỏ liên kết <tên file>", chuỗi viết tay trong
+  `src/features/tasks/task-drawer.tsx` (`LinkedFiles`).
+
+Ở configured: `PUT` / `DELETE /api/tasks/[id]/calendar` (`server/task-calendar.ts` `enableTaskCalendar` /
+`disableTaskCalendar`), `POST /api/tasks/[id]/files` và `DELETE /api/tasks/[id]/files/[driveFileId]`
+(`server/task-files.ts` `attachTaskFile` / `detachTaskFile`) không ghi Activity, nên lịch sử trong drawer
+thiếu các thao tác này. Thêm nữa, loại ghi `"task-files"` ở `components/layout/query-keys.ts` không
+invalidate khoá activities, nên dù server có ghi, drawer / thẻ Hoạt động cũng không thấy ngay.
+
+**Mục tiêu:** bốn route trên ghi `task_updated` trong cùng transaction với thay đổi DB, câu mô tả lấy từ
+một nguồn chung với demo; client configured làm mới activities sau các thao tác đó.
+
+**Phạm vi:**
+- Đưa câu mô tả về `domain/` (một nguồn cho demo và server): hằng câu bật / tắt lịch và hàm dựng câu
+  liên kết / bỏ liên kết theo tên file. Demo (`workspace-store.ts`, `task-drawer.tsx`) dùng nguồn này;
+  câu hiện có không đổi một ký tự.
+- `enableTaskCalendar`: khi ghi `calendarEventId` thành công (`updateMany` count > 0) → ghi `task_updated`
+  "Bật đồng bộ lịch" trong cùng transaction với `updateMany`. Bật lại công việc đang bật (cập nhật sự kiện)
+  vẫn ghi, như demo. Nhánh thua đua (count 0) → không ghi.
+- `disableTaskCalendar`: chỉ ghi "Tắt đồng bộ lịch" khi thực sự bỏ được `calendarEventId` (có sự kiện và
+  `updateMany` có điều kiện count > 0), trong cùng transaction. Công việc vốn đã tắt → 200, không ghi
+  (khác demo, giống cách T040 bỏ qua status trùng).
+- `attachTaskFile`: tạo `TaskFile` + ghi "Liên kết <tên file theo Drive>" trong cùng transaction.
+- `detachTaskFile`: trong một transaction đọc tên file đang gắn (lọc `task.userId`), xoá, ghi
+  "Bỏ liên kết <tên>" khi xoá được. Không gắn / của người khác → 404 như cũ, không ghi.
+- Ghi activity lỗi → thay đổi DB của thao tác đó rollback và route trả 500 (như T040). Với bật lịch,
+  sự kiện Google đã tạo thì dọn best-effort giống nhánh thua đua (P chi tiết ở mục 2).
+- `workspaceKeysToInvalidate("task-files")` thêm `W.activities` và `API_ACTIVITIES_QUERY_KEY`.
+- Cập nhật docs 03, 04, 06 (bỏ "Không ghi Activity" / "bật / tắt lịch, gắn file vẫn không ghi").
+
+**Ngoài phạm vi:**
+- `POST /api/files`, `POST /api/files/attach`, `DELETE /api/files/[id]` (file Drive của không gian / dự án,
+  không gắn vào công việc): vẫn không ghi Activity.
+- Đồng bộ lịch tự động sau PATCH (`syncTaskCalendarAfterUpdate`) và xoá sự kiện khi xoá công việc: không ghi
+  thêm activity (PATCH đã ghi `task_updated` của nó).
+- Các mục của T113 (task_done trùng khi PATCH đồng thời) và T114 (LOW review T040).
+- Đổi giao diện drawer / thẻ Hoạt động.
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] `PUT /calendar` thành công (ghi id) → đúng 1 dòng `task_updated`, `entityId` = id công việc,
+      `meta.message` = "Bật đồng bộ lịch", cùng transaction với `updateMany` (test `server/task-calendar.test.ts`).
+- [ ] `DELETE /calendar` bỏ được id → 1 dòng "Tắt đồng bộ lịch"; công việc chưa bật lịch, 404, 409, 403,
+      502, thua đua → không ghi activity nào.
+- [ ] `POST /files` 201 → 1 dòng "Liên kết <tên Drive>" cùng transaction với `taskFile.create`;
+      403 / 404 / 409 / 502 → không ghi. `DELETE /files/[driveFileId]` 204 → 1 dòng "Bỏ liên kết <tên>";
+      404 → không ghi.
+- [ ] `createMany` activity reject → lỗi được ném lại (route 500), không trả kết quả thành công
+      (test transaction ở mức mock, như T040).
+- [ ] Demo ghi đúng các câu cũ, lấy từ nguồn chung trong `domain/` (test `workspace-store` / drawer xanh);
+      `src/server` không import `src/store`.
+- [ ] `workspaceKeysToInvalidate("task-files")` có khoá activities (test `query-keys.test.ts`).
+- [ ] typecheck, lint, test, build xanh; docs 03 / 04 / 06 cập nhật.
+
+**Tài liệu bị ảnh hưởng:** 03 DB (danh sách thao tác server ghi Activity) · 04 kiến trúc (`task-calendar.ts`, `task-files.ts`, nguồn câu) · 06 API (4 route + mục Activity)
+
+## 2. Kế hoạch từng phần
+
+(Repo không có agent `planner`; kế hoạch do Claude lập từ code hiện có.)
+
+**Thiết kế:**
+- `src/domain/task-update-message.ts` thêm `TASK_CALENDAR_ACTIVITY_MESSAGE` (chuyển từ
+  `store/workspace-context.ts`, store re-export hoặc import lại — không để hai bản), `taskFileLinkMessage(name)`
+  → `Liên kết ${name}`, `taskFileUnlinkMessage(name)` → `Bỏ liên kết ${name}`.
+- Server dùng `activityRows(userId, taskId, ["task_updated"], now, { task_updated: message })` (đã có từ T040).
+- `enableTaskCalendar`: `updateMany` có điều kiện + `activity.createMany` (khi count > 0) trong một
+  `prisma.$transaction(async (tx) => …)`. Transaction ném → xoá best-effort sự kiện vừa upsert **chỉ khi**
+  `source.calendarEventId === null` (sự kiện mới tạo; sự kiện cũ được cập nhật thì giữ), rồi ném lại.
+- `disableTaskCalendar`: sau khi xoá sự kiện, `updateMany` có điều kiện + `createMany` (khi count > 0) trong
+  một transaction (helper mới, không đổi `clearEventIdIfUnchanged` dùng ở nhánh khác). Không có sự kiện
+  (`eventId === null`) → không mở transaction, không ghi.
+- `attachTaskFile`: `taskFile.create` + `activity.createMany` trong một transaction; giữ nguyên ánh xạ
+  P2002 → `already_attached`, P2003 từ `taskFile.create` → `not_found`; P2003 từ `createMany` (user bị xoá)
+  ném lại → 500 (bài học R1 của T040: phân biệt bước).
+- `detachTaskFile`: transaction `taskFile.findFirst({ where: { taskId, driveFileId, task: { userId } }, select: { name } })`
+  → không có thì `false`; có → `deleteMany` cùng điều kiện, count > 0 → `createMany`. Trả `boolean` như cũ.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Nguồn câu chung trong domain; demo dùng nó | `src/domain/task-update-message.ts` (+ `.test.ts`), `src/store/workspace-context.ts`, `src/store/workspace-store.ts`, `src/features/tasks/task-drawer.tsx` | `feature-builder` | `taskFileLinkMessage` / `taskFileUnlinkMessage` đúng câu (tên có dấu, emoji), hằng lịch đúng 2 câu; test demo / drawer cũ vẫn xanh, không đổi câu |
+| P2 | Server lịch ghi activity (sau P1) | `src/server/task-calendar.ts`, `src/server/task-calendar.test.ts` | `api-builder` | enable count > 0 → 1 dòng "Bật đồng bộ lịch" trong tx sau `updateMany`; bật lại (đã có id) vẫn ghi; count 0 / not_found / no_due_date / not_connected / error → không ghi; `createMany` reject → ném lại, sự kiện mới bị xoá best-effort, sự kiện cũ không xoá. disable có id + count > 0 → 1 dòng "Tắt…"; không có id / count 0 / error → không ghi; `createMany` reject → ném |
+| P3 | Server file ghi activity (sau P1; song song P2) | `src/server/task-files.ts`, `src/server/task-files.test.ts` | `api-builder` | attach 201 → 1 dòng "Liên kết <tên Drive>" cùng tx; mọi nhánh lỗi không ghi; P2002 / P2003 ở `taskFile.create` giữ ánh xạ; `createMany` reject (cả P2003) → ném. detach → đọc tên, xoá, 1 dòng "Bỏ liên kết <tên>"; không tìm thấy → `false`, không xoá, không ghi; count 0 (đua) → không ghi; `createMany` reject → ném |
+| P4 | Client làm mới activities sau gắn / bỏ gắn | `src/components/layout/query-keys.ts`, `query-keys.test.ts` | `feature-builder` | `"task-files"` có `W.activities` và `API_ACTIVITIES_QUERY_KEY`; test `use-task-files.hook` vẫn xanh |
+| P5 | Docs 03 / 04 / 06 | `docs/03-database.md`, `docs/04-architecture.md`, `docs/06-api.md` | tự làm | — |
+
+Song song: P1 ∥ P4; sau P1: P2 ∥ P3 (khác file); P5 cuối.
+
+Rủi ro / phụ thuộc:
+- Mock `$transaction` không rollback thật: rollback chỉ kiểm ở mức lỗi được ném lại và thứ tự gọi trong callback
+  (đã kiểm DB thật ở T008).
+- Bật lịch: Google đã ghi trước transaction, nên transaction lỗi có thể để lại sự kiện (dọn best-effort; xoá
+  lỗi thì chỉ log, như các nhánh khác của `task-calendar.ts`).
+- Tên file lấy từ Drive có thể dài; câu được cắt 200 ký tự khi đọc (`activityFromRecord`), không cắt khi ghi
+  (cùng cách T040, T114 R5 để sau).
+- Route test mock `@/server/task-*` nên không cần đổi; nếu đổi chữ ký hàm server thì phải sửa.
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Merge vào develop:** commit `<hash>`, ngày
+
+**Sheet nhiệm vụ:** dòng T112 sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+-
