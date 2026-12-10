@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-09 |
 
 Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
@@ -172,7 +172,21 @@ Kết quả 4 lệnh sau khi sửa (`verifier`): typecheck ✅ · lint ✅ · te
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (2026-12-10, diff `79ec827..588a7db`, cùng hai reviewer bước 4): `layer-reviewer` xác nhận R1–R14, R16, R17 sửa đúng, R15 sửa một nửa (comment hook để sau); `code-reviewer` xác nhận R1, R4–R6, R12, R13 đúng, R7 đúng một phần. Hook không bắt hỏi thừa lệnh nào. Còn **1 HIGH** → quay lại bước 5 (vòng 2/2).
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| S1 | HIGH | `SKILL.md` lượt B bước 2 nhánh 1 | `ls-remote` exit 2 "và chưa có PR" → lượt A bước 5; nhưng GitHub tự xoá nhánh sau merge / squash (checklist 07 bật *Automatically delete head branches*) cũng ra exit 2, không có `gh` thì không kiểm được "chưa có PR" → hỏi push lại nhánh đã merge. Phân biệt bằng upstream: `%(upstream:track)` = `[gone]` (đã push rồi bị xoá) vs rỗng (chưa từng push) | layer (HIGH) + code (MEDIUM) |
+| S2 | MEDIUM | lượt B bước 2, squash | `git cherry` so patch từng commit; squash gộp nhiều commit nên gần như luôn ra `+` (đã thử ra `+`). Dùng so cây: `git merge-tree --write-tree origin/develop "$TIP"` bằng cây `origin/develop^{tree}` | code |
+| S3 | MEDIUM | lượt B bước 3, fallback | `--reverse` theo ngày, có thể chọn merge của PR khác chứa `TIP`; thêm `--first-parent --topo-order` và kiểm subject chứa `/<nhánh>`, không khớp thì dừng hỏi | code |
+| S4 | MEDIUM | lượt B bước 5 | Ca máy này: nhánh đang checkout ở worktree riêng, `develop` ở thư mục repo chính → `branch -d` / `worktree remove` phải chạy từ thư mục khác: `git -C "$W" worktree remove …` rồi `git -C "$W" branch -d …` (hỏi trước) | layer |
+| S5 | MEDIUM | file T046 mục 1–2, mục 7 | Phạm vi / kế hoạch còn nói thêm `pr-open`; mục 7 còn "bước 7, mục 8" | layer |
+| S6 | LOW | lượt B bước 1 | `merge --ff-only origin/<nhánh>` không nói phải đang ở nhánh đó | layer |
+| S7 | LOW | lượt B bước 2 | Lượt A dừng trước push thì về bước 4 (gộp develop + verifier), không phải bước 5 | layer |
+| S8 | LOW | lượt B bước 4 | `pull --ff-only` phụ thuộc upstream + fetch lại; dùng `merge --ff-only origin/develop`. Đường dẫn worktree không-ASCII bị git trích dẫn (máy này ASCII) | code |
+| S9 | LOW | Khởi tạo bước 2–3 | `git fetch` hai lần liên tiếp | code |
+| S10 | LOW | luật cứng 2, 07:16, 07:18 | "tạo từ `develop`" vs `origin/develop`; câu 07:18 hai ngoặc liền nhau | layer |
+| S11 | LOW | `protect-main.mjs:2` | comment đầu hook còn luồng cũ — để sau (ngoài phạm vi) | layer |
 
 ## 7. Final
 
