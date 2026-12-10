@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -144,7 +144,7 @@ Reviewer đã chạy: `layer-reviewer` (tài liệu, quy ước repo), `code-rev
 | R13 | đã sửa: tiêu đề T048 và dòng README dùng chữ "biến vị trí trong skill". Ký hiệu trong thân mục 1 giữ nguyên vì nó mô tả lỗi. | xem dưới |
 | R14 | để sau: dòng T046 thuộc nhiệm vụ khác. Ghi chú PR vào `main` đã có ở sheet và ở 07, đoạn *PR merge nhầm vào `main`*. | — |
 
-Commit sửa: `fix(T048): address review findings` (SKILL.md, 07, file nhiệm vụ, README).
+Commit sửa: `107d53d fix(T048): address review findings` (SKILL.md, 07, file nhiệm vụ, README).
 
 Kết quả kiểm sau khi sửa (chỉ docs/skill, không đổi code nên không chạy lại 4 lệnh, P10 vẫn đúng):
 - `grep -nE '\$[0-9]' .claude/skills/task/SKILL.md` → rỗng. Dòng *Tham số* (dòng 21) chỉ còn ARGUMENTS.
@@ -156,7 +156,24 @@ Kết quả kiểm sau khi sửa (chỉ docs/skill, không đổi code nên khô
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (2026-12-10), diff `b93ff37..107d53d`. Reviewer: `layer-reviewer` và `code-reviewer` (lệnh shell trong SKILL.md).
+
+Cả hai xác nhận R1–R4, R6, R7, R10–R13 đã sửa đúng. `grep -nE '\$[0-9]'` trên SKILL.md rỗng. **Không có CRITICAL hoặc HIGH.** Phát hiện mới:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R15 | MEDIUM | `.claude/skills/task/SKILL.md` đường squash | Vào đường squash vì so cây khớp thì không rõ hash commit squash và số PR (bước 6 cần) lấy từ đâu, vì bước 3 đã bỏ. Đề xuất: tìm trên `origin/develop` theo subject `(#N)` hoặc tiêu đề PR. Có đúng một ứng viên thì nhờ người dùng xác nhận, không thì hỏi hash. | cả hai |
+| R16 | MEDIUM | `.claude/skills/task/SKILL.md` lượt B bước 2, "Còn lại" | So cây khớp nhưng người dùng phủ nhận đã squash (ví dụ cherry-pick, nội dung trùng): luồng không chỉ đi đâu tiếp. Đề xuất: quay lại xét upstream như ca không khớp. | code-reviewer |
+| R17 | MEDIUM | `.claude/skills/task/SKILL.md` lượt B bước 1 | `git worktree prune` không `--expire` bỏ đăng ký mọi worktree có thư mục không truy cập được lúc đó, kể cả worktree trên ổ ngoài hoặc ổ mạng chưa gắn (worktree đã `lock` thì không bị bỏ). Đề xuất: chỉ prune khi `git -C` báo "cannot change to", hoặc chỉ khi worktree của nhánh này là `prunable`. Ghi rõ đây là lệnh ghi metadata. | code-reviewer |
+| R18 | LOW | `.claude/skills/task/SKILL.md` lượt B bước 2 | "Đường squash" đứng cùng cấp với các ca "xét lần lượt", nên dễ bị đọc là ca thứ ba. Nên tách thành mục riêng. | layer-reviewer |
+| R19 | LOW | `.claude/skills/task/SKILL.md` lượt A bước 8 | Không nói kiểm lại base sau khi người dùng đổi base. Thiếu ca PR đã merge vào base khác `develop` và khác `main` (hỏi người dùng). | layer-reviewer |
+| R20 | LOW | `.claude/skills/task/SKILL.md` lượt B bước 4, lệnh so cây | Nếu `git -C "$W" status` lỗi thì đầu ra rỗng, bị hiểu là "sạch" (chỉ làm lỗi lộ ra ở `merge`). `merge-tree --write-tree` ghi object vào kho và `2>/dev/null` nuốt lỗi. Cả hai đều vô hại. | code-reviewer |
+| R21 | LOW | `docs/07-workflow.md` | Chưa nói kiểm base vẫn chạy khi PR đã merge, và đường squash hỏi hash. | layer-reviewer |
+| R22 | LOW | `docs/tasks/T048-pr-flow-hardening.md` mục 5 | Thiếu hash commit sửa. Đã ghi bên dưới: `107d53d`. | layer-reviewer |
+
+Commit sửa ở bước 5: `107d53d`.
+
+Kết luận vòng 1: sạch theo quy tắc bước 6 (không còn CRITICAL hoặc HIGH), nên *Trạng thái* = `7-final`. R15–R17 là MEDIUM nhỏ trong phạm vi, chờ người dùng quyết sửa trước bước 7 hay để sau.
 
 ## 7. Final
 
