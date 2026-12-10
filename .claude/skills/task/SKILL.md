@@ -141,18 +141,22 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    ```
    `R` khác rỗng và khác `TIP`: `TIP` là tổ tiên của `R` (người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi đưa nhánh lên `R`: `B` có → `git -C "$B" merge --ff-only "origin/<nhánh>"`, `B` rỗng → `git fetch origin "<nhánh>:<nhánh>"`; đặt `TIP=$R`. Không phải tổ tiên → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
    Đường dẫn thư mục (`B` ở đây, `W` ở bước 4, `MAIN` ở bước 5) bắt đầu bằng dấu nháy kép → git đã trích dẫn vì có ký tự đặc biệt: không dùng nó trong lệnh, báo người dùng tự làm bước đó.
-2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
-   ```bash
-   U=$(git for-each-ref --format='%(upstream)' "refs/heads/<nhánh>")
-   G=$(git for-each-ref --format='%(upstream:track)' "refs/heads/<nhánh>")
-   ```
-   - `U` rỗng (chưa có upstream) → chưa từng push: về **lượt A bước 4** (gộp `develop` mới, verifier nếu có code mới, rồi hỏi push).
-   - `U` có, `G` khác `[gone]` (nhánh còn trên GitHub), mục 7 chưa có link PR và người dùng chưa đưa link → lượt A bước 7.
-   - Còn lại (có link PR, hoặc `G` = `[gone]` — nhánh đã bị xoá trên GitHub, thường là sau khi merge): hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase. Squash / rebase xác nhận bằng so cây — gộp `TIP` vào `develop` không đổi gì:
+2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xét lần lượt (thứ tự quan trọng: `develop` trước, `main` sau — sau mỗi lần release `main` chứa mọi nhánh cũ):
+   - **Đã vào `main`** (`git merge-base --is-ancestor "$TIP" origin/main` thành công): PR đã merge nhầm vào `main` (base sai). Báo rõ "PR merge nhầm vào `main`", không gọi là "chưa merge"; nêu hệ quả (Vercel đã deploy production với mọi thứ `develop` có lúc đó; kiểm `prisma/migrations` mới như Release bước 4) và hai hướng cho người dùng chọn: (1) mở PR `main` → `develop` (base `develop`) kiểu merge commit để `develop` có lại nhánh — cách đã làm ở T046; (2) revert trên `main` (đụng `main`, deploy production lần nữa). Claude không tự làm gì trên `main`. Khi `develop` đã chứa `main`, chạy lại lượt B: bước 3 tìm được merge commit của PR (vào `main`); ghi chú sheet nói rõ PR vào `main`.
+   - Còn lại → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
+     ```bash
+     U=$(git for-each-ref --format='%(upstream)' "refs/heads/<nhánh>")
+     G=$(git for-each-ref --format='%(upstream:track)' "refs/heads/<nhánh>")
+     ```
+     Phép **so cây** dùng dưới đây (gộp `TIP` vào `develop` không đổi gì = thay đổi của nhánh đã có trong `develop`, thường do squash / rebase):
      ```bash
      T=$(git merge-tree --write-tree origin/develop "$TIP" 2>/dev/null) && [ "$T" = "$(git rev-parse 'origin/develop^{tree}')" ] && echo "đã có trong develop"
      ```
-     Không in → không xác nhận được (có thể `develop` đã sửa tiếp các file đó): hỏi người dùng hash commit squash. Hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit. Đường squash / rebase **bỏ bước 3**: hash người dùng xác nhận là merge commit, sang bước 4.
+     - `U` rỗng và `R` (bước 1) rỗng → chưa từng push: về **lượt A bước 4** (gộp `develop` mới, verifier nếu có code mới, rồi hỏi push).
+     - `U` rỗng mà `R` có → nhánh đã được push tay không có `-u`: coi như `U` có (ca dưới); gợi ý `git branch -u "origin/<nhánh>" <nhánh>` (chỉ ghi cấu hình ở máy).
+     - `U` có, `G` khác `[gone]` (nhánh còn trên GitHub), mục 7 chưa có link PR và người dùng chưa đưa link → chạy so cây trước: in "đã có trong develop" → hỏi người dùng xác nhận đã merge kiểu squash / rebase (đi đường squash dưới); không in → hỏi người dùng đã tạo PR chưa, PR có bị đóng không, rồi mới về **lượt A bước 7**.
+     - Còn lại (có link PR, hoặc `G` = `[gone]` — nhánh đã bị xoá trên GitHub, thường là sau khi merge): hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase.
+     - **Đường squash / rebase:** so cây in "đã có trong develop" thì xác nhận được; không in (có thể `develop` đã sửa tiếp các file đó) → hỏi người dùng hash commit squash. Hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`); bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý. Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit. Đường này **bỏ bước 3**: hash người dùng xác nhận là merge commit, sang bước 4.
 3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP` (`rev-list --parents` in commit rồi các cha; vòng `while read` tránh awk vì biến vị trí của awk bị trình nạp skill thay); dự phòng là merge đầu tiên trên mạch chính của `develop` chứa `TIP`:
    ```bash
    M=$(git rev-list --merges --parents "$TIP"..origin/develop | while read -r c p1 rest; do
