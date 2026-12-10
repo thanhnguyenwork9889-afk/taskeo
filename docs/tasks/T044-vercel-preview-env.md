@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T044-vercel-preview-env` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T045 (dòng T72, merge qua PR) và T046 (dòng T74, đổi khoá token).
@@ -33,12 +33,12 @@ Cách redirect proxy chạy (đọc từ `node_modules/@auth/core/lib`): mọi b
 - Database Neon riêng cho từng PR (Neon branching tự động).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Test `node`: `AUTH_REDIRECT_PROXY_URL` hợp lệ + đủ 5 biến ở `development` → `configured`; đặt ở `production` → `misconfigured`; sai dạng (không phải URL, `http:`, không kết thúc `/api/auth`) → `misconfigured`; không đặt → hành vi cũ không đổi (test cũ vẫn xanh).
-- [ ] Mỗi test mới đã thử đỏ bằng cách tạm phá bản sửa (ghi ở mục 3).
-- [ ] `src/config/app.ts`: chú thích mô tả đúng Preview; ánh xạ `preview → production` khi thiếu `NEXT_PUBLIC_APP_ENV` giữ nguyên (test cũ xanh).
-- [ ] 01, 02, 03, 08 và `.env.example` mô tả cùng một cấu hình: Preview = Neon `dev` + secret dev + `NEXT_PUBLIC_APP_ENV=development` + `AUTH_REDIRECT_PROXY_URL=https://<alias develop>/api/auth`; Production không có `AUTH_REDIRECT_PROXY_URL`; không còn câu "đừng bao giờ tick Preview".
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
-- [ ] Sau khi người dùng làm checklist 08 và nhánh được push: alias develop mở được `/login` (không bị chặn), tiêu đề `Taskeo · Dev`; bấm đăng nhập thì `redirect_uri` gửi Google là `https://<alias develop>/api/auth/callback/google`. Kiểm đăng nhập trọn vòng trên một bản Preview khác alias (cần người dùng đăng nhập Google — Claude không nhập mật khẩu). Chưa push / chưa làm checklist → ghi "chưa kiểm" ở mục 7, không chặn merge phần code + docs.
+- [x] Test `node`: `AUTH_REDIRECT_PROXY_URL` hợp lệ + đủ 5 biến ở `development` → `configured`; đặt ở `production` → `misconfigured`; sai dạng (không phải URL, `http:`, không kết thúc `/api/auth`) → `misconfigured`; không đặt → hành vi cũ không đổi (test cũ vẫn xanh).
+- [x] Mỗi test mới đã thử đỏ bằng cách tạm phá bản sửa (ghi ở mục 3).
+- [x] `src/config/app.ts`: chú thích mô tả đúng Preview; ánh xạ `preview → production` khi thiếu `NEXT_PUBLIC_APP_ENV` giữ nguyên (test cũ xanh).
+- [x] 01, 02, 03, 08 và `.env.example` mô tả cùng một cấu hình: Preview = Neon `dev` + secret dev + `NEXT_PUBLIC_APP_ENV=development` + `AUTH_REDIRECT_PROXY_URL=https://<alias develop>/api/auth`; Production không có `AUTH_REDIRECT_PROXY_URL`; không còn câu "đừng bao giờ tick Preview".
+- [x] 4 lệnh (typecheck, lint, test, build) xanh.
+- [ ] **Chưa kiểm** (cần push + checklist 08 mục 7; xem Việc để sau): Sau khi người dùng làm checklist 08 và nhánh được push: alias develop mở được `/login` (không bị chặn), tiêu đề `Taskeo · Dev`; bấm đăng nhập thì `redirect_uri` gửi Google là `https://<alias develop>/api/auth/callback/google`. Kiểm đăng nhập trọn vòng trên một bản Preview khác alias (cần người dùng đăng nhập Google — Claude không nhập mật khẩu). Chưa push / chưa làm checklist → ghi "chưa kiểm" ở mục 7, không chặn merge phần code + docs.
 
 **Tài liệu bị ảnh hưởng:** 01 môi trường · 02 Google · 03 DB · 08 deploy · `.env.example` · 04 kiến trúc (nếu đổi quy tắc chế độ chạy trong `src/config`)
 
@@ -125,15 +125,21 @@ Bỏ qua: câu "ai push được nhánh đọc được biến Preview" là suy 
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Vercel Preview giờ là nơi chạy thứ hai của môi trường `development`: Neon `dev`, bộ secret dev, `NEXT_PUBLIC_APP_ENV=development`, đăng nhập Google qua redirect proxy của Auth.js (`AUTH_REDIRECT_PROXY_URL` trỏ alias nhánh `develop`). Code: `src/config/env.ts` kiểm biến proxy (chỉ ở development, đúng dạng chuẩn `` `${url.origin}/api/auth` ``; sai / đặt ở production → `misconfigured`, xét trước `configured` và `demo`); `auth.ts` truyền `""` để tắt proxy khi biến không hợp lệ (route `/api/auth` không qua `getAuthMode`); log `misconfigured` ghi mã lý do, không ghi URL; `/login` ở development nêu lý do, production giữ câu chung. Docs: checklist dựng Preview cho người dùng tự bấm (08 mục 7), vòng tin cậy của Preview, redirect URI alias develop, Neon `dev` dùng chung.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** 5/6 đạt (đánh dấu ở mục 1). Tiêu chí 6 (kiểm thật trên Preview đã deploy, P6) **chưa kiểm**: cần push nhánh `develop` và người dùng làm checklist 08 mục 7; theo spec không chặn merge phần code + docs.
 
-**Tài liệu đã cập nhật:**
+**Kiểm cuối:** typecheck ✅ · lint ✅ · test ✅ 4503/4503 (167 file) · build ✅ (2026-12-10, worktree T044 với `node_modules` riêng).
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Tài liệu đã cập nhật:** 01 (môi trường, biến, chế độ chạy), 02 (redirect URI), 03 (Neon `dev` dùng chung), 04 (`env.ts`), 08 (mục 7 Dựng Preview, lưu ý bảo mật), `.env.example`, `.env.production.example`, `docs/tasks/README.md`.
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Merge vào develop:** commit `<hash>`, 2026-12-10
+
+**Sheet nhiệm vụ:** dòng T63 cập nhật sau merge, sau khi người dùng trả lời câu hỏi push (bước 7, mục 8; kết quả nêu trong báo cáo cuối lượt).
 
 **Việc để sau:**
--
+- P6 · kiểm thật: người dùng làm checklist 08 mục 7 (alias develop, redirect URI, biến Preview, redeploy), rồi kiểm `/login` ở alias develop, `redirect_uri`, đăng nhập trọn vòng trên một Preview khác alias. Kiểm luôn khẳng định cũ "`/login` giữ chế độ lúc build" (header `x-nextjs-prerender`) và sửa 08 mục 6 nếu cần.
+- 08: xác minh tên mục "duyệt deploy PR từ fork" trên Vercel.
+- T046 (đổi khoá): hướng dẫn phải cập nhật cả `TOKEN_ENCRYPTION_KEY` của Environment Preview.
+- Picker / Calendar trên Preview (referrer API key `*.vercel.app`): ngoài phạm vi.
+- LOW bỏ qua: R6 (allowlist host proxy), R7, R8 — lý do ở mục 5.
