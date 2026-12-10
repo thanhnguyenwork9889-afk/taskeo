@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `loai/T000-slug` |
 | Tạo từ | `develop` @ `<commit>` |
-| Trạng thái | 1-docs · 2-plan · 3-build · 4-review · 5-fix · 6-rereview · 7-final · done |
+| Trạng thái | 1-docs · 2-plan · 3-build · 4-review · 5-fix · 6-rereview · 7-final · pr-open · done |
 | Ngày tạo | YYYY-MM-DD |
 
 Nguồn: sheet nhiệm vụ, dòng **T<xx>** "<tên dòng>" · hoặc: không có dòng trong sheet (<lý do / người dùng đề nghị>).
@@ -69,9 +69,9 @@ Vòng 1:
 
 **Tài liệu đã cập nhật:**
 
-**Merge vào develop:** commit `<hash>`, ngày
+**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau merge (bước 7, mục 8; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
 
 **Việc để sau:**
 -

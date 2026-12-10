@@ -1,8 +1,8 @@
 # Nhiệm vụ
 
-Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất trong bảng + 1.
+Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Trạng thái: `1-docs` … `7-final`, `pr-open` (đang chờ push / link PR), `done` (đã mở PR, xong khi PR merge). Cột cuối: hash merge (nhiệm vụ merge ở máy, trước T046) hoặc link PR (từ T046).
 
-| Mã | Nhiệm vụ | Nhánh | Trạng thái | Merge vào develop |
+| Mã | Nhiệm vụ | Nhánh | Trạng thái | PR / merge |
 |---|---|---|---|---|
 | T000 | [Thiết lập quy trình nhiệm vụ](T000-task-workflow.md) | `chore/T000-task-workflow` | done | `828ef1f` |
 | T001 | [Đặt tên Taskeo + ba môi trường](T001-taskeo-environments.md) | `chore/T001-taskeo-environments` | done | `d3f97b9` |
