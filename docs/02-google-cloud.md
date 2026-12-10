@@ -7,11 +7,12 @@
 
    | Môi trường | Authorized redirect URI |
    |---|---|
-   | development | `http://localhost:3000/api/auth/callback/google` |
-   | production | `https://taskeo-zeta.vercel.app/api/auth/callback/google` |
+   | development (client `Taskeo Dev`) | `http://localhost:3000/api/auth/callback/google` |
+   | development · Vercel Preview (client `Taskeo Dev`) | `https://<alias develop>/api/auth/callback/google` — alias `taskeo-git-develop-<scope>.vercel.app` |
+   | production (client `Taskeo`) | `https://taskeo-zeta.vercel.app/api/auth/callback/google` |
 
-   URL preview ngẫu nhiên của Vercel cho từng commit không đăng nhập Google được; dùng domain cố định của nhánh.
-5. Điền Client ID / Secret vào `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`: development trong `.env.local`, production trên Vercel (xem [01-environment.md](01-environment.md#hai-môi-trường), [08-deploy.md](08-deploy.md)).
+   URL ngẫu nhiên của từng bản Preview không đăng ký được (Google không nhận wildcard). Chúng đăng nhập qua redirect proxy của Auth.js trỏ tới alias develop (`AUTH_REDIRECT_PROXY_URL`, [01-environment.md](01-environment.md#đăng-nhập-trên-preview-redirect-proxy)), nên chỉ alias đó cần redirect URI. **Không** thêm redirect URI Preview vào client `Taskeo` của production.
+5. Điền Client ID / Secret vào `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`: development trong `.env.local` và Environment Preview trên Vercel (cùng client `Taskeo Dev`), production trong Environment Production (xem [01-environment.md](01-environment.md#hai-môi-trường), [08-deploy.md](08-deploy.md)).
 
 ## Đăng nhập giai đoạn 1
 

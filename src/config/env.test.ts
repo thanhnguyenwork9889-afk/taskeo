@@ -6,8 +6,78 @@ import {
   getAuthMode,
   readPickerConfig,
   resolveAuthMode,
+  resolveEffectiveRedirectProxyUrl,
+  resolveRedirectProxyIssue,
   type AuthEnvVar,
+  type RedirectProxyIssue,
 } from "./env";
+
+const VALID_PROXY = "https://taskeo-git-develop-x.vercel.app/api/auth";
+
+describe("resolveRedirectProxyIssue", () => {
+  it.each(APP_ENVS)("returns null in %s when the value is undefined or empty", (appEnv) => {
+    expect(resolveRedirectProxyIssue(appEnv, undefined)).toBeNull();
+    expect(resolveRedirectProxyIssue(appEnv, "")).toBeNull();
+  });
+
+  it("accepts an https URL ending exactly in /api/auth in development", () => {
+    expect(resolveRedirectProxyIssue("development", VALID_PROXY)).toBeNull();
+  });
+
+  it.each(["https://h.vercel.app:8443/api/auth", "https://[::1]/api/auth"])(
+    "accepts %j in development because it is already in canonical form",
+    (value) => {
+      expect(resolveRedirectProxyIssue("development", value)).toBeNull();
+    },
+  );
+
+  it("returns not_allowed_in_production for a valid URL in production", () => {
+    expect(resolveRedirectProxyIssue("production", VALID_PROXY)).toBe("not_allowed_in_production");
+  });
+
+  it.each([
+    "not a url",
+    "http://h.vercel.app/api/auth",
+    "https://h.vercel.app/api/auth/",
+    "https://h.vercel.app/api",
+    "https://h.vercel.app/api/auth/x",
+    "https://h.vercel.app/api/auth?x=1",
+    "https://h.vercel.app/api/auth#x",
+    "https://h.vercel.app/api/auth?",
+    "https://h.vercel.app/api/auth#",
+    "https://u:p@h.vercel.app/api/auth",
+    " https://h.vercel.app/api/auth",
+    "   ",
+    // Auth.js nối chuỗi thô `${redirectProxyUrl}/callback/google`: các chuỗi dưới parse ra đúng
+    // pathname "/api/auth" nhưng không ở dạng chuẩn, nên redirect_uri gửi Google sẽ khác.
+    "https:h.vercel.app/api/auth",
+    "https:///h.vercel.app/api/auth",
+    "https://h.vercel.app/./api/auth",
+    "https://h.vercel.app/api/auth/../auth",
+    "HTTPS://H.VERCEL.APP/api/auth",
+    "https://H.vercel.app/api/auth",
+    "https://h.vercel.app:443/api/auth",
+    "https://h.vercel.app/api%2Fauth",
+    "https://[0:0::1]/api/auth",
+  ])("returns invalid in development for %j", (value) => {
+    expect(resolveRedirectProxyIssue("development", value)).toBe("invalid");
+  });
+});
+
+describe("resolveEffectiveRedirectProxyUrl", () => {
+  it("returns an empty string when there is an issue", () => {
+    expect(resolveEffectiveRedirectProxyUrl("production", VALID_PROXY)).toBe("");
+    expect(resolveEffectiveRedirectProxyUrl("development", "http://h.vercel.app/api/auth")).toBe("");
+  });
+
+  it("returns the URL when it is valid in development", () => {
+    expect(resolveEffectiveRedirectProxyUrl("development", VALID_PROXY)).toBe(VALID_PROXY);
+  });
+
+  it("returns an empty string when the value is undefined", () => {
+    expect(resolveEffectiveRedirectProxyUrl("development", undefined)).toBe("");
+  });
+});
 
 describe("resolveAuthMode", () => {
   it.each(APP_ENVS)("returns configured in %s when no auth variable is missing", (appEnv) => {
@@ -67,6 +137,30 @@ describe("resolveAuthMode", () => {
     // Assert
     expect(result).toBe("misconfigured");
   });
+
+  it.each(["invalid", "not_allowed_in_production"] satisfies RedirectProxyIssue[])(
+    "returns misconfigured when all auth variables are set but the redirect proxy issue is %s",
+    (issue) => {
+      expect(resolveAuthMode("development", [], "development", issue)).toBe("misconfigured");
+    },
+  );
+
+  it("returns misconfigured (not demo) in development when every variable is missing and the proxy is invalid", () => {
+    // Arrange
+    const missing = [...AUTH_ENV_VARS];
+
+    // Act
+    const result = resolveAuthMode("development", missing, "development", "invalid");
+
+    // Assert
+    expect(result).toBe("misconfigured");
+  });
+
+  it("keeps the previous result when no redirect proxy issue is passed", () => {
+    expect(resolveAuthMode("development", [], "development")).toBe("configured");
+    expect(resolveAuthMode("development", [...AUTH_ENV_VARS], "development")).toBe("demo");
+    expect(resolveAuthMode("development", [...AUTH_ENV_VARS], "development", null)).toBe("demo");
+  });
 });
 
 describe("getAuthMode (reads process.env)", () => {
@@ -83,6 +177,7 @@ describe("getAuthMode (reads process.env)", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "");
     stubAuthVars((name) => `test-${name}`);
 
     // Act
@@ -97,6 +192,7 @@ describe("getAuthMode (reads process.env)", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "");
     stubAuthVars(() => "");
 
     // Act
@@ -111,7 +207,53 @@ describe("getAuthMode (reads process.env)", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "");
     stubAuthVars(() => "");
+
+    // Act
+    const result = getAuthMode();
+
+    // Assert
+    expect(result).toBe("misconfigured");
+  });
+
+  it("returns configured in development with all auth variables and a valid redirect proxy", () => {
+    // Arrange
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    stubAuthVars((name) => `test-${name}`);
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", VALID_PROXY);
+
+    // Act
+    const result = getAuthMode();
+
+    // Assert
+    expect(result).toBe("configured");
+  });
+
+  it("returns misconfigured in production with all auth variables when the redirect proxy is set", () => {
+    // Arrange
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    stubAuthVars((name) => `test-${name}`);
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", VALID_PROXY);
+
+    // Act
+    const result = getAuthMode();
+
+    // Assert
+    expect(result).toBe("misconfigured");
+  });
+
+  it("returns misconfigured in development with all auth variables when the redirect proxy uses http", () => {
+    // Arrange
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    stubAuthVars((name) => `test-${name}`);
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "http://h.vercel.app/api/auth");
 
     // Act
     const result = getAuthMode();
