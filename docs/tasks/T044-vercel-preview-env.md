@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T044-vercel-preview-env` |
 | Tạo từ | `develop` @ `1f2b917` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-09 |
 
 Nguồn: sheet nhiệm vụ, dòng **T63** "Tách môi trường Preview / Production trên Vercel + 2 database riêng (Neon branch)" (tab Release mục 1–2). Làm song song với T045 (dòng T72, merge qua PR) và T046 (dòng T74, đổi khoá token).
