@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 7-final |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -153,6 +153,19 @@ Kết quả kiểm sau khi sửa (chỉ docs/skill, không đổi code nên khô
   - `B` = `C:/Users/nguye/Documents/code/workspace`, `R` rỗng.
   - Không ở `develop`, không ở `main`, so cây không khớp, `U` rỗng → ca "lượt A bước 4". Đúng.
 - So cây với `TIP` = `origin/develop~1` → in "đã có trong develop". Đường squash nhận đúng.
+
+Vòng 2 (sau review lại vòng 1; người dùng chọn sửa R15–R17, LOW R18–R21 để sau):
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R15 | đã sửa: đường squash có lệnh tìm commit squash. Lệnh lấy các commit trên `develop` sau điểm rẽ nhánh có `(T<số>)` trong message (`git log --fixed-strings --grep`). Đúng một dòng thì đưa người dùng xác nhận, không có hoặc nhiều dòng thì hỏi hash. Số PR đọc từ `(#N)`, không có thì lấy từ link ở mục 7 hoặc hỏi. | xem dưới |
+| R16 | đã sửa: so cây khớp mà người dùng phủ nhận đã squash thì xét upstream như ca không khớp. | xem dưới |
+| R17 | đã sửa: bỏ `git worktree prune` ở bước 1. Khi `git -C` báo "cannot change to" (bước 1, 4, 5), hỏi người dùng thư mục đã bị xoá thật chưa. Đã xoá thì chỉ chạy `git -C "$MAIN" worktree remove "<thư mục>"` cho đúng worktree đó. Chưa xoá (ổ chưa gắn) thì dừng. Ghi rõ không dùng `prune`. | xem dưới |
+
+Kiểm sau vòng 2:
+- `grep -nE '\$[0-9]'` trên SKILL.md rỗng. SKILL.md chỉ còn nhắc `worktree prune` để cấm.
+- Lệnh tìm squash: tạo commit giả lập bằng `git commit-tree` (không gắn nhánh nào), message `fix(T999): giả lập squash (#99)`, cha là `origin/develop`. Lệnh trả đúng một dòng `b074102 fix(T999): giả lập squash (#99)`.
+- Với T046 (`TIP` = `d363a3d`), lệnh trả merge commit `d66cfa9` vì body của nó chứa tiêu đề PR `chore(T046): …`. Ca này không đi đường squash (bước 2 đã thấy `TIP` ở `develop`). Ở đường squash thì nhiều dòng sẽ dẫn đến hỏi người dùng.
 
 ## 6. Review lại
 

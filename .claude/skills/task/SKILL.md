@@ -136,7 +136,7 @@ Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng
 
 Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà nhánh nhiệm vụ ở máy vẫn còn. Bước 2 quyết định PR đã merge chưa; chưa thì quay về đúng chỗ của lượt A.
 
-1. `git fetch origin --prune`; `git worktree prune` (bỏ thông tin của worktree mà thư mục đã bị xoá tay, để `B`/`W` dưới không trỏ vào thư mục không còn; thư mục còn tồn tại không bị đụng); `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). Tìm thư mục đang mở nhánh (dùng ở bước 1 và 5; rỗng = không thư mục nào mở) và kiểm nhánh trên `origin`:
+1. `git fetch origin --prune`; `TIP=$(git rev-parse <nhánh>)` (dùng nhánh ở máy: GitHub có thể đã tự xoá `origin/<nhánh>`). Tìm thư mục đang mở nhánh (dùng ở bước 1 và 5; rỗng = không thư mục nào mở) và kiểm nhánh trên `origin`:
    ```bash
    B=$(git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>")
    R=$(git rev-parse --verify -q "origin/<nhánh>") || R=
@@ -147,14 +147,14 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    - `R` là tổ tiên của `TIP` (`git merge-base --is-ancestor "$R" "$TIP"`): máy đi trước GitHub `git rev-list --count "$R..$TIP"` commit chưa push — **không** phải force push. Liệt kê các commit đó (`git log --oneline "$R..$TIP"`) rồi hỏi: PR còn mở → hỏi push như lượt A bước 5, rồi `git push`; PR đã merge → kiểm bước 2–3 với `TIP=$R`, các commit thừa không có trong PR, xoá nhánh ở bước 5 cần `-D` và phải được người dùng đồng ý.
    - Hai bên phân kỳ (không bên nào là tổ tiên bên kia) → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
    `B` (ở đây) và `W` (bước 4) lấy từ `for-each-ref`, là đường dẫn thô. `MAIN` (bước 5) lấy từ `worktree list --porcelain`, có thể bị git trích dẫn nếu có ký tự đặc biệt: `MAIN` bắt đầu bằng dấu nháy kép → không dùng nó trong lệnh, báo người dùng tự làm bước đó.
-   `git -C "<thư mục>"` báo "cannot change to" → thư mục đã mất: chạy lại `git worktree prune`, tra lại `B`/`W`; đừng hiểu là "có thay đổi chưa commit".
+   `git -C "<thư mục>"` báo "cannot change to" (ở bước 1, 4 hay 5) → thư mục không truy cập được; đừng hiểu là "có thay đổi chưa commit" hay "sạch". Hỏi người dùng thư mục đó đã bị xoá thật chưa (hay chỉ nằm trên ổ ngoài / ổ mạng chưa gắn). Đã xoá thật → chỉ bỏ đăng ký đúng worktree đó: `git -C "$MAIN" worktree remove "<thư mục>"` (lệnh ghi metadata trong `.git`), rồi tra lại `B`/`W`. Không chạy `git worktree prune` (nó bỏ đăng ký **mọi** worktree không truy cập được lúc đó, kể cả trên ổ chưa gắn). Chưa xoá → dừng, nhờ người dùng gắn ổ rồi chạy lại.
 2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xét lần lượt (thứ tự quan trọng: `develop` trước, `main` sau — sau mỗi lần release `main` chứa mọi nhánh cũ):
    - **Đã vào `main`** (`git merge-base --is-ancestor "$TIP" origin/main` thành công): PR đã merge nhầm vào `main` (base sai). Báo rõ "PR merge nhầm vào `main`", không gọi là "chưa merge"; nêu hệ quả (Vercel đã deploy production với mọi thứ `develop` có lúc đó; kiểm `prisma/migrations` mới như Release bước 4; nhắc người dùng đối chiếu biến môi trường production trên Vercel nếu các nhánh vừa lên mang biến mới) và hai hướng cho người dùng chọn: (1) mở PR `main` → `develop` (base `develop`) kiểu merge commit để `develop` có lại nhánh — cách đã làm ở T046; (2) revert trên `main` (đụng `main`, deploy production lần nữa). Claude không tự làm gì trên `main`. Khi `develop` đã chứa `main`, chạy lại lượt B: bước 3 tìm được merge commit của PR (vào `main`); ghi chú sheet nói rõ PR vào `main`.
    - Còn lại → **so cây trước** (gộp `TIP` vào `develop` không đổi gì = thay đổi của nhánh đã có trong `develop`, thường do squash / rebase):
      ```bash
      T=$(git merge-tree --write-tree origin/develop "$TIP" 2>/dev/null) && [ "$T" = "$(git rev-parse 'origin/develop^{tree}')" ] && echo "đã có trong develop"
      ```
-     In "đã có trong develop" → hỏi người dùng xác nhận đã merge kiểu squash / rebase, rồi đi **đường squash** dưới; không xét upstream nữa. Không in → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
+     In "đã có trong develop" → hỏi người dùng xác nhận đã merge kiểu squash / rebase: xác nhận → đi **đường squash** dưới, không xét upstream nữa; người dùng phủ nhận (nội dung trùng do cherry-pick, PR khác…) → xét upstream như ca không in. Không in → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
      ```bash
      U=$(git for-each-ref --format='%(upstream)' "refs/heads/<nhánh>")
      G=$(git for-each-ref --format='%(upstream:track)' "refs/heads/<nhánh>")
@@ -164,8 +164,13 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
      - `U` có, `G` khác `[gone]` (nhánh còn trên GitHub), mục 7 chưa có link PR và người dùng chưa đưa link → hỏi người dùng đã tạo PR chưa, PR có bị đóng không, rồi mới về **lượt A bước 7**.
      - Còn lại (có link PR, hoặc `G` = `[gone]` — nhánh đã bị xoá trên GitHub, thường là sau khi merge): hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase (→ đường squash).
    - **Đường squash / rebase:**
-     - So cây đã in "đã có trong develop" → xác nhận được. Không in (người dùng nói đã squash, có thể `develop` đã sửa tiếp các file đó) → hỏi người dùng hash commit squash.
-     - Hash ghi vào sheet là commit squash trên `develop` (subject thường kết thúc bằng `(#N)`).
+     - Tìm commit squash (bước 3 bị bỏ nên hash và số PR lấy ở đây) — các commit trên `develop` sau điểm rẽ nhánh có mã nhiệm vụ trong subject (tiêu đề PR có dạng `<loại>(T<số>): …`):
+       ```bash
+       git log --format='%h %s' --fixed-strings --grep='(T<số>)' "$(git merge-base origin/develop "$TIP")"..origin/develop
+       ```
+       Đúng một dòng → đưa người dùng xác nhận; không có hoặc nhiều dòng (rebase giữ nhiều commit) → hỏi người dùng hash. Đã có link PR thì có thể lọc thêm theo `(#N)`.
+     - Ca so cây không in mà người dùng nói đã squash (có thể `develop` đã sửa tiếp các file đó): vẫn chạy lệnh trên để gợi ý, người dùng xác nhận hash.
+     - Hash ghi vào sheet là commit squash trên `develop`; số PR đọc từ `(#N)` cuối subject, không có thì hỏi người dùng hoặc lấy từ link PR ở mục 7.
      - **Bỏ bước 3**: hash người dùng xác nhận là merge commit, sang bước 4.
      - Bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý.
      - Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
