@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T048-pr-flow-hardening` |
 | Tạo từ | `origin/develop` @ `d66cfa9` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-10 |
 
 Nguồn: không có dòng trong sheet (việc để sau của T046 — dòng T72; người dùng gõ `/task new` ngay sau đề xuất của Claude, 2026-12-10).
@@ -36,12 +36,12 @@ Hiện trạng đã kiểm:
 - T047 (đổi khoá token).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `grep -nE '\$[0-9]|\$ARGUMENTS' .claude/skills/task/SKILL.md` chỉ còn `$ARGUMENTS` ở mục *Tham số* (chỗ cố ý dùng); không còn `$0` trong lệnh awk.
-- [ ] Lệnh `B`, `W`, `MAIN` mới chạy đúng ở máy: `W` = thư mục repo chính khi nó mở `develop`; `B` của nhánh không mở ở đâu = rỗng; `MAIN` = `C:/Users/nguye/Documents/code/workspace`. Ghi lệnh + kết quả ở mục 3.
-- [ ] Lượt B bước 2 có ca "đã vào `main`": chạy thử với đỉnh nhánh T046 (`d363a3d`) so với `origin/main` ra "đã vào main".
-- [ ] Lượt A bước 7 nói rõ cách bảo đảm base `develop` và kiểm base khi nhận link PR; 07 có ghi chú tương ứng.
-- [ ] T1–T6 sửa; mỗi cái một dòng ở mục 3 hoặc mục 5.
-- [ ] Comment đầu `protect-main.mjs` mô tả đúng luồng PR; `node .claude/hooks/protect-main.test.mjs` xanh; 4 lệnh (typecheck, lint, test, build) xanh.
+- [x] `grep -nE '\$[0-9]|\$ARGUMENTS' .claude/skills/task/SKILL.md` chỉ còn `$ARGUMENTS` ở mục *Tham số* (chỗ cố ý dùng); không còn `$0` trong lệnh awk. — kiểm lại ở bước 7: chỉ dòng 21 (`$ARGUMENTS`).
+- [x] Lệnh `B`, `W`, `MAIN` mới chạy đúng ở máy: `W` = thư mục repo chính khi nó mở `develop`; `B` của nhánh không mở ở đâu = rỗng; `MAIN` = `C:/Users/nguye/Documents/code/workspace`. Ghi lệnh + kết quả ở mục 3. — bước 7: `B` của `feat/T047-…` (không mở) rỗng; `B` của nhánh T048 (đang mở ở repo chính) = `C:/Users/nguye/Documents/code/workspace`; `MAIN` = `C:/Users/nguye/Documents/code/workspace`; `W` rỗng vì `develop` hiện không mở ở đâu — ca "`develop` đang mở" kiểm qua cùng cơ chế (`for-each-ref` của nhánh đang mở ra đúng đường dẫn), xem P1.
+- [x] Lượt B bước 2 có ca "đã vào `main`": chạy thử với đỉnh nhánh T046 (`d363a3d`) so với `origin/main` ra "đã vào main". — `d363a3d` là tổ tiên của `origin/main` (P3, kiểm lại ở bước 7). Nay `develop` đã gộp `main` nên lượt B của T046 sẽ dừng ở phép kiểm `develop` trước — đúng thứ tự.
+- [x] Lượt A bước 7 nói rõ cách bảo đảm base `develop` và kiểm base khi nhận link PR; 07 có ghi chú tương ứng. — P5, P7; R1 tách Kiểm base / Ghi link.
+- [x] T1–T6 sửa; mỗi cái một dòng ở mục 3 hoặc mục 5. — P1–P4 (mục 3).
+- [x] Comment đầu `protect-main.mjs` mô tả đúng luồng PR; `node .claude/hooks/protect-main.test.mjs` xanh; 4 lệnh (typecheck, lint, test, build) xanh. — P8 (41/41); 4 lệnh xanh ở bước 7 (xem mục 7).
 
 **Tài liệu bị ảnh hưởng:** `.claude/skills/task/SKILL.md` · 07 quy trình · comment `protect-main.mjs` · không đổi 01/02/03/04/06.
 
@@ -222,15 +222,23 @@ Kết luận vòng 2: không còn CRITICAL hoặc HIGH, đã hết 2 vòng theo 
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** vá luồng Pull Request của `/task` sau sự cố PR #5 / #6 của T046 vào `main`.
+- `SKILL.md` lượt A: chỉ mở PR từ link compare (không banner / *New pull request*), xác nhận `base: develop ← compare`; bước 8 tách **Kiểm base** (luôn làm khi có link) và **Ghi link** (chỉ khi base `develop` và PR còn mở).
+- `SKILL.md` lượt B: bỏ mọi biến vị trí (trình nạp skill thay chúng) — `B`/`W` bằng `for-each-ref --format='%(worktreepath)'`, `MAIN` bằng `worktree list --porcelain | head -1 | cut -c10-` (gán ở bước 1), merge commit bằng vòng `while read`; bước 1 tách bốn ca của `origin/<nhánh>` (máy đi trước ≠ force push); bước 2 kiểm `develop` → `main` (báo "PR merge nhầm vào `main`", hai hướng) → so cây trước upstream; đường squash tìm commit theo `(T<số>)`; worktree mất / bị khoá xử lý có hỏi, không `prune`.
+- Mục mới *Ghi chú cho người sửa skill này*; `docs/07-workflow.md` mục *Pull Request* khớp skill; comment đầu `protect-main.mjs` đúng luồng PR (không đổi logic).
+- Review 2 vòng + một lượt sửa nhỏ (R1–R4, R6, R7, R10–R13, R15–R17, R23, R24 đã sửa).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** 6/6 đạt (đánh dấu ở mục 1). Không có tiêu chí "chờ PR".
 
-**Tài liệu đã cập nhật:**
+**Kiểm cuối:** verifier — typecheck ✅ · lint ✅ · test ✅ 167 file / 4531 test · build ✅ (Next.js 16.4.6), HEAD `b2c9d72` · hook test 41/41 · grep biến vị trí trên SKILL.md chỉ còn `$ARGUMENTS` ở mục *Tham số*.
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Tài liệu đã cập nhật:** `.claude/skills/task/SKILL.md` · `docs/07-workflow.md` (mục *Pull Request*) · comment đầu `.claude/hooks/protect-main.mjs`. Không đổi 01/02/03/04/06.
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Pull Request:** điền khi mở PR · merge commit: ghi ở báo cáo lượt B (không có dòng sheet)
+
+**Sheet nhiệm vụ:** không có dòng.
 
 **Việc để sau:**
--
+- LOW R8, R9, R14, R18–R22, R25, R27, R28 (mục 4, 6): thông báo ca hiếm, 07 chưa ghi R15/R16 và kiểm base khi PR đã merge, kiểm lại base sau khi đổi, tách "Đường squash" khỏi danh sách "xét lần lượt", dòng T046 trong README.
+- Cài `gh` + làm checklist GitHub ở 07 (người dùng).
+- T047 phải gộp `develop` mới (có T048) trước bước 7.
