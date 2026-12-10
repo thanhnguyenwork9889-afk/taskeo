@@ -6,7 +6,8 @@
 //   node --env-file=<file env> scripts/rotate-token-key.mjs --apply --expect-host=<hostname>   (ghi vào DB)
 //
 // --apply bắt buộc kèm --expect-host=<hostname của DATABASE_URL> để tránh ghi nhầm DB.
-// Exit code: 0 xong sạch; 1 lỗi cấu hình/kết nối; 2 còn việc hoặc cần chú ý (xem dòng cuối).
+// Exit code (cả dry-run lẫn apply): 0 sạch; 1 lỗi cấu hình/kết nối; 2 còn việc (còn giá trị khoá cũ,
+// không giải mã được, đổi giữa chừng, dòng lỗi): xem dòng cuối.
 //
 // ĐƯỢC PHÉP chạy trên production (đó chính là mục đích của script). Hãy chạy dry-run trước và đối
 // chiếu dòng "Database: <host>" với DB định đổi khoá.
@@ -20,14 +21,7 @@
 // chạy chỉ in tên lỗi và mã.
 
 import { PrismaClient } from "@prisma/client";
-import { formatSummary, rotateAccounts, rotationExitCode, validateRotationEnv } from "../src/server/token-key-rotation.mts";
-
-/** Chỉ in tên lỗi và mã, không in message (Prisma có thể nhét URL kết nối vào message). */
-function describeError(error) {
-  const name = error instanceof Error ? error.name : "UnknownError";
-  const code = error?.code ?? error?.errorCode;
-  return code ? `${name} (code ${code})` : name;
-}
+import { errorLabel, formatSummary, rotateAccounts, rotationExitCode, validateRotationEnv } from "../src/server/token-key-rotation.mts";
 
 async function main() {
   let settings;
@@ -41,7 +35,7 @@ async function main() {
   }
   const { current, previous, dbHost, apply } = settings;
 
-  console.log(`Database: ${dbHost} · chế độ: ${apply ? "apply" : "dry-run"}`);
+  console.log(`Database: ${dbHost}`);
 
   let prisma;
   try {
@@ -58,13 +52,13 @@ async function main() {
       },
     );
     console.log(formatSummary(summary, { apply }));
-    process.exitCode = rotationExitCode(summary, { apply });
+    process.exitCode = rotationExitCode(summary);
   } finally {
     await prisma?.$disconnect().catch(() => {});
   }
 }
 
 main().catch((error) => {
-  console.error(`Lỗi: ${describeError(error)}`);
+  console.error(`Lỗi: ${errorLabel(error)}`);
   process.exitCode = 1;
 });

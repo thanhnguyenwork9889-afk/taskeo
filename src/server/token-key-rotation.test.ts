@@ -106,7 +106,7 @@ describe("rotateAccounts", () => {
   ];
 
   it("dry-run never calls updateRow but reports the work", async () => {
-    const updateRow = vi.fn(async () => 1);
+    const updateRow = vi.fn<UpdateRow>(async () => 1);
     const summary = await rotateAccounts(rows(), keys, { apply: false, updateRow });
 
     expect(updateRow).not.toHaveBeenCalled();
@@ -123,11 +123,11 @@ describe("rotateAccounts", () => {
 
   it("apply calls updateRow once per changed row with id and old ciphertext", async () => {
     const input = rows();
-    const updateRow = vi.fn(async () => 1);
+    const updateRow = vi.fn<UpdateRow>(async () => 1);
     const summary = await rotateAccounts(input, keys, { apply: true, updateRow });
 
     expect(updateRow).toHaveBeenCalledTimes(1);
-    const [where, data] = updateRow.mock.calls[0] as unknown as Parameters<UpdateRow>;
+    const [where, data] = updateRow.mock.calls[0]!;
     expect(where).toEqual({ id: "a", access_token: input[0]!.access_token, refresh_token: input[0]!.refresh_token });
     expect(decryptWithKey(data.access_token!, currentKey)).toBe("a1");
     expect(decryptWithKey(data.refresh_token!, currentKey)).toBe("a2");
@@ -137,7 +137,7 @@ describe("rotateAccounts", () => {
   });
 
   it("counts rows whose conditional update affected 0 rows as skipped", async () => {
-    const updateRow = vi.fn(async () => 0);
+    const updateRow = vi.fn<UpdateRow>(async () => 0);
     const summary = await rotateAccounts(rows(), keys, { apply: true, updateRow });
 
     expect(summary.written).toBe(0);
@@ -163,10 +163,10 @@ describe("rotateAccounts (edge cases)", () => {
   it("passes only old-key columns in where/data for a mixed row", async () => {
     const oldAccess = encPrevious("a");
     const newRefresh = encCurrent("r");
-    const updateRow = vi.fn(async () => 1);
+    const updateRow = vi.fn<UpdateRow>(async () => 1);
     const store = [row({ id: "m", access_token: oldAccess, refresh_token: newRefresh, id_token: "garbage" })];
     await rotateAccounts(store, keys, { apply: true, updateRow });
-    const [where, data] = updateRow.mock.calls[0] as unknown as Parameters<UpdateRow>;
+    const [where, data] = updateRow.mock.calls[0]!;
     expect(where).toEqual({ id: "m", access_token: oldAccess });
     expect(Object.keys(data)).toEqual(["access_token"]);
   });
@@ -186,7 +186,7 @@ describe("rotateAccounts (edge cases)", () => {
     expect(summary.failed).toBe(1);
     expect(summary.written).toBe(2);
     expect(summary.remainingPrevious).toBe(1);
-    expect(rotationExitCode(summary, { apply: true })).toBe(2);
+    expect(rotationExitCode(summary)).toBe(2);
     const text = formatSummary(summary, { apply: true });
     expect(text).toContain("P1001");
     expect(text).toContain("chạy lại");
@@ -202,7 +202,7 @@ describe("rotateAccounts (edge cases)", () => {
     const summary = await rotateAccounts(store, keys, { apply: true, updateRow });
     expect(summary.remainingPrevious).toBe(1);
     expect(summary.skippedConcurrent).toBe(1);
-    expect(rotationExitCode(summary, { apply: true })).toBe(2);
+    expect(rotationExitCode(summary)).toBe(2);
   });
 
   it("stateful fake DB: apply then rerun finds nothing and exits 0", async () => {
@@ -212,10 +212,10 @@ describe("rotateAccounts (edge cases)", () => {
     ];
     const first = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
     expect(first.written).toBe(2);
-    expect(rotationExitCode(first, { apply: true })).toBe(0);
+    expect(rotationExitCode(first)).toBe(0);
     const second = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
     expect(second.rowsToRotate).toBe(0);
-    expect(rotationExitCode(second, { apply: true })).toBe(0);
+    expect(rotationExitCode(second)).toBe(0);
     expect(decryptWithKey(store[0]!.access_token!, currentKey)).toBe("1");
   });
 
@@ -226,16 +226,21 @@ describe("rotateAccounts (edge cases)", () => {
       const text = formatSummary(summary, { apply });
       expect(text).not.toContain("có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS");
       expect(text).toContain("nhập nhầm khoá");
-      expect(rotationExitCode(summary, { apply })).toBe(2);
+      expect(rotationExitCode(summary)).toBe(2);
     }
   });
 
-  it("dry-run exit code is 0 when clean, even with work pending", async () => {
-    const summary = await rotateAccounts([row({ access_token: encPrevious("x") })], keys, {
+  it("dry-run exit code is 2 while old-key values remain, 0 when nothing is left", async () => {
+    const pending = await rotateAccounts([row({ access_token: encPrevious("x") })], keys, {
       apply: false,
       updateRow: async () => 1,
     });
-    expect(rotationExitCode(summary, { apply: false })).toBe(0);
+    expect(rotationExitCode(pending)).toBe(2);
+    const clean = await rotateAccounts([row({ access_token: encCurrent("x") })], keys, {
+      apply: false,
+      updateRow: async () => 1,
+    });
+    expect(rotationExitCode(clean)).toBe(0);
   });
 });
 
@@ -308,6 +313,29 @@ describe("validateRotationEnv", () => {
     expectNoSecrets(message);
   });
 
+  it("compares --expect-host case-insensitively", () => {
+    expect(validateRotationEnv(okEnv, ["--apply", `--expect-host=${HOST.toUpperCase()}`]).dbHost).toBe(HOST);
+  });
+
+  it("rejects a host query parameter without printing the value", () => {
+    const message = messageOf(() =>
+      validateRotationEnv({ ...okEnv, DATABASE_URL: `${DB_URL}&host=evil.example.com&x=s3cretpass` }, []),
+    );
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("evil.example.com");
+    expectNoSecrets(message);
+  });
+
+  it("rejects a URL whose parsed host differs from the text after the last @", () => {
+    const message = messageOf(() =>
+      validateRotationEnv({ ...okEnv, DATABASE_URL: "postgresql://u:12/ab@realhost/db" }, []),
+    );
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("12/ab");
+    expect(message).not.toContain("realhost");
+    expect(message).not.toMatch(/\bu\b/);
+  });
+
   it("rejects a missing or unparsable DATABASE_URL without printing it", () => {
     expect(() => validateRotationEnv({ ...okEnv, DATABASE_URL: undefined }, [])).toThrow(/DATABASE_URL/);
     const message = messageOf(() => validateRotationEnv({ ...okEnv, DATABASE_URL: "not a url s3cretpass" }, []));
@@ -326,7 +354,7 @@ describe("formatSummary", () => {
 
     const text = formatSummary(summary, { apply: true });
 
-        for (const secret of [
+    for (const secret of [
       ...plainTokens,
       currentKey.toString("base64"),
       previousKey.toString("base64"),
@@ -347,6 +375,19 @@ describe("formatSummary", () => {
     const text = formatSummary(summary, { apply: false });
     expect(text).toContain("dry-run");
     expect(text).toContain("--apply");
+    expect(text).toContain("Còn 1 giá trị dùng khoá cũ: chạy với --apply --expect-host=<hostname>; CHƯA được bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS.");
+    expect(text.split("\n").at(-1)).toContain("CHƯA được bỏ");
+  });
+
+  it("dry-run with nothing on the old key says PREVIOUS can be removed", async () => {
+    const summary = await rotateAccounts([row({ access_token: encCurrent("x") })], keys, {
+      apply: false,
+      updateRow: async () => 1,
+    });
+    const text = formatSummary(summary, { apply: false });
+    expect(text.split("\n").at(-1)).toBe(
+      "Không còn giá trị nào dùng khoá cũ: có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS rồi redeploy.",
+    );
   });
 
   it("apply with no old-key values left says PREVIOUS can be removed", async () => {

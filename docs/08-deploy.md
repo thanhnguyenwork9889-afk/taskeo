@@ -153,23 +153,29 @@ Production (người dùng tự làm; Claude không nhập secret). Khoá luôn 
    ```powershell
    Set-Clipboard -Value $null
    ```
-2. **Vercel → Settings → Environment Variables, Environment Production:** thêm `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá **cũ**, sửa `TOKEN_ENCRYPTION_KEY` = khoá **mới**. Cả hai *Sensitive*. Dán thừa / thiếu ký tự ở `TOKEN_ENCRYPTION_KEY_PREVIOUS` (không ra 32 byte) thì mọi route Google lỗi ngay sau Redeploy (app kiểm khoá cũ ở mỗi lần giải mã, cố ý để sai cấu hình lộ sớm): sửa hoặc xoá biến đó rồi Redeploy lại.
+2. **Trước khi sửa Vercel**, mở mục khoá **cũ** trong trình quản lý mật khẩu và chắc chắn nó là khoá đang chạy (ví dụ: `.env.local` / bản ghi lúc dựng production, đối chiếu vài ký tự cuối). Biến *Sensitive* không đọc lại được: ghi đè khi mục đó sai là mất khoá cũ vĩnh viễn.
+
+   **Vercel → Settings → Environment Variables, Environment Production:** thêm `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá **cũ**, sửa `TOKEN_ENCRYPTION_KEY` = khoá **mới**. Cả hai *Sensitive*. Dán thừa / thiếu ký tự ở `TOKEN_ENCRYPTION_KEY_PREVIOUS` (không ra 32 byte) thì mọi route Google lỗi ngay sau Redeploy (app kiểm khoá cũ ở mỗi lần giải mã, cố ý để sai cấu hình lộ sớm): sửa hoặc xoá biến đó rồi Redeploy lại.
 3. **Redeploy** Production như mục 6, chờ **Ready**. Mở app, dùng thử Drive / Calendar: phải chạy bình thường. Từ đây token mới ghi bằng khoá mới, token cũ vẫn đọc được.
    - **Không rollback** (Instant Rollback, Redeploy bản cũ) về deployment build **trước bước 2** kể từ lúc này: bản đó chỉ biết khoá cũ, không đọc được token đã ghi bằng khoá mới và còn ghi thêm token bằng khoá cũ. Cần rollback code thì Redeploy một commit cũ **với biến hiện tại** (bỏ tick *Use existing Build Cache*), không chọn lại deployment cũ.
-4. **Chạy script** trong một cửa sổ PowerShell mới (như mục 5), từ thư mục repo:
+4. **Chạy script** trong một cửa sổ PowerShell mới (như mục 5), từ thư mục repo. `Read-Host -AsSecureString` không hiện chuỗi lên màn hình khi dán:
    ```powershell
-   $env:DATABASE_URL = Read-Host "DATABASE_URL (Neon main)"
-   $env:TOKEN_ENCRYPTION_KEY = Read-Host "Khoá MỚI"
-   $env:TOKEN_ENCRYPTION_KEY_PREVIOUS = Read-Host "Khoá CŨ"
+   function Read-Secret($p) { [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host -AsSecureString $p))) }
+   $env:DATABASE_URL = Read-Secret "DATABASE_URL (Neon main)"
+   $env:TOKEN_ENCRYPTION_KEY = Read-Secret "Khoá MỚI"
+   $env:TOKEN_ENCRYPTION_KEY_PREVIOUS = Read-Secret "Khoá CŨ"
+   Set-Clipboard -Value $null
    node scripts/rotate-token-key.mjs
    ```
+   Chuỗi kết nối dán nguyên như Neon đưa (mật khẩu đã mã hoá %); script từ chối chuỗi mà nó không đọc chắc được host. Bật *Clipboard history* của Windows (Win+V) thì xoá các mục khoá trong đó sau khi dán.
    Dry-run in `Database: <host>` và số giá trị theo từng loại. Đối chiếu host là Neon `main` (host Neon có dạng `ep-…-pooler.<vùng>.aws.neon.tech`). Có giá trị "không giải mã được" → nhiều khả năng dán nhầm một trong hai khoá: dừng, kiểm lại khoá, đừng `--apply`. Rồi ghi, với host vừa đối chiếu (script dừng nếu host khác):
    ```powershell
    node scripts/rotate-token-key.mjs --apply --expect-host=<host ở dòng Database>
    ```
-   Script thoát mã khác 0 và in lý do khi còn việc (dòng đổi giữa chừng do app vừa refresh token, dòng ghi lỗi): chạy lại lệnh `--apply`.
+   Script thoát mã 2 và in lý do khi còn việc (còn giá trị khoá cũ: dòng đổi giữa chừng do app vừa refresh token, dòng ghi lỗi): chạy lại lệnh `--apply`. Mã 1 là lỗi cấu hình / kết nối.
 5. **Kiểm**, trước khi bỏ khoá cũ:
-   - chạy lại `node scripts/rotate-token-key.mjs` (dry-run): số giá trị dùng khoá cũ và số "không giải mã được" đều phải là 0, script báo có thể bỏ khoá cũ;
+   - chạy lại `node scripts/rotate-token-key.mjs` (dry-run): số giá trị dùng khoá cũ và số "không giải mã được" đều phải là 0; script in "có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS" và thoát mã 0;
+   - còn giá trị "không giải mã được" mà dry-run ở bước 4 (trước `--apply`) cũng đã có đúng chừng đó: đó là token hỏng từ trước (khoá cũ hơn nữa, dữ liệu hỏng), không phải do lần đổi này. Người dùng đó phải ngắt kết nối và kết nối Google lại; khi số đó về 0 (hoặc bạn đã chắc chắn nguồn gốc từng giá trị) mới bỏ khoá cũ. Số tăng so với bước 4 → dừng, kiểm lại khoá;
    - mở app, dùng thử Drive / Calendar lần nữa: token đã mã hoá lại phải đọc được bằng khoá mới trên Vercel (lỗi ở đây = khoá nhập vào script khác khoá trên Vercel; khoá cũ vẫn còn nên chưa mất gì — xem *Ca sự cố*).
    Rồi xoá biến khỏi cửa sổ và đóng nó:
    ```powershell
@@ -180,7 +186,7 @@ Production (người dùng tự làm; Claude không nhập secret). Khoá luôn 
 Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 
 - Bước 2 làm ở **cả hai** nơi: `.env.local` (thêm dòng `TOKEN_ENCRYPTION_KEY_PREVIOUS`, sửa `TOKEN_ENCRYPTION_KEY`) và Environment Preview trên Vercel; Redeploy `develop` (mục 7, bước 4).
-- Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs`, rồi `--apply --expect-host=<host>` (host Neon `dev`).
+- Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs`, rồi thêm `--apply --expect-host=<host>` (host Neon `dev`, ở dòng `Database:`).
 - Bản Preview build trước khi đổi biến chỉ biết khoá cũ: nó không đọc được token đã mã hoá lại và có thể ghi thêm token bằng khoá cũ. Deploy lại các Preview đang dùng, rồi chạy dry-run lần nữa trước khi bỏ khoá cũ ở bước 6 (xoá ở cả `.env.local` lẫn Environment Preview).
 
 ### Ca sự cố

@@ -51,6 +51,23 @@ export type UpdateRow = (
 
 const HOSTNAME_PATTERN = /^[a-z0-9.-]+$/;
 
+/** Host của DATABASE_URL; mọi lỗi dùng một message cố định, không bao giờ chứa chuỗi kết nối. */
+function readDatabaseHost(databaseUrl: string): string {
+  const fail = () => new Error("DATABASE_URL không đọc được host.");
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    throw fail();
+  }
+  const dbHost = url.hostname;
+  if (!HOSTNAME_PATTERN.test(dbHost) || url.searchParams.has("host")) throw fail();
+  // Mật khẩu chưa mã hoá % (chứa / ? #) làm URL parser đọc sai host: host phải nằm ngay sau '@' cuối.
+  const at = databaseUrl.lastIndexOf("@");
+  if (at !== -1 && !databaseUrl.slice(at + 1).toLowerCase().startsWith(dbHost)) throw fail();
+  return dbHost;
+}
+
 export function validateRotationEnv(
   env: Record<string, string | undefined>,
   argv: string[],
@@ -80,15 +97,8 @@ export function validateRotationEnv(
   }
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("Thiếu DATABASE_URL.");
-  let dbHost: string;
-  try {
-    dbHost = new URL(databaseUrl).hostname;
-  } catch {
-    // Không đính kèm lỗi gốc: message của URL parser có thể chứa chuỗi kết nối.
-    throw new Error("DATABASE_URL không đọc được host.");
-  }
-  if (!HOSTNAME_PATTERN.test(dbHost)) throw new Error("DATABASE_URL không đọc được host.");
-  if (apply && expectHost !== dbHost) {
+  const dbHost = readDatabaseHost(databaseUrl);
+  if (apply && expectHost?.toLowerCase() !== dbHost) {
     // Hostname không phải bí mật nên được in để người chạy đối chiếu.
     throw new Error(`--expect-host (${String(expectHost)}) không khớp host của DATABASE_URL (${dbHost}).`);
   }
@@ -147,15 +157,12 @@ export function planRow(
 }
 
 function emptyCounts(): Record<TokenColumn, Record<CipherKind, number>> {
-  const counts = {} as Record<TokenColumn, Record<CipherKind, number>>;
-  for (const column of TOKEN_COLUMNS) {
-    counts[column] = { empty: 0, current: 0, previous: 0, undecryptable: 0 };
-  }
-  return counts;
+  const zero = (): Record<CipherKind, number> => ({ empty: 0, current: 0, previous: 0, undecryptable: 0 });
+  return { access_token: zero(), refresh_token: zero(), id_token: zero() };
 }
 
 /** Chỉ tên lỗi và mã (nếu có), không bao giờ message. */
-function errorLabel(error: unknown): string {
+export function errorLabel(error: unknown): string {
   const name = error instanceof Error ? error.name : "UnknownError";
   const code = (error as { code?: unknown; errorCode?: unknown } | null)?.code ??
     (error as { errorCode?: unknown } | null)?.errorCode;
@@ -222,11 +229,13 @@ function undecryptableTotal(summary: RotationSummary): number {
 }
 
 /** 0: xong sạch. 2: còn việc hoặc cần chú ý (người chạy không được bỏ khoá cũ). */
-export function rotationExitCode(summary: RotationSummary, options: { apply: boolean }): 0 | 2 {
+export function rotationExitCode(summary: RotationSummary): 0 | 2 {
   if (undecryptableTotal(summary) > 0 || summary.skippedConcurrent > 0 || summary.failed > 0) return 2;
-  if (options.apply && summary.remainingPrevious > 0) return 2;
-  return 0;
+  return summary.remainingPrevious > 0 ? 2 : 0;
 }
+
+const CAN_REMOVE_PREVIOUS =
+  "Không còn giá trị nào dùng khoá cũ: có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS rồi redeploy.";
 
 const KIND_LABELS: Record<CipherKind, string> = {
   current: "khoá mới",
@@ -261,6 +270,13 @@ export function formatSummary(summary: RotationSummary, options: { apply: boolea
         ? "Đây là dry-run, chưa ghi gì. Đối chiếu host đã in rồi chạy lại với: --apply --expect-host=<hostname>"
         : "Đây là dry-run. Không có dòng nào cần đổi.",
     );
+    if (summary.remainingPrevious > 0) {
+      lines.push(
+        `Còn ${summary.remainingPrevious} giá trị dùng khoá cũ: chạy với --apply --expect-host=<hostname>; CHƯA được bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS.`,
+      );
+    } else if (undecryptable === 0) {
+      lines.push(CAN_REMOVE_PREVIOUS);
+    }
     return lines.join("\n");
   }
 
@@ -278,7 +294,7 @@ export function formatSummary(summary: RotationSummary, options: { apply: boolea
   }
   const clean = summary.remainingPrevious === 0 && undecryptable === 0 && summary.skippedConcurrent === 0 && summary.failed === 0;
   if (clean) {
-    lines.push("Không còn giá trị nào dùng khoá cũ: có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS rồi redeploy.");
+    lines.push(CAN_REMOVE_PREVIOUS);
   } else if (summary.remainingPrevious > 0) {
     lines.push(`Còn ${summary.remainingPrevious} giá trị dùng khoá cũ: chưa được bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS.`);
   } else {

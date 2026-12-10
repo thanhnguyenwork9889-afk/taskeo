@@ -123,7 +123,7 @@ src/
 
 scripts/
 ├── dev-create-doc.mjs  Chỉ dùng dev: tạo Doc/Sheet/Slide trống trong thư mục Drive của một không gian để kiểm T015 (giải mã bằng src/server/token-cipher.mts, thử cả khoá cũ)
-└── rotate-token-key.mjs  Mã hoá lại token Google bằng khoá mới khi đổi TOKEN_ENCRYPTION_KEY (dry-run mặc định, `--apply --expect-host=<host>` để ghi; thoát mã 2 khi còn việc; được chạy trên production) — docs/08-deploy.md mục 8
+└── rotate-token-key.mjs  Mã hoá lại token Google bằng khoá mới khi đổi TOKEN_ENCRYPTION_KEY (dry-run mặc định, `--apply --expect-host=<host>` để ghi; thoát mã 2 khi còn việc, 1 khi lỗi cấu hình / kết nối; được chạy trên production) — docs/08-deploy.md mục 8
 ```
 
 ## Quy tắc import
@@ -157,7 +157,7 @@ chặn `@/server/*`. Thêm một hàng hẹp hơn vào `LAYER_RULES` thì phải
 | Hàm tính toán, lọc, validate | `src/domain/` (kèm `*.test.ts`) |
 | Test cho logic thuần | `*.test.ts` cạnh file nó kiểm → project **`node`**. Vẫn là lựa chọn mặc định: nhanh, không cần DOM. Tách được thành hàm thuần thì vẫn nên tách |
 | Test cho component / hook | `*.test.tsx` cạnh file nó kiểm → project **`jsdom`** (T024). Dành cho thứ chỉ thấy được khi render thật: phần **nối dây** (hook nào gọi query nào), bàn phím, focus, các trạng thái tải / lỗi / lời mời. **Phải nằm trong `src/`** — đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ qua **im lặng**. Và **không trùng tên gốc** với một `.test.ts` cạnh nó: `tsc` loại bản `.tsx` im lặng (ưu tiên đuôi file), nên thêm một phần phân biệt như `use-search-data.hook.test.tsx` — xem `docs/07-workflow.md` |
-| Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`) . Ngoại lệ duy nhất: `src/server/*.mts` (`token-cipher.mts`, `token-key-rotation.mts`, T047) là lõi thuần mà script Node (`scripts/`) import thẳng — gói `server-only` ném lỗi ngoài React Server Components nên không dùng được. Điều kiện: không đọc `process.env` (khoá / env truyền qua tham số), chỉ import `node:*` hoặc `.mts` khác cùng loại, không `@/`, không Prisma; lớp đọc khoá (`crypto.ts`) vẫn có `server-only` |
+| Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`). Ngoại lệ duy nhất: `src/server/*.mts` (`token-cipher.mts`, `token-key-rotation.mts`, T047) là lõi thuần mà script Node (`scripts/`) import thẳng — gói `server-only` ném lỗi ngoài React Server Components nên không dùng được. Điều kiện: không đọc `process.env` (khoá / env truyền qua tham số), chỉ import `node:*` hoặc `.mts` khác cùng loại, không `@/`, không Prisma; lớp đọc khoá (`crypto.ts`) vẫn có `server-only` |
 | API route mới | `src/app/api/<resource>/route.ts`: `getApiUserId()` → validate bằng Zod → `import()` động hàm trong `src/server/<resource>.ts` (để chế độ demo không khởi tạo Prisma); GET gọi `await connection()` ở dòng đầu |
 | Biến môi trường mới | `src/config/env.ts` + cả ba file `.env*.example` + [01-environment.md](01-environment.md) |
 | Hiện tên app | `APP_NAME` từ `@/config/app`, không viết cứng "Taskeo" |
