@@ -134,5 +134,5 @@ Lưu ý:
 
 - Migrate tự động khi deploy: T67. Hiện tại mỗi lần có migration mới phải chạy bước 5 khi release `develop` → `main`, trước khi bản production mới được deploy.
 - Domain riêng + consent screen In production: T71.
-- Merge qua Pull Request: T72 (T046). Preview của mỗi PR dùng cấu hình ở mục 7.
+- Merge qua Pull Request (T72, T046): quy trình ở [07 mục Pull Request](07-workflow.md#pull-request). Preview của mỗi PR dùng cấu hình ở mục 7.
 - Picker / Calendar trên Preview (referrer API key cho `*.vercel.app`): chưa làm.
