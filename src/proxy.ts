@@ -5,7 +5,8 @@ import { getAuthMode } from "@/config/env";
 // Kiểm tra lạc quan: chưa có cookie phiên của Auth.js thì chuyển về /login.
 // Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).
 // Chế độ demo (chỉ ở development, không có biến auth nào) bỏ qua; cấu hình thiếu thì luôn về /login
-// (ở development trang đó liệt kê biến còn thiếu). Ở production thiếu biến luôn là misconfigured.
+// (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured. Misconfigured còn gồm
+// AUTH_REDIRECT_PROXY_URL sai dạng hoặc đặt ở production (xem env.ts).
 export function proxy(request: NextRequest) {
   const mode = getAuthMode();
   if (mode === "demo") return NextResponse.next();
