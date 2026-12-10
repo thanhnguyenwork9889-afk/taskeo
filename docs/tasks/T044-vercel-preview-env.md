@@ -66,13 +66,15 @@ Rủi ro / phụ thuộc:
 - Docs 08 mục 6 nói `/login` giữ chế độ lúc build, nhưng `LoginAuthPanel` có `await connection()`: kiểm ở P6 rồi sửa docs cho đúng.
 - Consent screen đang ở Testing: người đăng nhập Preview phải là test user của OAuth client dev.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-10, trong chat: "Duyệt, làm P1") · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | (commit này) | `env.test.ts` +29 ca: `resolveRedirectProxyIssue` (null, hợp lệ, production, 11 dạng sai gồm `?`/`#` rỗng), `resolveEffectiveRedirectProxyUrl`, `resolveAuthMode` với issue, 3 ca `getAuthMode`. Đột biến (a)–(h) và (f') đều làm đỏ ít nhất một ca: bỏ / dời kiểm issue → 5 ca; bỏ nhánh production → 3; bỏ `https:` → 3; `includes` → 2; bỏ search/hash → 2; chỉ bỏ kiểm `?`/`#` trên chuỗi gốc → 2 ca rỗng; `getAuthMode` không truyền issue → 2; effective luôn trả value → 1 | ✅ | ✅ | ✅ 4483/4483 | ✅ |
+
+Ghi chú môi trường: worktree ban đầu dùng junction `node_modules` → Turbopack báo *Could not find the Next.js package* khi build. Đã thay bằng `npm ci` trong worktree; build xanh.
 
 ## 4. Review code
 
