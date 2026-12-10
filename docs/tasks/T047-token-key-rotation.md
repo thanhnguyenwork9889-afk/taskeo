@@ -111,21 +111,21 @@ Commit trước bước 5: `eed97df`.
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: docs 08 bước 3 và 6 cấm rollback về deployment cũ, chỉ Redeploy commit cũ với biến hiện tại | xem dưới |
-| R2 | đã sửa: câu "có thể bỏ khoá cũ" chỉ khi không còn khoá cũ / không giải mã được / đổi giữa chừng / lỗi; cảnh báo nhập nhầm khoá; `rotationExitCode` (0 / 2), script đặt mã thoát | xem dưới |
-| R3 | đã sửa: lỗi `updateRow` bắt theo dòng, đếm `failed` + nhãn lỗi (tên + mã, không message), chạy tiếp | xem dưới |
-| R4 | đã sửa: thêm test dòng lẫn trạng thái, `updateRow` ném, ghi một phần, "DB" giả chạy hai lần, nhập nhầm khoá, `--expect-host` (29 test) | xem dưới |
-| R5 | đã sửa: `--apply` bắt buộc `--expect-host=<hostname>`, sai host dừng trước khi tạo Prisma; docs 08 cập nhật lệnh | xem dưới |
-| R6 | đã sửa: docs 08 dặn dán khoá từ trình quản lý mật khẩu, dùng thử Drive / Calendar ở bước 3 và 5 (trước khi bỏ khoá cũ) | xem dưới |
-| R7 | đã sửa: docs 04 ghi ngoại lệ `server/*.mts` và điều kiện ở mục *Đặt file mới ở đâu* | xem dưới |
-| R8 | đã sửa: docs 08 bước 2 cảnh báo khoá cũ sai dạng làm hỏng mọi route Google, cách khôi phục | xem dưới |
-| R9 | đã sửa: docs 08 giữ khoá cũ ("chỉ để đọc backup") tới khi backup / PITR / branch cũ hết hạn | xem dưới |
-| R10 | đã sửa: `main().catch`, `PrismaClient` trong `try`, `$disconnect().catch` | xem dưới |
-| R11 | đã sửa: `dev-create-doc.mjs` báo "chưa được cấu hình" khi thiếu khoá | xem dưới |
-| R12 | đã sửa: `classifyRow` giải mã mỗi cột một lần, bỏ ép kiểu và nhánh chết; `UpdateRow` kiểu chặt theo cột | xem dưới |
-| R13 | đã sửa: host chỉ in một lần (script, trước khi đọc DB) | xem dưới |
-| R14 | đã sửa: docs 08 sinh khoá thẳng vào clipboard rồi xoá clipboard, `Remove-Item Env:` sau khi chạy | xem dưới |
-| R15 | đã sửa: dùng `hostname` đã kiểm regex, không khớp thì báo lỗi không in giá trị | xem dưới |
+| R1 | đã sửa: docs 08 bước 3 và 6 cấm rollback về deployment cũ, chỉ Redeploy commit cũ với biến hiện tại | `7fd4a91` |
+| R2 | đã sửa: câu "có thể bỏ khoá cũ" chỉ khi không còn khoá cũ / không giải mã được / đổi giữa chừng / lỗi; cảnh báo nhập nhầm khoá; `rotationExitCode` (0 / 2), script đặt mã thoát | `7fd4a91` |
+| R3 | đã sửa: lỗi `updateRow` bắt theo dòng, đếm `failed` + nhãn lỗi (tên + mã, không message), chạy tiếp | `7fd4a91` |
+| R4 | đã sửa: thêm test dòng lẫn trạng thái, `updateRow` ném, ghi một phần, "DB" giả chạy hai lần, nhập nhầm khoá, `--expect-host` (29 test) | `7fd4a91` |
+| R5 | đã sửa: `--apply` bắt buộc `--expect-host=<hostname>`, sai host dừng trước khi tạo Prisma; docs 08 cập nhật lệnh | `7fd4a91` |
+| R6 | đã sửa: docs 08 dặn dán khoá từ trình quản lý mật khẩu, dùng thử Drive / Calendar ở bước 3 và 5 (trước khi bỏ khoá cũ) | `7fd4a91` |
+| R7 | đã sửa: docs 04 ghi ngoại lệ `server/*.mts` và điều kiện ở mục *Đặt file mới ở đâu* | `7fd4a91` |
+| R8 | đã sửa: docs 08 bước 2 cảnh báo khoá cũ sai dạng làm hỏng mọi route Google, cách khôi phục | `7fd4a91` |
+| R9 | đã sửa: docs 08 giữ khoá cũ ("chỉ để đọc backup") tới khi backup / PITR / branch cũ hết hạn | `7fd4a91` |
+| R10 | đã sửa: `main().catch`, `PrismaClient` trong `try`, `$disconnect().catch` | `7fd4a91` |
+| R11 | đã sửa: `dev-create-doc.mjs` báo "chưa được cấu hình" khi thiếu khoá | `7fd4a91` |
+| R12 | đã sửa: `classifyRow` giải mã mỗi cột một lần, bỏ ép kiểu và nhánh chết; `UpdateRow` kiểu chặt theo cột | `7fd4a91` |
+| R13 | đã sửa: host chỉ in một lần (script, trước khi đọc DB) | `7fd4a91` |
+| R14 | đã sửa: docs 08 sinh khoá thẳng vào clipboard rồi xoá clipboard, `Remove-Item Env:` sau khi chạy | `7fd4a91` |
+| R15 | đã sửa: dùng `hostname` đã kiểm regex, không khớp thì báo lỗi không in giá trị | `7fd4a91` |
 | R16 | để sau: siết regex base64 của `parseKey` (có từ trước, khoá sai vẫn lộ khi giải mã) | — |
 | R17 | để sau: AAD / định dạng `v2` (có từ trước, ngoài phạm vi) | — |
 
