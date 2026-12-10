@@ -5,18 +5,18 @@ Mỗi việc (tính năng, sửa lỗi, tài liệu…) là một **nhiệm vụ
 ## Nhánh
 
 ```
-main / master   bản ổn định. CHỈ merge từ develop khi người dùng cho phép rõ ràng.
-   ↑ (cần cho phép)
-develop         nhánh tích hợp. Nhiệm vụ xong thì merge vào đây.
-   ↑ git merge --no-ff
+main / master   bản ổn định. Chỉ nhận PR release từ develop; người dùng bấm Merge.
+   ↑ Pull Request develop → main (người dùng merge)
+develop         nhánh tích hợp. Nhiệm vụ xong thì vào đây qua Pull Request.
+   ↑ Pull Request <nhánh> → develop (người dùng bấm Merge, kiểu merge commit)
 <loại>/T001-ten-ngan   mỗi nhiệm vụ một nhánh, tạo từ develop.
 ```
 
 - Tên nhánh: `<loại>/T<số>-<slug>`, loại theo conventional commits: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`. Ví dụ `feat/T003-task-api`.
-- Luôn tạo nhánh từ `develop` mới nhất. Không commit thẳng lên `develop`, `main`, `master`.
-- Nhiệm vụ xong (qua bước 7) thì `git merge --no-ff` vào `develop`, rồi xoá nhánh nhiệm vụ (`git branch -d`, và trên GitHub nếu đã push). Lịch sử vẫn còn trong `develop`; file ở `docs/tasks/` thì giữ lại.
-- **Không** merge, rebase, push hay commit vào `main` / `master` khi chưa được người dùng cho phép. Hook `.claude/hooks/protect-main.mjs` chặn các lệnh này và bắt hỏi lại người dùng (sửa hook thì chạy `node .claude/hooks/protect-main.test.mjs`). Hook là lưới an toàn cho Claude trên máy này; bảo vệ thật nằm ở branch protection trên GitHub.
-- Push lên GitHub là việc ra ngoài: hỏi người dùng trước. `develop` không track `origin/main`; lần push đầu dùng `git push -u origin develop`.
+- Luôn tạo nhánh từ `develop` mới nhất (lệnh tạo từ `origin/develop`, nên không cần mở `develop` ở máy). Không commit thẳng lên `develop`, `main`, `master`, và không push thẳng lên chúng (kể cả `git push origin HEAD:develop`).
+- Nhiệm vụ xong (bước 7 lượt A) thì Claude push nhánh và mở **Pull Request** vào `develop`; người dùng xem rồi bấm Merge trên GitHub; lượt B Claude kéo `develop` về và xoá nhánh nhiệm vụ (`git branch -d`, và trên GitHub nếu còn). Lịch sử vẫn còn trong `develop` qua merge commit; file ở `docs/tasks/` thì giữ lại. Chi tiết ở mục [Pull Request](#pull-request). Các nhiệm vụ trước T046 merge `--no-ff` ở máy; cột cuối README của chúng ghi hash merge.
+- **Không** merge, rebase, push hay commit vào `main` / `master` khi chưa được người dùng cho phép. Hook `.claude/hooks/protect-main.mjs` bắt hỏi lại người dùng trước các lệnh này; nó không chặn hẳn và không bắt push / merge vào `develop`. Sửa hook thì chạy `node .claude/hooks/protect-main.test.mjs`. Hook là lưới an toàn cho Claude trên máy này; bảo vệ thật nằm ở branch protection trên GitHub.
+- Push lên GitHub là việc ra ngoài: hỏi người dùng trước **mỗi** lượt push. Claude không push `develop` hay `main` trong luồng PR (chúng chỉ đổi qua nút Merge trên GitHub).
 
 ## Bảy bước của một nhiệm vụ
 
@@ -28,13 +28,14 @@ develop         nhánh tích hợp. Nhiệm vụ xong thì merge vào đây.
 | 4 | **Review code** | `layer-reviewer` + `typescript-reviewer` (+ `security-reviewer` nếu đụng auth, token, API, DB) | Bảng phát hiện: mức, file:dòng, vấn đề | — |
 | 5 | **Fix bug** | agent viết code của phần đó, rồi `verifier` | Phát hiện nào đã sửa, commit nào, cái nào bỏ qua và lý do | Hết CRITICAL / HIGH, 4 lệnh xanh |
 | 6 | **Review lại** | các reviewer ở bước 4, chỉ trên diff sửa | Kết quả vòng review lại | Không còn CRITICAL / HIGH. Tối đa 2 vòng 5↔6, quá thì dừng hỏi người dùng |
-| 7 | **Final** | Claude | Tóm tắt, tiêu chí nghiệm thu đã đạt, tài liệu đã cập nhật, commit merge | Merge `--no-ff` vào `develop`. Sau đó cập nhật sheet nhiệm vụ (xem dưới) |
+| 7 | **Final** (qua PR) | Claude mở PR, **người dùng** bấm Merge | Tóm tắt, tiêu chí nghiệm thu đã đạt, tài liệu đã cập nhật, link PR | Lượt A: 4 lệnh xanh, push + mở PR vào `develop`. Lượt B (sau khi người dùng merge): xác nhận merge, kéo `develop`, xoá nhánh, cập nhật sheet nhiệm vụ (xem dưới) |
 
 Mỗi bước kết thúc bằng một commit trên nhánh nhiệm vụ, ví dụ `docs(T003): spec and plan`, `feat(T003): P1 task API route`, `fix(T003): address review findings`.
 
 ## File ghi nhận
 
-- `docs/tasks/README.md`: bảng tất cả nhiệm vụ và trạng thái.
+- `docs/tasks/README.md`: bảng tất cả nhiệm vụ và trạng thái (`1-docs` … `7-final`, `done`; `done` ghi ngay khi mở PR, nghĩa "xong khi PR merge"), cột cuối là link PR (hoặc hash merge với nhiệm vụ trước T046).
+- **Cấp mã mới:** lấy mã lớn nhất trên README của `origin/develop` và `develop` ở máy **và** trên tên nhánh `*/T<số>-*` ở máy / trên `origin`, + 1 (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Đọc cả tên nhánh vì có thể có phiên Claude khác đang làm song song: ngày 2026-12-10 hai phiên cấp cùng mã T044 do chỉ đọc README.
 - `docs/tasks/T001-<slug>.md`: một file cho mỗi nhiệm vụ, chép từ [`docs/tasks/_template.md`](tasks/_template.md), điền dần qua bảy bước.
 
 Khi nhiệm vụ đổi kiến trúc, API, biến môi trường hay scope Google, cập nhật luôn tài liệu đánh số tương ứng (04, 06, 01, 02) trong bước 7.
@@ -80,12 +81,57 @@ khẳng định trên `fetch` **không** chặn được việc bỏ nhánh `isD
 `Modal` thiếu ô nhập `autoFocus` thì xanh ở **cả** bản đúng lẫn bản lỗi. Chọn đột biến cũng phải
 cẩn thận: đổi chỗ hai nguồn khác kiểu nhau thì `tsc` bắt trước, chứng minh bằng nó là tự lừa mình.
 
+## Pull Request
+
+Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo của remote `origin`); release `develop` → `main` cũng vậy. Lý do: PR lưu lịch sử review, Vercel tạo bản Preview riêng cho mỗi PR (cấu hình ở [08 mục 7](08-deploy.md)), và sau này CI (dòng T52) chạy lại 4 lệnh trên máy sạch.
+
+**Ai làm gì**
+
+| Việc | Ai |
+|---|---|
+| Bước 1–6, lượt A bước 7 (kiểm, gộp `develop` mới vào nhánh, soạn mô tả PR) | Claude |
+| Cho phép push nhánh nhiệm vụ | Người dùng (hỏi mỗi lượt) |
+| Push nhánh, mở PR vào `develop` | Claude (`gh pr create`) — hoặc người dùng tạo PR từ link Claude đưa khi máy không có `gh` |
+| Xem diff (tab *Files changed*), xem bản Preview, chạy tay test case liên quan | Người dùng |
+| Bấm **Merge** (kiểu *Create a merge commit*) | **Người dùng**. Claude không chạy `gh pr merge` (hook bắt hỏi lại) |
+| Lượt B: xác nhận đã merge, kéo `develop`, xoá nhánh, cập nhật sheet | Claude, ở lần `/task continue` sau đó |
+
+**Không có `gh`:** Claude đưa link `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` (owner/repo đọc từ `git remote get-url origin`) cùng tiêu đề và mô tả soạn sẵn; người dùng mở **đúng link đó** (không dùng banner vàng "Compare & pull request" hay nút *New pull request* trên trang repo — chúng lấy nhánh mặc định `main` làm base), kiểm dòng `base: develop ← compare: <nhánh>`, dán mô tả, bấm *Create pull request*, rồi dán link PR lại cho Claude. Cài GitHub CLI và chạy `gh auth login` thì Claude tự mở PR được — việc này người dùng tự làm.
+
+**Kiểm base khi nhận link PR:** trước khi ghi link vào file nhiệm vụ, Claude kiểm base của PR là `develop` (`gh pr view <N> --json baseRefName`; không có `gh` thì đọc trang PR bằng trình duyệt tích hợp; không đọc được thì hỏi). Base sai mà PR còn mở → người dùng bấm *Edit* cạnh tiêu đề PR và đổi base sang `develop`. `git ls-remote origin refs/pull/<N>/head` chỉ cho head, không cho base.
+
+**PR merge nhầm vào `main`** (đã xảy ra: PR #5 và #6 của T046, 2026-12-10 — kéo cả T034–T046 lên production): lượt B thấy đỉnh nhánh không có trong `origin/develop` nhưng có trong `origin/main` (`git merge-base --is-ancestor <đỉnh> origin/main`) và báo "PR merge nhầm vào `main`" thay vì "chưa merge". Phép kiểm `main` luôn chạy **sau** phép kiểm `develop`, vì sau mỗi lần release `main` chứa mọi nhánh cũ. Hướng xử lý, người dùng chọn: (1) mở PR `main` → `develop` kiểu merge commit để `develop` có lại nhánh — cách đã làm lần đó (`develop` = `main` = `d66cfa9`); (2) revert trên `main` (deploy production lần nữa). Cả hai đều kiểm `prisma/migrations` mới như `/task release` bước 4 (áp lên Neon `main`), và người dùng đối chiếu biến môi trường production trên Vercel nếu các nhánh vừa lên mang biến mới. Claude không tự làm gì trên `main`.
+
+**Mô tả PR** theo [`.github/pull_request_template.md`](../.github/pull_request_template.md): mục tiêu, file nhiệm vụ, cách kiểm, Preview, checklist trước khi merge.
+
+**Xem Preview:** Vercel tự deploy nhánh của PR và gắn link vào PR. Preview dùng Neon `dev` và bộ secret dev (xem [01](01-environment.md)), đăng nhập qua redirect proxy. PR có migration → chạy `npm run db:migrate` lên `dev` trước khi xem. Preview chưa dựng (chưa làm checklist 08 mục 7) → kiểm ở máy; check Vercel đỏ khi đó không chặn Merge.
+
+**Merge commit, không squash / rebase:** lượt B xác nhận PR đã merge bằng `git merge-base --is-ancestor <đỉnh nhánh> origin/develop` và tìm merge commit có một cha (từ cha thứ hai) là đỉnh nhánh. Squash hay rebase đổi hash nên phép kiểm đó không thành công; lượt B khi đó **so cây trước** (`git merge-tree --write-tree origin/develop <đỉnh>` cho ra đúng cây của `origin/develop` = thay đổi đã có trong `develop`) rồi mới xét upstream. So cây khớp → hỏi người dùng xác nhận đã squash / rebase, không báo "chưa merge"; xoá nhánh bằng `-D` khi được đồng ý. So cây không khớp → xét upstream của nhánh: chưa từng push thì về lượt A bước 4; đã push tay không `-u` thì coi như đã push; còn lại thì hỏi người dùng trạng thái PR.
+
+**Máy đi trước GitHub:** lượt B so nhánh ở máy với `origin/<nhánh>`. Máy có commit chưa push (`origin/<nhánh>` là tổ tiên của nhánh ở máy) không phải force push: Claude liệt kê các commit đó và hỏi — PR còn mở thì push (hỏi trước), PR đã merge thì các commit đó không có trong PR và xoá nhánh cần `-D`. Hai bên phân kỳ mới là force push → dừng, hỏi.
+
+**PR cần sửa** (review trên GitHub, Preview lỗi): quay lại bước 5–6 trên chính nhánh đó, chạy lại lượt A (push mới phải hỏi lại); PR tự cập nhật. **PR bị đóng không merge:** Claude báo và hỏi, không tự xoá nhánh.
+
+**Release có migration:** Vercel deploy production ngay khi PR `develop` → `main` được merge, nên migration phải áp lên Neon `main` ([08 mục 5](08-deploy.md)) **trước** khi bấm Merge; `/task release` nhắc việc này.
+
+**Sau merge:** file nhiệm vụ và README trên `develop` giữ link PR, trạng thái `done` (ghi từ commit `final summary`, nên đúng cả khi người dùng merge trước khi Claude kịp ghi link PR — khi đó link chỉ nằm ở sheet); hash merge chỉ ghi vào sheet. Không có commit `record merge` lên `develop` nữa.
+
+**Nhiệm vụ đang dở khi quy trình này vào `develop`** (ví dụ T047): skill được đọc từ cây làm việc của nhánh, nên phải gộp `develop` mới vào nhánh đó trước bước 7; README sẽ xung đột ở tiêu đề cột — giữ tiêu đề mới và dòng của cả hai bên.
+
+**Biến vị trí trong skill:** khi chạy `/task <tham số>`, trình nạp skill thay `$0`, `$1`… (và `$ARGUMENTS`) trong `SKILL.md` bằng tham số — kể cả trong khối lệnh, nên awk kiểu `awk '{print $1}'` hay `substr($0,10)` bị hỏng (ví dụ `/task new` biến `substr($0,10)` thành `substr(new,10)`). File trên đĩa vẫn đúng, nên chạy lệnh chép từ file không lộ lỗi. T048 thay các lệnh đó bằng `git for-each-ref --format='%(worktreepath)' refs/heads/<nhánh>` (thư mục đang mở nhánh), `git worktree list --porcelain | head -1 | cut -c10-` (thư mục repo chính) và `git rev-list --merges --parents … | while read -r c p1 rest` (tìm merge commit). Sửa skill xong: `grep -nE '\$[0-9]' .claude/skills/task/SKILL.md` phải rỗng.
+
+**Checklist trên GitHub** (người dùng tự làm, Claude không đổi cài đặt repo):
+
+1. *Settings → General → Pull Requests*: bật *Allow merge commits*; tắt *Allow squash merging* và *Allow rebase merging* để nút Merge luôn là merge commit; bật *Automatically delete head branches*.
+2. *Settings → Branches* (hoặc *Rules → Rulesets*), **chỉ sau khi T046 đã merge** (trước đó luồng cũ còn push thẳng `develop`): thêm luật cho `develop` và `main` — *Require a pull request before merging* (số approval 0, vì làm một mình), chặn force push và xoá nhánh. **Không** bật *Require linear history* (chặn merge commit). *Require status checks* để dành khi có CI (T52); nếu bật với check Vercel thì Preview đỏ sẽ chặn Merge.
+3. Luật trên cũng bịt kẽ hở mà hook `protect-main.mjs` không bắt: `git push origin HEAD:develop` từ nhánh nhiệm vụ.
+
 ## Sheet nhiệm vụ
 
 Danh sách nhiệm vụ gốc của dự án (mã `T01`…`T75`, khác mã `T001`… của file nhiệm vụ) nằm ở sheet **Danh sách nhiệm vụ – Workspace cá nhân**, một Sheets artifact trên claude.ai: https://claude.ai/artifact/CgmHoabvhVbWtY8JAQsjK1 (tab *Nhiệm vụ*; tab *Review code*, *Test case*, *Release* là hướng dẫn).
 
 - **Khởi tạo:** file nhiệm vụ ghi dòng *Nguồn* (`sheet nhiệm vụ, dòng T<xx>` hoặc `không có dòng trong sheet`); dòng đó chuyển sang `Đang làm` (đã `Đang làm` thì giữ).
-- **Bước 7, sau merge và sau khi người dùng trả lời câu hỏi push:** dòng đó chuyển sang `Xong`, cột *Ghi chú* tóm tắt: mã `T<số>`, commit merge, "và push" chỉ khi đã push, đã làm gì, đã kiểm gì, việc để sau. Mẫu ghi chú đầy đủ ở `.claude/skills/task/SKILL.md` (Bước 7, mục 8). Kết quả nêu trong báo cáo, không ghi thêm vào file nhiệm vụ.
+- **Bước 7 lượt B, sau khi người dùng đã merge PR:** dòng đó chuyển sang `Xong`, cột *Ghi chú* tóm tắt: mã `T<số>`, số PR và hash merge commit, đã làm gì, đã kiểm gì, việc để sau. Mẫu ghi chú đầy đủ ở `.claude/skills/task/SKILL.md` (Bước 7, lượt B mục 6). Kết quả nêu trong báo cáo, không ghi thêm vào file nhiệm vụ.
 - Claude sửa sheet qua docs connector; chỉ sửa cột D *Trạng thái* và I *Ghi chú* của đúng dòng nhiệm vụ. Không sửa được → đưa người dùng nội dung hai ô để tự dán.
 
 ## Lệnh
@@ -94,6 +140,6 @@ Danh sách nhiệm vụ gốc của dự án (mã `T01`…`T75`, khác mã `T001
 |---|---|
 | `/task new <mô tả>` | Tạo nhiệm vụ mới: mã, nhánh, file ghi nhận, chạy bước 1–2 rồi chờ duyệt |
 | `/task new --yes <mô tả>` | Như trên nhưng không chờ duyệt kế hoạch |
-| `/task continue [T00x]` | Chạy tiếp từ bước đang dở của nhiệm vụ (mặc định: nhánh hiện tại) |
+| `/task continue [T00x]` | Chạy tiếp từ bước đang dở của nhiệm vụ (mặc định: nhánh hiện tại). Sau khi người dùng merge PR: chạy lượt B của bước 7 |
 | `/task status` | Liệt kê nhiệm vụ, bước hiện tại, nhánh |
-| `/task release` | Chuẩn bị merge `develop` → `main`: tóm tắt thay đổi và **hỏi người dùng**, không tự merge |
+| `/task release` | Chuẩn bị release: tóm tắt thay đổi, chạy `verifier`, **hỏi người dùng** rồi mở PR `develop` → `main`; người dùng bấm Merge. Claude không checkout / merge / push `main` |

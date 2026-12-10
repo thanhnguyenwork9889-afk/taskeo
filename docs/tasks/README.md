@@ -1,8 +1,8 @@
 # Nhiệm vụ
 
-Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất trong bảng + 1.
+Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Trạng thái: `1-docs` … `7-final`, `done` (từ T046: ghi khi mở PR, nghĩa xong khi PR merge). Cột cuối: hash merge (nhiệm vụ merge ở máy, trước T046) hoặc link PR (từ T046).
 
-| Mã | Nhiệm vụ | Nhánh | Trạng thái | Merge vào develop |
+| Mã | Nhiệm vụ | Nhánh | Trạng thái | PR / merge |
 |---|---|---|---|---|
 | T000 | [Thiết lập quy trình nhiệm vụ](T000-task-workflow.md) | `chore/T000-task-workflow` | done | `828ef1f` |
 | T001 | [Đặt tên Taskeo + ba môi trường](T001-taskeo-environments.md) | `chore/T001-taskeo-environments` | done | `d3f97b9` |
@@ -48,7 +48,11 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T041 | [Kiểm tay Tài liệu liên kết trong drawer công việc ở configured (dòng T108)](T041-drive-task-files-manual-check.md) | `test/T041-drive-task-files-manual-check` | done | `7727346` |
 | T042 | [Hạn chờ phía client cho GET danh sách file của công việc (dòng T110)](T042-task-files-fetch-timeout.md) | `fix/T042-task-files-fetch-timeout` | done | `e0cf745`, `e4f7fe8` |
 | T043 | [Kiểm tay đồng bộ thư mục Drive ở configured (dòng T111)](T043-drive-folder-sync-manual-check.md) | `test/T043-drive-folder-sync-manual-check` | done | `f3609a8` |
+| T044 | [Ghi Activity khi bật / tắt lịch, gắn / bỏ gắn file vào công việc (dòng T112)](T044-task-calendar-files-activity.md) | `feat/T044-task-calendar-files-activity` | done | `2f312a3` |
+| T045 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T045-vercel-preview-env.md) | `chore/T045-vercel-preview-env` | done | `e230232` |
+| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | done | [PR #5](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/5) |
 | T047 | [Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá (dòng T74)](T047-token-key-rotation.md) | `feat/T047-token-key-rotation` | 1-docs | |
+| T048 | [Vá luồng Pull Request của /task (PR nhầm base, biến vị trí trong skill, T1–T7)](T048-pr-flow-hardening.md) | `fix/T048-pr-flow-hardening` | done | |
 
 ## Việc chờ làm (backlog)
 

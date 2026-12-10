@@ -1,5 +1,6 @@
 // PreToolUse hook (Bash | PowerShell): bắt hỏi người dùng trước khi ghi vào main / master.
-// Quy tắc: docs/07-workflow.md. Chỉ merge develop → main khi người dùng cho phép.
+// Quy tắc: docs/07-workflow.md. main chỉ nhận code qua PR release develop → main, người dùng tự bấm Merge trên GitHub;
+// gh pr merge / gh api …/merge cũng bị hỏi lại. Hook không bắt ghi vào develop (dùng branch protection trên GitHub).
 // Nguyên tắc: nghi ngờ thì hỏi (false positive chỉ tốn một lần bấm, false negative thì không sửa được).
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getAuthMode: vi.fn(),
   missingAuthEnvVars: vi.fn(() => [] as string[]),
+  redirectProxyUrlIssue: vi.fn((): string | null => null),
   auth: vi.fn(),
   connection: vi.fn(async () => undefined),
   getGoogleConnections: vi.fn(async () => ({
@@ -19,6 +20,7 @@ vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/config/env", () => ({
   getAuthMode: mocks.getAuthMode,
   missingAuthEnvVars: mocks.missingAuthEnvVars,
+  redirectProxyUrlIssue: mocks.redirectProxyUrlIssue,
 }));
 
 vi.mock("@/server/auth/auth", () => ({ auth: mocks.auth }));
@@ -38,13 +40,25 @@ describe("getApiUserId", () => {
     expect(mocks.auth).not.toHaveBeenCalled();
   });
 
-  it("returns 503 in misconfigured mode without calling auth and logs only missing var names", async () => {
+  it("returns 503 in misconfigured mode without calling auth and logs only var names and the proxy issue code", async () => {
     mocks.getAuthMode.mockReturnValue("misconfigured");
     mocks.missingAuthEnvVars.mockReturnValue(["AUTH_SECRET"]);
 
     await expect(getApiUserId()).resolves.toEqual({ ok: false, status: 503 });
     expect(mocks.auth).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.any(String), { missing: ["AUTH_SECRET"] });
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), { missing: ["AUTH_SECRET"], redirectProxyUrl: null });
+  });
+
+  it("logs the redirect proxy issue code (never the URL) in misconfigured mode", async () => {
+    mocks.getAuthMode.mockReturnValue("misconfigured");
+    mocks.missingAuthEnvVars.mockReturnValue([]);
+    mocks.redirectProxyUrlIssue.mockReturnValueOnce("invalid");
+
+    await expect(getApiUserId()).resolves.toEqual({ ok: false, status: 503 });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ redirectProxyUrl: "invalid" }),
+    );
   });
 
   it("returns 401 when there is no session", async () => {
@@ -111,6 +125,21 @@ describe("getViewer", () => {
     expect(mocks.connection).not.toHaveBeenCalled();
     expect(mocks.auth).not.toHaveBeenCalled();
   });
+
+  it.each(["not_allowed_in_production", "invalid"])(
+    "logs redirectProxyUrl: %s (the issue code, never the URL) in misconfigured mode",
+    async (issue) => {
+      mocks.getAuthMode.mockReturnValue("misconfigured");
+      mocks.missingAuthEnvVars.mockReturnValue([]);
+      mocks.redirectProxyUrlIssue.mockReturnValueOnce(issue);
+
+      await expect(getViewer()).resolves.toBeNull();
+      expect(console.error).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ missing: [], redirectProxyUrl: issue }),
+      );
+    },
+  );
 
   // auth() tạo CSRF token bằng crypto.getRandomValues() khi chưa có cookie; với cacheComponents
   // giá trị ngẫu nhiên phải nằm sau connection(), nếu không prerender báo blocking-prerender-crypto.

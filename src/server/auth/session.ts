@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { getAuthMode, missingAuthEnvVars } from "@/config/env";
+import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/config/env";
 import type { GoogleConnections } from "@/server/google/granted-scopes";
 
 export interface Viewer {
@@ -32,6 +32,14 @@ const NO_CONNECTIONS: GoogleConnections = {
   calendarEventsConnected: false,
 };
 
+/**
+ * Lý do misconfigured để log: tên biến thiếu và mã lý do của AUTH_REDIRECT_PROXY_URL
+ * (null nếu không có vấn đề). Không bao giờ đưa giá trị biến (URL) vào log.
+ */
+function misconfiguredLogContext() {
+  return { missing: missingAuthEnvVars(), redirectProxyUrl: redirectProxyUrlIssue() };
+}
+
 /** Đủ biến môi trường để bật đăng nhập Google thật hay chưa. */
 export function isAuthConfigured(): boolean {
   return getAuthMode() === "configured";
@@ -41,13 +49,13 @@ export function isAuthConfigured(): boolean {
  * Người dùng hiện tại.
  * - Demo (chỉ ở development, không có biến auth nào): người dùng mẫu.
  * - Đã cấu hình: null nếu chưa đăng nhập.
- * - Cấu hình thiếu: trả null (bị chặn) thay vì lặng lẽ rơi về demo.
+ * - Cấu hình thiếu hoặc sai (gồm AUTH_REDIRECT_PROXY_URL sai): trả null (bị chặn) thay vì lặng lẽ rơi về demo.
  */
 export async function getViewer(): Promise<Viewer | null> {
   const mode = getAuthMode();
   if (mode === "demo") return DEMO_VIEWER;
   if (mode === "misconfigured") {
-    console.error("Cấu hình đăng nhập thiếu biến môi trường", { missing: missingAuthEnvVars() });
+    console.error("Cấu hình đăng nhập không hợp lệ", misconfiguredLogContext());
     return null;
   }
   // auth() tạo CSRF token bằng crypto.getRandomValues() khi request chưa có cookie CSRF.
@@ -86,7 +94,7 @@ export type ApiUserResult = { ok: true; userId: string } | { ok: false; status: 
 
 /**
  * Người dùng hiện tại cho API route.
- * - Demo / cấu hình thiếu: 503 (không có DB, không import Auth.js / Prisma).
+ * - Demo / cấu hình thiếu hoặc sai: 503 (không có DB, không import Auth.js / Prisma).
  * - Đã cấu hình: 401 nếu chưa đăng nhập hoặc phiên thiếu `user.id`.
  * Lỗi từ `auth()` (ví dụ DB hỏng) không bị nuốt, để route trả 500.
  */
@@ -94,7 +102,7 @@ export async function getApiUserId(): Promise<ApiUserResult> {
   const mode = getAuthMode();
   if (mode === "demo") return { ok: false, status: 503 };
   if (mode === "misconfigured") {
-    console.error("Cấu hình đăng nhập thiếu biến môi trường", { missing: missingAuthEnvVars() });
+    console.error("Cấu hình đăng nhập không hợp lệ", misconfiguredLogContext());
     return { ok: false, status: 503 };
   }
   const { auth } = await import("@/server/auth/auth");

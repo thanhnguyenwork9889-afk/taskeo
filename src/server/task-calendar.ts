@@ -19,8 +19,10 @@ import "server-only";
 //
 // Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
 // kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
+import { activityRows, type NewActivityRow } from "@/domain/activity-record";
 import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "@/domain/calendar-task-event";
 import { dueDateFromDb } from "@/domain/project-record";
+import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/domain/task-update-message";
 import type { Task } from "@/domain/types";
 import type { UpdateTaskInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
@@ -138,6 +140,47 @@ async function clearEventIdIfUnchanged(userId: string, id: string, eventId: stri
   await prisma.task.updateMany({ where: { id, userId, calendarEventId: eventId }, data: { calendarEventId: null } });
 }
 
+/** Dòng activity `task_updated` mô tả bật / tắt lịch, `createdAt = new Date()` lấy một lần. */
+function calendarActivityRows(userId: string, id: string, message: string): NewActivityRow[] {
+  return activityRows(userId, id, ["task_updated"], new Date(), { task_updated: message });
+}
+
+/**
+ * Ghi `calendarEventId = eventId` có điều kiện (id như lúc đọc, còn hạn chót) và, khi ghi được
+ * (`count > 0`), một dòng `task_updated` "Bật đồng bộ lịch" — cùng một transaction. Trả `count`.
+ */
+async function writeEnabledEventId(
+  userId: string,
+  id: string,
+  expectedEventId: string | null,
+  eventId: string,
+): Promise<number> {
+  const rows = calendarActivityRows(userId, id, TASK_CALENDAR_ACTIVITY_MESSAGE.enabled);
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.task.updateMany({
+      where: { id, userId, calendarEventId: expectedEventId, dueDate: { not: null } },
+      data: { calendarEventId: eventId },
+    });
+    if (count > 0) await tx.activity.createMany({ data: rows });
+    return count;
+  });
+}
+
+/**
+ * Bỏ `calendarEventId` chỉ khi DB vẫn trỏ đúng `eventId` và, khi bỏ được (`count > 0`), ghi một dòng
+ * `task_updated` "Tắt đồng bộ lịch" — cùng một transaction. Lỗi DB ném ra.
+ */
+async function clearEventIdAndRecordDisabled(userId: string, id: string, eventId: string): Promise<void> {
+  const rows = calendarActivityRows(userId, id, TASK_CALENDAR_ACTIVITY_MESSAGE.disabled);
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.task.updateMany({
+      where: { id, userId, calendarEventId: eventId },
+      data: { calendarEventId: null },
+    });
+    if (count > 0) await tx.activity.createMany({ data: rows });
+  });
+}
+
 /** Chạy `remove` (xoá sự kiện), không bao giờ ném; ném → log, trả `null`. */
 async function deleteEventBestEffort(
   userId: string,
@@ -228,6 +271,10 @@ async function patchIfChangedSince(
  * → lỗi, DB giữ nguyên. Ghi có điều kiện (`calendarEventId` như lúc đọc, `dueDate` khác null).
  * Thua đua vì hạn chót bị xoá đồng thời → xoá sự kiện vừa ghi (và bỏ id nếu DB trỏ tới nó), trả
  * `no_due_date`. Ghi thành công mà tên / hạn chót đã đổi trong lúc gọi Google → patch thêm (R8).
+ * Ghi id và Activity `task_updated` "Bật đồng bộ lịch" trong cùng transaction, chỉ khi ghi được id
+ * (`count > 0`; bật lại công việc đang bật vẫn ghi, thua đua thì không). Transaction ném → sự kiện
+ * upsert trả về mà KHÁC id DB đang trỏ lúc đọc (tạo mới, hoặc tạo / khôi phục id cố định khi patch id cũ
+ * thất bại) bị xoá best-effort rồi ném lại lỗi gốc; upsert trả lại đúng id cũ thì giữ (DB vẫn trỏ tới nó).
  */
 export async function enableTaskCalendar(
   userId: string,
@@ -243,25 +290,33 @@ export async function enableTaskCalendar(
   const result = await deps.upsertEvent(userId, source.calendarEventId, body);
   if (result.kind !== "ok") return { ok: false, reason: result.kind };
 
-  const { count } = await prisma.task.updateMany({
-    where: { id, userId, calendarEventId: source.calendarEventId, dueDate: { not: null } },
-    data: { calendarEventId: result.eventId },
-  });
+  const eventId = result.eventId;
+  let count: number;
+  try {
+    count = await writeEnabledEventId(userId, id, source.calendarEventId, eventId);
+  } catch (error) {
+    if (eventId !== source.calendarEventId) {
+      await deleteEventBestEffort(userId, id, "enable", () => deps.deleteEvent(userId, eventId));
+    }
+    throw error;
+  }
   if (count === 0) {
-    const lost = await resolveLostWrite(userId, id, result.eventId, deps);
+    const lost = await resolveLostWrite(userId, id, eventId, deps);
     if (lost !== null) return { ok: false, reason: lost };
   }
 
   const task = await getTask(userId, id);
   if (!task) return { ok: false, reason: "not_found" };
   if (count === 0) return task.dueDate === null ? { ok: false, reason: "no_due_date" } : { ok: true, task };
-  const synced = await patchIfChangedSince(userId, task, { title: source.title, dueDate }, result.eventId, deps);
+  const synced = await patchIfChangedSince(userId, task, { title: source.title, dueDate }, eventId, deps);
   return { ok: true, task: synced };
 }
 
 /**
  * Tắt lịch: xoá sự kiện rồi bỏ `calendarEventId` (có điều kiện). Sự kiện đã mất hoặc chưa cấp quyền
  * (token bị thu hồi) → vẫn tắt. Google lỗi khác → `error`, DB giữ nguyên.
+ * Bỏ id và Activity `task_updated` "Tắt đồng bộ lịch" trong cùng transaction, chỉ khi bỏ được id
+ * (`count > 0`). Chưa có sự kiện → không ghi gì. Lỗi DB ném ra (route trả 500).
  */
 export async function disableTaskCalendar(
   userId: string,
@@ -276,7 +331,7 @@ export async function disableTaskCalendar(
     const result = await deps.deleteEvent(userId, eventId);
     if (result.kind === "error") return { ok: false, reason: "error" };
     if (result.kind === "not_connected") logEventMaybeOrphaned(userId, id, "disable", "not_connected");
-    await clearEventIdIfUnchanged(userId, id, eventId);
+    await clearEventIdAndRecordDisabled(userId, id, eventId);
   }
 
   const task = await getTask(userId, id);
