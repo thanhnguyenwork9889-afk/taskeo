@@ -139,7 +139,11 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    B=$(git for-each-ref --format='%(worktreepath)' "refs/heads/<nhánh>")
    R=$(git rev-parse --verify -q "origin/<nhánh>") || R=
    ```
-   `R` khác rỗng và khác `TIP`: `TIP` là tổ tiên của `R` (người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi đưa nhánh lên `R`: `B` có → `git -C "$B" merge --ff-only "origin/<nhánh>"`, `B` rỗng → `git fetch origin "<nhánh>:<nhánh>"`; đặt `TIP=$R`. Không phải tổ tiên → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
+   So `R` với `TIP`:
+   - `R` rỗng hoặc bằng `TIP` → sang bước 2.
+   - `TIP` là tổ tiên của `R` (`git merge-base --is-ancestor "$TIP" "$R"`; người dùng bấm *Update branch* / đẩy thêm commit trên GitHub) → hỏi rồi đưa nhánh lên `R`: `B` có → `git -C "$B" merge --ff-only "origin/<nhánh>"`, `B` rỗng → `git fetch origin "<nhánh>:<nhánh>"`; đặt `TIP=$R`.
+   - `R` là tổ tiên của `TIP` (`git merge-base --is-ancestor "$R" "$TIP"`): máy đi trước GitHub `git rev-list --count "$R..$TIP"` commit chưa push — **không** phải force push. Liệt kê các commit đó (`git log --oneline "$R..$TIP"`) rồi hỏi: PR còn mở → push chúng (hỏi push như lượt A bước 8); PR đã merge → kiểm bước 2–3 với `TIP=$R`, các commit thừa không có trong PR, xoá nhánh ở bước 5 cần `-D` và phải được người dùng đồng ý.
+   - Hai bên phân kỳ (không bên nào là tổ tiên bên kia) → dừng, báo lịch sử nhánh trên GitHub đã khác (force push), hỏi người dùng.
    Đường dẫn thư mục (`B` ở đây, `W` ở bước 4, `MAIN` ở bước 5) bắt đầu bằng dấu nháy kép → git đã trích dẫn vì có ký tự đặc biệt: không dùng nó trong lệnh, báo người dùng tự làm bước đó.
 2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xét lần lượt (thứ tự quan trọng: `develop` trước, `main` sau — sau mỗi lần release `main` chứa mọi nhánh cũ):
    - **Đã vào `main`** (`git merge-base --is-ancestor "$TIP" origin/main` thành công): PR đã merge nhầm vào `main` (base sai). Báo rõ "PR merge nhầm vào `main`", không gọi là "chưa merge"; nêu hệ quả (Vercel đã deploy production với mọi thứ `develop` có lúc đó; kiểm `prisma/migrations` mới như Release bước 4) và hai hướng cho người dùng chọn: (1) mở PR `main` → `develop` (base `develop`) kiểu merge commit để `develop` có lại nhánh — cách đã làm ở T046; (2) revert trên `main` (đụng `main`, deploy production lần nữa). Claude không tự làm gì trên `main`. Khi `develop` đã chứa `main`, chạy lại lượt B: bước 3 tìm được merge commit của PR (vào `main`); ghi chú sheet nói rõ PR vào `main`.
@@ -174,9 +178,9 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    - `W` có và `git -C "$W" status --porcelain` rỗng → `git -C "$W" merge --ff-only origin/develop`.
    - `W` có mà đang có thay đổi chưa commit → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
 5. Xoá nhánh ở máy (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Git không xoá nhánh đang mở ở một thư mục, nên tuỳ `B` (bước 1); `MAIN=$(git worktree list --porcelain | head -1 | cut -c10-)` là thư mục repo chính:
-   - `B` rỗng → `git branch -d <nhánh>`.
+   - `B` rỗng → `git -C "$MAIN" branch -d <nhánh>`.
    - `B` là một worktree riêng (khác `MAIN`) → hỏi người dùng, rồi chạy **từ thư mục repo chính**: `git -C "$MAIN" worktree remove "$B"` và `git -C "$MAIN" branch -d <nhánh>`. Nếu phiên đang làm trong `B` thì báo người dùng các lượt sau làm ở `MAIN`.
-   - `B` là `MAIN` → `W` rỗng thì `git -C "$MAIN" switch develop` rồi `git branch -d <nhánh>`; `W` có (develop đang mở ở worktree khác) → hỏi người dùng chuyển `MAIN` sang nhánh nào.
+   - `B` là `MAIN` → `W` rỗng thì `git -C "$MAIN" switch develop && git -C "$MAIN" branch -d <nhánh>`; `W` có (develop đang mở ở worktree khác) → hỏi người dùng chuyển `MAIN` sang nhánh nào.
    - `-d` từ chối dù bước 2 đã xác nhận → báo, hỏi người dùng trước khi `-D`.
    - Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
 6. **Cập nhật sheet nhiệm vụ** (khi dòng *Nguồn* của file nhiệm vụ trỏ tới sheet):
