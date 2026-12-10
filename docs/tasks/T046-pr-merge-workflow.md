@@ -1,11 +1,13 @@
-# T045 · Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR
+# T046 · Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR
 
 | | |
 |---|---|
-| Nhánh | `chore/T045-pr-merge-workflow` |
+| Nhánh | `chore/T046-pr-merge-workflow` |
 | Tạo từ | `develop` @ `1f2b917` |
 | Trạng thái | 1-docs |
 | Ngày tạo | 2026-12-09 |
+
+Đổi mã: trước là T045 (nhánh `chore/T045-pr-merge-workflow`), đổi ngày 2026-12-10 vì mã T044 trùng với một nhiệm vụ khác đã merge vào develop (`2f312a3`, dòng sheet T112), nên ba nhiệm vụ T044–T046 của đợt này lùi một số (T044→T045, T045→T046, T046→T047). Commit cũ vẫn mang mã T045.
 
 Nguồn: sheet nhiệm vụ, dòng **T72**.
 
