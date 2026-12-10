@@ -102,15 +102,15 @@ Reviewer đã chạy (2026-12-10, trên `git diff develop...HEAD`, 20 file): `la
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: `resolveRedirectProxyIssue` chỉ chấp nhận khi `` value === `${url.origin}/api/auth` `` (sau khi parse được và là `https:`); bỏ các kiểm riêng (khoảng trắng, `?`, `#`, search, hash, user:pass, pathname) vì so dạng chuẩn đã gộp. Test: +10 ca invalid (`https:h…`, `https:///h…`, `/./`, `/../`, host chữ hoa ×2, `:443`, `api%2Fauth`, `"   "`, IPv6 không chuẩn `[0:0::1]`), +2 ca hợp lệ (`:8443`, `[::1]`). Đỏ trước khi sửa: 8 ca mới (`api%2Fauth`, `"   "` đã bị code cũ bắt). Đột biến: quay về chỉ kiểm pathname → 14 ca đỏ; so `toLowerCase()` → 2 ca chữ hoa đỏ. Docs 01: ghi rõ dạng chuẩn (host viết thường, không `:443`) | (commit fix) |
-| R2 | đã sửa: 08 mục 7, lưu ý **Vòng tin cậy của Preview** (proxy không allowlist origin; ai push được nhánh đọc được biến Preview; điều kiện chấp nhận: quyền push chỉ cho người tin cậy, Neon `dev` chỉ dữ liệu thử, duyệt deploy PR từ fork, nghi lộ thì đổi secret) | (commit fix) |
-| R3 | đã sửa: 08 mục 1 bước 5, không tạo Protection Bypass for Automation / Shareable Link | (commit fix) |
-| R4 | đã sửa: 08 mục 7 bước 3, không đặt `AUTH_URL` / `NEXTAUTH_URL` cho Preview | (commit fix) |
-| R5 | đã sửa: 08 mục 7 bước 3, đối chiếu `AUTH_GOOGLE_ID` (client `Taskeo Dev`) và host Neon `dev` trước khi chép `.env.local` | (commit fix) |
+| R1 | đã sửa: `resolveRedirectProxyIssue` chỉ chấp nhận khi `` value === `${url.origin}/api/auth` `` (sau khi parse được và là `https:`); bỏ các kiểm riêng (khoảng trắng, `?`, `#`, search, hash, user:pass, pathname) vì so dạng chuẩn đã gộp. Test: +10 ca invalid (`https:h…`, `https:///h…`, `/./`, `/../`, host chữ hoa ×2, `:443`, `api%2Fauth`, `"   "`, IPv6 không chuẩn `[0:0::1]`), +2 ca hợp lệ (`:8443`, `[::1]`). Đỏ trước khi sửa: 8 ca mới (`api%2Fauth`, `"   "` đã bị code cũ bắt). Đột biến: quay về chỉ kiểm pathname → 14 ca đỏ; so `toLowerCase()` → 2 ca chữ hoa đỏ. Docs 01: ghi rõ dạng chuẩn (host viết thường, không `:443`) | `aed5c3c` |
+| R2 | đã sửa: 08 mục 7, lưu ý **Vòng tin cậy của Preview** (proxy không allowlist origin; ai push được nhánh đọc được biến Preview; điều kiện chấp nhận: quyền push chỉ cho người tin cậy, Neon `dev` chỉ dữ liệu thử, duyệt deploy PR từ fork, nghi lộ thì đổi secret) | `aed5c3c` |
+| R3 | đã sửa: 08 mục 1 bước 5, không tạo Protection Bypass for Automation / Shareable Link | `aed5c3c` |
+| R4 | đã sửa: 08 mục 7 bước 3, không đặt `AUTH_URL` / `NEXTAUTH_URL` cho Preview | `aed5c3c` |
+| R5 | đã sửa: 08 mục 7 bước 3, đối chiếu `AUTH_GOOGLE_ID` (client `Taskeo Dev`) và host Neon `dev` trước khi chép `.env.local` | `aed5c3c` |
 | R6 | bỏ qua: chỉ người sửa được biến Vercel mới đặt được giá trị; allowlist `*.vercel.app` sẽ cản domain riêng sau này (T71). Đã chặn production + dạng chuẩn | — |
 | R7 | bỏ qua: fail fast khi `NEXT_PUBLIC_APP_ENV` sai là hành vi chủ ý, thống nhất với `getAppEnv` ở mọi nơi | — |
 | R8 | bỏ qua: các file test đều `afterEach(vi.unstubAllEnvs)`; đổi cấu hình vitest chung nằm ngoài phạm vi | — |
-| R9 | đã sửa: gộp hai ca `getViewer` thành `it.each(["not_allowed_in_production", "invalid"])`, cả hai dòng kiểm `{ missing: [], redirectProxyUrl: issue }`. Đột biến bỏ field log → cả hai dòng + 2 ca `getApiUserId` đỏ | (commit fix) |
+| R9 | đã sửa: gộp hai ca `getViewer` thành `it.each(["not_allowed_in_production", "invalid"])`, cả hai dòng kiểm `{ missing: [], redirectProxyUrl: issue }`. Đột biến bỏ field log → cả hai dòng + 2 ca `getApiUserId` đỏ | `aed5c3c` |
 
 Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4503/4503 (167 file) · build ✅. Commit trước bước 5: `eb979a0`.
 
