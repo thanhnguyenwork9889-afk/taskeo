@@ -211,6 +211,14 @@ Release cũng qua Pull Request; Claude **không** checkout, merge hay push `main
 6. Đồng ý → mở PR tiêu đề `release: <ngày>` (mô tả: danh sách nhiệm vụ, kết quả verifier, migration cần áp, dòng ghi công Claude Code): có `gh` thì `gh pr create --base main --head develop --title "…" --body-file <file>`; không có thì đưa URL `https://github.com/<owner/repo>/compare/main...develop?expand=1` kèm nội dung soạn sẵn (`<owner/repo>` lấy như bước 7 lượt A).
 7. Người dùng xem và tự bấm Merge trên GitHub. Không chạy `gh pr merge` (hook `protect-main.mjs` bắt hỏi lại).
 
+## Ghi chú cho người sửa skill này
+
+Khi chạy lệnh /task kèm tham số, trình nạp skill của Claude Code thay mọi chỗ có **dấu đô-la đứng liền một chữ số** (biến vị trí của shell / awk) bằng tham số tương ứng, và thay cả chỗ dấu đô-la đứng liền chữ ARGUMENTS. File trên đĩa vẫn đúng nên chạy lệnh chép từ file không lộ lỗi; chỉ bản Claude đọc sau khi nạp là sai (sự cố ở T048: ba lệnh awk tìm thư mục ở lượt B bị hỏng).
+
+- Trong khối lệnh: không dùng biến vị trí. Dùng `git for-each-ref --format=…`, `head` / `cut`, hoặc vòng `while read -r a b rest` thay cho awk in cột.
+- Viết giải thích như đoạn này bằng chữ, không chép ký hiệu (chính ký hiệu trong ghi chú cũng bị thay). Ví dụ có ký hiệu thật để ở `docs/07-workflow.md`.
+- Kiểm sau khi sửa: grep file này tìm dấu đô-la liền chữ số phải rỗng; chỗ dấu đô-la liền ARGUMENTS chỉ có ở mục *Tham số*.
+
 ## Báo cáo cuối mỗi lượt
 
 Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, dán link PR khi không có `gh`, xem Preview và bấm Merge PR, áp migration lên Neon `main` trước khi merge PR release, quyết định khi review lặp quá 2 vòng). Có PR thì nêu link PR.
