@@ -24,8 +24,8 @@ export interface DriveRequestOptions {
 /**
  * Phần nhỏ nhất của client Drive v3 mà app dùng (dễ giả lập trong test). `about.get` chỉ dùng cho
  * dung lượng (`drive-storage.ts`), chạy được với scope `drive.file`. `files.get` dùng cho file đích
- * của lối tắt (`drive-shortcuts.ts`); với `drive.file` chỉ đọc được file app tạo hoặc user đã chọn
- * qua Google Picker.
+ * của lối tắt (`drive-shortcuts.ts`), `files.update` để bỏ gắn lối tắt; với `drive.file` chỉ đọc
+ * được file app tạo hoặc user đã chọn qua Google Picker.
  */
 export interface DriveFilesClient {
   about: {
@@ -46,6 +46,15 @@ export interface DriveFilesClient {
     ): Promise<{ data: drive_v3.Schema$FileList }>;
     create(
       params: drive_v3.Params$Resource$Files$Create,
+      options?: DriveRequestOptions,
+    ): Promise<{ data: drive_v3.Schema$File }>;
+    /**
+     * Sửa metadata một file. Dùng để: chuyển lối tắt Taskeo vào thùng rác khi bỏ gắn (T035); đổi tên
+     * thư mục không gian / dự án, và khi xoá thì đổi tên + gỡ `appProperties` Taskeo (giữ thư mục,
+     * không `trashed`); khôi phục thư mục Taskeo khỏi thùng rác (`trashed: false`) (T036).
+     */
+    update(
+      params: drive_v3.Params$Resource$Files$Update,
       options?: DriveRequestOptions,
     ): Promise<{ data: drive_v3.Schema$File }>;
   };

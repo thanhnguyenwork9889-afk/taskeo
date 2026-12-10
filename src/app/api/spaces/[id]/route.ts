@@ -43,7 +43,10 @@ export async function GET(_request: Request, { params }: SpaceRouteContext): Pro
   }
 }
 
-/** PATCH /api/spaces/[id] { name?, description?, color?, icon? } (ít nhất một trường) → 200 { data: Space, error: null } | 404 */
+/**
+ * PATCH /api/spaces/[id] { name?, description?, color?, icon? } (ít nhất một trường) → 200 { data: Space, error: null } | 404.
+ * Đổi tên mà không gian có thư mục Drive → thư mục được đổi tên theo, best-effort (lỗi Google không đổi kết quả).
+ */
 export async function PATCH(request: Request, { params }: SpaceRouteContext): Promise<Response> {
   try {
     const viewer = await getApiUserId();
@@ -69,6 +72,8 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
 /**
  * DELETE /api/spaces/[id] → 204 (body rỗng) | 404. Công việc của không gian bị xoá theo cascade; sự kiện
  * hạn chót của chúng trên Google Calendar được xoá best-effort sau đó (lỗi Google không đổi kết quả).
+ * Thư mục Drive của không gian (nếu có) được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)" best-effort; thư mục
+ * con của các dự án vẫn nằm bên trong.
  */
 export async function DELETE(_request: Request, { params }: SpaceRouteContext): Promise<Response> {
   try {

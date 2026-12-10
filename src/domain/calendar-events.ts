@@ -16,19 +16,32 @@ export const CALENDAR_NOT_CONNECTED_CODE = "calendar_not_connected";
 /** Số sự kiện tối đa thẻ hiển thị trong một ngày. */
 export const TODAY_EVENTS_LIMIT = 20;
 
+/** Cỡ trang (`maxResults`) của mỗi lần gọi `events.list` cho cửa sổ tuần / tháng. */
+export const RANGE_EVENTS_PAGE_SIZE = 250;
+
 /**
- * Số sự kiện tối đa cho một cửa sổ tuần / tháng (quyết định D2): dùng cho cả `maxResults` của
- * `events.list` và lát cắt của `toRangeCalendarEvents`, nên hai bên không bao giờ lệch nhau.
+ * Số trang tối đa đọc theo `nextPageToken` cho một cửa sổ tuần / tháng: chặn vòng lặp vô hạn
+ * (Google trả token mãi) và giữ mọi trang trong hạn tổng 10 s của một lần đọc.
  */
-export const RANGE_EVENTS_LIMIT = 250;
+export const RANGE_EVENTS_MAX_PAGES = 8;
+
+/**
+ * Trần tổng số sự kiện của một cửa sổ tuần / tháng (= cỡ trang × số trang tối đa = 2000), dùng
+ * làm lát cắt mặc định của `toRangeCalendarEvents`. Server không bao giờ đọc quá
+ * `RANGE_EVENTS_MAX_PAGES` trang `RANGE_EVENTS_PAGE_SIZE` sự kiện, nên số sự kiện thô không vượt
+ * trần này và lát cắt không bỏ gì. Không phải `maxResults` (đó là `RANGE_EVENTS_PAGE_SIZE`).
+ */
+export const RANGE_EVENTS_LIMIT = RANGE_EVENTS_PAGE_SIZE * RANGE_EVENTS_MAX_PAGES;
 
 /**
  * Mặt nạ `fields` cho `events.list`: chỉ xin đúng những gì thẻ dùng.
- * `timeZone` là múi giờ của lịch (cấp ngoài phản hồi), phần còn lại nằm trong `items`.
+ * `nextPageToken` và `timeZone` (múi giờ của lịch) ở cấp ngoài phản hồi, phần còn lại nằm trong
+ * `items`. Thiếu `nextPageToken` trong mặt nạ thì Google không trả token, và phân trang của cửa
+ * sổ tuần / tháng im lặng dừng ở trang đầu.
  * Tên trường khớp `Schema$Events` / `Schema$Event` / `Schema$EventDateTime` (calendar v3).
  */
 export const CALENDAR_EVENT_FIELDS =
-  "timeZone,items(id,summary,location,status,colorId,start(dateTime,date),end(dateTime,date))";
+  "nextPageToken,timeZone,items(id,summary,location,status,colorId,start(dateTime,date),end(dateTime,date))";
 
 /** Nhãn cột giờ của sự kiện cả ngày. */
 export const ALL_DAY_LABEL = "Cả ngày";

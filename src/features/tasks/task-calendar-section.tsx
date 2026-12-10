@@ -36,7 +36,7 @@ interface TaskCalendarSectionProps {
   task: Task;
 }
 
-/** Drawer nên đặt `key={task.id}` để trạng thái "đang gửi" không dính sang công việc khác. */
+/** Drawer đặt key theo id công việc để trạng thái "đang gửi" không dính sang công việc khác. */
 export function TaskCalendarSection({ task }: TaskCalendarSectionProps) {
   return (
     <Suspense fallback={<div className={cx(boxClass, "h-16")} aria-hidden />}>

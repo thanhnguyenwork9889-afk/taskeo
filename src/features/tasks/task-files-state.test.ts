@@ -109,6 +109,12 @@ describe("linkableDriveFiles", () => {
     expect(linkableDriveFiles([plain, other], [])).toEqual([plain, other]);
   });
 
+  it("bỏ lối tắt có file gốc đã bị xoá (targetMissing), kể cả chưa gắn; targetMissing false vẫn giữ", () => {
+    const broken = { ...shortcutKnown, id: "sc3", targetMissing: true };
+    const healthy = { ...shortcutUnknown, targetMissing: false };
+    expect(linkableDriveFiles([plain, broken, healthy], [])).toEqual([plain, healthy]);
+  });
+
   it("danh sách rỗng → rỗng", () => {
     expect(linkableDriveFiles([], ["f1"])).toEqual([]);
   });
@@ -141,6 +147,7 @@ describe("taskFileErrorMessage", () => {
     ["401 hết phiên", err(401), { op: "attach" }],
     ["quá hạn", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" }],
     ["quá hạn khi bỏ gắn", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" }],
+    ["quá hạn khi tải", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "load" }],
     ["Picker không tải được", new PickerLoadError(), { op: "attach" }],
     ["lỗi khác khi tải", new TypeError("Failed to fetch"), { op: "load" }],
     ["lỗi khác khi gắn", new TypeError("Failed to fetch"), { op: "attach" }],
@@ -202,5 +209,27 @@ describe("taskFileErrorMessage", () => {
 
   it("status 0 không phải quá hạn → câu chung", () => {
     expect(taskFileErrorMessage(err(0), { op: "attach" })).toBe(taskFileErrorMessage(new Error("x"), { op: "attach" }));
+  });
+
+  it("quá hạn khi tải danh sách (T042): câu riêng, không nói gắn / bỏ gắn", () => {
+    expect(taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "load" })).toBe(
+      "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.",
+    );
+  });
+
+  it("quá hạn khi gắn / bỏ gắn giữ câu cũ, khác câu quá hạn khi tải (T042)", () => {
+    const loadTimeout = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "load" });
+    const attachTimeout = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" });
+    const detachTimeout = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" });
+    expect(attachTimeout).toBe("Gắn file quá lâu. File có thể đã được gắn — hãy xem lại danh sách tài liệu liên kết trước khi thử lại.");
+    expect(detachTimeout).toBe("Bỏ gắn file quá lâu. Hãy tải lại danh sách tài liệu liên kết để kiểm tra.");
+    expect(attachTimeout).not.toBe(loadTimeout);
+    expect(detachTimeout).not.toBe(loadTimeout);
+  });
+
+  it("tải với status 0 không có code → câu chung khi tải (T042)", () => {
+    expect(taskFileErrorMessage(err(0), { op: "load" })).toBe(
+      "Không tải được tài liệu liên kết. Kiểm tra kết nối mạng rồi thử lại.",
+    );
   });
 });

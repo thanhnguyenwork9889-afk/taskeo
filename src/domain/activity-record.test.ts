@@ -171,4 +171,35 @@ describe("activityRows", () => {
     expect(types).toEqual(["task_created"]);
     expect(activityRows("u_1", "t_1", [], NOW)).not.toBe(activityRows("u_1", "t_1", [], NOW));
   });
+
+  it("messages rỗng {} → câu mặc định như khi không truyền", () => {
+    expect(activityRows("u_1", "t_1", ["task_updated"], NOW, {})).toEqual(
+      activityRows("u_1", "t_1", ["task_updated"], NOW),
+    );
+    expect(activityRows("u_1", "t_1", ["task_updated"], NOW)[0].meta.message).toBe("Cập nhật công việc");
+  });
+
+  it("messages chỉ thay câu của type có trong messages, cùng createdAt, đúng thứ tự", () => {
+    const rows = activityRows("u_1", "t_1", ["task_updated", "task_done"], NOW, { task_updated: "X" });
+    expect(rows).toEqual([
+      { userId: "u_1", type: "task_updated", entityId: "t_1", meta: { message: "X" }, createdAt: NOW },
+      { userId: "u_1", type: "task_done", entityId: "t_1", meta: { message: "Hoàn thành công việc" }, createdAt: NOW },
+    ]);
+    expect(rows[0].createdAt).toBe(rows[1].createdAt);
+  });
+
+  it("chỉ thay khi giá trị khác undefined: chuỗi rỗng / khoảng trắng vẫn được giữ, undefined → mặc định", () => {
+    expect(activityRows("u_1", "t_1", ["task_updated"], NOW, { task_updated: "" })[0].meta.message).toBe("");
+    expect(activityRows("u_1", "t_1", ["task_updated"], NOW, { task_updated: "  " })[0].meta.message).toBe("  ");
+    expect(activityRows("u_1", "t_1", ["task_updated"], NOW, { task_updated: undefined })[0].meta.message).toBe(
+      "Cập nhật công việc",
+    );
+  });
+
+  it("không sửa object messages đầu vào", () => {
+    const messages: Partial<Record<ActivityType, string>> = { task_updated: "X" };
+    const snapshot = structuredClone(messages);
+    activityRows("u_1", "t_1", ["task_updated", "task_done"], NOW, messages);
+    expect(messages).toEqual(snapshot);
+  });
 });

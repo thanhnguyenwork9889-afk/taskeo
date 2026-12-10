@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { RANGE_EVENTS_LIMIT } from "@/domain/calendar-events";
 import { WEEK_START_DAY, type CalendarView } from "@/domain/calendar-window";
 import {
   CALENDAR_DIRECTION_LABEL,
+  CALENDAR_TRUNCATED_NOTE,
   CALENDAR_VIEW_LABEL,
   CALENDAR_WEEKDAYS,
   SEARCH_GROUP_LABEL,
+  TARGET_MISSING_LABEL,
+  calendarTruncatedNote,
+  TARGET_MISSING_TITLE,
+  UNLINK_LABEL,
+  unlinkAriaLabel,
+  unlinkedMessage,
 } from "@/domain/labels";
 import { SEARCH_GROUP_ORDER } from "@/domain/search";
 
@@ -84,5 +92,31 @@ describe("SEARCH_GROUP_LABEL", () => {
     const labels = SEARCH_GROUP_ORDER.map((group) => SEARCH_GROUP_LABEL[group]);
     for (const label of labels) expect(label.trim().length).toBeGreaterThan(0);
     expect(new Set(labels).size).toBe(SEARCH_GROUP_ORDER.length);
+  });
+});
+
+describe("nhãn bỏ gắn / file gốc đã xoá (T035)", () => {
+  it("đúng chuỗi hiển thị", () => {
+    expect(UNLINK_LABEL).toBe("Bỏ gắn");
+    expect(TARGET_MISSING_LABEL).toBe("File gốc đã bị xoá");
+    expect(TARGET_MISSING_TITLE).toMatch(/thùng rác/);
+    expect(TARGET_MISSING_TITLE).toMatch(/bỏ gắn/i);
+  });
+
+  it("ghép tên file", () => {
+    expect(unlinkAriaLabel("Đề cương")).toBe("Bỏ gắn Đề cương");
+    expect(unlinkedMessage("Đề cương")).toBe("Đã bỏ gắn “Đề cương”");
+  });
+});
+
+describe("ghi chú lịch bị cắt (T038)", () => {
+  it("ghép đúng số sự kiện vào câu", () => {
+    expect(calendarTruncatedNote(2000)).toBe("Lịch quá dày: chỉ hiện tối đa 2000 sự kiện đầu của khoảng này");
+    expect(calendarTruncatedNote(250)).toBe("Lịch quá dày: chỉ hiện tối đa 250 sự kiện đầu của khoảng này");
+  });
+
+  it("câu trên trang Lịch lấy số từ RANGE_EVENTS_LIMIT", () => {
+    expect(CALENDAR_TRUNCATED_NOTE).toBe(calendarTruncatedNote(RANGE_EVENTS_LIMIT));
+    expect(CALENDAR_TRUNCATED_NOTE).toContain(String(RANGE_EVENTS_LIMIT));
   });
 });

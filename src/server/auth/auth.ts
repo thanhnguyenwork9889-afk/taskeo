@@ -3,6 +3,7 @@ import NextAuth, { type Account } from "next-auth";
 import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { Adapter, AdapterAccount } from "next-auth/adapters";
+import { effectiveRedirectProxyUrl } from "@/config/env";
 import { prisma } from "@/server/db";
 import { sessionWithUserId } from "@/server/auth/session-callback";
 import { guardSignIn } from "@/server/auth/account-link-data";
@@ -53,6 +54,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session: sessionWithUserId,
   },
   pages: { signIn: "/login" },
+  // Route /api/auth không đi qua getAuthMode, nên chặn cả ở đây: AUTH_REDIRECT_PROXY_URL sai dạng
+  // hoặc đặt ở production → "" (tắt proxy). Không truyền undefined vì Auth.js sẽ lấy lại giá trị từ env (xem env.ts).
+  redirectProxyUrl: effectiveRedirectProxyUrl(),
   providers: [
     Google({
       // Chỉ scope đăng nhập + offline/consent; lý do xem google-tokens.ts.

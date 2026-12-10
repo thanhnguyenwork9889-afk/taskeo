@@ -103,7 +103,7 @@ describe("fetchCalendarEvents", () => {
   it("200 → trả sự kiện, gọi đúng URL, Accept JSON và truyền signal", async () => {
     const fake = stubFetch(jsonResponse({ data: { events: [EVENT, ALL_DAY] }, error: null }));
     const controller = new AbortController();
-    await expect(fetchCalendarEvents(WINDOW, controller.signal)).resolves.toEqual([EVENT, ALL_DAY]);
+    await expect(fetchCalendarEvents(WINDOW, controller.signal)).resolves.toEqual({ events: [EVENT, ALL_DAY], truncated: false });
     expect(fake).toHaveBeenCalledWith(
       "/api/calendar/events?from=2026-11-30&to=2026-12-06&tz=Asia%2FHo_Chi_Minh",
       expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
@@ -112,25 +112,25 @@ describe("fetchCalendarEvents", () => {
 
   it("200 với mảng rỗng → []", async () => {
     stubFetch(jsonResponse({ data: { events: [] }, error: null }));
-    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([]);
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events: [], truncated: false });
   });
 
   it("200 với allDay = false → hợp lệ", async () => {
     const event = { ...EVENT, allDay: false };
     stubFetch(jsonResponse({ data: { events: [event] }, error: null }));
-    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([event]);
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events: [event], truncated: false });
   });
 
   it("200 với 29/02 của năm nhuận → hợp lệ (phép kiểm ngày thật, không chỉ đếm chữ số)", async () => {
     const event = { ...EVENT, date: "2028-02-29", endDate: "2028-02-29" };
     stubFetch(jsonResponse({ data: { events: [event] }, error: null }));
-    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([event]);
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events: [event], truncated: false });
   });
 
   it("200 với ngày biên 01/01 và 31/12 → hợp lệ", async () => {
     const event = { ...EVENT, date: "2026-01-01", endDate: "2026-12-31" };
     stubFetch(jsonResponse({ data: { events: [event] }, error: null }));
-    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual([event]);
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events: [event], truncated: false });
   });
 
   it("200 với mọi màu trong bảng màu của domain → hợp lệ", async () => {
@@ -140,7 +140,36 @@ describe("fetchCalendarEvents", () => {
       color,
     }));
     stubFetch(jsonResponse({ data: { events }, error: null }));
-    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual(events);
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events, truncated: false });
+  });
+
+  it("200 với truncated: true → đưa cờ xuống", async () => {
+    stubFetch(jsonResponse({ data: { events: [EVENT], truncated: true }, error: null }));
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events: [EVENT], truncated: true });
+  });
+
+  it("200 với truncated: false → false", async () => {
+    stubFetch(jsonResponse({ data: { events: [EVENT], truncated: false }, error: null }));
+    await expect(fetchCalendarEvents(WINDOW)).resolves.toEqual({ events: [EVENT], truncated: false });
+  });
+
+  it("200 thiếu truncated (server cũ) → coi là false", async () => {
+    stubFetch(jsonResponse({ data: { events: [EVENT] }, error: null }));
+    const page = await fetchCalendarEvents(WINDOW);
+    expect(page.truncated).toBe(false);
+  });
+
+  it.each([
+    ["truncated là chuỗi", { data: { events: [EVENT], truncated: "yes" }, error: null }],
+    ["truncated là chuỗi \"true\"", { data: { events: [EVENT], truncated: "true" }, error: null }],
+    ["truncated là số", { data: { events: [EVENT], truncated: 1 }, error: null }],
+    ["truncated là null", { data: { events: [EVENT], truncated: null }, error: null }],
+    ["truncated là object", { data: { events: [EVENT], truncated: {} }, error: null }],
+  ])("200 sai hình dạng (%s) → lỗi hình dạng", async (_label, body) => {
+    stubFetch(jsonResponse(body));
+    const error = await rejection(fetchCalendarEvents(WINDOW));
+    expect(error.status).toBe(200);
+    expect(error.message).toBe("Phản hồi lịch không hợp lệ");
   });
 
   it.each([

@@ -10,7 +10,7 @@ import { sampleRangeEvents } from "@/domain/seed";
 import { deviceTimeZone } from "@/domain/time-zone";
 import type { CalendarRangeEvent, ISODate } from "@/domain/types";
 import { calendarEventsQueryOptions } from "./calendar-events-query";
-import { calendarViewState, type CalendarViewState } from "./calendar-events-state";
+import { calendarTruncated, calendarViewState, type CalendarViewState } from "./calendar-events-state";
 import { parseCalendarDateParam, parseCalendarViewParam, type CalendarUrlParams } from "./calendar-params";
 
 // Nối dây trang Lịch (T021 · P12): URL → cửa sổ ngày → sự kiện → ô lưới.
@@ -59,6 +59,11 @@ export interface CalendarEventsGrid {
   cells: CalendarCell[];
   /** Sự kiện theo ngày; ngày trống **không có key** (nơi vẽ dùng `?? EMPTY_DAY_EVENTS`). */
   byDay: ReadonlyMap<ISODate, CalendarDayEvents>;
+  /**
+   * Danh sách đang vẽ bị server cắt ở trần `RANGE_EVENTS_LIMIT` (T038). Chỉ `true` khi lưới đang
+   * hiện dữ liệu thật (`calendarTruncated`); demo, đang tải, đang lỗi → `false`.
+   */
+  truncated: boolean;
   error: unknown;
   retry: () => void;
   retrying: boolean;
@@ -93,7 +98,7 @@ export function useCalendarEvents({ window }: CalendarWindowParams): CalendarEve
     }),
   );
   const demoEvents = useMemo(() => (isDemo ? sampleRangeEvents(today) : null), [isDemo, today]);
-  const events = demoEvents ?? result.data ?? NO_EVENTS;
+  const events = demoEvents ?? result.data?.events ?? NO_EVENTS;
   const state = calendarViewState({
     isDemo,
     calendarConnected,
@@ -104,5 +109,6 @@ export function useCalendarEvents({ window }: CalendarWindowParams): CalendarEve
   });
   const cells = useMemo(() => calendarCells(window, today), [window, today]);
   const byDay = useMemo(() => eventsByDay(events, window), [events, window]);
-  return { state, cells, byDay, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
+  const truncated = calendarTruncated(state, result.data?.truncated);
+  return { state, cells, byDay, truncated, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
 }

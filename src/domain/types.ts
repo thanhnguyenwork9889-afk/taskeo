@@ -112,6 +112,11 @@ export interface DriveFileItem {
   projectName: string | null;
   /** `true` khi là lối tắt Drive do Taskeo tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích. */
   shortcut: boolean;
+  /**
+   * `true` khi file đích của lối tắt đã bị xoá / vào thùng rác / không còn truy cập được (T035).
+   * Chỉ có ở lối tắt trong danh sách theo phạm vi (`spaceId` / `projectId`); không kiểm được → không có.
+   */
+  targetMissing?: boolean;
 }
 
 /** File Google Docs / Sheets / Slides đã gắn vào một công việc (bảng `TaskFile`, T028). */
@@ -151,6 +156,11 @@ export interface AttachFileResponse {
   file: DriveFileItem;
 }
 
+/** Phần `data` của `DELETE /api/files/[id]` (T035): id lối tắt đã bỏ gắn. */
+export interface UnlinkFileResponse {
+  id: string;
+}
+
 /** Phần `data` của `GET /api/drive/picker-token`: access token ngắn hạn + cấu hình Google Picker. */
 export interface PickerTokenResponse {
   accessToken: string;
@@ -183,4 +193,9 @@ export interface TodayEventsResponse {
 /** Phần `data` của `GET /api/calendar/events`: sự kiện lịch `primary` trong một khoảng ngày. */
 export interface RangeEventsResponse {
   events: CalendarRangeEvent[];
+  /**
+   * `true` khi cửa sổ có nhiều sự kiện hơn trần `RANGE_EVENTS_LIMIT` và danh sách bị cắt ở đuôi
+   * (giữ các sự kiện sớm nhất); `false` khi `events` là đủ cả cửa sổ.
+   */
+  truncated: boolean;
 }

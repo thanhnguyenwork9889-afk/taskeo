@@ -14,9 +14,12 @@ import {
 // `@/server/activities` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 /**
- * GET /api/activities?limit=
- * → 200 { data: Activity[], error: null } (mới nhất trước; `limit` 1–200, mặc định 50)
- * | 400 limit sai hoặc key lặp | 401 | 503.
+ * GET /api/activities?limit=&from=
+ * → 200 { data: Activity[], error: null } (mới nhất trước, chỉ `type` đã biết; `limit` 1–200, mặc định 50)
+ * | 400 limit / from sai hoặc key lặp | 401 | 503.
+ *
+ * `from` (tuỳ chọn): mốc ISO 8601 **có** múi giờ (`Z` hoặc `±hh:mm`; `+` phải encode `%2B`), chỉ trả
+ * bản ghi `createdAt >= from`. Rỗng (`?from=`) coi như không gửi.
  */
 export async function GET(request: Request): Promise<Response> {
   // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
@@ -32,7 +35,7 @@ export async function GET(request: Request): Promise<Response> {
     if (!parsed.success) return validationError(parsed.error);
 
     const { listActivities } = await import("@/server/activities");
-    return ok(await listActivities(viewer.userId, parsed.data.limit));
+    return ok(await listActivities(viewer.userId, { limit: parsed.data.limit, from: parsed.data.from }));
   } catch (error) {
     return handleUnexpected(error, "GET /api/activities");
   }

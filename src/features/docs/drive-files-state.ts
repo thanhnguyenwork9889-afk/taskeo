@@ -40,7 +40,8 @@ export interface DriveFilesErrorInfo {
   canRetry: boolean;
 }
 
-const SESSION_EXPIRED_MESSAGE = "Phiên đăng nhập đã hết hạn, hãy tải lại trang để đăng nhập lại.";
+/** Câu hết phiên dùng chung cho khối lỗi danh sách và toast bỏ gắn (T035). */
+export const SESSION_EXPIRED_MESSAGE = "Phiên đăng nhập đã hết hạn, hãy tải lại trang để đăng nhập lại.";
 const CLIENT_ERROR_MESSAGE = "Yêu cầu không hợp lệ. Hãy tải lại trang.";
 const TRANSIENT_MESSAGE = "Có thể Google đang bận hoặc mạng chập chờn. Hãy thử lại sau giây lát.";
 

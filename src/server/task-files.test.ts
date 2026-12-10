@@ -2,10 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DOC_KIND_MIME } from "@/domain/drive-files";
 import { MAX_FILES_PER_TASK } from "@/domain/task-files";
 
-const db = vi.hoisted(() => ({
-  task: { findFirst: vi.fn() },
-  // Không có findMany / findFirst / delete: đọc phải đi qua `task`, xoá phải qua `deleteMany` có `task.userId`.
-  taskFile: { create: vi.fn(), deleteMany: vi.fn() },
+const { db, tx } = vi.hoisted(() => ({
+  db: {
+    task: { findFirst: vi.fn() },
+    // Không có taskFile / activity ở client gốc: ghi phải đi qua `tx` trong `$transaction`.
+    $transaction: vi.fn(),
+  },
+  tx: {
+    // Không có findMany / delete: tìm phải lọc `task.userId`, xoá phải qua `deleteMany` có `task.userId`.
+    taskFile: { create: vi.fn(), findFirst: vi.fn(), deleteMany: vi.fn() },
+    activity: { createMany: vi.fn() },
+  },
 }));
 
 vi.mock("@/server/db", () => ({ prisma: db }));
@@ -20,6 +27,7 @@ const TASK = "task-1";
 const INPUT_ID = "shortcut-id-0000000001";
 const TARGET_ID = "target-file-id-00000001";
 const CREATED = new Date("2026-12-02T08:00:00.000Z");
+const NOW = new Date("2026-12-10T09:30:00.000Z");
 
 const RECORD_SELECT = { driveFileId: true, name: true, mimeType: true, createdAt: true };
 
@@ -34,8 +42,20 @@ function ownedTask(count: number) {
   db.task.findFirst.mockResolvedValue({ _count: { files: count } });
 }
 
+/** Các dòng activity đã ghi (gộp mọi lời gọi `tx.activity.createMany`). */
+function writtenActivities() {
+  return tx.activity.createMany.mock.calls.flatMap(([args]) => args.data);
+}
+
+/** Thứ tự gọi (invocationCallOrder) đầu tiên của một mock; Infinity nếu chưa gọi. */
+function order(fn: { mock: { invocationCallOrder: number[] } }): number {
+  return fn.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  db.$transaction.mockImplementation(async (fn: (client: typeof tx) => unknown) => fn(tx));
+  tx.activity.createMany.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }));
 });
 
 describe("listTaskFiles", () => {
@@ -89,7 +109,7 @@ describe("attachTaskFile", () => {
   it("kiểm sở hữu bằng id + userId và đếm file", async () => {
     ownedTask(0);
     resolvesOk();
-    db.taskFile.create.mockResolvedValue({
+    tx.taskFile.create.mockResolvedValue({
       driveFileId: TARGET_ID,
       name: "Kế hoạch",
       mimeType: DOC_KIND_MIME.doc,
@@ -107,7 +127,9 @@ describe("attachTaskFile", () => {
     const result = await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps);
     expect(result).toEqual({ ok: false, reason: "not_found" });
     expect(resolveTarget).not.toHaveBeenCalled();
-    expect(db.taskFile.create).not.toHaveBeenCalled();
+    expect(tx.taskFile.create).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
   });
 
   it(`đã có ${MAX_FILES_PER_TASK} file → too_many_files, không gọi Google`, async () => {
@@ -115,13 +137,15 @@ describe("attachTaskFile", () => {
     const result = await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps);
     expect(result).toEqual({ ok: false, reason: "too_many_files" });
     expect(resolveTarget).not.toHaveBeenCalled();
-    expect(db.taskFile.create).not.toHaveBeenCalled();
+    expect(tx.taskFile.create).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
   });
 
   it(`${MAX_FILES_PER_TASK - 1} file → vẫn gắn được`, async () => {
     ownedTask(MAX_FILES_PER_TASK - 1);
     resolvesOk();
-    db.taskFile.create.mockResolvedValue({
+    tx.taskFile.create.mockResolvedValue({
       driveFileId: TARGET_ID,
       name: "Kế hoạch",
       mimeType: DOC_KIND_MIME.doc,
@@ -134,7 +158,7 @@ describe("attachTaskFile", () => {
   it("lối tắt → lưu id file đích, tên + mime từ Drive; trả TaskFileItem", async () => {
     ownedTask(3);
     resolvesOk();
-    db.taskFile.create.mockResolvedValue({
+    tx.taskFile.create.mockResolvedValue({
       driveFileId: TARGET_ID,
       name: "Kế hoạch",
       mimeType: DOC_KIND_MIME.doc,
@@ -143,7 +167,7 @@ describe("attachTaskFile", () => {
     const result = await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps);
 
     expect(resolveTarget).toHaveBeenCalledWith(USER, INPUT_ID);
-    expect(db.taskFile.create).toHaveBeenCalledWith({
+    expect(tx.taskFile.create).toHaveBeenCalledWith({
       data: { taskId: TASK, driveFileId: TARGET_ID, name: "Kế hoạch", mimeType: DOC_KIND_MIME.doc },
       select: RECORD_SELECT,
     });
@@ -168,7 +192,9 @@ describe("attachTaskFile", () => {
     resolveTarget.mockResolvedValue({ status });
     const result = await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps);
     expect(result).toEqual({ ok: false, reason });
-    expect(db.taskFile.create).not.toHaveBeenCalled();
+    expect(tx.taskFile.create).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
   });
 
   it("resolve ok nhưng mime lạ → invalid_target, không ghi", async () => {
@@ -176,49 +202,129 @@ describe("attachTaskFile", () => {
     resolveTarget.mockResolvedValue({ status: "ok", id: TARGET_ID, name: "PDF", mimeType: "application/pdf" });
     const result = await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps);
     expect(result).toEqual({ ok: false, reason: "invalid_target" });
-    expect(db.taskFile.create).not.toHaveBeenCalled();
+    expect(tx.taskFile.create).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
   });
 
   it("P2002 → already_attached", async () => {
     ownedTask(1);
     resolvesOk();
-    db.taskFile.create.mockRejectedValue(prismaError("P2002"));
+    tx.taskFile.create.mockRejectedValue(prismaError("P2002"));
     expect(await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps)).toEqual({
       ok: false,
       reason: "already_attached",
     });
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
   });
 
   it("P2003 (công việc bị xoá giữa chừng) → not_found", async () => {
     ownedTask(1);
     resolvesOk();
-    db.taskFile.create.mockRejectedValue(prismaError("P2003"));
+    tx.taskFile.create.mockRejectedValue(prismaError("P2003"));
     expect(await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps)).toEqual({
       ok: false,
       reason: "not_found",
     });
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
   });
 
   it("lỗi khác khi ghi → ném tiếp", async () => {
     ownedTask(1);
     resolvesOk();
     const boom = prismaError("P1001");
-    db.taskFile.create.mockRejectedValue(boom);
+    tx.taskFile.create.mockRejectedValue(boom);
+    await expect(attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps)).rejects.toBe(boom);
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("thành công → create rồi createMany 1 dòng task_updated \"Liên kết <tên Drive>\" trong cùng transaction", async () => {
+    ownedTask(0);
+    // Tên lấy từ Drive (khác id client gửi); có dấu và emoji, giữ nguyên.
+    resolveTarget.mockResolvedValue({ status: "ok", id: TARGET_ID, name: "Báo cáo 📊", mimeType: DOC_KIND_MIME.sheet });
+    tx.taskFile.create.mockResolvedValue({
+      driveFileId: TARGET_ID,
+      name: "Báo cáo 📊",
+      mimeType: DOC_KIND_MIME.sheet,
+      createdAt: CREATED,
+    });
+    const result = await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps, NOW);
+
+    expect(result.ok).toBe(true);
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.activity.createMany).toHaveBeenCalledTimes(1);
+    expect(writtenActivities()).toEqual([
+      { userId: USER, type: "task_updated", entityId: TASK, meta: { message: "Liên kết Báo cáo 📊" }, createdAt: NOW },
+    ]);
+    expect(order(tx.taskFile.create)).toBeLessThan(order(tx.activity.createMany));
+  });
+
+  it("createMany reject → ném lại, không trả kết quả", async () => {
+    ownedTask(0);
+    resolvesOk();
+    tx.taskFile.create.mockResolvedValue({
+      driveFileId: TARGET_ID,
+      name: "Kế hoạch",
+      mimeType: DOC_KIND_MIME.doc,
+      createdAt: CREATED,
+    });
+    const boom = prismaError("P1001");
+    tx.activity.createMany.mockRejectedValue(boom);
+    await expect(attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps)).rejects.toBe(boom);
+  });
+
+  it.each(["P2003", "P2002"])("createMany reject %s (P2003: user bị xoá) → ném lại, không ánh xạ thành not_found / already_attached", async (code) => {
+    ownedTask(0);
+    resolvesOk();
+    tx.taskFile.create.mockResolvedValue({
+      driveFileId: TARGET_ID,
+      name: "Kế hoạch",
+      mimeType: DOC_KIND_MIME.doc,
+      createdAt: CREATED,
+    });
+    const boom = prismaError(code);
+    tx.activity.createMany.mockRejectedValue(boom);
     await expect(attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps)).rejects.toBe(boom);
   });
 });
 
 describe("detachTaskFile", () => {
-  it("xoá qua task.userId, có dòng → true", async () => {
-    db.taskFile.deleteMany.mockResolvedValue({ count: 1 });
-    expect(await detachTaskFile(USER, TASK, TARGET_ID)).toBe(true);
-    expect(db.taskFile.deleteMany).toHaveBeenCalledWith({
-      where: { taskId: TASK, driveFileId: TARGET_ID, task: { userId: USER } },
-    });
+  const WHERE = { taskId: TASK, driveFileId: TARGET_ID, task: { userId: USER } };
+
+  it("tìm thấy → đọc tên, deleteMany qua task.userId, ghi 1 dòng \"Bỏ liên kết <tên>\", true", async () => {
+    tx.taskFile.findFirst.mockResolvedValue({ name: "Kế hoạch Q4" });
+    tx.taskFile.deleteMany.mockResolvedValue({ count: 1 });
+    expect(await detachTaskFile(USER, TASK, TARGET_ID, NOW)).toBe(true);
+
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.taskFile.findFirst).toHaveBeenCalledWith({ where: WHERE, select: { name: true } });
+    expect(tx.taskFile.deleteMany).toHaveBeenCalledWith({ where: WHERE });
+    expect(writtenActivities()).toEqual([
+      { userId: USER, type: "task_updated", entityId: TASK, meta: { message: "Bỏ liên kết Kế hoạch Q4" }, createdAt: NOW },
+    ]);
+    expect(order(tx.taskFile.findFirst)).toBeLessThan(order(tx.taskFile.deleteMany));
+    expect(order(tx.taskFile.deleteMany)).toBeLessThan(order(tx.activity.createMany));
   });
 
-  it("count 0 (chưa gắn / công việc lạ) → false", async () => {
-    db.taskFile.deleteMany.mockResolvedValue({ count: 0 });
+  it("không tìm thấy (chưa gắn / công việc lạ / của người khác) → false, không xoá, không ghi", async () => {
+    tx.taskFile.findFirst.mockResolvedValue(null);
     expect(await detachTaskFile(USER, TASK, TARGET_ID)).toBe(false);
+    expect(tx.taskFile.deleteMany).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("deleteMany count 0 (thua đua) → false, không ghi", async () => {
+    tx.taskFile.findFirst.mockResolvedValue({ name: "Kế hoạch" });
+    tx.taskFile.deleteMany.mockResolvedValue({ count: 0 });
+    expect(await detachTaskFile(USER, TASK, TARGET_ID)).toBe(false);
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+  });
+
+  it("createMany reject → ném lại", async () => {
+    tx.taskFile.findFirst.mockResolvedValue({ name: "Kế hoạch" });
+    tx.taskFile.deleteMany.mockResolvedValue({ count: 1 });
+    const boom = prismaError("P2003");
+    tx.activity.createMany.mockRejectedValue(boom);
+    await expect(detachTaskFile(USER, TASK, TARGET_ID)).rejects.toBe(boom);
   });
 });

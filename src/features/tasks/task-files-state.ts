@@ -79,11 +79,13 @@ export function canListSpaceDriveFiles({ driveConnected, spaceId }: Pick<TaskFil
 
 /**
  * File Drive của không gian chưa gắn vào công việc, giữ thứ tự. So bằng `driveTargetId` (lối tắt → id file
- * đích); không suy được id đích → vẫn liệt kê, server trả 409 nếu đã gắn. Không sửa input.
+ * đích); không suy được id đích → vẫn liệt kê, server trả 409 nếu đã gắn. Lối tắt có file gốc đã bị xoá
+ * (`targetMissing`) bị bỏ: server sẽ từ chối với `invalid_target`. Không sửa input.
  */
 export function linkableDriveFiles(driveFiles: readonly DriveFileItem[], attachedIds: Iterable<string>): DriveFileItem[] {
   const attached = new Set(attachedIds);
   return driveFiles.filter((file) => {
+    if (file.targetMissing === true) return false;
     const targetId = driveTargetId(file);
     return targetId === null || !attached.has(targetId);
   });
@@ -110,6 +112,7 @@ const MESSAGES = {
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được gắn — ${RECHECK_HINT}.`,
   timeout: `Gắn file quá lâu. File có thể đã được gắn — ${RECHECK_HINT}.`,
   detachTimeout: "Bỏ gắn file quá lâu. Hãy tải lại danh sách tài liệu liên kết để kiểm tra.",
+  loadTimeout: "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.",
   unavailable: "Máy chủ chưa sẵn sàng. Thử lại sau giây lát.",
   pickerNotConfigured: "Google Picker chưa được cấu hình trên máy chủ. Hãy báo quản trị viên đặt khoá API và app ID.",
   scriptLoadFailed:
@@ -121,6 +124,13 @@ const GENERIC_MESSAGES: Record<TaskFileOp, string> = {
   load: "Không tải được tài liệu liên kết. Kiểm tra kết nối mạng rồi thử lại.",
   attach: "Không gắn được file. Kiểm tra kết nối mạng rồi thử lại.",
   detach: "Không bỏ gắn được file. Kiểm tra kết nối mạng rồi thử lại.",
+};
+
+/** Câu khi quá hạn chờ phía client, theo thao tác. */
+const TIMEOUT_MESSAGES: Record<TaskFileOp, string> = {
+  load: MESSAGES.loadTimeout,
+  attach: MESSAGES.timeout,
+  detach: MESSAGES.detachTimeout,
 };
 
 function alreadyAttachedMessage(fileName: string | undefined): string {
@@ -144,8 +154,9 @@ function isClientTimeout({ status, code }: ApiEnvelopeError): boolean {
 }
 
 /**
- * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn; quá hạn có câu riêng
- * cho gắn (có thể đã gắn) và bỏ gắn (tải lại để kiểm tra). Tải danh sách không có hạn chờ phía client.
+ * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn. Quá hạn chờ phía client
+ * có câu riêng cho từng thao tác: tải danh sách (thử lại sau), gắn (có thể đã gắn), bỏ gắn (tải lại để kiểm
+ * tra). Status 0 không có code quá hạn (lỗi mạng) → câu chung.
  */
 function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
   const { status, code } = error;
@@ -154,10 +165,8 @@ function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFile
   if (status === 403) return MESSAGES.notConnected;
   if (status === 401) return MESSAGES.unauthorized;
   if (status === 503) return code === PICKER_NOT_CONFIGURED_CODE ? MESSAGES.pickerNotConfigured : MESSAGES.unavailable;
-  if (op === "detach") return isClientTimeout(error) ? MESSAGES.detachTimeout : null;
-  if (op !== "attach") return null;
-  if (status === 502) return MESSAGES.drive;
-  return isClientTimeout(error) ? MESSAGES.timeout : null;
+  if (isClientTimeout(error)) return TIMEOUT_MESSAGES[op];
+  return op === "attach" && status === 502 ? MESSAGES.drive : null;
 }
 
 /**

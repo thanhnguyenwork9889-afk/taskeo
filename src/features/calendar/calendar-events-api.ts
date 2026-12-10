@@ -76,13 +76,37 @@ function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {
   return value.allDay === undefined || typeof value.allDay === "boolean";
 }
 
-/** `{ data: { events: CalendarRangeEvent[] } }` → danh sách; một phần tử sai → cả phản hồi sai (`null`). */
-function eventsFromBody(body: unknown): CalendarRangeEvent[] | null {
+/**
+ * Một lần đọc cửa sổ lịch (T038). Kiểu riêng của feature, không import từ server: phản hồi được
+ * kiểm lại ở đây nên hình dạng phía trình duyệt là thứ đã qua guard.
+ */
+export interface CalendarEventsPage {
+  events: CalendarRangeEvent[];
+  /** Server đã đọc tới trần `RANGE_EVENTS_LIMIT` mà Google vẫn còn trang: danh sách bị cắt ở cuối. */
+  truncated: boolean;
+}
+
+/**
+ * `truncated` vắng → `false` (server trước T038 không gửi trường này); có mặt mà không phải boolean
+ * (kể cả `null`, `"true"`) → `null` = phản hồi sai hình dạng.
+ */
+function truncatedFromData(data: Record<string, unknown>): boolean | null {
+  if (data.truncated === undefined) return false;
+  return typeof data.truncated === "boolean" ? data.truncated : null;
+}
+
+/**
+ * `{ data: { events: CalendarRangeEvent[], truncated?: boolean } }` → một trang; một phần tử sai
+ * hoặc `truncated` sai kiểu → cả phản hồi sai (`null`).
+ */
+function pageFromBody(body: unknown): CalendarEventsPage | null {
   if (!isRecord(body) || !isRecord(body.data)) return null;
   const { events } = body.data;
   if (!Array.isArray(events)) return null;
   const items: unknown[] = events;
-  return items.every(isCalendarRangeEvent) ? items : null;
+  if (!items.every(isCalendarRangeEvent)) return null;
+  const truncated = truncatedFromData(body.data);
+  return truncated === null ? null : { events: items, truncated };
 }
 
 function errorFromBody(body: unknown, status: number): CalendarEventsRequestError {
@@ -103,19 +127,19 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
 }
 
 /**
- * Tải sự kiện trong một cửa sổ ngày qua API. Mã không OK, JSON hỏng hoặc sai hình dạng →
- * `CalendarEventsRequestError`.
+ * Tải sự kiện trong một cửa sổ ngày qua API, kèm cờ `truncated`. Mã không OK, JSON hỏng hoặc sai
+ * hình dạng → `CalendarEventsRequestError`.
  */
 export async function fetchCalendarEvents(
   params: CalendarEventsParams,
   signal?: AbortSignal,
-): Promise<CalendarRangeEvent[]> {
+): Promise<CalendarEventsPage> {
   const response = await fetch(calendarEventsUrl(params), { signal, headers: { Accept: "application/json" } });
   const body = await readBody(response, signal);
   if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
-  const events = body.ok ? eventsFromBody(body.value) : null;
-  if (!events) throw new CalendarEventsRequestError(MALFORMED_MESSAGE, response.status);
-  return events;
+  const page = body.ok ? pageFromBody(body.value) : null;
+  if (!page) throw new CalendarEventsRequestError(MALFORMED_MESSAGE, response.status);
+  return page;
 }
 
 /**

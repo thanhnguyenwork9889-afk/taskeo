@@ -5,6 +5,7 @@ import type { Project, ProjectStatus } from "@/domain/types";
 import type { CreateProjectInput, UpdateProjectInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 import { ensureSpaceFolderId, saveDriveFolderId } from "@/server/drive-folder-sync";
+import { detachDriveFolder, renameDriveFolder } from "@/server/google/drive-folder-lifecycle";
 import { provisionProjectFolder } from "@/server/google/drive-provision";
 
 // Chỉ đọc các cột `ProjectRecord` cần; không trả userId, order, driveFolderId, createdAt.
@@ -59,9 +60,18 @@ function pickProjectFields(input: UpdateProjectInput): ProjectFieldsData {
   };
 }
 
+function hasPrismaCode(error: unknown, code: string): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === code;
+}
+
 /** Lỗi vi phạm unique của Prisma (`P2002`); kiểm `code` để không phải import lớp lỗi của Prisma. */
 function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
+  return hasPrismaCode(error, "P2002");
+}
+
+/** Prisma không tìm thấy bản ghi cần xoá / sửa (`P2025`), ví dụ `delete` với `where` không khớp. */
+function isRecordNotFound(error: unknown): boolean {
+  return hasPrismaCode(error, "P2025");
 }
 
 async function spaceBelongsToUser(userId: string, spaceId: string): Promise<boolean> {
@@ -219,13 +229,24 @@ export async function createProject(
   return { ok: true, project: projectFromRecord(record) };
 }
 
-/** Sửa các trường gửi lên; dự án lạ → `not_found`, đổi tên trùng trong không gian → `conflict`. */
+/**
+ * Sửa các trường gửi lên; dự án lạ → `not_found`, đổi tên trùng trong không gian → `conflict`.
+ *
+ * Đổi tên (tên khác tên cũ) và dự án có `driveFolderId` → sau khi DB ghi thành công, đổi tên thư mục
+ * Drive theo tên đã lưu (`renameDriveFolder`, best-effort: không ném, tối đa ~10 s). `driveFolderId`
+ * lấy từ lần đọc **sau** update (như `updateSpace`), không phải lần đọc trước — thư mục có thể vừa
+ * được tạo lại giữa hai lần đọc. `projectFromRecord` chỉ chọn trường công khai, id không lọt ra. Nhánh
+ * `not_found` / `conflict` (kể cả P2002) không gọi Drive. Drive lỗi không đổi kết quả.
+ */
 export async function updateProject(
   userId: string,
   id: string,
   input: UpdateProjectInput,
 ): Promise<UpdateProjectResult> {
-  const current = await prisma.project.findFirst({ where: { id, userId }, select: { spaceId: true } });
+  const current = await prisma.project.findFirst({
+    where: { id, userId },
+    select: { spaceId: true, name: true },
+  });
   if (!current) return { ok: false, reason: "not_found" };
   if (input.name !== undefined && (await nameTaken(userId, current.spaceId, input.name, id))) {
     return { ok: false, reason: "conflict" };
@@ -239,12 +260,42 @@ export async function updateProject(
     throw error;
   }
 
-  const project = await getProject(userId, id);
-  return project ? { ok: true, project } : { ok: false, reason: "not_found" };
+  const updated = await prisma.project.findFirst({
+    where: { id, userId },
+    select: { ...projectSelect, driveFolderId: true },
+  });
+  if (!updated) return { ok: false, reason: "not_found" };
+  const project = projectFromRecord(updated);
+  if (input.name !== undefined && input.name !== current.name && updated.driveFolderId) {
+    await renameDriveFolder(userId, { folderId: updated.driveFolderId, name: project.name, kind: "project" });
+  }
+  return { ok: true, project };
 }
 
-/** Xoá dự án của người dùng; công việc giữ lại với `projectId = null` (`onDelete: SetNull`). */
+/**
+ * Xoá dự án của người dùng; công việc giữ lại với `projectId = null` (`onDelete: SetNull`).
+ *
+ * Đọc `name` + `driveFolderId` và xoá trong **một** lệnh (`delete` với `where: { id, userId }`, Prisma
+ * 6 cho phép trường không unique trong `where` của `delete`); không khớp (không có / của người khác)
+ * → Prisma ném `P2025` → `false`. Có thư mục Drive → `detachDriveFolder` với tên **cũ** (best-effort,
+ * không ném): thư mục được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)", không vào thùng rác.
+ *
+ * File nằm trong thư mục dự án được giữ lại sẽ không còn hiện trong app (thư mục không còn gắn với
+ * bản ghi nào); chuyển chúng về thư mục không gian nằm ngoài phạm vi T036.
+ */
 export async function deleteProject(userId: string, id: string): Promise<boolean> {
-  const { count } = await prisma.project.deleteMany({ where: { id, userId } });
-  return count > 0;
+  let deleted: { name: string; driveFolderId: string | null };
+  try {
+    deleted = await prisma.project.delete({
+      where: { id, userId },
+      select: { name: true, driveFolderId: true },
+    });
+  } catch (error) {
+    if (isRecordNotFound(error)) return false;
+    throw error;
+  }
+  if (deleted.driveFolderId) {
+    await detachDriveFolder(userId, { folderId: deleted.driveFolderId, name: deleted.name, kind: "project" });
+  }
+  return true;
 }

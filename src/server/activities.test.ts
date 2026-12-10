@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityRecord } from "@/domain/activity-record";
-import { ACTIVITY_MESSAGE } from "@/domain/labels";
+import { ACTIVITY_MESSAGE, ACTIVITY_TYPES } from "@/domain/labels";
 
 const db = vi.hoisted(() => ({
   activity: { findMany: vi.fn() },
@@ -30,14 +30,14 @@ beforeEach(() => {
 });
 
 describe("listActivities", () => {
-  it("lọc theo userId, sắp xếp mới nhất trước, cắt theo limit và chỉ chọn 5 cột", async () => {
+  it("lọc theo userId và type đã biết, sắp xếp mới nhất trước, cắt theo limit và chỉ chọn 5 cột", async () => {
     activity.findMany.mockResolvedValue([]);
 
-    await listActivities(USER, 25);
+    await listActivities(USER, { limit: 25 });
 
     expect(activity.findMany).toHaveBeenCalledTimes(1);
     expect(activity.findMany).toHaveBeenCalledWith({
-      where: { userId: USER },
+      where: { userId: USER, type: { in: [...ACTIVITY_TYPES] } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 25,
       select: { id: true, type: true, entityId: true, meta: true, createdAt: true },
@@ -46,20 +46,58 @@ describe("listActivities", () => {
     expect(args.select).not.toHaveProperty("userId");
   });
 
+  it("lọc type trong DB bằng đủ ACTIVITY_TYPES, để bản ghi type lạ không chiếm chỗ trong take (AC3)", async () => {
+    activity.findMany.mockResolvedValue([]);
+
+    await listActivities(USER, { limit: 200 });
+
+    const args = activity.findMany.mock.calls[0][0] as { where: { type: { in: string[] } } };
+    expect([...args.where.type.in].sort()).toEqual([...ACTIVITY_TYPES].sort());
+    expect(args.where.type.in).toHaveLength(ACTIVITY_TYPES.length);
+  });
+
+  it("có from → where.createdAt.gte đúng Date đã nhận (AC1)", async () => {
+    activity.findMany.mockResolvedValue([]);
+    const from = new Date("2026-12-02T17:00:00.000Z");
+
+    await listActivities(USER, { limit: 200, from });
+
+    expect(activity.findMany).toHaveBeenCalledWith({
+      where: { userId: USER, type: { in: [...ACTIVITY_TYPES] }, createdAt: { gte: from } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 200,
+      select: { id: true, type: true, entityId: true, meta: true, createdAt: true },
+    });
+    const args = activity.findMany.mock.calls[0][0] as { where: { createdAt: { gte: Date } } };
+    expect(args.where.createdAt.gte.toISOString()).toBe("2026-12-02T17:00:00.000Z");
+  });
+
+  it("không có from (hoặc from undefined) → where không có createdAt (AC6)", async () => {
+    activity.findMany.mockResolvedValue([]);
+
+    await listActivities(USER, { limit: 200 });
+    await listActivities(USER, { limit: 200, from: undefined });
+
+    for (const [args] of activity.findMany.mock.calls as [{ where: Record<string, unknown> }][]) {
+      expect(args.where).not.toHaveProperty("createdAt");
+      expect(args.where.userId).toBe(USER);
+    }
+  });
+
   it("trả mảng rỗng khi không có bản ghi", async () => {
     activity.findMany.mockResolvedValue([]);
 
-    await expect(listActivities(USER, 50)).resolves.toEqual([]);
+    await expect(listActivities(USER, { limit: 50 })).resolves.toEqual([]);
   });
 
-  it("loại bản ghi có type lạ và giữ nguyên thứ tự còn lại", async () => {
+  it("lưới cuối: vẫn loại bản ghi có type lạ lọt qua DB và giữ nguyên thứ tự còn lại", async () => {
     activity.findMany.mockResolvedValue([
       record({ id: "a3", type: "task_done" }),
       record({ id: "a2", type: "unknown_type" }),
       record({ id: "a1", type: "task_created" }),
     ]);
 
-    const result = await listActivities(USER, 50);
+    const result = await listActivities(USER, { limit: 50 });
 
     expect(result.map((item) => item.id)).toEqual(["a3", "a1"]);
   });
@@ -67,7 +105,7 @@ describe("listActivities", () => {
   it("kết quả chỉ có 5 trường, không lộ userId hay meta", async () => {
     activity.findMany.mockResolvedValue([{ ...record(), userId: USER }]);
 
-    const [item] = await listActivities(USER, 50);
+    const [item] = await listActivities(USER, { limit: 50 });
 
     expect(Object.keys(item).sort()).toEqual(["createdAt", "entityId", "id", "message", "type"]);
     expect(item).not.toHaveProperty("userId");
@@ -80,7 +118,7 @@ describe("listActivities", () => {
       record({ id: "a1", type: "task_done", meta: null }),
     ]);
 
-    const result = await listActivities(USER, 50);
+    const result = await listActivities(USER, { limit: 50 });
 
     expect(result).toEqual([
       {

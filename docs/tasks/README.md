@@ -1,8 +1,8 @@
 # Nhiệm vụ
 
-Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất trong bảng + 1.
+Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Trạng thái: `1-docs` … `7-final`, `done` (từ T046: ghi khi mở PR, nghĩa xong khi PR merge). Cột cuối: hash merge (nhiệm vụ merge ở máy, trước T046) hoặc link PR (từ T046).
 
-| Mã | Nhiệm vụ | Nhánh | Trạng thái | Merge vào develop |
+| Mã | Nhiệm vụ | Nhánh | Trạng thái | PR / merge |
 |---|---|---|---|---|
 | T000 | [Thiết lập quy trình nhiệm vụ](T000-task-workflow.md) | `chore/T000-task-workflow` | done | `828ef1f` |
 | T001 | [Đặt tên Taskeo + ba môi trường](T001-taskeo-environments.md) | `chore/T001-taskeo-environments` | done | `d3f97b9` |
@@ -38,6 +38,19 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T031 | [Sự kiện hạn chót: chống trùng, xoá theo không gian, sửa race](T031-calendar-event-followups.md) | `fix/T031-calendar-event-followups` | done | `7cfd996` |
 | T032 | [Hết cảnh báo instant "dropped segment", dời marker connection() về đúng trang (dòng T92)](T032-instant-dropped-segment.md) | `fix/T032-instant-dropped-segment` | done | `14da1f0` |
 | T033 | [UI gắn / bỏ gắn file Drive trong drawer công việc (dòng T82)](T033-task-drawer-drive-files.md) | `feat/T033-task-drawer-drive-files` | done | `2451c20` |
+| T034 | [Tab Tài liệu ở trang không gian / dự án dùng dữ liệu Drive thật (dòng T81)](T034-space-docs-drive.md) | `feat/T034-space-docs-drive` | done | `4620f77` |
+| T035 | [Bỏ gắn file ở không gian / dự án + lối tắt có file gốc bị xoá (dòng T83)](T035-project-file-unlink.md) | `feat/T035-project-file-unlink` | done | `a9cdd6c` |
+| T036 | [Đồng bộ thư mục Drive khi đổi tên / xoá không gian, dự án + thư mục trong thùng rác (dòng T84)](T036-drive-folder-sync.md) | `feat/T036-drive-folder-sync` | done | `408dd1e` |
+| T037 | [Làm mới danh sách file của Ctrl+K ngay sau khi tạo / gắn / bỏ gắn tài liệu (dòng T87)](T037-refresh-files-after-create.md) | `fix/T037-refresh-files-after-create` | done | `2132088` |
+| T038 | [Phân trang `events.list` cho lưới Lịch tuần / tháng (dòng T88)](T038-calendar-events-pagination.md) | `fix/T038-calendar-events-pagination` | done | `dc5a19e` |
+| T039 | [`GET /api/activities?from=` để thẻ Hoạt động không sót cảnh báo trần 200 (dòng T90)](T039-activities-from-param.md) | `feat/T039-activities-from-param` | done | `19ecc36` |
+| T040 | [Server ghi Activity `task_updated` khi sửa công việc (dòng T102)](T040-task-updated-activity.md) | `feat/T040-task-updated-activity` | done | `48b51ba` |
+| T041 | [Kiểm tay Tài liệu liên kết trong drawer công việc ở configured (dòng T108)](T041-drive-task-files-manual-check.md) | `test/T041-drive-task-files-manual-check` | done | `7727346` |
+| T042 | [Hạn chờ phía client cho GET danh sách file của công việc (dòng T110)](T042-task-files-fetch-timeout.md) | `fix/T042-task-files-fetch-timeout` | done | `e0cf745`, `e4f7fe8` |
+| T043 | [Kiểm tay đồng bộ thư mục Drive ở configured (dòng T111)](T043-drive-folder-sync-manual-check.md) | `test/T043-drive-folder-sync-manual-check` | done | `f3609a8` |
+| T044 | [Ghi Activity khi bật / tắt lịch, gắn / bỏ gắn file vào công việc (dòng T112)](T044-task-calendar-files-activity.md) | `feat/T044-task-calendar-files-activity` | done | `2f312a3` |
+| T045 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T045-vercel-preview-env.md) | `chore/T045-vercel-preview-env` | done | `e230232` |
+| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | done | |
 
 ## Việc chờ làm (backlog)
 

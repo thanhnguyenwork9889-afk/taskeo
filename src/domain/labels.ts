@@ -1,3 +1,4 @@
+import { RANGE_EVENTS_LIMIT } from "@/domain/calendar-events";
 import type { CalendarView } from "@/domain/calendar-window";
 import type { SearchGroupId } from "@/domain/search";
 import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/domain/types";
@@ -79,6 +80,21 @@ export const ATTACHED_LABEL = "Đã gắn";
 export const DETACHED_LABEL = "Đã bỏ gắn";
 export const ATTACHED_TITLE = "Lối tắt tới file gốc trên Drive, được gắn vào thư mục Taskeo";
 
+/** Nút gỡ lối tắt khỏi thư mục không gian / dự án (T035); lối tắt vào thùng rác Drive, file gốc không đổi. */
+export const UNLINK_LABEL = "Bỏ gắn";
+/** `aria-label` của nút bỏ gắn trên một dòng file. */
+export function unlinkAriaLabel(name: string): string {
+  return `${UNLINK_LABEL} ${name}`;
+}
+/** Câu báo sau khi bỏ gắn file khỏi không gian / dự án. */
+export function unlinkedMessage(name: string): string {
+  return `${DETACHED_LABEL} “${name}”`;
+}
+/** Nhãn thay "Đã gắn" khi file đích của lối tắt không còn mở được (T035). */
+export const TARGET_MISSING_LABEL = "File gốc đã bị xoá";
+export const TARGET_MISSING_TITLE =
+  "File gốc trên Drive đã bị xoá, vào thùng rác hoặc bạn không còn quyền mở. Bỏ gắn để dọn lối tắt này.";
+
 export const DOC_KIND_STYLE: Record<DocKind, string> = {
   doc: "bg-blue-50 text-blue-600",
   sheet: "bg-emerald-50 text-emerald-700",
@@ -117,6 +133,18 @@ export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
   { short: "T7", full: "Thứ Bảy" },
   { short: "CN", full: "Chủ nhật" },
 ];
+
+/**
+ * Ghi chú dưới lưới trang Lịch khi server đã đọc tới trần `limit` sự kiện mà Google vẫn còn trang
+ * (T038, cờ `truncated` của `GET /api/calendar/events`). Lịch xếp theo giờ bắt đầu nên phần bị
+ * bỏ là các ngày **cuối** cửa sổ.
+ */
+export function calendarTruncatedNote(limit: number): string {
+  return `Lịch quá dày: chỉ hiện tối đa ${limit} sự kiện đầu của khoảng này`;
+}
+
+/** Câu hiện trên trang Lịch, số lấy từ trần chung `RANGE_EVENTS_LIMIT` của `domain/calendar-events`. */
+export const CALENDAR_TRUNCATED_NOTE = calendarTruncatedNote(RANGE_EVENTS_LIMIT);
 
 /** Tiêu đề 4 nhóm kết quả của hộp thoại tìm kiếm Ctrl+K (T023), theo `SEARCH_GROUP_ORDER`. */
 export const SEARCH_GROUP_LABEL: Record<SearchGroupId, string> = {

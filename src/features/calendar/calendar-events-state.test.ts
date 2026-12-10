@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
 import { CalendarEventsRequestError } from "./calendar-events-api";
-import { calendarErrorInfo, calendarViewState, type CalendarStateInput } from "./calendar-events-state";
+import { calendarErrorInfo, calendarTruncated, calendarViewState, type CalendarStateInput } from "./calendar-events-state";
 
 const BASE: CalendarStateInput = {
   isDemo: false,
@@ -65,6 +65,30 @@ describe("calendarViewState", () => {
     ["xong, có sự kiện", { count: 7 }, "list"],
   ])("%s", (_label, override, expected) => {
     expect(calendarViewState({ ...BASE, ...override })).toBe(expected);
+  });
+});
+
+describe("calendarTruncated", () => {
+  it.each<[ReturnType<typeof calendarViewState>, boolean]>([
+    ["list", true],
+    ["empty", true],
+    ["demo", false],
+    ["connect", false],
+    ["loading", false],
+    ["error", false],
+  ])("trạng thái %s + dữ liệu bị cắt → %s", (state, expected) => {
+    expect(calendarTruncated(state, true)).toBe(expected);
+  });
+
+  it.each<ReturnType<typeof calendarViewState>>(["list", "empty", "demo", "connect", "loading", "error"])(
+    "trạng thái %s + dữ liệu không bị cắt → false",
+    (state) => {
+      expect(calendarTruncated(state, false)).toBe(false);
+    },
+  );
+
+  it("chưa có dữ liệu (undefined) → false", () => {
+    expect(calendarTruncated("list", undefined)).toBe(false);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   DRIVE_FILES_QUERY_KEY,
   WORKSPACE_QUERY_KEYS,
   apiProjectsQueryKey,
+  driveFileListKeys,
   driveFilesQueryKey,
   workspaceKeysToInvalidate,
   type WorkspaceWriteKind,
@@ -56,7 +57,7 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
     expect(isPrefixOf([...API_TASKS_QUERY_KEY], SEARCH_TASKS_QUERY_KEY)).toBe(false);
   });
 
-  it("danh sách export chốt cứng (T029 thêm khoá thẻ Hoạt động + workspace để invalidate)", async () => {
+  it("danh sách export chốt cứng (T029 thêm khoá thẻ Hoạt động + workspace, T037 thêm driveFileListKeys)", async () => {
     const queryKeys: Record<string, unknown> = await import("./query-keys");
     expect(Object.keys(queryKeys).sort()).toEqual([
       "API_ACTIVITIES_QUERY_KEY",
@@ -65,6 +66,7 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
       "DRIVE_FILES_QUERY_KEY",
       "WORKSPACE_QUERY_KEYS",
       "apiProjectsQueryKey",
+      "driveFileListKeys",
       "driveFilesQueryKey",
       "workspaceKeysToInvalidate",
     ]);
@@ -163,9 +165,9 @@ describe("WORKSPACE_QUERY_KEYS", () => {
 });
 
 describe("workspaceKeysToInvalidate", () => {
-  /** Các loại ghi mà server ghi Activity (gắn / bỏ gắn file công việc thì không, T028). */
-  const LOGGED_KINDS: WorkspaceWriteKind[] = ["space", "space-delete", "project", "project-delete", "task"];
-  const KINDS: WorkspaceWriteKind[] = [...LOGGED_KINDS, "task-files"];
+  /** Các loại ghi mà server ghi Activity (T044: gắn / bỏ gắn file công việc cũng ghi `task_updated`). */
+  const LOGGED_KINDS: WorkspaceWriteKind[] = ["space", "space-delete", "project", "project-delete", "task", "task-files"];
+  const KINDS: WorkspaceWriteKind[] = LOGGED_KINDS;
   const hashes = (kind: WorkspaceWriteKind) => workspaceKeysToInvalidate(kind).map((key) => hashKey(key));
   const has = (kind: WorkspaceWriteKind, key: readonly unknown[]) => hashes(kind).includes(hashKey(key));
 
@@ -177,17 +179,24 @@ describe("workspaceKeysToInvalidate", () => {
     for (const kind of KINDS) expect(new Set(hashes(kind)).size).toBe(hashes(kind).length);
   });
 
-  it("task-files (T033): đúng công việc workspace + công việc của thẻ Hoạt động", () => {
+  it("task-files (T033, T044): công việc + hoạt động của workspace và của thẻ Hoạt động", () => {
     expect(workspaceKeysToInvalidate("task-files")).toEqual([
       ["workspace", "tasks"],
+      ["workspace", "activities"],
       ["api-tasks"],
+      ["api-activities"],
     ]);
     expect(has("task-files", WORKSPACE_QUERY_KEYS.tasks)).toBe(true);
     expect(has("task-files", API_TASKS_QUERY_KEY)).toBe(true);
   });
 
-  it("task-files: không làm mới file Drive hay hoạt động (server không ghi Activity khi gắn file)", () => {
-    for (const key of [DRIVE_FILES_QUERY_KEY, WORKSPACE_QUERY_KEYS.activities, API_ACTIVITIES_QUERY_KEY]) {
+  it("task-files (T044): làm mới hai khoá activities vì server ghi task_updated khi gắn / bỏ gắn file", () => {
+    expect(has("task-files", WORKSPACE_QUERY_KEYS.activities)).toBe(true);
+    expect(has("task-files", API_ACTIVITIES_QUERY_KEY)).toBe(true);
+  });
+
+  it("task-files: không làm mới file Drive hay tìm kiếm (chỉ đổi Task.linkedFileIds, không đổi chỉ mục file)", () => {
+    for (const key of [DRIVE_FILES_QUERY_KEY, SEARCH_FILES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX]) {
       expect(has("task-files", key)).toBe(false);
     }
   });
@@ -196,12 +205,21 @@ describe("workspaceKeysToInvalidate", () => {
     const first = workspaceKeysToInvalidate("task-files") as unknown[][];
     expect(first).not.toBe(workspaceKeysToInvalidate("task-files"));
     expect(first[0]).not.toBe(WORKSPACE_QUERY_KEYS.tasks);
-    expect(first[1]).not.toBe(API_TASKS_QUERY_KEY);
+    expect(first[1]).not.toBe(WORKSPACE_QUERY_KEYS.activities);
+    expect(first[2]).not.toBe(API_TASKS_QUERY_KEY);
+    expect(first[3]).not.toBe(API_ACTIVITIES_QUERY_KEY);
     first[0].push("hỏng");
+    first[3].push("hỏng");
     first.push(["lạ"]);
-    expect(workspaceKeysToInvalidate("task-files")).toEqual([["workspace", "tasks"], ["api-tasks"]]);
+    expect(workspaceKeysToInvalidate("task-files")).toEqual([
+      ["workspace", "tasks"],
+      ["workspace", "activities"],
+      ["api-tasks"],
+      ["api-activities"],
+    ]);
     expect(WORKSPACE_QUERY_KEYS.tasks).toEqual(["workspace", "tasks"]);
     expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
+    expect(API_ACTIVITIES_QUERY_KEY).toEqual(["api-activities"]);
   });
 
   it("space: không gian + danh sách của hộp thoại tạo tài liệu + tìm kiếm không gian", () => {
@@ -262,5 +280,42 @@ describe("workspaceKeysToInvalidate", () => {
     expect(workspaceKeysToInvalidate("task")).toHaveLength(5);
     expect(WORKSPACE_QUERY_KEYS.tasks).toEqual(["workspace", "tasks"]);
     expect(workspaceKeysToInvalidate("task")[2]).not.toBe(API_TASKS_QUERY_KEY);
+  });
+});
+
+describe("driveFileListKeys (T037)", () => {
+  // Hộp thoại Ctrl+K giữ khoá riêng `["search","files"]` (T023 · R1), nên invalidate mỗi tiền tố
+  // `drive-files` từng để danh sách Tài liệu của hộp thoại trễ tới 60 s. Nguồn này liệt kê cả hai.
+  const keys = () => driveFileListKeys() as unknown[][];
+
+  it("đúng hai khoá: tiền tố drive-files và khoá file của hộp thoại tìm kiếm", () => {
+    expect(driveFileListKeys()).toEqual([["drive-files"], ["search", "files"]]);
+  });
+
+  it("trả mảng mới mỗi lần: sửa kết quả không ảnh hưởng lần gọi sau hay hằng khoá", () => {
+    const first = keys();
+    expect(first).not.toBe(driveFileListKeys());
+    expect(first[0]).not.toBe(DRIVE_FILES_QUERY_KEY);
+    expect(first[1]).not.toBe(SEARCH_FILES_QUERY_KEY);
+    first[0].push("hỏng");
+    first[1].push("hỏng");
+    first.push(["lạ"]);
+    expect(driveFileListKeys()).toEqual([["drive-files"], ["search", "files"]]);
+    expect(DRIVE_FILES_QUERY_KEY).toEqual(["drive-files"]);
+    expect(SEARCH_FILES_QUERY_KEY).toEqual(["search", "files"]);
+  });
+
+  it("khớp tiền tố danh sách file của /docs và của hộp thoại tìm kiếm", () => {
+    const docsFiles = driveFilesQueryKey({ kind: undefined, limit: 100 });
+    expect(keys().some((key) => isPrefixOf(key, docsFiles))).toBe(true);
+    expect(keys().some((key) => isPrefixOf(key, SEARCH_FILES_QUERY_KEY))).toBe(true);
+  });
+
+  it("không làm mới công việc / không gian / dự án của hộp thoại tìm kiếm", () => {
+    for (const other of [SEARCH_TASKS_QUERY_KEY, SEARCH_SPACES_QUERY_KEY, SEARCH_PROJECTS_QUERY_KEY]) {
+      for (const key of keys()) expect(isPrefixOf(key, other)).toBe(false);
+    }
+    const hashes = keys().map((key) => hashKey(key));
+    expect(hashes).not.toContain(hashKey(SEARCH_QUERY_KEY_PREFIX));
   });
 });

@@ -221,12 +221,12 @@ describe("postAttachFile", () => {
     expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
   });
 
-  it("mặc định hạn chờ 45 s", async () => {
+  it("mặc định hạn chờ 60 s", async () => {
     const spy = vi.spyOn(AbortSignal, "timeout");
     stubFetch(jsonResponse({ data: { file: FILE } }, 201));
     await postAttachFile(body);
-    expect(ATTACH_FILE_CLIENT_TIMEOUT_MS).toBe(45_000);
-    expect(spy).toHaveBeenCalledWith(45_000);
+    expect(ATTACH_FILE_CLIENT_TIMEOUT_MS).toBe(60_000);
+    expect(spy).toHaveBeenCalledWith(60_000);
   });
 
   it("lỗi mạng khác → ném lại nguyên lỗi", async () => {

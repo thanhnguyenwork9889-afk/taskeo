@@ -19,6 +19,7 @@ export function useDriveFiles(params: DriveFilesParams, { enabled }: { enabled: 
 /**
  * Danh sách file Drive cho một màn hình: gọi API (chỉ khi configured + đã kết nối Drive),
  * lọc theo ô tìm kiếm, và chọn trạng thái hiển thị. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
+ * `total` = số file API trả về **trước** khi lọc tìm kiếm (số đếm của trang không gian / dự án, T034).
  */
 export function useDriveFileList(params: DriveFilesParams, query: string) {
   const { isDemo, driveConnected } = useViewer();
@@ -32,5 +33,5 @@ export function useDriveFileList(params: DriveFilesParams, query: string) {
     hasData: result.data !== undefined,
     count: files.length,
   });
-  return { state, files, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
+  return { state, files, total: result.data?.length ?? 0, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
 }

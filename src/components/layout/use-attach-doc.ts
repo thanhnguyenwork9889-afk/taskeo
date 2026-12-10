@@ -4,13 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ATTACHED_LABEL } from "@/domain/labels";
 import { buildAttachFileBody, postAttachFile } from "./attach-doc-api";
 import { attachErrorMessage, type AttachPhase } from "./attach-doc-state";
-import { DRIVE_FILES_QUERY_KEY } from "./query-keys";
+import { invalidateDriveFileLists } from "./invalidate-drive-files";
 import { useUI } from "./ui-context";
 import { useDrivePicker } from "./use-drive-picker";
 
 // Luồng "Chọn từ Google Drive" của hộp thoại gắn file (T018, configured). Phần Picker (nạp script, token,
 // pha, hủy, unmount) ở `use-drive-picker.ts` (tách ở T033); ở đây chỉ còn việc gửi file đã chọn tới
-// `POST /api/files/attach` (tạo lối tắt), làm mới danh sách file Drive, báo và đóng hộp thoại.
+// `POST /api/files/attach` (tạo lối tắt), làm mới mọi danh sách file Drive (kể cả Ctrl+K, T037), báo và đóng
+// hộp thoại.
 
 /** Không gian / dự án ghi lại lúc bấm nút; `projectId` rỗng = không gắn dự án. */
 export interface AttachTarget {
@@ -42,7 +43,7 @@ export function useAttachDoc({ onDone }: UseAttachDocOptions): AttachDoc {
       async (picked) => {
         const file = await postAttachFile(buildAttachFileBody({ driveFileId: picked.id, ...target }));
         // Lối tắt đã tạo: làm mới danh sách kể cả khi hộp thoại đã bị gỡ.
-        void queryClient.invalidateQueries({ queryKey: DRIVE_FILES_QUERY_KEY });
+        void invalidateDriveFileLists(queryClient);
         return file;
       },
       (file) => {

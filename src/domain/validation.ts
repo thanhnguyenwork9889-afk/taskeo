@@ -214,13 +214,26 @@ function queryLimitSchema(max: number, fallback: number) {
     );
 }
 
+/**
+ * Mốc thời gian trong query (T039): ISO 8601 **bắt buộc** có múi giờ (`Z` hoặc `±hh:mm`) và có giây,
+ * để server không phải đoán giờ địa phương của ai. `z.iso.datetime` đã chặn ngày không tồn tại
+ * (`2026-02-31`), giờ `24`, lệch `+24:00`. Rỗng → `undefined`; hợp lệ → `Date`.
+ */
+const queryInstantSchema = emptyToUndefined(
+  z.iso
+    .datetime({ offset: true, message: "from phải là mốc thời gian ISO 8601 có múi giờ" })
+    .transform((value) => new Date(value)),
+);
+
 /** Query đọc nhật ký hoạt động. Không strict: key lạ bị bỏ qua. */
 export const listActivitiesQuerySchema = z.object({
   limit: queryLimitSchema(ACTIVITY_LIST_MAX, ACTIVITY_LIST_DEFAULT),
+  /** Chỉ lấy hoạt động có `createdAt >= from`. */
+  from: queryInstantSchema,
 });
 
 /** Danh sách key query mà `GET /api/activities` đọc. */
-export const LIST_ACTIVITIES_QUERY_KEYS = ["limit"] as const;
+export const LIST_ACTIVITIES_QUERY_KEYS = ["limit", "from"] as const;
 
 export type ListActivitiesQuery = z.infer<typeof listActivitiesQuerySchema>;
 

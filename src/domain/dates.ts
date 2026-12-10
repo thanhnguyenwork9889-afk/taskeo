@@ -18,6 +18,15 @@ export function parseISODate(date: ISODate): Date {
   return new Date(year, month - 1, day, 12);
 }
 
+/**
+ * 0 giờ (giờ máy) của ngày YYYY-MM-DD, đổi ra mốc UTC dạng ISO 8601 (`…Z`).
+ * Dùng làm `?from=` để server lọc đúng ngày theo lịch của người dùng (T039).
+ */
+export function startOfLocalDayIso(date: ISODate): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0).toISOString();
+}
+
 /** Khoảng năm nhận cho hạn chót (Postgres không có năm 0; chặn ngày vô lý trước khi tới DB). */
 export const DUE_YEAR_MIN = 1900;
 export const DUE_YEAR_MAX = 2100;

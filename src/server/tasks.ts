@@ -1,11 +1,12 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { activityRows, taskActivityTypes } from "@/domain/activity-record";
+import { activityRows, taskActivityTypes, type NewActivityRow } from "@/domain/activity-record";
 import { dueDateToDb } from "@/domain/project-record";
 import { MAX_FILES_PER_TASK } from "@/domain/task-files";
 import { completedAtFor } from "@/domain/task-completion";
 import { taskFromRecord } from "@/domain/task-record";
-import type { Priority, Task, TaskStatus } from "@/domain/types";
+import { taskUpdateMessage, type TaskUpdateMessageChanges } from "@/domain/task-update-message";
+import type { ActivityType, Priority, Task, TaskStatus } from "@/domain/types";
 import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from "@/domain/validation";
 import { prisma } from "@/server/db";
 
@@ -84,9 +85,29 @@ function isForeignKeyViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2003";
 }
 
-/** Không gian của dự án nếu dự án thuộc người dùng; `null` khi không có hoặc của người khác. */
-async function projectSpaceId(userId: string, projectId: string): Promise<{ spaceId: string } | null> {
-  return prisma.project.findFirst({ where: { id: projectId, userId }, select: { spaceId: true } });
+/**
+ * Không gian và tên của dự án nếu dự án thuộc người dùng; `null` khi không có hoặc của người khác.
+ * `name` dùng cho câu activity "Chuyển đến dự án <tên>" của `updateTask` (cùng một truy vấn).
+ */
+async function projectSpaceId(userId: string, projectId: string): Promise<{ spaceId: string; name: string } | null> {
+  return prisma.project.findFirst({ where: { id: projectId, userId }, select: { spaceId: true, name: true } });
+}
+
+/**
+ * Các trường dùng dựng câu `task_updated`, chỉ gồm trường THỰC SỰ được ghi: title / description /
+ * priority / dueDate / projectId theo input (giá trị thô chỉ cần khác `undefined`), status chỉ khi
+ * `data.status` có mặt (status trùng status cũ đã bị bỏ khỏi `data`).
+ */
+function messageChanges(input: UpdateTaskInput, data: TaskUpdateData): TaskUpdateMessageChanges {
+  const { title, description, priority, dueDate } = input;
+  return {
+    ...(title !== undefined && { title }),
+    ...(description !== undefined && { description }),
+    ...(priority !== undefined && { priority }),
+    ...(dueDate !== undefined && { dueDate }),
+    ...(data.projectId !== undefined && { projectId: data.projectId }),
+    ...(data.status !== undefined && { status: data.status }),
+  };
 }
 
 async function spaceBelongsToUser(userId: string, spaceId: string): Promise<boolean> {
@@ -182,8 +203,41 @@ export async function createTask(userId: string, input: CreateTaskInput, now: Da
 }
 
 /**
+ * `updateMany` rồi ghi `activities` trong cùng `$transaction` (lỗi ném ra → Prisma rollback cả hai).
+ * count 0 (bị xoá / của người khác) → `not_found`, không ghi activity; P2003 từ `updateMany` → `invalid_project`;
+ * lỗi khác (kể cả P2003 từ `createMany`) ném lại.
+ */
+async function writeTaskUpdate(
+  userId: string,
+  id: string,
+  data: TaskUpdateData,
+  activities: NewActivityRow[],
+): Promise<"ok" | "not_found" | "invalid_project"> {
+  // Pha đang chạy khi lỗi ném ra. Không bắt lỗi rồi chạy tiếp trong callback: Postgres đã abort transaction.
+  let step: "task" | "activity" = "task";
+  try {
+    // Trong callback chỉ gọi `tx.*`; count 0 → thoát trước khi ghi activity.
+    const updated = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.task.updateMany({ where: { id, userId }, data });
+      if (count === 0) return false;
+      step = "activity";
+      await tx.activity.createMany({ data: activities });
+      return true;
+    });
+    return updated ? "ok" : "not_found";
+  } catch (error) {
+    // Chỉ P2003 từ `updateMany` (khoá ngoại `Task.projectId`: dự án bị xoá giữa bước kiểm và bước ghi)
+    // → `invalid_project`. P2003 từ `createMany` (khoá ngoại `Activity.userId`: user bị xoá) ném lại → 500.
+    if (step === "task" && isForeignKeyViolation(error)) return "invalid_project";
+    throw error;
+  }
+}
+
+/**
  * Sửa các trường gửi lên trong MỘT `updateMany`. Đổi `projectId` → `spaceId` theo dự án;
  * `projectId: null` → rời dự án, giữ `spaceId`. `completedAt` chỉ đổi khi `status` gửi lên khác status hiện tại.
+ * Có gì để ghi → cùng `$transaction` ghi `task_updated` (câu theo `taskUpdateMessage`) và thêm `task_done`
+ * khi chuyển sang DONE, cùng `createdAt = now`, `task_updated` trước.
  */
 export async function updateTask(
   userId: string,
@@ -197,10 +251,12 @@ export async function updateTask(
   if (!current) return { ok: false, reason: "not_found" };
 
   let data: TaskUpdateData = pickTaskFields(input);
+  let projectName: string | null = null;
   if (typeof input.projectId === "string") {
     const project = await projectSpaceId(userId, input.projectId);
     if (!project) return { ok: false, reason: "invalid_project" };
     data = { ...data, projectId: input.projectId, spaceId: project.spaceId };
+    projectName = project.name;
   } else if (input.projectId === null) {
     data = { ...data, projectId: null };
   }
@@ -210,28 +266,14 @@ export async function updateTask(
     data = { ...data, status: input.status, completedAt };
   }
 
-  // Chỉ ghi activity khi status thực sự được ghi (DONE → DONE đã bị bỏ ở trên).
-  const activityTypes = data.status !== undefined ? taskActivityTypes(current.status, data.status) : [];
-
-  // Không có gì để ghi (vd chỉ gửi status như cũ): bỏ qua updateMany (và transaction) để không phụ thuộc
-  // cách Prisma xử lý `data: {}` (count, @updatedAt); getTask bên dưới vẫn trả not_found nếu bị xoá giữa chừng.
+  // Không có gì để ghi (vd chỉ gửi status như cũ): bỏ qua updateMany, transaction và activity để không
+  // phụ thuộc cách Prisma xử lý `data: {}` (count, @updatedAt); getTask bên dưới vẫn trả not_found
+  // nếu bị xoá giữa chừng.
   if (Object.keys(data).length > 0) {
-    try {
-      // Trong callback chỉ gọi `tx.*`; count 0 → thoát trước khi ghi activity.
-      const updated = await prisma.$transaction(async (tx) => {
-        const { count } = await tx.task.updateMany({ where: { id, userId }, data });
-        if (count === 0) return false;
-        if (activityTypes.length > 0) {
-          await tx.activity.createMany({ data: activityRows(userId, id, activityTypes, now) });
-        }
-        return true;
-      });
-      if (!updated) return { ok: false, reason: "not_found" };
-    } catch (error) {
-      // Dự án bị xoá giữa bước kiểm và bước ghi → khoá ngoại báo P2003.
-      if (isForeignKeyViolation(error)) return { ok: false, reason: "invalid_project" };
-      throw error;
-    }
+    const types: ActivityType[] = ["task_updated", ...taskActivityTypes(current.status, data.status)];
+    const message = taskUpdateMessage(messageChanges(input, data), { projectName });
+    const outcome = await writeTaskUpdate(userId, id, data, activityRows(userId, id, types, now, { task_updated: message }));
+    if (outcome !== "ok") return { ok: false, reason: outcome };
   }
 
   const task = await getTask(userId, id);

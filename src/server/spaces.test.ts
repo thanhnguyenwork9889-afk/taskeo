@@ -8,7 +8,7 @@ const space = vi.hoisted(() => ({
   count: vi.fn(),
   create: vi.fn(),
   updateMany: vi.fn(),
-  deleteMany: vi.fn(),
+  delete: vi.fn(),
 }));
 
 vi.mock("@/server/db", () => ({ prisma: { space } }));
@@ -16,6 +16,13 @@ vi.mock("@/server/db", () => ({ prisma: { space } }));
 const provisionSpaceFolder = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/google/drive-provision", () => ({ provisionSpaceFolder }));
+
+const { renameDriveFolder, detachDriveFolder } = vi.hoisted(() => ({
+  renameDriveFolder: vi.fn(),
+  detachDriveFolder: vi.fn(),
+}));
+
+vi.mock("@/server/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
 
 import { createSpace, deleteSpace, getSpace, listSpaces, MAX_SPACES, updateSpace } from "./spaces";
 
@@ -37,7 +44,13 @@ beforeEach(() => {
   vi.resetAllMocks();
   // Mặc định Drive không tạo được thư mục (chưa kết nối / thiếu scope).
   provisionSpaceFolder.mockResolvedValue(null);
+  renameDriveFolder.mockResolvedValue(undefined);
+  detachDriveFolder.mockResolvedValue(undefined);
 });
+
+function prismaError(code: string): Error {
+  return Object.assign(new Error(`Prisma ${code}`), { code });
+}
 
 describe("listSpaces", () => {
   it("lọc theo userId, sắp theo order rồi createdAt và map qua spaceFromRecord", async () => {
@@ -240,7 +253,7 @@ describe("createSpace · thư mục Drive", () => {
 describe("updateSpace", () => {
   it("chỉ gửi trường có mặt, lọc theo id + userId rồi đọc lại", async () => {
     space.updateMany.mockResolvedValue({ count: 1 });
-    space.findFirst.mockResolvedValue(record({ name: "Đổi tên" }));
+    space.findFirst.mockResolvedValueOnce({ name: "Cũ" }).mockResolvedValueOnce(record({ name: "Đổi tên" }));
 
     const result = await updateSpace(USER, "s1", { name: "Đổi tên", description: undefined });
 
@@ -248,7 +261,8 @@ describe("updateSpace", () => {
     expect(args.where).toEqual({ id: "s1", userId: USER });
     expect(args.data).toEqual({ name: "Đổi tên" });
     expect(Object.keys(args.data)).toEqual(["name"]);
-    expect(space.findFirst.mock.calls[0][0].where).toEqual({ id: "s1", userId: USER });
+    expect(space.findFirst).toHaveBeenCalledTimes(2);
+    for (const [args] of space.findFirst.mock.calls) expect(args.where).toEqual({ id: "s1", userId: USER });
     expect(result?.name).toBe("Đổi tên");
   });
 
@@ -278,22 +292,115 @@ describe("updateSpace", () => {
   it("trả null và không đọc lại khi không cập nhật được bản ghi nào", async () => {
     space.updateMany.mockResolvedValue({ count: 0 });
 
-    expect(await updateSpace(USER, "s-other", { name: "X" })).toBeNull();
+    expect(await updateSpace(USER, "s-other", { icon: "heart" })).toBeNull();
     expect(space.findFirst).not.toHaveBeenCalled();
   });
 });
 
-describe("deleteSpace", () => {
-  it("xoá theo id + userId, trả true khi có bản ghi bị xoá", async () => {
-    space.deleteMany.mockResolvedValue({ count: 1 });
+describe("updateSpace · thư mục Drive", () => {
+  it("đổi tên và có driveFolderId → renameDriveFolder với tên mới đã lưu, kind space", async () => {
+    space.findFirst
+      .mockResolvedValueOnce({ name: "Tên cũ" })
+      .mockResolvedValueOnce(record({ name: "Tên mới", driveFolderId: "folder-1" }));
+    space.updateMany.mockResolvedValue({ count: 1 });
 
-    expect(await deleteSpace(USER, "s1")).toBe(true);
-    expect(space.deleteMany.mock.calls[0][0].where).toEqual({ id: "s1", userId: USER });
+    const result = await updateSpace(USER, "s1", { name: "Tên mới" });
+
+    const pre = space.findFirst.mock.calls[0][0];
+    expect(pre.where).toEqual({ id: "s1", userId: USER });
+    expect(pre.select).toEqual({ name: true });
+    expect(space.findFirst.mock.invocationCallOrder[0]).toBeLessThan(space.updateMany.mock.invocationCallOrder[0]);
+    expect(renameDriveFolder).toHaveBeenCalledTimes(1);
+    expect(renameDriveFolder).toHaveBeenCalledWith(USER, { folderId: "folder-1", name: "Tên mới", kind: "space" });
+    expect(space.updateMany.mock.invocationCallOrder[0]).toBeLessThan(renameDriveFolder.mock.invocationCallOrder[0]);
+    expect(result).toEqual(expect.objectContaining({ id: "s1", name: "Tên mới", driveFolderId: "folder-1" }));
   });
 
-  it("trả false khi id không thuộc người dùng", async () => {
-    space.deleteMany.mockResolvedValue({ count: 0 });
+  it("không có name trong input → không đọc trước, không rename", async () => {
+    space.updateMany.mockResolvedValue({ count: 1 });
+    space.findFirst.mockResolvedValue(record({ driveFolderId: "folder-1" }));
+
+    await updateSpace(USER, "s1", { icon: "heart" });
+
+    expect(space.findFirst).toHaveBeenCalledTimes(1);
+    expect(space.findFirst.mock.calls[0][0].select).not.toEqual({ name: true });
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("tên giữ nguyên → không rename", async () => {
+    space.findFirst
+      .mockResolvedValueOnce({ name: "Công việc" })
+      .mockResolvedValueOnce(record({ name: "Công việc", driveFolderId: "folder-1" }));
+    space.updateMany.mockResolvedValue({ count: 1 });
+
+    await updateSpace(USER, "s1", { name: "Công việc" });
+
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("driveFolderId null → không rename", async () => {
+    space.findFirst
+      .mockResolvedValueOnce({ name: "Tên cũ" })
+      .mockResolvedValueOnce(record({ name: "Tên mới", driveFolderId: null }));
+    space.updateMany.mockResolvedValue({ count: 1 });
+
+    await updateSpace(USER, "s1", { name: "Tên mới" });
+
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("updateMany count 0 → null, không rename", async () => {
+    space.findFirst.mockResolvedValueOnce(null);
+    space.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await updateSpace(USER, "s-other", { name: "X" })).toBeNull();
+    expect(space.findFirst).toHaveBeenCalledTimes(1);
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteSpace", () => {
+  it("xoá theo id + userId, chọn name + driveFolderId, trả true", async () => {
+    space.delete.mockResolvedValue({ name: "Công việc", driveFolderId: null });
+
+    expect(await deleteSpace(USER, "s1")).toBe(true);
+    expect(space.delete).toHaveBeenCalledTimes(1);
+    expect(space.delete.mock.calls[0][0]).toEqual({
+      where: { id: "s1", userId: USER },
+      select: { name: true, driveFolderId: true },
+    });
+  });
+
+  it("có driveFolderId → detachDriveFolder với tên cũ (của bản ghi bị xoá), kind space", async () => {
+    space.delete.mockResolvedValue({ name: "Tên trong DB", driveFolderId: "folder-1" });
+
+    expect(await deleteSpace(USER, "s1")).toBe(true);
+    expect(detachDriveFolder).toHaveBeenCalledTimes(1);
+    expect(detachDriveFolder).toHaveBeenCalledWith(USER, { folderId: "folder-1", name: "Tên trong DB", kind: "space" });
+    expect(space.delete.mock.invocationCallOrder[0]).toBeLessThan(detachDriveFolder.mock.invocationCallOrder[0]);
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("không có driveFolderId → không detach", async () => {
+    space.delete.mockResolvedValue({ name: "Công việc", driveFolderId: null });
+
+    expect(await deleteSpace(USER, "s1")).toBe(true);
+    expect(detachDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("P2025 (không thấy / id của người khác) → false, không gọi Drive", async () => {
+    space.delete.mockRejectedValue(prismaError("P2025"));
 
     expect(await deleteSpace(USER, "s-other")).toBe(false);
+    expect(detachDriveFolder).not.toHaveBeenCalled();
+    expect(renameDriveFolder).not.toHaveBeenCalled();
+  });
+
+  it("lỗi DB khác → ném, không gọi Drive", async () => {
+    const error = prismaError("P1001");
+    space.delete.mockRejectedValue(error);
+
+    await expect(deleteSpace(USER, "s1")).rejects.toBe(error);
+    expect(detachDriveFolder).not.toHaveBeenCalled();
   });
 });

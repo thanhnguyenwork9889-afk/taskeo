@@ -85,6 +85,17 @@ describe("resolveAppEnv", () => {
     expect(act).toThrow(/development, production/);
   });
 
+  it("NEXT_PUBLIC_APP_ENV=development wins over NEXT_PUBLIC_VERCEL_ENV=preview (standard Preview)", () => {
+    // Arrange
+    const input = { appEnv: "development", vercelEnv: "preview", nodeEnv: "production" };
+
+    // Act
+    const result = resolveAppEnv(input);
+
+    // Assert
+    expect(result).toBe("development");
+  });
+
   it("treats a Vercel Preview deployment as production (strictest mode)", () => {
     // Arrange
     const input = { vercelEnv: "preview" };

@@ -6,6 +6,7 @@ import type { CalendarWindowRange } from "@/domain/calendar-window";
 import type { ISODate } from "@/domain/types";
 import { TaskListRow } from "@/features/tasks/task-list-row";
 import { APP_NAME } from "@/config/app";
+import { CALENDAR_TRUNCATED_NOTE } from "@/domain/labels";
 import { useWorkspace } from "@/store/workspace-store";
 import { card, cx } from "@/components/ui/styles";
 import { calendarPageTitle } from "./calendar-params";
@@ -65,7 +66,7 @@ function CalendarGrid({ view, cells, byDay }: CalendarGridProps & Pick<CalendarW
  * vẽ lưới, chỉ thêm một dòng chữ.
  */
 function CalendarBody({ params }: { params: CalendarWindowParams }) {
-  const { state, cells, byDay, error, retry, retrying } = useCalendarEvents(params);
+  const { state, cells, byDay, truncated, error, retry, retrying } = useCalendarEvents(params);
   if (state === "connect") return <CalendarPageConnectPrompt />;
   if (state === "loading") return <CalendarGridSkeleton view={params.view} />;
   if (state === "error") return <CalendarRangeError error={error} onRetry={retry} retrying={retrying} />;
@@ -74,6 +75,7 @@ function CalendarBody({ params }: { params: CalendarWindowParams }) {
       <CalendarGrid view={params.view} cells={cells} byDay={byDay} />
       {state === "demo" && <p className="text-xs text-muted">Dữ liệu mẫu · Chưa kết nối Google Calendar</p>}
       {state === "empty" && <CalendarEmptyNote view={params.view} />}
+      {truncated && <p className="text-xs text-muted">{CALENDAR_TRUNCATED_NOTE}</p>}
     </div>
   );
 }

@@ -3,13 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/domain/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
-import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
+import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
 import { PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
+import { TASK_FILES_LOAD_TIMEOUT_MS } from "./task-files-api";
 import { TaskKanban } from "./task-kanban";
 
 // Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.
@@ -442,6 +443,39 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(2);
   });
 
+  it("GET file của công việc treo → quá hạn hiện khối lỗi + Thử lại, không kẹt khung chờ (T042 · P4)", async () => {
+    // Chỉ hạn của GET danh sách hết ngay; mọi `AbortSignal.timeout` khác giữ bản gốc.
+    const original = AbortSignal.timeout.bind(AbortSignal);
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      ms === TASK_FILES_LOAD_TIMEOUT_MS ? AbortSignal.abort(new DOMException("t", "TimeoutError")) : original(ms),
+    );
+    try {
+      const server = fakeServer(() => undefined);
+      // GET danh sách treo tới khi signal abort rồi reject bằng lý do của signal; request khác qua server giả.
+      const hanging = vi.fn((init: RequestInit) => {
+        const { signal } = init;
+        return new Promise<Response>((_, reject) => {
+          if (!signal) return;
+          if (signal.aborted) return reject(signal.reason);
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      });
+      vi.stubGlobal("fetch", (input: RequestInfo | URL, init: RequestInit = {}) =>
+        String(input) === TASK_FILES_URL && (init.method ?? "GET") === "GET" ? hanging(init) : server.fetchMock(input, init),
+      );
+      renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
+
+      // Quá hạn phía client không thử lại (T042 · P6) → khối lỗi hiện ngay sau lần gọi đầu.
+      const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 3000 });
+      const alert = retry.closest("[role=alert]");
+      expect(alert).toHaveTextContent("Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.");
+      expect(screen.queryByRole("status", { name: "Đang tải tài liệu" })).not.toBeInTheDocument();
+      expect(hanging).toHaveBeenCalledTimes(1);
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
   it("Picker đang nạp / đang chọn → ô chọn và nút X khoá, section aria-busy (R1)", async () => {
     resetFakePicker();
     vi.stubGlobal("google", { picker: {} });
@@ -638,6 +672,62 @@ describe("TaskDrawer · configured · lịch", () => {
   });
 });
 
+// F1 (T041 · P2): hai section anh em (lịch / tài liệu) từng cùng `key={task.id}` → React báo
+// "Encountered two children with the same key" mỗi lần drawer render ở configured.
+// TASK_2 phải có dueDate: không có hạn thì công tắc lịch luôn khoá, `waitFor(toBeEnabled)` ở ca 2 sẽ không bao giờ qua.
+const TASK_2 = { ...TASK, id: "t2", title: "Chốt ngân sách", dueDate: "2026-12-20" };
+const LINKED_T2: TaskFileItem = { ...LINKED, driveFileId: "drivefile_0009", name: "Ngân sách 2027", url: null };
+
+function duplicateKeyErrors(spy: { mock: { calls: unknown[][] } }) {
+  return spy.mock.calls.filter((args) => args.some((a) => typeof a === "string" && a.includes("same key")));
+}
+
+describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
+  it("render drawer configured không có console.error trùng key", async () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      const server = fakeServer(() => undefined);
+      server.db.taskFiles = [LINKED];
+      renderInShell(<Drawer id="t1" />, { ...CONFIGURED, driveConnected: true });
+
+      expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
+      expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
+      expect(duplicateKeyErrors(errors)).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("đổi công việc → section lịch remount (công tắc không kẹt theo PUT cũ), section tài liệu hiện file của việc mới", async () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      // Cố ý treo PUT lịch của t1 mãi để công tắc t1 kẹt ở "đang gửi"; RTL unmount + unstubGlobals dọn sau test.
+      const gate = new Promise<void>(() => {});
+      const server = fakeServer((url, init) => {
+        if (url === "/api/tasks/t2/files" && (init.method ?? "GET") === "GET") return json({ data: { files: [LINKED_T2] }, error: null });
+        return calendarOk(server.db, gate)(url, init);
+      });
+      server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }, TASK_2];
+      server.db.taskFiles = [LINKED];
+      const { rerender } = renderInShell(<Drawer id="t1" />, { ...CONFIGURED, driveConnected: true });
+
+      await screen.findByRole("link", { name: LINKED.name });
+      await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeDisabled());
+
+      rerender(<Drawer id="t2" />);
+
+      expect(await screen.findByText(LINKED_T2.name)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
+      expect(screen.getByLabelText("Tên công việc")).toHaveValue("Chốt ngân sách");
+      expect(duplicateKeyErrors(errors)).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
 describe("TaskDrawer · demo", () => {
   it("vẫn có công tắc lịch và phần tài liệu liên kết cũ, không gọi API (không có /api/tasks/*/files)", async () => {
     const fetchMock = vi.fn();
@@ -674,6 +764,35 @@ describe("TaskDrawer · demo", () => {
       expect(screen.getByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toHaveAttribute("aria-checked", String(before)),
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("TaskDrawer · câu mô tả gửi updateTask (T040 · P3)", () => {
+  it("đổi dự án / bỏ dự án / ưu tiên gửi đúng câu taskUpdateMessage như trước", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const updateTask = vi.fn(async () => actionOk({ ...TASK } as WorkspaceState["tasks"][number]));
+    const value: WorkspaceContextValue = {
+      state: { ...DEMO_STATE, tasks: [{ ...TASK, projectId: "p1" }] } as WorkspaceState,
+      actions: { ...demoWorkspaceActions, updateTask },
+      capabilities: DEMO_CAPABILITIES,
+    };
+    const ui = (
+      <WorkspaceContext.Provider value={value}>
+        <Drawer id="t1" />
+      </WorkspaceContext.Provider>
+    );
+    await renderSuspendedInShell(ui, { workspace: "none" });
+
+    const project = await screen.findByLabelText("Dự án");
+    fireEvent.change(project, { target: { value: "" } });
+    fireEvent.change(project, { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Ưu tiên"), { target: { value: "URGENT" } });
+
+    expect(updateTask.mock.calls).toEqual([
+      ["t1", { projectId: null }, "Bỏ gắn dự án"],
+      ["t1", { projectId: "p1" }, "Chuyển đến dự án Ra mắt"],
+      ["t1", { priority: "URGENT" }, "Đặt ưu tiên: Khẩn cấp"],
+    ]);
   });
 });
 
