@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -170,6 +170,19 @@ Vòng sửa 2 (commit trước: `809afb7`):
 | R26 | đã sửa: định danh có nháy dính liền từ khoá vẫn bị bắt | `b6e1190` |
 
 Kết quả sau vòng sửa 2: typecheck ✅ · lint ✅ · test ✅ 4774 · build ✅ · `npm run db:check` mã 0.
+
+Vòng 2 (2026-12-11, `git diff 809afb7..9ce99ba`; `layer-reviewer` + agent chung TypeScript / bảo mật): R15–R26 đã đóng; không có phát hiện sai dương mới trên SQL Prisma 6 (CREATE TABLE / INDEX / TYPE, FK `ON DELETE CASCADE`, DROP INDEX / CONSTRAINT / DEFAULT / NOT NULL, RenameIndex kiểu Prisma, RENAME CONSTRAINT, enum ADD VALUE, SERIAL); không lộ chuỗi ở trích đoạn. **Không có CRITICAL / HIGH → `7-final`.** Còn lại (để sau, không chặn PR):
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R27 | MEDIUM | `docs/08-deploy.md:81` | Đường "SQL sai, sửa tay" (áp tay + `--applied`) dặn "PR thêm migration mới nếu cần": migration mới lặp lại DDL đã áp tay sẽ lỗi "already exists" ở build sau → P3009 lần nữa. Phải sửa file lỗi cho khớp cái đã áp (lưu ý checksum `dev`) hoặc viết migration mới idempotent (`IF NOT EXISTS`) | bảo mật |
+| R28 | MEDIUM | `src/server/migration-safety.mts:368` | Thân hàm / `DO` viết bằng chuỗi `'…'` / `E'…'` (không phải `$$`) không được quét: `CREATE FUNCTION f() … AS 'DROP TABLE "X"'` lọt; docs 03 chưa ghi giới hạn này. Prisma không sinh dạng này | layer, bảo mật |
+| R29 | LOW | `src/server/migration-safety.mts:371`, `:288` | Đầu vào cố ý chế tạo làm chậm bậc hai: `isCodeBody` chuẩn hoá cả tiền tố cho mỗi `$tag$` sau `AS` (450 KB → 128 s); regex `MERGE INTO.*DELETE` backtrack (550 KB → 33 s) | bảo mật |
+| R30 | LOW | `src/server/migration-safety.mts:91` | Định danh / tag `$…$` chỉ nhận ASCII, Postgres nhận cả ký tự ngoài ASCII: `SELECT 1 AS é$$; DROP TABLE "Task"; …` lọt (hồi quy do R24; chỉ SQL cố ý chế tạo) | bảo mật |
+| R31 | LOW | `src/server/migration-safety.mts:342` | `ONLY"T"` / `IF EXISTS"T"` không dấu cách làm luật theo mệnh đề bỏ sót `ALTER … TYPE`, `ADD … NOT NULL` | bảo mật |
+| R32 | LOW | `src/server/migration-safety.mts:370` | `isCodeBody` cắt 120 ký tự cuối nên `^DO` có thể khớp giữa từ (chỉ quét thừa) | layer |
+
+Rủi ro chấp nhận: bảng có tên kiểu index (`"x_idx"`, `_key`, `_pkey`, `_fkey`) đổi tên qua `ALTER INDEX` không bị chặn (Prisma không sinh, schema hiện không có tên như vậy); đổi tên index có `map:` tuỳ ý bị chặn nhầm (có dòng đánh dấu). R10 (`scan` dài) vẫn để sau.
 
 ## 7. Final
 
