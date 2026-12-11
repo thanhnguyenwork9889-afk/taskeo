@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -89,11 +89,24 @@ P1 và P2 giao song song (khác file). Chưa chạy build với `VERCEL_ENV=prod
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy (2026-12-11, trên `git diff develop...HEAD` @ `46b9730`): `layer-reviewer`; TypeScript và bảo mật do agent chung đóng vai (repo không có agent `typescript-reviewer` / `security-reviewer`), chỉ đọc. Không có CRITICAL / HIGH. Các phát hiện đã được đối chiếu với code (`parseAllowMarker` so dòng thô, luật `\bRENAME\b`, danh sách luật `ANYWHERE_RULES`).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/server/vercel-build-plan.mts:34` | "Production" chỉ dựa vào `VERCEL_ENV`: `vercel --prod` từ máy (cây chưa commit) hay *Promote to Production* một bản Preview của PR (build lại với biến Production) sẽ migrate Neon `main` bằng migration chưa merge. Nên đòi thêm `VERCEL_GIT_COMMIT_REF === "main"`, khác thì dừng build | bảo mật |
+| R2 | MEDIUM | `src/server/migration-safety.mts:329` | Dòng đánh dấu so trên dòng thô: nằm trong `/* */`, chuỗi hay thân `$$` vẫn được tính (đã thử: đánh dấu trong block comment cho qua `DROP TABLE`). Chỉ nhận token comment `--` thật đứng đầu dòng | bảo mật, TypeScript |
+| R3 | MEDIUM | `src/server/migration-safety.mts:229`, `docs/03-database.md` | Danh sách chặn thiếu: `DROP SEQUENCE / DOMAIN / EXTENSION / VIEW / MATERIALIZED VIEW / FUNCTION` (có `CASCADE` là xoá cả cột phụ thuộc), `SET SCHEMA` (như đổi tên), SQL động `EXECUTE` trong `DO $$` | bảo mật |
+| R4 | MEDIUM | `docs/08-deploy.md:69`, `docs/03-database.md` | Docs nói `migrate deploy` lỗi thì "sửa bằng PR mới", nhưng Prisma ghi migration lỗi vào `_prisma_migrations` → mọi build sau lỗi P3009 tới khi chạy `prisma migrate resolve` trên production. Thiếu quy trình khôi phục; thiếu cảnh báo `CREATE UNIQUE INDEX` / `ADD CONSTRAINT` có thể hỏng trên dữ liệu có sẵn | bảo mật |
+| R5 | MEDIUM | `src/server/migration-safety.mts:236` | `\bRENAME\b` chặn cả `ALTER INDEX … RENAME TO` và `RENAME CONSTRAINT` (Prisma sinh khi đổi `map:` / đổi tên model), vô hại với Prisma Client → buộc đánh dấu không cần thiết, tập thói quen đánh dấu bừa | TypeScript |
+| R6 | LOW | `src/server/migration-safety.mts:244` | `ADD COLUMN … SERIAL NOT NULL` (thêm `@default(autoincrement())`) có default ngầm nhưng bị chặn | TypeScript |
+| R7 | LOW | `src/server/migration-safety.mts:14` | Comment đầu file nói câu nguy hiểm trong `DO $$` vẫn bị bắt, nhưng luật theo mệnh đề `ALTER TABLE` không chạy trong thân `$$` (`ALTER "x" TYPE`, `ADD … NOT NULL` lọt). Chỉ ảnh hưởng SQL viết tay | TypeScript |
+| R8 | LOW | `src/server/migration-safety.mts:274` | Trích đoạn chỉ che chuỗi `'…'` ở ngoài; chuỗi trong thân `$$` in nguyên ra log build | TypeScript |
+| R9 | LOW | `src/server/migration-safety.mts:329` | Một dòng đánh dấu cho qua mọi câu nguy hiểm trong file (đánh dấu cho một `DROP COLUMN` cũng cho qua `DROP TABLE` khác) | bảo mật |
+| R10 | LOW | `src/server/migration-safety.mts:83` | `scan` ~78 dòng, lồng 4 cấp (quá chuẩn 50 dòng) | TypeScript |
+| R11 | LOW | `src/server/migration-safety.test.ts`, `scripts/*.mjs` | Thiếu fixture đúng dạng Prisma (tạo lại enum, String→Int, RenameIndex, SERIAL); chưa test `runMigrationCheck(dir)` và ánh xạ bước của `vercel-build.mjs` | TypeScript |
+| R12 | LOW | `docs/08-deploy.md:164` | Cách rollback "Redeploy một commit cũ" nay chạy `migrate deploy` với thư mục migration cũ: vô hại (không có gì để áp) nhưng docs chưa nói, và không lùi schema | bảo mật |
+| R13 | LOW | `scripts/vercel-build.mjs:46` | Prisma in host Neon + tên DB ra log build Production (không có mật khẩu) | bảo mật |
+| R14 | LOW | `docs/08-deploy.md:71` | Câu "Bản Preview in `VERCEL_ENV=preview → …`" khó đọc | layer |
 
 ## 5. Fix bug
 
