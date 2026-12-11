@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -80,7 +80,12 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-11) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `e2b551c` | `migration-safety.test.ts` (69) | ✅ | ✅ | ✅ 4698 | ✅ |
+| P2 | `9f77142` | `vercel-build-plan.test.ts` (25) | ✅ | ✅ | ✅ 4698 | ✅ |
+| P3 | `a9915a0` | — (chạy tay: `db:check` mã 0; `--dir` với `DROP TABLE` → 1, có dòng đánh dấu + lý do → 0, thiếu lý do → 1; `VERCEL_ENV` không đặt / `preview` → chỉ next build, mã 0; production thiếu biến → 1, không chạy lệnh nào) | ✅ | ✅ | ✅ 4698 | ✅ |
+| P4 | `f0005e1` | — (docs 01/03/04/07/08 + skill; grep skill không có dấu đô-la liền chữ số) | | | | |
+
+P1 và P2 giao song song (khác file). Chưa chạy build với `VERCEL_ENV=production` và biến DB thật (sẽ migrate thật) — kiểm ở release đầu tiên.
 
 ## 4. Review code
 
