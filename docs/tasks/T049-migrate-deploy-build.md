@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -40,15 +40,15 @@ Quyết định người dùng (2026-12-11):
 - Thực sự release lên production (người dùng tự làm).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Unit test kiểm migration: mỗi loại câu lệnh nguy hiểm ở trên bị chặn (kể cả viết thường, nhiều dòng); câu trong comment `--` / `/* */` (vd. `-- DropIndex`, khối `/* Warnings: … */` của Prisma) không bị tính; `DROP INDEX` / `DROP CONSTRAINT` / `ADD COLUMN … NOT NULL DEFAULT …` / `ADD COLUMN` cho phép null được phép; dòng đánh dấu có lý do → được phép, thiếu lý do → chặn.
-- [ ] Hai migration hiện có trong `prisma/migrations/` qua kiểm (test đọc file thật hoặc chạy `npm run db:check` ra mã 0).
-- [ ] Unit test quyết định build: `VERCEL_ENV=production` → các bước kiểm, migrate deploy, next build theo thứ tự; giá trị khác / không đặt → chỉ next build; production thiếu `DATABASE_URL` hoặc `DIRECT_URL` → lỗi trước khi chạy lệnh nào; một bước lỗi → không chạy bước sau, mã thoát khác 0.
-- [ ] `vercel.json` có `buildCommand` trỏ script; `package.json` `build` vẫn là `next build`.
-- [ ] Script không in giá trị biến môi trường (đọc code + test đầu ra).
-- [ ] Docs 03, 07, 08 và skill `/task` (release bước 4, lượt B ca "đã vào `main`") khớp luồng mới; 04 ghi script mới.
+- [x] Unit test kiểm migration: mỗi loại câu lệnh nguy hiểm ở trên bị chặn (kể cả viết thường, nhiều dòng); câu trong comment `--` / `/* */` (vd. `-- DropIndex`, khối `/* Warnings: … */` của Prisma) không bị tính; `DROP INDEX` / `DROP CONSTRAINT` / `ADD COLUMN … NOT NULL DEFAULT …` / `ADD COLUMN` cho phép null được phép; dòng đánh dấu có lý do → được phép, thiếu lý do → chặn.
+- [x] Hai migration hiện có trong `prisma/migrations/` qua kiểm (test đọc file thật hoặc chạy `npm run db:check` ra mã 0).
+- [x] Unit test quyết định build: `VERCEL_ENV=production` → các bước kiểm, migrate deploy, next build theo thứ tự; giá trị khác / không đặt → chỉ next build; production thiếu `DATABASE_URL` hoặc `DIRECT_URL` → lỗi trước khi chạy lệnh nào; một bước lỗi → không chạy bước sau, mã thoát khác 0.
+- [x] `vercel.json` có `buildCommand` trỏ script; `package.json` `build` vẫn là `next build`.
+- [x] Script không in giá trị biến môi trường (đọc code + test đầu ra).
+- [x] Docs 03, 07, 08 và skill `/task` (release bước 4, lượt B ca "đã vào `main`") khớp luồng mới; 04 ghi script mới.
 - [ ] **chờ PR** — Bản Vercel Preview của PR build xanh và log build không có bước migrate.
 - [ ] **chờ release** — Lần release kế tiếp: log build Production có `prisma migrate deploy` áp `20261126162202_account_unique_user_provider` (Neon `main` chưa áp) sau khi người dùng chạy câu kiểm trùng ở 03 trên `main`.
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
+- [x] 4 lệnh (typecheck, lint, test, build) xanh.
 
 **Tài liệu bị ảnh hưởng:** 03 DB · 04 kiến trúc · 07 quy trình (+ skill `/task`) · 08 deploy
 
@@ -188,15 +188,22 @@ Rủi ro chấp nhận: bảng có tên kiểu index (`"x_idx"`, `_key`, `_pkey`
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Build Production trên Vercel tự áp migration lên Neon `main`. `vercel.json` → `node scripts/vercel-build.mjs`: `VERCEL_ENV=production` **và** nhánh `main` (`VERCEL_GIT_COMMIT_REF`) → kiểm migration → `prisma migrate deploy` → `next build`; production từ nhánh khác hoặc thiếu `DATABASE_URL` / `DIRECT_URL` → dừng trước mọi bước; Preview / không đặt → chỉ `next build`, không chạm DB. Bộ kiểm `src/server/migration-safety.mts` (thuần, `npm run db:check`) chặn `DROP` ngoài danh sách trắng (index, constraint, default, not null, trigger, policy, identity, expression), `TRUNCATE`, `DELETE FROM` / `MERGE … DELETE`, `RENAME` (trừ index kiểu Prisma, ràng buộc), `SET SCHEMA`, `ALTER COLUMN … TYPE`, `SET NOT NULL`, `ADD COLUMN … NOT NULL` không default, SQL động trong thân `$$`; bỏ comment (kể cả kết thúc bằng `\r`), chuỗi, chuỗi `$$`; quét thân `DO` / `CREATE FUNCTION … AS $$`; trích đoạn không lộ chuỗi. Cho qua khi có dòng comment `-- taskeo:allow-destructive <lý do>` thật. Docs: quy tắc thêm trước, xoá sau; release không còn áp migration tay; quy trình xử lý migration lỗi (P3009, `migrate resolve`). Test: 4774 (thêm ~170 cho hai module mới). Review 1 vòng + 2 vòng lại (R1–R32): hết CRITICAL / HIGH; R27 sửa sau vòng 2; R9, R10, R28–R32 và một phần R11 để sau.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1) — 7/9 đạt; 2 "chờ PR" / "chờ release".
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 01 (script `db:check`), 03 (Migration khi deploy production, Thêm trước, xoá sau, bảng chặn / không chặn, Account chưa áp ở `main`), 04 (hai module `.mts`, hai script), 07 (Release có migration), 08 (mục 1 Build Command, mục 5 tự động + Migration lỗi + chạy tay dự phòng), skill `/task` (Release bước 4, lượt B "đã vào `main`").
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
 **Sheet nhiệm vụ:** dòng T67 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Người dùng, trước release đầu tiên sau T049: chạy câu kiểm trùng `Account` (03) trên Neon `main` (migration `20261126162202_account_unique_user_provider` sẽ tự áp); xem log build Production.
+- Kiểm trên Vercel: *Promote to Production* có build lại không; `vercel --prod` có gửi `VERCEL_GIT_COMMIT_REF` không (03 dặn không dùng hai đường này tới khi rõ).
+- R9: một dòng đánh dấu cho qua cả file (có thể đổi sang đánh dấu theo câu / theo tên đối tượng).
+- R10: tách `scan` (~78 dòng).
+- R11 phần còn lại: test `runMigrationCheck(dir)` và ánh xạ bước của `vercel-build.mjs` (vitest chỉ chạy `src/**`).
+- R28: thân hàm / `DO` viết bằng chuỗi `'…'` không được quét (hoặc coi là `dynamic_sql`), ghi giới hạn vào 03.
+- R29–R32: SQL cố ý chế tạo (chậm bậc hai, ký tự ngoài ASCII, `ONLY"T"` không dấu cách, `isCodeBody` cắt giữa từ).
+- CI (dòng T52) gọi `npm run db:check`.
