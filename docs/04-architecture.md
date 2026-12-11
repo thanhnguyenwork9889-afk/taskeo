@@ -15,7 +15,7 @@ src/
 │   ├── token-cipher.mts  Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng
 │   ├── token-key-rotation.mts  Logic thuần của scripts/rotate-token-key.mjs (phân loại khoá, kế hoạch ghi có điều kiện)
 │   ├── migration-safety.mts    Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
-│   ├── vercel-build-plan.mts   Logic thuần chọn bước build theo VERCEL_ENV (production: kiểm → migrate deploy → next build; khác: next build)
+│   ├── vercel-build-plan.mts   Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)
 │   ├── http.ts           Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
 │   ├── spaces.ts         Truy vấn không gian, luôn lọc theo userId
 │   ├── projects.ts       Truy vấn dự án: lọc userId, kiểm không gian thuộc user, trùng tên không phân biệt hoa thường; tạo dự án + activity project_created trong một transaction

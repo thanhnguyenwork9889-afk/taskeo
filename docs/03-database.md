@@ -53,7 +53,7 @@ Từ T049, lệnh build của Vercel khai trong repo (`vercel.json` → `buildCo
 | `preview`, `development`, không đặt | chỉ `next build`, không chạm database |
 
 - Bước nào lỗi thì build dừng: Vercel giữ bản production cũ, xem log build. Thiếu `DATABASE_URL` / `DIRECT_URL` ở Production → build lỗi ngay (không bỏ qua lặng lẽ).
-- Build Production không từ nhánh `main` → dừng trước mọi bước. Nghĩa là `vercel --prod` từ máy (không có thông tin Git, có thể mang migration chưa commit) và *Promote to Production* một bản Preview của PR (Vercel build lại với biến Production, nhánh là nhánh PR) đều bị chặn: migration chỉ lên Neon `main` qua PR đã merge vào `main`. *Instant Rollback* không build lại nên vẫn dùng được.
+- Build Production không từ nhánh `main` (`VERCEL_GIT_COMMIT_REF`, biến hệ thống của Vercel) → dừng trước mọi bước: migration chỉ lên Neon `main` qua PR đã merge vào `main`. *Instant Rollback* không build lại nên vẫn dùng được. Chưa kiểm trên Vercel (T049): *Promote to Production* một bản Preview có build lại không (nếu có, nhánh là nhánh PR → bị chặn), và `vercel --prod` từ máy có gửi tên nhánh không (nếu gửi `main` thì lớp này **không** chặn được cây chưa commit). Vì vậy: không deploy Production bằng CLI, không Promote bản Preview.
 - **Migration lỗi giữa chừng** (vd. `CREATE UNIQUE INDEX` / `ADD CONSTRAINT` gặp dữ liệu trùng — bộ kiểm không bắt được loại này): Prisma ghi migration đó là *failed* trong bảng `_prisma_migrations`, và **mọi** build Production sau lỗi `P3009` cho tới khi xử lý tay — PR sửa tiếp không deploy được. Xử lý ở [08 mục 5](08-deploy.md#5-áp-migration-lên-neon-main) (*Migration lỗi*).
 - Migration áp **trước** `next build`. `migrate deploy` xong mà `next build` lỗi thì database đã đi trước code đang chạy — an toàn chính nhờ quy tắc thêm trước, xoá sau (code cũ chạy được trên schema mới). Rollback code trên Vercel không lùi migration; sửa bằng migration mới (forward fix). Redeploy một commit cũ của `main` cũng chạy `migrate deploy`, với thư mục migration cũ: không có gì để áp, và không lùi schema.
 - Preview **không** tự migrate (Neon `dev` dùng chung, PR chưa merge không được đổi schema chung): PR có migration thì chạy `npm run db:migrate` ở máy như trước.
@@ -72,12 +72,12 @@ Khi bản production mới đang deploy (và khi rollback), **code cũ chạy tr
 
 | Nhóm | Câu lệnh |
 |---|---|
-| mất dữ liệu | `DROP TABLE`, `DROP COLUMN`, `DROP TYPE`, `DROP SCHEMA`, `DROP SEQUENCE` / `DOMAIN` / `EXTENSION` / `VIEW` / `MATERIALIZED VIEW` / `FUNCTION` (kèm `CASCADE` là xoá cả cột phụ thuộc), `TRUNCATE`, `DELETE FROM` |
+| mất dữ liệu | `DROP TABLE`, `DROP COLUMN`, `DROP TYPE`, `DROP SCHEMA`, mọi `DROP` khác ngoài danh sách *Không chặn* dưới (vd. `DROP SEQUENCE`, `DOMAIN`, `EXTENSION`, `VIEW`, `FUNCTION`, `PROCEDURE`, `OWNED`, `COLLATION`, `DROP ATTRIBUTE`; kèm `CASCADE` là xoá cả cột phụ thuộc), `TRUNCATE`, `DELETE FROM`, `MERGE … DELETE` |
 | phá code đang chạy | `RENAME` bảng, cột, kiểu, giá trị enum; `SET SCHEMA`; `ALTER COLUMN … TYPE` |
 | hỏng trên bảng có dữ liệu | `ALTER COLUMN … SET NOT NULL`, `ADD COLUMN … NOT NULL` không có `DEFAULT` (cột `SERIAL` có default ngầm, được phép) |
 | không kiểm được | SQL động: `EXECUTE` trong thân `$$ … $$` |
 
-Không chặn: `DROP INDEX`, `DROP CONSTRAINT`, `DROP DEFAULT`, `DROP NOT NULL`, đổi tên index / ràng buộc (`ALTER INDEX … RENAME`, `RENAME CONSTRAINT` — Prisma sinh khi đổi `map:`), `UPDATE` (bước chép dữ liệu), các lệnh tạo mới. Câu trong thân `DO $$ … $$` cũng được kiểm.
+Không chặn: `DROP INDEX`, `DROP CONSTRAINT`, `DROP DEFAULT`, `DROP NOT NULL`, `DROP TRIGGER` / `POLICY` / `IDENTITY` / `EXPRESSION`, đổi tên index / ràng buộc mang tên kiểu Prisma (`ALTER INDEX "…_idx|_key|_pkey|_fkey" RENAME`, `RENAME CONSTRAINT` — Prisma sinh khi đổi `map:`), `UPDATE` (bước chép dữ liệu), các lệnh tạo mới. Câu trong thân `DO $$ … $$` và thân `CREATE FUNCTION / PROCEDURE … AS $$ … $$` cũng được kiểm; chuỗi `$$ … $$` dùng làm giá trị thì không.
 
 Bộ kiểm **không** bắt được lệnh hỏng vì dữ liệu có sẵn: `CREATE UNIQUE INDEX`, `ADD CONSTRAINT … UNIQUE / CHECK / FOREIGN KEY`. Với chúng, viết câu SQL kiểm dữ liệu (như câu kiểm trùng của `Account` dưới) vào mục Schema của file này, và chạy nó trên Neon `main` trước khi Merge PR release.
 

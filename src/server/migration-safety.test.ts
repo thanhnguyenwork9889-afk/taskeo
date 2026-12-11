@@ -69,6 +69,28 @@ describe("migration-safety", () => {
       ['ALTER TABLE "Task" SET SCHEMA "archive";', "set_schema"],
       ['ALTER TYPE "Priority" SET SCHEMA "archive";', "set_schema"],
       ['ALTER INDEX "Task_userId_idx" SET SCHEMA "archive";', "set_schema"],
+      // R22: ALTER INDEX nhận cả tên bảng → chỉ miễn khi tên giống tên index / constraint của Prisma.
+      ['ALTER INDEX "Task" RENAME TO "Task2";', "rename"],
+      ['ALTER INDEX IF EXISTS "Task" RENAME TO "Task2";', "rename"],
+      ["ALTER INDEX task_idx RENAME TO t2;", "rename"],
+      ['ALTER INDEX "Task_idx_old" RENAME TO "x_idx";', "rename"],
+      ['DO $$ BEGIN ALTER INDEX "Task" RENAME TO "Task2"; END $$;', "rename"],
+      // R23: DROP theo danh sách cho phép.
+      ['DROP OWNED BY "app";', "drop_other"],
+      ['DROP COLLATION "c" CASCADE;', "drop_other"],
+      ['ALTER TYPE "Addr" DROP ATTRIBUTE "zip" CASCADE;', "drop_other"],
+      ['DROP SERVER "s" CASCADE;', "drop_other"],
+      ['DROP FOREIGN TABLE "f";', "drop_other"],
+      ['DROP ROLE "r";', "drop_other"],
+      ['ALTER TABLE "Task" DROP IF EXISTS "note";', "drop_column"],
+      ['MERGE INTO "T" USING "S" ON "T"."id" = "S"."id" WHEN MATCHED THEN DELETE;', "delete"],
+      // R26: định danh có nháy dính liền từ khoá.
+      ['ALTER TABLE "T"DROP "a";', "drop_column"],
+      ['ALTER TABLE "T" ALTER COLUMN "a"TYPE INT;', "alter_column_type"],
+      ['ALTER TABLE "T" ALTER"a" SET NOT NULL;', "set_not_null"],
+      ['ALTER TABLE "public"."T"DROP COLUMN "a";', "drop_column"],
+      // R17: `--` kết thúc ở `\r` (như Postgres).
+      ['-- init\rDROP TABLE "Task";', "drop_table"],
     ];
 
     it.each(cases)("%s → %s", (sql, kind) => {
@@ -150,6 +172,48 @@ describe("migration-safety", () => {
       for (const finding of findings) expect(finding.excerpt).not.toContain("bí mật");
       const dynamic = findUnsafeStatements("DO $$ BEGIN EXECUTE 'DROP TABLE bí_mật'; END $$;");
       for (const finding of dynamic) expect(finding.excerpt).not.toContain("bí_mật");
+    });
+
+    it("$$ dùng làm chuỗi không bị quét, không in ra (R24)", () => {
+      const findings = findUnsafeStatements('UPDATE "C" SET v = $$ secret please rename me execute $$;');
+      expect(findings).toEqual([]);
+      const mixed = findUnsafeStatements('DELETE FROM "C" WHERE v = $$ secret $$;');
+      expect(mixed.map((finding) => finding.kind)).toEqual(["delete"]);
+      for (const finding of mixed) expect(finding.excerpt).not.toContain("secret");
+    });
+
+    it("thân DO / function được quét, excerpt giấu chuỗi (R24)", () => {
+      const findings = findUnsafeStatements("DO $$ BEGIN DELETE FROM \"T\" WHERE x = 'secret'; END $$;");
+      expect(findings.map((finding) => finding.kind)).toEqual(["delete"]);
+      for (const finding of findings) expect(finding.excerpt).not.toContain("secret");
+      expect(kinds("DO LANGUAGE plpgsql $$ BEGIN DROP TABLE t; END $$;")).toEqual(["drop_table"]);
+      expect(kinds("CREATE OR REPLACE PROCEDURE p() LANGUAGE plpgsql AS $p$ BEGIN TRUNCATE t; END $p$;")).toEqual([
+        "truncate",
+      ]);
+      expect(kinds("DO $$ BEGIN EXECUTE $q$ DROP TABLE x $q$; END $$;")).toEqual(["dynamic_sql"]);
+    });
+
+    it("không lặp drop_other cho mệnh đề DROP cột (R23)", () => {
+      expect(kinds('ALTER TABLE "T" DROP "a", DROP COLUMN "b", DROP CONSTRAINT "c";')).toEqual([
+        "drop_column",
+        "drop_column",
+      ]);
+    });
+
+    it("file Prisma ~1 MB kiểm dưới 2 giây (R25)", () => {
+      const block = [
+        "-- CreateTable",
+        'CREATE TABLE "T" (\n    "id" TEXT NOT NULL,\n    "name" TEXT NOT NULL,\n    CONSTRAINT "T_pkey" PRIMARY KEY ("id")\n);',
+        "-- AddForeignKey",
+        'ALTER TABLE "T" ADD CONSTRAINT "T_u_fkey" FOREIGN KEY ("u") REFERENCES "U"("id") ON DELETE CASCADE ON UPDATE CASCADE;',
+        "DO $$ BEGIN PERFORM 1; END $$;",
+        "",
+      ].join("\n");
+      const sql = block.repeat(5000);
+      expect(sql.length).toBeGreaterThan(900_000);
+      const started = performance.now();
+      expect(checkMigrations([{ name: "big", sql }]).ok).toBe(true);
+      expect(performance.now() - started).toBeLessThan(2000);
     });
 
     it("excerpt ngắn, một dòng, gộp khoảng trắng, giấu nội dung chuỗi", () => {
@@ -269,8 +333,17 @@ describe("migration-safety", () => {
       'ALTER TABLE "Task" ADD CONSTRAINT "c" CHECK ("order" >= 0) NOT VALID;',
       'ALTER TABLE "Task" ADD PRIMARY KEY ("id");',
       'UPDATE "Task" SET "notes" = "note";',
-      'ALTER INDEX "a" RENAME TO "b";',
-      'ALTER INDEX IF EXISTS "a" RENAME TO "b";',
+      'ALTER INDEX "a_idx" RENAME TO "b_idx";',
+      'ALTER INDEX IF EXISTS "a_key" RENAME TO "b_key";',
+      'ALTER INDEX "Task_pkey" RENAME TO "Todo_pkey";',
+      'ALTER INDEX "Task_userId_fkey"RENAME TO "Task_ownerId_fkey";',
+      'DO $$ BEGIN ALTER INDEX "a_idx" RENAME TO "b_idx"; END $$;',
+      'ALTER TABLE "Task" ALTER COLUMN "n" DROP IDENTITY IF EXISTS;',
+      'ALTER TABLE "Task" ALTER COLUMN "g" DROP EXPRESSION;',
+      'DROP TRIGGER "t" ON "Task";',
+      'DROP POLICY "p" ON "Task";',
+      'UPDATE "C" SET v = $$ secret please rename me $$;',
+      "INSERT INTO t VALUES ($q$ DROP TABLE x; DELETE FROM y $q$);",
       'ALTER TABLE "Task" RENAME CONSTRAINT "Task_pkey" TO "Todo_pkey";',
       'CREATE EXTENSION IF NOT EXISTS "citext";',
       'CREATE VIEW "V" AS SELECT 1;',
@@ -328,11 +401,21 @@ describe("migration-safety", () => {
       expect(parseAllowMarker(sql)).toEqual({ present: true, reason: "lý do thật" });
     });
 
+    it("\\r đơn lẻ cũng bắt đầu dòng mới (R17)", () => {
+      expect(parseAllowMarker("SELECT 1;\r-- taskeo:allow-destructive lý do\rDROP TABLE x;")).toEqual({
+        present: true,
+        reason: "lý do",
+      });
+      const sql = "-- taskeo:allow-destructive lý do\rDROP TABLE x;";
+      expect(checkMigrations([{ name: "m1", sql }]).allowed.map((entry) => entry.reason)).toEqual(["lý do"]);
+    });
+
     it("chấp nhận xuống dòng CRLF", () => {
       expect(parseAllowMarker("-- taskeo:allow-destructive lý do\r\nDROP TABLE x;\r\n")).toEqual({
         present: true,
         reason: "lý do",
       });
+      expect(kinds('-- x\r\nALTER TABLE "T" DROP "a";\r\n')).toEqual(["drop_column"]);
     });
   });
 
