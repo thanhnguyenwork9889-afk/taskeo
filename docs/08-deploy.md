@@ -78,7 +78,9 @@ Phần Prisma trong log build Production in host Neon và tên database (không 
 2. Đọc lỗi trong log build, kiểm trên Neon `main` (SQL Editor) migration đã làm được tới đâu. File migration không tự `BEGIN` / `COMMIT` thì thường chưa đổi gì (lỗi giữa file làm cả file không có hiệu lực); file tự chia transaction (`BEGIN` … `COMMIT`, như khối tạo lại enum của Prisma) thì phần trước chỗ lỗi có thể đã áp — dọn tay phần đó hoặc áp nốt phần còn lại.
 3. Chọn một đường, tuỳ chỗ hỏng:
    - **Dữ liệu sai, SQL đúng** (vd. dòng trùng chặn unique index): sửa dữ liệu trên `main`, rồi `npx prisma migrate resolve --rolled-back <tên migration>`. Build sau áp lại đúng file đó.
-   - **SQL sai, sửa tay được ngay:** áp SQL đã sửa trên `main` bằng tay (SQL Editor), rồi `npx prisma migrate resolve --applied <tên migration>`. Sau đó PR đưa nội dung đã sửa vào repo bằng một migration **mới** nếu cần (vd. đã áp thêm bước khác với file).
+   - **SQL sai, sửa tay được ngay:** áp SQL đã sửa trên `main` bằng tay (SQL Editor), rồi `npx prisma migrate resolve --applied <tên migration>`. Sau đó đưa repo về khớp với cái đã áp, theo một trong hai cách:
+     - PR sửa chính file migration lỗi cho đúng SQL đã áp (cùng lưu ý checksum ở `dev` như đường dưới). Production không chạy lại file này vì nó đã được ghi là *applied*.
+     - Hoặc giữ file, và PR thêm migration **mới** chỉ khi nó chạy lại được không lỗi trên `main` đã áp tay (`CREATE INDEX IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`…). **Không** lặp lại DDL đã áp tay ở dạng thường: build sau lỗi "already exists", lại thành migration lỗi và P3009.
    - **SQL sai, sửa trong repo:** PR sửa chính file migration lỗi (được, vì nó chưa áp thành công ở production), rồi `--rolled-back` và Redeploy. Lưu ý: nếu file đó đã áp ở Neon `dev`, checksum ở `dev` lệch và `npm run db:migrate` sẽ báo migration bị sửa — xử lý ở `dev` (sửa tay schema / dữ liệu thử) trước khi tiếp tục.
    - Chỉ `--rolled-back` mà không sửa gì → build sau chạy lại đúng SQL cũ, lỗi lại, P3009 lần nữa.
 4. Redeploy Production (mục 6), xem log: migration áp xong, `next build` chạy.

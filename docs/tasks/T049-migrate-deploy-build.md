@@ -182,6 +182,8 @@ Vòng 2 (2026-12-11, `git diff 809afb7..9ce99ba`; `layer-reviewer` + agent chung
 | R31 | LOW | `src/server/migration-safety.mts:342` | `ONLY"T"` / `IF EXISTS"T"` không dấu cách làm luật theo mệnh đề bỏ sót `ALTER … TYPE`, `ADD … NOT NULL` | bảo mật |
 | R32 | LOW | `src/server/migration-safety.mts:370` | `isCodeBody` cắt 120 ký tự cuối nên `^DO` có thể khớp giữa từ (chỉ quét thừa) | layer |
 
+R27 sửa sau vòng 2 (chỉ docs 08, theo đúng cách reviewer nêu): đường "sửa tay + `--applied`" giờ dặn sửa file lỗi cho khớp hoặc chỉ thêm migration chạy lại được (`IF NOT EXISTS`), cấm lặp DDL đã áp tay. Các mục R28–R32 để sau.
+
 Rủi ro chấp nhận: bảng có tên kiểu index (`"x_idx"`, `_key`, `_pkey`, `_fkey`) đổi tên qua `ALTER INDEX` không bị chặn (Prisma không sinh, schema hiện không có tên như vậy); đổi tên index có `map:` tuỳ ý bị chặn nhầm (có dòng đánh dấu). R10 (`scan` dài) vẫn để sau.
 
 ## 7. Final
