@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -133,7 +133,24 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4742 �
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (2026-12-11, `git diff b2ecccc..2749905`; `layer-reviewer` + agent chung đóng vai TypeScript / bảo mật, thử ~80 mẫu SQL): R1–R3, R6, R7, R12–R14 đã đóng; **không có CRITICAL / HIGH**. Còn:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R15 | MEDIUM | `docs/08-deploy.md:80` | Câu "Không thấy dòng `[taskeo build]` …" (sót từ R14) dính vào bước 4 của *Migration lỗi* | layer, bảo mật |
+| R16 | MEDIUM | `docs/08-deploy.md:79-80` | *Migration lỗi* chỉ có đường "thêm migration mới": khi chính SQL của migration lỗi sai, `--rolled-back` làm build sau chạy lại nó, lỗi lại, P3009 mãi. Thiếu hai đường của Prisma: áp tay SQL đã sửa rồi `--applied`, hoặc sửa file migration chưa áp (lưu ý checksum lệch ở Neon `dev`) rồi `--rolled-back` | bảo mật |
+| R17 | MEDIUM | `src/server/migration-safety.mts:113` | Comment `--` chỉ kết thúc ở `\n`, Postgres kết thúc cả ở `\r`: `-- x\rDROP TABLE "Task";` lọt (đã thử) | bảo mật |
+| R18 | LOW | `docs/08-deploy.md:78` | Ví dụ "áp một phần" sai: `CREATE INDEX CONCURRENTLY` làm cả file lỗi, `ALTER TYPE … ADD VALUE` chạy được trong transaction (PG ≥ 12); ca thật là file tự `BEGIN` / `COMMIT` | bảo mật |
+| R19 | LOW | `docs/03-database.md` | Bảng chặn thiếu `PROCEDURE` / `ROUTINE` / `AGGREGATE` (code có) | layer |
+| R20 | LOW | `docs/04-architecture.md:18` | Mô tả `vercel-build-plan.mts` chưa nhắc điều kiện nhánh `main` | layer |
+| R21 | LOW | `docs/03-database.md:56` | Khẳng định *Promote to Production* build lại và `vercel --prod` không có ref chưa được kiểm chứng (Vercel CLI mới có thể gửi metadata Git) | layer, bảo mật |
+| R22 | LOW | `src/server/migration-safety.mts:264` | Ngoại lệ `ALTER INDEX … RENAME` cho qua cả đổi tên bảng (Postgres nhận `ALTER INDEX "Task" RENAME TO …`); và chặn nhầm `ALTER INDEX` đứng sau `BEGIN` trong thân `$$` | bảo mật, layer |
+| R23 | LOW | `src/server/migration-safety.mts:258` | Danh sách `DROP` vẫn là danh sách đen: `DROP OWNED`, `DROP COLLATION … CASCADE`, `ALTER TYPE … DROP ATTRIBUTE`, `DROP SERVER`, `DROP FOREIGN TABLE`, `MERGE … DELETE` lọt | bảo mật |
+| R24 | LOW | `src/server/migration-safety.mts:378` | Chuỗi `$$…$$` dùng làm giá trị bị quét như SQL: trích đoạn in nguyên nội dung ra log (R8 chưa đóng hẳn) và chặn nhầm khi chuỗi có chữ `rename` / `execute` | bảo mật |
+| R25 | LOW | `src/server/migration-safety.mts:365` | `dollarBodies` lọc mọi token cho mỗi câu: O(token × câu) (840 KB: 8,7 s) | bảo mật |
+| R26 | LOW | `src/server/migration-safety.mts:307`, `:283` | Định danh có nháy dính liền từ khoá (`ALTER TABLE "T"DROP "a"`) lọt luật theo mệnh đề (Prisma luôn có dấu cách) | bảo mật |
+
+R10 (`scan` dài) vẫn để sau. Vòng 1 không còn CRITICAL / HIGH, nhưng R15–R17 là MEDIUM nhỏ, trong phạm vi: sửa cùng các LOW rẻ (vòng sửa 2), rồi review lại vòng 2.
 
 ## 7. Final
 
