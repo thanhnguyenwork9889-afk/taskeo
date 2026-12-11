@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -151,6 +151,25 @@ Vòng 1 (2026-12-11, `git diff b2ecccc..2749905`; `layer-reviewer` + agent chung
 | R26 | LOW | `src/server/migration-safety.mts:307`, `:283` | Định danh có nháy dính liền từ khoá (`ALTER TABLE "T"DROP "a"`) lọt luật theo mệnh đề (Prisma luôn có dấu cách) | bảo mật |
 
 R10 (`scan` dài) vẫn để sau. Vòng 1 không còn CRITICAL / HIGH, nhưng R15–R17 là MEDIUM nhỏ, trong phạm vi: sửa cùng các LOW rẻ (vòng sửa 2), rồi review lại vòng 2.
+
+Vòng sửa 2 (commit trước: `809afb7`):
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R15 | đã sửa: câu về `vercel.json` về lại đoạn log Preview | `b6e1190` |
+| R16 | đã sửa: *Migration lỗi* có ba đường (dữ liệu sai → `--rolled-back`; SQL sai sửa tay → áp tay + `--applied`; SQL sai sửa trong repo → sửa file chưa áp + `--rolled-back`, lưu ý checksum ở `dev`) và cảnh báo `--rolled-back` mà không sửa gì | `b6e1190` |
+| R17 | đã sửa: comment `--` kết thúc ở `\n` hoặc `\r`, cả ở bộ quét lẫn `parseAllowMarker` | `b6e1190` |
+| R18 | đã sửa: ca áp một phần là file tự chia transaction | `b6e1190` |
+| R19 | đã sửa: bảng 03 theo danh sách trắng mới (R23) | `b6e1190` |
+| R20 | đã sửa: 04 nêu điều kiện nhánh `main` | `b6e1190` |
+| R21 | đã sửa: 03 nói rõ hai điều chưa kiểm trên Vercel (Promote có build lại không, `vercel --prod` có gửi tên nhánh không) và dặn không deploy Production bằng CLI / Promote | `b6e1190` |
+| R22 | đã sửa: miễn trừ `ALTER INDEX … RENAME` chỉ khi tên index kiểu Prisma (`_idx`, `_key`, `_pkey`, `_fkey`), ở bất kỳ vị trí nào trong câu | `b6e1190` |
+| R23 | đã sửa: `DROP` theo danh sách trắng (INDEX, CONSTRAINT, DEFAULT, NOT NULL, TRIGGER, POLICY, IDENTITY, EXPRESSION); thêm `MERGE … DELETE` | `b6e1190` |
+| R24 | đã sửa: chỉ quét thân `$$` của `DO` / `CREATE FUNCTION/PROCEDURE … AS`; chuỗi `$$` khác coi là chuỗi, không in | `b6e1190` |
+| R25 | đã sửa: gán thân `$$` cho câu trong một lượt; ~900 KB kiểm trong ~0,24 s (trước 14,8 s), có test | `b6e1190` |
+| R26 | đã sửa: định danh có nháy dính liền từ khoá vẫn bị bắt | `b6e1190` |
+
+Kết quả sau vòng sửa 2: typecheck ✅ · lint ✅ · test ✅ 4774 · build ✅ · `npm run db:check` mã 0.
 
 ## 7. Final
 
