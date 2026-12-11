@@ -1,0 +1,318 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  type UnsafeKind,
+  checkMigrations,
+  findUnsafeStatements,
+  formatProblems,
+  parseAllowMarker,
+  stripSqlComments,
+} from "./migration-safety.mts";
+
+function kinds(sql: string): UnsafeKind[] {
+  return findUnsafeStatements(sql).map((finding) => finding.kind);
+}
+
+describe("migration-safety", () => {
+  describe("stripSqlComments", () => {
+    it("bỏ comment dòng và giữ xuống dòng", () => {
+      expect(stripSqlComments('-- DropIndex\nDROP INDEX "a";')).toBe('\nDROP INDEX "a";');
+      expect(stripSqlComments("SELECT 1; -- cuối dòng\nSELECT 2;")).toBe("SELECT 1; \nSELECT 2;");
+    });
+
+    it("bỏ comment khối, kể cả nhiều dòng và lồng nhau", () => {
+      expect(stripSqlComments("/*\n  Warnings:\n  - DROP COLUMN x\n*/\nSELECT 1;")).toBe(" \nSELECT 1;");
+      expect(stripSqlComments("A /* ngoài /* trong */ vẫn comment */ B")).toBe("A   B");
+    });
+
+    it("không coi -- hay /* trong chuỗi, tên trong ngoặc kép hay dollar quote là comment", () => {
+      const sql = `INSERT INTO "a--b" VALUES ('x -- y', 'it''s /* z */', $$ -- w $$, $t$ /* v */ $t$);`;
+      expect(stripSqlComments(sql)).toBe(sql);
+    });
+
+    it("comment chưa đóng bị bỏ tới hết chuỗi", () => {
+      expect(stripSqlComments("SELECT 1; /* chưa đóng")).toBe("SELECT 1;  ");
+    });
+  });
+
+  describe("findUnsafeStatements: câu lệnh nguy hiểm", () => {
+    const cases: [string, UnsafeKind][] = [
+      ['DROP TABLE "Task";', "drop_table"],
+      ["drop table if exists task;", "drop_table"],
+      ['ALTER TABLE "Task" DROP COLUMN "note";', "drop_column"],
+      ["alter table task drop column note;", "drop_column"],
+      ['ALTER TABLE "Task" DROP "note";', "drop_column"],
+      ['DROP TYPE "Priority";', "drop_type"],
+      ["drop schema legacy cascade;", "drop_schema"],
+      ['TRUNCATE TABLE "Activity";', "truncate"],
+      ["truncate activity;", "truncate"],
+      ['DELETE FROM "Activity" WHERE "type" = \'x\';', "delete"],
+      ['ALTER TABLE "Task" RENAME TO "Todo";', "rename"],
+      ['ALTER TABLE "Task" RENAME COLUMN "note" TO "notes";', "rename"],
+      ["ALTER TYPE \"TaskStatus\" RENAME VALUE 'PAUSED' TO 'ON_HOLD';", "rename"],
+      ['ALTER TABLE "Task" ALTER COLUMN "order" TYPE BIGINT;', "alter_column_type"],
+      ['ALTER TABLE "Task" ALTER COLUMN "order" SET DATA TYPE BIGINT;', "alter_column_type"],
+      ['ALTER TABLE "Task" ALTER "order" TYPE BIGINT USING "order"::bigint;', "alter_column_type"],
+      ['ALTER TABLE "Task" ALTER COLUMN "note" SET NOT NULL;', "set_not_null"],
+      ['ALTER TABLE "Task" ADD COLUMN "a" TEXT NOT NULL;', "add_column_not_null"],
+      ['ALTER TABLE "Task" ADD "a" TEXT NOT NULL;', "add_column_not_null"],
+    ];
+
+    it.each(cases)("%s → %s", (sql, kind) => {
+      expect(kinds(sql)).toEqual([kind]);
+    });
+
+    it("bắt được câu viết thường, nhiều dòng, thụt lề lung tung", () => {
+      expect(kinds('alter   table\n  "Task"\n\tdrop\n  column\n "note"\n;')).toEqual(["drop_column"]);
+      expect(kinds("ALTER TABLE t\n  ALTER COLUMN c\n  SET\n  NOT\n  NULL;")).toEqual(["set_not_null"]);
+      expect(kinds("delete\nfrom t;")).toEqual(["delete"]);
+      expect(kinds("alter table t alter column c set data\n type int")).toEqual(["alter_column_type"]);
+    });
+
+    it("câu cuối không có dấu chấm phẩy vẫn được kiểm", () => {
+      expect(kinds("CREATE TABLE a (id int);\nDROP TABLE b")).toEqual(["drop_table"]);
+    });
+
+    it("trả mỗi câu nguy hiểm một lần, theo thứ tự trong file", () => {
+      const sql = 'DROP TABLE "A";\nCREATE TABLE "B" ("id" TEXT);\nTRUNCATE "C";';
+      expect(kinds(sql)).toEqual(["drop_table", "truncate"]);
+    });
+
+    it("ALTER TABLE nhiều mệnh đề của Prisma: chỉ ADD COLUMN NOT NULL thiếu DEFAULT bị chặn", () => {
+      const sql = [
+        "-- AlterTable",
+        'ALTER TABLE "Task" ADD COLUMN "a" TEXT NOT NULL,',
+        'ADD COLUMN "b" INTEGER NOT NULL DEFAULT 0,',
+        'ADD COLUMN "c" TEXT;',
+      ].join("\n");
+      const findings = findUnsafeStatements(sql);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.kind).toBe("add_column_not_null");
+      expect(findings[0]?.excerpt).toContain('"a"');
+      expect(findings[0]?.excerpt).not.toContain('"b"');
+    });
+
+    it("dấu phẩy trong ngoặc đơn hay trong chuỗi không tách mệnh đề", () => {
+      const sql = `ALTER TABLE "T" ADD COLUMN "p" DECIMAL(10, 2) NOT NULL DEFAULT 0, ADD COLUMN "s" TEXT NOT NULL DEFAULT 'a, b';`;
+      expect(kinds(sql)).toEqual([]);
+      const bad = `ALTER TABLE "T" ADD COLUMN "p" DECIMAL(10, 2) NOT NULL, ADD COLUMN "s" TEXT DEFAULT 'x';`;
+      expect(kinds(bad)).toEqual(["add_column_not_null"]);
+    });
+
+    it("nhiều mệnh đề nguy hiểm trong một ALTER TABLE → mỗi mệnh đề một kết quả", () => {
+      const sql = 'ALTER TABLE "T" DROP COLUMN "x",\nALTER COLUMN "y" SET NOT NULL,\nALTER COLUMN "z" TYPE TEXT;';
+      expect(kinds(sql)).toEqual(["drop_column", "set_not_null", "alter_column_type"]);
+    });
+
+    it("câu nguy hiểm trong khối DO $$ … $$ vẫn bị bắt", () => {
+      expect(kinds("DO $$ BEGIN DROP TABLE t; END $$;")).toEqual(["drop_table"]);
+      expect(kinds("DO $$ BEGIN ALTER TABLE t ALTER COLUMN c SET NOT NULL; END $$;")).toEqual(["set_not_null"]);
+    });
+
+    it("excerpt ngắn, một dòng, gộp khoảng trắng, giấu nội dung chuỗi", () => {
+      const long = `DELETE FROM "Activity"\n   WHERE "meta" = 'bí mật' AND ${"x = 1 AND ".repeat(20)}y = 2;`;
+      const [finding] = findUnsafeStatements(long);
+      expect(finding?.kind).toBe("delete");
+      expect(finding?.excerpt.length).toBeLessThanOrEqual(80);
+      expect(finding?.excerpt).not.toMatch(/\n|\s{2}/);
+      expect(finding?.excerpt.startsWith('DELETE FROM "Activity" WHERE "meta" =')).toBe(true);
+      expect(finding?.excerpt).not.toContain("bí mật");
+    });
+
+    it("excerpt của mệnh đề ALTER TABLE có tên bảng", () => {
+      const [finding] = findUnsafeStatements('ALTER TABLE "Task" ADD COLUMN "x" TEXT,\nDROP COLUMN "note";');
+      expect(finding?.excerpt).toBe('ALTER TABLE "Task" … DROP COLUMN "note"');
+    });
+  });
+
+  describe("findUnsafeStatements: bỏ qua comment và chuỗi", () => {
+    it("câu nguy hiểm trong comment -- không bị tính", () => {
+      expect(kinds("-- DROP TABLE x;\nCREATE TABLE y (id int);")).toEqual([]);
+      expect(kinds('CREATE INDEX "i" ON "t"("c"); -- TRUNCATE t')).toEqual([]);
+    });
+
+    it("khối /* Warnings: … */ của Prisma không bị tính", () => {
+      const sql = [
+        "/*",
+        "  Warnings:",
+        "",
+        '  - You are about to drop the column `note` on the `Task` table. All the data in the column will be lost.',
+        '  - DROP COLUMN "note"; DELETE FROM x; RENAME',
+        "*/",
+        "-- DropIndex",
+        'DROP INDEX "Task_note_idx";',
+      ].join("\n");
+      expect(kinds(sql)).toEqual([]);
+    });
+
+    it("từ khoá nằm trong chuỗi hay tên trong ngoặc kép không bị tính", () => {
+      expect(kinds(`INSERT INTO "Log" ("msg") VALUES ('DROP TABLE x; -- rename');`)).toEqual([]);
+      expect(kinds('CREATE TABLE "drop column" ("rename" TEXT, "truncate" TEXT NOT NULL);')).toEqual([]);
+      expect(kinds(`INSERT INTO t VALUES (E'it\\'s; DROP TABLE x');`)).toEqual([]);
+    });
+
+    it("ON DELETE CASCADE / ON UPDATE CASCADE không phải DELETE FROM", () => {
+      const sql =
+        'ALTER TABLE "Task" ADD CONSTRAINT "Task_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;';
+      expect(kinds(sql)).toEqual([]);
+    });
+  });
+
+  describe("findUnsafeStatements: câu được phép", () => {
+    const allowed = [
+      'DROP INDEX "Account_userId_idx";',
+      'drop index if exists "a";',
+      'ALTER TABLE "Task" DROP CONSTRAINT "Task_projectId_fkey";',
+      'ALTER TABLE "Task" ALTER COLUMN "order" DROP DEFAULT;',
+      'ALTER TABLE "Task" ALTER COLUMN "note" DROP NOT NULL;',
+      'ALTER TABLE "Task" ALTER COLUMN "order" SET DEFAULT 0;',
+      'ALTER TABLE "Task" ADD COLUMN "note" TEXT;',
+      'ALTER TABLE "Task" ADD COLUMN IF NOT EXISTS "note" TEXT;',
+      'ALTER TABLE "Task" ADD COLUMN "order" INTEGER NOT NULL DEFAULT 0;',
+      'ALTER TABLE "Task" ADD COLUMN "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;',
+      'ALTER TABLE "Task" ADD COLUMN "n" INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY;',
+      'CREATE TABLE "X" (\n  "id" TEXT NOT NULL,\n  CONSTRAINT "X_pkey" PRIMARY KEY ("id")\n);',
+      'CREATE UNIQUE INDEX "a" ON "Account"("userId", "provider");',
+      "CREATE TYPE \"Mood\" AS ENUM ('HAPPY', 'SAD');",
+      "ALTER TYPE \"TaskStatus\" ADD VALUE 'BLOCKED';",
+      'ALTER TABLE "Task" ADD CONSTRAINT "Task_x_key" UNIQUE ("x");',
+      'ALTER TABLE "Task" ADD CONSTRAINT "c" CHECK ("order" >= 0) NOT VALID;',
+      'ALTER TABLE "Task" ADD PRIMARY KEY ("id");',
+      'UPDATE "Task" SET "notes" = "note";',
+    ];
+
+    it.each(allowed)("%s", (sql) => {
+      expect(kinds(sql)).toEqual([]);
+    });
+  });
+
+  describe("parseAllowMarker", () => {
+    it("có dòng đánh dấu kèm lý do", () => {
+      const sql = '-- taskeo:allow-destructive   Xoá cột Task.legacyNote, code thôi dùng từ T050  \nALTER TABLE "Task" DROP COLUMN "legacyNote";';
+      expect(parseAllowMarker(sql)).toEqual({ present: true, reason: "Xoá cột Task.legacyNote, code thôi dùng từ T050" });
+    });
+
+    it("dòng đánh dấu thiếu lý do", () => {
+      expect(parseAllowMarker("-- taskeo:allow-destructive\nDROP TABLE x;")).toEqual({ present: true, reason: "" });
+      expect(parseAllowMarker("--taskeo:allow-destructive   \nDROP TABLE x;")).toEqual({ present: true, reason: "" });
+    });
+
+    it("không có dòng đánh dấu", () => {
+      expect(parseAllowMarker("DROP TABLE x;")).toEqual({ present: false, reason: "" });
+      expect(parseAllowMarker("-- taskeo:allow-destructive-later lý do\nDROP TABLE x;")).toEqual({ present: false, reason: "" });
+      expect(parseAllowMarker("SELECT 1; -- taskeo:allow-destructive lý do không ở đầu dòng")).toEqual({
+        present: false,
+        reason: "",
+      });
+    });
+
+    it("nhiều dòng đánh dấu: lấy lý do không rỗng đầu tiên", () => {
+      const sql = "-- taskeo:allow-destructive\n-- taskeo:allow-destructive lý do thật\nDROP TABLE x;";
+      expect(parseAllowMarker(sql)).toEqual({ present: true, reason: "lý do thật" });
+    });
+
+    it("chấp nhận xuống dòng CRLF", () => {
+      expect(parseAllowMarker("-- taskeo:allow-destructive lý do\r\nDROP TABLE x;\r\n")).toEqual({
+        present: true,
+        reason: "lý do",
+      });
+    });
+  });
+
+  describe("checkMigrations", () => {
+    const drop = 'ALTER TABLE "Task" DROP COLUMN "legacyNote";';
+
+    it("migration an toàn → ok", () => {
+      const result = checkMigrations([{ name: "20260101000000_safe", sql: 'CREATE TABLE "A" ("id" TEXT);' }]);
+      expect(result).toEqual({ ok: true, problems: [], allowed: [] });
+    });
+
+    it("câu nguy hiểm có đánh dấu kèm lý do → ok, ghi vào allowed", () => {
+      const result = checkMigrations([
+        { name: "20260101000000_drop_legacy", sql: `-- taskeo:allow-destructive code thôi dùng từ T050\n${drop}` },
+      ]);
+      expect(result.ok).toBe(true);
+      expect(result.problems).toEqual([]);
+      expect(result.allowed).toEqual([
+        {
+          name: "20260101000000_drop_legacy",
+          reason: "code thôi dùng từ T050",
+          findings: [{ kind: "drop_column", excerpt: 'ALTER TABLE "Task" DROP COLUMN "legacyNote"' }],
+        },
+      ]);
+    });
+
+    it("câu nguy hiểm không đánh dấu → problem unmarked", () => {
+      const result = checkMigrations([{ name: "20260101000000_drop_legacy", sql: drop }]);
+      expect(result.ok).toBe(false);
+      expect(result.problems).toEqual([
+        {
+          name: "20260101000000_drop_legacy",
+          reason: "unmarked",
+          findings: [{ kind: "drop_column", excerpt: 'ALTER TABLE "Task" DROP COLUMN "legacyNote"' }],
+        },
+      ]);
+    });
+
+    it("đánh dấu thiếu lý do → problem marker_without_reason", () => {
+      const result = checkMigrations([{ name: "m1", sql: `-- taskeo:allow-destructive\n${drop}` }]);
+      expect(result.ok).toBe(false);
+      expect(result.problems.map((problem) => problem.reason)).toEqual(["marker_without_reason"]);
+    });
+
+    it("dòng đánh dấu trên migration an toàn không gây lỗi", () => {
+      expect(checkMigrations([{ name: "m1", sql: "-- taskeo:allow-destructive\nCREATE TABLE a (id int);" }]).ok).toBe(true);
+    });
+
+    it("kiểm từng migration riêng: đánh dấu ở migration này không cho phép migration khác", () => {
+      const result = checkMigrations([
+        { name: "m1", sql: `-- taskeo:allow-destructive lý do\n${drop}` },
+        { name: "m2", sql: "TRUNCATE a;" },
+      ]);
+      expect(result.ok).toBe(false);
+      expect(result.problems.map((problem) => problem.name)).toEqual(["m2"]);
+      expect(result.allowed.map((entry) => entry.name)).toEqual(["m1"]);
+    });
+
+    it("hai migration thật trong prisma/migrations qua kiểm", () => {
+      const migrationsDir = path.resolve(import.meta.dirname, "../../prisma/migrations");
+      const migrations = readdirSync(migrationsDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => ({
+          name: entry.name,
+          sql: readFileSync(path.join(migrationsDir, entry.name, "migration.sql"), "utf8"),
+        }));
+      expect(migrations.map((migration) => migration.name)).toEqual(
+        expect.arrayContaining(["20261124072351_init", "20261126162202_account_unique_user_provider"]),
+      );
+      const result = checkMigrations(migrations);
+      expect(result.problems).toEqual([]);
+      expect(result.ok).toBe(true);
+    });
+  });
+
+  describe("formatProblems", () => {
+    it("in tên thư mục, loại câu lệnh, đoạn trích và cách đánh dấu", () => {
+      const result = checkMigrations([
+        { name: "20260101000000_drop_legacy", sql: 'ALTER TABLE "Task" DROP COLUMN "legacyNote";\nTRUNCATE "Activity";' },
+        { name: "20260102000000_no_reason", sql: '-- taskeo:allow-destructive\nDROP TABLE "Old";' },
+      ]);
+      const lines = formatProblems(result);
+      const text = lines.join("\n");
+      expect(text).toContain("20260101000000_drop_legacy");
+      expect(text).toContain('ALTER TABLE "Task" DROP COLUMN "legacyNote"');
+      expect(text).toContain('TRUNCATE "Activity"');
+      expect(text).toContain("20260102000000_no_reason");
+      expect(text).toContain('DROP TABLE "Old"');
+      expect(text).toContain("-- taskeo:allow-destructive <lý do>");
+      expect(text).toContain("docs/03-database.md");
+      expect(text).toMatch(/xoá cột/i);
+      expect(text).toMatch(/thiếu lý do/i);
+    });
+
+    it("không có problem → không in gì", () => {
+      expect(formatProblems({ ok: true, problems: [], allowed: [] })).toEqual([]);
+    });
+  });
+});
