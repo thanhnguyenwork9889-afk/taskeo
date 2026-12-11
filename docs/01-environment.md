@@ -95,4 +95,4 @@ Chế độ tính bằng hàm thuần `resolveAuthMode` trong `src/config/env.ts
 | `npm run typecheck` | Kiểm tra TypeScript |
 | `npm run lint` | ESLint (gồm cả luật ranh giới giữa các lớp) |
 | `npm test` | Unit test (Vitest) cho `src/**/*.test.ts` |
-| `npm run db:*` | Prisma: migrate / status / studio (branch `dev`), deploy (production) — xem [03-database.md](03-database.md#script) |
+| `npm run db:*` | Prisma: migrate / status / studio (branch `dev`), deploy (production, build Production tự chạy từ T049), check (kiểm migration, không chạm DB) — xem [03-database.md](03-database.md#script) |

@@ -16,7 +16,7 @@ Không có staging. Bản **Preview** của Vercel chạy môi trường `develo
 
 ## 1. Tạo project trên Vercel
 
-1. Vercel → **Add New → Project** → Import repo GitHub của Taskeo. Framework: Next.js (tự nhận). Root Directory, Build / Install Command: để mặc định (`npm install` tự chạy `prisma generate` qua `postinstall`).
+1. Vercel → **Add New → Project** → Import repo GitHub của Taskeo. Framework: Next.js (tự nhận). Root Directory, Build / Install Command: để mặc định (`npm install` tự chạy `prisma generate` qua `postinstall`). Build Command thật nằm trong `vercel.json` (`node scripts/vercel-build.mjs`, T049) và ghi đè ô Build Command của dashboard.
 2. Bấm Deploy luôn, chưa cần biến. Bản đầu build từ `main` và sẽ **chặn truy cập** (chế độ `misconfigured`) — đúng như mong đợi.
 3. **Settings → Git → Production Branch** = `main`.
 4. **Settings → Build and Deployment → Node.js Version** = `24.x` (khớp `engines` trong `package.json`).
@@ -66,7 +66,11 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 
 ## 5. Áp migration lên Neon `main`
 
-Chạy trên máy, trong **một cửa sổ PowerShell mới** (dấu nhắc `PS C:\...>`), mọi lệnh trong cùng cửa sổ đó, xong thì đóng để chuỗi kết nối không sót lại trong shell:
+**Tự động từ T049:** build Production chạy `prisma migrate deploy` trước `next build` ([03-database.md](03-database.md#migration-khi-deploy-production)). Log build có dòng `[taskeo build] VERCEL_ENV=production → …`, rồi phần của Prisma (`… migrations found`, `All migrations have been successfully applied` hoặc `No pending migrations to apply`). Migration bị chặn (quy tắc [thêm trước, xoá sau](03-database.md#thêm-trước-xoá-sau)) hoặc `migrate deploy` lỗi → build đỏ, production giữ bản cũ: đọc log, sửa bằng PR mới.
+
+Bản Preview in `VERCEL_ENV=preview → chỉ next build` và không chạm database. Không thấy dòng `[taskeo build]` trong log → Vercel không dùng `vercel.json` (kiểm Settings → Build and Deployment không có override khác, file ở gốc repo).
+
+**Chạy tay** (dự phòng: build lỗi vì mạng / Neon ngủ, hoặc cần áp trước khi Merge) trên máy, trong **một cửa sổ PowerShell mới** (dấu nhắc `PS C:\...>`), mọi lệnh trong cùng cửa sổ đó, xong thì đóng để chuỗi kết nối không sót lại trong shell:
 
 ```powershell
 $env:DATABASE_URL = Read-Host "DATABASE_URL (chuỗi có pooling của branch main)"
@@ -197,7 +201,6 @@ Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 
 ## Về sau
 
-- Migrate tự động khi deploy: T67. Hiện tại mỗi lần có migration mới phải chạy bước 5 khi release `develop` → `main`, trước khi bản production mới được deploy.
 - Domain riêng + consent screen In production: T71.
 - Merge qua Pull Request (T72, T046): quy trình ở [07 mục Pull Request](07-workflow.md#pull-request). Preview của mỗi PR dùng cấu hình ở mục 7.
 - Picker / Calendar trên Preview (referrer API key cho `*.vercel.app`): chưa làm.
