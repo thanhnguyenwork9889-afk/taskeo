@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T049-migrate-deploy-build` |
 | Tạo từ | `develop` @ `ecb6158` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-11 |
 
 Nguồn: sheet nhiệm vụ, dòng **T67** "Quy trình migration khi deploy (prisma migrate deploy trong build) + quy tắc thêm trước, xoá sau".
@@ -110,11 +110,26 @@ Reviewer đã chạy (2026-12-11, trên `git diff develop...HEAD` @ `46b9730`): 
 
 ## 5. Fix bug
 
+Commit trước bước 5: `b2ecccc`.
+
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: `planBuild` đòi `VERCEL_GIT_COMMIT_REF === "main"` (hằng `PRODUCTION_BRANCH`) ở production, kiểm trước biến DB; message không in tên nhánh. Docs 03/08 ghi `vercel --prod` và *Promote to Production* bị chặn, *Instant Rollback* vẫn dùng được | `2eda4fb` |
+| R2 | đã sửa: `parseAllowMarker` dùng bộ quét, chỉ nhận comment `--` thật đứng đầu dòng (bỏ qua trong `/* */`, chuỗi, định danh, thân `$$`) | `2eda4fb` |
+| R3 | đã sửa: thêm loại `drop_other` (SEQUENCE / DOMAIN / EXTENSION / VIEW / MATERIALIZED VIEW / FUNCTION / PROCEDURE / ROUTINE / AGGREGATE), `set_schema`, `dynamic_sql` (`EXECUTE` trong thân `$$`); bảng ở docs 03 | `2eda4fb` |
+| R4 | đã sửa (docs): 08 mục 5 thêm *Migration lỗi* (`migrate status` → dọn → `migrate resolve --rolled-back/--applied` → Redeploy); 03 cảnh báo P3009 và lệnh hỏng vì dữ liệu có sẵn (`CREATE UNIQUE INDEX`, `ADD CONSTRAINT`) không bị bộ kiểm bắt | `2eda4fb` |
+| R5 | đã sửa: không chặn `ALTER INDEX … RENAME` và `RENAME CONSTRAINT`; test theo đúng dạng Prisma RenameIndex / RenamePrimaryKey / RenameForeignKey | `2eda4fb` |
+| R6 | đã sửa: cột `SERIAL` / `BIGSERIAL` / `SMALLSERIAL` coi như có default | `2eda4fb` |
+| R7 | đã sửa: thân `$$` được quét lại như SQL với mọi luật (kể cả luật theo mệnh đề `ALTER TABLE`); comment đầu file mô tả đúng | `2eda4fb` |
+| R8 | đã sửa: trích đoạn che chuỗi `'…'` và cả thân `$…$`; phát hiện trong thân có trích đoạn riêng, cũng che chuỗi | `2eda4fb` |
+| R9 | để sau: docs 03 dặn tách việc xoá ra migration riêng (một dòng đánh dấu cho qua cả file) | `2eda4fb` |
+| R10 | để sau: `scan` giữ nguyên (các hàm mới đều dưới 30 dòng) | — |
+| R11 | đã sửa phần fixture Prisma (tạo lại enum, String→Int, RenameIndex / PK / FK, SERIAL); để sau: test `runMigrationCheck(dir)` và ánh xạ bước của `vercel-build.mjs` (vitest chỉ chạy `src/**`) | `2eda4fb` |
+| R12 | đã sửa (docs 03): Redeploy commit cũ của `main` chạy `migrate deploy` không có gì để áp, không lùi schema | `2eda4fb` |
+| R13 | đã sửa (docs 08): Prisma in host Neon ra log build; giữ *Build Logs and Source Protection* bật | `2eda4fb` |
+| R14 | đã sửa (docs 08): viết lại câu về log Preview | `2eda4fb` |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 4742 · build ✅ · `npm run db:check` mã 0.
 
 ## 6. Review lại
 
