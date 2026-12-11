@@ -3,7 +3,8 @@
 // Theo VERCEL_ENV:
 //   production              → kiểm migration (như `npm run db:check`) → prisma migrate deploy → next build
 //   preview / development / không đặt → chỉ next build, không chạm database
-// Production thiếu DATABASE_URL hoặc DIRECT_URL → dừng trước khi chạy bất kỳ bước nào.
+// Production không build từ Git nhánh main (VERCEL_GIT_COMMIT_REF khác "main" hoặc không đặt: `vercel --prod`
+// từ máy, Promote bản Preview của PR) hoặc thiếu DATABASE_URL / DIRECT_URL → dừng trước khi chạy bất kỳ bước nào.
 // Chi tiết và quy tắc "thêm trước, xoá sau": docs/03-database.md, mục "Migration khi deploy production".
 //
 // Cách dùng (ở máy chỉ để thử; KHÔNG chạy với VERCEL_ENV=production và biến DB thật — sẽ migrate DB đó):
@@ -11,7 +12,7 @@
 //   VERCEL_ENV=preview node scripts/vercel-build.mjs
 // `npm run build` vẫn chỉ là `next build`.
 //
-// Exit code: 0 mọi bước xong; 1 thiếu biến ở production; còn lại là mã của bước lỗi đầu tiên (bước sau
+// Exit code: 0 mọi bước xong; 1 sai nhánh hoặc thiếu biến ở production; còn lại là mã của bước lỗi đầu tiên (bước sau
 // không chạy). Tiến trình con bị kill bởi signal → 1.
 //
 // Logic nằm ở src/server/vercel-build-plan.mts (chọn bước, dừng ở bước lỗi) và
@@ -56,7 +57,7 @@ async function main() {
   try {
     steps = planBuild(process.env);
   } catch (error) {
-    // Message của planBuild chỉ nêu tên biến, an toàn để in.
+    // Message của planBuild chỉ nêu tên biến (không giá trị, không tên nhánh), an toàn để in.
     console.error(error instanceof Error ? error.message : "[taskeo build] Cấu hình không hợp lệ, dừng build.");
     return 1;
   }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   type UnsafeKind,
+  UNSAFE_KIND_LABELS,
   checkMigrations,
   findUnsafeStatements,
   formatProblems,
@@ -57,6 +58,17 @@ describe("migration-safety", () => {
       ['ALTER TABLE "Task" ALTER COLUMN "note" SET NOT NULL;', "set_not_null"],
       ['ALTER TABLE "Task" ADD COLUMN "a" TEXT NOT NULL;', "add_column_not_null"],
       ['ALTER TABLE "Task" ADD "a" TEXT NOT NULL;', "add_column_not_null"],
+      ['ALTER TABLE "Task" RENAME "note" TO "notes";', "rename"],
+      ['DROP SEQUENCE "Task_n_seq";', "drop_other"],
+      ['DROP DOMAIN "email" CASCADE;', "drop_other"],
+      ['DROP EXTENSION IF EXISTS "citext" CASCADE;', "drop_other"],
+      ['DROP VIEW "TaskView";', "drop_other"],
+      ['drop materialized view "Stats";', "drop_other"],
+      ['DROP FUNCTION "f"(int);', "drop_other"],
+      ['DROP PROCEDURE "p";', "drop_other"],
+      ['ALTER TABLE "Task" SET SCHEMA "archive";', "set_schema"],
+      ['ALTER TYPE "Priority" SET SCHEMA "archive";', "set_schema"],
+      ['ALTER INDEX "Task_userId_idx" SET SCHEMA "archive";', "set_schema"],
     ];
 
     it.each(cases)("%s → %s", (sql, kind) => {
@@ -110,6 +122,36 @@ describe("migration-safety", () => {
       expect(kinds("DO $$ BEGIN ALTER TABLE t ALTER COLUMN c SET NOT NULL; END $$;")).toEqual(["set_not_null"]);
     });
 
+    it("luật theo mệnh đề ALTER TABLE cũng chạy trong thân dollar quote", () => {
+      expect(kinds('DO $$ BEGIN ALTER TABLE "T" ADD COLUMN "x" TEXT NOT NULL; END $$;')).toEqual([
+        "add_column_not_null",
+      ]);
+      expect(kinds('DO $$ BEGIN ALTER TABLE "T" ALTER "c" TYPE BIGINT; END $$;')).toEqual(["alter_column_type"]);
+      expect(kinds('DO $x$ BEGIN IF true THEN ALTER TABLE "T" DROP "c"; END IF; END $x$;')).toEqual(["drop_column"]);
+      expect(kinds('DO $$ BEGIN ALTER TABLE "T" ADD COLUMN "x" TEXT NOT NULL DEFAULT \'a\'; END $$;')).toEqual([]);
+    });
+
+    it("EXECUTE trong thân dollar quote là SQL động", () => {
+      expect(kinds("DO $$ BEGIN EXECUTE 'DR' || 'OP TABLE x'; END $$;")).toEqual(["dynamic_sql"]);
+      expect(kinds("CREATE FUNCTION f() RETURNS void AS $fn$ BEGIN execute format('x'); END $fn$ LANGUAGE plpgsql;")).toEqual([
+        "dynamic_sql",
+      ]);
+      expect(UNSAFE_KIND_LABELS.dynamic_sql).toBe("SQL động (không kiểm được)");
+    });
+
+    it("dollar quote lồng nhau vẫn được quét", () => {
+      expect(kinds("DO $a$ BEGIN PERFORM $b$ x $b$; DROP VIEW v; END $a$;")).toEqual(["drop_other"]);
+    });
+
+    it("excerpt không bao giờ có nội dung chuỗi, kể cả trong thân $$", () => {
+      const sql = "DO $$ BEGIN DELETE FROM \"Activity\" WHERE \"meta\" = 'bí mật trong body'; END $$;";
+      const findings = findUnsafeStatements(sql);
+      expect(findings.map((finding) => finding.kind)).toEqual(["delete"]);
+      for (const finding of findings) expect(finding.excerpt).not.toContain("bí mật");
+      const dynamic = findUnsafeStatements("DO $$ BEGIN EXECUTE 'DROP TABLE bí_mật'; END $$;");
+      for (const finding of dynamic) expect(finding.excerpt).not.toContain("bí_mật");
+    });
+
     it("excerpt ngắn, một dòng, gộp khoảng trắng, giấu nội dung chuỗi", () => {
       const long = `DELETE FROM "Activity"\n   WHERE "meta" = 'bí mật' AND ${"x = 1 AND ".repeat(20)}y = 2;`;
       const [finding] = findUnsafeStatements(long);
@@ -123,6 +165,53 @@ describe("migration-safety", () => {
     it("excerpt của mệnh đề ALTER TABLE có tên bảng", () => {
       const [finding] = findUnsafeStatements('ALTER TABLE "Task" ADD COLUMN "x" TEXT,\nDROP COLUMN "note";');
       expect(finding?.excerpt).toBe('ALTER TABLE "Task" … DROP COLUMN "note"');
+    });
+  });
+
+  describe("findUnsafeStatements: SQL đúng dạng Prisma sinh", () => {
+    it("tạo lại enum (đổi giá trị enum) bị chặn", () => {
+      const sql = [
+        "-- AlterEnum",
+        "BEGIN;",
+        "CREATE TYPE \"Role_new\" AS ENUM ('ADMIN', 'MEMBER');",
+        'ALTER TABLE "User" ALTER COLUMN "role" TYPE "Role_new" USING ("role"::text::"Role_new");',
+        'ALTER TYPE "Role" RENAME TO "Role_old";',
+        'ALTER TYPE "Role_new" RENAME TO "Role";',
+        'DROP TYPE "Role_old";',
+        "COMMIT;",
+      ].join("\n");
+      expect(kinds(sql)).toEqual(["alter_column_type", "rename", "rename", "drop_type"]);
+    });
+
+    it("String → Int (xoá rồi thêm lại cột) bị chặn", () => {
+      const sql = [
+        "/*",
+        "  Warnings:",
+        "",
+        "  - You are about to drop the column `priority` on the `Task` table. All the data in the column will be lost.",
+        "  - Added the required column `priority` to the `Task` table without a default value. This is not possible if the table is not empty.",
+        "",
+        "*/",
+        "-- AlterTable",
+        'ALTER TABLE "Task" DROP COLUMN "priority",',
+        'ADD COLUMN     "priority" INTEGER NOT NULL;',
+      ].join("\n");
+      expect(kinds(sql)).toEqual(["drop_column", "add_column_not_null"]);
+    });
+
+    it("RenameIndex / RenamePrimaryKey / RenameForeignKey không bị chặn", () => {
+      expect(kinds('-- RenameIndex\nALTER INDEX "Task_userId_idx" RENAME TO "Task_owner_idx";')).toEqual([]);
+      expect(kinds('-- RenamePrimaryKey\nALTER TABLE "Task" RENAME CONSTRAINT "Task_pkey" TO "Todo_pkey";')).toEqual([]);
+      expect(
+        kinds('-- RenameForeignKey\nALTER TABLE "Task" RENAME CONSTRAINT "Task_userId_fkey" TO "Task_ownerId_fkey";'),
+      ).toEqual([]);
+    });
+
+    it("thêm cột @default(autoincrement()) (SERIAL NOT NULL) không bị chặn", () => {
+      expect(kinds('-- AlterTable\nALTER TABLE "Task" ADD COLUMN     "seq" SERIAL NOT NULL;')).toEqual([]);
+      expect(kinds('ALTER TABLE "Task" ADD COLUMN "seq" BIGSERIAL NOT NULL;')).toEqual([]);
+      expect(kinds('ALTER TABLE "Task" ADD "seq" smallserial NOT NULL;')).toEqual([]);
+      expect(kinds('ALTER TABLE "Task" ADD COLUMN "serial" TEXT NOT NULL;')).toEqual(["add_column_not_null"]);
     });
   });
 
@@ -180,6 +269,13 @@ describe("migration-safety", () => {
       'ALTER TABLE "Task" ADD CONSTRAINT "c" CHECK ("order" >= 0) NOT VALID;',
       'ALTER TABLE "Task" ADD PRIMARY KEY ("id");',
       'UPDATE "Task" SET "notes" = "note";',
+      'ALTER INDEX "a" RENAME TO "b";',
+      'ALTER INDEX IF EXISTS "a" RENAME TO "b";',
+      'ALTER TABLE "Task" RENAME CONSTRAINT "Task_pkey" TO "Todo_pkey";',
+      'CREATE EXTENSION IF NOT EXISTS "citext";',
+      'CREATE VIEW "V" AS SELECT 1;',
+      "SET search_path TO public;",
+      "CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;",
     ];
 
     it.each(allowed)("%s", (sql) => {
@@ -205,6 +301,26 @@ describe("migration-safety", () => {
         present: false,
         reason: "",
       });
+    });
+
+    it("chỉ nhận comment -- thật đứng đầu dòng (có thể thụt lề)", () => {
+      expect(parseAllowMarker("   \t-- taskeo:allow-destructive lý do\nDROP TABLE x;")).toEqual({
+        present: true,
+        reason: "lý do",
+      });
+    });
+
+    it.each([
+      ["trong comment khối", "/*\n-- taskeo:allow-destructive lý do\n*/\nDROP TABLE x;"],
+      ["trong comment khối lồng nhau", "/* a /* b */\n-- taskeo:allow-destructive lý do\n*/\nDROP TABLE x;"],
+      ["trong chuỗi '…'", "INSERT INTO t VALUES ('\n-- taskeo:allow-destructive lý do\n');\nDROP TABLE x;"],
+      ["trong tên \"…\"", 'CREATE TABLE "\n-- taskeo:allow-destructive lý do\n" (id int);\nDROP TABLE x;'],
+      ["trong thân $$", "DO $$\n-- taskeo:allow-destructive lý do\nBEGIN DROP TABLE x; END $$;"],
+      ["trong thân $tag$", "DO $t$\n  -- taskeo:allow-destructive lý do\nBEGIN DROP TABLE x; END $t$;"],
+      ["sau comment khối trên cùng dòng", "/* x */ -- taskeo:allow-destructive lý do\nDROP TABLE x;"],
+    ])("đánh dấu %s không được tính", (_label, sql) => {
+      expect(parseAllowMarker(sql)).toEqual({ present: false, reason: "" });
+      expect(checkMigrations([{ name: "m1", sql }]).ok).toBe(false);
     });
 
     it("nhiều dòng đánh dấu: lấy lý do không rỗng đầu tiên", () => {

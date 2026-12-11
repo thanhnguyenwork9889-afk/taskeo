@@ -4,7 +4,9 @@
 //
 // Chỉ đúng `VERCEL_ENV === "production"` mới migrate (Neon `main`). Mọi giá trị khác (preview,
 // development, không đặt, sai hoa thường) chỉ `next build`: Preview dùng chung Neon `dev`, không
-// được áp migration của PR chưa merge.
+// được áp migration của PR chưa merge. Production còn phải build từ Git, nhánh `main`
+// (`VERCEL_GIT_COMMIT_REF === "main"`), khác thì dừng build: chặn `vercel --prod` từ máy (không có
+// ref) và "Promote to Production" một bản Preview của PR (ref là nhánh PR).
 //
 // Ràng buộc giống `token-key-rotation.mts`: script Node import thẳng file này (type stripping,
 // Node 24), nên đuôi `.mts`, không import gì, không `server-only`, không `@/`, không Prisma,
@@ -12,7 +14,8 @@
 // chỉ dùng cú pháp TS xoá được.
 //
 // An toàn: không hàm nào trả hay ném message chứa giá trị biến môi trường, trừ `VERCEL_ENV` khi
-// nó là một trong ba giá trị Vercel đã biết.
+// nó là một trong ba giá trị Vercel đã biết. Không in `VERCEL_GIT_COMMIT_REF` (tên nhánh do người
+// đẩy code chọn).
 
 export type BuildStep = "check-migrations" | "migrate-deploy" | "next-build";
 
@@ -22,6 +25,9 @@ export type RunResult = { exitCode: number; failedStep: BuildStep | null };
 
 /** Biến production bắt buộc: `DATABASE_URL` cho Prisma Client, `DIRECT_URL` cho `migrate deploy`. */
 const REQUIRED_PRODUCTION_VARS = ["DATABASE_URL", "DIRECT_URL"] as const;
+
+/** Nhánh Git duy nhất được build Production (và migrate Neon `main`). */
+export const PRODUCTION_BRANCH = "main";
 
 const KNOWN_VERCEL_ENVS = ["production", "preview", "development"] as const;
 
@@ -40,11 +46,21 @@ function isBlank(value: string | undefined): boolean {
 }
 
 /**
- * Chọn các bước build. Production thiếu (hoặc để trống) `DATABASE_URL` / `DIRECT_URL` → ném lỗi
- * trước khi chạy bất kỳ lệnh nào; message chỉ nêu tên biến.
+ * Chọn các bước build. Production không build từ nhánh `main` (`VERCEL_GIT_COMMIT_REF` khác `main`
+ * hoặc không đặt), hoặc thiếu (để trống) `DATABASE_URL` / `DIRECT_URL` → ném lỗi trước khi chạy bất
+ * kỳ lệnh nào; message chỉ nêu tên biến, không nêu giá trị.
  */
 export function planBuild(env: BuildEnv): BuildStep[] {
   if (!isProduction(env)) return ["next-build"];
+
+  if (env.VERCEL_GIT_COMMIT_REF !== PRODUCTION_BRANCH) {
+    const state = isBlank(env.VERCEL_GIT_COMMIT_REF) ? "không đặt" : `khác ${PRODUCTION_BRANCH}`;
+    throw new Error(
+      `[taskeo build] VERCEL_ENV=production nhưng VERCEL_GIT_COMMIT_REF ${state}. ` +
+        `Build Production phải đến từ Git, nhánh ${PRODUCTION_BRANCH} (không dùng \`vercel --prod\` ` +
+        "từ máy hay Promote bản Preview). Không migrate, dừng build.",
+    );
+  }
 
   const missing = REQUIRED_PRODUCTION_VARS.filter((name) => isBlank(env[name]));
   if (missing.length > 0) {
@@ -62,9 +78,14 @@ function displayVercelEnv(value: string | undefined): string {
   return (KNOWN_VERCEL_ENVS as readonly string[]).includes(value) ? value : "(khác)";
 }
 
-/** Dòng in ở đầu build. Không chứa giá trị biến nào ngoài `VERCEL_ENV` đã lọc. */
+/**
+ * Dòng in ở đầu build. Không chứa giá trị biến nào ngoài `VERCEL_ENV` đã lọc; nhánh chỉ in dưới dạng
+ * hằng `PRODUCTION_BRANCH` khi ref đúng bằng nó.
+ */
 export function describePlan(env: BuildEnv, steps: readonly BuildStep[]): string {
-  const prefix = `[taskeo build] VERCEL_ENV=${displayVercelEnv(env.VERCEL_ENV)} →`;
+  const branch =
+    env.VERCEL_GIT_COMMIT_REF === PRODUCTION_BRANCH ? `, nhánh ${PRODUCTION_BRANCH}` : "";
+  const prefix = `[taskeo build] VERCEL_ENV=${displayVercelEnv(env.VERCEL_ENV)}${branch} →`;
   if (!steps.includes("migrate-deploy")) {
     const labels = steps.map((step) => STEP_LABELS[step]).join(" → ");
     return `${prefix} chỉ ${labels}, không migrate`;

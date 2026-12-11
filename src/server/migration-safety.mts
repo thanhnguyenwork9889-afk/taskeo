@@ -9,25 +9,34 @@
 // process.env hay fs, chỉ dùng cú pháp TS xoá được (không enum, namespace, parameter property).
 //
 // Cách nhận diện: quét từng ký tự để biết đâu là comment (`--`, `/* */` lồng nhau), chuỗi `'…'`
-// (kể cả `E'…'` có `\`), tên trong ngoặc kép `"…"` và dollar quote `$tag$…$tag$`. Nội dung chuỗi và
-// tên trong ngoặc kép được che (thay bằng `_`, giữ nguyên độ dài) trước khi so từ khoá, nên tên cột
-// `"rename"` hay giá trị `'DROP TABLE'` không bị tính. Thân dollar quote **không** bị che: câu nguy
-// hiểm trong khối `DO $$ … $$` vẫn bị bắt (thà chặn nhầm rồi đánh dấu, còn hơn lọt).
+// (kể cả `E'…'` có `\`), tên trong ngoặc kép `"…"` và dollar quote `$tag$…$tag$`. Nội dung chuỗi, tên
+// trong ngoặc kép và thân dollar quote được che (thay bằng `_`, giữ nguyên độ dài) trước khi so từ
+// khoá, nên tên cột `"rename"` hay giá trị `'DROP TABLE'` không bị tính. Thân mỗi dollar quote (khối
+// `DO $$ … $$`, thân function, cả `$$…$$` dùng làm chuỗi) được quét lại như một đoạn SQL riêng với
+// đủ mọi luật (kể cả luật theo mệnh đề `ALTER TABLE`), thêm luật `EXECUTE` = SQL động, vì nội dung
+// chuỗi đưa vào `EXECUTE` không kiểm được. Thà chặn nhầm rồi đánh dấu, còn hơn lọt.
+//
+// Dòng đánh dấu chỉ tính khi là comment `--` thật (không nằm trong comment khối, chuỗi, tên trong
+// ngoặc kép hay thân dollar quote) và đứng đầu dòng (trước nó chỉ có khoảng trắng).
 //
 // Đầu ra (`excerpt`, `formatProblems`) chỉ có tên thư mục migration, loại câu lệnh và một đoạn trích
-// ngắn của câu SQL với nội dung chuỗi `'…'` đã bị giấu; không bao giờ có biến môi trường.
+// ngắn của câu SQL với nội dung chuỗi `'…'` đã bị giấu (thân dollar quote thay bằng `$…$`, câu nguy
+// hiểm bên trong có đoạn trích riêng, cũng đã giấu chuỗi); không bao giờ có biến môi trường.
 
 export type UnsafeKind =
   | "drop_table"
   | "drop_column"
   | "drop_type"
   | "drop_schema"
+  | "drop_other"
   | "truncate"
   | "delete"
   | "rename"
   | "alter_column_type"
   | "set_not_null"
-  | "add_column_not_null";
+  | "add_column_not_null"
+  | "set_schema"
+  | "dynamic_sql";
 
 export type UnsafeStatement = { kind: UnsafeKind; excerpt: string };
 
@@ -54,12 +63,16 @@ export const UNSAFE_KIND_LABELS: Record<UnsafeKind, string> = {
   drop_column: "xoá cột (mất dữ liệu)",
   drop_type: "xoá kiểu / enum (mất dữ liệu)",
   drop_schema: "xoá schema (mất dữ liệu)",
+  drop_other:
+    "xoá đối tượng khác (sequence, domain, extension, view, function — CASCADE có thể xoá cột phụ thuộc)",
   truncate: "TRUNCATE (mất dữ liệu)",
   delete: "DELETE FROM (mất dữ liệu)",
   rename: "đổi tên (phá code đang chạy)",
   alter_column_type: "đổi kiểu cột (phá code đang chạy)",
   set_not_null: "SET NOT NULL (hỏng trên bảng đã có dữ liệu)",
   add_column_not_null: "thêm cột NOT NULL không có DEFAULT (hỏng trên bảng đã có dữ liệu)",
+  set_schema: "SET SCHEMA (như đổi tên, phá code đang chạy)",
+  dynamic_sql: "SQL động (không kiểm được)",
 };
 
 export const ALLOW_MARKER = "-- taskeo:allow-destructive";
@@ -173,23 +186,32 @@ export function stripSqlComments(sql: string): string {
   return out;
 }
 
+/** Dấu mở của chuỗi / tên / dollar quote (`'`, `"`, `$tag$`); rỗng với code và comment. */
+function openingQuote(type: TokenType, text: string): string {
+  if (type === "single" || type === "double") return text[0] ?? "";
+  if (type === "dollar") return DOLLAR_TAG.exec(text)?.[0] ?? "";
+  return "";
+}
+
+/** Tách token chuỗi thành dấu mở, nội dung, dấu đóng (rỗng nếu chưa đóng). */
+function splitQuoted(type: TokenType, text: string): { open: string; inner: string; close: string } {
+  const open = openingQuote(type, text);
+  const closed = open !== "" && text.length >= open.length * 2 && text.endsWith(open);
+  const close = closed ? open : "";
+  return { open, inner: text.slice(open.length, text.length - close.length), close };
+}
+
 /**
- * Bản che của SQL (đã bỏ comment): nội dung chuỗi `'…'` và tên `"…"` thành `_`, cùng độ dài với
- * bản gốc; kèm mảng đánh dấu ký tự nằm trong chuỗi / tên / dollar quote (không tách câu ở đó).
+ * Bản che của SQL (đã bỏ comment): nội dung chuỗi `'…'`, tên `"…"` và thân dollar quote thành `_`,
+ * cùng độ dài với bản gốc; kèm mảng đánh dấu ký tự nằm trong chuỗi / tên / dollar quote (không tách
+ * câu ở đó).
  */
 function maskSql(sql: string): { masked: string; quoted: boolean[] } {
   let masked = "";
   const quoted: boolean[] = new Array<boolean>(sql.length).fill(false);
   for (const token of scan(sql)) {
-    const text = sql.slice(token.start, token.end);
-    if (token.type === "single" || token.type === "double") {
-      const quote = text[0] ?? "";
-      const closed = text.length >= 2 && text.endsWith(quote);
-      const innerLength = text.length - 1 - (closed ? 1 : 0);
-      masked += quote + "_".repeat(innerLength) + (closed ? quote : "");
-    } else {
-      masked += text;
-    }
+    const { open, inner, close } = splitQuoted(token.type, sql.slice(token.start, token.end));
+    masked += open === "" ? inner : open + "_".repeat(inner.length) + close;
     if (token.type !== "code") quoted.fill(true, token.start, token.end);
   }
   return { masked, quoted };
@@ -225,20 +247,34 @@ function splitRange(
 // ---------------------------------------------------------------------------------------------
 // Luật nhận diện (so trên bản che, đã gộp khoảng trắng thành một dấu cách và viết hoa)
 
-/** Tìm ở bất kỳ đâu trong câu / mệnh đề (kể cả trong thân `DO $$ … $$`). */
+/** Tìm ở bất kỳ đâu trong câu / mệnh đề (cả trong thân dollar quote, vì thân được quét lại). */
 const ANYWHERE_RULES: [UnsafeKind, RegExp][] = [
   ["drop_table", /\bDROP TABLE\b/],
   ["drop_column", /\bDROP COLUMN\b/],
   ["drop_type", /\bDROP TYPE\b/],
   ["drop_schema", /\bDROP SCHEMA\b/],
+  [
+    "drop_other",
+    /\bDROP (?:SEQUENCE|DOMAIN|EXTENSION|VIEW|MATERIALIZED VIEW|FUNCTION|PROCEDURE|ROUTINE|AGGREGATE)\b/,
+  ],
   ["truncate", /\bTRUNCATE\b/],
   ["delete", /\bDELETE FROM\b/],
-  ["rename", /\bRENAME\b/],
+  // Đổi tên index (`ALTER INDEX … RENAME TO`) và constraint (`RENAME CONSTRAINT`) — Prisma sinh khi
+  // đổi `map:` / tên model — không ảnh hưởng Prisma Client nên không chặn.
+  ["rename", /^(?!ALTER INDEX\b).*\bRENAME\b(?! CONSTRAINT\b)/],
   ["alter_column_type", /\bALTER COLUMN \S+ (?:SET DATA )?TYPE\b/],
   ["set_not_null", /\bSET NOT NULL\b/],
+  ["set_schema", /\bSET SCHEMA\b/],
 ];
 
+/** Chỉ trong thân dollar quote: `EXECUTE` chạy SQL ghép từ chuỗi, không kiểm được. */
+const BODY_ONLY_RULES: [UnsafeKind, RegExp][] = [["dynamic_sql", /\bEXECUTE\b/]];
+
 const ADD_NON_COLUMN = /^ADD (?:CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK|EXCLUDE)\b/;
+
+/** `SERIAL` / `BIGSERIAL` / `SMALLSERIAL` (Prisma `@default(autoincrement())`) có default ngầm. */
+const ADD_SERIAL_COLUMN =
+  /^ADD (?:COLUMN (?:IF NOT EXISTS )?)?(?!COLUMN\b)\S+ (?:SMALL|BIG)?SERIAL[248]?\b/;
 
 /** Luật riêng cho từng mệnh đề của `ALTER TABLE` (từ khoá `COLUMN` là tuỳ chọn trong Postgres). */
 function clauseKinds(clause: string): UnsafeKind[] {
@@ -250,33 +286,41 @@ function clauseKinds(clause: string): UnsafeKind[] {
     /^ADD /.test(clause) &&
     !ADD_NON_COLUMN.test(clause) &&
     /\bNOT NULL\b/.test(clause) &&
-    !/\b(?:DEFAULT|GENERATED)\b/.test(clause)
+    !/\b(?:DEFAULT|GENERATED)\b/.test(clause) &&
+    !ADD_SERIAL_COLUMN.test(clause)
   ) {
     kinds.push("add_column_not_null");
   }
   return kinds;
 }
 
-function anywhereKinds(text: string): UnsafeKind[] {
-  return ANYWHERE_RULES.filter(([, pattern]) => pattern.test(text)).map(([kind]) => kind);
+function anywhereKinds(text: string, inBody: boolean): UnsafeKind[] {
+  const rules = inBody ? [...ANYWHERE_RULES, ...BODY_ONLY_RULES] : ANYWHERE_RULES;
+  return rules.filter(([, pattern]) => pattern.test(text)).map(([kind]) => kind);
 }
 
 function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim().toUpperCase();
 }
 
-const ALTER_TABLE_HEADER = /^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?\S+?(?:\s*\*)?\s+/i;
+// Không neo đầu câu: trong thân plpgsql, `ALTER TABLE` có thể đứng sau `BEGIN` / `THEN`.
+const ALTER_TABLE_HEADER = /\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?\S+?(?:\s*\*)?\s+/i;
 
 // ---------------------------------------------------------------------------------------------
 // Đoạn trích
 
-/** Gộp khoảng trắng, giấu nội dung chuỗi `'…'` (có thể là dữ liệu), cắt còn tối đa 80 ký tự. */
+const EXCERPT_REPLACEMENTS: Partial<Record<TokenType, string>> = { single: "'…'", dollar: "$…$" };
+
+/**
+ * Gộp khoảng trắng, giấu nội dung chuỗi `'…'` (có thể là dữ liệu) và thân dollar quote (`$…$`),
+ * cắt còn tối đa 80 ký tự.
+ */
 function excerptOf(...parts: string[]): string {
   const text = parts
     .map((part) => {
       let out = "";
       for (const token of scan(part)) {
-        out += token.type === "single" ? "'…'" : part.slice(token.start, token.end);
+        out += EXCERPT_REPLACEMENTS[token.type] ?? part.slice(token.start, token.end);
       }
       return out.replace(/\s+/g, " ").trim();
     })
@@ -287,55 +331,80 @@ function excerptOf(...parts: string[]): string {
 // ---------------------------------------------------------------------------------------------
 // API
 
-/**
- * Câu lệnh nguy hiểm trong một file migration (comment được bỏ trước, nên truyền SQL thô cũng được).
- * Mỗi câu (tách bằng `;` ngoài chuỗi) trả mỗi loại một lần; `ALTER TABLE` nhiều mệnh đề (Prisma nối
- * bằng dấu phẩy) được xét từng mệnh đề, nên `ADD COLUMN "a" … NOT NULL, ADD COLUMN "b" … NOT NULL
- * DEFAULT 0` chỉ bắt mệnh đề của `"a"`.
- */
-export function findUnsafeStatements(sql: string): UnsafeStatement[] {
-  const stripped = stripSqlComments(sql);
-  const { masked, quoted } = maskSql(stripped);
+type MaskedSql = { stripped: string; masked: string; quoted: boolean[] };
+
+/** Kết quả của một câu (tách bằng `;`): `ALTER TABLE` xét từng mệnh đề, câu khác xét cả câu. */
+function statementFindings(sql: MaskedSql, statement: Range, inBody: boolean): UnsafeStatement[] {
+  const { stripped, masked, quoted } = sql;
+  const header = ALTER_TABLE_HEADER.exec(masked.slice(statement.start, statement.end));
+  const headerStart = header === null ? statement.end : statement.start + header.index;
+  // Cả câu (không có ALTER TABLE) hoặc phần trước `ALTER TABLE` (`BEGIN`, `IF … THEN` trong plpgsql).
+  const prefixExcerpt = excerptOf(stripped.slice(statement.start, headerStart));
+  const findings = anywhereKinds(normalize(masked.slice(statement.start, headerStart)), inBody).map(
+    (kind) => ({ kind, excerpt: prefixExcerpt }),
+  );
+  if (header === null) return findings;
+
+  const headerEnd = headerStart + header[0].length;
+  const headerText = stripped.slice(headerStart, headerEnd);
+  const clauses = splitRange(masked, quoted, { start: headerEnd, end: statement.end }, ",", true);
+  clauses.forEach((clause, index) => {
+    const normalized = normalize(masked.slice(clause.start, clause.end));
+    const kinds = new Set<UnsafeKind>([...clauseKinds(normalized), ...anywhereKinds(normalized, inBody)]);
+    if (kinds.size === 0) return;
+    const excerpt =
+      index === 0
+        ? excerptOf(stripped.slice(headerStart, clause.end))
+        : excerptOf(headerText, stripped.slice(clause.start, clause.end));
+    for (const kind of kinds) findings.push({ kind, excerpt });
+  });
+  return findings;
+}
+
+/** Thân các dollar quote nằm trong câu, để quét lại như SQL. */
+function dollarBodies(stripped: string, tokens: Token[], statement: Range): string[] {
+  return tokens
+    .filter((token) => token.type === "dollar" && token.start >= statement.start && token.start < statement.end)
+    .map((token) => splitQuoted("dollar", stripped.slice(token.start, token.end)).inner);
+}
+
+function findInSql(rawSql: string, inBody: boolean): UnsafeStatement[] {
+  const stripped = stripSqlComments(rawSql);
+  const sql: MaskedSql = { stripped, ...maskSql(stripped) };
+  const tokens = scan(stripped);
   const findings: UnsafeStatement[] = [];
-
-  for (const statement of splitRange(masked, quoted, { start: 0, end: masked.length }, ";", false)) {
-    const statementMasked = masked.slice(statement.start, statement.end);
-    const header = ALTER_TABLE_HEADER.exec(statementMasked);
-
-    if (header === null) {
-      for (const kind of anywhereKinds(normalize(statementMasked))) {
-        findings.push({ kind, excerpt: excerptOf(stripped.slice(statement.start, statement.end)) });
-      }
-      continue;
-    }
-
-    const headerEnd = statement.start + header[0].length;
-    const headerText = stripped.slice(statement.start, headerEnd);
-    const clauses = splitRange(masked, quoted, { start: headerEnd, end: statement.end }, ",", true);
-    clauses.forEach((clause, index) => {
-      const normalized = normalize(masked.slice(clause.start, clause.end));
-      const kinds = new Set<UnsafeKind>([...clauseKinds(normalized), ...anywhereKinds(normalized)]);
-      if (kinds.size === 0) return;
-      const excerpt =
-        index === 0
-          ? excerptOf(stripped.slice(statement.start, clause.end))
-          : excerptOf(headerText, stripped.slice(clause.start, clause.end));
-      for (const kind of kinds) findings.push({ kind, excerpt });
-    });
+  for (const statement of splitRange(sql.masked, sql.quoted, { start: 0, end: stripped.length }, ";", false)) {
+    findings.push(...statementFindings(sql, statement, inBody));
+    for (const body of dollarBodies(stripped, tokens, statement)) findings.push(...findInSql(body, true));
   }
   return findings;
 }
 
-const MARKER_LINE = /^\s*--\s*taskeo:allow-destructive(?:\s+(.*))?$/;
+/**
+ * Câu lệnh nguy hiểm trong một file migration (comment được bỏ trước, nên truyền SQL thô cũng được).
+ * Mỗi câu (tách bằng `;` ngoài chuỗi) trả mỗi loại một lần; `ALTER TABLE` nhiều mệnh đề (Prisma nối
+ * bằng dấu phẩy) được xét từng mệnh đề, nên `ADD COLUMN "a" … NOT NULL, ADD COLUMN "b" … NOT NULL
+ * DEFAULT 0` chỉ bắt mệnh đề của `"a"`. Thân dollar quote được quét lại (đệ quy) sau câu chứa nó.
+ */
+export function findUnsafeStatements(sql: string): UnsafeStatement[] {
+  return findInSql(sql, false);
+}
+
+const MARKER_COMMENT = /^--\s*taskeo:allow-destructive(?:\s+(.*))?$/;
 
 /**
- * Dòng `-- taskeo:allow-destructive <lý do>` trong SQL thô (đứng riêng một dòng). Nhiều dòng thì lấy
- * lý do không rỗng đầu tiên. `present: true` với `reason: ""` nghĩa là có đánh dấu nhưng thiếu lý do.
+ * Dòng `-- taskeo:allow-destructive <lý do>` trong SQL thô: phải là comment `--` thật (theo bộ quét,
+ * nên trong comment khối, chuỗi, tên trong ngoặc kép hay thân dollar quote không tính) và đứng đầu
+ * dòng (trước nó chỉ có khoảng trắng). Nhiều dòng thì lấy lý do không rỗng đầu tiên.
+ * `present: true` với `reason: ""` nghĩa là có đánh dấu nhưng thiếu lý do.
  */
 export function parseAllowMarker(sql: string): AllowMarker {
   let present = false;
-  for (const line of sql.split(/\r?\n/)) {
-    const match = MARKER_LINE.exec(line);
+  for (const token of scan(sql)) {
+    if (token.type !== "line_comment") continue;
+    const lineStart = sql.lastIndexOf("\n", token.start - 1) + 1;
+    if (sql.slice(lineStart, token.start).trim() !== "") continue;
+    const match = MARKER_COMMENT.exec(sql.slice(token.start, token.end).replace(/\r$/, ""));
     if (match === null) continue;
     present = true;
     const reason = (match[1] ?? "").trim();

@@ -66,9 +66,18 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 
 ## 5. Áp migration lên Neon `main`
 
-**Tự động từ T049:** build Production chạy `prisma migrate deploy` trước `next build` ([03-database.md](03-database.md#migration-khi-deploy-production)). Log build có dòng `[taskeo build] VERCEL_ENV=production → …`, rồi phần của Prisma (`… migrations found`, `All migrations have been successfully applied` hoặc `No pending migrations to apply`). Migration bị chặn (quy tắc [thêm trước, xoá sau](03-database.md#thêm-trước-xoá-sau)) hoặc `migrate deploy` lỗi → build đỏ, production giữ bản cũ: đọc log, sửa bằng PR mới.
+**Tự động từ T049:** build Production chạy `prisma migrate deploy` trước `next build` ([03-database.md](03-database.md#migration-khi-deploy-production)). Log build có dòng `[taskeo build] VERCEL_ENV=production → …`, rồi phần của Prisma (`… migrations found`, `All migrations have been successfully applied` hoặc `No pending migrations to apply`). Migration bị chặn (quy tắc [thêm trước, xoá sau](03-database.md#thêm-trước-xoá-sau)) hoặc build không từ nhánh `main` → build đỏ trước khi chạm database, production giữ bản cũ: đọc log, sửa bằng PR mới. `migrate deploy` lỗi **giữa chừng** thì khác: xem *Migration lỗi* dưới.
 
-Bản Preview in `VERCEL_ENV=preview → chỉ next build` và không chạm database. Không thấy dòng `[taskeo build]` trong log → Vercel không dùng `vercel.json` (kiểm Settings → Build and Deployment không có override khác, file ở gốc repo).
+Log build của bản Preview có dòng `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`; Preview không chạm database.
+
+Phần Prisma trong log build Production in host Neon và tên database (không có mật khẩu): giữ log build ở chế độ riêng tư (Vercel → Settings → Security, *Build Logs and Source Protection* bật).
+
+**Migration lỗi** (log có `migrate deploy` báo lỗi, các build sau báo `P3009` / *migrate found failed migrations*): Prisma đã ghi migration đó là *failed* và không áp gì thêm cho tới khi xử lý. Trong cửa sổ PowerShell như dưới (biến của Neon `main`):
+
+1. `npx prisma migrate status`: xem tên migration lỗi.
+2. Đọc lỗi trong log build, kiểm trên Neon `main` (SQL Editor) migration đã làm được tới đâu. Postgres chạy cả file trong một transaction khi file không tự `BEGIN` / `COMMIT`, nên thường là chưa đổi gì; file có transaction riêng hay lệnh không chạy trong transaction được (`CREATE INDEX CONCURRENTLY`, `ALTER TYPE … ADD VALUE`) thì có thể đã áp một phần — dọn tay phần đó.
+3. Sửa dữ liệu gây lỗi (vd. xoá dòng trùng), rồi `npx prisma migrate resolve --rolled-back <tên migration>`: Prisma coi như chưa áp, build sau sẽ áp lại. Nếu đã tự áp đủ tay thì `--applied <tên>` thay vì `--rolled-back`.
+4. Redeploy Production (mục 6). Migration cần sửa nội dung thì PR mới: **thêm** migration mới, không sửa file migration đã có trên `main`. Không thấy dòng `[taskeo build]` trong log → Vercel không dùng `vercel.json` (kiểm Settings → Build and Deployment không có override khác, file ở gốc repo).
 
 **Chạy tay** (dự phòng: build lỗi vì mạng / Neon ngủ, hoặc cần áp trước khi Merge) trên máy, trong **một cửa sổ PowerShell mới** (dấu nhắc `PS C:\...>`), mọi lệnh trong cùng cửa sổ đó, xong thì đóng để chuỗi kết nối không sót lại trong shell:
 
