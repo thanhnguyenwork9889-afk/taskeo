@@ -74,7 +74,7 @@ Rủi ro / phụ thuộc:
 - Neon `main` **chưa áp** `20261126162202_account_unique_user_provider`: release đầu tiên sau T049 sẽ tự áp nó; người dùng phải chạy câu kiểm trùng của 03 trên `main` trước khi Merge PR release (ghi vào 08 và skill).
 - Hai build Production chạy gần nhau: Prisma giữ advisory lock khi `migrate deploy`, bản sau chờ.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-11) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
