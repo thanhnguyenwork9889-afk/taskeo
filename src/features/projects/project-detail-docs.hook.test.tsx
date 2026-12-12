@@ -51,7 +51,8 @@ describe("ProjectDetail · Tài liệu dự án (configured)", () => {
     const api = stubApi();
     await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
 
-    const plan = await screen.findByRole("link", { name: /Kế hoạch quý/ });
+    // Test đầu file trả giá khởi động nguội: 1 giây mặc định không đủ khi chạy cả bộ.
+    const plan = await screen.findByRole("link", { name: /Kế hoạch quý/ }, { timeout: 5000 });
     expect(within(plan).getByText("Tài liệu Drive")).toBeInTheDocument();
     expect(within(screen.getByRole("link", { name: /Bảng giá/ })).getByText("Gắn từ Drive")).toBeInTheDocument();
     const urls = api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(FILES_PATH));
