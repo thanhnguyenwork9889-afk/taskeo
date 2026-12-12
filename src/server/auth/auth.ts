@@ -7,6 +7,7 @@ import { effectiveRedirectProxyUrl } from "@/config/env";
 import { prisma } from "@/server/db";
 import { sessionWithUserId } from "@/server/auth/session-callback";
 import { guardSignIn } from "@/server/auth/account-link-data";
+import { logAuthError } from "@/server/auth/auth-logger";
 import {
   GOOGLE_AUTHORIZATION_PARAMS,
   buildReSignInTokenUpdate,
@@ -54,6 +55,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session: sessionWithUserId,
   },
   pages: { signIn: "/login" },
+  // Chỉ thay `error` (auth-logger.ts). Không khai `warn`: bản mặc định chỉ in mã cảnh báo. Không khai
+  // `debug`: Auth.js sẽ gọi nó kể cả khi debug đang tắt, mà tham số debug chứa token.
+  logger: { error: logAuthError },
   // Route /api/auth không đi qua getAuthMode, nên chặn cả ở đây: AUTH_REDIRECT_PROXY_URL sai dạng
   // hoặc đặt ở production → "" (tắt proxy). Không truyền undefined vì Auth.js sẽ lấy lại giá trị từ env (xem env.ts).
   redirectProxyUrl: effectiveRedirectProxyUrl(),
