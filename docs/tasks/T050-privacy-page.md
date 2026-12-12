@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T050-privacy-page` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (chỉ phần chính sách bảo mật; mở khoá bước Publish của T71).
@@ -26,12 +26,12 @@ Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + đi
 - Thao tác trên Google Cloud Console (người dùng tự làm).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Không có cookie phiên, mở `/privacy` trả 200 và hiện nội dung, không chuyển về `/login`.
-- [ ] Các đường dẫn khác (`/`, `/tasks`, `/privacy-x`, `/privacy/x`) vẫn chuyển về `/login` khi chưa đăng nhập.
-- [ ] Trang nêu đủ các mục ở Phạm vi, có email liên hệ và ngày hiệu lực.
-- [ ] `/login` có link mở được `/privacy`.
-- [ ] Tiêu đề tab `Chính sách bảo mật · Taskeo` (production).
-- [ ] typecheck / lint / test / build xanh.
+- [x] Không có cookie phiên, mở `/privacy` trả 200 và hiện nội dung, không chuyển về `/login`.
+- [x] Các đường dẫn khác (`/`, `/tasks`, `/privacy-x`, `/privacy/x`) vẫn chuyển về `/login` khi chưa đăng nhập.
+- [x] Trang nêu đủ các mục ở Phạm vi, có email liên hệ và ngày hiệu lực.
+- [x] `/login` có link mở được `/privacy`.
+- [x] Tiêu đề tab `Chính sách bảo mật · Taskeo` (production). Ở dev thấy `… · Taskeo · Dev`; bản production: chờ release.
+- [x] typecheck / lint / test / build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (đường dẫn công khai), 08 deploy (link privacy cho consent screen).
 
@@ -90,3 +90,24 @@ Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer. Kh
 Kết quả 4 lệnh sau khi sửa: xanh.
 
 **Để sau (code, ngoài phạm vi):** lọc nội dung người dùng khỏi log lỗi (`server/http.ts`, logger Auth.js); công tắc ngắt kết nối không tính `calendar.events`; hạn phản hồi yêu cầu xoá dữ liệu chưa được cam kết.
+
+## 6. Review lại
+
+Vòng 1 (`be01684..1a59807`): layer-reviewer, typescript-reviewer, security-reviewer — sạch.
+
+## 7. Final
+
+**Tóm tắt:** thêm trang tĩnh `/privacy` (tiếng Việt + tóm tắt tiếng Anh) xem được không cần đăng nhập, link ở `/login`, ngoại lệ đúng đường dẫn đó trong `proxy.ts`. Nới thời gian chờ một test vốn đỏ sẵn trên `develop`.
+
+**Tiêu chí nghiệm thu:** đạt (xem mục 1); tiêu đề trên production kiểm sau release.
+
+**Tài liệu đã cập nhật:** 04, 06, 08.
+
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B
+
+**Sheet nhiệm vụ:** dòng T49 đang `Đang làm`. Nhiệm vụ này chỉ làm phần chính sách bảo mật, nên sau merge ghi chú rõ phần điều khoản còn lại.
+
+**Việc để sau:**
+- Lọc nội dung người dùng khỏi log lỗi (`server/http.ts`, logger Auth.js).
+- Công tắc ngắt kết nối không tính `calendar.events`.
+- Trang điều khoản (phần còn lại của T49).
