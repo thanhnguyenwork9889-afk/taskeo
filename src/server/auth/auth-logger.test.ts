@@ -28,18 +28,15 @@ afterEach(() => {
 });
 
 /** Lỗi adapter kiểu Prisma: message lặp lại tham số truy vấn, kèm một dòng giả dạng frame. */
-function leakyError(): Error {
-  return Object.assign(new Error(`lookup ${EMAIL} ${NAME} token=${TOKEN}\n    at fake (${EMAIL}:1:1)`), {
-    name: "PrismaClientKnownRequestError",
-    code: "P2025",
-  });
+function leakyError(sessionToken: string): Error {
+  const message = `lookup ${EMAIL} ${NAME} token=${TOKEN} session=${sessionToken}\n    at fake (${EMAIL}:1:1)`;
+  return Object.assign(new Error(message), { name: "PrismaClientKnownRequestError", code: "P2025" });
 }
 
 /** Đủ mọi phương thức Auth.js đòi cho session "database"; thiếu một cái là adapter không được gọi. */
 function createFakeAdapter() {
   const getSessionAndUser = vi.fn((sessionToken: string): never => {
-    void sessionToken;
-    throw leakyError();
+    throw leakyError(sessionToken);
   });
   const adapter: Adapter = {
     createUser: vi.fn(),
@@ -94,18 +91,17 @@ describe("logAuthError qua @auth/core thật", () => {
   });
 
   // Đối chứng: nếu test này đỏ thì các khẳng định "không chứa" ở trên không còn chứng minh được gì.
-  it("đối chứng: logger mặc định của Auth.js làm lộ email và token", async () => {
+  it("đối chứng: logger mặc định của Auth.js làm lộ cả bốn giá trị", async () => {
     const output = await requestSession();
 
-    expect(output).toContain(EMAIL);
-    expect(output).toContain(TOKEN);
+    for (const secret of SECRETS) expect(output).toContain(secret);
   });
 });
 
 describe("logAuthError", () => {
   // Cùng hình dạng với `EventError` mà Auth.js dựng khi một hàm trong `events` ném lỗi.
   it("chỉ in loại lỗi và lỗi gốc, bỏ message cùng mọi field khác trong cause", () => {
-    const error = Object.assign(new Error(`event ${EMAIL}`, { cause: { err: leakyError(), profile: NAME } }), {
+    const error = Object.assign(new Error(`event ${EMAIL}`, { cause: { err: leakyError(SESSION_TOKEN), profile: NAME } }), {
       type: "EventError",
     });
 

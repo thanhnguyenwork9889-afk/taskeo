@@ -43,6 +43,21 @@ describe("summarizeError: name / code", () => {
     expect(summarizeError(error).name).toBe("Error");
   });
 
+  it("không có code thì lấy errorCode (PrismaClientInitializationError)", () => {
+    const error = Object.assign(new Error("x"), { errorCode: "P1001" });
+    expect(summarizeError(error).code).toBe("P1001");
+  });
+
+  it("code được ưu tiên hơn errorCode", () => {
+    const error = Object.assign(new Error("x"), { code: "P2002", errorCode: "P1001" });
+    expect(summarizeError(error).code).toBe("P2002");
+  });
+
+  it.each([`P1001 ${SECRET}`, 1001, undefined])("errorCode %s không hợp lệ → bỏ", (errorCode) => {
+    const error = Object.assign(new Error("x"), { errorCode });
+    expect(summarizeError(error)).not.toHaveProperty("code");
+  });
+
   it("không lấy meta, cause hay thuộc tính khác", () => {
     const error = Object.assign(new Error("x", { cause: new Error(SECRET) }), {
       meta: { target: SECRET },
@@ -109,10 +124,49 @@ describe("summarizeError: frames", () => {
     expect(summarizeError(error).frames).toEqual(["    at a (file.ts:1:2)", "    at b (file.ts:3:4)"]);
   });
 
-  it("message rỗng không lấy dòng tiêu đề dù nó có dạng frame", () => {
+  it.each(["    at x (secret:1:1)", `Error: ${SECRET}`])(
+    "message rỗng mà dòng đầu không phải tiêu đề trống (%s) → frames rỗng",
+    (firstLine) => {
+      const error = new Error();
+      error.stack = `${firstLine}\n    at a (file.ts:1:2)`;
+      expect(summarizeError(error).frames).toEqual([]);
+    },
+  );
+
+  it.each(["Error", "Error: ", "TypeError [ERR_INVALID_ARG_TYPE]"])("message rỗng, tiêu đề %s → có frame", (header) => {
     const error = new Error();
-    error.stack = "    at x (secret:1:1)\n    at a (file.ts:1:2)";
+    error.stack = `${header}\n    at a (file.ts:1:2)`;
     expect(summarizeError(error).frames).toEqual(["    at a (file.ts:1:2)"]);
+  });
+
+  it("tiêu đề kiểu Node `Tên [MÃ]: message` vẫn tách được frame", () => {
+    const error = new Error("m");
+    error.stack = "TypeError [ERR_INVALID_ARG_TYPE]: m\n    at a (file.ts:1:2)";
+    expect(summarizeError(error).frames).toEqual(["    at a (file.ts:1:2)"]);
+  });
+
+  it.each(["r", "Error", ""])("message %j trùng chữ trong tiêu đề vẫn có frame", (message) => {
+    expect(summarizeError(new Error(message)).frames.length).toBeGreaterThan(0);
+  });
+
+  describe("stack đã đọc rồi message mới đổi", () => {
+    function mutated(message: string): Error {
+      const error = new Error(`Failed: head\n    at ${SECRET} (x:1:1)`);
+      expect(error.stack).toContain(SECRET);
+      error.message = message;
+      return error;
+    }
+
+    it.each(["", "Failed: hea", "Failed:", "head", "Failed"])("thành %j → frames rỗng", (message) => {
+      const summary = summarizeError(mutated(message));
+      expect(summary.frames).toEqual([]);
+      expectNoSecret(summary);
+    });
+
+    // Giới hạn đã biết: stack này giống hệt stack của một lỗi có message "Failed: head" thật.
+    it('giới hạn: cắt đúng ở cuối dòng ("Failed: head") thì không phát hiện được', () => {
+      expect(summarizeError(mutated("Failed: head")).frames[0]).toContain(SECRET);
+    });
   });
 
   it("stack undefined → frames rỗng", () => {
@@ -171,9 +225,18 @@ describe("summarizeAuthError", () => {
     expect(summarizeAuthError(authError("MissingSecret", cause))).toEqual({ type: "MissingSecret" });
   });
 
-  it.each([undefined, `x ${SECRET}`, 42])("type %s không hợp lệ → dùng name đã lọc", (type) => {
-    const error = authError(type);
+  it.each([undefined, `x ${SECRET}`, 42])("lỗi thô (type %s) → name đã lọc, giữ code và frames", (type) => {
+    const error = Object.assign(authError(type), { code: "ECONNREFUSED" });
     error.name = "TypeError";
-    expect(summarizeAuthError(error)).toEqual({ type: "TypeError" });
+    const summary = summarizeAuthError(error);
+    expect(summary).toEqual({ type: "TypeError", cause: summarizeError(error) });
+    expect(summary.cause?.code).toBe("ECONNREFUSED");
+    expectNoSecret(summary);
+  });
+
+  it("lỗi thô không có cause.err vẫn có frame", () => {
+    const summary = summarizeAuthError(new TypeError(SECRET));
+    expect(summary.cause?.frames.length).toBeGreaterThan(0);
+    expectNoSecret(summary);
   });
 });
