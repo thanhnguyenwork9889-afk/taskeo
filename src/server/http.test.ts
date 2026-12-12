@@ -80,25 +80,48 @@ describe("validationError", () => {
 });
 
 describe("handleUnexpected", () => {
-  it("log context + name + message + stack, trả 500 chung không lộ chi tiết", async () => {
+  const SECRET = "Tiêu đề bí mật của nguoi-dung@example.com";
+
+  /** Mọi thứ đã đưa cho console.error, kể cả thuộc tính không liệt kê của Error. */
+  function logged(calls: unknown[][]): string {
+    return calls
+      .flat()
+      .map((arg) => (arg instanceof Error ? `${arg.message}\n${arg.stack}` : JSON.stringify(arg)))
+      .join("\n");
+  }
+
+  it("log route + name + code + frame, không có message; trả 500 chung", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const error = new TypeError("db password=abc");
+    const error = Object.assign(new TypeError(`Invalid invocation:\n${SECRET}\n    at ${SECRET} (secret:1:1)`), {
+      code: "P2002",
+      meta: { target: SECRET },
+    });
+
     const response = handleUnexpected(error, "GET /api/spaces");
+
     expect(response.status).toBe(500);
-    const text = await response.text();
-    expect(text).not.toContain("password");
-    expect(text).not.toContain("TypeError");
+    expect(await response.json()).toEqual({
+      data: null,
+      error: { message: "Đã có lỗi xảy ra, vui lòng thử lại sau" },
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith("GET /api/spaces", {
       name: "TypeError",
-      message: "db password=abc",
-      stack: error.stack,
+      code: "P2002",
+      frames: expect.arrayContaining([expect.stringMatching(/^\s*at .+:\d+:\d+\)?$/)]),
     });
+    expect(logged(spy.mock.calls)).not.toContain(SECRET);
+    expect(logged(spy.mock.calls)).not.toContain("secret:1:1");
   });
 
-  it("chịu được giá trị ném không phải Error", () => {
+  it("không in nội dung giá trị ném không phải Error", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    handleUnexpected("boom", "ctx");
-    expect(spy).toHaveBeenCalledWith("ctx", { message: "boom" });
+
+    const response = handleUnexpected(SECRET, "ctx");
+
+    expect(response.status).toBe(500);
+    expect(spy).toHaveBeenCalledWith("ctx", { name: "NonError", type: "string", frames: [] });
+    expect(logged(spy.mock.calls)).not.toContain(SECRET);
   });
 });
 
