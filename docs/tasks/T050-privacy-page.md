@@ -1,0 +1,52 @@
+# T050 · Trang chính sách bảo mật công khai /privacy
+
+| | |
+|---|---|
+| Nhánh | `feat/T050-privacy-page` |
+| Tạo từ | `develop` @ `a2d8bbc` |
+| Trạng thái | 2-plan |
+| Ngày tạo | 2026-12-12 |
+
+Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (chỉ phần chính sách bảo mật; mở khoá bước Publish của T71).
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** có link privacy policy thật tại `https://taskeo-zeta.vercel.app/privacy` để điền vào trang Branding và chuyển OAuth consent screen sang In production (hết cảnh refresh token hết hạn sau 7 ngày).
+
+**Phạm vi:**
+- Trang tĩnh `/privacy`, tiếng Việt kèm bản tóm tắt tiếng Anh, xem được khi chưa đăng nhập ở mọi chế độ (demo, configured, misconfigured).
+- `src/proxy.ts` không chặn đúng đường dẫn `/privacy` (không mở thêm đường dẫn nào khác).
+- Trang `/login` có link tới `/privacy`.
+- Nội dung đúng với code hiện tại: dữ liệu tài khoản Google (tên, email, ảnh), cookie phiên, token mã hoá AES-256-GCM, dữ liệu app trong database (Neon), hosting Vercel; scope `drive.file`, `calendar.readonly`, `calendar.events` dùng làm gì và lưu gì; access token ngắn hạn đưa ra trình duyệt cho Google Picker; cách ngắt kết nối / thu hồi quyền; cách yêu cầu xoá dữ liệu; tuân thủ Google API Services User Data Policy (Limited Use).
+- Email liên hệ công khai: thanhnguyen.work9889@gmail.com (người dùng chọn 2026-12-12).
+
+**Ngoài phạm vi:**
+- Trang điều khoản (phần còn lại của T49), domain riêng, xác minh Google, logo.
+- Tính năng tự xoá tài khoản, giới hạn email được đăng nhập.
+- Thao tác trên Google Cloud Console (người dùng tự làm).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Không có cookie phiên, mở `/privacy` trả 200 và hiện nội dung, không chuyển về `/login`.
+- [ ] Các đường dẫn khác (`/`, `/tasks`, `/privacy-x`, `/privacy/x`) vẫn chuyển về `/login` khi chưa đăng nhập.
+- [ ] Trang nêu đủ các mục ở Phạm vi, có email liên hệ và ngày hiệu lực.
+- [ ] `/login` có link mở được `/privacy`.
+- [ ] Tiêu đề tab `Chính sách bảo mật · Taskeo` (production).
+- [ ] typecheck / lint / test / build xanh.
+
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (đường dẫn công khai), 08 deploy (link privacy cho consent screen).
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | `proxy()` cho qua khi `pathname === "/privacy"` (khớp chính xác, mọi chế độ); không sửa `matcher` | `src/proxy.ts` | google-integrator | `src/proxy.test.ts`: `/privacy` qua ở cả 3 chế độ; `/`, `/tasks`, `/privacy-x`, `/privacy/x` vẫn về `/login` |
+| P2 | Trang tĩnh ngoài nhóm `(app)`, nội dung là server component thuần | `src/app/privacy/page.tsx`, `src/features/privacy/privacy-policy.tsx`; một dòng comment nhắc cập nhật ở `src/server/google/scopes.ts` | feature-builder | `privacy-policy.test.tsx`: đủ scope, mục bắt buộc, email, ngày hiệu lực; tiêu đề trang |
+| P3 | Link "Chính sách bảo mật" ở chân trang `/login` | `src/app/(auth)/login/page.tsx` | feature-builder | test quét mã nguồn có `href="/privacy"` |
+| P4 | Tài liệu: đường dẫn công khai, link privacy cho consent screen | `docs/04-architecture.md`, `docs/08-deploy.md` | tự làm | — |
+
+Rủi ro / phụ thuộc:
+- Trang không được đọc `cookies()`, `headers()`, `getAuthMode()` hay `Date.now()` (cacheComponents, phải prerender tĩnh cả khi thiếu biến auth). Ngày hiệu lực ghi cứng.
+- `features/` không import `@/server/*`: chuỗi scope viết literal, nên đổi `GOOGLE_SCOPES` phải cập nhật trang.
+- `matcher` hiện tại khớp tiền tố với `login` / `api` (`/login-x` không bị chặn): có từ trước, không sửa trong nhiệm vụ này.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
