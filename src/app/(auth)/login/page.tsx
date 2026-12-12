@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { FileSpreadsheet, FileText, FolderOpen, LayoutGrid } from "lucide-react";
 import { APP_NAME } from "@/config/app";
 import { LoginAuthPanel, LoginAuthPanelFallback } from "./login-auth-panel";
@@ -39,7 +40,12 @@ export default function LoginPage() {
           <LoginAuthPanel />
         </Suspense>
       </section>
-      <p className="mt-8 text-xs text-muted">Không gian cho những điều quan trọng.</p>
+      <p className="mt-8 text-center text-xs text-muted">
+        Không gian cho những điều quan trọng. ·{" "}
+        <Link href="/privacy" className="font-medium text-brand-ink underline">
+          Chính sách bảo mật
+        </Link>
+      </p>
     </main>
   );
 }
