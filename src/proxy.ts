@@ -8,6 +8,9 @@ import { getAuthMode } from "@/config/env";
 // (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured. Misconfigured còn gồm
 // AUTH_REDIRECT_PROXY_URL sai dạng hoặc đặt ở production (xem env.ts).
 export function proxy(request: NextRequest) {
+  // Trang chính sách bảo mật công khai ở mọi chế độ (Google cần đọc được cho consent screen).
+  // Khớp chính xác, không dùng tiền tố, để không mở thêm đường dẫn nào.
+  if (request.nextUrl.pathname === "/privacy") return NextResponse.next();
   const mode = getAuthMode();
   if (mode === "demo") return NextResponse.next();
   const hasSession = AUTH_SESSION_COOKIE_NAMES.some((name) => request.cookies.has(name));
