@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T051-sanitize-error-logs` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: không có dòng trong sheet (phát hiện khi review T050, phiên khác giao).
@@ -55,4 +55,4 @@ Rủi ro / phụ thuộc:
 - Test AC4 import `@auth/core`, là phụ thuộc gián tiếp của `next-auth`; nếu sau này bị lồng vào trong `next-auth/node_modules` thì test gãy (không thêm vào `package.json`).
 - T050 chưa merge vào `develop` nên nhánh này chưa có trang `/privacy`. Nếu T050 merge trước, gộp `develop` ở bước 7 rồi sửa trang.
 
-Duyệt kế hoạch: ☐ chờ
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-12)
