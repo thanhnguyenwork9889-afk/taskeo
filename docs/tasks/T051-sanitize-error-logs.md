@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T051-sanitize-error-logs` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: không có dòng trong sheet (phát hiện khi review T050, phiên khác giao).
@@ -56,3 +56,16 @@ Rủi ro / phụ thuộc:
 - T050 chưa merge vào `develop` nên nhánh này chưa có trang `/privacy`. Nếu T050 merge trước, gộp `develop` ở bước 7 rồi sửa trang.
 
 Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-12)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | `8379611` | `error-summary.test.ts` | ✓ | ✓ | ✓ 4811 (cùng P2) | ✓ |
+| P2 | `3bb5908` | `http.test.ts` viết lại 2 test | ✓ | ✓ | ✓ 4811 | ✓ |
+| P3 | `5ff1a85` | `auth-logger.test.ts`, `auth.test.ts` | ✓ | ✓ | ✓ 4816 | ✓ |
+| P4 | `ab7c2e6` | không (docs 04, 06) | – | – | – | – |
+
+Đột biến (P3): bỏ `logger:` → test nối dây đỏ; logger in thêm message → test lộ dữ liệu đỏ; khai `debug` → đỏ. P1 / P2: test đỏ trước khi viết code.
+
+Trang `/privacy`: chưa có trong nhánh (T050 chưa merge vào `develop`).
