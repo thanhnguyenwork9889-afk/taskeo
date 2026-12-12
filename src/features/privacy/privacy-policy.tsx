@@ -47,8 +47,10 @@ function EnglishSummary() {
         requested at sign-in through a checkbox that is ticked by default, or later when you connect Drive.{" "}
         <code>calendar.readonly</code> and <code>calendar.events</code> are requested only when you connect the calendar
         features. Google data is used only to provide the features you see. There are no ads and no analytics tools, and
-        we do not sell your data. Error logs may include content you entered and account details. You can disconnect in
-        the app or revoke access in your Google Account, and request deletion of your data by email at <ContactLink />.
+        we do not sell your data. When the app handles an error it logs internal IDs, error names, codes and code
+        locations, not the error message; errors the app does not catch may still be logged by the framework with their
+        message, which can include content or account details. You can disconnect in the app or revoke access in your
+        Google Account, and request deletion of your data by email at <ContactLink />.
       </p>
       <p className="mt-2">
         {APP_NAME}&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
@@ -156,11 +158,12 @@ function BrowserAndLogs() {
       </Section>
       <Section title="5. Log máy chủ">
         <p>
-          Khi có lỗi, máy chủ ghi log gồm mã người dùng nội bộ, mã không gian / dự án / công việc, tên lỗi và mã HTTP.
-          Lỗi không lường trước, gồm cả lỗi đăng nhập, được ghi kèm thông báo lỗi và dấu vết mã (stack trace); các
-          log này có thể chứa nội dung bạn đã nhập (ví dụ tiêu đề, mô tả công việc) và thông tin tài khoản. Vercel và
-          Neon, là nhà cung cấp hạ tầng, có thể ghi log riêng (ví dụ địa chỉ IP, loại trình duyệt, đường dẫn truy
-          cập) theo chính sách của họ.
+          Khi có lỗi, máy chủ ghi log gồm mã người dùng nội bộ, mã không gian / dự án / công việc, tên lỗi, mã lỗi,
+          mã HTTP và vị trí trong code. Với lỗi app tự xử lý, gồm cả lỗi đăng nhập, app không ghi câu thông báo lỗi
+          nên không chép nội dung bạn đã nhập hay thông tin tài khoản vào log. Lỗi app không bắt được (ví dụ khi hiển
+          thị một trang) vẫn có thể được nền tảng Next.js ghi kèm thông báo lỗi, trong đó có thể có nội dung hoặc
+          thông tin tài khoản. Vercel và Neon, là nhà cung cấp hạ tầng, có thể ghi log riêng (ví dụ địa chỉ IP, loại
+          trình duyệt, đường dẫn truy cập) theo chính sách của họ.
         </p>
       </Section>
     </>
