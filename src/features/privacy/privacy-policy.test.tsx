@@ -1,0 +1,63 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { APP_NAME } from "@/config/app";
+import { PrivacyPolicy } from "./privacy-policy";
+
+const EMAIL = "thanhnguyen.work9889@gmail.com";
+const PERMISSIONS_URL = "https://myaccount.google.com/permissions";
+const USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy";
+
+function renderText(): string {
+  const { container } = render(<PrivacyPolicy />);
+  return container.textContent ?? "";
+}
+
+function linkTargets(): (string | null)[] {
+  return screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+}
+
+describe("PrivacyPolicy", () => {
+  it("có tiêu đề, tên app và ngày hiệu lực", () => {
+    const text = renderText();
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chính sách bảo mật");
+    expect(text).toContain(APP_NAME);
+    expect(text).toContain("Ngày hiệu lực: 12/12/2026");
+    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-12");
+  });
+
+  it.each(["drive.file", "calendar.readonly", "calendar.events"])("nêu scope %s", (scope) => {
+    expect(renderText()).toContain(scope);
+  });
+
+  it.each([
+    "tên, địa chỉ email",
+    "ảnh đại diện",
+    "cookie phiên",
+    "AES-256-GCM",
+    "Neon",
+    "Vercel",
+    "Google Picker",
+    "access token",
+    "nhật ký",
+    "Ngắt kết nối không xoá",
+    "xoá dữ liệu",
+    "Limited Use",
+    "English summary",
+  ])("có mục bắt buộc: %s", (phrase) => {
+    expect(renderText()).toContain(phrase);
+  });
+
+  it("có email liên hệ bấm được", () => {
+    render(<PrivacyPolicy />);
+
+    expect(linkTargets()).toContain(`mailto:${EMAIL}`);
+  });
+
+  it("có liên kết thu hồi quyền và Google API Services User Data Policy", () => {
+    render(<PrivacyPolicy />);
+
+    expect(linkTargets()).toContain(PERMISSIONS_URL);
+    expect(linkTargets()).toContain(USER_DATA_POLICY_URL);
+  });
+});

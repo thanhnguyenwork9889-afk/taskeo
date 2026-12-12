@@ -1,0 +1,29 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { GOOGLE_SCOPES } from "@/server/google/scopes";
+import { metadata } from "./page";
+
+const POLICY_SOURCE = readFileSync(
+  path.resolve(import.meta.dirname, "../../features/privacy/privacy-policy.tsx"),
+  "utf8",
+);
+
+describe("trang /privacy", () => {
+  it("khai tiêu đề để root layout ghép tên app", () => {
+    expect(metadata.title).toBe("Chính sách bảo mật");
+  });
+
+  // Trang phải prerender tĩnh ở mọi chế độ đăng nhập.
+  it.each(['"use client"', "cookies(", "headers(", "Date.now", "new Date", "@/server", "getAuthMode"])(
+    "nội dung không dùng %s",
+    (forbidden) => {
+      expect(POLICY_SOURCE).not.toContain(forbidden);
+    },
+  );
+
+  // features/ không import @/server nên trang viết literal; test này giữ cho hai bên khớp nhau.
+  it.each(Object.values(GOOGLE_SCOPES))("nêu scope đang khai trong scopes.ts: %s", (scope) => {
+    expect(POLICY_SOURCE).toContain(scope.slice(scope.lastIndexOf("/") + 1));
+  });
+});
