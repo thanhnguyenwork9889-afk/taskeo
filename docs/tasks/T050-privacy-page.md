@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T050-privacy-page` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (chỉ phần chính sách bảo mật; mở khoá bước Publish của T71).
@@ -50,3 +50,16 @@ Rủi ro / phụ thuộc:
 - `matcher` hiện tại khớp tiền tố với `login` / `api` (`/login-x` không bị chặn): có từ trước, không sửa trong nhiệm vụ này.
 
 Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-12) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | `f18eee2` | `src/proxy.test.ts` | ✓ | ✓ | ✓ | ✓ |
+| P2 | `7224576` | `privacy-policy.test.tsx`, `privacy/page.test.ts` | ✓ | ✓ | ✓ | ✓ (`/privacy` tĩnh) |
+| P3 | `0b0f024` | `login/page.test.ts` | ✓ | ✓ | ✓ | ✓ |
+| P4 | commit docs | — | — | — | — | — |
+
+`c9dce42`: test `project-detail-docs.hook.test.tsx` (test đầu file) đỏ khi chạy cả bộ, **đỏ cả trên `develop` chưa sửa gì** (2/2 lần), xanh khi chạy lẻ. Nới thời gian chờ của `findByRole` lên 5 s. Sau đó 4823 test xanh.
+
+Kiểm ở máy (dev): `/privacy` 200 khi không có cookie, tiêu đề `Chính sách bảo mật · Taskeo · Dev`; `/tasks`, `/privacy-x` → 307 `/login`; `/login` có link `/privacy`.
