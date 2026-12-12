@@ -48,6 +48,14 @@ describe("PrivacyPolicy", () => {
     expect(renderText()).toContain(phrase);
   });
 
+  it("mục log: chỉ tên / mã lỗi và vị trí trong code, nêu ngoại lệ lỗi do nền tảng tự in", () => {
+    const text = renderText();
+
+    expect(text).toContain("không ghi câu thông báo lỗi");
+    expect(text).toContain("Next.js");
+    expect(text).not.toContain("Error logs may include content you entered and account details");
+  });
+
   it("có email liên hệ bấm được", () => {
     render(<PrivacyPolicy />);
 
