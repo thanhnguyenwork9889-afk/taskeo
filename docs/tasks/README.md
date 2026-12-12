@@ -54,7 +54,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T047 | [Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá (dòng T74)](T047-token-key-rotation.md) | `feat/T047-token-key-rotation` | done | |
 | T048 | [Vá luồng Pull Request của /task (PR nhầm base, biến vị trí trong skill, T1–T7)](T048-pr-flow-hardening.md) | `fix/T048-pr-flow-hardening` | done | |
 | T049 | [Migration tự chạy khi deploy production + quy tắc thêm trước, xoá sau (dòng T67)](T049-migrate-deploy-build.md) | `chore/T049-migrate-deploy-build` | done | |
-| T050 | [Trang chính sách bảo mật công khai /privacy (dòng T49)](T050-privacy-page.md) | `feat/T050-privacy-page` | 4-review | |
+| T050 | [Trang chính sách bảo mật công khai /privacy (dòng T49)](T050-privacy-page.md) | `feat/T050-privacy-page` | 6-rereview | |
 
 ## Việc chờ làm (backlog)
 

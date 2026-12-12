@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T050-privacy-page` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 4-review |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (chỉ phần chính sách bảo mật; mở khoá bước Publish của T71).
@@ -63,3 +63,30 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-12) 
 `c9dce42`: test `project-detail-docs.hook.test.tsx` (test đầu file) đỏ khi chạy cả bộ, **đỏ cả trên `develop` chưa sửa gì** (2/2 lần), xanh khi chạy lẻ. Nới thời gian chờ của `findByRole` lên 5 s. Sau đó 4823 test xanh.
 
 Kiểm ở máy (dev): `/privacy` 200 khi không có cookie, tiêu đề `Chính sách bảo mật · Taskeo · Dev`; `/tasks`, `/privacy-x` → 307 `/login`; `/login` có link `/privacy`.
+
+## 4. Review code
+
+Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer. Không có lỗ hổng đăng nhập.
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | HIGH | `privacy-policy.tsx:188` | Nói "một số dòng" nhật ký được giữ, thực tế giữ toàn bộ | security, layer |
+| R2 | MEDIUM | `privacy-policy.tsx:45` | Tóm tắt tiếng Anh bỏ qua ô Drive tick sẵn, thiếu các mã Google được lưu | security, typescript |
+| R3 | MEDIUM | `privacy-policy.tsx:157` | Nói giảm nội dung có thể lọt vào log | security, typescript |
+| R4 | MEDIUM | `privacy-policy.tsx:188` | Mục xoá dữ liệu thiếu thu hồi quyền Google, bản sao của nhà cung cấp | security, typescript |
+| R5 | LOW | `privacy-policy.tsx:170` | Ngắt kết nối thất bại / công tắc không hiện chưa được nêu | security, typescript |
+| R6 | LOW | `privacy-policy.tsx:157` | Chưa nêu IP do nhà cung cấp ghi | security |
+| R7 | LOW | `privacy/page.test.ts` | Quét API cấm không gồm `page.tsx` | typescript |
+| R8 | LOW | `docs/06-api.md` | Chưa nêu ngoại lệ `/privacy` | layer |
+| R9 | LOW | `login/page.test.ts` | Test chỉ quét mã nguồn | layer, typescript |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1–R8 | đã sửa | commit `fix(T050)` |
+| R9 | bỏ qua: kế hoạch P3 chấp nhận; đã kiểm bằng `curl` trên dev | — |
+
+Kết quả 4 lệnh sau khi sửa: xanh.
+
+**Để sau (code, ngoài phạm vi):** lọc nội dung người dùng khỏi log lỗi (`server/http.ts`, logger Auth.js); công tắc ngắt kết nối không tính `calendar.events`; hạn phản hồi yêu cầu xoá dữ liệu chưa được cam kết.

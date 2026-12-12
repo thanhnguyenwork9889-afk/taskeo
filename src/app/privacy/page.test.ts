@@ -4,10 +4,9 @@ import { describe, expect, it } from "vitest";
 import { GOOGLE_SCOPES } from "@/server/google/scopes";
 import { metadata } from "./page";
 
-const POLICY_SOURCE = readFileSync(
-  path.resolve(import.meta.dirname, "../../features/privacy/privacy-policy.tsx"),
-  "utf8",
-);
+const readSource = (relative: string) => readFileSync(path.resolve(import.meta.dirname, relative), "utf8");
+const POLICY_SOURCE = readSource("../../features/privacy/privacy-policy.tsx");
+const PAGE_SOURCE = readSource("./page.tsx");
 
 describe("trang /privacy", () => {
   it("khai tiêu đề để root layout ghép tên app", () => {
@@ -19,6 +18,7 @@ describe("trang /privacy", () => {
     "nội dung không dùng %s",
     (forbidden) => {
       expect(POLICY_SOURCE).not.toContain(forbidden);
+      expect(PAGE_SOURCE).not.toContain(forbidden);
     },
   );
 

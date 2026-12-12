@@ -41,12 +41,14 @@ function EnglishSummary() {
     <section lang="en" className="mt-6 rounded-lg bg-brand-faint p-4">
       <h2 className="mb-2 text-base font-semibold">English summary</h2>
       <p>
-        {APP_NAME} stores your Google name, email and avatar URL, encrypted Google tokens (AES-256-GCM) and the data
-        you create in the app, in a Neon database; the app is hosted on Vercel. It requests <code>drive.file</code>,{" "}
-        <code>calendar.readonly</code> and <code>calendar.events</code> only when you connect those features. Google
-        data is used only to provide the features you see. There are no ads and no analytics tools, and we do not sell
-        your data. You can disconnect in the app or revoke access in your Google Account, and request deletion of your
-        data by email at <ContactLink />.
+        {APP_NAME} stores your Google name, email, avatar URL and account ID, encrypted Google tokens (AES-256-GCM),
+        the data you create in the app, and identifiers linking it to Google (Drive folder and file IDs, attached file
+        names, calendar event IDs), in a Neon database; the app is hosted on Vercel. <code>drive.file</code> is
+        requested at sign-in through a checkbox that is ticked by default, or later when you connect Drive.{" "}
+        <code>calendar.readonly</code> and <code>calendar.events</code> are requested only when you connect the calendar
+        features. Google data is used only to provide the features you see. There are no ads and no analytics tools, and
+        we do not sell your data. Error logs may include content you entered and account details. You can disconnect in
+        the app or revoke access in your Google Account, and request deletion of your data by email at <ContactLink />.
       </p>
       <p className="mt-2">
         {APP_NAME}&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
@@ -155,8 +157,10 @@ function BrowserAndLogs() {
       <Section title="5. Log máy chủ">
         <p>
           Khi có lỗi, máy chủ ghi log gồm mã người dùng nội bộ, mã không gian / dự án / công việc, tên lỗi và mã HTTP.
-          Lỗi không lường trước được ghi kèm thông báo lỗi và dấu vết mã (stack trace), có thể chứa chi tiết kỹ thuật
-          của yêu cầu. Vercel và Neon, là nhà cung cấp hạ tầng, có thể ghi log riêng theo chính sách của họ.
+          Lỗi không lường trước, gồm cả lỗi đăng nhập, được ghi kèm thông báo lỗi và dấu vết mã (stack trace); các
+          log này có thể chứa nội dung bạn đã nhập (ví dụ tiêu đề, mô tả công việc) và thông tin tài khoản. Vercel và
+          Neon, là nhà cung cấp hạ tầng, có thể ghi log riêng (ví dụ địa chỉ IP, loại trình duyệt, đường dẫn truy
+          cập) theo chính sách của họ.
         </p>
       </Section>
     </>
@@ -170,7 +174,9 @@ function Disconnect() {
         Trong app, dùng công tắc Google ở thanh bên để ngắt kết nối: app yêu cầu Google thu hồi quyền (gồm cả Drive và
         Lịch) rồi xoá access token và refresh token khỏi cơ sở dữ liệu. Bạn cũng có thể gỡ quyền tại{" "}
         <ExternalLink href={PERMISSIONS_URL}>{PERMISSIONS_URL}</ExternalLink>. Nếu app báo chỉ xoá được ở phía{" "}
-        {APP_NAME}, hãy gỡ quyền tại trang đó.
+        {APP_NAME}, hãy gỡ quyền tại trang đó. Nếu Google không thu hồi được và app báo ngắt kết nối thất bại, token
+        vẫn còn: thử lại hoặc gỡ quyền tại trang trên. Công tắc chỉ hiện ở trạng thái bật khi bạn đã cấp quyền Drive
+        hoặc xem lịch; trường hợp khác, dùng trang quyền của Google.
       </p>
       <p>
         <strong>Ngắt kết nối không xoá:</strong> tài khoản {APP_NAME} của bạn (tên, email, ảnh, mã tài khoản Google, ID
@@ -185,13 +191,17 @@ function Deletion() {
   return (
     <Section title="7. Yêu cầu xoá dữ liệu">
       <p>
-        Bạn có thể xoá công việc, dự án, không gian ngay trong app; một số dòng trong nhật ký hoạt động vẫn được giữ.
-        App chưa có nút tự xoá tài khoản. Để xoá dữ liệu tài khoản, gửi email từ địa chỉ bạn dùng đăng nhập tới{" "}
+        Bạn có thể xoá công việc, dự án, không gian ngay trong app. Nhật ký hoạt động liên quan không bị xoá theo: mọi
+        dòng, kể cả tên dự án hoặc tên file trong đó, được giữ cho tới khi tài khoản bị xoá. App chưa có nút tự xoá
+        tài khoản. Để xoá dữ liệu tài khoản, gửi email từ địa chỉ bạn dùng đăng nhập tới{" "}
         <ContactLink />. Chúng tôi sẽ xoá tài khoản cùng phiên, token, không gian, dự án, công việc và nhật ký trong cơ
         sở dữ liệu.
       </p>
       <p>
-        File trên Drive và sự kiện trên lịch thuộc tài khoản Google của bạn nên vẫn còn; bạn tự xoá nếu muốn.
+        Xoá dữ liệu trong {APP_NAME} không tự thu hồi quyền ở Google: hãy ngắt kết nối trong app trước, hoặc gỡ quyền
+        tại <ExternalLink href={PERMISSIONS_URL}>trang quyền của tài khoản Google</ExternalLink>. File trên Drive và sự
+        kiện trên lịch thuộc tài khoản Google của bạn nên vẫn còn; bạn tự xoá nếu muốn. Bản sao trong lịch sử khôi
+        phục của Neon và log của Vercel có thể còn thêm một thời gian.
       </p>
     </Section>
   );
