@@ -112,7 +112,7 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 
 **PR cần sửa** (review trên GitHub, Preview lỗi): quay lại bước 5–6 trên chính nhánh đó, chạy lại lượt A (push mới phải hỏi lại); PR tự cập nhật. **PR bị đóng không merge:** Claude báo và hỏi, không tự xoá nhánh.
 
-**Release có migration:** Vercel deploy production ngay khi PR `develop` → `main` được merge, nên migration phải áp lên Neon `main` ([08 mục 5](08-deploy.md)) **trước** khi bấm Merge; `/task release` nhắc việc này.
+**Release có migration:** từ T049 build Production tự chạy `prisma migrate deploy` lên Neon `main` trước `next build` ([03](03-database.md#migration-khi-deploy-production)); không còn áp tay trước khi Merge. `/task release` liệt kê migration mới, chạy `npm run db:check`, và nhắc người dùng đọc SQL, chạy câu kiểm dữ liệu đi kèm (nếu 03 có) trên `main` trước khi bấm Merge, rồi theo dõi log build Production. Build lỗi ở bước migrate → production giữ bản cũ; chạy tay theo [08 mục 5](08-deploy.md) chỉ là dự phòng.
 
 **Sau merge:** file nhiệm vụ và README trên `develop` giữ link PR, trạng thái `done` (ghi từ commit `final summary`, nên đúng cả khi người dùng merge trước khi Claude kịp ghi link PR — khi đó link chỉ nằm ở sheet); hash merge chỉ ghi vào sheet. Không có commit `record merge` lên `develop` nữa.
 

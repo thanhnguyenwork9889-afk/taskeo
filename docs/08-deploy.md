@@ -16,7 +16,7 @@ Không có staging. Bản **Preview** của Vercel chạy môi trường `develo
 
 ## 1. Tạo project trên Vercel
 
-1. Vercel → **Add New → Project** → Import repo GitHub của Taskeo. Framework: Next.js (tự nhận). Root Directory, Build / Install Command: để mặc định (`npm install` tự chạy `prisma generate` qua `postinstall`).
+1. Vercel → **Add New → Project** → Import repo GitHub của Taskeo. Framework: Next.js (tự nhận). Root Directory, Build / Install Command: để mặc định (`npm install` tự chạy `prisma generate` qua `postinstall`). Build Command thật nằm trong `vercel.json` (`node scripts/vercel-build.mjs`, T049) và ghi đè ô Build Command của dashboard.
 2. Bấm Deploy luôn, chưa cần biến. Bản đầu build từ `main` và sẽ **chặn truy cập** (chế độ `misconfigured`) — đúng như mong đợi.
 3. **Settings → Git → Production Branch** = `main`.
 4. **Settings → Build and Deployment → Node.js Version** = `24.x` (khớp `engines` trong `package.json`).
@@ -38,6 +38,8 @@ Google Cloud Console → **APIs & Services → Credentials → Create Credential
 - Không cần *Authorized JavaScript origins*.
 
 Consent screen đang ở chế độ Testing: chỉ test user đăng nhập được, refresh token hết hạn sau 7 ngày (hết khi làm T71).
+
+Để chuyển sang In production (**Google Auth Platform → Audience → Publish app**), Google đòi điền trang Branding trước: App name `Taskeo`, support email, Application home page `https://taskeo-zeta.vercel.app`, Privacy policy `https://taskeo-zeta.vercel.app/privacy` (trang có sẵn trong app, T050), Authorized domains `taskeo-zeta.vercel.app`. Publish mà không gửi xác minh: người dùng thấy cảnh báo app chưa xác minh, tối đa 100 người dùng mới, và ai có tài khoản Google cũng đăng nhập được vào app.
 
 ## 4. Đặt biến môi trường trên Vercel
 
@@ -66,7 +68,26 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 
 ## 5. Áp migration lên Neon `main`
 
-Chạy trên máy, trong **một cửa sổ PowerShell mới** (dấu nhắc `PS C:\...>`), mọi lệnh trong cùng cửa sổ đó, xong thì đóng để chuỗi kết nối không sót lại trong shell:
+**Tự động từ T049:** build Production chạy `prisma migrate deploy` trước `next build` ([03-database.md](03-database.md#migration-khi-deploy-production)). Log build có dòng `[taskeo build] VERCEL_ENV=production → …`, rồi phần của Prisma (`… migrations found`, `All migrations have been successfully applied` hoặc `No pending migrations to apply`). Migration bị chặn (quy tắc [thêm trước, xoá sau](03-database.md#thêm-trước-xoá-sau)) hoặc build không từ nhánh `main` → build đỏ trước khi chạm database, production giữ bản cũ: đọc log, sửa bằng PR mới. `migrate deploy` lỗi **giữa chừng** thì khác: xem *Migration lỗi* dưới.
+
+Log build của bản Preview có dòng `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`; Preview không chạm database. Không thấy dòng `[taskeo build]` trong log → Vercel không dùng `vercel.json` (kiểm Settings → Build and Deployment không có override khác, file ở gốc repo).
+
+Phần Prisma trong log build Production in host Neon và tên database (không có mật khẩu): giữ log build ở chế độ riêng tư (Vercel → Settings → Security, *Build Logs and Source Protection* bật).
+
+**Migration lỗi** (log có `migrate deploy` báo lỗi, các build sau báo `P3009` / *migrate found failed migrations*): Prisma đã ghi migration đó là *failed* và không áp gì thêm cho tới khi xử lý. Trong cửa sổ PowerShell như dưới (biến của Neon `main`):
+
+1. `npx prisma migrate status`: xem tên migration lỗi.
+2. Đọc lỗi trong log build, kiểm trên Neon `main` (SQL Editor) migration đã làm được tới đâu. File migration không tự `BEGIN` / `COMMIT` thì thường chưa đổi gì (lỗi giữa file làm cả file không có hiệu lực); file tự chia transaction (`BEGIN` … `COMMIT`, như khối tạo lại enum của Prisma) thì phần trước chỗ lỗi có thể đã áp — dọn tay phần đó hoặc áp nốt phần còn lại.
+3. Chọn một đường, tuỳ chỗ hỏng:
+   - **Dữ liệu sai, SQL đúng** (vd. dòng trùng chặn unique index): sửa dữ liệu trên `main`, rồi `npx prisma migrate resolve --rolled-back <tên migration>`. Build sau áp lại đúng file đó.
+   - **SQL sai, sửa tay được ngay:** áp SQL đã sửa trên `main` bằng tay (SQL Editor), rồi `npx prisma migrate resolve --applied <tên migration>`. Sau đó đưa repo về khớp với cái đã áp, theo một trong hai cách:
+     - PR sửa chính file migration lỗi cho đúng SQL đã áp (cùng lưu ý checksum ở `dev` như đường dưới). Production không chạy lại file này vì nó đã được ghi là *applied*.
+     - Hoặc giữ file, và PR thêm migration **mới** chỉ khi nó chạy lại được không lỗi trên `main` đã áp tay (`CREATE INDEX IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`…). **Không** lặp lại DDL đã áp tay ở dạng thường: build sau lỗi "already exists", lại thành migration lỗi và P3009.
+   - **SQL sai, sửa trong repo:** PR sửa chính file migration lỗi (được, vì nó chưa áp thành công ở production), rồi `--rolled-back` và Redeploy. Lưu ý: nếu file đó đã áp ở Neon `dev`, checksum ở `dev` lệch và `npm run db:migrate` sẽ báo migration bị sửa — xử lý ở `dev` (sửa tay schema / dữ liệu thử) trước khi tiếp tục.
+   - Chỉ `--rolled-back` mà không sửa gì → build sau chạy lại đúng SQL cũ, lỗi lại, P3009 lần nữa.
+4. Redeploy Production (mục 6), xem log: migration áp xong, `next build` chạy.
+
+**Chạy tay** (dự phòng: build lỗi vì mạng / Neon ngủ, hoặc cần áp trước khi Merge) trên máy, trong **một cửa sổ PowerShell mới** (dấu nhắc `PS C:\...>`), mọi lệnh trong cùng cửa sổ đó, xong thì đóng để chuỗi kết nối không sót lại trong shell:
 
 ```powershell
 $env:DATABASE_URL = Read-Host "DATABASE_URL (chuỗi có pooling của branch main)"
@@ -197,7 +218,6 @@ Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 
 ## Về sau
 
-- Migrate tự động khi deploy: T67. Hiện tại mỗi lần có migration mới phải chạy bước 5 khi release `develop` → `main`, trước khi bản production mới được deploy.
 - Domain riêng + consent screen In production: T71.
 - Merge qua Pull Request (T72, T046): quy trình ở [07 mục Pull Request](07-workflow.md#pull-request). Preview của mỗi PR dùng cấu hình ở mục 7.
 - Picker / Calendar trên Preview (referrer API key cho `*.vercel.app`): chưa làm.
