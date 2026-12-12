@@ -14,6 +14,8 @@ src/
 │   ├── crypto.ts         Mã hoá token Google (AES-256-GCM): đọc TOKEN_ENCRYPTION_KEY, giải mã thử thêm TOKEN_ENCRYPTION_KEY_PREVIOUS (T047)
 │   ├── token-cipher.mts  Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng
 │   ├── token-key-rotation.mts  Logic thuần của scripts/rotate-token-key.mjs (phân loại khoá, kế hoạch ghi có điều kiện)
+│   ├── migration-safety.mts    Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
+│   ├── vercel-build-plan.mts   Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)
 │   ├── http.ts           Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
 │   ├── spaces.ts         Truy vấn không gian, luôn lọc theo userId
 │   ├── projects.ts       Truy vấn dự án: lọc userId, kiểm không gian thuộc user, trùng tên không phân biệt hoa thường; tạo dự án + activity project_created trong một transaction
@@ -122,6 +124,8 @@ src/
 └── proxy.ts           Chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth)
 
 scripts/
+├── check-migrations.mjs  `npm run db:check`: kiểm mọi prisma/migrations/*/migration.sql (thêm trước, xoá sau), không chạm DB; thoát 1 khi có câu lệnh bị chặn — docs/03-database.md
+├── vercel-build.mjs  Build Command của Vercel (vercel.json): production thì kiểm migration → prisma migrate deploy → next build, còn lại chỉ next build (T049)
 ├── dev-create-doc.mjs  Chỉ dùng dev: tạo Doc/Sheet/Slide trống trong thư mục Drive của một không gian để kiểm T015 (giải mã bằng src/server/token-cipher.mts, thử cả khoá cũ)
 └── rotate-token-key.mjs  Mã hoá lại token Google bằng khoá mới khi đổi TOKEN_ENCRYPTION_KEY (dry-run mặc định, `--apply --expect-host=<host>` để ghi; thoát mã 2 khi còn việc, 1 khi lỗi cấu hình / kết nối; được chạy trên production) — docs/08-deploy.md mục 8
 ```
@@ -157,7 +161,7 @@ chặn `@/server/*`. Thêm một hàng hẹp hơn vào `LAYER_RULES` thì phải
 | Hàm tính toán, lọc, validate | `src/domain/` (kèm `*.test.ts`) |
 | Test cho logic thuần | `*.test.ts` cạnh file nó kiểm → project **`node`**. Vẫn là lựa chọn mặc định: nhanh, không cần DOM. Tách được thành hàm thuần thì vẫn nên tách |
 | Test cho component / hook | `*.test.tsx` cạnh file nó kiểm → project **`jsdom`** (T024). Dành cho thứ chỉ thấy được khi render thật: phần **nối dây** (hook nào gọi query nào), bàn phím, focus, các trạng thái tải / lỗi / lời mời. **Phải nằm trong `src/`** — đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ qua **im lặng**. Và **không trùng tên gốc** với một `.test.ts` cạnh nó: `tsc` loại bản `.tsx` im lặng (ưu tiên đuôi file), nên thêm một phần phân biệt như `use-search-data.hook.test.tsx` — xem `docs/07-workflow.md` |
-| Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`). Ngoại lệ duy nhất: `src/server/*.mts` (`token-cipher.mts`, `token-key-rotation.mts`, T047) là lõi thuần mà script Node (`scripts/`) import thẳng — gói `server-only` ném lỗi ngoài React Server Components nên không dùng được. Điều kiện: không đọc `process.env` (khoá / env truyền qua tham số), chỉ import `node:*` hoặc `.mts` khác cùng loại, không `@/`, không Prisma; lớp đọc khoá (`crypto.ts`) vẫn có `server-only` |
+| Code đụng DB, token, API Google | `src/server/` (đầu file có `import "server-only"`). Ngoại lệ duy nhất: `src/server/*.mts` (`token-cipher.mts`, `token-key-rotation.mts` của T047; `migration-safety.mts`, `vercel-build-plan.mts` của T049) là lõi thuần mà script Node (`scripts/`) import thẳng — gói `server-only` ném lỗi ngoài React Server Components nên không dùng được. Điều kiện: không đọc `process.env` (khoá / env truyền qua tham số), chỉ import `node:*` hoặc `.mts` khác cùng loại, không `@/`, không Prisma; lớp đọc khoá (`crypto.ts`) vẫn có `server-only` |
 | API route mới | `src/app/api/<resource>/route.ts`: `getApiUserId()` → validate bằng Zod → `import()` động hàm trong `src/server/<resource>.ts` (để chế độ demo không khởi tạo Prisma); GET gọi `await connection()` ở dòng đầu |
 | Biến môi trường mới | `src/config/env.ts` + cả ba file `.env*.example` + [01-environment.md](01-environment.md) |
 | Hiện tên app | `APP_NAME` từ `@/config/app`, không viết cứng "Taskeo" |
