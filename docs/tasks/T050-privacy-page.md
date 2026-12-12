@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T050-privacy-page` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (chỉ phần chính sách bảo mật; mở khoá bước Publish của T71).
@@ -49,4 +49,4 @@ Rủi ro / phụ thuộc:
 - `features/` không import `@/server/*`: chuỗi scope viết literal, nên đổi `GOOGLE_SCOPES` phải cập nhật trang.
 - `matcher` hiện tại khớp tiền tố với `login` / `api` (`/login-x` không bị chặn): có từ trước, không sửa trong nhiệm vụ này.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-12) · ☐ bỏ qua (`--yes`)
