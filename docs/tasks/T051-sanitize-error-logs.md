@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T051-sanitize-error-logs` |
 | Tạo từ | `develop` @ `a2d8bbc` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-12 |
 
 Nguồn: không có dòng trong sheet (phát hiện khi review T050, phiên khác giao).
@@ -69,3 +69,17 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-12)
 Đột biến (P3): bỏ `logger:` → test nối dây đỏ; logger in thêm message → test lộ dữ liệu đỏ; khai `debug` → đỏ. P1 / P2: test đỏ trước khi viết code.
 
 Trang `/privacy`: chưa có trong nhánh (T050 chưa merge vào `develop`).
+
+## 4. Review code
+
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer`. Không có CRITICAL / HIGH.
+
+| # | Mức | File | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | MEDIUM | `error-summary.ts` `summarizeAuthError` | Lỗi thô (không phải AuthError, không `cause.err`) chỉ còn `{ type }`, mất mã và frame | layer, security |
+| R2 | MEDIUM | `error-summary.ts` `stackAfterMessage` | `message` bị xoá / cắt sau khi `stack` đã dựng → dòng dạng `at …:n:n` của message cũ lọt vào `frames` | typescript, security, layer |
+| R3 | LOW | `error-summary.ts` | `PrismaClientInitializationError` để mã ở `errorCode` (vd `P1001`) nên mất mã | layer |
+| R4 | LOW | `auth-logger.test.ts` | Khẳng định không chứa `SESSION_TOKEN` không thể đỏ; đối chứng không kiểm `NAME` | typescript |
+| R5 | LOW | file nhiệm vụ | AC7 phải ghi vào *Việc để sau* | layer |
+| R6 | LOW | `error-summary.ts` | AuthError không có `cause.err` không có frame | typescript |
+| R7 | LOW | `auth-logger.test.ts` | `@auth/core` là phụ thuộc gián tiếp | typescript |
