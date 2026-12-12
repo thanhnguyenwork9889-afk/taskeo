@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { hasNoNul, ID_MAX_LENGTH } from "@/domain/validation";
+import { summarizeError } from "./error-summary";
 
 /**
  * Lỗi trả cho client: thông điệp ngắn, `details` chỉ có khi là lỗi validate, `code` chỉ có khi
@@ -63,15 +64,11 @@ export async function readJson(request: Request): Promise<JsonReadResult> {
 }
 
 /**
- * Lỗi không lường trước: log ngữ cảnh + name/message/stack của lỗi (không body, không token,
- * không header), trả 500 chung.
+ * Lỗi không lường trước: log ngữ cảnh + tóm tắt lỗi (name, code, vị trí trong code; không message,
+ * vì message có thể lặp lại nội dung người dùng), trả 500 chung.
  */
 export function handleUnexpected(error: unknown, context: string): Response {
-  if (error instanceof Error) {
-    console.error(context, { name: error.name, message: error.message, stack: error.stack });
-  } else {
-    console.error(context, { message: String(error) });
-  }
+  console.error(context, summarizeError(error));
   return fail(500, UNEXPECTED_MESSAGE);
 }
 

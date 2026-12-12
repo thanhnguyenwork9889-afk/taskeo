@@ -17,6 +17,7 @@ src/
 │   ├── migration-safety.mts    Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
 │   ├── vercel-build-plan.mts   Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)
 │   ├── http.ts           Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
+│   ├── error-summary.ts  summarizeError / summarizeAuthError: tóm tắt lỗi để ghi log (tên, mã lỗi, vị trí trong code; không message) — T051
 │   ├── spaces.ts         Truy vấn không gian, luôn lọc theo userId
 │   ├── projects.ts       Truy vấn dự án: lọc userId, kiểm không gian thuộc user, trùng tên không phân biệt hoa thường; tạo dự án + activity project_created trong một transaction
 │   ├── tasks.ts          Truy vấn công việc: lọc userId, kiểm dự án / không gian trong body thuộc user, spaceId theo dự án, completedAt; ghi activity task_created / task_updated (T040, câu từ taskUpdateMessage, tên dự án lấy từ truy vấn kiểm dự án) / task_done trong cùng transaction; `taskSelect` đọc kèm `files` (driveFileId theo thứ tự gắn) cho linkedFileIds (T028)
@@ -27,6 +28,7 @@ src/
 │   ├── drive-folder-sync.ts  ensureSpaceFolderId / ensureProjectFolderId: kiểm thư mục đã lưu (checkDriveFolderUsable: khôi phục khỏi thùng rác, "gone" → xoá id cũ có điều kiện rồi tạo lại · T036), tạo bù thư mục Drive (provision → ghi có điều kiện → đọc lại), saveDriveFolderId + log an toàn dùng chung với projects.ts
 │   ├── auth/
 │   │   ├── auth.ts       Cấu hình Auth.js
+│   │   ├── auth-logger.ts  logger.error của Auth.js: chỉ in loại lỗi + tóm tắt lỗi gốc (T051)
 │   │   ├── google-tokens.ts  Tham số đăng nhập Google (offline, consent) + tham số xin thêm scope · mã hoá token trước linkAccount · dữ liệu cập nhật token khi đăng nhập lại (hàm thuần, có test)
 │   │   ├── session.ts    getViewer(): người dùng hiện tại + driveConnected / calendarConnected (một truy vấn Account qua getGoogleConnections; configured: chờ connection() trước auth(), không chạy lúc prerender) · getApiUserId(): userId cho API route
 │   │   ├── redirect-path.ts  toSafeRedirectPath: chỉ nhận đường dẫn nội bộ làm đích chuyển hướng · withQueryParam
@@ -149,6 +151,13 @@ trước chứ không gộp pattern. Cùng lý do đó, hàng `components/ui/` p
 `app/` của hàng `components/` (hằng `UI_SERVER_PATTERN`): hai hàng cùng khớp file trong `ui/`, hàng
 sau thắng, nên trước khi sửa (T024, vòng review 2) `ui/` là chỗ duy nhất trong `src/` không có gì
 chặn `@/server/*`. Thêm một hàng hẹp hơn vào `LAYER_RULES` thì phải kiểm lại bằng một file probe.
+
+## Ghi log lỗi
+
+Lỗi của Prisma, Auth.js hay Google có thể lặp lại nội dung người dùng (tiêu đề, mô tả công việc) và thông tin tài khoản (email, tên, token) trong `message`, `stack`, `meta` hay `cause`. Code phía server **không** đưa các trường đó, hay cả object lỗi, vào `console.*`:
+
+- Lỗi bất kỳ: `console.error(ngữ_cảnh, summarizeError(error))` (`server/error-summary.ts`); chỉ cần tên lỗi thì log `error.name`.
+- Lỗi Auth.js: `logger.error` ở `server/auth/auth-logger.ts`. Không khai `logger.debug`: Auth.js gọi nó kể cả khi debug tắt, mà tham số chứa token.
 
 ## Đặt file mới ở đâu
 
