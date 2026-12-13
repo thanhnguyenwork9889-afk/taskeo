@@ -7,7 +7,7 @@ import { addIsoDays } from "@/shared/utils/calendar-window";
 // server (route API) và client (guard hình dạng, nhãn). Không I/O, không bao giờ ném.
 //
 // T021 thêm `toRangeCalendarEvents` cho lưới tuần / tháng: cùng một `CalendarEvent` nhưng kèm
-// khoảng ngày `date` → `endDate` (**inclusive hai đầu**) để `domain/calendar-grid.ts` rải sự
+// khoảng ngày `date` → `endDate` (**inclusive hai đầu**) để `modules/calendar/services/calendar-grid.ts` rải sự
 // kiện vào từng ô ngày. Hai hàm xuất dùng chung guard, bảng màu và cơ chế xếp thứ tự dưới đây.
 
 /** `error.code` của API khi user chưa cấp scope `calendar.readonly`. */

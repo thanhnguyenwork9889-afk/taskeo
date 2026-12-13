@@ -1,10 +1,10 @@
 // Một ô ngày của lưới tuần / tháng (T021 · P11).
 //
-// Thuần trình bày: nhận đúng một ô (`CalendarCell` của `domain/calendar-grid.ts`) và sự kiện đã
+// Thuần trình bày: nhận đúng một ô (`CalendarCell` của `modules/calendar/services/calendar-grid.ts`) và sự kiện đã
 // xếp + đã cắt của ngày đó (`CalendarDayEvents`). Không hook dữ liệu, không đọc đồng hồ —
 // "hôm nay" là `cell.isToday` do domain tính sẵn, "thuộc tháng đang xem" là `cell.inCurrentMonth`.
 
-import type { CalendarCell, CalendarDayEvents } from "@/domain/calendar-grid";
+import type { CalendarCell, CalendarDayEvents } from "../services/calendar-grid";
 import type { ISODate } from "@/shared/types/types";
 import { cx } from "@/shared/components/ui/styles";
 import { EventChip } from "./event-chip";

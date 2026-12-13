@@ -19,7 +19,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/google/calendar-events` được import động: chế độ demo (503), người chưa đăng nhập
+// `@/modules/calendar/services/server/calendar-events` được import động: chế độ demo (503), người chưa đăng nhập
 // (401) và query sai (400) không khởi tạo Prisma và không nạp `@/server/google/*`.
 //
 // Không đặt `Cache-Control`: mỗi lần đổi cửa sổ là một `events.list` thật (cache + rate limit là T73).
@@ -81,7 +81,7 @@ export async function GET(request: Request): Promise<Response> {
     const timeZone = timeZoneFromQuery(params);
     const { timeMin, timeMax } = rangeInTimeZone(parsed.data.from, parsed.data.to, timeZone);
 
-    const { getCalendarEventsInRange } = await import("@/server/google/calendar-events");
+    const { getCalendarEventsInRange } = await import("@/modules/calendar/server");
     const result = await getCalendarEventsInRange(viewer.userId, { timeZone, timeMin, timeMax });
 
     switch (result.status) {

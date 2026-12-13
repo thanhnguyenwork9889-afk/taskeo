@@ -3,9 +3,9 @@
 // thay vì chép, nên hai lưới chắc chắn cùng thứ tự cột và cùng cách căn hàng nhãn.
 //
 // Thuần trình bày: nhận các ô (`calendarCells`) và sự kiện theo ngày (`eventsByDay`) đã tính
-// sẵn ở `domain/calendar-grid.ts`, không hook dữ liệu, không đọc đồng hồ, không đổi URL.
+// sẵn ở `modules/calendar/services/calendar-grid.ts`, không hook dữ liệu, không đọc đồng hồ, không đổi URL.
 
-import { EMPTY_DAY_EVENTS, type CalendarCell, type CalendarDayEvents } from "@/domain/calendar-grid";
+import { EMPTY_DAY_EVENTS, type CalendarCell, type CalendarDayEvents } from "../services/calendar-grid";
 import { CALENDAR_WEEKDAYS } from "@/shared/constants/labels";
 import type { ISODate } from "@/shared/types/types";
 import { card, cx } from "@/shared/components/ui/styles";

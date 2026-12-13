@@ -1,7 +1,7 @@
 // Một sự kiện bên trong ô ngày của lưới tuần / tháng (T021 · P11).
 //
 // Thuần trình bày: chỉ nhận `event`, không hook dữ liệu, không đọc đồng hồ. Mọi quyết định
-// (sự kiện nào thuộc ô nào, cắt còn mấy cái) đã nằm ở `domain/calendar-grid.ts`.
+// (sự kiện nào thuộc ô nào, cắt còn mấy cái) đã nằm ở `modules/calendar/services/calendar-grid.ts`.
 //
 // Vì sao không dùng lại `EventList` của thẻ Tổng quan (quyết định D6): nó là danh sách dọc có
 // cột giờ cố định 44 px, không nhét được vào ô lưới rộng ~50 px trên mobile. Ở đây lấy lại

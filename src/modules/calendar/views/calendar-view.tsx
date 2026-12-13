@@ -9,12 +9,12 @@ import { APP_NAME } from "@/core/app";
 import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
-import { calendarPageTitle } from "./calendar-params";
-import { CalendarEmptyNote, CalendarGridSkeleton, CalendarPageConnectPrompt, CalendarRangeError } from "./calendar-states";
-import { CalendarToolbar } from "./calendar-toolbar";
-import { MonthGrid } from "./month-grid";
-import { WeekGrid, type CalendarGridProps } from "./week-grid";
-import { useCalendarEvents, useCalendarWindow, type CalendarWindowParams } from "./use-calendar-events";
+import { calendarPageTitle } from "../services/calendar-params";
+import { CalendarEmptyNote, CalendarGridSkeleton, CalendarPageConnectPrompt, CalendarRangeError } from "../components/calendar-states";
+import { CalendarToolbar } from "../components/calendar-toolbar";
+import { MonthGrid } from "../components/month-grid";
+import { WeekGrid, type CalendarGridProps } from "../components/week-grid";
+import { useCalendarEvents, useCalendarWindow, type CalendarWindowParams } from "../hooks/use-calendar-events";
 
 // Trang Lịch làm việc (T021): lưới tuần / tháng từ Google Calendar + khối "Hạn chót hôm nay".
 //

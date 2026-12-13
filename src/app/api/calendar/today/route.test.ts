@@ -18,7 +18,7 @@ const serverCalendarEventsModule = vi.hoisted(() => () => {
   return { getTodayCalendarEvents: mocks.getTodayCalendarEvents };
 });
 
-vi.mock("@/server/google/calendar-events", serverCalendarEventsModule);
+vi.mock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
 
 import { GET } from "./route";
 
@@ -41,12 +41,12 @@ const OTHER_TIME_ZONE = "America/New_York";
 const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/google/calendar-events")` chạy
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/calendar/services/server/calendar-events")` chạy
  * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/calendar-events", serverCalendarEventsModule);
+  vi.doMock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
   return import("./route");
 }
 

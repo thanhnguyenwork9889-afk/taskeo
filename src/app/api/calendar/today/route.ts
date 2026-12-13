@@ -6,7 +6,7 @@ import { queryToObject } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
-// `@/server/google/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
+// `@/modules/calendar/services/server/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
 // (401) không khởi tạo Prisma và không nạp `@/server/google/*`.
 //
 // Không đặt `Cache-Control`: mỗi lần tải thẻ là một `events.list` thật (cache + rate limit là T73).
@@ -47,7 +47,7 @@ export async function GET(request: Request): Promise<Response> {
     const timeZone = timeZoneFromQuery(request.url);
     const { timeMin, timeMax } = dayRangeInTimeZone(new Date(), timeZone);
 
-    const { getTodayCalendarEvents } = await import("@/server/google/calendar-events");
+    const { getTodayCalendarEvents } = await import("@/modules/calendar/server");
     const result = await getTodayCalendarEvents(viewer.userId, { timeZone, timeMin, timeMax });
 
     switch (result.status) {

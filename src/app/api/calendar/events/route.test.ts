@@ -18,7 +18,7 @@ const serverCalendarEventsModule = vi.hoisted(() => () => {
   return { getCalendarEventsInRange: mocks.getCalendarEventsInRange };
 });
 
-vi.mock("@/server/google/calendar-events", serverCalendarEventsModule);
+vi.mock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
 
 import { GET } from "./route";
 
@@ -65,12 +65,12 @@ const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
 const VALIDATION_MESSAGE = "Dữ liệu gửi lên không hợp lệ";
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/google/calendar-events")` chạy
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/calendar/services/server/calendar-events")` chạy
  * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/calendar-events", serverCalendarEventsModule);
+  vi.doMock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
   return import("./route");
 }
 

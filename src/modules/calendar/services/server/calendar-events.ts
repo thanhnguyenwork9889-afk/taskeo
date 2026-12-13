@@ -259,7 +259,7 @@ export async function getTodayCalendarEvents(
 /**
  * Sự kiện trong `window` của lịch `primary`, đã đổi sang `CalendarRangeEvent` cho lưới tuần /
  * tháng (`toRangeCalendarEvents`): mỗi sự kiện mang thêm khoảng ngày `date` → `endDate`
- * **inclusive hai đầu** để `@/domain/calendar-grid` rải vào từng ô ngày.
+ * **inclusive hai đầu** để `@/modules/calendar/services/calendar-grid` rải vào từng ô ngày.
  *
  * Cùng đường code với `getTodayCalendarEvents` (xem `readCalendarEvents`) nên cùng bất biến:
  *

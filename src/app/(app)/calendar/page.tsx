@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { PageGate } from "@/shared/components/layout/page-gate";
 import { RequestTimeMarker } from "@/shared/components/layout/request-time-marker";
-import { calendarPageTitle, parseCalendarDateParam, parseCalendarViewParam } from "@/features/calendar/calendar-params";
-import { CalendarView } from "@/features/calendar/calendar-view";
+import { calendarPageTitle, parseCalendarDateParam, parseCalendarViewParam, CalendarView } from "@/modules/calendar";
 
 /**
  * Tiêu đề tab theo cửa sổ đang xem ("Lịch tuần này", "Tháng 03/2026"…); phần đuôi "· Taskeo" nằm

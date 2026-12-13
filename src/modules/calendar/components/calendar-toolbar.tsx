@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { shiftCalendarWindow } from "@/shared/utils/calendar-window";
 import { CALENDAR_DIRECTION_LABEL, CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import { control, cx, secondaryButton } from "@/shared/components/ui/styles";
-import { calendarHref, CALENDAR_VIEWS } from "./calendar-params";
-import type { CalendarWindowParams } from "./use-calendar-events";
+import { calendarHref, CALENDAR_VIEWS } from "../services/calendar-params";
+import type { CalendarWindowParams } from "../hooks/use-calendar-events";
 
 // Thanh điều hướng trang Lịch (T021 · P12). **Mọi nút là `<Link>`**, không `onClick` đổi state:
 // cửa sổ đang xem nằm hết trong URL nên mỗi nút chỉ là một đường dẫn khác — chia sẻ được, tải

@@ -4,14 +4,14 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { calendarCells, eventsByDay, type CalendarCell, type CalendarDayEvents } from "@/domain/calendar-grid";
+import { calendarCells, eventsByDay, type CalendarCell, type CalendarDayEvents } from "../services/calendar-grid";
 import { calendarWindow, type CalendarWindowRange } from "@/shared/utils/calendar-window";
 import { sampleRangeEvents } from "@/modules/workspace";
 import { deviceTimeZone } from "@/shared/utils/time-zone";
 import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
-import { calendarEventsQueryOptions } from "./calendar-events-query";
-import { calendarTruncated, calendarViewState, type CalendarViewState } from "./calendar-events-state";
-import { parseCalendarDateParam, parseCalendarViewParam, type CalendarUrlParams } from "./calendar-params";
+import { calendarEventsQueryOptions } from "../services/calendar-events-query";
+import { calendarTruncated, calendarViewState, type CalendarViewState } from "../services/calendar-events-state";
+import { parseCalendarDateParam, parseCalendarViewParam, type CalendarUrlParams } from "../services/calendar-params";
 
 // Nối dây trang Lịch (T021 · P12): URL → cửa sổ ngày → sự kiện → ô lưới.
 //

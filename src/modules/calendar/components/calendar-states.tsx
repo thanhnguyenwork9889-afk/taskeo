@@ -5,7 +5,7 @@ import { CalendarConnectPrompt } from "@/modules/auth";
 import type { CalendarView } from "@/shared/utils/calendar-window";
 import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import { card, cx, secondaryButton } from "@/shared/components/ui/styles";
-import { calendarErrorInfo } from "./calendar-events-state";
+import { calendarErrorInfo } from "../services/calendar-events-state";
 import { CELL_MIN_HEIGHT } from "./day-cell";
 import { WeekdayHeader } from "./week-grid";
 
