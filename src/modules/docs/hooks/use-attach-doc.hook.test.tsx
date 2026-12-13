@@ -15,7 +15,7 @@ import {
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import { PICKER_INVALID_MESSAGE } from "@/modules/docs/services/attach-doc-state";
-import { SEARCH_FILES_QUERY_KEY } from "@/components/layout/search-query";
+import { SEARCH_FILES_QUERY_KEY } from "@/modules/search/services/search-query";
 import { useAttachDoc, type AttachTarget } from "./use-attach-doc";
 
 // Test giữ hành vi của `useAttachDoc` (T033 · P1): viết và chạy xanh **trên code cũ** trước khi tách phần

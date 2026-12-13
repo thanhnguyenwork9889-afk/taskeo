@@ -29,7 +29,7 @@ vi.mock("./topbar", () => ({ Topbar: () => null, MobileHeader: () => null }));
 
 vi.mock("./mobile-nav", () => ({ MobileNav: () => null }));
 
-vi.mock("./search-dialog", () => ({ SearchDialog: () => null }));
+vi.mock("@/modules/search/components/search-dialog", () => ({ SearchDialog: () => null }));
 
 const SKELETON_TEXT = "Đang tải không gian làm việc...";
 const WORKSPACE_PATHS = ["/api/spaces", "/api/projects", "/api/tasks", "/api/activities"];

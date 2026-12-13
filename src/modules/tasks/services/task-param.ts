@@ -5,7 +5,7 @@ import { TASK_QUERY_PARAM } from "@/shared/constants/task-query-param";
 // Hàm thuần, không JSX, không "use client" — cùng khuôn `docs-params.ts` của trang /docs.
 
 /**
- * Tên tham số mang id công việc. **Nhập lại** từ `domain/search-entries.ts` (nơi dựng href
+ * Tên tham số mang id công việc. **Nhập lại** từ `modules/search/services/search-entries.ts` (nơi dựng href
  * `/tasks?task=<id>`) và re-export để một nguồn duy nhất quyết tên này: viết lại chuỗi "task" ở
  * đây sẽ thành bug im lặng — hộp thoại mở URL mà trang không đọc.
  */

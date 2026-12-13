@@ -9,8 +9,8 @@ import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/drive-not
 import { MobileNav } from "./mobile-nav";
 import { ShellReadyContext } from "@/shared/components/layout/page-gate";
 import { QueryProvider } from "@/core/query-provider";
-import { SearchDialog } from "./search-dialog";
-import { isSearchShortcut } from "./search-hotkey";
+import { SearchDialog, isSearchShortcut } from "@/modules/search";
+
 import { Sidebar } from "./sidebar";
 import { MobileHeader, Topbar } from "./topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
@@ -33,7 +33,6 @@ function DriveNotice() {
   }, [notice, target, router, notify]);
   return null;
 }
-
 
 function Toast({ message }: { message: string }) {
   return (

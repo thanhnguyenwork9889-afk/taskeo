@@ -46,7 +46,7 @@ const OTHER_DIALOG_NAME = "Hộp thoại đang mở (giả)";
 // Hộp thoại giả **phơi prop `open` ra DOM** (review R1): `AppShell` mount hộp thoại có điều kiện
 // *và* truyền cờ `open` xuống cổng `searchQueryGates`, nên nếu chỉ đếm `[role="dialog"]` thì truyền
 // `open={false}` vẫn xanh — mà bản đó không tải gì và hộp thoại kẹt ở "không có kết quả" mãi.
-vi.mock("./search-dialog", () => ({
+vi.mock("@/modules/search/components/search-dialog", () => ({
   SearchDialog: ({ open, onClose }: { open: boolean; onClose: () => void }) => (
     <div role="dialog" aria-modal="true" aria-label={SEARCH_DIALOG_NAME} data-open={String(open)}>
       <button type="button" onClick={onClose}>

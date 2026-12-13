@@ -12,7 +12,7 @@ import {
   spaceSearchEntry,
   taskSearchEntry,
   workspaceFileSearchEntry,
-} from "@/domain/search-entries";
+} from "@/modules/search/services/search-entries";
 import type { DriveFileItem, Space, Task, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
 
 // Mapper dữ liệu nghiệp vụ → `SearchEntry` (T023 · P2). Ba luật dễ sai nhất được ghim ở đây:

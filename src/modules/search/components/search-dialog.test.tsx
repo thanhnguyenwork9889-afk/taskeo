@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { FILE_NO_URL_REASON } from "@/domain/search-entries";
+import { FILE_NO_URL_REASON } from "@/modules/search/services/search-entries";
 import type { DriveFileItem, Task } from "@/shared/types/types";
 import { nextNavigationMock } from "@/test/next-navigation";
 import {

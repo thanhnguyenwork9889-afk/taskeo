@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import type { SearchQueryGates } from "./search-query";
+import type { SearchQueryGates } from "@/modules/search/services/search-query";
 import { searchQueryStates, type SearchQuerySnapshot, type SearchQuerySnapshots } from "./use-search-data";
 
 // `use-search-data.ts` là hook React nên file này (project `node`, `environment: "node"`) chỉ kiểm

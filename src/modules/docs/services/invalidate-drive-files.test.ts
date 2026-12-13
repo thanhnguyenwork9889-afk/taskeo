@@ -7,7 +7,7 @@ import {
   SEARCH_PROJECTS_QUERY_KEY,
   SEARCH_SPACES_QUERY_KEY,
   SEARCH_TASKS_QUERY_KEY,
-} from "@/components/layout/search-query";
+} from "@/modules/search/services/search-query";
 
 const DOCS_ALL = driveFilesQueryKey({ limit: 100 });
 const DOCS_SPACE = driveFilesQueryKey({ spaceId: "s1", limit: 100 });

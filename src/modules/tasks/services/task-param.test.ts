@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { TASK_QUERY_PARAM as DOMAIN_TASK_QUERY_PARAM } from "@/domain/search-entries";
+import { TASK_QUERY_PARAM as DOMAIN_TASK_QUERY_PARAM } from "@/modules/search/services/search-entries";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "./task-param";
 
 /** Dữ liệu đang hiển thị: chỉ cần `id`, đúng như `TasksView` truyền vào. */
 const TASKS = [{ id: "t1" }, { id: "t10" }, { id: "t2" }];
 
 describe("TASK_QUERY_PARAM", () => {
-  // Một nguồn duy nhất: tên tham số do `domain/search-entries.ts` quyết (nó dựng href
+  // Một nguồn duy nhất: tên tham số do `modules/search/services/search-entries.ts` quyết (nó dựng href
   // `/tasks?task=<id>` cho hộp thoại tìm kiếm). Viết lại chuỗi "task" ở đây là bug im lặng —
   // đổi một bên thì hộp thoại mở URL mà trang không đọc.
   it("là đúng hằng của domain/search-entries", () => {

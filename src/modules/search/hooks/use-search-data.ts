@@ -3,9 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { flattenSearchHits, searchEntries, type SearchEntry, type SearchGroupResult } from "@/shared/utils/search";
-import { searchEntriesFromApi, searchEntriesFromWorkspace } from "@/domain/search-entries";
+import { searchEntriesFromApi, searchEntriesFromWorkspace } from "../services/search-entries";
 import { useWorkspace } from "@/modules/workspace";
-import { searchQueryGates, searchQueryPlan, type SearchQueryGates } from "./search-query";
+import { searchQueryGates, searchQueryPlan, type SearchQueryGates } from "../services/search-query";
 import {
   pickSearchError,
   searchDialogState,
@@ -14,7 +14,7 @@ import {
   type SearchDocsGroupState,
   type SearchQueryState,
   type SearchQueryStates,
-} from "./search-state";
+} from "../services/search-state";
 import { useViewer } from "@/shared/components/layout/ui-context";
 
 // Dữ liệu cho hộp thoại tìm kiếm Ctrl+K (T023 · P8): nối nguồn dữ liệu (store demo / `/api/*`) với

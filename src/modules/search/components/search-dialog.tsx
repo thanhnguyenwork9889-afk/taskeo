@@ -25,13 +25,13 @@ import {
   searchOptionId,
   searchSections,
   type SearchSection,
-} from "./search-dialog-parts";
-import { moveSelection, searchErrorInfo, type SearchDocsGroupState } from "./search-state";
+} from "../services/search-dialog-parts";
+import { moveSelection, searchErrorInfo, type SearchDocsGroupState } from "../services/search-state";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { useApiSearchResults, useDemoSearchResults, type SearchResultsData } from "./use-search-data";
+import { useApiSearchResults, useDemoSearchResults, type SearchResultsData } from "../hooks/use-search-data";
 
 // Hộp thoại tìm kiếm Ctrl+K (T023 · P9). Mọi logic đã nằm ở lớp dưới: lọc / xếp hạng
-// (`shared/utils/search.ts`), đích nhảy tới (`domain/search-entries.ts`), chọn trạng thái
+// (`shared/utils/search.ts`), đích nhảy tới (`modules/search/services/search-entries.ts`), chọn trạng thái
 // (`search-state.ts`), nguồn dữ liệu (`use-search-data.ts`), id DOM + câu nhắc
 // (`search-dialog-parts.ts`) — mỗi mảnh có `.test.ts` riêng ở project `node`. File này chỉ vẽ, và
 // phần vẽ đó có test component ở `search-dialog.test.tsx` (project `jsdom`, T024 · P5): bàn phím,

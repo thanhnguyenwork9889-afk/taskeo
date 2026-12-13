@@ -18,7 +18,7 @@ import {
   SEARCH_QUERY_KEY_PREFIX,
   SEARCH_SPACES_QUERY_KEY,
   SEARCH_TASKS_QUERY_KEY,
-} from "@/components/layout/search-query";
+} from "@/modules/search/services/search-query";
 
 /** `a` là tiền tố của `b`? So từng phần tử qua JSON để không phụ thuộc kiểu tham chiếu. */
 function isPrefixOf(a: readonly unknown[], b: readonly unknown[]): boolean {
