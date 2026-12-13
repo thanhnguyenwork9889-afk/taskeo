@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DUPLICATE_STATUS } from "@/store/workspace-context";
+import { DUPLICATE_STATUS } from "@/modules/workspace/store/workspace-context";
 import { actionErrorPlacement } from "./action-error";
 
 describe("actionErrorPlacement", () => {

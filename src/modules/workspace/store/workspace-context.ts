@@ -9,7 +9,7 @@ import type {
   ProjectChanges,
   SpaceChanges,
   TaskChanges,
-} from "@/domain/workspace-actions";
+} from "../services/workspace-actions";
 
 // Context của lớp workspace (T029): `{ state, actions, capabilities }`. Hai provider điền context:
 // `DemoWorkspaceProvider` (store localStorage, `demo-workspace-provider.tsx`) và

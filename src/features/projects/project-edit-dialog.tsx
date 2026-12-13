@@ -1,15 +1,19 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { actionErrorPlacement } from "@/components/layout/action-error";
+import {
+  actionErrorPlacement,
+  projectNameExists,
+  type ProjectChanges,
+  WORKSPACE_ACTION_MESSAGE,
+  useWorkspace,
+  useWorkspaceActions,
+} from "@/modules/workspace";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
 import type { Project, WorkspaceState } from "@/shared/types/types";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/shared/schemas/validation";
-import { projectNameExists, type ProjectChanges } from "@/domain/workspace-actions";
 import { usePending } from "@/shared/hooks/use-pending";
-import { WORKSPACE_ACTION_MESSAGE } from "@/store/workspace-context";
-import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;

@@ -7,7 +7,7 @@ import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "@/featu
 import { driveFileSubtitle } from "@/features/docs/drive-files-state";
 import { useDriveFileList } from "@/features/docs/use-drive-files";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
 
 const RECENT_LIMIT = 4;

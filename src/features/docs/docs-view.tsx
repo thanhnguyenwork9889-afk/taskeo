@@ -8,7 +8,7 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
 import type { DocKind } from "@/shared/types/types";
 import { APP_NAME } from "@/core/app";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
 import { AttachDriveButton } from "./attach-drive-button";
 import { docsPageTitle, parseDocKindParam } from "./docs-params";

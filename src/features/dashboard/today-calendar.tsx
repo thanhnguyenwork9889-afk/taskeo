@@ -6,7 +6,7 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { ALL_DAY_LABEL } from "@/shared/utils/calendar-events";
 import { formatLongToday } from "@/shared/utils/dates";
-import { SAMPLE_EVENTS } from "@/domain/seed";
+import { SAMPLE_EVENTS } from "@/modules/workspace";
 import type { CalendarEvent } from "@/shared/types/types";
 import { card, cx } from "@/shared/components/ui/styles";
 import { CalendarConnectPrompt, TodayCalendarError, TodayCalendarSkeleton } from "./today-calendar-states";

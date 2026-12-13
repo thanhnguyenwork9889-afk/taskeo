@@ -10,7 +10,7 @@ import {
   setTaskCalendarRequest,
   setTaskStatusRequest,
   updateTaskRequest,
-} from "@/domain/workspace-sync";
+} from "@/modules/workspace/services/workspace-sync";
 import {
   WORKSPACE_ACTIVITY_LIMIT,
   WORKSPACE_STALE_TIME_MS,

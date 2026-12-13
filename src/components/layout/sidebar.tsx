@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, Plus } from "lucide-react";
 import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/core/app";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { control, cx } from "@/shared/components/ui/styles";
 import { googleStatus } from "@/shared/utils/drive-status";

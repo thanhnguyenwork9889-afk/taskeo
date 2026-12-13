@@ -7,7 +7,7 @@ import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badg
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { TASK_STATUSES } from "@/shared/constants/labels";
 import type { Project, Space, Task, TaskStatus } from "@/shared/types/types";
-import { useWorkspaceActions } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
 export interface TaskViewProps {

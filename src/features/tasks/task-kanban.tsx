@@ -6,7 +6,7 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import type { TaskStatus } from "@/shared/types/types";
-import { useWorkspaceActions } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 import type { TaskViewProps } from "./task-table";
 

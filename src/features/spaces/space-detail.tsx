@@ -14,7 +14,7 @@ import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";
 import { isOverdue } from "@/shared/utils/dates";
 import { APP_NAME } from "@/core/app";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { card, control, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { ProjectCard } from "./project-card";
 import { SpaceDeleteDialog } from "./space-delete-dialog";

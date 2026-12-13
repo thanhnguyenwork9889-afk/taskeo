@@ -1,7 +1,7 @@
 import { tintForColor } from "@/shared/constants/labels";
 import { completedAtFor } from "@/shared/utils/task-completion";
 import type { Activity, Project, Space, Task, TaskStatus, WorkspaceState } from "@/shared/types/types";
-import type { NewSpaceInput, NewTaskInput, ProjectChanges, SpaceChanges, TaskChanges } from "@/domain/workspace-actions";
+import type { NewSpaceInput, NewTaskInput, ProjectChanges, SpaceChanges, TaskChanges } from "./workspace-actions";
 
 // Hàm thuần nối `WorkspaceState` với API ở chế độ configured (T029): ghép state từ 4 danh sách GET,
 // chọn nguồn dữ liệu theo người xem, dựng request cho từng thao tác ghi, cập nhật lạc quan (`apply*Changes`, `applyTaskStatus`).

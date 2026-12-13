@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toISODate } from "@/shared/utils/dates";
-import { useSessionStart } from "@/store/workspace-store";
+import { useSessionStart } from "@/modules/workspace";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/drive-notice";
 import { MobileNav } from "./mobile-nav";

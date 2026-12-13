@@ -9,7 +9,7 @@ import { control as controlClass, cx } from "@/shared/components/ui/styles";
 import { CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "@/domain/calendar-task-event";
 import type { Task } from "@/shared/types/types";
 import { connectGoogleCalendarEvents } from "@/server/auth/actions";
-import { useWorkspaceActions } from "@/store/workspace-store";
+import { useWorkspaceActions } from "@/modules/workspace";
 import { taskCalendarControl, type TaskCalendarControl } from "./task-calendar-state";
 
 // Công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc (T030 · P6).

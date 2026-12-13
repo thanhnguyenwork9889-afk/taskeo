@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { calendarCells, eventsByDay, type CalendarCell, type CalendarDayEvents } from "@/domain/calendar-grid";
 import { calendarWindow, type CalendarWindowRange } from "@/shared/utils/calendar-window";
-import { sampleRangeEvents } from "@/domain/seed";
+import { sampleRangeEvents } from "@/modules/workspace";
 import { deviceTimeZone } from "@/shared/utils/time-zone";
 import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 import { calendarEventsQueryOptions } from "./calendar-events-query";

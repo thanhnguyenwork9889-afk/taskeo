@@ -5,7 +5,7 @@ import { DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from 
 import { demoWorkspaceActions, useWorkspaceState } from "./workspace-store";
 
 // Provider của chế độ demo (T029): state từ store localStorage (`workspace-next:v1`), thao tác chạy
-// recipe của `domain/workspace-actions` qua `updateWorkspace`. **Không** import
+// recipe của `modules/workspace/services/workspace-actions` qua `updateWorkspace`. **Không** import
 // `@tanstack/react-query`, không fetch: demo không có đường nào tới `/api/*` của workspace.
 
 export interface DemoWorkspaceProviderProps {

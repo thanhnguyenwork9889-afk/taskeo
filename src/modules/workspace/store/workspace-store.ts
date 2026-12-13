@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useSyncExternalStore } from "react";
-import { createSeedState } from "@/domain/seed";
+import { createSeedState } from "../services/seed";
 import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
 import type { Task, WorkspaceState } from "@/shared/types/types";
 import { workspaceStateSchema } from "@/shared/schemas/validation";
@@ -17,7 +17,7 @@ import {
   updateProject,
   updateSpace,
   updateTask,
-} from "@/domain/workspace-actions";
+} from "../services/workspace-actions";
 import {
   actionFailure,
   actionOk,
@@ -142,7 +142,7 @@ export function useWorkspaceCapabilities(): WorkspaceCapabilities {
   return useContext(WorkspaceContext)?.capabilities ?? DEMO_CAPABILITIES;
 }
 
-// ---------- Thao tác ghi ở chế độ demo: recipe của domain/workspace-actions chạy trên store ----------
+// ---------- Thao tác ghi ở chế độ demo: recipe của modules/workspace/services/workspace-actions chạy trên store ----------
 
 const ok = actionOk;
 const fail = actionFailure;

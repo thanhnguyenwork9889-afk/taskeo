@@ -22,7 +22,7 @@ import {
   updateSpaceRequest,
   updateTaskRequest,
   type WorkspaceRequest,
-} from "@/domain/workspace-sync";
+} from "../services/workspace-sync";
 import { createEntityWriteQueue, createInFlightWrites, type EntityWriteQueue, type InFlightWrites } from "./in-flight-writes";
 import {
   isUnauthorized,
@@ -43,7 +43,7 @@ import {
 } from "./workspace-context";
 
 // Provider của chế độ configured (T029): 4 query GET (`workspaceQueryOptions`) → `WorkspaceState`,
-// thao tác ghi gửi request do `domain/workspace-sync` dựng rồi invalidate khoá bị ảnh hưởng
+// thao tác ghi gửi request do `modules/workspace/services/workspace-sync` dựng rồi invalidate khoá bị ảnh hưởng
 // (`workspaceKeysToInvalidate`). Mọi thao tác **sửa** (đổi trạng thái, tick xong, sửa công việc / dự
 // án / không gian) là lạc quan (`cancelQueries` rồi `setQueryData` theo đúng body gửi đi) — trừ bật /
 // tắt lịch (`setTaskCalendar`, T030) chờ server vì phụ thuộc Google; lỗi không

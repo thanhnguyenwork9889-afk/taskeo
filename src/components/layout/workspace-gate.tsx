@@ -2,9 +2,12 @@
 
 import { use, useCallback, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { workspaceSourceFor } from "@/domain/workspace-sync";
-import { DemoWorkspaceProvider } from "@/store/demo-workspace-provider";
-import { ApiWorkspaceProvider, type WorkspaceLoadError as LoadError } from "@/store/workspace-api-provider";
+import {
+  workspaceSourceFor,
+  DemoWorkspaceProvider,
+  ApiWorkspaceProvider,
+  type WorkspaceLoadError as LoadError,
+} from "@/modules/workspace";
 import { useUI, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { WorkspaceLoadError } from "./workspace-load-error";
 

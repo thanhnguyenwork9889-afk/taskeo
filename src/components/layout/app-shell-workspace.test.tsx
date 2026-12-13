@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { WorkspaceState } from "@/shared/types/types";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace/store/workspace-store";
 import { AppShell } from "./app-shell";
 import { PageGate } from "@/shared/components/layout/page-gate";
 import type { ViewerInfo } from "@/shared/components/layout/ui-context";

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { flattenSearchHits, searchEntries, type SearchEntry, type SearchGroupResult } from "@/shared/utils/search";
 import { searchEntriesFromApi, searchEntriesFromWorkspace } from "@/domain/search-entries";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { searchQueryGates, searchQueryPlan, type SearchQueryGates } from "./search-query";
 import {
   pickSearchError,

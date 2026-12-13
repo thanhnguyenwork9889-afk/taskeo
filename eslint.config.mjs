@@ -35,7 +35,24 @@ const PURE_PATTERN = {
   message: "shared/{types,schemas,constants,utils} là code thuần: không phụ thuộc React hay Next.",
 };
 
+// Module chỉ được dùng qua public API: `@/modules/<tên>` (client) hoặc `@/modules/<tên>/server`.
+// Bên trong một module thì import tương đối. File test được import sâu.
+const DEEP_MODULE_PATTERN = {
+  regex: "^@/modules/[^/]+/(?!server$)",
+  message: "Chỉ import module qua index.ts (@/modules/<tên>) hoặc server.ts; trong cùng module dùng đường dẫn tương đối.",
+};
+
+// Riêng ra để file test của domain/ (test tích hợp, vd. lọc công việc trên dữ liệu mẫu) được miễn.
+const DOMAIN_MODULE_PATTERN = {
+  regex: "^@/modules/",
+  message: "domain/ là logic thuần: không phụ thuộc module.",
+};
+
 const LAYER_RULES = [
+  {
+    files: ["src/modules/**"],
+    patterns: [{ regex: "^@/(app|features|store|components)(/|$)", message: "modules/ không import app/ hay các thư mục cũ." }],
+  },
   {
     files: ["src/core/**"],
     patterns: [UPPER_LAYER_PATTERN],
@@ -56,6 +73,7 @@ const LAYER_RULES = [
         group: ["@/app/*", "@/server/*", "@/store/*", "@/features/*", "@/components/*", "@/core/*", "react", "next/*"],
         message: "domain/ là logic thuần: không phụ thuộc UI, store, server hay route.",
       },
+      DOMAIN_MODULE_PATTERN,
     ],
   },
   {
@@ -87,8 +105,8 @@ const testRows = (files, patterns) =>
 const layerConfigs = LAYER_RULES.flatMap(({ files, patterns, isTestHelper }) => {
   if (isTestHelper) return [{ files, rules: restrictImports(patterns) }];
   return [
-    { files, ignores: [TEST_FILE_GLOB], rules: restrictImports([...patterns, TEST_HELPER_PATTERN]) },
-    ...testRows(files, patterns.filter((pattern) => pattern !== UPPER_LAYER_PATTERN)),
+    { files, ignores: [TEST_FILE_GLOB], rules: restrictImports([...patterns, TEST_HELPER_PATTERN, DEEP_MODULE_PATTERN]) },
+    ...testRows(files, patterns.filter((pattern) => pattern !== UPPER_LAYER_PATTERN && pattern !== DOMAIN_MODULE_PATTERN)),
   ];
 });
 
@@ -97,7 +115,7 @@ const layerConfigs = LAYER_RULES.flatMap(({ files, patterns, isTestHelper }) => 
 const testHelperConfig = {
   files: ["src/**"],
   ignores: ["src/test/**", TEST_FILE_GLOB],
-  rules: restrictImports([TEST_HELPER_PATTERN]),
+  rules: restrictImports([TEST_HELPER_PATTERN, DEEP_MODULE_PATTERN]),
 };
 
 const eslintConfig = defineConfig([

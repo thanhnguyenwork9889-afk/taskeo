@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `refactor/modular-architecture` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 3-build (Phase 2 / 4 xong) |
+| Trạng thái | 3-build (Phase 3: xong module workspace) |
 | Ngày tạo | 2026-12-13 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị).
@@ -41,3 +41,4 @@ Mốc trước khi sửa: 178 file test, 4886 test xanh.
 | Phần | typecheck | lint | test | build |
 |---|---|---|---|---|
 | Phase 2 | đạt | đạt | 4886 đạt | đạt |
+| Phase 3 · workspace | đạt | đạt | 4886 đạt | đạt |

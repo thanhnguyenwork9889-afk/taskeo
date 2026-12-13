@@ -11,7 +11,7 @@ import {
   type DailyCount,
   type TaskSummary,
 } from "@/domain/stats";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
 import { activityWindowComplete } from "./activity-card-state";
 import { ActivityCardError, ActivityCardSkeleton } from "./activity-card-states";

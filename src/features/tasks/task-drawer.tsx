@@ -10,8 +10,7 @@ import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/share
 import { taskFileLinkMessage, taskFileUnlinkMessage, taskUpdateMessage } from "@/shared/utils/task-update-message";
 import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/shared/types/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
-import type { TaskChanges } from "@/domain/workspace-actions";
-import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
+import { type TaskChanges, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/modules/workspace";
 import { card, control, cx, field } from "@/shared/components/ui/styles";
 import { TaskCalendarSection } from "./task-calendar-section";
 import { TaskFilesSection } from "./task-files-section";

@@ -13,7 +13,7 @@ const APP_GROUP_DIR = path.resolve(import.meta.dirname);
 const PAGE_GATE_IMPORT = /import\s*\{\s*PageGate\s*\}\s*from\s*["']@\/shared\/components\/layout\/page-gate["']/;
 const FEATURE_IMPORT = /import\s*\{([^}]+)\}\s*from\s*["']@\/features\/[^"']+["']/g;
 /** Hook / context chỉ có khi shell đã sẵn sàng; file trong slot `children` mà không có `PageGate` không được dùng. */
-const SHELL_CONTEXT_IMPORT = /from\s*["'](@\/shared\/components\/layout\/ui-context|@\/store\/[^"']+)["']/;
+const SHELL_CONTEXT_IMPORT = /from\s*["'](@\/shared\/components\/layout\/ui-context|@\/modules\/workspace[^"']*)["']/;
 
 function pageFiles(): string[] {
   return readdirSync(APP_GROUP_DIR, { recursive: true, encoding: "utf8" })

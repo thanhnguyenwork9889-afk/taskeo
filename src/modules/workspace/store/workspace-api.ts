@@ -9,11 +9,11 @@ import {
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
 import type { Activity, Project, Space, Task } from "@/shared/types/types";
 import { ACTIVITY_LIST_MAX, activitySchema, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
-import type { WorkspaceRequest } from "@/domain/workspace-sync";
+import type { WorkspaceRequest } from "../services/workspace-sync";
 
 // Lớp gọi API của workspace ở chế độ configured (T029): tải 4 danh sách (`GET /api/spaces`,
 // `/api/projects`, `/api/tasks`, `/api/activities?limit=200`) và gửi request ghi do
-// `domain/workspace-sync.ts` dựng sẵn. Không React, không import `server/`.
+// `modules/workspace/services/workspace-sync.ts` dựng sẵn. Không React, không import `server/`.
 //
 // Tầng: `store/` import `core/http/api-envelope` (và `query-keys`) — lint cho phép, nhưng
 // đây là chiều ngược (store vốn ở dưới layout). Chấp nhận để mọi lỗi đi qua **một** lớp
@@ -115,7 +115,7 @@ async function errorFromResponse(response: Response): Promise<ApiEnvelopeError> 
 }
 
 /**
- * Gửi một request ghi (POST / PATCH / DELETE) do `domain/workspace-sync.ts` dựng.
+ * Gửi một request ghi (POST / PATCH / DELETE) do `modules/workspace/services/workspace-sync.ts` dựng.
  * - Có `schema`: đọc envelope bằng `requestJson`, trả `data` đã parse (bản ghi vừa tạo / sửa).
  * - Không `schema` (DELETE → 204 body rỗng): chỉ cần mã OK, không đọc body. `requestJson` không dùng
  *   được ở đây vì body rỗng bị coi là JSON hỏng → malformed.

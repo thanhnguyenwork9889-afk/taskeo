@@ -4,8 +4,8 @@ import { Suspense, useMemo, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchGroupId } from "@/shared/utils/search";
 import type { DriveFileItem, Task } from "@/shared/types/types";
-import { createTask } from "@/domain/workspace-actions";
-import { updateWorkspace } from "@/store/workspace-store";
+import { createTask } from "@/modules/workspace/services/workspace-actions";
+import { updateWorkspace } from "@/modules/workspace/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, RENDER_NOW } from "@/test/render";
 import type { NamedOption } from "./create-doc-api";
@@ -41,7 +41,7 @@ vi.mock("next/navigation", () => nextNavigationMock());
 // `next/server` vào graph jsdom. Chỉ cần đúng một export mà nó dùng.
 vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
-/** Tên không trùng bất cứ gì trong `domain/seed.ts`, và chuẩn hoá xong vẫn là một từ khoá lạ. */
+/** Tên không trùng bất cứ gì trong `modules/workspace/services/seed.ts`, và chuẩn hoá xong vẫn là một từ khoá lạ. */
 const UNIQUE_TASK_TITLE = "Zyrqx bàn giao hồ sơ";
 const UNIQUE_KEYWORD = "zyrqx";
 
@@ -60,7 +60,7 @@ function stubFetch() {
 /**
  * Store ở `workspace-store.ts` giữ state **cấp module** nên nó sống qua cả file test: xoá
  * localStorage rồi ghi một state rỗng để mỗi test bắt đầu từ cùng một chỗ, và không test nào phụ
- * thuộc chuỗi cụ thể trong `domain/seed.ts`.
+ * thuộc chuỗi cụ thể trong `modules/workspace/services/seed.ts`.
  */
 function resetWorkspace() {
   window.localStorage.clear();

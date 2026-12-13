@@ -7,7 +7,7 @@ import { OverdueBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { isOverdue, relativeDayLabel } from "@/shared/utils/dates";
 import type { Task, TaskStatus } from "@/shared/types/types";
-import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
+import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
 const TABS: { label: string; status: TaskStatus | null }[] = [

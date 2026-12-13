@@ -3,13 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { actionErrorPlacement } from "@/components/layout/action-error";
+import { actionErrorPlacement, projectDeletionImpact, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
 import type { Project } from "@/shared/types/types";
 import { usePending } from "@/shared/hooks/use-pending";
-import { projectDeletionImpact } from "@/domain/workspace-actions";
-import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, dangerButton } from "@/shared/components/ui/styles";
 
 interface ProjectDeleteDialogProps {

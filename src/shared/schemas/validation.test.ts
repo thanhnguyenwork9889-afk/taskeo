@@ -5,7 +5,7 @@ import {
   ACTIVITY_TYPES,
   DEFAULT_SPACE_ICON,
   SPACE_ICONS, SPACE_ICON_LABEL, SPACE_PALETTE, tintForColor } from "@/shared/constants/labels";
-import { createSeedState } from "@/domain/seed";
+import { createSeedState } from "@/modules/workspace/services/seed";
 import {
   ACTIVITY_LIST_DEFAULT,
   ACTIVITY_LIST_MAX,

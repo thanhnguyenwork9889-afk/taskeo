@@ -5,8 +5,8 @@ import { vi, type Mock } from "vitest";
 import { UIContext, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { WorkspaceLoadError } from "@/components/layout/workspace-load-error";
 import { toISODate } from "@/shared/utils/dates";
-import { DemoWorkspaceProvider } from "@/store/demo-workspace-provider";
-import { ApiWorkspaceProvider } from "@/store/workspace-api-provider";
+import { DemoWorkspaceProvider } from "@/modules/workspace/store/demo-workspace-provider";
+import { ApiWorkspaceProvider } from "@/modules/workspace/store/workspace-api-provider";
 import { mockRouter, type MockRouter } from "./next-navigation";
 
 // Helper render dùng chung cho test component (T024 · P2). Dựng lại **đúng** các lớp provider mà

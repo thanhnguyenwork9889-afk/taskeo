@@ -8,7 +8,7 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "@/domain/task-filters";
 import type { Task } from "@/shared/types/types";
 import { APP_NAME } from "@/core/app";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "./task-param";
 import { TaskDrawer } from "./task-drawer";

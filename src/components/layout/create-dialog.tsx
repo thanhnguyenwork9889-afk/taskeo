@@ -8,10 +8,15 @@ import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
 import { usePending } from "@/shared/hooks/use-pending";
 import type { DocKind, Project, Space } from "@/shared/types/types";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas/validation";
-import type { WorkspaceActionResult, WorkspaceActions } from "@/store/workspace-context";
-import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
+import {
+  type WorkspaceActionResult,
+  type WorkspaceActions,
+  useWorkspace,
+  useWorkspaceActions,
+  useWorkspaceCapabilities,
+  actionErrorPlacement,
+} from "@/modules/workspace";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
-import { actionErrorPlacement } from "./action-error";
 import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "./create-plan";
 import { DriveAttachDocDialog } from "./attach-doc-dialog";
 import { DriveCreateDocDialog } from "./create-doc-dialog";

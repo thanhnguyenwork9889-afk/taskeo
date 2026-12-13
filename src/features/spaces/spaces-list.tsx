@@ -6,7 +6,7 @@ import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
 export function SpacesList() {

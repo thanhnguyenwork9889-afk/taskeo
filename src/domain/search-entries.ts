@@ -19,7 +19,7 @@ export const TASK_QUERY_PARAM = "task";
 
 /**
  * Lý do không mở được một tài liệu. Hộp thoại `notify` nguyên văn các câu này, nên chúng phải đọc
- * được cho người dùng: ở chế độ demo **mọi** file mẫu đều `url: null` (`domain/seed.ts`), Enter
+ * được cho người dùng: ở chế độ demo **mọi** file mẫu đều `url: null` (`modules/workspace/services/seed.ts`), Enter
  * "chết" không nói gì là lỗi.
  */
 export const FILE_NO_URL_REASON = "Tài liệu này chưa có liên kết Google Drive nên chưa mở được.";

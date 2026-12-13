@@ -1,4 +1,4 @@
-import { DUPLICATE_STATUS, type WorkspaceActionFailure } from "@/store/workspace-context";
+import { DUPLICATE_STATUS, type WorkspaceActionFailure } from "../store/workspace-context";
 
 /** Nơi hộp thoại hiện lỗi của một thao tác ghi: ô Tên, dòng lỗi chung của form, hoặc không hiện. */
 export type ActionErrorPlacement = "name" | "form" | null;

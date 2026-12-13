@@ -14,7 +14,7 @@ import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/labels";
 import type { Project, ProjectStatus, Task, WorkspaceFile } from "@/shared/types/types";
-import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
+import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { AttachDriveDialog } from "./attach-drive-dialog";
 import { ProjectDeleteDialog } from "./project-delete-dialog";

@@ -7,7 +7,7 @@ import type { ISODate } from "@/shared/types/types";
 import { TaskListRow } from "@/features/tasks/task-list-row";
 import { APP_NAME } from "@/core/app";
 import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
-import { useWorkspace } from "@/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
 import { calendarPageTitle } from "./calendar-params";
 import { CalendarEmptyNote, CalendarGridSkeleton, CalendarPageConnectPrompt, CalendarRangeError } from "./calendar-states";

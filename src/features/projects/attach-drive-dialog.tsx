@@ -5,9 +5,8 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
 import type { Project } from "@/shared/types/types";
 import { driveUrlSchema } from "@/shared/schemas/validation";
-import { kindFromDriveUrl } from "@/domain/workspace-actions";
+import { kindFromDriveUrl, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { usePending } from "@/shared/hooks/use-pending";
-import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
 /**
