@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/projects", () => {
+vi.mock("@/modules/projects/services/server/projects", () => {
   mocks.serverModuleLoaded();
   return {
     listAllProjects: mocks.listAllProjects,
@@ -51,18 +51,18 @@ beforeEach(() => {
 });
 
 /**
- * `GET` nạp lại từ registry module sạch, kèm **đăng ký lại** mock `@/server/projects` để factory
+ * `GET` nạp lại từ registry module sạch, kèm **đăng ký lại** mock `@/modules/projects/services/server/projects` để factory
  * chạy đúng một lượt cho lần nạp này — `vi.resetModules()` một mình không đủ: factory của
  * `vi.mock` ở đầu file chỉ chạy **một lần** cho cả file, nên lần nạp sau không gọi lại cờ.
  *
- * Hai ca "không nạp `@/server/projects`" phải đi qua đây: với `GET` import tĩnh ở đầu file, khẳng
+ * Hai ca "không nạp `@/modules/projects/services/server/projects`" phải đi qua đây: với `GET` import tĩnh ở đầu file, khẳng
  * định `serverModuleLoaded` chỉ đúng khi hai ca đó chạy **trước** mọi ca nạp thành công
  * (`vi.clearAllMocks()` của `beforeEach` xoá lịch sử gọi) — đổi chỗ chúng xuống dưới là xanh một
  * cách rỗng. Qua `freshGET` thì đúng bất kể thứ tự test (T023 · R10).
  */
 async function freshGET(): Promise<() => Promise<Response>> {
   vi.resetModules();
-  vi.doMock("@/server/projects", () => {
+  vi.doMock("@/modules/projects/services/server/projects", () => {
     mocks.serverModuleLoaded();
     return { listAllProjects: mocks.listAllProjects, MAX_PROJECTS_PER_USER: 1000 };
   });

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/projects", () => {
+vi.mock("@/modules/projects/services/server/projects", () => {
   mocks.serverModuleLoaded();
   return {
     listProjects: mocks.listProjects,

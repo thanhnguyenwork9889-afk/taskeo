@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { getApiUserId } from "@/core/auth/session";
 import { handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
-// `@/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 /**
  * GET /api/projects (không nhận query; tham số lạ hay gửi lặp đều bị bỏ qua)
@@ -15,7 +15,7 @@ export async function GET(): Promise<Response> {
   try {
     const viewer = await getApiUserId();
     if (!viewer.ok) return viewer.status === 401 ? unauthorized() : unavailable();
-    const { listAllProjects } = await import("@/server/projects");
+    const { listAllProjects } = await import("@/modules/projects/server");
     return ok(await listAllProjects(viewer.userId));
   } catch (error) {
     return handleUnexpected(error, "GET /api/projects");

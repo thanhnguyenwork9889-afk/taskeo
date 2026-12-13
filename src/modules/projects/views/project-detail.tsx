@@ -13,10 +13,10 @@ import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/label
 import type { Project, ProjectStatus, Task, WorkspaceFile } from "@/shared/types/types";
 import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
-import { AttachDriveDialog } from "./attach-drive-dialog";
-import { ProjectDeleteDialog } from "./project-delete-dialog";
-import { ProjectEditDialog } from "./project-edit-dialog";
-import { ProjectTasks } from "./project-tasks";
+import { AttachDriveDialog } from "../components/attach-drive-dialog";
+import { ProjectDeleteDialog } from "../components/project-delete-dialog";
+import { ProjectEditDialog } from "../components/project-edit-dialog";
+import { ProjectTasks } from "../components/project-tasks";
 
 type Dialog = "edit" | "delete" | null;
 
