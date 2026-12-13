@@ -20,7 +20,7 @@ const TODAY_EVENTS_QUERY_KEYS = ["tz"] as const;
 /**
  * `?tz=` → tên múi giờ IANA dùng được. Thiếu, rỗng, rác (`?tz=Mars/Olympus`) hoặc gửi lặp
  * (`?tz=a&tz=b`) → `DEFAULT_TIME_ZONE`, và route vẫn trả 200: một múi giờ sai không đáng làm vỡ
- * thẻ "Lịch làm việc hôm nay", client (`features/dashboard/today-calendar-api.ts`) cũng không xử
+ * thẻ "Lịch làm việc hôm nay", client (`modules/dashboard/services/today-calendar-api.ts`) cũng không xử
  * lý 400. Riêng key gửi lặp: về mặc định chứ không lấy giá trị đầu — client tự mâu thuẫn thì
  * không đoán ý (các route khác trả 400 cho trường hợp này, xem `GET /api/files`).
  */

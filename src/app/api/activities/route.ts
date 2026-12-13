@@ -11,7 +11,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/activities` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/dashboard/services/server/activities` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 /**
  * GET /api/activities?limit=&from=
@@ -34,7 +34,7 @@ export async function GET(request: Request): Promise<Response> {
     const parsed = listActivitiesQuerySchema.safeParse(query.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { listActivities } = await import("@/server/activities");
+    const { listActivities } = await import("@/modules/dashboard/server");
     return ok(await listActivities(viewer.userId, { limit: parsed.data.limit, from: parsed.data.from }));
   } catch (error) {
     return handleUnexpected(error, "GET /api/activities");

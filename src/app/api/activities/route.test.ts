@@ -16,7 +16,7 @@ const serverActivitiesModule = vi.hoisted(() => () => {
   return { listActivities: mocks.listActivities };
 });
 
-vi.mock("@/server/activities", serverActivitiesModule);
+vi.mock("@/modules/dashboard/services/server/activities", serverActivitiesModule);
 
 import { GET } from "./route";
 
@@ -35,12 +35,12 @@ function getRequest(query = ""): Request {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/activities")` chạy lại nếu
- * route import `@/server/activities`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/dashboard/services/server/activities")` chạy lại nếu
+ * route import `@/modules/dashboard/services/server/activities`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/activities", serverActivitiesModule);
+  vi.doMock("@/modules/dashboard/services/server/activities", serverActivitiesModule);
   return import("./route");
 }
 

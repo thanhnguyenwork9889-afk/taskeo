@@ -2,7 +2,7 @@ import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
 import { CalendarEventsRequestError } from "./calendar-events-api";
 
 // Chọn trạng thái cho lưới trang Lịch (T021). Cùng thứ tự ưu tiên và cùng giọng thông báo như
-// `features/dashboard/today-calendar-state.ts`; chép lại thay vì import chéo feature (quyết định
+// `modules/dashboard/services/today-calendar-state.ts`; chép lại thay vì import chéo feature (quyết định
 // D8), chỉ đổi câu chữ từ "lịch hôm nay" sang "lịch" chung.
 
 /** Lưới lịch đang ở trạng thái nào. */

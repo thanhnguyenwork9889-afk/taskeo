@@ -15,7 +15,7 @@ import {
 // **hai lớp khác nhau** cần đúng cùng một key, như `DRIVE_FILES_QUERY_KEY` mà hộp thoại tạo tài liệu
 // invalidate và `features/docs` hiển thị. T029 chuyển `API_TASKS_QUERY_KEY` /
 // `API_ACTIVITIES_QUERY_KEY` của thẻ Hoạt động (T022) về đây vì lớp workspace ở layout phải
-// **invalidate** chúng sau mỗi lần ghi; `features/dashboard/activity-card-query.ts` re-export dưới
+// **invalidate** chúng sau mỗi lần ghi; `modules/dashboard/services/activity-card-query.ts` re-export dưới
 // tên cũ. Chỉ chia key để invalidate, **không** để dùng chung cache với fetcher khác (xem dưới).
 //
 // **T023 đã thử rồi hoàn nguyên việc gộp key để chia cache** (hộp thoại tìm kiếm Ctrl+K cũng gọi

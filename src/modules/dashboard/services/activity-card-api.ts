@@ -85,7 +85,7 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
 // `Task.title` của Postgres không giới hạn; lý do đầy đủ ghi cạnh định nghĩa.
 
 const taskListSchema = taskReadSchema.array();
-// `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `server/activities.ts` đã
+// `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `modules/dashboard/services/server/activities.ts` đã
 // lọc `type` ngay trong truy vấn (và còn lưới `activityFromRecord`), `message` luôn được `activityFromRecord` điền sẵn.
 const activityListSchema = activitySchema.array();
 

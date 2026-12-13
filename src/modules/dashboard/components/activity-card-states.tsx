@@ -2,7 +2,7 @@
 
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { cx, secondaryButton } from "@/shared/components/ui/styles";
-import { activityCardErrorInfo } from "./activity-card-state";
+import { activityCardErrorInfo } from "../services/activity-card-state";
 
 // Các trạng thái phụ của thẻ "Hoạt động của tôi" (T022): đang tải, lỗi.
 // Chỉ vẽ phần **thân**; khung (card) và tiêu đề <h2> do `activity-card.tsx` giữ —

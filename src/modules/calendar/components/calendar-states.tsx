@@ -10,7 +10,7 @@ import { CELL_MIN_HEIGHT } from "./day-cell";
 import { WeekdayHeader } from "./week-grid";
 
 // Các trạng thái phụ của lưới trang Lịch (T021 · P12): khung chờ, lỗi + Thử lại, cửa sổ trống,
-// lời mời cấp quyền Calendar. Khuôn `features/dashboard/today-calendar-states.tsx`.
+// lời mời cấp quyền Calendar. Khuôn `modules/dashboard/components/today-calendar-states.tsx`.
 //
 // Mỗi khối tự mang khung (`card`) vì ở trang Lịch chúng đứng thay cả lưới, khác thẻ Tổng quan
 // (ở đó khung do thẻ chứa quyết định).

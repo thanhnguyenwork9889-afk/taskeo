@@ -1,5 +1,5 @@
 import { startOfLocalDayIso } from "@/shared/utils/dates";
-import { completionWindowStart } from "@/domain/stats";
+import { completionWindowStart } from "./stats";
 import type { Activity, ISODate } from "@/shared/types/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 
@@ -79,7 +79,7 @@ export function activityCardErrorInfo(error: unknown): ActivityCardErrorInfo {
 
 /**
  * Mốc `from` gửi cho `GET /api/activities`: 0 giờ (giờ máy người dùng) của ngày đầu cửa sổ biểu đồ,
- * dạng ISO có `Z`. Ngày đầu lấy từ `completionWindowStart` của `domain/stats` để không lệch với biểu đồ.
+ * dạng ISO có `Z`. Ngày đầu lấy từ `completionWindowStart` của `modules/dashboard/services/stats` để không lệch với biểu đồ.
  */
 export function activityWindowFrom(today: ISODate): string {
   return startOfLocalDayIso(completionWindowStart(today));

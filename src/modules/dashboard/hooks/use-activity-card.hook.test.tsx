@@ -6,7 +6,7 @@ import { UIContext, type UIContextValue, type ViewerInfo } from "@/shared/compon
 import { toISODate } from "@/shared/utils/dates";
 import type { Activity, ISODate } from "@/shared/types/types";
 import { RENDER_NOW } from "@/test/render";
-import { activityWindowFrom } from "./activity-card-state";
+import { activityWindowFrom } from "@/modules/dashboard/services/activity-card-state";
 import { useActivityCard } from "./use-activity-card";
 
 // Chỗ nối `useUI().today` → `activityWindowFrom` → `activitiesQueryOptions({ from })` của hook thẻ

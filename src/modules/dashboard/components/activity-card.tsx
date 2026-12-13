@@ -10,12 +10,12 @@ import {
   summarizeTasks,
   type DailyCount,
   type TaskSummary,
-} from "@/domain/stats";
+} from "../services/stats";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
-import { activityWindowComplete } from "./activity-card-state";
+import { activityWindowComplete } from "../services/activity-card-state";
 import { ActivityCardError, ActivityCardSkeleton } from "./activity-card-states";
-import { useActivityCard } from "./use-activity-card";
+import { useActivityCard } from "../hooks/use-activity-card";
 
 const BRAND = "#7960CE";
 const AXIS = "#667085";

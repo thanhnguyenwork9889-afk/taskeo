@@ -3,7 +3,7 @@ import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 import { projectDueDateSchema } from "@/shared/schemas/validation";
 
 // Gọi `GET /api/calendar/events` từ trình duyệt (T021). Không import server/: dạng phản hồi
-// `{ data, error }` được kiểm lại ở đây, theo khuôn `features/dashboard/today-calendar-api.ts`.
+// `{ data, error }` được kiểm lại ở đây, theo khuôn `modules/dashboard/services/today-calendar-api.ts`.
 //
 // `CalendarEventsRequestError` là bản chép của `CalendarRequestError` bên `features/dashboard`
 // chứ không import chéo feature (quyết định D8, theo tiền lệ đã ghi trong `today-calendar-state.ts`):

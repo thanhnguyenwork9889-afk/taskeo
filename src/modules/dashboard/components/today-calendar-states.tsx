@@ -2,7 +2,7 @@
 
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { cx, secondaryButton } from "@/shared/components/ui/styles";
-import { todayCalendarErrorInfo } from "./today-calendar-state";
+import { todayCalendarErrorInfo } from "../services/today-calendar-state";
 
 // Các trạng thái phụ của thẻ "Lịch làm việc hôm nay" (T020): mời cấp quyền Calendar, đang tải, lỗi.
 // Chỉ vẽ phần nội dung; khung (card) do `today-calendar.tsx` quyết định — như `docs/drive-files-states.tsx`.

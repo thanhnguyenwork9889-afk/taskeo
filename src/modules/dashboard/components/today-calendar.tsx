@@ -10,7 +10,7 @@ import { SAMPLE_EVENTS } from "@/modules/workspace";
 import type { CalendarEvent } from "@/shared/types/types";
 import { card, cx } from "@/shared/components/ui/styles";
 import { CalendarConnectPrompt, TodayCalendarError, TodayCalendarSkeleton } from "./today-calendar-states";
-import { useTodayCalendar } from "./use-today-calendar";
+import { useTodayCalendar } from "../hooks/use-today-calendar";
 
 /**
  * Cột giờ: chỉ sự kiện `allDay` in nhãn "Cả ngày". Sự kiện có giờ luôn in giờ bắt đầu,

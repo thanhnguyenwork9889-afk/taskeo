@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { deviceTimeZone } from "@/shared/utils/time-zone";
 import type { CalendarEvent } from "@/shared/types/types";
-import { todayCalendarQueryOptions } from "./today-calendar-query";
-import { todayCalendarViewState, type TodayCalendarViewState } from "./today-calendar-state";
+import { todayCalendarQueryOptions } from "../services/today-calendar-query";
+import { todayCalendarViewState, type TodayCalendarViewState } from "../services/today-calendar-state";
 
 export interface TodayCalendarList {
   state: TodayCalendarViewState;

@@ -5,7 +5,7 @@ import { ApiEnvelopeError } from "@/core/http/api-envelope";
 // Chọn trạng thái cho hộp thoại tìm kiếm Ctrl+K (T023). Toàn bộ là hàm thuần: không React, không
 // I/O, không đọc đồng hồ — hook P8 chỉ việc gom `useQuery` lại rồi hỏi mấy hàm dưới đây.
 //
-// **Khác có chủ ý với `features/dashboard/activity-card-state.ts` (T022).** Thẻ "Hoạt động của tôi"
+// **Khác có chủ ý với `modules/dashboard/services/activity-card-state.ts` (T022).** Thẻ "Hoạt động của tôi"
 // gộp hai query bằng luật **AND**: thiếu một bên thì số liệu / biểu đồ sai, nên một query hỏng là
 // cả thẻ vào trạng thái lỗi. Hộp thoại tìm kiếm thì có **bốn nguồn độc lập** (công việc, dự án,
 // không gian, tài liệu) và mỗi nhóm hiện riêng một khối; áp luật AND ở đây sẽ để `/api/projects`

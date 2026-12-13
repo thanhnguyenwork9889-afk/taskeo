@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState } from "@/modules/workspace/services/seed";
-import { completionsByDay, summarizeTasks } from "@/domain/stats";
+import { completionsByDay, summarizeTasks } from "@/modules/dashboard/services/stats";
 import { EMPTY_FILTERS, filterTasks } from "./task-filters";
 import { driveUrlSchema } from "@/shared/schemas/validation";
 import { toggleTaskDone } from "@/modules/workspace/services/workspace-actions";
