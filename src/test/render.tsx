@@ -3,7 +3,7 @@ import { act, render, type RenderResult } from "@testing-library/react";
 import { Suspense, type ReactElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
 import { UIContext, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
-import { WorkspaceLoadError } from "@/components/layout/workspace-load-error";
+import { WorkspaceLoadError } from "@/modules/shell/components/workspace-load-error";
 import { toISODate } from "@/shared/utils/dates";
 import { DemoWorkspaceProvider } from "@/modules/workspace/store/demo-workspace-provider";
 import { ApiWorkspaceProvider } from "@/modules/workspace/store/workspace-api-provider";

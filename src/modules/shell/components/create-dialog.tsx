@@ -17,7 +17,7 @@ import {
   actionErrorPlacement,
 } from "@/modules/workspace";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
-import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "./create-plan";
+import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "../services/create-plan";
 import { DriveAttachDocDialog, DriveCreateDocDialog, DocKindField } from "@/modules/docs";
 
 import { useUI, useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";

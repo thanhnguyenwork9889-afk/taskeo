@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/layout/app-shell";
+import { AppShell } from "@/modules/shell";
 import { getViewer } from "@/core/auth/session";
 
 // Layout không await session: lời gọi getViewer() được truyền xuống dạng Promise,
