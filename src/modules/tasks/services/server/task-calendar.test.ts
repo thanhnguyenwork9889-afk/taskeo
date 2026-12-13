@@ -20,22 +20,22 @@ const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/core/db", () => ({ prisma: db }));
-vi.mock("@/server/tasks", () => ({ getTask, deleteTask, MAX_TASKS_PER_USER: 2000 }));
+vi.mock("@/modules/tasks/services/server/tasks", () => ({ getTask, deleteTask, MAX_TASKS_PER_USER: 2000 }));
 vi.mock("@/server/spaces", () => ({ deleteSpace }));
-vi.mock("@/server/google/calendar-task-events", () => google);
+vi.mock("@/modules/tasks/services/server/calendar-task-events", () => google);
 
 import {
   CALENDAR_BULK_DELETE_BUDGET_MS,
   CALENDAR_BULK_DELETE_MIN_CALL_MS,
   CALENDAR_BULK_DELETE_CONCURRENCY,
   CALENDAR_SYNC_TIMEOUT_MS,
-  deleteSpaceWithCalendarEvents,
   deleteTaskWithCalendarEvent,
   disableTaskCalendar,
   enableTaskCalendar,
   syncTaskCalendarAfterUpdate,
   type TaskCalendarDeps,
 } from "./task-calendar";
+import { deleteSpaceWithCalendarEvents } from "@/server/space-calendar";
 
 const USER = "user-1";
 const ID = "t1";

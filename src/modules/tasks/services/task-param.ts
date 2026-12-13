@@ -1,4 +1,4 @@
-import { TASK_QUERY_PARAM } from "@/domain/search-entries";
+import { TASK_QUERY_PARAM } from "@/shared/constants/task-query-param";
 
 // Parser `?task=` của trang /tasks (T023 · P11): hộp thoại tìm kiếm Ctrl+K mở một công việc bằng
 // cách điều hướng tới `/tasks?task=<id>`, `TasksView` đọc tham số đó để mở drawer chi tiết.

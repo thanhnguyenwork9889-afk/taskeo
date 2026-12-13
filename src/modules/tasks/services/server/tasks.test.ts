@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TaskRecord } from "@/domain/task-record";
+import type { TaskRecord } from "@/modules/tasks/services/task-record";
 
 const { db, tx } = vi.hoisted(() => ({
   db: {

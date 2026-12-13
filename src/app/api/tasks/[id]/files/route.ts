@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
-import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/domain/task-files";
+import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task-codes";
 import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types/types";
 import { attachTaskFileInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
@@ -16,7 +16,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
+// `@/modules/tasks/services/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // `@/server/google/*`.
 
 interface TaskFilesRouteContext {
@@ -51,7 +51,7 @@ export async function GET(_request: Request, { params }: TaskFilesRouteContext):
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { listTaskFiles } = await import("@/server/task-files");
+    const { listTaskFiles } = await import("@/modules/tasks/server");
     const files = await listTaskFiles(viewer.userId, id);
     if (!files) return notFound();
     const data: TaskFilesResponse = { files };
@@ -87,7 +87,7 @@ export async function POST(request: Request, { params }: TaskFilesRouteContext):
     const parsed = attachTaskFileInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { attachTaskFile } = await import("@/server/task-files");
+    const { attachTaskFile } = await import("@/modules/tasks/server");
     const result = await attachTaskFile(viewer.userId, id, parsed.data);
     if (result.ok) {
       const data: AttachTaskFileResponse = { file: result.file };

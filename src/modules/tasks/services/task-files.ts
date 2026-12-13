@@ -1,13 +1,11 @@
 import type { TaskFileItem } from "@/shared/types/types";
 import { DRIVE_FILE_UNNAMED, docKindFromMime, driveEditUrl } from "@/shared/utils/drive-files";
+import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task-codes";
+export { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE };
 
 // Hàm thuần cho file gắn vào công việc (T028): đổi dòng `TaskFile` từ DB → `TaskFileItem` phía client.
 
-/** Số file tối đa gắn vào một công việc. */
-export const MAX_FILES_PER_TASK = 50;
 
-/** `error.code` của API: công việc đã có `MAX_FILES_PER_TASK` file. */
-export const TOO_MANY_FILES_CODE = "too_many_files";
 
 /** Dòng `TaskFile` từ DB (tương thích model Prisma, không phụ thuộc Prisma). */
 export interface TaskFileRecord {

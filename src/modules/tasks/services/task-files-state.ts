@@ -7,7 +7,7 @@ import {
   PICKER_NOT_CONFIGURED_CODE,
   driveTargetId,
 } from "@/shared/utils/drive-files";
-import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/domain/task-files";
+import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "./task-files";
 import type { DriveFileItem } from "@/shared/types/types";
 
 // Logic thuần cho phần "Tài liệu liên kết" trong drawer công việc ở chế độ configured (T033 · P5).

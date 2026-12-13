@@ -5,16 +5,16 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
 import { useUI } from "@/shared/components/layout/ui-context";
-import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "@/domain/task-filters";
+import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "../services/task-filters";
 import type { Task } from "@/shared/types/types";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
-import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "./task-param";
-import { TaskDrawer } from "./task-drawer";
-import { TaskFiltersBar } from "./task-filters-bar";
-import { TaskKanban } from "./task-kanban";
-import { TaskTable } from "./task-table";
+import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "../services/task-param";
+import { TaskDrawer } from "../components/task-drawer";
+import { TaskFiltersBar } from "../components/task-filters-bar";
+import { TaskKanban } from "../components/task-kanban";
+import { TaskTable } from "../components/task-table";
 
 type View = "list" | "kanban";
 const VIEWS: { id: View; label: string; icon: typeof List }[] = [

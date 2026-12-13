@@ -2,7 +2,7 @@ import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
 import { fail, handleUnexpected, isValidRouteId, unauthorized, unavailable } from "@/core/http/api-response";
 
-// `@/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/tasks/services/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface TaskFileRouteContext {
   params: Promise<{ id: string; driveFileId: string }>;
@@ -27,7 +27,7 @@ export async function DELETE(_request: Request, { params }: TaskFileRouteContext
     const { id, driveFileId } = await params;
     if (!isValidRouteId(id) || !DRIVE_FILE_ID_PATTERN.test(driveFileId)) return notFound();
 
-    const { detachTaskFile } = await import("@/server/task-files");
+    const { detachTaskFile } = await import("@/modules/tasks/server");
     const detached = await detachTaskFile(viewer.userId, id, driveFileId);
     return detached ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

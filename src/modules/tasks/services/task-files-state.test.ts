@@ -8,7 +8,7 @@ import {
   INVALID_TARGET_CODE,
   PICKER_NOT_CONFIGURED_CODE,
 } from "@/shared/utils/drive-files";
-import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/domain/task-files";
+import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/modules/tasks/services/task-files";
 import type { DriveFileItem } from "@/shared/types/types";
 import {
   canListSpaceDriveFiles,

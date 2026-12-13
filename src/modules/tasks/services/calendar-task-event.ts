@@ -8,12 +8,10 @@
 
 import { addIsoDays } from "@/shared/utils/calendar-window";
 import type { ISODate, Task } from "@/shared/types/types";
+import { NO_DUE_DATE_CODE, CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "@/shared/constants/task-codes";
+export { NO_DUE_DATE_CODE, CALENDAR_EVENTS_NOT_CONNECTED_CODE };
 
-/** Mã lỗi 409: công việc chưa có hạn chót nên không bật lịch được. */
-export const NO_DUE_DATE_CODE = "no_due_date";
 
-/** Mã lỗi 403: người dùng chưa cấp scope `calendar.events` (gồm token đã bị thu hồi). */
-export const CALENDAR_EVENTS_NOT_CONNECTED_CODE = "calendar_events_not_connected";
 
 /** Phần công việc cần để dựng sự kiện; `dueDate` đã được kiểm khác `null` ở lớp gọi. */
 export interface TaskCalendarEventSource {

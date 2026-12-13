@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { useUI } from "@/shared/components/layout/ui-context";
 import type { CalendarWindowRange } from "@/shared/utils/calendar-window";
 import type { ISODate } from "@/shared/types/types";
-import { TaskListRow } from "@/features/tasks/task-list-row";
+import { TaskListRow } from "@/modules/tasks";
 import { APP_NAME } from "@/core/app";
 import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
 import { useWorkspace } from "@/modules/workspace";

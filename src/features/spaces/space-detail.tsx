@@ -6,7 +6,7 @@ import { Clock, ExternalLink, FileText, FolderOpen, ListChecks, Pencil, Plus, Tr
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
 
-import { TaskListRow } from "@/features/tasks/task-list-row";
+import { TaskListRow } from "@/modules/tasks";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";

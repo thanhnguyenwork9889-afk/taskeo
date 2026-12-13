@@ -1,10 +1,10 @@
 import "server-only";
 
 // Điều phối DB + Google cho việc đẩy hạn chót công việc lên Google Calendar (T030, T031):
-// bật / tắt sự kiện, đồng bộ sau PATCH công việc, xoá công việc kèm sự kiện, xoá không gian kèm
-// sự kiện của mọi công việc trong đó (cascade trong DB không chạm tới Google).
+// bật / tắt sự kiện, đồng bộ sau PATCH công việc, xoá công việc kèm sự kiện. Xoá không gian kèm sự
+// kiện nằm ở `space-calendar.ts` (dùng lại phần xoá theo lô ở đây).
 //
-// Module Google (`@/server/google/calendar-task-events`) chỉ được import ĐỘNG trong `defaultDeps`,
+// Module Google (`@/modules/tasks/services/server/calendar-task-events`) chỉ được import ĐỘNG trong `defaultDeps`,
 // nên route nạp file này (vd. `PATCH /api/tasks/[id]`) không kéo theo module ghi lịch khi không cần.
 // Chỉ import **kiểu** từ module đó (bị xoá lúc compile).
 //
@@ -20,7 +20,7 @@ import "server-only";
 // Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
 // kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
 import { activityRows, type NewActivityRow } from "@/shared/utils/activity-record";
-import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "@/domain/calendar-task-event";
+import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "../calendar-task-event";
 import { dueDateFromDb } from "@/shared/utils/project-record";
 import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
 import type { Task } from "@/shared/types/types";
@@ -29,9 +29,8 @@ import { prisma } from "@/core/db";
 import type {
   TaskCalendarEventChangeResult,
   UpsertTaskCalendarEventResult,
-} from "@/server/google/calendar-task-events";
-import { deleteSpace } from "@/server/spaces";
-import { deleteTask, getTask, MAX_TASKS_PER_USER } from "@/server/tasks";
+} from "./calendar-task-events";
+import { deleteTask, getTask } from "./tasks";
 
 /** Hạn tổng (ms) cho mỗi lời gọi Google best-effort (đồng bộ sau PATCH, xoá công việc / không gian). */
 export const CALENDAR_SYNC_TIMEOUT_MS = 4000;
@@ -49,7 +48,7 @@ export const CALENDAR_BULK_DELETE_BUDGET_MS = 8000;
 export const CALENDAR_BULK_DELETE_MIN_CALL_MS = 1000;
 
 /**
- * Các thao tác Google mà file này cần; mặc định là `@/server/google/calendar-task-events`.
+ * Các thao tác Google mà file này cần; mặc định là `@/modules/tasks/services/server/calendar-task-events`.
  * `timeoutMs` bỏ trống → hạn mặc định của module Google (10 s).
  */
 export interface TaskCalendarDeps {
@@ -69,16 +68,16 @@ export interface TaskCalendarDeps {
   now?: () => number;
 }
 
-type GoogleModule = typeof import("@/server/google/calendar-task-events");
+type GoogleModule = typeof import("./calendar-task-events");
 
-const loadGoogle = (): Promise<GoogleModule> => import("@/server/google/calendar-task-events");
+const loadGoogle = (): Promise<GoogleModule> => import("./calendar-task-events");
 
 /** Deps của module Google, ghi đè hạn tổng nếu có `timeoutMs`. */
 function googleDepsWithTimeout(google: GoogleModule, timeoutMs: number | undefined): GoogleModule["defaultDeps"] {
   return timeoutMs === undefined ? google.defaultDeps : { ...google.defaultDeps, totalTimeoutMs: timeoutMs };
 }
 
-const defaultDeps: TaskCalendarDeps = {
+export const defaultDeps: TaskCalendarDeps = {
   upsertEvent: async (userId, existingEventId, body) =>
     (await loadGoogle()).upsertTaskCalendarEvent(userId, existingEventId, body),
   async patchEvent(userId, eventId, body, timeoutMs) {
@@ -97,9 +96,9 @@ export type EnableTaskCalendarResult =
 
 export type DisableTaskCalendarResult = { ok: true; task: Task } | { ok: false; reason: "not_found" | "error" };
 
-type CalendarOp = "enable" | "disable" | "sync" | "delete" | "delete-space";
+export type CalendarOp = "enable" | "disable" | "sync" | "delete" | "delete-space";
 
-const LOG_PREFIX = "[task-calendar]";
+export const LOG_PREFIX = "[task-calendar]";
 
 const calendarSourceSelect = { id: true, title: true, dueDate: true, calendarEventId: true } as const;
 const eventIdSelect = { calendarEventId: true } as const;
@@ -438,7 +437,7 @@ async function deleteEventQuietly(
  * ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS` còn lại: dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → dừng, phần còn
  * lại tính là `skipped`; không thì hạn mỗi lời gọi trong lô = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại).
  */
-async function deleteEventsInChunks(
+export async function deleteEventsInChunks(
   userId: string,
   eventIds: readonly string[],
   deps: TaskCalendarDeps,
@@ -455,41 +454,4 @@ async function deleteEventsInChunks(
     failed += results.filter((deleted) => !deleted).length;
   }
   return { failed, skipped: 0 };
-}
-
-/**
- * Xoá không gian (cascade công việc trong DB) rồi xoá sự kiện Google của các công việc đó (best-effort).
- * Đọc id sự kiện TRƯỚC khi xoá (sau cascade không còn). Xoá theo lô, mỗi lời gọi hạn
- * `CALENDAR_SYNC_TIMEOUT_MS`, tổng ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS`; lỗi / quá hạn / chưa kết
- * nối / bị bỏ vì hết ngân sách → một dòng log số lượng, không ném. Kết quả = kết quả `deleteSpace`;
- * lỗi DB vẫn ném như `deleteSpace`.
- */
-export async function deleteSpaceWithCalendarEvents(
-  userId: string,
-  spaceId: string,
-  deps: TaskCalendarDeps = defaultDeps,
-): Promise<boolean> {
-  const rows = await prisma.task.findMany({
-    where: { userId, spaceId, calendarEventId: { not: null } },
-    select: { id: true, calendarEventId: true },
-    take: MAX_TASKS_PER_USER,
-  });
-  const deleted = await deleteSpace(userId, spaceId);
-  if (!deleted) return false;
-
-  const eventIds = rows.flatMap((row) => (row.calendarEventId === null ? [] : [row.calendarEventId]));
-  if (eventIds.length === 0) return true;
-
-  const { failed, skipped } = await deleteEventsInChunks(userId, eventIds, deps);
-  if (failed > 0 || skipped > 0) {
-    const op: CalendarOp = "delete-space";
-    console.warn(`${LOG_PREFIX} Chưa xoá hết sự kiện của không gian đã xoá, sự kiện có thể còn`, {
-      userId,
-      spaceId,
-      op,
-      failed,
-      skipped,
-    });
-  }
-  return true;
 }

@@ -12,7 +12,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/spaces` và `@/server/task-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/server/spaces` và `@/server/space-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface SpaceRouteContext {
   params: Promise<{ id: string }>;
@@ -83,7 +83,7 @@ export async function DELETE(_request: Request, { params }: SpaceRouteContext): 
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { deleteSpaceWithCalendarEvents } = await import("@/server/task-calendar");
+    const { deleteSpaceWithCalendarEvents } = await import("@/server/space-calendar");
     const deleted = await deleteSpaceWithCalendarEvents(viewer.userId, id);
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

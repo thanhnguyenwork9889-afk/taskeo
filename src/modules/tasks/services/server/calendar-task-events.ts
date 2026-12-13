@@ -21,7 +21,7 @@ import {
   CALENDAR_EVENT_ID_BYTES,
   calendarEventIdFromBytes,
   type TaskCalendarEventBody,
-} from "@/domain/calendar-task-event";
+} from "../calendar-task-event";
 
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";

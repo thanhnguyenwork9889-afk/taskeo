@@ -17,7 +17,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/tasks` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/tasks/services/server/tasks` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
@@ -41,7 +41,7 @@ export async function GET(request: Request): Promise<Response> {
     const parsed = listTasksQuerySchema.safeParse(query.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { listTasks } = await import("@/server/tasks");
+    const { listTasks } = await import("@/modules/tasks/server");
     return ok(await listTasks(viewer.userId, parsed.data));
   } catch (error) {
     return handleUnexpected(error, "GET /api/tasks");
@@ -64,7 +64,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = createTaskInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { createTask, MAX_TASKS_PER_USER } = await import("@/server/tasks");
+    const { createTask, MAX_TASKS_PER_USER } = await import("@/modules/tasks/server");
     const result = await createTask(viewer.userId, parsed.data);
     if (result.ok) return ok(result.task, 201);
 

@@ -13,7 +13,7 @@ const serverTaskFilesModule = vi.hoisted(() => () => {
   return { detachTaskFile: mocks.detachTaskFile };
 });
 
-vi.mock("@/server/task-files", serverTaskFilesModule);
+vi.mock("@/modules/tasks/services/server/task-files", serverTaskFilesModule);
 
 import { DELETE } from "./route";
 
@@ -32,7 +32,7 @@ function deleteRequest(): Request {
 
 async function freshRoute(): Promise<RouteModule> {
   vi.resetModules();
-  vi.doMock("@/server/task-files", serverTaskFilesModule);
+  vi.doMock("@/modules/tasks/services/server/task-files", serverTaskFilesModule);
   return import("./route");
 }
 

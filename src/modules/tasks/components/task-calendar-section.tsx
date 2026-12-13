@@ -6,10 +6,10 @@ import { CalendarConnectButton, connectGoogleCalendarEvents } from "@/modules/au
 import { currentLocation } from "@/shared/utils/drive-status";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { control as controlClass, cx } from "@/shared/components/ui/styles";
-import { CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "@/domain/calendar-task-event";
+import { CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "../services/calendar-task-event";
 import type { Task } from "@/shared/types/types";
 import { useWorkspaceActions } from "@/modules/workspace";
-import { taskCalendarControl, type TaskCalendarControl } from "./task-calendar-state";
+import { taskCalendarControl, type TaskCalendarControl } from "../services/task-calendar-state";
 
 // Công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc (T030 · P6).
 // - Configured: `actions.setTaskCalendar` gửi PUT / DELETE `/api/tasks/[id]/calendar`. Không lạc quan:

@@ -17,7 +17,7 @@ vi.mock("@/server/spaces", () => ({
   updateSpace: mocks.updateSpace,
   deleteSpace: mocks.deleteSpace,
 }));
-vi.mock("@/server/task-calendar", () => ({
+vi.mock("@/server/space-calendar", () => ({
   deleteSpaceWithCalendarEvents: mocks.deleteSpaceWithCalendarEvents,
 }));
 

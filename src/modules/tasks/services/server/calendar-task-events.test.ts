@@ -5,7 +5,7 @@ import {
   calendarEventIdFromBytes,
   isCalendarEventId,
   type TaskCalendarEventBody,
-} from "@/domain/calendar-task-event";
+} from "@/modules/tasks/services/calendar-task-event";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),

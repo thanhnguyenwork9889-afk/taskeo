@@ -1,6 +1,7 @@
 import type { SearchEntry, SearchGroupId, SearchTarget } from "@/shared/utils/search";
 import type { DriveFileItem, WorkspaceFile } from "@/shared/types/types";
 import { isDriveUrl } from "@/shared/schemas/validation";
+import { TASK_QUERY_PARAM } from "@/shared/constants/task-query-param";
 
 // Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K (T023 · P2):
 // chỉ đổi hình dạng và dựng đích nhảy tới. Không I/O, không đọc đồng hồ, không bao giờ ném —
@@ -14,8 +15,7 @@ import { isDriveUrl } from "@/shared/schemas/validation";
 // `fileSchema` và `FileRow` dùng) — không viết bản thứ hai để luật "chỉ https tới
 // drive.google.com / docs.google.com" chỉ nằm ở đúng một chỗ.
 
-/** Tên tham số URL mang id công việc cần mở drawer: `/tasks?task=<id>`. */
-export const TASK_QUERY_PARAM = "task";
+export { TASK_QUERY_PARAM };
 
 /**
  * Lý do không mở được một tài liệu. Hộp thoại `notify` nguyên văn các câu này, nên chúng phải đọc

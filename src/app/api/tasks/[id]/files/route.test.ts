@@ -17,7 +17,7 @@ const serverTaskFilesModule = vi.hoisted(() => () => {
   return { listTaskFiles: mocks.listTaskFiles, attachTaskFile: mocks.attachTaskFile };
 });
 
-vi.mock("@/server/task-files", serverTaskFilesModule);
+vi.mock("@/modules/tasks/services/server/task-files", serverTaskFilesModule);
 
 import { GET, POST } from "./route";
 
@@ -59,12 +59,12 @@ function expectNoServerCall(): void {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/task-files")` chạy lại nếu route
- * import `@/server/task-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/task-files")` chạy lại nếu route
+ * import `@/modules/tasks/services/server/task-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<RouteModule> {
   vi.resetModules();
-  vi.doMock("@/server/task-files", serverTaskFilesModule);
+  vi.doMock("@/modules/tasks/services/server/task-files", serverTaskFilesModule);
   return import("./route");
 }
 

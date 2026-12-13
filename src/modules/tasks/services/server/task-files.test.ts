@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DOC_KIND_MIME } from "@/shared/utils/drive-files";
-import { MAX_FILES_PER_TASK } from "@/domain/task-files";
+import { MAX_FILES_PER_TASK } from "@/modules/tasks/services/task-files";
 
 const { db, tx } = vi.hoisted(() => ({
   db: {

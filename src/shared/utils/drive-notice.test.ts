@@ -100,7 +100,7 @@ describe("cleanedLocation", () => {
 });
 
 // Guard dùng chung cho mọi chỗ dựng URL nội bộ rồi đưa vào router.replace / push
-// (`cleanedLocation` ở đây và `?task=` của features/tasks/tasks-view.tsx, T023 · R11).
+// (`cleanedLocation` ở đây và `?task=` của modules/tasks/views/tasks-view.tsx, T023 · R11).
 describe("internalLocation", () => {
   it("keeps a normal pathname and appends the search string", () => {
     expect(internalLocation("/tasks", "?due=overdue")).toBe("/tasks?due=overdue");

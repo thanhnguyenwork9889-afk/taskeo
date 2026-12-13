@@ -1,7 +1,7 @@
 import "server-only";
 import { activityRows } from "@/shared/utils/activity-record";
 import { docKindFromMime } from "@/shared/utils/drive-files";
-import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "@/domain/task-files";
+import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "../task-files";
 import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/task-update-message";
 import type { TaskFileItem } from "@/shared/types/types";
 import type { AttachTaskFileInput } from "@/shared/schemas/validation";

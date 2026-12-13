@@ -15,7 +15,7 @@ const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-c
 const DEFAULT_TITLE = "Kết nối Google Calendar để xem lịch hôm nay";
 // Câu mặc định chỉ đúng với quyền **đọc** (`connectGoogleCalendar` xin calendar.readonly) — dành cho
 // thẻ lịch. Lời mời ghi lịch của drawer công việc (T030, calendar.events) có form và câu riêng ở
-// `features/tasks/task-calendar-section.tsx`, chỉ dùng lại `CalendarConnectButton`.
+// `modules/tasks/components/task-calendar-section.tsx`, chỉ dùng lại `CalendarConnectButton`.
 const DEFAULT_DESCRIPTION = "Taskeo chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện.";
 
 interface CalendarConnectPromptProps {

@@ -10,9 +10,9 @@ import { useDrivePicker, type DrivePickerPhase } from "@/modules/docs";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ATTACHED_LABEL, DETACHED_LABEL } from "@/shared/constants/labels";
 import type { Task, TaskFileItem } from "@/shared/types/types";
-import { deleteTaskFile, postTaskFile } from "./task-files-api";
-import { taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";
-import { taskFileErrorMessage, type TaskFileOp } from "./task-files-state";
+import { deleteTaskFile, postTaskFile } from "../services/task-files-api";
+import { taskFilesQueryKey, taskFilesQueryOptions } from "../services/task-files-query";
+import { taskFileErrorMessage, type TaskFileOp } from "../services/task-files-state";
 
 // Hook gắn / bỏ gắn file Drive của công việc ở chế độ configured (T033 · P6). Chỉ gọi khi đã đăng nhập
 // (`TaskFilesSection` chỉ render ở configured); demo lưu qua `updateTask({ linkedFileIds })`.

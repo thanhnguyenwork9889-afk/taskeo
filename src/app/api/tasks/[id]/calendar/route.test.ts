@@ -20,7 +20,7 @@ const serverTaskCalendarModule = vi.hoisted(() => () => {
   };
 });
 
-vi.mock("@/server/task-calendar", serverTaskCalendarModule);
+vi.mock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
 
 import { DELETE, PUT } from "./route";
 
@@ -65,12 +65,12 @@ function expectNoServerCall(): void {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/task-calendar")` chạy lại nếu
- * route import `@/server/task-calendar`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/task-calendar")` chạy lại nếu
+ * route import `@/modules/tasks/services/server/task-calendar`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<RouteModule> {
   vi.resetModules();
-  vi.doMock("@/server/task-calendar", serverTaskCalendarModule);
+  vi.doMock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
   return import("./route");
 }
 

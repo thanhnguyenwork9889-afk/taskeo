@@ -17,8 +17,8 @@ import {
   taskFileAttachState,
   taskFileErrorMessage,
   taskFilesListState,
-} from "./task-files-state";
-import { usePickTaskFile, useTaskFiles, type PickTaskFile, type TaskFiles } from "./use-task-files";
+} from "../services/task-files-state";
+import { usePickTaskFile, useTaskFiles, type PickTaskFile, type TaskFiles } from "../hooks/use-task-files";
 
 // Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured (T033 · P7). Demo dùng `LinkedFiles`
 // trong `task-drawer.tsx` (lưu `linkedFileIds`); drawer chọn theo `capabilities.taskFileLinks`.

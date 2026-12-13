@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
-import { DUE_FILTER_LABEL, type TaskFilters } from "@/domain/task-filters";
+import { DUE_FILTER_LABEL, type TaskFilters } from "../services/task-filters";
 import type { Project, Space } from "@/shared/types/types";
 import { card, cx, field } from "@/shared/components/ui/styles";
 

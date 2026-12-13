@@ -10,7 +10,7 @@ import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
-import { TASK_FILES_LOAD_TIMEOUT_MS } from "./task-files-api";
+import { TASK_FILES_LOAD_TIMEOUT_MS } from "@/modules/tasks/services/task-files-api";
 import { TaskKanban } from "./task-kanban";
 
 // Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.

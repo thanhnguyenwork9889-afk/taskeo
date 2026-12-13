@@ -1,4 +1,4 @@
-import { CALENDAR_EVENTS_NOT_CONNECTED_CODE, NO_DUE_DATE_CODE } from "@/domain/calendar-task-event";
+import { CALENDAR_EVENTS_NOT_CONNECTED_CODE, NO_DUE_DATE_CODE } from "@/shared/constants/task-codes";
 import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
@@ -10,7 +10,7 @@ import {
   unavailable,
 } from "@/core/http/api-response";
 
-// `@/server/task-calendar` được import động: chế độ demo (503) và người chưa đăng nhập (401) không
+// `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) và người chưa đăng nhập (401) không
 // khởi tạo Prisma và không nạp `@/server/google/*`. Hai handler không đọc body.
 //
 // Không đặt `Cache-Control`: PUT / DELETE không được cache (giống các route ghi khác).
@@ -50,7 +50,7 @@ export async function PUT(_request: Request, { params }: TaskCalendarRouteContex
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { enableTaskCalendar } = await import("@/server/task-calendar");
+    const { enableTaskCalendar } = await import("@/modules/tasks/server");
     const result = await enableTaskCalendar(viewer.userId, id);
     if (result.ok) return ok(result.task);
 
@@ -89,7 +89,7 @@ export async function DELETE(_request: Request, { params }: TaskCalendarRouteCon
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { disableTaskCalendar } = await import("@/server/task-calendar");
+    const { disableTaskCalendar } = await import("@/modules/tasks/server");
     const result = await disableTaskCalendar(viewer.userId, id);
     if (result.ok) return ok(result.task);
 

@@ -61,7 +61,7 @@ export function cleanedLocation(pathname: string, params: ReadableSearchParams):
  * an toàn để đưa vào `router.replace` / `router.push`. Luôn bắt đầu bằng đúng một "/".
  *
  * Mọi chỗ dựng URL nội bộ từ `usePathname()` đều phải đi qua đây để cùng một luật phòng vệ:
- * `cleanedLocation` (bỏ `?drive=`) và `features/tasks/tasks-view.tsx` (bỏ `?task=`, T023).
+ * `cleanedLocation` (bỏ `?drive=`) và `modules/tasks/views/tasks-view.tsx` (bỏ `?task=`, T023).
  */
 export function internalLocation(pathname: string, search: string): string {
   return `${isSafeInternalPath(pathname) ? pathname : "/"}${search}`;
