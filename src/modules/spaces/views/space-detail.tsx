@@ -14,9 +14,9 @@ import { isOverdue } from "@/shared/utils/dates";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { card, control, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
-import { ProjectCard } from "./project-card";
-import { SpaceDeleteDialog } from "./space-delete-dialog";
-import { SpaceEditDialog } from "./space-edit-dialog";
+import { ProjectCard } from "../components/project-card";
+import { SpaceDeleteDialog } from "../components/space-delete-dialog";
+import { SpaceEditDialog } from "../components/space-edit-dialog";
 
 type Tab = "projects" | "tasks" | "docs";
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [

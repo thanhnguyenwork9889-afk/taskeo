@@ -1,5 +1,5 @@
 import { PageGate } from "@/shared/components/layout/page-gate";
-import { SpaceDetail } from "@/features/spaces/space-detail";
+import { SpaceDetail } from "@/modules/spaces";
 
 // id được đọc ở client (useParams) vì dữ liệu nằm phía client.
 export default function SpacePage() {

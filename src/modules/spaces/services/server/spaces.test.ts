@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
-import type { SpaceRecord } from "@/domain/space-record";
+import type { SpaceRecord } from "@/modules/spaces/services/space-record";
 
 const space = vi.hoisted(() => ({
   findMany: vi.fn(),

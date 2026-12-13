@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/spaces", () => ({
+vi.mock("@/modules/spaces/services/server/spaces", () => ({
   MAX_SPACES: 200,
   listSpaces: mocks.listSpaces,
   createSpace: mocks.createSpace,

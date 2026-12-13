@@ -12,12 +12,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/spaces", () => ({
+vi.mock("@/modules/spaces/services/server/spaces", () => ({
   getSpace: mocks.getSpace,
   updateSpace: mocks.updateSpace,
   deleteSpace: mocks.deleteSpace,
 }));
-vi.mock("@/server/space-calendar", () => ({
+vi.mock("@/modules/spaces/services/server/space-calendar", () => ({
   deleteSpaceWithCalendarEvents: mocks.deleteSpaceWithCalendarEvents,
 }));
 

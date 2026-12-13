@@ -1,6 +1,6 @@
 import "server-only";
 import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
-import { spaceFromRecord } from "@/domain/space-record";
+import { spaceFromRecord } from "../space-record";
 import type { Space } from "@/shared/types/types";
 import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";

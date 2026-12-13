@@ -3,7 +3,7 @@ import { createSpaceInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
 import { fail, handleUnexpected, ok, readJson, unauthorized, unavailable, validationError } from "@/core/http/api-response";
 
-// `@/server/spaces` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/spaces/services/server/spaces` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 /** GET /api/spaces → 200 { data: Space[], error: null } */
 export async function GET(): Promise<Response> {
@@ -12,7 +12,7 @@ export async function GET(): Promise<Response> {
   try {
     const viewer = await getApiUserId();
     if (!viewer.ok) return viewer.status === 401 ? unauthorized() : unavailable();
-    const { listSpaces } = await import("@/server/spaces");
+    const { listSpaces } = await import("@/modules/spaces/server");
     return ok(await listSpaces(viewer.userId));
   } catch (error) {
     return handleUnexpected(error, "GET /api/spaces");
@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = createSpaceInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { createSpace, MAX_SPACES } = await import("@/server/spaces");
+    const { createSpace, MAX_SPACES } = await import("@/modules/spaces/server");
     const result = await createSpace(viewer.userId, parsed.data);
     if (!result.ok) return fail(409, `Đã đạt giới hạn ${MAX_SPACES} không gian`);
     return ok(result.space, 201);
