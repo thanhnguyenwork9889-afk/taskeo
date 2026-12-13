@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `refactor/modular-architecture` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 3-build (Phase 3: xong module workspace, auth, docs, tasks, projects, spaces, calendar, search, dashboard) |
+| Trạng thái | 3-build (Phase 3: xong module workspace, auth, docs, tasks, projects, spaces, calendar, search, dashboard, privacy) |
 | Ngày tạo | 2026-12-13 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị).
@@ -50,3 +50,4 @@ Mốc trước khi sửa: 178 file test, 4886 test xanh.
 | Phase 3 · calendar | đạt | đạt | 4886 đạt | đạt |
 | Phase 3 · search | đạt | đạt | 4886 đạt | đạt |
 | Phase 3 · dashboard | đạt | đạt | 4886 đạt | đạt |
+| Phase 3 · privacy | đạt | đạt | 4886 đạt | đạt |

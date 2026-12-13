@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PrivacyPolicy } from "@/features/privacy/privacy-policy";
+import { PrivacyPolicy } from "@/modules/privacy";
 
 export const metadata: Metadata = { title: "Chính sách bảo mật" };
 

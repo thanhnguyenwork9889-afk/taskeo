@@ -5,7 +5,7 @@ import { GOOGLE_SCOPES } from "@/core/google/scopes";
 import { metadata } from "./page";
 
 const readSource = (relative: string) => readFileSync(path.resolve(import.meta.dirname, relative), "utf8");
-const POLICY_SOURCE = readSource("../../features/privacy/privacy-policy.tsx");
+const POLICY_SOURCE = readSource("../../modules/privacy/views/privacy-policy.tsx");
 const PAGE_SOURCE = readSource("./page.tsx");
 
 describe("trang /privacy", () => {
@@ -14,7 +14,7 @@ describe("trang /privacy", () => {
   });
 
   // Trang phải prerender tĩnh ở mọi chế độ đăng nhập.
-  it.each(['"use client"', "cookies(", "headers(", "Date.now", "new Date", "@/server", "getAuthMode"])(
+  it.each(['"use client"', "cookies(", "headers(", "Date.now", "new Date", "@/core/auth", "getAuthMode"])(
     "nội dung không dùng %s",
     (forbidden) => {
       expect(POLICY_SOURCE).not.toContain(forbidden);
@@ -22,7 +22,7 @@ describe("trang /privacy", () => {
     },
   );
 
-  // features/ không import @/server nên trang viết literal; test này giữ cho hai bên khớp nhau.
+  // Trang viết scope dạng literal, không import phần server của core/; test này giữ cho hai bên khớp nhau.
   it.each(Object.values(GOOGLE_SCOPES))("nêu scope đang khai trong scopes.ts: %s", (scope) => {
     expect(POLICY_SOURCE).toContain(scope.slice(scope.lastIndexOf("/") + 1));
   });
