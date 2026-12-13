@@ -2,8 +2,8 @@
 
 import { Suspense } from "react";
 import { Link2 } from "lucide-react";
-import { useUI, useViewer } from "@/components/layout/ui-context";
-import { secondaryButton } from "@/components/ui/styles";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
+import { secondaryButton } from "@/shared/components/ui/styles";
 import { attachEntryAction } from "./attach-entry";
 
 interface AttachDriveButtonProps {

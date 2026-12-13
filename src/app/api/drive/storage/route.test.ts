@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveStorageModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();

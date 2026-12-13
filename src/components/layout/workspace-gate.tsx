@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { workspaceSourceFor } from "@/domain/workspace-sync";
 import { DemoWorkspaceProvider } from "@/store/demo-workspace-provider";
 import { ApiWorkspaceProvider, type WorkspaceLoadError as LoadError } from "@/store/workspace-api-provider";
-import { useUI, type ViewerInfo } from "./ui-context";
+import { useUI, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { WorkspaceLoadError } from "./workspace-load-error";
 
 // Cổng chọn nguồn dữ liệu workspace theo phiên (T029 · P5), nằm trong `<Suspense>` của `AppShell`:

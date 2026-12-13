@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/domain/types";
+import type { Project } from "@/shared/types/types";
 import { API_PROJECT, apiError, fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell } from "@/test/render";

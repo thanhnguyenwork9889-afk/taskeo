@@ -1,9 +1,9 @@
-import { isTimeoutSignal, withEitherSignal } from "@/components/layout/abort-signal";
-import { API_FALLBACK_MESSAGE, ApiEnvelopeError, isRecord, requestJson } from "@/components/layout/api-envelope";
+import { isTimeoutSignal, withEitherSignal } from "@/core/http/abort-signal";
+import { API_FALLBACK_MESSAGE, ApiEnvelopeError, isRecord, requestJson } from "@/core/http/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE, withSafeUrl } from "@/components/layout/create-doc-api";
-import { DOC_KINDS } from "@/domain/labels";
-import type { TaskFileItem } from "@/domain/types";
-import { isDriveUrl } from "@/domain/validation";
+import { DOC_KINDS } from "@/shared/constants/labels";
+import type { TaskFileItem } from "@/shared/types/types";
+import { isDriveUrl } from "@/shared/schemas/validation";
 
 // Gọi API file Drive gắn vào công việc (T028) cho drawer ở chế độ configured (T033):
 // `GET/POST /api/tasks/[id]/files`, `DELETE /api/tasks/[id]/files/[driveFileId]`.

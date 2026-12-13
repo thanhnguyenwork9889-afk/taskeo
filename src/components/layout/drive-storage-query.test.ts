@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 import { DRIVE_STORAGE_PATH, shouldRetryDriveStorage } from "./drive-storage-api";
 import { DRIVE_STORAGE_QUERY_KEY, DRIVE_STORAGE_STALE_TIME_MS, driveStorageQueryOptions } from "./drive-storage-query";
 

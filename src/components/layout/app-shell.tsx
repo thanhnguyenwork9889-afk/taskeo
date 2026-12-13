@@ -2,18 +2,18 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toISODate } from "@/domain/dates";
+import { toISODate } from "@/shared/utils/dates";
 import { useSessionStart } from "@/store/workspace-store";
 import { CreateDialog } from "./create-dialog";
-import { cleanedLocation, driveNoticeFromParams } from "./drive-notice";
+import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/drive-notice";
 import { MobileNav } from "./mobile-nav";
-import { ShellReadyContext } from "./page-gate";
-import { QueryProvider } from "./query-provider";
+import { ShellReadyContext } from "@/shared/components/layout/page-gate";
+import { QueryProvider } from "@/core/query-provider";
 import { SearchDialog } from "./search-dialog";
 import { isSearchShortcut } from "./search-hotkey";
 import { Sidebar } from "./sidebar";
 import { MobileHeader, Topbar } from "./topbar";
-import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "./ui-context";
+import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { WorkspaceGate } from "./workspace-gate";
 
 const TOAST_MS = 3500;

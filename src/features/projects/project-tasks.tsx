@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { ChevronDown, ListChecks, Plus } from "lucide-react";
-import { matchesQuery, useUI } from "@/components/layout/ui-context";
+import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { TaskListRow } from "@/features/tasks/task-list-row";
-import { StatusBadge } from "@/components/ui/badges";
-import { STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
-import type { Project, Task, TaskStatus } from "@/domain/types";
+import { StatusBadge } from "@/shared/components/ui/badges";
+import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
+import type { Project, Task, TaskStatus } from "@/shared/types/types";
 import { useWorkspaceActions } from "@/store/workspace-store";
-import { card, control, cx } from "@/components/ui/styles";
+import { card, control, cx } from "@/shared/components/ui/styles";
 
 export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task[] }) {
   const { query } = useUI();

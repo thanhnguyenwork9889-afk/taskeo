@@ -2,7 +2,7 @@ import {
   ALREADY_ATTACHED_CODE,
   INVALID_TARGET_CODE,
   PICKER_NOT_CONFIGURED_CODE,
-} from "@/domain/drive-files";
+} from "@/shared/utils/drive-files";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
 import { createDocDialogState, type CreateDocDialogState, type CreateDocDialogStateInput } from "./create-doc-state";
 import { PickerLoadError } from "./google-picker";

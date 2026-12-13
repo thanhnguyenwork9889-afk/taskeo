@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, FolderOpen, LayoutGrid, ListChecks, Plus } from "lucide-react";
-import { control, cx } from "@/components/ui/styles";
-import { useUI } from "./ui-context";
+import { control, cx } from "@/shared/components/ui/styles";
+import { useUI } from "@/shared/components/layout/ui-context";
 
 const ITEMS = [
   { label: "Tổng quan", href: "/", icon: LayoutGrid, match: (p: string) => p === "/" },

@@ -1,8 +1,8 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import type { DriveStorageResponse } from "@/domain/types";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/server/http";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import type { DriveStorageResponse } from "@/shared/types/types";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/server/google/drive-storage` được import động: chế độ demo (503) không khởi tạo Prisma và
 // không nạp `@/server/google/*`.

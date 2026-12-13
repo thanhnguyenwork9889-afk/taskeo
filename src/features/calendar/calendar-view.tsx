@@ -1,14 +1,14 @@
 "use client";
 
 import { Suspense } from "react";
-import { useUI } from "@/components/layout/ui-context";
-import type { CalendarWindowRange } from "@/domain/calendar-window";
-import type { ISODate } from "@/domain/types";
+import { useUI } from "@/shared/components/layout/ui-context";
+import type { CalendarWindowRange } from "@/shared/utils/calendar-window";
+import type { ISODate } from "@/shared/types/types";
 import { TaskListRow } from "@/features/tasks/task-list-row";
-import { APP_NAME } from "@/config/app";
-import { CALENDAR_TRUNCATED_NOTE } from "@/domain/labels";
+import { APP_NAME } from "@/core/app";
+import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
 import { useWorkspace } from "@/store/workspace-store";
-import { card, cx } from "@/components/ui/styles";
+import { card, cx } from "@/shared/components/ui/styles";
 import { calendarPageTitle } from "./calendar-params";
 import { CalendarEmptyNote, CalendarGridSkeleton, CalendarPageConnectPrompt, CalendarRangeError } from "./calendar-states";
 import { CalendarToolbar } from "./calendar-toolbar";

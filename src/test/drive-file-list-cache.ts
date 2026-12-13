@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { driveFilesQueryKey } from "@/components/layout/query-keys";
+import { driveFilesQueryKey } from "@/shared/constants/query-keys";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,

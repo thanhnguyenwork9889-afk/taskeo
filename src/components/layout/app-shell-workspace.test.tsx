@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { act, render, screen, waitFor, type RenderResult } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { WorkspaceState } from "@/domain/types";
+import type { WorkspaceState } from "@/shared/types/types";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { useWorkspace } from "@/store/workspace-store";
 import { AppShell } from "./app-shell";
-import { PageGate } from "./page-gate";
-import type { ViewerInfo } from "./ui-context";
+import { PageGate } from "@/shared/components/layout/page-gate";
+import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
 // Cổng workspace của `AppShell` (T029 · P5): `use(viewerPromise)` → demo / api / signed-out.
 // Render **`AppShell` thật** (như `app-shell.test.tsx`) để kiểm đúng thứ tự lớp QueryProvider →

@@ -1,6 +1,6 @@
-import { DOC_KIND_MIME, docKindFromMime, DRIVE_FILE_UNNAMED } from "@/domain/drive-files";
-import type { DocKind, PickerTokenResponse } from "@/domain/types";
-import { DRIVE_FILE_ID_PATTERN } from "@/domain/validation";
+import { DOC_KIND_MIME, docKindFromMime, DRIVE_FILE_UNNAMED } from "@/shared/utils/drive-files";
+import type { DocKind, PickerTokenResponse } from "@/shared/types/types";
+import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
 
 // Nạp và mở Google Picker (T018). Hàm thuần + kiểu tối thiểu viết tay cho `gapi` / `google.picker`
 // (không thêm @types); `document` / `gapi` truyền vào để test không cần jsdom.

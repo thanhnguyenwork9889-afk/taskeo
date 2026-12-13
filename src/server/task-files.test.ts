@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DOC_KIND_MIME } from "@/domain/drive-files";
+import { DOC_KIND_MIME } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK } from "@/domain/task-files";
 
 const { db, tx } = vi.hoisted(() => ({
@@ -15,7 +15,7 @@ const { db, tx } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/server/db", () => ({ prisma: db }));
+vi.mock("@/core/db", () => ({ prisma: db }));
 
 // Không được nạp module Google thật trong test (defaultDeps chỉ import động).
 vi.mock("@/server/google/drive-target", () => ({ resolveDriveTarget: vi.fn() }));

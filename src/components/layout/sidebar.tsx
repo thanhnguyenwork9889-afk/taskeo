@@ -4,15 +4,15 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, Plus } from "lucide-react";
-import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/config/app";
+import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/core/app";
 import { useWorkspace } from "@/store/workspace-store";
-import { SpaceIcon } from "@/components/ui/space-icon";
-import { control, cx } from "@/components/ui/styles";
-import { googleStatus } from "./drive-status";
+import { SpaceIcon } from "@/shared/components/ui/space-icon";
+import { control, cx } from "@/shared/components/ui/styles";
+import { googleStatus } from "@/shared/utils/drive-status";
 import { DriveStorageMeter } from "./drive-storage-meter";
 import { DriveSwitch } from "./drive-switch";
-import { isNavActive, NAV_ITEMS } from "./navigation";
-import { useUI, useViewer } from "./ui-context";
+import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 
 // NEXT_PUBLIC_* được inline lúc build nên server và client cho cùng giá trị (không lệch hydration).
 const APP_ENV = getAppEnv();

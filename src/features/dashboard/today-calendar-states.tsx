@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCw } from "lucide-react";
-import { cx, secondaryButton } from "@/components/ui/styles";
+import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { todayCalendarErrorInfo } from "./today-calendar-state";
 
 // Các trạng thái phụ của thẻ "Lịch làm việc hôm nay" (T020): mời cấp quyền Calendar, đang tải, lỗi.

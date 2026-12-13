@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCw } from "lucide-react";
-import { cx, secondaryButton } from "@/components/ui/styles";
+import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { driveFilesErrorInfo } from "./drive-files-state";
 
 // Các trạng thái phụ của danh sách file Drive (T015): mời kết nối, đang tải, lỗi.

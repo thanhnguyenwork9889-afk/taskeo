@@ -1,5 +1,5 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import type { DriveFileItem } from "@/domain/types";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import type { DriveFileItem } from "@/shared/types/types";
 import { ApiRequestError } from "./drive-files-api";
 
 /** Màn hình danh sách file Drive đang ở trạng thái nào. */

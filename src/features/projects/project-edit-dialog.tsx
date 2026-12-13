@@ -2,15 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { actionErrorPlacement } from "@/components/layout/action-error";
-import { useUI } from "@/components/layout/ui-context";
-import { Modal } from "@/components/ui/modal";
-import type { Project, WorkspaceState } from "@/domain/types";
-import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/domain/validation";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { Modal } from "@/shared/components/ui/modal";
+import type { Project, WorkspaceState } from "@/shared/types/types";
+import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/shared/schemas/validation";
 import { projectNameExists, type ProjectChanges } from "@/domain/workspace-actions";
-import { usePending } from "@/components/ui/use-pending";
+import { usePending } from "@/shared/hooks/use-pending";
 import { WORKSPACE_ACTION_MESSAGE } from "@/store/workspace-context";
 import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
-import { control, cx, field, primaryButton } from "@/components/ui/styles";
+import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
 

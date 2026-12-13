@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { driveFilesQueryKey } from "@/components/layout/query-keys";
-import { matchesQuery, useViewer } from "@/components/layout/ui-context";
+import { driveFilesQueryKey } from "@/shared/constants/query-keys";
+import { matchesQuery, useViewer } from "@/shared/components/layout/ui-context";
 import { fetchDriveFiles, shouldRetryDriveFiles, type DriveFilesParams } from "./drive-files-api";
 import { driveFilesViewState } from "./drive-files-state";
 

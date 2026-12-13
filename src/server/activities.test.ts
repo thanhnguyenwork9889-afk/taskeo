@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActivityRecord } from "@/domain/activity-record";
-import { ACTIVITY_MESSAGE, ACTIVITY_TYPES } from "@/domain/labels";
+import type { ActivityRecord } from "@/shared/utils/activity-record";
+import { ACTIVITY_MESSAGE, ACTIVITY_TYPES } from "@/shared/constants/labels";
 
 const db = vi.hoisted(() => ({
   activity: { findMany: vi.fn() },
 }));
 
-vi.mock("@/server/db", () => ({ prisma: db }));
+vi.mock("@/core/db", () => ({ prisma: db }));
 
 import { listActivities } from "./activities";
 

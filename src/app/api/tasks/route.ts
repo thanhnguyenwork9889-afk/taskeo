@@ -4,8 +4,8 @@ import {
   LIST_TASKS_QUERY_KEYS,
   listTasksQuerySchema,
   queryToObject,
-} from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+} from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   duplicateQueryKeyMessage,
   fail,
@@ -15,7 +15,7 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
 // `@/server/tasks` được import động: chế độ demo (503) không khởi tạo Prisma.
 

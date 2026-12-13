@@ -1,12 +1,12 @@
 "use client";
 
-import { useUI } from "@/components/layout/ui-context";
-import { DueDate, PriorityBadge, StatusBadge } from "@/components/ui/badges";
-import { TaskCheckbox } from "@/components/ui/task-checkbox";
-import { STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
-import type { Task, TaskStatus } from "@/domain/types";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
+import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
+import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
+import type { Task, TaskStatus } from "@/shared/types/types";
 import { useWorkspaceActions } from "@/store/workspace-store";
-import { control, cx } from "@/components/ui/styles";
+import { control, cx } from "@/shared/components/ui/styles";
 
 interface TaskListRowProps {
   task: Task;

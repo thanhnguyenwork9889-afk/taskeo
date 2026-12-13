@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_SESSION_COOKIE_NAMES } from "@/config/auth-cookies";
-import { getAuthMode } from "@/config/env";
+import { AUTH_SESSION_COOKIE_NAMES } from "@/core/auth-cookies";
+import { getAuthMode } from "@/core/env";
 
 // Kiểm tra lạc quan: chưa có cookie phiên của Auth.js thì chuyển về /login.
 // Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).

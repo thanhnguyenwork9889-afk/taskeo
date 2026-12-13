@@ -5,17 +5,17 @@ import {
   isRecord,
   requestJson,
   shouldRetryApiQuery,
-} from "@/components/layout/api-envelope";
-import { WORKSPACE_QUERY_KEYS } from "@/components/layout/query-keys";
-import type { Activity, Project, Space, Task } from "@/domain/types";
-import { ACTIVITY_LIST_MAX, activitySchema, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/domain/validation";
+} from "@/core/http/api-envelope";
+import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
+import type { Activity, Project, Space, Task } from "@/shared/types/types";
+import { ACTIVITY_LIST_MAX, activitySchema, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import type { WorkspaceRequest } from "@/domain/workspace-sync";
 
 // Lớp gọi API của workspace ở chế độ configured (T029): tải 4 danh sách (`GET /api/spaces`,
 // `/api/projects`, `/api/tasks`, `/api/activities?limit=200`) và gửi request ghi do
 // `domain/workspace-sync.ts` dựng sẵn. Không React, không import `server/`.
 //
-// Tầng: `store/` import `components/layout/api-envelope` (và `query-keys`) — lint cho phép, nhưng
+// Tầng: `store/` import `core/http/api-envelope` (và `query-keys`) — lint cho phép, nhưng
 // đây là chiều ngược (store vốn ở dưới layout). Chấp nhận để mọi lỗi đi qua **một** lớp
 // `ApiEnvelopeError`: `instanceof` ở AppShell / provider / thẻ Hoạt động không bắt chéo hụt. Ghi ở docs 04.
 //

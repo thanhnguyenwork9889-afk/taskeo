@@ -5,7 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useCallback, useRef } from "react";
 import { signOutAction } from "@/server/auth/actions";
 import { hardNavigate } from "./hard-navigate";
-import { useUI } from "./ui-context";
+import { useUI } from "@/shared/components/layout/ui-context";
 
 /** Trang sau khi đăng xuất; `signOutAction` cũng chuyển về đây. */
 export const SIGN_OUT_DESTINATION = "/login";

@@ -1,4 +1,4 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, type NamedOption } from "./create-doc-api";
 
 // Logic thuần cho hộp thoại tạo tài liệu ở chế độ configured (T017). Tách khỏi component để test không cần jsdom.

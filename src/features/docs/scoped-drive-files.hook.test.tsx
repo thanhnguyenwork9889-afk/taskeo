@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { DRIVE_FILES_QUERY_KEY } from "@/components/layout/query-keys";
-import type { DriveFileItem } from "@/domain/types";
+import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
+import type { DriveFileItem } from "@/shared/types/types";
 import { callsTo, deferred, errorResponse, jsonResponse, stubRoutes, type FetchHandler } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";

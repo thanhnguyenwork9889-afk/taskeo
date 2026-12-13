@@ -1,4 +1,4 @@
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 
 // Hàm thuần cho dung lượng Google Drive (T016): đọc `storageQuota` của `about.get`,
 // tính phần trăm, mức cảnh báo và định dạng byte kiểu vi-VN. Dùng chung cho server và client.

@@ -6,8 +6,8 @@ import {
   RANGE_EVENTS_MAX_PAGES,
   RANGE_EVENTS_PAGE_SIZE,
   TODAY_EVENTS_LIMIT,
-} from "@/domain/calendar-events";
-import type { CalendarEvent, CalendarRangeEvent } from "@/domain/types";
+} from "@/shared/utils/calendar-events";
+import type { CalendarEvent, CalendarRangeEvent } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -15,9 +15,9 @@ const mocks = vi.hoisted(() => ({
   googleCalendar: vi.fn(),
 }));
 
-vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/core/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
 vi.mock("googleapis", () => ({ google: { calendar: mocks.googleCalendar } }));
-vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
+vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
 import {
   CALENDAR_TOTAL_TIMEOUT_MS,
@@ -28,7 +28,7 @@ import {
   type CalendarWindow,
   type TodayEventsWindow,
 } from "./calendar-events";
-import { GOOGLE_SCOPES } from "./scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";

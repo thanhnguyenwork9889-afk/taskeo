@@ -1,5 +1,5 @@
-import { addDays, isOverdue, toISODate } from "@/domain/dates";
-import type { Activity, ISODate, Task } from "@/domain/types";
+import { addDays, isOverdue, toISODate } from "@/shared/utils/dates";
+import type { Activity, ISODate, Task } from "@/shared/types/types";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 

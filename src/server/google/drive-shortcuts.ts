@@ -11,11 +11,11 @@ import {
   isUnlinkableShortcut,
   pickRawDriveFile,
   type RawDriveFile,
-} from "@/domain/drive-files";
+} from "@/shared/utils/drive-files";
 
-import { runWithDeadline } from "./deadline";
-import { classifyDriveError, isDriveFileUnavailable, isSilentDriveError } from "./drive-errors";
-import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
+import { runWithDeadline } from "@/core/google/deadline";
+import { classifyDriveError, isDriveFileUnavailable, isSilentDriveError } from "@/core/google/drive-errors";
+import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { checkTarget, logFields } from "./drive-target";
 
 const LOG_MESSAGE = "[google/drive] Không gắn được lối tắt Drive";

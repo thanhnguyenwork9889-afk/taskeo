@@ -1,6 +1,6 @@
-import { ApiEnvelopeError, shouldRetryApiQuery } from "@/components/layout/api-envelope";
+import { ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
-import type { TaskFileItem } from "@/domain/types";
+import type { TaskFileItem } from "@/shared/types/types";
 import { fetchTaskFiles } from "./task-files-api";
 
 // Tuỳ chọn TanStack Query cho danh sách file Drive đã gắn vào một công việc (T033). Khoá riêng theo id

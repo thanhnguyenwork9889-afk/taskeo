@@ -1,6 +1,6 @@
-import type { SearchEntry, SearchGroupId, SearchTarget } from "@/domain/search";
-import type { DriveFileItem, WorkspaceFile } from "@/domain/types";
-import { isDriveUrl } from "@/domain/validation";
+import type { SearchEntry, SearchGroupId, SearchTarget } from "@/shared/utils/search";
+import type { DriveFileItem, WorkspaceFile } from "@/shared/types/types";
+import { isDriveUrl } from "@/shared/schemas/validation";
 
 // Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K (T023 · P2):
 // chỉ đổi hình dạng và dựng đích nhảy tới. Không I/O, không đọc đồng hồ, không bao giờ ném —
@@ -10,7 +10,7 @@ import { isDriveUrl } from "@/domain/validation";
 //   - chế độ demo: store demo (`WorkspaceState`) qua `searchEntriesFromWorkspace`;
 //   - chế độ configured: các route `/api/*` qua `searchEntriesFromApi`.
 //
-// Nhận biết URL Drive dùng lại `isDriveUrl` của `domain/validation.ts` (đã có sẵn, cũng là hàm
+// Nhận biết URL Drive dùng lại `isDriveUrl` của `shared/schemas/validation.ts` (đã có sẵn, cũng là hàm
 // `fileSchema` và `FileRow` dùng) — không viết bản thứ hai để luật "chỉ https tới
 // drive.google.com / docs.google.com" chỉ nằm ở đúng một chỗ.
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DriveFilesClient } from "./drive-folders";
+import type { DriveFilesClient } from "@/core/google/drive-folders";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -8,14 +8,14 @@ const mocks = vi.hoisted(() => ({
   googleDrive: vi.fn(),
 }));
 
-vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/core/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
 vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
-vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
+vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
-import { TokenDecryptError } from "@/server/crypto";
-import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "./drive-provision";
+import { TokenDecryptError } from "@/core/crypto";
+import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { DRIVE_STORAGE_FIELDS, getDriveStorageQuota } from "./drive-storage";
-import { GOOGLE_SCOPES } from "./scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";

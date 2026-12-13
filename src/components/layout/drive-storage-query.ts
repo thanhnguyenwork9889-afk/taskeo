@@ -1,4 +1,4 @@
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 import { fetchDriveStorage, shouldRetryDriveStorage } from "./drive-storage-api";
 
 // Tuỳ chọn TanStack Query cho dung lượng Drive (T016). Tách khỏi hook để test được

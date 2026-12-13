@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DriveFilesClient } from "./drive-folders";
+import type { DriveFilesClient } from "@/core/google/drive-folders";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -8,15 +8,15 @@ const mocks = vi.hoisted(() => ({
   googleDrive: vi.fn(),
 }));
 
-vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/core/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
 vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
-vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
+vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
-import { DOC_KIND_MIME, DRIVE_RESOLVE_FIELDS, DRIVE_SHORTCUT_MIME, DRIVE_TARGET_FIELDS } from "@/domain/drive-files";
+import { DOC_KIND_MIME, DRIVE_RESOLVE_FIELDS, DRIVE_SHORTCUT_MIME, DRIVE_TARGET_FIELDS } from "@/shared/utils/drive-files";
 
-import type { DriveProvisionDeps } from "./drive-provision";
+import type { DriveProvisionDeps } from "@/core/google/drive-provision";
 import { checkTarget, resolveDriveTarget } from "./drive-target";
-import { GOOGLE_SCOPES } from "./scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 const USER = "user-1";
 const FILE = "plain_file_id_123";

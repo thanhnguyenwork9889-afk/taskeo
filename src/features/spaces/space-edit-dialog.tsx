@@ -2,15 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { actionErrorPlacement } from "@/components/layout/action-error";
-import { useUI } from "@/components/layout/ui-context";
-import { Modal } from "@/components/ui/modal";
-import { SpaceStylePicker, type SpaceStyle } from "@/components/ui/space-style-picker";
-import type { Space } from "@/domain/types";
-import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX, updateSpaceInputSchema } from "@/domain/validation";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { Modal } from "@/shared/components/ui/modal";
+import { SpaceStylePicker, type SpaceStyle } from "@/shared/components/ui/space-style-picker";
+import type { Space } from "@/shared/types/types";
+import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX, updateSpaceInputSchema } from "@/shared/schemas/validation";
 import type { SpaceChanges } from "@/domain/workspace-actions";
-import { usePending } from "@/components/ui/use-pending";
+import { usePending } from "@/shared/hooks/use-pending";
 import { useWorkspaceActions } from "@/store/workspace-store";
-import { control, cx, field, primaryButton } from "@/components/ui/styles";
+import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
 type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
 

@@ -1,4 +1,4 @@
-import { isDriveUrl } from "@/domain/validation";
+import { isDriveUrl } from "@/shared/schemas/validation";
 
 // Mở tab mới tới file Drive vừa tạo mà không bị chặn popup (T017): mở tab trống ngay trong sự kiện bấm,
 // rồi gán địa chỉ khi API trả về. Không truyền feature "noopener" vì khi đó `window.open` luôn trả `null`;

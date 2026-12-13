@@ -2,10 +2,10 @@
 
 import { Suspense } from "react";
 import { FileText, Link2Off, Plus, SearchX, type LucideIcon } from "lucide-react";
-import { useUI } from "@/components/layout/ui-context";
-import { control, cx, primaryButton } from "@/components/ui/styles";
-import { UNLINK_LABEL, unlinkAriaLabel } from "@/domain/labels";
-import type { DriveFileItem } from "@/domain/types";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { control, cx, primaryButton } from "@/shared/components/ui/styles";
+import { UNLINK_LABEL, unlinkAriaLabel } from "@/shared/constants/labels";
+import type { DriveFileItem } from "@/shared/types/types";
 import { AttachDriveButton } from "./attach-drive-button";
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./drive-files-states";
 import { FileRow } from "./file-row";

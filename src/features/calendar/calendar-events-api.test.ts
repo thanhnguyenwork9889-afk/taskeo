@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_NOT_CONNECTED_CODE, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/domain/calendar-events";
-import type { CalendarRangeEvent } from "@/domain/types";
+import { CALENDAR_NOT_CONNECTED_CODE, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/calendar-events";
+import type { CalendarRangeEvent } from "@/shared/types/types";
 import {
   CALENDAR_EVENTS_PATH,
   CalendarEventsRequestError,

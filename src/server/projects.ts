@@ -1,12 +1,12 @@
 import "server-only";
-import { activityRows } from "@/domain/activity-record";
-import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/domain/project-record";
-import type { Project, ProjectStatus } from "@/domain/types";
-import type { CreateProjectInput, UpdateProjectInput } from "@/domain/validation";
-import { prisma } from "@/server/db";
-import { ensureSpaceFolderId, saveDriveFolderId } from "@/server/drive-folder-sync";
-import { detachDriveFolder, renameDriveFolder } from "@/server/google/drive-folder-lifecycle";
-import { provisionProjectFolder } from "@/server/google/drive-provision";
+import { activityRows } from "@/shared/utils/activity-record";
+import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/shared/utils/project-record";
+import type { Project, ProjectStatus } from "@/shared/types/types";
+import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas/validation";
+import { prisma } from "@/core/db";
+import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
+import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
+import { provisionProjectFolder } from "@/core/google/drive-provision";
 
 // Chỉ đọc các cột `ProjectRecord` cần; không trả userId, order, driveFolderId, createdAt.
 const projectSelect = {

@@ -2,8 +2,8 @@
 
 import { useId } from "react";
 import { storageLevel, storagePercent } from "@/domain/drive-storage";
-import type { DriveStorage } from "@/domain/types";
-import { control, cx } from "@/components/ui/styles";
+import type { DriveStorage } from "@/shared/types/types";
+import { control, cx } from "@/shared/components/ui/styles";
 import { storageBarClass, storageBarWidth, storageStatusText, storageTooltip, type DriveStorageViewState } from "./drive-storage-state";
 import { useDriveStorage } from "./use-drive-storage";
 

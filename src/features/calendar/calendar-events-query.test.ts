@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CalendarRangeEvent } from "@/domain/types";
+import type { CalendarRangeEvent } from "@/shared/types/types";
 import { shouldRetryCalendarEvents } from "./calendar-events-api";
 import {
   CALENDAR_RANGE_QUERY_KEY,

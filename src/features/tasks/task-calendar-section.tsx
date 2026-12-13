@@ -3,11 +3,11 @@
 import { Suspense, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarConnectButton } from "@/components/layout/calendar-connect-prompt";
-import { currentLocation } from "@/components/layout/drive-status";
-import { useViewer } from "@/components/layout/ui-context";
-import { control as controlClass, cx } from "@/components/ui/styles";
+import { currentLocation } from "@/shared/utils/drive-status";
+import { useViewer } from "@/shared/components/layout/ui-context";
+import { control as controlClass, cx } from "@/shared/components/ui/styles";
 import { CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "@/domain/calendar-task-event";
-import type { Task } from "@/domain/types";
+import type { Task } from "@/shared/types/types";
 import { connectGoogleCalendarEvents } from "@/server/auth/actions";
 import { useWorkspaceActions } from "@/store/workspace-store";
 import { taskCalendarControl, type TaskCalendarControl } from "./task-calendar-state";

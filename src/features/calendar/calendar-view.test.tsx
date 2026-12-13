@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CALENDAR_TRUNCATED_NOTE } from "@/domain/labels";
+import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell } from "@/test/render";
 import { CalendarView } from "./calendar-view";

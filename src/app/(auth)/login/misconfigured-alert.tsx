@@ -1,5 +1,5 @@
-import type { AppEnv } from "@/config/app";
-import type { AuthEnvVar, RedirectProxyIssue } from "@/config/env";
+import type { AppEnv } from "@/core/app";
+import type { AuthEnvVar, RedirectProxyIssue } from "@/core/env";
 
 interface MisconfiguredAlertProps {
   appEnv: AppEnv;

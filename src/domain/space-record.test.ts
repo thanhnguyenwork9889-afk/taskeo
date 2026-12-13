@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "./labels";
+import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
 import { spaceFromRecord, type SpaceRecord } from "./space-record";
-import { spaceSchema } from "./validation";
+import { spaceSchema } from "@/shared/schemas/validation";
 
 const FULL_RECORD: SpaceRecord = {
   id: "sp_1",

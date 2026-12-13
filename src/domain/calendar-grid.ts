@@ -5,8 +5,8 @@
 // Mọi phép tính ngày đi qua `addIsoDays` / `isoDaysBetween` của `calendar-window.ts` (nền
 // `Date.UTC`), nên kết quả không phụ thuộc `TZ` của máy chạy. Ở đây không có số học ngày riêng.
 
-import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/domain/calendar-window";
-import type { CalendarRangeEvent, ISODate } from "@/domain/types";
+import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/calendar-window";
+import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 
 /** Số sự kiện tối đa một ô hiển thị; phần còn lại chỉ đếm vào `hiddenCount` (`+N`). */
 export const CELL_EVENT_LIMIT = 3;

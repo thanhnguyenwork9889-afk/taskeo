@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME } from "@/core/app";
 import { PrivacyPolicy } from "./privacy-policy";
 
 const EMAIL = "thanhnguyen.work9889@gmail.com";

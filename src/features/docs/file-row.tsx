@@ -2,13 +2,13 @@
 
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { useUI } from "@/components/layout/ui-context";
-import { DocIcon } from "@/components/ui/doc-icon";
-import { timeAgo } from "@/domain/dates";
-import { ATTACHED_LABEL, ATTACHED_TITLE, TARGET_MISSING_LABEL, TARGET_MISSING_TITLE } from "@/domain/labels";
-import type { WorkspaceFile } from "@/domain/types";
-import { isDriveUrl } from "@/domain/validation";
-import { control, cx } from "@/components/ui/styles";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { DocIcon } from "@/shared/components/ui/doc-icon";
+import { timeAgo } from "@/shared/utils/dates";
+import { ATTACHED_LABEL, ATTACHED_TITLE, TARGET_MISSING_LABEL, TARGET_MISSING_TITLE } from "@/shared/constants/labels";
+import type { WorkspaceFile } from "@/shared/types/types";
+import { isDriveUrl } from "@/shared/schemas/validation";
+import { control, cx } from "@/shared/components/ui/styles";
 
 interface FileRowProps {
   /** `WorkspaceFile` (store demo) hoặc `DriveFileItem` (API) đều vừa. */

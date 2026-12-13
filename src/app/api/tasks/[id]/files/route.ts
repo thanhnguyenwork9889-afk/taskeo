@@ -1,9 +1,9 @@
 import { connection } from "next/server";
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/domain/drive-files";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/domain/task-files";
-import type { AttachTaskFileResponse, TaskFilesResponse } from "@/domain/types";
-import { attachTaskFileInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types/types";
+import { attachTaskFileInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   failWithCode,
@@ -14,7 +14,7 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
 // `@/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // `@/server/google/*`.

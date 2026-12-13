@@ -1,6 +1,6 @@
-import { dueDateFromDb } from "@/domain/project-record";
-import type { Task } from "@/domain/types";
-import { prioritySchema, taskStatusSchema } from "@/domain/validation";
+import { dueDateFromDb } from "@/shared/utils/project-record";
+import type { Task } from "@/shared/types/types";
+import { prioritySchema, taskStatusSchema } from "@/shared/schemas/validation";
 
 /** Bản ghi công việc từ DB (cấu trúc tương thích model `Task` của Prisma, không phụ thuộc Prisma). */
 export interface TaskRecord {

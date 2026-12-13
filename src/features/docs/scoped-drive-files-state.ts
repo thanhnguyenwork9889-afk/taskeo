@@ -1,4 +1,4 @@
-import type { DriveFileItem } from "@/domain/types";
+import type { DriveFileItem } from "@/shared/types/types";
 import type { DriveFilesParams } from "./drive-files-api";
 import type { DriveFilesViewState } from "./drive-files-state";
 

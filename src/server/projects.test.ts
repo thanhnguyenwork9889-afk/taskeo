@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectRecord } from "@/domain/project-record";
+import type { ProjectRecord } from "@/shared/utils/project-record";
 
 // Lệnh ghi của createProject chỉ được gọi qua `tx` trong `$transaction`; `db.project` không có
 // `create`, nên gọi nhầm `prisma.project.create` (ngoài transaction) thì test hỏng.
@@ -35,11 +35,11 @@ const {
   checkDriveFolderUsable: vi.fn(),
 }));
 
-vi.mock("@/server/db", () => ({ prisma: db }));
-vi.mock("@/server/google/drive-provision", () => ({ provisionSpaceFolder, provisionProjectFolder }));
-vi.mock("@/server/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
+vi.mock("@/core/db", () => ({ prisma: db }));
+vi.mock("@/core/google/drive-provision", () => ({ provisionSpaceFolder, provisionProjectFolder }));
+vi.mock("@/core/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
 // `ensureSpaceFolderId` (drive-folder-sync, không mock) kiểm thư mục đã lưu qua module này.
-vi.mock("@/server/google/drive-folder-trash", () => ({ checkDriveFolderUsable }));
+vi.mock("@/core/google/drive-folder-trash", () => ({ checkDriveFolderUsable }));
 
 import {
   createProject,

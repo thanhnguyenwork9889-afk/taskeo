@@ -1,4 +1,4 @@
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
 import { CalendarEventsRequestError } from "./calendar-events-api";
 
 // Chọn trạng thái cho lưới trang Lịch (T021). Cùng thứ tự ưu tiên và cùng giọng thông báo như

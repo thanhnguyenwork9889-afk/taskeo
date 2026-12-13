@@ -12,28 +12,48 @@ const TEST_HELPER_PATTERN = {
   message: "src/test/ là hạ tầng test (import vitest, @testing-library): chỉ *.test.ts / *.test.tsx được import @/test/*.",
 };
 
-// Code chạy trên trình duyệt không chạm vào server/ (trừ server action). Hằng số riêng vì luật này
-// phải được **nhập lại** vào src/components/ui/**: hàng đó khớp sau nên nó ghi đè hẳn luật của
-// src/components/** (xem ghi chú ở `layerConfigs`), và trước khi sửa (phát hiện N3 của T024) thì
-// chính thư mục ui/ là chỗ duy nhất trong src/ không có gì chặn `@/server/*`.
+// Code chạy trên trình duyệt không chạm vào server/ (trừ server action) hay phần server của core/. Hằng số vì luật này
+// phải được **nhập lại** vào mọi hàng hẹp hơn: hàng khớp sau ghi đè hẳn luật của hàng rộng
+// (xem ghi chú ở `layerConfigs`), và trước khi sửa (phát hiện N3 của T024) thì
+// components/ui/ (nay là shared/components/ui/) là chỗ duy nhất trong src/ không có gì chặn `@/server/*`.
 const UI_SERVER_PATTERN = {
-  regex: "^@/(server/(?!auth/actions$)|app/)",
-  message: "Code giao diện không import server/ (trừ server action trong server/auth/actions).",
+  regex: "^@/(server/(?!auth/actions$)|app/|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$))",
+  message: "Code giao diện không import server/ hay phần server của core/ (trừ server action trong server/auth/actions).",
 };
 
 // Ranh giới giữa các lớp trong src/ (xem docs/04-architecture.md).
 // Lớp dưới không được import lớp trên; mỗi luật dùng `group` (glob) hoặc `regex` (khi cần ngoại lệ,
 // vì phủ định kiểu gitignore không mở lại được file nằm trong thư mục đã bị chặn).
+// core/ và shared/ là hai lớp đáy: không import ngược lên module, app hay các thư mục cũ đang chờ chuyển.
+const UPPER_LAYERS = "modules|app|features|store|components|server|domain";
+const UPPER_LAYER_PATTERN = {
+  regex: `^@/(${UPPER_LAYERS})(/|$)`,
+  message: "core/ và shared/ không import module, app hay lớp nghiệp vụ.",
+};
+const PURE_PATTERN = {
+  group: ["react", "next/*"],
+  message: "shared/{types,schemas,constants,utils} là code thuần: không phụ thuộc React hay Next.",
+};
+
 const LAYER_RULES = [
   {
-    files: ["src/config/**"],
-    patterns: [{ group: ["@/*"], message: "config/ là lớp thấp nhất, chỉ đọc biến môi trường." }],
+    files: ["src/core/**"],
+    patterns: [UPPER_LAYER_PATTERN],
+  },
+  {
+    files: ["src/shared/**"],
+    patterns: [UPPER_LAYER_PATTERN, UI_SERVER_PATTERN],
+  },
+  {
+    // Hàng hẹp hơn ghi đè hàng src/shared/**, nên phải nhập lại đủ pattern.
+    files: ["src/shared/{types,schemas,constants,utils}/**"],
+    patterns: [UPPER_LAYER_PATTERN, UI_SERVER_PATTERN, PURE_PATTERN],
   },
   {
     files: ["src/domain/**"],
     patterns: [
       {
-        group: ["@/app/*", "@/server/*", "@/store/*", "@/features/*", "@/components/*", "react", "next/*"],
+        group: ["@/app/*", "@/server/*", "@/store/*", "@/features/*", "@/components/*", "@/core/*", "react", "next/*"],
         message: "domain/ là logic thuần: không phụ thuộc UI, store, server hay route.",
       },
     ],
@@ -41,16 +61,6 @@ const LAYER_RULES = [
   {
     files: ["src/store/**", "src/features/**", "src/components/**"],
     patterns: [UI_SERVER_PATTERN],
-  },
-  {
-    files: ["src/components/ui/**"],
-    patterns: [
-      {
-        group: ["@/features/*", "@/components/layout/*", "@/store/*"],
-        message: "components/ui/ là UI dùng chung, không phụ thuộc feature, layout hay store.",
-      },
-      UI_SERVER_PATTERN,
-    ],
   },
   {
     // `server-only` được alias về stub rỗng khi chạy test, nên không gì chặn lúc chạy: luật này
@@ -66,13 +76,19 @@ const restrictImports = (patterns) => ({ "no-restricted-imports": ["error", { pa
 // ESLint giữ **một** cấu hình `no-restricted-imports` cho mỗi file: config khớp sau ghi đè hẳn
 // config trước, không gộp pattern. Nên mọi pattern mà một lớp cần phải có mặt **đủ** trong hàng của
 // lớp đó: `TEST_HELPER_PATTERN` nhập vào từng luật lớp (một bản cho code chạy thật, một bản cho file
-// test của cùng lớp — file test được dùng @/test/*), và `UI_SERVER_PATTERN` nhập lại vào ui/.
+// test của cùng lớp — file test được dùng @/test/*), và `UI_SERVER_PATTERN` nhập lại vào hàng con của shared/.
+// `files: [[a, b]]` = AND trong flat config: file test **nằm trong** lớp này. File test của core/ và
+// shared/ được import ngược lên (test tích hợp, vd. query-keys.test đối chiếu khoá của hộp thoại tìm).
+const testRows = (files, patterns) =>
+  patterns.length === 0
+    ? []
+    : [{ files: files.map((dir) => [dir, TEST_FILE_GLOB]), rules: restrictImports(patterns) }];
+
 const layerConfigs = LAYER_RULES.flatMap(({ files, patterns, isTestHelper }) => {
   if (isTestHelper) return [{ files, rules: restrictImports(patterns) }];
   return [
     { files, ignores: [TEST_FILE_GLOB], rules: restrictImports([...patterns, TEST_HELPER_PATTERN]) },
-    // `files: [[a, b]]` = AND trong flat config: file test **nằm trong** lớp này.
-    { files: files.map((dir) => [dir, TEST_FILE_GLOB]), rules: restrictImports(patterns) },
+    ...testRows(files, patterns.filter((pattern) => pattern !== UPPER_LAYER_PATTERN)),
   ];
 });
 

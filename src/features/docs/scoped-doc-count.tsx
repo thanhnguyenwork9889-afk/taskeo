@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
-import { useViewer } from "@/components/layout/ui-context";
+import { useViewer } from "@/shared/components/layout/ui-context";
 import { ScopedDriveFileCount } from "./scoped-drive-files";
 import type { DriveFileScope } from "./scoped-drive-files-state";
 

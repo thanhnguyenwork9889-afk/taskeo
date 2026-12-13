@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isEventColor } from "./calendar-events";
-import { addIsoDays, isoDaysBetween, isoWeekday, startOfWeek } from "./calendar-window";
+import { isEventColor } from "@/shared/utils/calendar-events";
+import { addIsoDays, isoDaysBetween, isoWeekday, startOfWeek } from "@/shared/utils/calendar-window";
 import { SAMPLE_EVENTS, sampleRangeEvents } from "./seed";
-import type { ISODate } from "./types";
+import type { ISODate } from "@/shared/types/types";
 
 /** Vài ngày neo phủ đủ 7 thứ, biên tháng, biên năm và ngày 29/02 của năm nhuận. */
 const ANCHORS: ISODate[] = [

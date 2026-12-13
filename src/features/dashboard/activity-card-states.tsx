@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCw } from "lucide-react";
-import { cx, secondaryButton } from "@/components/ui/styles";
+import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { activityCardErrorInfo } from "./activity-card-state";
 
 // Các trạng thái phụ của thẻ "Hoạt động của tôi" (T022): đang tải, lỗi.

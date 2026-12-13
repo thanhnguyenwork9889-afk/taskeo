@@ -1,6 +1,6 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { formatBytes, formatStorageUsage, type StorageLevel } from "@/domain/drive-storage";
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 import { DriveStorageRequestError } from "./drive-storage-api";
 
 /** Khối dung lượng Drive ở sidebar đang ở trạng thái nào. */

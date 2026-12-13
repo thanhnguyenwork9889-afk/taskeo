@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/domain/types";
+import type { Task } from "@/shared/types/types";
 
 const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
   // Không có `activity` trên `db`: ghi activity phải đi qua `tx` trong `$transaction`.
@@ -19,7 +19,7 @@ const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/server/db", () => ({ prisma: db }));
+vi.mock("@/core/db", () => ({ prisma: db }));
 vi.mock("@/server/tasks", () => ({ getTask, deleteTask, MAX_TASKS_PER_USER: 2000 }));
 vi.mock("@/server/spaces", () => ({ deleteSpace }));
 vi.mock("@/server/google/calendar-task-events", () => google);

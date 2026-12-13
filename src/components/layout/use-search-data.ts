@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { flattenSearchHits, searchEntries, type SearchEntry, type SearchGroupResult } from "@/domain/search";
+import { flattenSearchHits, searchEntries, type SearchEntry, type SearchGroupResult } from "@/shared/utils/search";
 import { searchEntriesFromApi, searchEntriesFromWorkspace } from "@/domain/search-entries";
 import { useWorkspace } from "@/store/workspace-store";
 import { searchQueryGates, searchQueryPlan, type SearchQueryGates } from "./search-query";
@@ -15,10 +15,10 @@ import {
   type SearchQueryState,
   type SearchQueryStates,
 } from "./search-state";
-import { useViewer } from "./ui-context";
+import { useViewer } from "@/shared/components/layout/ui-context";
 
 // Dữ liệu cho hộp thoại tìm kiếm Ctrl+K (T023 · P8): nối nguồn dữ liệu (store demo / `/api/*`) với
-// các hàm thuần lọc - xếp hạng (`domain/search.ts`) và chọn trạng thái (`search-state.ts`).
+// các hàm thuần lọc - xếp hạng (`shared/utils/search.ts`) và chọn trạng thái (`search-state.ts`).
 //
 // **Hai hook tách biệt, có chủ ý.** `useDemoSearchResults` không hề gọi `useQuery`: ở chế độ demo
 // không có đường nào dẫn tới một request, kể cả khi một cờ cổng bị tính sai. Đây là lớp chắn thứ

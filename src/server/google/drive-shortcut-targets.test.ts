@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DriveFilesClient } from "./drive-folders";
+import type { DriveFilesClient } from "@/core/google/drive-folders";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -8,19 +8,19 @@ const mocks = vi.hoisted(() => ({
   googleDrive: vi.fn(),
 }));
 
-vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/core/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
 vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
-vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
+vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
-import { DRIVE_TARGET_STATE_FIELDS } from "@/domain/drive-files";
+import { DRIVE_TARGET_STATE_FIELDS } from "@/shared/utils/drive-files";
 
 import {
   TARGET_CHECK_CONCURRENCY,
   TARGET_CHECK_TIMEOUT_MS,
   checkShortcutTargets,
 } from "./drive-shortcut-targets";
-import type { DriveProvisionDeps } from "./drive-provision";
-import { GOOGLE_SCOPES } from "./scopes";
+import type { DriveProvisionDeps } from "@/core/google/drive-provision";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";

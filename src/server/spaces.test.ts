@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/domain/labels";
+import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
 import type { SpaceRecord } from "@/domain/space-record";
 
 const space = vi.hoisted(() => ({
@@ -11,18 +11,18 @@ const space = vi.hoisted(() => ({
   delete: vi.fn(),
 }));
 
-vi.mock("@/server/db", () => ({ prisma: { space } }));
+vi.mock("@/core/db", () => ({ prisma: { space } }));
 
 const provisionSpaceFolder = vi.hoisted(() => vi.fn());
 
-vi.mock("@/server/google/drive-provision", () => ({ provisionSpaceFolder }));
+vi.mock("@/core/google/drive-provision", () => ({ provisionSpaceFolder }));
 
 const { renameDriveFolder, detachDriveFolder } = vi.hoisted(() => ({
   renameDriveFolder: vi.fn(),
   detachDriveFolder: vi.fn(),
 }));
 
-vi.mock("@/server/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
+vi.mock("@/core/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
 
 import { createSpace, deleteSpace, getSpace, listSpaces, MAX_SPACES, updateSpace } from "./spaces";
 

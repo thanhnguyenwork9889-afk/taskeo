@@ -4,8 +4,8 @@ import { useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { HardDrive } from "lucide-react";
 import { connectGoogleDrive } from "@/server/auth/actions";
-import { cx, primaryButton } from "@/components/ui/styles";
-import { currentLocation } from "./drive-status";
+import { cx, primaryButton } from "@/shared/components/ui/styles";
+import { currentLocation } from "@/shared/utils/drive-status";
 
 // Lời mời kết nối Google Drive (T015, chuyển từ `features/docs` ở T017 để hộp thoại tạo tài liệu dùng lại).
 

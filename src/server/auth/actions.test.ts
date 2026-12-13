@@ -20,18 +20,18 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-vi.mock("@/server/auth/session", () => ({
+vi.mock("@/core/auth/session", () => ({
   getApiUserId: mocks.getApiUserId,
   isAuthConfigured: mocks.isAuthConfigured,
 }));
-vi.mock("@/server/auth/auth", () => ({ auth: mocks.auth, signIn: mocks.signIn, signOut: mocks.signOut }));
+vi.mock("@/core/auth/auth", () => ({ auth: mocks.auth, signIn: mocks.signIn, signOut: mocks.signOut }));
 vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
-vi.mock("@/server/db", () => ({
+vi.mock("@/core/db", () => ({
   prisma: { account: { findFirst: mocks.findFirst, update: mocks.update } },
 }));
-vi.mock("@/server/crypto", () => ({ decrypt: mocks.decrypt }));
-vi.mock("@/server/google/revoke", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/server/google/revoke")>();
+vi.mock("@/core/crypto", () => ({ decrypt: mocks.decrypt }));
+vi.mock("@/core/google/revoke", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/core/google/revoke")>();
   return { ...actual, revokeGoogleToken: mocks.revokeGoogleToken };
 });
 
@@ -340,7 +340,7 @@ describe("signInWithGoogle", () => {
   });
 });
 
-// Chuỗi literal phải khớp DRIVE_NOTICES trong src/components/layout/drive-notice.ts.
+// Chuỗi literal phải khớp DRIVE_NOTICES trong src/shared/utils/drive-notice.ts.
 const DISCONNECTED = "disconnected";
 const DISCONNECTED_LOCAL = "disconnected-local";
 const DISCONNECT_FAILED = "disconnect-failed";

@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { ArrowRight, FolderOpen } from "lucide-react";
-import { matchesQuery, useUI } from "@/components/layout/ui-context";
-import { EmptyState } from "@/components/ui/empty-state";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { SpaceIcon } from "@/components/ui/space-icon";
+import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { SectionHeading } from "@/shared/components/ui/section-heading";
+import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { useWorkspace } from "@/store/workspace-store";
-import { card, control, cx } from "@/components/ui/styles";
+import { card, control, cx } from "@/shared/components/ui/styles";
 
 export function SpacesList() {
   const { spaces } = useWorkspace();

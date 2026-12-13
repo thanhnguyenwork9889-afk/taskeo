@@ -6,15 +6,15 @@ import {
   DRIVE_SHORTCUT_MIME,
   toDriveFileName,
   type RawDriveFile,
-} from "@/domain/drive-files";
-import { FILE_LIST_MAX } from "@/domain/validation";
+} from "@/shared/utils/drive-files";
+import { FILE_LIST_MAX } from "@/shared/schemas/validation";
 
 const db = vi.hoisted(() => ({
   space: { findMany: vi.fn(), findFirst: vi.fn() },
   project: { findFirst: vi.fn() },
 }));
 
-vi.mock("@/server/db", () => ({ prisma: db }));
+vi.mock("@/core/db", () => ({ prisma: db }));
 
 const listDriveFiles = vi.hoisted(() => vi.fn());
 
@@ -25,12 +25,12 @@ const unlinkDriveShortcut = vi.hoisted(() => vi.fn());
 // Module thật nạp googleapis; test chỉ cần biết hàm mặc định có được gọi không.
 vi.mock("@/server/google/drive-shortcut-targets", () => ({ checkShortcutTargets }));
 vi.mock("@/server/google/drive-shortcuts", () => ({ attachDriveShortcut: vi.fn(), unlinkDriveShortcut }));
-vi.mock("@/server/google/drive-provision", () => ({
+vi.mock("@/core/google/drive-provision", () => ({
   provisionSpaceFolder: vi.fn(),
   provisionProjectFolder: vi.fn(),
 }));
 // Kiểm thư mục đã lưu (T036): mặc định còn dùng được. `vi.fn(impl)` giữ impl sau `resetAllMocks`.
-vi.mock("@/server/google/drive-folder-trash", () => ({
+vi.mock("@/core/google/drive-folder-trash", () => ({
   checkDriveFolderUsable: vi.fn(async () => "ok"),
 }));
 

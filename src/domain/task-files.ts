@@ -1,5 +1,5 @@
-import type { TaskFileItem } from "@/domain/types";
-import { DRIVE_FILE_UNNAMED, docKindFromMime, driveEditUrl } from "@/domain/drive-files";
+import type { TaskFileItem } from "@/shared/types/types";
+import { DRIVE_FILE_UNNAMED, docKindFromMime, driveEditUrl } from "@/shared/utils/drive-files";
 
 // Hàm thuần cho file gắn vào công việc (T028): đổi dòng `TaskFile` từ DB → `TaskFileItem` phía client.
 

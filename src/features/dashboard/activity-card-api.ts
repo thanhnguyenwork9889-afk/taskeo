@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { Activity, Task } from "@/domain/types";
-import { activitySchema, taskReadSchema } from "@/domain/validation";
+import type { Activity, Task } from "@/shared/types/types";
+import { activitySchema, taskReadSchema } from "@/shared/schemas/validation";
 
 // Gọi `GET /api/tasks` và `GET /api/activities` từ trình duyệt cho thẻ "Hoạt động của tôi" (T022).
 // Không import server/: dạng phản hồi `{ data, error }` được kiểm lại ở đây bằng chính schema của
-// `domain/validation.ts` (`taskReadSchema` / `activitySchema`), theo khuôn `today-calendar-api.ts`.
+// `shared/schemas/validation.ts` (`taskReadSchema` / `activitySchema`), theo khuôn `today-calendar-api.ts`.
 // Khác route lịch: `data` của hai route này là **mảng trực tiếp**, không bọc thêm key.
 
 export const TASKS_PATH = "/api/tasks";
@@ -81,7 +81,7 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
   return items;
 }
 
-// `taskReadSchema` (schema **đọc**, `domain/validation.ts`): nới `title` về `z.string()` vì cột
+// `taskReadSchema` (schema **đọc**, `shared/schemas/validation.ts`): nới `title` về `z.string()` vì cột
 // `Task.title` của Postgres không giới hạn; lý do đầy đủ ghi cạnh định nghĩa.
 
 const taskListSchema = taskReadSchema.array();

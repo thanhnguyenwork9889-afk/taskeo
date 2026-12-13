@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { FILE_NO_URL_REASON } from "@/domain/search-entries";
-import type { DriveFileItem, Task } from "@/domain/types";
+import type { DriveFileItem, Task } from "@/shared/types/types";
 import { nextNavigationMock } from "@/test/next-navigation";
 import {
   renderInShell,
@@ -13,7 +13,7 @@ import {
 } from "@/test/render";
 import type { NamedOption } from "./create-doc-api";
 import { SearchDialog } from "./search-dialog";
-import type { ViewerInfo } from "./ui-context";
+import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
 // Hộp thoại tìm kiếm Ctrl+K ở chế độ **configured** (T024 · P5). Phần demo đã có ở
 // `use-search-data.hook.test.tsx` (P2); ở đây là bàn phím, đích nhảy tới, Esc trả focus, lời mời kết nối

@@ -1,7 +1,7 @@
 import { hashKey, QueryClient, type QueryKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { invalidateDriveFileLists } from "./invalidate-drive-files";
-import { DRIVE_FILES_QUERY_KEY, driveFilesQueryKey } from "./query-keys";
+import { DRIVE_FILES_QUERY_KEY, driveFilesQueryKey } from "@/shared/constants/query-keys";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,

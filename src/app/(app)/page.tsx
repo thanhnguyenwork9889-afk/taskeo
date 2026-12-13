@@ -1,4 +1,4 @@
-import { PageGate } from "@/components/layout/page-gate";
+import { PageGate } from "@/shared/components/layout/page-gate";
 import { ActivityCard } from "@/features/dashboard/activity-card";
 import { Hero } from "@/features/dashboard/hero";
 import { MyTasksCard } from "@/features/dashboard/my-tasks-card";

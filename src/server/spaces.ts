@@ -1,13 +1,13 @@
 import "server-only";
-import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/domain/labels";
+import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
 import { spaceFromRecord } from "@/domain/space-record";
-import type { Space } from "@/domain/types";
-import type { CreateSpaceInput, UpdateSpaceInput } from "@/domain/validation";
-import { prisma } from "@/server/db";
+import type { Space } from "@/shared/types/types";
+import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas/validation";
+import { prisma } from "@/core/db";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
-import { provisionSpaceFolder } from "@/server/google/drive-provision";
+import { provisionSpaceFolder } from "@/core/google/drive-provision";
 // Như trên: drive-folder-lifecycle chỉ `import type` googleapis và dùng `defaultDeps` của drive-provision.
-import { detachDriveFolder, renameDriveFolder } from "@/server/google/drive-folder-lifecycle";
+import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
 
 // Chỉ đọc các cột `SpaceRecord` cần; không trả userId, order, createdAt.
 const spaceSelect = {

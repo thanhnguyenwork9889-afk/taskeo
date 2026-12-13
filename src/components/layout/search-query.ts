@@ -1,5 +1,12 @@
-import type { DriveFileItem, Task } from "@/domain/types";
-import { shouldRetryApiQuery } from "./api-envelope";
+import type { DriveFileItem, Task } from "@/shared/types/types";
+import {
+  SEARCH_FILES_QUERY_KEY,
+  SEARCH_PROJECTS_QUERY_KEY,
+  SEARCH_QUERY_KEY_PREFIX,
+  SEARCH_SPACES_QUERY_KEY,
+  SEARCH_TASKS_QUERY_KEY,
+} from "@/shared/constants/search-query-keys";
+import { shouldRetryApiQuery } from "@/core/http/api-envelope";
 import type { NamedOption } from "./create-doc-api";
 import {
   fetchSearchFiles,
@@ -18,7 +25,7 @@ import {
 // với danh sách hàm options.
 //
 // Khoá query **không** chứa từ khoá người dùng gõ: lọc / xếp hạng làm hoàn toàn trong bộ nhớ
-// (`domain/search.ts`). Khoá mang từ khoá thì mỗi ký tự gõ là một khoá mới, tức một request mới,
+// (`shared/utils/search.ts`). Khoá mang từ khoá thì mỗi ký tự gõ là một khoá mới, tức một request mới,
 // mà `GET /api/tasks` có thể trả tới 2000 công việc.
 //
 // **Khoá riêng, không chia cache với ai.** Bản đầu của T023 dùng chung `API_TASKS_QUERY_KEY`,
@@ -35,20 +42,14 @@ import {
 /** Dữ liệu đã tải cho hộp thoại đổi chậm; 60 s đủ để mở / đóng liên tục không gọi lại API. */
 export const SEARCH_STALE_TIME_MS = 60_000;
 
-/** Tiền tố khoá của riêng hộp thoại tìm kiếm; không khoá nào khác trong repo dùng tiền tố này. */
-export const SEARCH_QUERY_KEY_PREFIX = ["search"] as const;
-
-/** `GET /api/tasks` cho hộp thoại tìm kiếm (thẻ Hoạt động có khoá `["api-tasks"]` riêng). */
-export const SEARCH_TASKS_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "tasks"] as const;
-
-/** `GET /api/spaces` cho hộp thoại tìm kiếm (hộp thoại tạo tài liệu có `["api-spaces"]` riêng). */
-export const SEARCH_SPACES_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "spaces"] as const;
-
-/** `GET /api/projects` cho hộp thoại tìm kiếm (toàn bộ dự án, mọi không gian). */
-export const SEARCH_PROJECTS_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "projects"] as const;
-
-/** `GET /api/files?limit=100` cho hộp thoại tìm kiếm (trang `/docs` có `["drive-files", …]` riêng). */
-export const SEARCH_FILES_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "files"] as const;
+// Khoá khai ở shared/constants/search-query-keys.ts (lớp shared không import hộp thoại tìm kiếm).
+export {
+  SEARCH_FILES_QUERY_KEY,
+  SEARCH_PROJECTS_QUERY_KEY,
+  SEARCH_QUERY_KEY_PREFIX,
+  SEARCH_SPACES_QUERY_KEY,
+  SEARCH_TASKS_QUERY_KEY,
+};
 
 export interface SearchQueryGatesInput {
   /** Chế độ demo: hộp thoại đọc store nên không được gửi request nào. */

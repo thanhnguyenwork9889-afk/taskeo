@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/domain/types";
+import type { Space } from "@/shared/types/types";
 import { API_SPACE, apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
 import { renderInShell } from "@/test/render";
 import { SpaceEditDialog } from "./space-edit-dialog";

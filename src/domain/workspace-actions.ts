@@ -1,6 +1,6 @@
-import { ACTIVITY_MESSAGE, DEFAULT_SPACE_ICON, SPACE_PALETTE, tintForColor } from "@/domain/labels";
-import { completedAtFor } from "@/domain/task-completion";
-import { taskUpdateMessage } from "@/domain/task-update-message";
+import { ACTIVITY_MESSAGE, DEFAULT_SPACE_ICON, SPACE_PALETTE, tintForColor } from "@/shared/constants/labels";
+import { completedAtFor } from "@/shared/utils/task-completion";
+import { taskUpdateMessage } from "@/shared/utils/task-update-message";
 import type {
   Activity,
   ActivityType,
@@ -12,7 +12,7 @@ import type {
   TaskStatus,
   WorkspaceFile,
   WorkspaceState,
-} from "@/domain/types";
+} from "@/shared/types/types";
 
 // Các hàm thuần (không side effect): nhận state cũ, trả state mới, không sửa state cũ.
 // `now` được truyền vào để dễ test.

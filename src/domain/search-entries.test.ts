@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchEntries } from "@/domain/search";
+import { searchEntries } from "@/shared/utils/search";
 import {
   FILE_NOT_DRIVE_URL_REASON,
   FILE_NO_URL_REASON,
@@ -13,7 +13,7 @@ import {
   taskSearchEntry,
   workspaceFileSearchEntry,
 } from "@/domain/search-entries";
-import type { DriveFileItem, Space, Task, WorkspaceFile, WorkspaceState } from "@/domain/types";
+import type { DriveFileItem, Space, Task, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
 
 // Mapper dữ liệu nghiệp vụ → `SearchEntry` (T023 · P2). Ba luật dễ sai nhất được ghim ở đây:
 //   - `id` phải đi qua `encodeURIComponent`: id có khoảng trắng / `/` / `?` / `#` mà nối thẳng

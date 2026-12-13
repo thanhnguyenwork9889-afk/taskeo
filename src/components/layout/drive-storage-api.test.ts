@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DriveStorage } from "@/domain/types";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
+import type { DriveStorage } from "@/shared/types/types";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import {
   DRIVE_STORAGE_PATH,
   DriveStorageRequestError,

@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { actionErrorPlacement } from "@/components/layout/action-error";
-import { useUI, useViewer } from "@/components/layout/ui-context";
-import { Modal } from "@/components/ui/modal";
-import type { Space } from "@/domain/types";
-import { usePending } from "@/components/ui/use-pending";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
+import { Modal } from "@/shared/components/ui/modal";
+import type { Space } from "@/shared/types/types";
+import { usePending } from "@/shared/hooks/use-pending";
 import { spaceDeletionImpact } from "@/domain/workspace-actions";
 import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
-import { control, cx, dangerButton } from "@/components/ui/styles";
+import { control, cx, dangerButton } from "@/shared/components/ui/styles";
 
 interface SpaceDeleteDialogProps {
   space: Space;

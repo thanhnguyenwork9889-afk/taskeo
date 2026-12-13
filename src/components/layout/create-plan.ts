@@ -1,5 +1,5 @@
-import type { SpaceStyle } from "@/components/ui/space-style-picker";
-import type { DocKind, WorkspaceState } from "@/domain/types";
+import type { SpaceStyle } from "@/shared/components/ui/space-style-picker";
+import type { DocKind, WorkspaceState } from "@/shared/types/types";
 import { projectNameExists, type NewFileInput, type NewSpaceInput, type NewTaskInput } from "@/domain/workspace-actions";
 
 // Hàm thuần của hộp thoại tạo mới (`create-dialog.tsx`, T029 · P7): từ giá trị form dựng **mô tả thao

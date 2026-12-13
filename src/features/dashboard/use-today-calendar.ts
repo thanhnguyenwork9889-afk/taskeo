@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useUI, useViewer } from "@/components/layout/ui-context";
-import { deviceTimeZone } from "@/domain/time-zone";
-import type { CalendarEvent } from "@/domain/types";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
+import { deviceTimeZone } from "@/shared/utils/time-zone";
+import type { CalendarEvent } from "@/shared/types/types";
 import { todayCalendarQueryOptions } from "./today-calendar-query";
 import { todayCalendarViewState, type TodayCalendarViewState } from "./today-calendar-state";
 

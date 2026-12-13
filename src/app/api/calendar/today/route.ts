@@ -1,10 +1,10 @@
 import { connection } from "next/server";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
-import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/domain/time-zone";
-import type { TodayEventsResponse } from "@/domain/types";
-import { queryToObject } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/server/http";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
+import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/shared/utils/time-zone";
+import type { TodayEventsResponse } from "@/shared/types/types";
+import { queryToObject } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/server/google/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
 // (401) không khởi tạo Prisma và không nạp `@/server/google/*`.

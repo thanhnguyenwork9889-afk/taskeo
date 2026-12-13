@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext } from "react";
-import type { Project, Space, Task, TaskStatus, WorkspaceFile, WorkspaceState } from "@/domain/types";
+import type { Project, Space, Task, TaskStatus, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
 import type {
   NewFileInput,
   NewSpaceInput,

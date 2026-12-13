@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiEnvelopeError } from "@/components/layout/api-envelope";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
 import { PickerLoadError } from "@/components/layout/google-picker";
 import {
@@ -7,9 +7,9 @@ import {
   DRIVE_NOT_CONNECTED_CODE,
   INVALID_TARGET_CODE,
   PICKER_NOT_CONFIGURED_CODE,
-} from "@/domain/drive-files";
+} from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/domain/task-files";
-import type { DriveFileItem } from "@/domain/types";
+import type { DriveFileItem } from "@/shared/types/types";
 import {
   canListSpaceDriveFiles,
   canPickTaskFile,

@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { Project } from "@/domain/types";
+import type { Project } from "@/shared/types/types";
 import { useWorkspace } from "@/store/workspace-store";
 import { renderInShell } from "@/test/render";
 import { ProjectTasks } from "./project-tasks";

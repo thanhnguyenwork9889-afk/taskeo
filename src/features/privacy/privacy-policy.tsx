@@ -1,9 +1,9 @@
 // Chính sách bảo mật công khai (/privacy, T050). Server component thuần, prerender tĩnh: không đọc
 // cookie, header, biến chế độ đăng nhập hay đồng hồ.
-// Mỗi câu ở đây mô tả hành vi thật của code. Đổi scope (server/google/scopes.ts), dữ liệu lưu
+// Mỗi câu ở đây mô tả hành vi thật của code. Đổi scope (core/google/scopes.ts), dữ liệu lưu
 // (prisma/schema.prisma), cách ngắt kết nối hay dịch vụ bên thứ ba thì phải sửa trang và ngày hiệu lực.
 import type { ReactNode } from "react";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME } from "@/core/app";
 
 const EFFECTIVE_DATE = "2026-12-12";
 const EFFECTIVE_DATE_LABEL = "12/12/2026";

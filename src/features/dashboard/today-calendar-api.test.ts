@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_NOT_CONNECTED_CODE, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/domain/calendar-events";
-import { DEFAULT_TIME_ZONE } from "@/domain/time-zone";
-import type { CalendarEvent } from "@/domain/types";
+import { CALENDAR_NOT_CONNECTED_CODE, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/calendar-events";
+import { DEFAULT_TIME_ZONE } from "@/shared/utils/time-zone";
+import type { CalendarEvent } from "@/shared/types/types";
 import {
   CALENDAR_TODAY_PATH,
   CalendarRequestError,

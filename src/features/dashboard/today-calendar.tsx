@@ -2,13 +2,13 @@
 
 import { Suspense } from "react";
 import { CalendarDays } from "lucide-react";
-import { useUI } from "@/components/layout/ui-context";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { ALL_DAY_LABEL } from "@/domain/calendar-events";
-import { formatLongToday } from "@/domain/dates";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { SectionHeading } from "@/shared/components/ui/section-heading";
+import { ALL_DAY_LABEL } from "@/shared/utils/calendar-events";
+import { formatLongToday } from "@/shared/utils/dates";
 import { SAMPLE_EVENTS } from "@/domain/seed";
-import type { CalendarEvent } from "@/domain/types";
-import { card, cx } from "@/components/ui/styles";
+import type { CalendarEvent } from "@/shared/types/types";
+import { card, cx } from "@/shared/components/ui/styles";
 import { CalendarConnectPrompt, TodayCalendarError, TodayCalendarSkeleton } from "./today-calendar-states";
 import { useTodayCalendar } from "./use-today-calendar";
 

@@ -5,9 +5,9 @@ import { createPortal, useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, HardDrive } from "lucide-react";
 import { connectGoogleDrive, disconnectGoogleDrive } from "@/server/auth/actions";
-import { Modal } from "@/components/ui/modal";
-import { control, cx, dangerButton, secondaryButton } from "@/components/ui/styles";
-import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "./drive-status";
+import { Modal } from "@/shared/components/ui/modal";
+import { control, cx, dangerButton, secondaryButton } from "@/shared/components/ui/styles";
+import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "@/shared/utils/drive-status";
 
 interface DriveSwitchProps {
   driveConnected: boolean;

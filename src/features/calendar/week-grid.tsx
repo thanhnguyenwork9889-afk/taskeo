@@ -6,9 +6,9 @@
 // sẵn ở `domain/calendar-grid.ts`, không hook dữ liệu, không đọc đồng hồ, không đổi URL.
 
 import { EMPTY_DAY_EVENTS, type CalendarCell, type CalendarDayEvents } from "@/domain/calendar-grid";
-import { CALENDAR_WEEKDAYS } from "@/domain/labels";
-import type { ISODate } from "@/domain/types";
-import { card, cx } from "@/components/ui/styles";
+import { CALENDAR_WEEKDAYS } from "@/shared/constants/labels";
+import type { ISODate } from "@/shared/types/types";
+import { card, cx } from "@/shared/components/ui/styles";
 import { DayCell, type CalendarGridSize } from "./day-cell";
 
 /** Props chung của hai lưới: P12 dựng `cells` + `byDay` một lần rồi chọn lưới theo `view`. */

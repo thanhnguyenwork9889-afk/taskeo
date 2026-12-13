@@ -2,11 +2,11 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { buildIncrementalAuthorizationParams } from "@/server/auth/google-tokens";
-import { toSafeRedirectPath, withQueryParam } from "@/server/auth/redirect-path";
-import { getApiUserId, isAuthConfigured } from "@/server/auth/session";
-import { GOOGLE_ACCOUNT_ORDER } from "@/server/google/granted-scopes";
-import { GOOGLE_SCOPES, type GoogleScope } from "@/server/google/scopes";
+import { buildIncrementalAuthorizationParams } from "@/core/auth/google-tokens";
+import { toSafeRedirectPath, withQueryParam } from "@/core/auth/redirect-path";
+import { getApiUserId, isAuthConfigured } from "@/core/auth/session";
+import { GOOGLE_ACCOUNT_ORDER } from "@/core/google/granted-scopes";
+import { GOOGLE_SCOPES, type GoogleScope } from "@/core/google/scopes";
 
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
@@ -19,7 +19,7 @@ const CONNECT_DRIVE_ON = "on";
  */
 export async function signInWithGoogle(formData: FormData) {
   if (!isAuthConfigured()) redirect("/");
-  const { signIn } = await import("@/server/auth/auth");
+  const { signIn } = await import("@/core/auth/auth");
   if (formData.get("connectDrive") === CONNECT_DRIVE_ON) {
     await signIn("google", { redirectTo: "/" }, buildIncrementalAuthorizationParams([GOOGLE_SCOPES.drive]));
     return;
@@ -42,7 +42,7 @@ async function requestGoogleScopes(formData: FormData, scopes: readonly GoogleSc
   const user = await getApiUserId();
   if (!user.ok) redirect(user.status === 401 ? "/login" : "/");
 
-  const { auth, signIn } = await import("@/server/auth/auth");
+  const { auth, signIn } = await import("@/core/auth/auth");
   const email = (await auth())?.user?.email;
   await signIn(
     "google",
@@ -99,7 +99,7 @@ export async function connectGoogleCalendarEvents(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead, GOOGLE_SCOPES.calendarEvents]);
 }
 
-// Mã `?drive=` báo kết quả ngắt kết nối; phải khớp DRIVE_NOTICES ở components/layout/drive-notice.ts
+// Mã `?drive=` báo kết quả ngắt kết nối; phải khớp DRIVE_NOTICES ở shared/utils/drive-notice.ts
 // (không import chéo lớp, test khoá literal).
 const DRIVE_NOTICE_DISCONNECTED = "disconnected";
 const DRIVE_NOTICE_DISCONNECTED_LOCAL = "disconnected-local";
@@ -135,18 +135,18 @@ function tryDecrypt(decrypt: (payload: string) => string, encrypted: string, use
 }
 
 type DisconnectModules = [
-  typeof import("@/server/db"),
-  typeof import("@/server/google/revoke"),
-  typeof import("@/server/crypto"),
+  typeof import("@/core/db"),
+  typeof import("@/core/google/revoke"),
+  typeof import("@/core/crypto"),
 ];
 
 /** Nạp module và đọc Account google; lỗi (nạp module, DB) trả null và chỉ log tên lỗi. */
 async function loadGoogleAccount(userId: string) {
   try {
     const modules: DisconnectModules = await Promise.all([
-      import("@/server/db"),
-      import("@/server/google/revoke"),
-      import("@/server/crypto"),
+      import("@/core/db"),
+      import("@/core/google/revoke"),
+      import("@/core/crypto"),
     ]);
     const account = await modules[0].prisma.account.findFirst({
       where: { userId, provider: "google" },
@@ -223,6 +223,6 @@ export async function disconnectGoogleDrive(formData: FormData) {
 
 export async function signOutAction() {
   if (!isAuthConfigured()) redirect("/login");
-  const { signOut } = await import("@/server/auth/auth");
+  const { signOut } = await import("@/core/auth/auth");
   await signOut({ redirectTo: "/login" });
 }

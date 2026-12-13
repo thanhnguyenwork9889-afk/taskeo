@@ -4,11 +4,11 @@ import "server-only";
 // `defaultDeps.getDrive`, sau khi đã thấy scope `drive.file`. `about.get` dùng được với scope
 // `drive.file` sẵn có — không thêm scope mới.
 import { parseStorageQuota } from "@/domain/drive-storage";
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 
-import { runWithDeadline } from "./deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
-import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
+import { runWithDeadline } from "@/core/google/deadline";
+import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 
 /** Chỉ xin `storageQuota` của `about.get`. */
 export const DRIVE_STORAGE_FIELDS = "storageQuota";

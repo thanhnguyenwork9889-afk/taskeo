@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/domain/types";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
+import type { DriveFileItem } from "@/shared/types/types";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ApiRequestError, driveFilesUrl, fetchDriveFiles, shouldRetryDriveFiles, unlinkDriveFile } from "./drive-files-api";
 
 const FILE: DriveFileItem = {

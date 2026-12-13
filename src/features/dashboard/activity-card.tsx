@@ -2,8 +2,8 @@
 
 import { Suspense } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useUI } from "@/components/layout/ui-context";
-import { ProgressBar } from "@/components/ui/progress-bar";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { ProgressBar } from "@/shared/components/ui/progress-bar";
 import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
@@ -12,7 +12,7 @@ import {
   type TaskSummary,
 } from "@/domain/stats";
 import { useWorkspace } from "@/store/workspace-store";
-import { card, cx } from "@/components/ui/styles";
+import { card, cx } from "@/shared/components/ui/styles";
 import { activityWindowComplete } from "./activity-card-state";
 import { ActivityCardError, ActivityCardSkeleton } from "./activity-card-states";
 import { useActivityCard } from "./use-activity-card";

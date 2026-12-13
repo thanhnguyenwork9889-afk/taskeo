@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { driveStorageQueryOptions } from "./drive-storage-query";
 import { driveStorageViewState } from "./drive-storage-state";
-import { useViewer } from "./ui-context";
+import { useViewer } from "@/shared/components/layout/ui-context";
 
 /**
  * Dung lượng Google Drive qua `GET /api/drive/storage` cho sidebar. Chỉ gọi API khi configured

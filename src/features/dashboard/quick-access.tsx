@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { NAV_ITEMS } from "@/components/layout/navigation";
-import { useUI } from "@/components/layout/ui-context";
-import { card, control, cx, primaryButton } from "@/components/ui/styles";
+import { NAV_ITEMS } from "@/shared/constants/navigation";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { card, control, cx, primaryButton } from "@/shared/components/ui/styles";
 
 const ICON_STYLES = [
   "bg-blue-50 text-blue-600",

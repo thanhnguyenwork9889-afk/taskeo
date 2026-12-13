@@ -1,3 +1,3 @@
-import { handlers } from "@/server/auth/auth";
+import { handlers } from "@/core/auth/auth";
 
 export const { GET, POST } = handlers;

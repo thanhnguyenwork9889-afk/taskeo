@@ -2,16 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Modal } from "@/components/ui/modal";
-import type { DocKind } from "@/domain/types";
-import { SPACE_NAME_MAX } from "@/domain/validation";
-import { control, cx, field, primaryButton, secondaryButton } from "@/components/ui/styles";
+import { Modal } from "@/shared/components/ui/modal";
+import type { DocKind } from "@/shared/types/types";
+import { SPACE_NAME_MAX } from "@/shared/schemas/validation";
+import { control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues, type NamedOption } from "./create-doc-api";
 import { createDocDialogState, type CreateDocDialogState } from "./create-doc-state";
 import { DocKindField } from "./doc-kind-field";
 import { DriveConnectPrompt } from "./drive-connect-prompt";
 import { DrivePlacementFields, LoadingSkeleton, SpacesError, placementStatusClass } from "./drive-placement-fields";
-import { useViewer, type CreateRequest } from "./ui-context";
+import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useApiSpaces } from "./use-create-doc-data";
 import { useCreateDocSubmit, type CreatedFile, type CreateFileMutation } from "./use-create-doc-submit";
 import { useDrivePlacement } from "./use-drive-placement";

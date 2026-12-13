@@ -1,8 +1,8 @@
 "use client";
 
-import { DOC_KIND_LABEL, DOC_KINDS } from "@/domain/labels";
-import type { DocKind } from "@/domain/types";
-import { cx, field } from "@/components/ui/styles";
+import { DOC_KIND_LABEL, DOC_KINDS } from "@/shared/constants/labels";
+import type { DocKind } from "@/shared/types/types";
+import { cx, field } from "@/shared/components/ui/styles";
 
 // Ô chọn loại tài liệu, dùng chung cho form store (demo) và hộp thoại tạo file Drive (T017).
 

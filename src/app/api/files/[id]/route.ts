@@ -1,8 +1,8 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import type { UnlinkFileResponse } from "@/domain/types";
-import { driveFileIdSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/server/http";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import type { UnlinkFileResponse } from "@/shared/types/types";
+import { driveFileIdSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // `@/server/google/*`. Đoạn tĩnh `files/attach` (chỉ POST) được Next.js ưu tiên hơn `[id]`.

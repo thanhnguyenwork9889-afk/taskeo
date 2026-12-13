@@ -5,8 +5,8 @@
 // "hôm nay" là `cell.isToday` do domain tính sẵn, "thuộc tháng đang xem" là `cell.inCurrentMonth`.
 
 import type { CalendarCell, CalendarDayEvents } from "@/domain/calendar-grid";
-import type { ISODate } from "@/domain/types";
-import { cx } from "@/components/ui/styles";
+import type { ISODate } from "@/shared/types/types";
+import { cx } from "@/shared/components/ui/styles";
 import { EventChip } from "./event-chip";
 
 /** Ô của lưới tuần cao hơn ô của lưới tháng: một tuần chỉ có 7 ô nên có chỗ hiện nhiều hơn. */

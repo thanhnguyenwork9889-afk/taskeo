@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DOC_KIND_LABEL } from "@/domain/labels";
-import type { DocKind } from "@/domain/types";
+import { DOC_KIND_LABEL } from "@/shared/constants/labels";
+import type { DocKind } from "@/shared/types/types";
 import { DOCS_LIBRARY_TITLE, docsPageTitle, parseDocKindParam } from "./docs-params";
 
 /**

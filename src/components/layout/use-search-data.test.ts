@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiEnvelopeError } from "./api-envelope";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import type { SearchQueryGates } from "./search-query";
 import { searchQueryStates, type SearchQuerySnapshot, type SearchQuerySnapshots } from "./use-search-data";
 

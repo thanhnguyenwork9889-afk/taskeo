@@ -10,17 +10,17 @@ import {
   toDriveFileName,
   withTargetState,
   type RawDriveFile,
-} from "@/domain/drive-files";
-import type { DocKind, DriveFileItem } from "@/domain/types";
-import { FILE_LIST_MAX, type AttachFileInput, type CreateFileInput } from "@/domain/validation";
-import { prisma } from "@/server/db";
-import { ensureProjectFolderId, ensureSpaceFolderId } from "@/server/drive-folder-sync";
-import { driveErrorLogFields } from "@/server/google/drive-errors";
+} from "@/shared/utils/drive-files";
+import type { DocKind, DriveFileItem } from "@/shared/types/types";
+import { FILE_LIST_MAX, type AttachFileInput, type CreateFileInput } from "@/shared/schemas/validation";
+import { prisma } from "@/core/db";
+import { ensureProjectFolderId, ensureSpaceFolderId } from "@/core/google/drive-folder-sync";
+import { driveErrorLogFields } from "@/core/google/drive-errors";
 import { createDriveFile, listDriveFiles } from "@/server/google/drive-files";
 import type { checkShortcutTargets } from "@/server/google/drive-shortcut-targets";
 import type { attachDriveShortcut, unlinkDriveShortcut } from "@/server/google/drive-shortcuts";
-import { hasGoogleScope } from "@/server/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/server/google/scopes";
+import { hasGoogleScope } from "@/core/google/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 import { MAX_PROJECTS_PER_SPACE } from "@/server/projects";
 import { MAX_SPACES } from "@/server/spaces";
 

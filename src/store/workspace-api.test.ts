@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_FALLBACK_MESSAGE, API_MALFORMED_MESSAGE, ApiEnvelopeError, shouldRetryApiQuery } from "@/components/layout/api-envelope";
-import { WORKSPACE_QUERY_KEYS } from "@/components/layout/query-keys";
-import { ACTIVITY_LIST_MAX, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/domain/validation";
+import { API_FALLBACK_MESSAGE, API_MALFORMED_MESSAGE, ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
+import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
+import { ACTIVITY_LIST_MAX, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
   createProjectRequest,
   createSpaceRequest,

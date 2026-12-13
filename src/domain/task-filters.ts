@@ -1,5 +1,5 @@
-import { addDays, isOverdue } from "@/domain/dates";
-import type { ISODate, Priority, Project, Space, Task, TaskStatus } from "@/domain/types";
+import { addDays, isOverdue } from "@/shared/utils/dates";
+import type { ISODate, Priority, Project, Space, Task, TaskStatus } from "@/shared/types/types";
 
 export type DueFilter = "" | "today" | "tomorrow" | "overdue" | "none";
 

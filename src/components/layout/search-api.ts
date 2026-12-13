@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { isDriveFileItem } from "@/domain/drive-files";
-import type { DriveFileItem, Task } from "@/domain/types";
-import { taskSchema } from "@/domain/validation";
-import { isRecord, requestJson } from "./api-envelope";
+import { isDriveFileItem } from "@/shared/utils/drive-files";
+import type { DriveFileItem, Task } from "@/shared/types/types";
+import { taskSchema } from "@/shared/schemas/validation";
+import { isRecord, requestJson } from "@/core/http/api-envelope";
 import { namedOptionsFromBody, withSafeUrl, type NamedOption } from "./create-doc-api";
 
 // Gọi API cho hộp thoại tìm kiếm Ctrl+K ở chế độ configured (T023): `GET /api/tasks` (không lọc),
 // `GET /api/spaces`, `GET /api/projects`, `GET /api/files?limit=100`. Lọc / xếp hạng làm hoàn toàn
-// trong bộ nhớ (`domain/search.ts`), nên không route nào nhận từ khoá người dùng gõ.
+// trong bộ nhớ (`shared/utils/search.ts`), nên không route nào nhận từ khoá người dùng gõ.
 // `components/layout/` không được import `features/` hay `server/` → phần gọi chung lấy từ
 // `api-envelope.ts`, phần hình dạng dùng lại đúng hàm của `create-doc-api.ts` (xem ghi chú dưới).
 //

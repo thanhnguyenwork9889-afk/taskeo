@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
 import type { PickedFile } from "@/components/layout/use-drive-picker";
-import type { Task, TaskFileItem } from "@/domain/types";
+import type { Task, TaskFileItem } from "@/shared/types/types";
 import {
   callsTo,
   deferred,

@@ -1,14 +1,14 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import type { Activity, Task } from "@/domain/types";
-import { ACTIVITY_LIST_MAX } from "@/domain/validation";
-import { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY } from "@/components/layout/query-keys";
+import type { Activity, Task } from "@/shared/types/types";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
+import { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY } from "@/shared/constants/query-keys";
 import { fetchActivities, fetchTasks, shouldRetryActivityCard } from "./activity-card-api";
 
 export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 
 // Tuỳ chọn TanStack Query cho thẻ "Hoạt động của tôi" (T022). Tách khỏi hook để test được
 // "chế độ demo thì không gọi API" mà không cần React.
-// `API_ACTIVITIES_QUERY_KEY` và `API_TASKS_QUERY_KEY` khai ở `components/layout/query-keys.ts` từ
+// `API_ACTIVITIES_QUERY_KEY` và `API_TASKS_QUERY_KEY` khai ở `shared/constants/query-keys.ts` từ
 // T029 (lớp workspace ở layout invalidate chúng sau mỗi lần ghi) và được re-export ở đây để chỗ
 // import cũ không phải sửa. Chỉ thẻ này **fetch** dưới hai key đó: hộp thoại tìm kiếm và lớp
 // workspace dùng key riêng vì khác `queryFn` / lớp lỗi (xem ghi chú ở `query-keys.ts`).

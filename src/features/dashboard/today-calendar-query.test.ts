@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent } from "@/domain/types";
+import type { CalendarEvent } from "@/shared/types/types";
 import { shouldRetryTodayCalendar } from "./today-calendar-api";
 import {
   CALENDAR_TODAY_QUERY_KEY,

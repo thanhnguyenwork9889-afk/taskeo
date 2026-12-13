@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/layout/app-shell";
-import { getViewer } from "@/server/auth/session";
+import { getViewer } from "@/core/auth/session";
 
 // Layout không await session: lời gọi getViewer() được truyền xuống dạng Promise,
 // chỉ những chỗ hiện tên / avatar người dùng mới chờ nó (trong <Suspense> riêng).

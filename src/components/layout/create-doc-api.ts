@@ -1,8 +1,8 @@
-import { isDriveFileItem } from "@/domain/drive-files";
-import type { DocKind, DriveFileItem } from "@/domain/types";
-import { isDriveUrl } from "@/domain/validation";
-import { isTimeoutSignal } from "./abort-signal";
-import { ApiEnvelopeError, isRecord, requestJson } from "./api-envelope";
+import { isDriveFileItem } from "@/shared/utils/drive-files";
+import type { DocKind, DriveFileItem } from "@/shared/types/types";
+import { isDriveUrl } from "@/shared/schemas/validation";
+import { isTimeoutSignal } from "@/core/http/abort-signal";
+import { ApiEnvelopeError, isRecord, requestJson } from "@/core/http/api-envelope";
 
 // Gọi API cho hộp thoại tạo tài liệu ở chế độ configured (T017): `GET /api/spaces`,
 // `GET /api/spaces/[id]/projects`, `POST /api/files`. `components/layout/` không được import
@@ -15,7 +15,7 @@ export {
   ApiEnvelopeError as CreateDocRequestError,
   requestJson,
   shouldRetryApiQuery as shouldRetryCreateDocQuery,
-} from "./api-envelope";
+} from "@/core/http/api-envelope";
 
 const SPACES_PATH = "/api/spaces";
 const FILES_PATH = "/api/files";

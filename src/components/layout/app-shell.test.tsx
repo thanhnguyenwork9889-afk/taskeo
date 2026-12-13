@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { AppShell } from "./app-shell";
-import { PageGate } from "./page-gate";
-import type { ViewerInfo } from "./ui-context";
+import { PageGate } from "@/shared/components/layout/page-gate";
+import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
 // Phím tắt Ctrl+K của `AppShell` (T024 · P6). Thứ đang test là **effect phím tắt + mount có điều
 // kiện của hộp thoại**, không phải nội dung hộp thoại (đó là `search-dialog.test.tsx`) và không

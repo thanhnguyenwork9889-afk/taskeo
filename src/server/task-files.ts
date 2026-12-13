@@ -1,11 +1,11 @@
 import "server-only";
-import { activityRows } from "@/domain/activity-record";
-import { docKindFromMime } from "@/domain/drive-files";
+import { activityRows } from "@/shared/utils/activity-record";
+import { docKindFromMime } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "@/domain/task-files";
-import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/domain/task-update-message";
-import type { TaskFileItem } from "@/domain/types";
-import type { AttachTaskFileInput } from "@/domain/validation";
-import { prisma } from "@/server/db";
+import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/task-update-message";
+import type { TaskFileItem } from "@/shared/types/types";
+import type { AttachTaskFileInput } from "@/shared/schemas/validation";
+import { prisma } from "@/core/db";
 import type { resolveDriveTarget } from "@/server/google/drive-target";
 
 // File Drive gắn vào công việc (T028). Phạm vi nạp: module này chỉ được route `api/tasks/[id]/files*`
@@ -15,7 +15,7 @@ import type { resolveDriveTarget } from "@/server/google/drive-target";
 // Quyền: mọi truy vấn `TaskFile` đi qua `Task` có `userId` — không có đường đọc / xoá chỉ theo `taskId`.
 //
 // Activity (T044): gắn / bỏ gắn thành công ghi một dòng `task_updated` ("Liên kết <tên>" / "Bỏ liên kết
-// <tên>", câu chung với demo ở `domain/task-update-message`) trong cùng `$transaction` với thay đổi
+// <tên>", câu chung với demo ở `shared/utils/task-update-message`) trong cùng `$transaction` với thay đổi
 // `TaskFile`; ghi activity lỗi → Prisma rollback, lỗi ném lại (route trả 500).
 
 export type AttachTaskFileResult =

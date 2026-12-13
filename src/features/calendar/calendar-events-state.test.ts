@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
 import { CalendarEventsRequestError } from "./calendar-events-api";
 import { calendarErrorInfo, calendarTruncated, calendarViewState, type CalendarStateInput } from "./calendar-events-state";
 

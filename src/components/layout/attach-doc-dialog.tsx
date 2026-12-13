@@ -2,8 +2,8 @@
 
 import type { FormEvent } from "react";
 import { HardDrive } from "lucide-react";
-import { Modal } from "@/components/ui/modal";
-import { control, cx, primaryButton, secondaryButton } from "@/components/ui/styles";
+import { Modal } from "@/shared/components/ui/modal";
+import { control, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import {
   attachButtonLabel,
   attachDialogState,
@@ -15,7 +15,7 @@ import {
 import type { NamedOption } from "./create-doc-api";
 import { DriveConnectPrompt } from "./drive-connect-prompt";
 import { DrivePlacementFields, LoadingSkeleton, SpacesError, placementStatusClass } from "./drive-placement-fields";
-import { useViewer, type CreateRequest } from "./ui-context";
+import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useAttachDoc, type AttachTarget } from "./use-attach-doc";
 import { useApiSpaces } from "./use-create-doc-data";
 import { useDrivePlacement } from "./use-drive-placement";

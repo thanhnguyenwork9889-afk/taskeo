@@ -1,6 +1,6 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ACTIVITY_LIST_MAX } from "@/domain/validation";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
 import { shouldRetryActivityCard } from "./activity-card-api";
 import {
   ACTIVITY_CARD_ACTIVITY_LIMIT,
@@ -66,7 +66,7 @@ describe("tasksQueryOptions", () => {
     expect(tasksQueryOptions(TASKS_BASE).enabled).toBe(true);
   });
 
-  // T023 chuyển key này sang `components/layout/query-keys.ts` rồi **hoàn nguyên** (chia key với
+  // T023 chuyển key này sang `shared/constants/query-keys.ts` rồi **hoàn nguyên** (chia key với
   // hộp thoại tìm kiếm là bug: một key chỉ giữ được một `queryFn` / một lớp lỗi). Giá trị key
   // không đổi qua cả hai lượt, nếu không thì bản cache cũ của người dùng mất trắng.
   it("queryKey đúng tiền tố api-tasks (giá trị không đổi dù khai ở đâu)", () => {

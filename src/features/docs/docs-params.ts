@@ -1,6 +1,6 @@
-import { DOC_KIND_LABEL } from "@/domain/labels";
-import type { DocKind } from "@/domain/types";
-import { docKindSchema } from "@/domain/validation";
+import { DOC_KIND_LABEL } from "@/shared/constants/labels";
+import type { DocKind } from "@/shared/types/types";
+import { docKindSchema } from "@/shared/schemas/validation";
 
 // Parser `?type=` của trang /docs, dùng chung cho server và client (T019): `generateMetadata`
 // trong app/(app)/docs/page.tsx đọc `searchParams` được `string | string[] | undefined`, còn

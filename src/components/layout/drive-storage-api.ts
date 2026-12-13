@@ -1,4 +1,4 @@
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 
 // Gọi `GET /api/drive/storage` từ trình duyệt (T016). `components/layout/` không được import
 // `features/` hay `server/`, nên đây là bản gọn theo khuôn `features/docs/drive-files-api.ts`.

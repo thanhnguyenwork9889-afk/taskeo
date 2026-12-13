@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useUI, useViewer } from "@/components/layout/ui-context";
-import type { Activity, Task } from "@/domain/types";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
+import type { Activity, Task } from "@/shared/types/types";
 import { ACTIVITY_CARD_ACTIVITY_LIMIT, activitiesQueryOptions, tasksQueryOptions } from "./activity-card-query";
 import {
   activityCardViewState,

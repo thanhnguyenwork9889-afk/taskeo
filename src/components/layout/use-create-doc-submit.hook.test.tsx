@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/domain/types";
+import type { DriveFileItem } from "@/shared/types/types";
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { pickerHookShell } from "@/test/fake-picker";
 import { CreateDocRequestError, type CreateFileBody } from "./create-doc-api";

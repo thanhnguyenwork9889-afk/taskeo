@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addDays, toISODate } from "@/domain/dates";
+import { addDays, toISODate } from "@/shared/utils/dates";
 import { completionWindowStart } from "@/domain/stats";
-import type { Activity } from "@/domain/types";
+import type { Activity } from "@/shared/types/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 import {
   activityCardErrorInfo,

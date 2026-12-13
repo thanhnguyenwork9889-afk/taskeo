@@ -1,5 +1,5 @@
 import { CALENDAR_EVENTS_NOT_CONNECTED_CODE, NO_DUE_DATE_CODE } from "@/domain/calendar-task-event";
-import { getApiUserId } from "@/server/auth/session";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   failWithCode,
@@ -8,7 +8,7 @@ import {
   ok,
   unauthorized,
   unavailable,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
 // `@/server/task-calendar` được import động: chế độ demo (503) và người chưa đăng nhập (401) không
 // khởi tạo Prisma và không nạp `@/server/google/*`. Hai handler không đọc body.

@@ -2,17 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { useUI } from "@/components/layout/ui-context";
-import { DateDraftInput } from "@/components/ui/date-draft-input";
-import { DocIcon } from "@/components/ui/doc-icon";
-import { formatDateTime } from "@/domain/dates";
-import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
-import { taskFileLinkMessage, taskFileUnlinkMessage, taskUpdateMessage } from "@/domain/task-update-message";
-import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/domain/types";
-import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
+import { DocIcon } from "@/shared/components/ui/doc-icon";
+import { formatDateTime } from "@/shared/utils/dates";
+import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
+import { taskFileLinkMessage, taskFileUnlinkMessage, taskUpdateMessage } from "@/shared/utils/task-update-message";
+import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/shared/types/types";
+import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import type { TaskChanges } from "@/domain/workspace-actions";
 import { useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/store/workspace-store";
-import { card, control, cx, field } from "@/components/ui/styles";
+import { card, control, cx, field } from "@/shared/components/ui/styles";
 import { TaskCalendarSection } from "./task-calendar-section";
 import { TaskFilesSection } from "./task-files-section";
 

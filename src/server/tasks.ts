@@ -1,14 +1,14 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { activityRows, taskActivityTypes, type NewActivityRow } from "@/domain/activity-record";
-import { dueDateToDb } from "@/domain/project-record";
+import { activityRows, taskActivityTypes, type NewActivityRow } from "@/shared/utils/activity-record";
+import { dueDateToDb } from "@/shared/utils/project-record";
 import { MAX_FILES_PER_TASK } from "@/domain/task-files";
-import { completedAtFor } from "@/domain/task-completion";
+import { completedAtFor } from "@/shared/utils/task-completion";
 import { taskFromRecord } from "@/domain/task-record";
-import { taskUpdateMessage, type TaskUpdateMessageChanges } from "@/domain/task-update-message";
-import type { ActivityType, Priority, Task, TaskStatus } from "@/domain/types";
-import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from "@/domain/validation";
-import { prisma } from "@/server/db";
+import { taskUpdateMessage, type TaskUpdateMessageChanges } from "@/shared/utils/task-update-message";
+import type { ActivityType, Priority, Task, TaskStatus } from "@/shared/types/types";
+import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from "@/shared/schemas/validation";
+import { prisma } from "@/core/db";
 
 // Chỉ đọc các cột `TaskRecord` cần; không trả userId, order. Dùng cho MỌI đường đọc / trả công việc
 // (listTasks, getTask, create trong transaction, updateTask đọc lại qua getTask) để `linkedFileIds`

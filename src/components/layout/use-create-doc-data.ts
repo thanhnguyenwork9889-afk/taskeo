@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { fetchApiProjects, fetchApiSpaces, shouldRetryCreateDocQuery } from "./create-doc-api";
-import { API_SPACES_QUERY_KEY, apiProjectsQueryKey } from "./query-keys";
+import { API_SPACES_QUERY_KEY, apiProjectsQueryKey } from "@/shared/constants/query-keys";
 
 // Dữ liệu cho hộp thoại tạo tài liệu ở chế độ configured (T017): không gian / dự án lấy thẳng từ API
 // (`GET /api/spaces`, `GET /api/spaces/[id]/projects`). Chế độ demo / chưa kết nối Drive → truyền `enabled: false`.

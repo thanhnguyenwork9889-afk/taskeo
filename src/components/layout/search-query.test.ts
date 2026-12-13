@@ -1,7 +1,7 @@
 import { hashKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { shouldRetryApiQuery } from "./api-envelope";
-import { API_SPACES_QUERY_KEY, API_TASKS_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "./query-keys";
+import { shouldRetryApiQuery } from "@/core/http/api-envelope";
+import { API_SPACES_QUERY_KEY, API_TASKS_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "@/shared/constants/query-keys";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,

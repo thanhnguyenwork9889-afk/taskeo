@@ -6,8 +6,8 @@
 // Sự kiện cả ngày theo ngày của `dueDate` (YYYY-MM-DD, cùng quy ước `dueDateToDb` / `dueDateFromDb`),
 // không gửi `timeZone`. `end.date` là **exclusive** theo Google nên bằng hạn chót + 1 ngày.
 
-import { addIsoDays } from "@/domain/calendar-window";
-import type { ISODate, Task } from "@/domain/types";
+import { addIsoDays } from "@/shared/utils/calendar-window";
+import type { ISODate, Task } from "@/shared/types/types";
 
 /** Mã lỗi 409: công việc chưa có hạn chót nên không bật lịch được. */
 export const NO_DUE_DATE_CODE = "no_due_date";

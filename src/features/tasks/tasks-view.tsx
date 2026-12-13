@@ -3,13 +3,13 @@
 import { useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
-import { internalLocation, searchWithout } from "@/components/layout/drive-notice";
-import { useUI } from "@/components/layout/ui-context";
+import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
+import { useUI } from "@/shared/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "@/domain/task-filters";
-import type { Task } from "@/domain/types";
-import { APP_NAME } from "@/config/app";
+import type { Task } from "@/shared/types/types";
+import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/store/workspace-store";
-import { control, cx, primaryButton } from "@/components/ui/styles";
+import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "./task-param";
 import { TaskDrawer } from "./task-drawer";
 import { TaskFiltersBar } from "./task-filters-bar";

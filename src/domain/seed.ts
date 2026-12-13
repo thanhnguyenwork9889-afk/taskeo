@@ -1,6 +1,6 @@
-import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/domain/calendar-events";
-import { addIsoDays, isoWeekday, startOfWeek } from "@/domain/calendar-window";
-import { addDays, toISODate } from "@/domain/dates";
+import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/calendar-events";
+import { addIsoDays, isoWeekday, startOfWeek } from "@/shared/utils/calendar-window";
+import { addDays, toISODate } from "@/shared/utils/dates";
 import type {
   Activity,
   CalendarEvent,
@@ -12,7 +12,7 @@ import type {
   TaskStatus,
   WorkspaceFile,
   WorkspaceState,
-} from "@/domain/types";
+} from "@/shared/types/types";
 
 // Dữ liệu mẫu cho chế độ demo, lấy từ prototype. Ngày tháng tính tương đối theo hôm nay.
 
@@ -75,7 +75,7 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 /**
  * Một sự kiện mẫu của trang Lịch, đặt theo **số ngày lệch so với thứ Hai** của tuần đang xem
  * nên dữ liệu luôn rơi đúng tuần người dùng mở. `start` rỗng nghĩa là sự kiện cả ngày.
- * Màu lấy từ bảng `EVENT_COLORS` của `domain/calendar-events.ts` để `isEventColor` nhận —
+ * Màu lấy từ bảng `EVENT_COLORS` của `shared/utils/calendar-events.ts` để `isEventColor` nhận —
  * `#4C91C9` / `#CB9840` của `SAMPLE_EVENTS` không thuộc bảng đó nên không dùng lại ở đây.
  */
 type RangeEventSeed = [

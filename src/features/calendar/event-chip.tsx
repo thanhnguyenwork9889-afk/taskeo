@@ -11,8 +11,8 @@
 // Chip **không bấm được**: mở sự kiện trên Google Calendar ngoài phạm vi T021, nên nó là `div`
 // chứ không phải `button` rỗng chức năng (đừng cho vào thứ tự tab một thứ không làm gì).
 
-import { ALL_DAY_LABEL } from "@/domain/calendar-events";
-import type { CalendarRangeEvent } from "@/domain/types";
+import { ALL_DAY_LABEL } from "@/shared/utils/calendar-events";
+import type { CalendarRangeEvent } from "@/shared/types/types";
 
 interface EventChipProps {
   event: CalendarRangeEvent;

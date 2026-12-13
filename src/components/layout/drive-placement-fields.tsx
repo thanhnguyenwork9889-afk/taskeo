@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCw } from "lucide-react";
-import { cx, field, secondaryButton } from "@/components/ui/styles";
+import { cx, field, secondaryButton } from "@/shared/components/ui/styles";
 import type { NamedOption } from "./create-doc-api";
 import type { DrivePlacement } from "./use-drive-placement";
 

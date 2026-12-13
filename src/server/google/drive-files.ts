@@ -8,12 +8,12 @@ import {
   DRIVE_FILE_CREATE_FIELDS,
   pickRawDriveFile,
   type RawDriveFile,
-} from "@/domain/drive-files";
-import type { DocKind } from "@/domain/types";
+} from "@/shared/utils/drive-files";
+import type { DocKind } from "@/shared/types/types";
 
-import { runWithDeadline } from "./deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
-import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
+import { runWithDeadline } from "@/core/google/deadline";
+import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 
 /**
  * Chỉ các trường cần để ánh xạ sang `DriveFileItem` (xem `toDriveFileItem`); `shortcutDetails` để

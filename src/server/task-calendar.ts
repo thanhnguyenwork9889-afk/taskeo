@@ -19,13 +19,13 @@ import "server-only";
 //
 // Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
 // kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
-import { activityRows, type NewActivityRow } from "@/domain/activity-record";
+import { activityRows, type NewActivityRow } from "@/shared/utils/activity-record";
 import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "@/domain/calendar-task-event";
-import { dueDateFromDb } from "@/domain/project-record";
-import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/domain/task-update-message";
-import type { Task } from "@/domain/types";
-import type { UpdateTaskInput } from "@/domain/validation";
-import { prisma } from "@/server/db";
+import { dueDateFromDb } from "@/shared/utils/project-record";
+import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
+import type { Task } from "@/shared/types/types";
+import type { UpdateTaskInput } from "@/shared/schemas/validation";
+import { prisma } from "@/core/db";
 import type {
   TaskCalendarEventChangeResult,
   UpsertTaskCalendarEventResult,

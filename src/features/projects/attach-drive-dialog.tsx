@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useUI } from "@/components/layout/ui-context";
-import { Modal } from "@/components/ui/modal";
-import type { Project } from "@/domain/types";
-import { driveUrlSchema } from "@/domain/validation";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { Modal } from "@/shared/components/ui/modal";
+import type { Project } from "@/shared/types/types";
+import { driveUrlSchema } from "@/shared/schemas/validation";
 import { kindFromDriveUrl } from "@/domain/workspace-actions";
-import { usePending } from "@/components/ui/use-pending";
+import { usePending } from "@/shared/hooks/use-pending";
 import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
-import { control, cx, field, primaryButton } from "@/components/ui/styles";
+import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
 /**
  * Chế độ demo: gắn file Drive có sẵn bằng cách dán liên kết, ghi vào store. Chế độ configured

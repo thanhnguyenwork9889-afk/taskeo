@@ -1,6 +1,6 @@
-import { tintForColor } from "@/domain/labels";
-import { completedAtFor } from "@/domain/task-completion";
-import type { Activity, Project, Space, Task, TaskStatus, WorkspaceState } from "@/domain/types";
+import { tintForColor } from "@/shared/constants/labels";
+import { completedAtFor } from "@/shared/utils/task-completion";
+import type { Activity, Project, Space, Task, TaskStatus, WorkspaceState } from "@/shared/types/types";
 import type { NewSpaceInput, NewTaskInput, ProjectChanges, SpaceChanges, TaskChanges } from "@/domain/workspace-actions";
 
 // Hàm thuần nối `WorkspaceState` với API ở chế độ configured (T029): ghép state từ 4 danh sách GET,
@@ -8,14 +8,14 @@ import type { NewSpaceInput, NewTaskInput, ProjectChanges, SpaceChanges, TaskCha
 // Không fetch, không React: lớp `store/` gọi các hàm này rồi tự gửi request.
 //
 // Quy ước của các hàm dựng request: chỉ gửi đúng các trường mà schema input của API nhận
-// (`create*/update*InputSchema` ở `domain/validation.ts`, đều `.strict()`), bỏ khoá `undefined`,
+// (`create*/update*InputSchema` ở `shared/schemas/validation.ts`, đều `.strict()`), bỏ khoá `undefined`,
 // trim tên / tiêu đề. Trả `null` khi không có gì để gửi (tên trống, PATCH rỗng) — khớp hàm demo
 // tương ứng ở `workspace-actions.ts` vốn trả lại state cũ trong các trường hợp đó.
 
 /** Nguồn dữ liệu của workspace: localStorage (demo), API (configured) hay chưa đăng nhập. */
 export type WorkspaceSource = "demo" | "api" | "signed-out";
 
-/** Phần của `ViewerInfo` (`components/layout/ui-context.tsx`) cần để chọn nguồn; `null` = chưa có phiên. */
+/** Phần của `ViewerInfo` (`shared/components/layout/ui-context.tsx`) cần để chọn nguồn; `null` = chưa có phiên. */
 export interface WorkspaceViewer {
   isDemo: boolean;
 }

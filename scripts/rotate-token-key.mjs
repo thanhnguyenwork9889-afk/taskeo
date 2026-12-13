@@ -15,13 +15,13 @@
 // Cần: DATABASE_URL, TOKEN_ENCRYPTION_KEY (khoá MỚI), TOKEN_ENCRYPTION_KEY_PREVIOUS (khoá CŨ).
 // Quy trình đầy đủ (thứ tự đặt biến, deploy, chạy script, bỏ khoá cũ): docs/08-deploy.md, mục đổi khoá.
 //
-// Logic nằm ở src/server/token-key-rotation.mts (thuần, đã có test); file này chỉ làm I/O.
+// Logic nằm ở src/core/ops/token-key-rotation.mts (thuần, đã có test); file này chỉ làm I/O.
 //
 // An toàn: không in token, khoá, ciphertext hay chuỗi kết nối (chỉ in host của database); lỗi lúc
 // chạy chỉ in tên lỗi và mã.
 
 import { PrismaClient } from "@prisma/client";
-import { errorLabel, formatSummary, rotateAccounts, rotationExitCode, validateRotationEnv } from "../src/server/token-key-rotation.mts";
+import { errorLabel, formatSummary, rotateAccounts, rotationExitCode, validateRotationEnv } from "../src/core/ops/token-key-rotation.mts";
 
 async function main() {
   let settings;

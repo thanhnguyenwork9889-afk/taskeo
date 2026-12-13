@@ -1,5 +1,10 @@
 # 04 · Kiến trúc và cấu trúc thư mục
 
+> **Đang chuyển sang kiến trúc module (T053).** Phase 2 đã xong: hạ tầng nằm ở `src/core/`, phần dùng chung ở
+> `src/shared/` (trước đây là `config/`, `components/ui/` và một phần `server/`, `domain/`, `components/layout/`).
+> Cây thư mục và bảng bên dưới còn mô tả vị trí cũ, sẽ viết lại ở Phase 4. Luật import mới: `core/` và `shared/`
+> không import `modules`, `app` hay các thư mục cũ; code giao diện không import phần server của `core/`.
+
 Code ứng dụng nằm trong `src/`, file cấu hình nằm ở gốc. Thư mục trong `src/` xếp theo **lớp**, từ thấp lên cao:
 
 ```

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { tintForColor } from "./labels";
+import { tintForColor } from "@/shared/constants/labels";
 import { createSeedState } from "./seed";
-import type { Task } from "./types";
-import { projectReadSchema, spaceReadSchema, taskReadSchema } from "./validation";
+import type { Task } from "@/shared/types/types";
+import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
   applyEntityChanges,
   applySpaceChanges,

@@ -1,4 +1,4 @@
-import type { SearchEntry, SearchGroupId, SearchGroupResult } from "@/domain/search";
+import type { SearchEntry, SearchGroupId, SearchGroupResult } from "@/shared/utils/search";
 
 // Các mảnh **thuần** của hộp thoại tìm kiếm Ctrl+K (T023 · P9). Tách khỏi `search-dialog.tsx` để
 // kiểm bằng unit test ở project `node` (`search-dialog-parts.test.ts`): id DOM cho

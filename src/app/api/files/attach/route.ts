@@ -1,7 +1,7 @@
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/domain/drive-files";
-import type { AttachFileResponse } from "@/domain/types";
-import { attachFileInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import type { AttachFileResponse } from "@/shared/types/types";
+import { attachFileInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   failWithCode,
@@ -11,7 +11,7 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
 // `@/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // `@/server/google/*`.

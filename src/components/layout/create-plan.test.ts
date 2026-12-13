@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WorkspaceState } from "@/domain/types";
+import type { WorkspaceState } from "@/shared/types/types";
 import { createdHref, createPlanFor, type CreateFormValues } from "./create-plan";
 
 const STATE: WorkspaceState = {

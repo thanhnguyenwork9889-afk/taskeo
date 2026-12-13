@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { signInWithGoogle } from "@/server/auth/actions";
-import { getAppEnv } from "@/config/app";
-import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/config/env";
-import { control, cx } from "@/components/ui/styles";
+import { getAppEnv } from "@/core/app";
+import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/core/env";
+import { control, cx } from "@/shared/components/ui/styles";
 import { MisconfiguredAlert } from "./misconfigured-alert";
 
 function GoogleLogo() {

@@ -16,7 +16,7 @@ import {
   updateSpace,
   updateTask,
 } from "./workspace-actions";
-import { workspaceStateSchema } from "./validation";
+import { workspaceStateSchema } from "@/shared/schemas/validation";
 
 const NOW = new Date(2026, 10, 23, 9, 0);
 

@@ -6,10 +6,10 @@ import "server-only";
 // Đây là ngoại lệ duy nhất cho phép access token rời server (docs/02-google-cloud.md): route
 // `GET /api/drive/picker-token` trả nó cho Google Picker. Token mang mọi scope đã cấp, nên:
 // chỉ lấy khi user bấm, `Cache-Control: no-store`, không bao giờ log.
-import { runWithDeadline } from "./deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
-import { hasGoogleScope } from "./granted-scopes";
-import { GOOGLE_SCOPES } from "./scopes";
+import { runWithDeadline } from "@/core/google/deadline";
+import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { hasGoogleScope } from "@/core/google/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 /** Hạn tổng cho kiểm tra scope → lấy client → (refresh) access token. */
 export const PICKER_TOKEN_TIMEOUT_MS = 10_000;
@@ -34,7 +34,7 @@ export interface PickerTokenDeps {
 export const defaultDeps: PickerTokenDeps = {
   hasDriveScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.drive),
   async getAccessToken(userId) {
-    const { getGoogleAuth } = await import("./client");
+    const { getGoogleAuth } = await import("@/core/google/client");
     const auth = await getGoogleAuth(userId);
     // Hết hạn thì thư viện refresh; listener "tokens" trong `getGoogleAuth` lưu token mới vào DB.
     const { token } = await auth.getAccessToken();

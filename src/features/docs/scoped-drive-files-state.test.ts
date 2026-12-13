@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { driveFilesQueryKey } from "@/components/layout/query-keys";
-import type { DriveFileItem } from "@/domain/types";
+import { driveFilesQueryKey } from "@/shared/constants/query-keys";
+import type { DriveFileItem } from "@/shared/types/types";
 import type { DriveFilesViewState } from "./drive-files-state";
 import {
   driveFileCountLabel,

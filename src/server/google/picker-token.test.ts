@@ -5,15 +5,15 @@ const mocks = vi.hoisted(() => ({
   getGoogleAuth: vi.fn(),
 }));
 
-vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
-vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
+vi.mock("@/core/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
 import {
   PICKER_TOKEN_TIMEOUT_MS,
   getPickerAccessToken,
   type PickerTokenDeps,
 } from "./picker-token";
-import { GOOGLE_SCOPES } from "./scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";

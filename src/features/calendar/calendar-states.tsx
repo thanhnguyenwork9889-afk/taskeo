@@ -2,9 +2,9 @@
 
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { CalendarConnectPrompt } from "@/components/layout/calendar-connect-prompt";
-import type { CalendarView } from "@/domain/calendar-window";
-import { CALENDAR_VIEW_LABEL } from "@/domain/labels";
-import { card, cx, secondaryButton } from "@/components/ui/styles";
+import type { CalendarView } from "@/shared/utils/calendar-window";
+import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
+import { card, cx, secondaryButton } from "@/shared/components/ui/styles";
 import { calendarErrorInfo } from "./calendar-events-state";
 import { CELL_MIN_HEIGHT } from "./day-cell";
 import { WeekdayHeader } from "./week-grid";
@@ -74,7 +74,7 @@ export function CalendarRangeError({ onRetry, retrying, error }: CalendarRangeEr
 /**
  * Câu cho cửa sổ không có sự kiện nào; đứng **dưới lưới rỗng**, không thay lưới.
  *
- * Ở lại đây, không về `domain/labels.ts`: đây là câu văn của riêng một trạng thái trên trang
+ * Ở lại đây, không về `shared/constants/labels.ts`: đây là câu văn của riêng một trạng thái trên trang
  * Lịch, không phải nhãn của giá trị `CalendarView` (nhãn đó là `CALENDAR_VIEW_LABEL`).
  */
 const EMPTY_WINDOW_MESSAGE: Record<CalendarView, string> = {

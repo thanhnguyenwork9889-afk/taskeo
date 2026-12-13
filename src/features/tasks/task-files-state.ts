@@ -1,4 +1,4 @@
-import { ApiEnvelopeError } from "@/components/layout/api-envelope";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
 import { PickerLoadError } from "@/components/layout/google-picker";
 import {
@@ -6,9 +6,9 @@ import {
   INVALID_TARGET_CODE,
   PICKER_NOT_CONFIGURED_CODE,
   driveTargetId,
-} from "@/domain/drive-files";
+} from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/domain/task-files";
-import type { DriveFileItem } from "@/domain/types";
+import type { DriveFileItem } from "@/shared/types/types";
 
 // Logic thuần cho phần "Tài liệu liên kết" trong drawer công việc ở chế độ configured (T033 · P5).
 // Tách khỏi component để test ở project `node`; phần nối dây test ở tầng jsdom.

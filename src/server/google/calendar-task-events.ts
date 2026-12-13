@@ -23,10 +23,10 @@ import {
   type TaskCalendarEventBody,
 } from "@/domain/calendar-task-event";
 
-import { runWithDeadline } from "./deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
-import { hasGoogleScope } from "./granted-scopes";
-import { GOOGLE_SCOPES } from "./scopes";
+import { runWithDeadline } from "@/core/google/deadline";
+import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { hasGoogleScope } from "@/core/google/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 /** Hạn tổng cho cả chuỗi kiểm scope → lấy client → (patch → patch-khôi phục → insert → patch-khôi phục). */
 export const CALENDAR_WRITE_TOTAL_TIMEOUT_MS = 10_000;
@@ -89,7 +89,7 @@ export interface CalendarTaskEventsDeps {
 export const defaultDeps: CalendarTaskEventsDeps = {
   hasCalendarEventsScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.calendarEvents),
   async getCalendar(userId) {
-    const { getGoogleAuth } = await import("./client");
+    const { getGoogleAuth } = await import("@/core/google/client");
     const auth = await getGoogleAuth(userId);
     const { google } = await import("googleapis");
     // retry: false — không để gaxios tự thử lại làm request treo quá hạn tổng.

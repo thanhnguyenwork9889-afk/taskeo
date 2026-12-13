@@ -1,6 +1,6 @@
-import { isEventColor } from "@/domain/calendar-events";
-import type { CalendarRangeEvent, ISODate } from "@/domain/types";
-import { projectDueDateSchema } from "@/domain/validation";
+import { isEventColor } from "@/shared/utils/calendar-events";
+import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
+import { projectDueDateSchema } from "@/shared/schemas/validation";
 
 // Gọi `GET /api/calendar/events` từ trình duyệt (T021). Không import server/: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây, theo khuôn `features/dashboard/today-calendar-api.ts`.
@@ -64,7 +64,7 @@ function isIsoDate(value: unknown): value is ISODate {
 
 /**
  * 5 trường chuỗi bắt buộc của `CalendarEvent`, `allDay` nếu có phải boolean, `color` phải là một
- * màu trong bảng của `domain/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không
+ * màu trong bảng của `shared/utils/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không
  * nhận chuỗi lạ), và `date` / `endDate` phải đúng `YYYY-MM-DD`.
  */
 function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {

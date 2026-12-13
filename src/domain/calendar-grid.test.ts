@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarWindow } from "./calendar-window";
+import { calendarWindow } from "@/shared/utils/calendar-window";
 import {
   CELL_EVENT_LIMIT,
   EMPTY_DAY_EVENTS,
@@ -7,7 +7,7 @@ import {
   eventsByDay,
   type CalendarDayEvents,
 } from "./calendar-grid";
-import type { CalendarRangeEvent, ISODate } from "@/domain/types";
+import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 
 /** Tuần đã ghim: 30/11/2026 là thứ Hai, 06/12/2026 là Chủ nhật cùng tuần. */
 const WEEK = calendarWindow("week", "2026-12-02");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import { ApiEnvelopeError } from "./api-envelope";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import {
   moveSelection,
   pickSearchError,

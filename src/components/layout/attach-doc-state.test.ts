@@ -4,7 +4,7 @@ import {
   DRIVE_NOT_CONNECTED_CODE,
   INVALID_TARGET_CODE,
   PICKER_NOT_CONFIGURED_CODE,
-} from "@/domain/drive-files";
+} from "@/shared/utils/drive-files";
 import {
   attachButtonLabel,
   attachDialogState,

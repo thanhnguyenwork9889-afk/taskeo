@@ -2,9 +2,9 @@
 
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { invalidateDriveFileLists } from "@/components/layout/invalidate-drive-files";
-import { useUI } from "@/components/layout/ui-context";
-import { unlinkedMessage } from "@/domain/labels";
-import type { DriveFileItem } from "@/domain/types";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { unlinkedMessage } from "@/shared/constants/labels";
+import type { DriveFileItem } from "@/shared/types/types";
 import { unlinkDriveFile } from "./drive-files-api";
 import { unlinkErrorMessage, unlinkErrorRefreshesList } from "./unlink-drive-file-state";
 

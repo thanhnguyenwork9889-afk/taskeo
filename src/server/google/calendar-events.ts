@@ -16,15 +16,15 @@ import {
   TODAY_EVENTS_LIMIT,
   toRangeCalendarEvents,
   toTodayCalendarEvents,
-} from "@/domain/calendar-events";
-import type { CalendarEvent, CalendarRangeEvent } from "@/domain/types";
+} from "@/shared/utils/calendar-events";
+import type { CalendarEvent, CalendarRangeEvent } from "@/shared/types/types";
 
-import { runWithDeadline } from "./deadline";
+import { runWithDeadline } from "@/core/google/deadline";
 // `classifyDriveError` / `driveErrorLogFields` / `isSilentDriveError` phân loại lỗi gaxios và lỗi
 // của `./client` nói chung (không riêng Drive), nên dùng lại nguyên vẹn cho Calendar.
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
-import { hasGoogleScope } from "./granted-scopes";
-import { GOOGLE_SCOPES } from "./scopes";
+import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { hasGoogleScope } from "@/core/google/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 /** Hạn tổng cho cả chuỗi kiểm tra scope → lấy client → đọc sự kiện. */
 export const CALENDAR_TOTAL_TIMEOUT_MS = 10_000;
@@ -65,7 +65,7 @@ export interface CalendarEventsDeps {
 export const defaultDeps: CalendarEventsDeps = {
   hasCalendarScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.calendarRead),
   async getCalendar(userId) {
-    const { getGoogleAuth } = await import("./client");
+    const { getGoogleAuth } = await import("@/core/google/client");
     const auth = await getGoogleAuth(userId);
     const { google } = await import("googleapis");
     // retry: false — googleapis mặc định retry GET khi 5xx/429, làm request đọc lịch treo quá hạn tổng.
@@ -75,7 +75,7 @@ export const defaultDeps: CalendarEventsDeps = {
 
 /**
  * Cửa sổ nửa mở `[timeMin, timeMax)` để hỏi Google. Một ngày: `dayRangeInTimeZone`;
- * nhiều ngày (tuần / tháng): `rangeInTimeZone` — cả hai ở `@/domain/time-zone`.
+ * nhiều ngày (tuần / tháng): `rangeInTimeZone` — cả hai ở `@/shared/utils/time-zone`.
  */
 export interface CalendarWindow {
   /** Múi giờ IANA của thiết bị user: biên ngày và giờ hiển thị đều theo múi giờ này. */
@@ -108,7 +108,7 @@ export type TodayEventsResult = CalendarEventsOutcome<CalendarEvent>;
 export type RangeEventsResult = CalendarEventsOutcome<CalendarRangeEvent, { truncated: boolean }>;
 
 /**
- * Phần khác nhau giữa hai hàm xuất. `toEvents` là hàm thuần của `@/domain/calendar-events`:
+ * Phần khác nhau giữa hai hàm xuất. `toEvents` là hàm thuần của `@/shared/utils/calendar-events`:
  * tự lọc phần tử lạ, tự cắt theo `limit` mặc định khớp `maxResults`, không bao giờ ném.
  */
 interface CalendarReadSpec<T extends CalendarEvent> {

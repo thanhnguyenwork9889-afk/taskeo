@@ -1,9 +1,9 @@
-import type { ISODate } from "@/domain/types";
+import type { ISODate } from "@/shared/types/types";
 import { fetchCalendarEvents, shouldRetryCalendarEvents, type CalendarEventsPage } from "./calendar-events-api";
 
 // Tuỳ chọn TanStack Query cho lưới trang Lịch (T021). Tách khỏi hook để test được
 // "demo / chưa cấp quyền Calendar thì không gọi API" mà không cần React.
-// Key nằm ngay đây (không ở `components/layout/query-keys.ts`) vì chỉ trang Lịch dùng:
+// Key nằm ngay đây (không ở `shared/constants/query-keys.ts`) vì chỉ trang Lịch dùng:
 // không có bên nào ngoài `features/calendar` cần invalidate cửa sổ lịch.
 
 /** Sự kiện của một cửa sổ ít đổi trong một lượt xem; 5 phút để đổi cửa sổ qua lại không gọi lại API. */

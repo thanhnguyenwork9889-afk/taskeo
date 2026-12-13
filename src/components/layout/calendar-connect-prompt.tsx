@@ -4,8 +4,8 @@ import { useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays } from "lucide-react";
 import { connectGoogleCalendar } from "@/server/auth/actions";
-import { cx, primaryButton } from "@/components/ui/styles";
-import { currentLocation } from "./drive-status";
+import { cx, primaryButton } from "@/shared/components/ui/styles";
+import { currentLocation } from "@/shared/utils/drive-status";
 
 // Lời mời cấp quyền Google Calendar (T020, chuyển từ `features/dashboard` ở T021 để trang Lịch làm việc dùng lại).
 // Riêng với `DriveConnectPrompt`: khác scope, khác server action, nên hai file đứng cạnh nhau chứ không gộp.

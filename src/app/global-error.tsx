@@ -1,7 +1,7 @@
 "use client";
 
-import { ErrorFallback } from "@/components/ui/error-fallback";
-import { ERROR_BOUNDARY_LABELS } from "@/domain/labels";
+import { ErrorFallback } from "@/shared/components/ui/error-fallback";
+import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 import { inter } from "./fonts";
 import "./globals.css";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ApiRequestError } from "./drive-files-api";
 import { UNLINK_ERROR_MESSAGES, unlinkErrorMessage, unlinkErrorRefreshesList } from "./unlink-drive-file-state";
 

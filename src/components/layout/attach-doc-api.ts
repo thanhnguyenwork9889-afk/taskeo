@@ -1,5 +1,5 @@
-import type { DriveFileItem, PickerTokenResponse } from "@/domain/types";
-import { isTimeoutSignal, withEitherSignal } from "./abort-signal";
+import type { DriveFileItem, PickerTokenResponse } from "@/shared/types/types";
+import { isTimeoutSignal, withEitherSignal } from "@/core/http/abort-signal";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, fileFromBody, requestJson } from "./create-doc-api";
 
 // Gọi API cho hộp thoại "Gắn file từ Drive" ở chế độ configured (T018): `GET /api/drive/picker-token`,

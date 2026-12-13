@@ -1,9 +1,9 @@
 import { connection } from "next/server";
-import { readPickerConfig } from "@/config/env";
-import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/domain/drive-files";
-import type { PickerTokenResponse } from "@/domain/types";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/server/http";
+import { readPickerConfig } from "@/core/env";
+import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
+import type { PickerTokenResponse } from "@/shared/types/types";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/server/google/picker-token` được import động: chế độ demo (503) và thiếu cấu hình Picker
 // không khởi tạo Prisma và không nạp `@/server/google/*`.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import { API_FALLBACK_MESSAGE, ApiEnvelopeError } from "./api-envelope";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { API_FALLBACK_MESSAGE, ApiEnvelopeError } from "@/core/http/api-envelope";
 import {
   SEARCH_FILE_LIMIT,
   fetchSearchFiles,

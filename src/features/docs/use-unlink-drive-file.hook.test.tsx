@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { hashKey, type InvalidateOptions, type InvalidateQueryFilters, type QueryKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { DRIVE_FILES_QUERY_KEY } from "@/components/layout/query-keys";
+import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
 import { SEARCH_FILES_QUERY_KEY } from "@/components/layout/search-query";
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { deferred, errorResponse, jsonResponse, pickerHookShell, stubRoutes, type FetchHandler } from "@/test/fake-picker";

@@ -1,10 +1,10 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/domain/labels";
+import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import { DUE_FILTER_LABEL, type TaskFilters } from "@/domain/task-filters";
-import type { Project, Space } from "@/domain/types";
-import { card, cx, field } from "@/components/ui/styles";
+import type { Project, Space } from "@/shared/types/types";
+import { card, cx, field } from "@/shared/components/ui/styles";
 
 interface TaskFiltersBarProps {
   filters: TaskFilters;

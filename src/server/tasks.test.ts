@@ -21,7 +21,7 @@ const { db, tx } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/server/db", () => ({ prisma: db }));
+vi.mock("@/core/db", () => ({ prisma: db }));
 
 import { createTask, deleteTask, getTask, listTasks, MAX_TASKS_PER_USER, updateTask } from "./tasks";
 

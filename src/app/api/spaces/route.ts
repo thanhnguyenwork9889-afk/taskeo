@@ -1,7 +1,7 @@
 import { connection } from "next/server";
-import { createSpaceInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, handleUnexpected, ok, readJson, unauthorized, unavailable, validationError } from "@/server/http";
+import { createSpaceInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, handleUnexpected, ok, readJson, unauthorized, unavailable, validationError } from "@/core/http/api-response";
 
 // `@/server/spaces` được import động: chế độ demo (503) không khởi tạo Prisma.
 

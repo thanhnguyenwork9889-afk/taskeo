@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
-import { DEFAULT_TIME_ZONE, dayRangeInTimeZone } from "@/domain/time-zone";
-import type { CalendarEvent } from "@/domain/types";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
+import { DEFAULT_TIME_ZONE, dayRangeInTimeZone } from "@/shared/utils/time-zone";
+import type { CalendarEvent } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverCalendarEventsModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();

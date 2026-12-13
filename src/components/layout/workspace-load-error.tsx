@@ -1,8 +1,8 @@
 "use client";
 
 import { AlertTriangle, RotateCw } from "lucide-react";
-import { secondaryButton } from "@/components/ui/styles";
-import { ERROR_BOUNDARY_LABELS } from "@/domain/labels";
+import { secondaryButton } from "@/shared/components/ui/styles";
+import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 
 // Khối lỗi khi một GET workspace (`/api/spaces|projects|tasks|activities`) thất bại lúc chưa có dữ
 // liệu (T029 · P5). Chiếm chỗ của cả shell vì sidebar / topbar / trang đều đọc `useWorkspace()`.

@@ -1,11 +1,11 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ATTACHED_LABEL } from "@/domain/labels";
+import { ATTACHED_LABEL } from "@/shared/constants/labels";
 import { buildAttachFileBody, postAttachFile } from "./attach-doc-api";
 import { attachErrorMessage, type AttachPhase } from "./attach-doc-state";
 import { invalidateDriveFileLists } from "./invalidate-drive-files";
-import { useUI } from "./ui-context";
+import { useUI } from "@/shared/components/layout/ui-context";
 import { useDrivePicker } from "./use-drive-picker";
 
 // Luồng "Chọn từ Google Drive" của hộp thoại gắn file (T018, configured). Phần Picker (nạp script, token,

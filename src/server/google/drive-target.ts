@@ -8,20 +8,20 @@ import {
   DRIVE_TARGET_FIELDS,
   docKindFromMime,
   toDriveFileName,
-} from "@/domain/drive-files";
-import type { DocKind } from "@/domain/types";
-import { DRIVE_FILE_ID_PATTERN } from "@/domain/validation";
+} from "@/shared/utils/drive-files";
+import type { DocKind } from "@/shared/types/types";
+import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
 
-import { runWithDeadline } from "./deadline";
+import { runWithDeadline } from "@/core/google/deadline";
 import {
   classifyDriveError,
   driveErrorLogFields,
   driveErrorReason,
   isDriveFileUnavailable,
   isSilentDriveError,
-} from "./drive-errors";
-import type { DriveFilesClient } from "./drive-folders";
-import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
+} from "@/core/google/drive-errors";
+import type { DriveFilesClient } from "@/core/google/drive-folders";
+import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 
 const RESOLVE_LOG_MESSAGE = "[google/drive] Không đọc được file Drive để gắn vào công việc";
 const FORBIDDEN_LOG_MESSAGE = "[google/drive] Không đọc được file đích (403, kiểm tra appId Google Picker)";

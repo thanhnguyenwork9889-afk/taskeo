@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { CalendarDays, Plus } from "lucide-react";
-import { matchesQuery, useUI } from "@/components/layout/ui-context";
-import { OverdueBadge, StatusBadge } from "@/components/ui/badges";
-import { TaskCheckbox } from "@/components/ui/task-checkbox";
-import { isOverdue, relativeDayLabel } from "@/domain/dates";
-import type { Task, TaskStatus } from "@/domain/types";
+import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
+import { OverdueBadge, StatusBadge } from "@/shared/components/ui/badges";
+import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
+import { isOverdue, relativeDayLabel } from "@/shared/utils/dates";
+import type { Task, TaskStatus } from "@/shared/types/types";
 import { useWorkspace, useWorkspaceActions } from "@/store/workspace-store";
-import { card, control, cx } from "@/components/ui/styles";
+import { card, control, cx } from "@/shared/components/ui/styles";
 
 const TABS: { label: string; status: TaskStatus | null }[] = [
   { label: "Tất cả", status: null },

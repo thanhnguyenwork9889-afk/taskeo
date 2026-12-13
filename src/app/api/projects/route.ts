@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { getApiUserId } from "@/server/auth/session";
-import { handleUnexpected, ok, unauthorized, unavailable } from "@/server/http";
+import { getApiUserId } from "@/core/auth/session";
+import { handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
 

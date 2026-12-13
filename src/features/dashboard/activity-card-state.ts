@@ -1,6 +1,6 @@
-import { startOfLocalDayIso } from "@/domain/dates";
+import { startOfLocalDayIso } from "@/shared/utils/dates";
 import { completionWindowStart } from "@/domain/stats";
-import type { Activity, ISODate } from "@/domain/types";
+import type { Activity, ISODate } from "@/shared/types/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 
 // Chọn trạng thái cho thẻ "Hoạt động của tôi" (T022). Thẻ cần **hai** query (công việc + hoạt động)

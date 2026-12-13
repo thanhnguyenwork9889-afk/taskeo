@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { WorkspaceState } from "@/domain/types";
+import type { WorkspaceState } from "@/shared/types/types";
 import { ApiWorkspaceProvider } from "./workspace-api-provider";
 import type { WorkspaceActions, WorkspaceCapabilities } from "./workspace-context";
 import { DemoWorkspaceProvider } from "./demo-workspace-provider";

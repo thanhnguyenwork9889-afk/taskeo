@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSeedState } from "./seed";
 import { completionsByDay, summarizeTasks } from "./stats";
 import { EMPTY_FILTERS, filterTasks } from "./task-filters";
-import { driveUrlSchema } from "./validation";
+import { driveUrlSchema } from "@/shared/schemas/validation";
 import { toggleTaskDone } from "./workspace-actions";
 
 const NOW = new Date(2026, 10, 23, 9, 0);

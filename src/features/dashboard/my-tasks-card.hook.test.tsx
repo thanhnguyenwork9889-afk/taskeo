@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { toISODate } from "@/domain/dates";
+import { toISODate } from "@/shared/utils/dates";
 import { RENDER_NOW, renderInShell } from "@/test/render";
 import { MyTasksCard } from "./my-tasks-card";
 

@@ -1,4 +1,4 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ApiRequestError } from "./drive-files-api";
 import { SESSION_EXPIRED_MESSAGE } from "./drive-files-state";
 

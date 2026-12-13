@@ -2,15 +2,15 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { Suspense, useMemo, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchGroupId } from "@/domain/search";
-import type { DriveFileItem, Task } from "@/domain/types";
+import type { SearchGroupId } from "@/shared/utils/search";
+import type { DriveFileItem, Task } from "@/shared/types/types";
 import { createTask } from "@/domain/workspace-actions";
 import { updateWorkspace } from "@/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, RENDER_NOW } from "@/test/render";
 import type { NamedOption } from "./create-doc-api";
 import { SearchDialog } from "./search-dialog";
-import { UIContext, useUI, type ViewerInfo } from "./ui-context";
+import { UIContext, useUI, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { useApiSearchResults, useDemoSearchResults } from "./use-search-data";
 
 // Chế độ demo của hộp thoại tìm kiếm **không gửi request nào** (T024 · P2).

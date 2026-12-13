@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOC_KIND_MIME, DRIVE_FILE_UNNAMED, DRIVE_SHORTCUT_MIME } from "./drive-files";
+import { DOC_KIND_MIME, DRIVE_FILE_UNNAMED, DRIVE_SHORTCUT_MIME } from "@/shared/utils/drive-files";
 import {
   MAX_FILES_PER_TASK,
   TOO_MANY_FILES_CODE,

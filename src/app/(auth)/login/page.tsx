@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, FileText, FolderOpen, LayoutGrid } from "lucide-react";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME } from "@/core/app";
 import { LoginAuthPanel, LoginAuthPanelFallback } from "./login-auth-panel";
 
 export default function LoginPage() {

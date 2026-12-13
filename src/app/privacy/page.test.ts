@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { GOOGLE_SCOPES } from "@/server/google/scopes";
+import { GOOGLE_SCOPES } from "@/core/google/scopes";
 import { metadata } from "./page";
 
 const readSource = (relative: string) => readFileSync(path.resolve(import.meta.dirname, relative), "utf8");

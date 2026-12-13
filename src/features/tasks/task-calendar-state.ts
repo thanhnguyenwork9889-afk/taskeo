@@ -1,4 +1,4 @@
-import type { ISODate } from "@/domain/types";
+import type { ISODate } from "@/shared/types/types";
 
 // Chọn cách hiển thị công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc (T030 · P6).
 // Hàm thuần để test ở project `node`; phần nối dây (form, request, toast) test ở `task-drawer.hook.test.tsx`.

@@ -4,10 +4,10 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Bell, ChevronDown, Menu, Plus, Search } from "lucide-react";
-import { isOverdue } from "@/domain/dates";
+import { isOverdue } from "@/shared/utils/dates";
 import { useWorkspace } from "@/store/workspace-store";
-import { control, cx, field, primaryButton } from "@/components/ui/styles";
-import { useUI, useViewer } from "./ui-context";
+import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { useSignOut } from "./use-sign-out";
 
 type Panel = "notifications" | "profile" | null;

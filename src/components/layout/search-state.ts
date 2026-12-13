@@ -1,6 +1,6 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import { normalizeSearchText, SEARCH_GROUP_ORDER, type SearchGroupId } from "@/domain/search";
-import { ApiEnvelopeError } from "./api-envelope";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { normalizeSearchText, SEARCH_GROUP_ORDER, type SearchGroupId } from "@/shared/utils/search";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
 
 // Chọn trạng thái cho hộp thoại tìm kiếm Ctrl+K (T023). Toàn bộ là hàm thuần: không React, không
 // I/O, không đọc đồng hồ — hook P8 chỉ việc gom `useQuery` lại rồi hỏi mấy hàm dưới đây.

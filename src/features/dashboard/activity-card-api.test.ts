@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Activity, Task } from "@/domain/types";
-import { ACTIVITY_LIST_MAX, TASK_TITLE_MAX } from "@/domain/validation";
+import type { Activity, Task } from "@/shared/types/types";
+import { ACTIVITY_LIST_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import {
   ACTIVITIES_PATH,
   ActivityCardRequestError,

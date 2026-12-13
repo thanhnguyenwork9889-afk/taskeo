@@ -1,14 +1,14 @@
 "use client";
 
 import { Suspense } from "react";
-import { matchesQuery, useUI, useViewer } from "@/components/layout/ui-context";
+import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { FileRow } from "@/features/docs/file-row";
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "@/features/docs/drive-files-states";
 import { driveFileSubtitle } from "@/features/docs/drive-files-state";
 import { useDriveFileList } from "@/features/docs/use-drive-files";
-import { SectionHeading } from "@/components/ui/section-heading";
+import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { useWorkspace } from "@/store/workspace-store";
-import { card, cx } from "@/components/ui/styles";
+import { card, cx } from "@/shared/components/ui/styles";
 
 const RECENT_LIMIT = 4;
 /**

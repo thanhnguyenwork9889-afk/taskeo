@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/domain/types";
-import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/domain/validation";
+import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
+import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/store/workspace-store";
 import { PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";

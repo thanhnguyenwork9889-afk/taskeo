@@ -2,12 +2,12 @@ import "server-only";
 
 // Phạm vi nạp như `drive-shortcuts.ts`: `./client` và `googleapis` chỉ được import động trong
 // `defaultDeps.getDrive`, sau khi đã thấy scope `drive.file`.
-import { DRIVE_TARGET_STATE_FIELDS } from "@/domain/drive-files";
+import { DRIVE_TARGET_STATE_FIELDS } from "@/shared/utils/drive-files";
 
-import { runWithDeadline } from "./deadline";
-import { classifyDriveError, isDriveFileUnavailable, isSilentDriveError } from "./drive-errors";
-import type { DriveFilesClient } from "./drive-folders";
-import { defaultDeps, type DriveProvisionDeps } from "./drive-provision";
+import { runWithDeadline } from "@/core/google/deadline";
+import { classifyDriveError, isDriveFileUnavailable, isSilentDriveError } from "@/core/google/drive-errors";
+import type { DriveFilesClient } from "@/core/google/drive-folders";
+import { defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { logFields } from "./drive-target";
 
 const LOG_MESSAGE = "[google/drive] Không kiểm được file đích của lối tắt";

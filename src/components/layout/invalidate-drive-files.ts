@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { driveFileListKeys } from "./query-keys";
+import { driveFileListKeys } from "@/shared/constants/query-keys";
 
 /**
  * Làm mới mọi danh sách file Drive — trang `/docs` lẫn hộp thoại Ctrl+K (T037). Chỉ resolve sau khi

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/domain/types";
+import type { DriveFileItem } from "@/shared/types/types";
 import { deferred, jsonResponse } from "@/test/fake-picker";
 import { fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";

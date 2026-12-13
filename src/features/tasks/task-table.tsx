@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { useUI } from "@/components/layout/ui-context";
-import { DueDate, PriorityBadge, StatusBadge } from "@/components/ui/badges";
-import { TaskCheckbox } from "@/components/ui/task-checkbox";
-import { TASK_STATUSES } from "@/domain/labels";
-import type { Project, Space, Task, TaskStatus } from "@/domain/types";
+import { useUI } from "@/shared/components/layout/ui-context";
+import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
+import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
+import { TASK_STATUSES } from "@/shared/constants/labels";
+import type { Project, Space, Task, TaskStatus } from "@/shared/types/types";
 import { useWorkspaceActions } from "@/store/workspace-store";
-import { card, control, cx } from "@/components/ui/styles";
+import { card, control, cx } from "@/shared/components/ui/styles";
 
 export interface TaskViewProps {
   tasks: Task[];

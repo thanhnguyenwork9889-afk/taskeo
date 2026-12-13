@@ -1,6 +1,6 @@
-import { DRIVE_FILE_ID_PATTERN } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, handleUnexpected, isValidRouteId, unauthorized, unavailable } from "@/server/http";
+import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, handleUnexpected, isValidRouteId, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma.
 

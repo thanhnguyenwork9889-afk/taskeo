@@ -1,5 +1,5 @@
-import { isEventColor } from "@/domain/calendar-events";
-import type { CalendarEvent } from "@/domain/types";
+import { isEventColor } from "@/shared/utils/calendar-events";
+import type { CalendarEvent } from "@/shared/types/types";
 
 // Gọi `GET /api/calendar/today` từ trình duyệt (T020). Không import server/: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây, theo khuôn `features/docs/drive-files-api.ts`.
@@ -40,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * 5 trường chuỗi bắt buộc, `allDay` nếu có phải boolean, và `color` phải là một màu trong bảng
- * của `domain/calendar-events`: `color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ.
+ * của `shared/utils/calendar-events`: `color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ.
  */
 function isCalendarEvent(value: unknown): value is CalendarEvent {
   if (!isRecord(value)) return false;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flattenSearchHits, SEARCH_GROUP_ORDER, type SearchEntry, type SearchGroupId, type SearchGroupResult } from "@/domain/search";
+import { flattenSearchHits, SEARCH_GROUP_ORDER, type SearchEntry, type SearchGroupId, type SearchGroupResult } from "@/shared/utils/search";
 import {
   SEARCH_LISTBOX_ID,
   searchActiveOptionId,

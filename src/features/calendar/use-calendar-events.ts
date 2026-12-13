@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { useUI, useViewer } from "@/components/layout/ui-context";
+import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { calendarCells, eventsByDay, type CalendarCell, type CalendarDayEvents } from "@/domain/calendar-grid";
-import { calendarWindow, type CalendarWindowRange } from "@/domain/calendar-window";
+import { calendarWindow, type CalendarWindowRange } from "@/shared/utils/calendar-window";
 import { sampleRangeEvents } from "@/domain/seed";
-import { deviceTimeZone } from "@/domain/time-zone";
-import type { CalendarRangeEvent, ISODate } from "@/domain/types";
+import { deviceTimeZone } from "@/shared/utils/time-zone";
+import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 import { calendarEventsQueryOptions } from "./calendar-events-query";
 import { calendarTruncated, calendarViewState, type CalendarViewState } from "./calendar-events-state";
 import { parseCalendarDateParam, parseCalendarViewParam, type CalendarUrlParams } from "./calendar-params";
@@ -85,7 +85,7 @@ export function useCalendarEvents({ window }: CalendarWindowParams): CalendarEve
   const { today } = useUI();
   // `useState` chứ không `useMemo`: múi giờ thiết bị là thứ đọc **một lần** rồi không đổi trong
   // vòng đời trang, còn `useMemo` chỉ là gợi ý (React được phép bỏ cache và tính lại). Mỗi lần
-  // tính lại là một `Intl.DateTimeFormat` mới (~34 KB native, xem `domain/time-zone.ts`) và
+  // tính lại là một `Intl.DateTimeFormat` mới (~34 KB native, xem `shared/utils/time-zone.ts`) và
   // không có gì bảo đảm chuỗi cũ được giữ cho query key.
   const [timeZone] = useState(deviceTimeZone);
   const result = useQuery(

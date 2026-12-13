@@ -1,7 +1,7 @@
-import { addIsoDays, calendarWindow, type CalendarView } from "@/domain/calendar-window";
-import { CALENDAR_VIEW_LABEL } from "@/domain/labels";
-import type { ISODate } from "@/domain/types";
-import { projectDueDateSchema } from "@/domain/validation";
+import { addIsoDays, calendarWindow, type CalendarView } from "@/shared/utils/calendar-window";
+import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
+import type { ISODate } from "@/shared/types/types";
+import { projectDueDateSchema } from "@/shared/schemas/validation";
 
 // Parser `?view=` / `?date=` của trang /calendar, dùng chung cho server và client (T021, khuôn
 // `features/docs/docs-params.ts`): `generateMetadata` trong app/(app)/calendar/page.tsx đọc
@@ -28,7 +28,7 @@ export const CALENDAR_VIEWS: readonly CalendarView[] = ["week", "month"];
 /**
  * Tiêu đề khi URL không mang ngày neo (`?date=` vắng hoặc không hợp lệ).
  *
- * Ở lại đây, không về `domain/labels.ts`: đây là tiêu đề của riêng trang `/calendar` (một câu
+ * Ở lại đây, không về `shared/constants/labels.ts`: đây là tiêu đề của riêng trang `/calendar` (một câu
  * hoàn chỉnh cho `<h1>` / `<title>`), không phải nhãn của giá trị enum — đúng lệ
  * `docs-params.ts` giữ `DOCS_LIBRARY_TITLE` tại chỗ và chỉ lấy `DOC_KIND_LABEL` từ `labels.ts`.
  */
@@ -64,7 +64,7 @@ export function parseCalendarViewParam(value: string | string[] | null | undefin
  * Giá trị `?date=` → ngày neo. Chỉ nhận `YYYY-MM-DD` là ngày **có thật** (chặn `2026-02-29`,
  * `2026-13-40`) với năm 1900–2100; thiếu, rác, hoặc gửi lặp → `null`, tức neo vào hôm nay.
  *
- * Dùng lại `projectDueDateSchema` (`domain/validation.ts`) vì luật trùng khít: cùng regex
+ * Dùng lại `projectDueDateSchema` (`shared/schemas/validation.ts`) vì luật trùng khít: cùng regex
  * `YYYY-MM-DD`, cùng phép kiểm ngày có thật, cùng khoảng năm 1900–2100. Nó mang tên theo hạn dự
  * án nhưng luật bên trong không có gì riêng của dự án, còn hàm `isRealIsoDate` thì không export
  * — tự kiểm lại ở đây chỉ là chép mã.
@@ -78,7 +78,7 @@ export function parseCalendarDateParam(value: string | string[] | null | undefin
 
 /**
  * `YYYY-MM-DD` → `dd/MM` (kèm `/yyyy` khi `withYear`). Tự ghép chuỗi chứ không dùng
- * `formatDayMonth` / `formatFullDate` của `domain/dates.ts`: hai hàm đó đi qua Intl `vi-VN`, cho
+ * `formatDayMonth` / `formatFullDate` của `shared/utils/dates.ts`: hai hàm đó đi qua Intl `vi-VN`, cho
  * `formatDayMonth("2026-11-10") === "10-11"` (dấu gạch, vì khuôn chỉ có ngày + tháng) và
  * `formatFullDate("2027-01-03") === "3/1/2027"` (không đệm 0) — đều không khớp khuôn tiêu đề,
  * và còn phụ thuộc bản ICU của máy chạy.

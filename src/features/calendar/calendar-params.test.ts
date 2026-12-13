@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarView } from "@/domain/calendar-window";
+import type { CalendarView } from "@/shared/utils/calendar-window";
 import {
   CALENDAR_CURRENT_WINDOW_TITLE,
   type CalendarUrlParams,

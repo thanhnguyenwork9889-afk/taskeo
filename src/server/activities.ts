@@ -1,8 +1,8 @@
 import "server-only";
-import { activityFromRecord } from "@/domain/activity-record";
-import { ACTIVITY_TYPES } from "@/domain/labels";
-import type { Activity } from "@/domain/types";
-import { prisma } from "@/server/db";
+import { activityFromRecord } from "@/shared/utils/activity-record";
+import { ACTIVITY_TYPES } from "@/shared/constants/labels";
+import type { Activity } from "@/shared/types/types";
+import { prisma } from "@/core/db";
 
 // Chỉ đọc các cột `ActivityRecord` cần; không trả userId.
 const activitySelect = {

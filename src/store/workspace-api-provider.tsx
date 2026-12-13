@@ -2,9 +2,9 @@
 
 import { useQueries, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/components/layout/query-keys";
-import type { Project, Space, Task } from "@/domain/types";
-import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/domain/validation";
+import { WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
+import type { Project, Space, Task } from "@/shared/types/types";
+import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
   applyEntityChanges,
   applySpaceChanges,
