@@ -4,10 +4,8 @@ import { Suspense, useState, type ReactNode } from "react";
 import { notFound, useParams } from "next/navigation";
 import { Clock, ExternalLink, FileText, FolderOpen, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { DriveFilesSkeleton } from "@/features/docs/drive-files-states";
-import { FileRow } from "@/features/docs/file-row";
-import { ScopedDocCount } from "@/features/docs/scoped-doc-count";
-import { ScopedDriveFiles } from "@/features/docs/scoped-drive-files";
+import { DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
+
 import { TaskListRow } from "@/features/tasks/task-list-row";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";

@@ -16,7 +16,7 @@ const serverDriveFilesModule = vi.hoisted(() => () => {
   return { attachFile: mocks.attachFile };
 });
 
-vi.mock("@/server/drive-files", serverDriveFilesModule);
+vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
 
 import { POST } from "./route";
 
@@ -47,12 +47,12 @@ function postRequest(body: unknown): Request {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/drive-files")` chạy lại nếu
- * route import `@/server/drive-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/docs/services/server/drive-files")` chạy lại nếu
+ * route import `@/modules/docs/services/server/drive-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/drive-files", serverDriveFilesModule);
+  vi.doMock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
   return import("./route");
 }
 

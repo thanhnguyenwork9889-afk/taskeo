@@ -3,7 +3,7 @@
 // (T017) khi hộp thoại tìm kiếm T023 cần đúng lớp này — `create-doc-api.ts` re-export dưới tên cũ
 // nên T017 / T018 không phải sửa gì. Ở đây không có gì biết về nghiệp vụ của một hộp thoại cụ thể.
 //
-// Tên lớp là `ApiEnvelopeError`, **không** `ApiRequestError`: `features/docs/drive-files-api.ts`
+// Tên lớp là `ApiEnvelopeError`, **không** `ApiRequestError`: `modules/docs/services/drive-files-api.ts`
 // đã có một lớp khác mang đúng tên đó (`components/layout` không được import `features/` nên hai
 // lớp buộc phải rời nhau). Hai lớp rời nhau mà trùng tên là bẫy: `instanceof` bắt chéo luôn
 // `false` mà không báo gì. Lỗi đi qua `requestJson` thì bắt bằng lớp của file này.

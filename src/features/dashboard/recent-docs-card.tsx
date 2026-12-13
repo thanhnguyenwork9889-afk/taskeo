@@ -2,10 +2,15 @@
 
 import { Suspense } from "react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { FileRow } from "@/features/docs/file-row";
-import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "@/features/docs/drive-files-states";
-import { driveFileSubtitle } from "@/features/docs/drive-files-state";
-import { useDriveFileList } from "@/features/docs/use-drive-files";
+import {
+  FileRow,
+  DriveConnectPrompt,
+  DriveFilesError,
+  DriveFilesSkeleton,
+  driveFileSubtitle,
+  useDriveFileList,
+} from "@/modules/docs";
+
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";

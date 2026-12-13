@@ -4,7 +4,7 @@ import type { ISODate } from "@/shared/types/types";
 import { projectDueDateSchema } from "@/shared/schemas/validation";
 
 // Parser `?view=` / `?date=` của trang /calendar, dùng chung cho server và client (T021, khuôn
-// `features/docs/docs-params.ts`): `generateMetadata` trong app/(app)/calendar/page.tsx đọc
+// `modules/docs/services/docs-params.ts`): `generateMetadata` trong app/(app)/calendar/page.tsx đọc
 // `searchParams` được `string | string[] | undefined`, còn use-calendar-events.ts đọc
 // `useSearchParams().getAll("view")` được `string[]`. Hai bên cùng gọi hàm này để `<title>`
 // không lệch `<h1>`: với `?view=week&view=month` cả hai đều thấy mảng hai phần tử và cùng về

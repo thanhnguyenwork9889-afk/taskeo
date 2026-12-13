@@ -20,7 +20,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
+// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // `@/server/google/*`.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
@@ -50,7 +50,7 @@ export async function GET(request: Request): Promise<Response> {
     const parsed = listFilesQuerySchema.safeParse(query.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { listFiles } = await import("@/server/drive-files");
+    const { listFiles } = await import("@/modules/docs/server");
     const result = await listFiles(viewer.userId, parsed.data);
     if (result.ok) return ok({ files: result.files });
 
@@ -86,7 +86,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = createFileInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { createFile } = await import("@/server/drive-files");
+    const { createFile } = await import("@/modules/docs/server");
     const result = await createFile(viewer.userId, parsed.data);
     if (result.ok) {
       const data: CreateFileResponse = { file: result.file };

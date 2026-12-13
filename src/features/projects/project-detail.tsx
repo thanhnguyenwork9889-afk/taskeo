@@ -5,11 +5,8 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { CalendarDays, FileText, FolderOpen, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { AttachDriveButton } from "@/features/docs/attach-drive-button";
-import { DriveFilesSkeleton } from "@/features/docs/drive-files-states";
-import { FileRow } from "@/features/docs/file-row";
-import { ScopedDocCount } from "@/features/docs/scoped-doc-count";
-import { ScopedDriveFiles } from "@/features/docs/scoped-drive-files";
+import { AttachDriveButton, DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
+
 import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/labels";

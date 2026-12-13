@@ -16,7 +16,7 @@ const serverDriveStorageModule = vi.hoisted(() => () => {
   return { getDriveStorageQuota: mocks.getDriveStorageQuota };
 });
 
-vi.mock("@/server/google/drive-storage", serverDriveStorageModule);
+vi.mock("@/modules/docs/services/server/drive-storage", serverDriveStorageModule);
 
 import { GET } from "./route";
 
@@ -28,12 +28,12 @@ const STORAGE: DriveStorage = {
 };
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/google/drive-storage")` chạy
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/docs/services/server/drive-storage")` chạy
  * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/drive-storage", serverDriveStorageModule);
+  vi.doMock("@/modules/docs/services/server/drive-storage", serverDriveStorageModule);
   return import("./route");
 }
 

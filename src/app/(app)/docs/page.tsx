@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { PageGate } from "@/shared/components/layout/page-gate";
 import { RequestTimeMarker } from "@/shared/components/layout/request-time-marker";
-import { docsPageTitle, parseDocKindParam } from "@/features/docs/docs-params";
-import { DocsView } from "@/features/docs/docs-view";
+import { docsPageTitle, parseDocKindParam, DocsView } from "@/modules/docs";
 
 /**
  * Tiền tố tiêu đề ("Soạn thảo", "Bảng tính"…) nằm ở đây vì chỉ trang này biết `?type=`; phần

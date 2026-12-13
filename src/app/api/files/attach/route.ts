@@ -13,7 +13,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
+// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // `@/server/google/*`.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
@@ -47,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = attachFileInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { attachFile } = await import("@/server/drive-files");
+    const { attachFile } = await import("@/modules/docs/server");
     const result = await attachFile(viewer.userId, parsed.data);
     if (result.ok) {
       const data: AttachFileResponse = { file: result.file };

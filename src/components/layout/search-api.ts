@@ -3,7 +3,7 @@ import { isDriveFileItem } from "@/shared/utils/drive-files";
 import type { DriveFileItem, Task } from "@/shared/types/types";
 import { taskSchema } from "@/shared/schemas/validation";
 import { isRecord, requestJson } from "@/core/http/api-envelope";
-import { namedOptionsFromBody, withSafeUrl, type NamedOption } from "./create-doc-api";
+import { namedOptionsFromBody, withSafeUrl, type NamedOption } from "@/modules/docs";
 
 // Gọi API cho hộp thoại tìm kiếm Ctrl+K ở chế độ configured (T023): `GET /api/tasks` (không lọc),
 // `GET /api/spaces`, `GET /api/projects`, `GET /api/files?limit=100`. Lọc / xếp hạng làm hoàn toàn

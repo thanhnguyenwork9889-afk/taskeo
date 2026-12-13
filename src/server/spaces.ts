@@ -8,6 +8,7 @@ import { prisma } from "@/core/db";
 import { provisionSpaceFolder } from "@/core/google/drive-provision";
 // Như trên: drive-folder-lifecycle chỉ `import type` googleapis và dùng `defaultDeps` của drive-provision.
 import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
+import { MAX_SPACES } from "@/shared/constants/limits";
 
 // Chỉ đọc các cột `SpaceRecord` cần; không trả userId, order, createdAt.
 const spaceSelect = {
@@ -19,8 +20,7 @@ const spaceSelect = {
   driveFolderId: true,
 } as const;
 
-/** Số không gian tối đa của một người dùng: `createSpace` chặn ở đây, `listSpaces` cắt ở đây. */
-export const MAX_SPACES = 200;
+export { MAX_SPACES };
 
 export type CreateSpaceResult = { ok: true; space: Space } | { ok: false; reason: "limit" };
 

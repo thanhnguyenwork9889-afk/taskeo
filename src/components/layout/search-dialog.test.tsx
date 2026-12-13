@@ -11,7 +11,7 @@ import {
   SUSPENSE_FALLBACK_TEXT,
   type RenderInShellOptions,
 } from "@/test/render";
-import type { NamedOption } from "./create-doc-api";
+import type { NamedOption } from "@/modules/docs/services/create-doc-api";
 import { SearchDialog } from "./search-dialog";
 import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 

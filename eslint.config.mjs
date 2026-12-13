@@ -116,7 +116,7 @@ const layerConfigs = LAYER_RULES.flatMap(({ files, patterns, isTestHelper }) => 
   if (isTestHelper) return [{ files, rules: restrictImports(patterns) }];
   return [
     { files, ignores: [TEST_FILE_GLOB], rules: restrictImports([...patterns, TEST_HELPER_PATTERN, DEEP_MODULE_PATTERN]) },
-    ...testRows(files, patterns.filter((pattern) => pattern !== UPPER_LAYER_PATTERN && pattern !== DOMAIN_MODULE_PATTERN)),
+    ...testRows(files, patterns.filter((pattern) => ![UPPER_LAYER_PATTERN, DOMAIN_MODULE_PATTERN, MODULE_UPPER_PATTERN].includes(pattern))),
   ];
 });
 

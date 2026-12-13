@@ -5,7 +5,7 @@ import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from 
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/modules/workspace/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/modules/workspace/store/workspace-store";
-import { PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
+import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
@@ -29,7 +29,7 @@ import { TaskKanban } from "./task-kanban";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 // Picker giả (T033 · R1): nạp script resolve ngay, `openPicker` giữ callback; token đi qua `fakeServer`.
-vi.mock("@/components/layout/google-picker", async (importActual) => {
+vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
   const { fakeGooglePickerModule } = await import("@/test/fake-picker");
   return fakeGooglePickerModule(await importActual());
 });

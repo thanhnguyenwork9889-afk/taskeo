@@ -7,7 +7,7 @@ import {
   SEARCH_TASKS_QUERY_KEY,
 } from "@/shared/constants/search-query-keys";
 import { shouldRetryApiQuery } from "@/core/http/api-envelope";
-import type { NamedOption } from "./create-doc-api";
+import type { NamedOption } from "@/modules/docs";
 import {
   fetchSearchFiles,
   fetchSearchProjects,

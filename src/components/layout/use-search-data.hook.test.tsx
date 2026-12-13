@@ -8,7 +8,7 @@ import { createTask } from "@/modules/workspace/services/workspace-actions";
 import { updateWorkspace } from "@/modules/workspace/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, RENDER_NOW } from "@/test/render";
-import type { NamedOption } from "./create-doc-api";
+import type { NamedOption } from "@/modules/docs/services/create-doc-api";
 import { SearchDialog } from "./search-dialog";
 import { UIContext, useUI, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { useApiSearchResults, useDemoSearchResults } from "./use-search-data";

@@ -1,6 +1,6 @@
 import { isTimeoutSignal, withEitherSignal } from "@/core/http/abort-signal";
 import { API_FALLBACK_MESSAGE, ApiEnvelopeError, isRecord, requestJson } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE, withSafeUrl } from "@/components/layout/create-doc-api";
+import { CREATE_DOC_TIMEOUT_CODE, withSafeUrl } from "@/modules/docs";
 import { DOC_KINDS } from "@/shared/constants/labels";
 import type { TaskFileItem } from "@/shared/types/types";
 import { isDriveUrl } from "@/shared/schemas/validation";

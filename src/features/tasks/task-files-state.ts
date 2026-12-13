@@ -1,6 +1,6 @@
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
-import { PickerLoadError } from "@/components/layout/google-picker";
+import { CREATE_DOC_TIMEOUT_CODE, PickerLoadError } from "@/modules/docs";
+
 import {
   ALREADY_ATTACHED_CODE,
   INVALID_TARGET_CODE,

@@ -6,10 +6,10 @@ import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/task-
 import type { TaskFileItem } from "@/shared/types/types";
 import type { AttachTaskFileInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
-import type { resolveDriveTarget } from "@/server/google/drive-target";
+import type { resolveDriveTarget } from "@/modules/docs/server";
 
 // File Drive gắn vào công việc (T028). Phạm vi nạp: module này chỉ được route `api/tasks/[id]/files*`
-// import động sau khi đã có phiên (chế độ `configured`); `@/server/google/drive-target` chỉ được
+// import động sau khi đã có phiên (chế độ `configured`); `@/modules/docs/services/server/drive-target` chỉ được
 // import động trong `defaultDeps.resolveTarget`, tức chỉ khi thật sự gắn file.
 //
 // Quyền: mọi truy vấn `TaskFile` đi qua `Task` có `userId` — không có đường đọc / xoá chỉ theo `taskId`.
@@ -32,7 +32,7 @@ export interface TaskFilesDeps {
 const defaultDeps: TaskFilesDeps = {
   // Import động: chỉ nạp module Google khi thật sự gắn (sau bước kiểm sở hữu và giới hạn).
   resolveTarget: async (userId, fileId) => {
-    const { resolveDriveTarget } = await import("@/server/google/drive-target");
+    const { resolveDriveTarget } = await import("@/modules/docs/server");
     return resolveDriveTarget(userId, fileId);
   },
 };

@@ -6,7 +6,7 @@ import { useQuery, useQueryClient, type QueryKey, type UseQueryResult } from "@t
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import { workspaceKeysToInvalidate } from "@/shared/constants/query-keys";
 import { useUI } from "@/shared/components/layout/ui-context";
-import { useDrivePicker, type DrivePickerPhase } from "@/components/layout/use-drive-picker";
+import { useDrivePicker, type DrivePickerPhase } from "@/modules/docs";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ATTACHED_LABEL, DETACHED_LABEL } from "@/shared/constants/labels";
 import type { Task, TaskFileItem } from "@/shared/types/types";

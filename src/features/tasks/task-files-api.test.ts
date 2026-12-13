@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
+import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs/services/create-doc-api";
 import { ALREADY_ATTACHED_CODE } from "@/shared/utils/drive-files";
 import { TOO_MANY_FILES_CODE } from "@/domain/task-files";
 import type { TaskFileItem } from "@/shared/types/types";

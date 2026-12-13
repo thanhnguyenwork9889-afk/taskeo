@@ -18,7 +18,7 @@ const { db, tx } = vi.hoisted(() => ({
 vi.mock("@/core/db", () => ({ prisma: db }));
 
 // Không được nạp module Google thật trong test (defaultDeps chỉ import động).
-vi.mock("@/server/google/drive-target", () => ({ resolveDriveTarget: vi.fn() }));
+vi.mock("@/modules/docs/services/server/drive-target", () => ({ resolveDriveTarget: vi.fn() }));
 
 import { attachTaskFile, detachTaskFile, listTaskFiles, type TaskFilesDeps } from "./task-files";
 

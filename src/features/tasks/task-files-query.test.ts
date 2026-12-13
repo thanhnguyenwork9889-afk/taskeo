@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
+import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs/services/create-doc-api";
 import type { TaskFileItem } from "@/shared/types/types";
 import { fetchTaskFiles } from "./task-files-api";
 import { shouldRetryTaskFilesQuery, taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";

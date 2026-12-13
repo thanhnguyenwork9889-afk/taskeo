@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/components/layout/attach-doc-api";
-import type { PickedFile } from "@/components/layout/use-drive-picker";
+import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
+import type { PickedFile } from "@/modules/docs/hooks/use-drive-picker";
 import type { Task, TaskFileItem } from "@/shared/types/types";
 import {
   callsTo,
@@ -23,7 +23,7 @@ import { usePickTaskFile, useTaskFiles } from "./use-task-files";
 // `usePickTaskFile` (Google Picker → `POST /api/tasks/[id]/files`, không bao giờ `/api/files/attach`).
 // Picker và `fetch` là bản giả; đường lỗi chỉ dùng 401 / 403 (docs/07, "Hai tầng test").
 
-vi.mock("@/components/layout/google-picker", async (importActual) => {
+vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
   const { fakeGooglePickerModule } = await import("@/test/fake-picker");
   return fakeGooglePickerModule(await importActual());
 });

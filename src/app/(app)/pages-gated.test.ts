@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 const APP_GROUP_DIR = path.resolve(import.meta.dirname);
 
 const PAGE_GATE_IMPORT = /import\s*\{\s*PageGate\s*\}\s*from\s*["']@\/shared\/components\/layout\/page-gate["']/;
-const FEATURE_IMPORT = /import\s*\{([^}]+)\}\s*from\s*["']@\/features\/[^"']+["']/g;
+const FEATURE_IMPORT = /import\s*\{([^}]+)\}\s*from\s*["']@\/(?:features|modules)\/[^"']+["']/g;
 /** Hook / context chỉ có khi shell đã sẵn sàng; file trong slot `children` mà không có `PageGate` không được dùng. */
 const SHELL_CONTEXT_IMPORT = /from\s*["'](@\/shared\/components\/layout\/ui-context|@\/modules\/workspace[^"']*)["']/;
 
@@ -44,7 +44,7 @@ function readsSearchParamsInMetadata(file: string): boolean {
   return /searchParams/.test(metadataSource(file));
 }
 
-/** Tên component nhập từ `@/features/...` — nội dung client của trang. */
+/** Tên component nhập từ `@/features/...` hay `@/modules/...` — nội dung client của trang. */
 function featureComponents(file: string): string[] {
   return [...source(file).matchAll(FEATURE_IMPORT)].flatMap((match) =>
     match[1]

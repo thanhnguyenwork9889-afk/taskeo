@@ -7,6 +7,7 @@ import { prisma } from "@/core/db";
 import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
 import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
 import { provisionProjectFolder } from "@/core/google/drive-provision";
+import { MAX_PROJECTS_PER_SPACE } from "@/shared/constants/limits";
 
 // Chỉ đọc các cột `ProjectRecord` cần; không trả userId, order, driveFolderId, createdAt.
 const projectSelect = {
@@ -18,8 +19,7 @@ const projectSelect = {
   dueDate: true,
 } as const;
 
-/** Số dự án tối đa trong một không gian: `createProject` chặn ở đây, `listProjects` cắt ở đây. */
-export const MAX_PROJECTS_PER_SPACE = 200;
+export { MAX_PROJECTS_PER_SPACE };
 
 /**
  * Trần cho danh sách **mọi** dự án của một người dùng (`listAllProjects`). Khác

@@ -18,9 +18,8 @@ import {
 } from "@/modules/workspace";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "./create-plan";
-import { DriveAttachDocDialog } from "./attach-doc-dialog";
-import { DriveCreateDocDialog } from "./create-doc-dialog";
-import { DocKindField } from "./doc-kind-field";
+import { DriveAttachDocDialog, DriveCreateDocDialog, DocKindField } from "@/modules/docs";
+
 import { useUI, useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 
 /** Các loại tạo qua form store; "attach" có hộp thoại riêng, không qua form này. */

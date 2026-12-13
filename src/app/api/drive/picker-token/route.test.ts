@@ -15,7 +15,7 @@ const serverPickerTokenModule = vi.hoisted(() => () => {
   return { getPickerAccessToken: mocks.getPickerAccessToken };
 });
 
-vi.mock("@/server/google/picker-token", serverPickerTokenModule);
+vi.mock("@/modules/docs/services/server/picker-token", serverPickerTokenModule);
 
 import { GET } from "./route";
 
@@ -26,7 +26,7 @@ const APP_ID = "123456789012";
 
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/picker-token", serverPickerTokenModule);
+  vi.doMock("@/modules/docs/services/server/picker-token", serverPickerTokenModule);
   return import("./route");
 }
 

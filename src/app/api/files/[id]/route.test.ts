@@ -15,7 +15,7 @@ const serverDriveFilesModule = vi.hoisted(() => () => {
   return { unlinkFile: mocks.unlinkFile };
 });
 
-vi.mock("@/server/drive-files", serverDriveFilesModule);
+vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
 
 import { DELETE } from "./route";
 
@@ -31,7 +31,7 @@ function deleteRequest(): Request {
 
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/drive-files", serverDriveFilesModule);
+  vi.doMock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
   return import("./route");
 }
 

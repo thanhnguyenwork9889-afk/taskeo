@@ -1,0 +1,20 @@
+// Public API của module docs: lớp khác chỉ import từ đây (ESLint chặn import sâu).
+export { DriveAttachDocDialog } from "./components/attach-doc-dialog";
+export { AttachDriveButton } from "./components/attach-drive-button";
+export { DriveCreateDocDialog } from "./components/create-doc-dialog";
+export { DocKindField } from "./components/doc-kind-field";
+export { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./components/drive-files-states";
+export { DriveStorageMeter } from "./components/drive-storage-meter";
+export { FileRow } from "./components/file-row";
+export { ScopedDocCount } from "./components/scoped-doc-count";
+export { ScopedDriveFiles } from "./components/scoped-drive-files";
+export { useDriveFileList, useDriveFiles } from "./hooks/use-drive-files";
+export { useDrivePicker } from "./hooks/use-drive-picker";
+export type { DrivePickerPhase } from "./hooks/use-drive-picker";
+export { attachButtonLabel } from "./services/attach-doc-state";
+export { CREATE_DOC_TIMEOUT_CODE, namedOptionsFromBody, withSafeUrl } from "./services/create-doc-api";
+export type { NamedOption } from "./services/create-doc-api";
+export { docsPageTitle, parseDocKindParam } from "./services/docs-params";
+export { driveFileSubtitle } from "./services/drive-files-state";
+export { PickerLoadError } from "./services/google-picker";
+export { DocsView } from "./views/docs-view";

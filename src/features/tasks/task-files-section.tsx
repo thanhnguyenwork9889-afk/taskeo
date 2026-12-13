@@ -2,15 +2,14 @@
 
 import { Suspense } from "react";
 import { AlertTriangle, HardDrive, RotateCw, X } from "lucide-react";
-import { attachButtonLabel } from "@/components/layout/attach-doc-state";
+import { attachButtonLabel, DriveFilesSkeleton, useDriveFiles } from "@/modules/docs";
 import { DriveConnectPrompt } from "@/modules/auth";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { DocIcon } from "@/shared/components/ui/doc-icon";
 import { control, cx, field, secondaryButton } from "@/shared/components/ui/styles";
 import { driveTargetId } from "@/shared/utils/drive-files";
 import type { DriveFileItem, Task, TaskFileItem } from "@/shared/types/types";
-import { DriveFilesSkeleton } from "@/features/docs/drive-files-states";
-import { useDriveFiles } from "@/features/docs/use-drive-files";
+
 import {
   canListSpaceDriveFiles,
   canPickTaskFile,

@@ -4,7 +4,7 @@ import type { DriveStorageResponse } from "@/shared/types/types";
 import { getApiUserId } from "@/core/auth/session";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
-// `@/server/google/drive-storage` được import động: chế độ demo (503) không khởi tạo Prisma và
+// `@/modules/docs/services/server/drive-storage` được import động: chế độ demo (503) không khởi tạo Prisma và
 // không nạp `@/server/google/*`.
 
 const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
@@ -23,7 +23,7 @@ export async function GET(): Promise<Response> {
     const viewer = await getApiUserId();
     if (!viewer.ok) return viewer.status === 401 ? unauthorized() : unavailable();
 
-    const { getDriveStorageQuota } = await import("@/server/google/drive-storage");
+    const { getDriveStorageQuota } = await import("@/modules/docs/server");
     const result = await getDriveStorageQuota(viewer.userId);
 
     switch (result.status) {

@@ -331,7 +331,7 @@ describe("searchEntriesFromWorkspace", () => {
 });
 
 describe("searchEntriesFromApi", () => {
-  // Không gian / dự án từ API có hình dạng `NamedOption` của `components/layout/create-doc-api.ts`;
+  // Không gian / dự án từ API có hình dạng `NamedOption` của `modules/docs/services/create-doc-api.ts`;
   // `domain/` không được import lớp đó nên test dùng đúng object literal mà bên gọi sẽ truyền vào.
   const source = {
     tasks: [task({ id: "t-1", title: "Hoàn thiện landing page", description: "Bản desktop" })],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/components/layout/create-doc-api";
-import { PickerLoadError } from "@/components/layout/google-picker";
+import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs/services/create-doc-api";
+import { PickerLoadError } from "@/modules/docs/services/google-picker";
 import {
   ALREADY_ATTACHED_CODE,
   DRIVE_NOT_CONNECTED_CODE,
