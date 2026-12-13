@@ -20,7 +20,7 @@ import {
 } from "@/core/http/api-response";
 
 // `@/modules/calendar/services/server/calendar-events` được import động: chế độ demo (503), người chưa đăng nhập
-// (401) và query sai (400) không khởi tạo Prisma và không nạp `@/server/google/*`.
+// (401) và query sai (400) không khởi tạo Prisma và không nạp code Google phía server.
 //
 // Không đặt `Cache-Control`: mỗi lần đổi cửa sổ là một `events.list` thật (cache + rate limit là T73).
 

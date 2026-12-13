@@ -13,7 +13,7 @@ import {
 } from "@/core/http/api-response";
 
 // `@/modules/tasks/services/server/tasks` và `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) không khởi tạo
-// Prisma và không nạp `@/server/google/*`.
+// Prisma và không nạp code Google phía server.
 
 interface TaskRouteContext {
   params: Promise<{ id: string }>;

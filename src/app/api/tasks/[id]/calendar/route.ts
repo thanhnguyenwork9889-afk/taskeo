@@ -11,7 +11,7 @@ import {
 } from "@/core/http/api-response";
 
 // `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) và người chưa đăng nhập (401) không
-// khởi tạo Prisma và không nạp `@/server/google/*`. Hai handler không đọc body.
+// khởi tạo Prisma và không nạp code Google phía server. Hai handler không đọc body.
 //
 // Không đặt `Cache-Control`: PUT / DELETE không được cache (giống các route ghi khác).
 

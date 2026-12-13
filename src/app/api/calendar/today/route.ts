@@ -7,7 +7,7 @@ import { getApiUserId } from "@/core/auth/session";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/modules/calendar/services/server/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
-// (401) không khởi tạo Prisma và không nạp `@/server/google/*`.
+// (401) không khởi tạo Prisma và không nạp code Google phía server.
 //
 // Không đặt `Cache-Control`: mỗi lần tải thẻ là một `events.list` thật (cache + rate limit là T73).
 

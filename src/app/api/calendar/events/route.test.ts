@@ -144,7 +144,7 @@ describe("GET /api/calendar/events — phiên", () => {
     expect(mocks.getCalendarEventsInRange).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/google/calendar-events", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/calendar/services/server/calendar-events", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet(request(rangeQuery(MONTH_FROM, MONTH_TO, DEFAULT_TIME_ZONE)));

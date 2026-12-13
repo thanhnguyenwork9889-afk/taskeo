@@ -17,7 +17,7 @@ import {
 } from "@/core/http/api-response";
 
 // `@/modules/tasks/services/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// `@/server/google/*`.
+// code Google phía server.
 
 interface TaskFilesRouteContext {
   params: Promise<{ id: string }>;

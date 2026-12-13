@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `refactor/modular-architecture` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 3-build (Phase 3 / 4 xong) |
+| Trạng thái | 4-review (đã xong 4 phase, chờ kiểm tay và review) |
 | Ngày tạo | 2026-12-13 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị).
@@ -16,9 +16,9 @@ Nguồn: không có dòng trong sheet (người dùng đề nghị).
 **Ngoài phạm vi:** viết lại logic nghiệp vụ.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Module chỉ được import qua `index.ts` (code dùng được ở client) và `server.ts` (chỉ server), ESLint chặn import sâu
-- [ ] `core/`, `shared/` không import `modules/`, `app/`
-- [ ] typecheck, lint, test, build xanh sau mỗi bước
+- [x] Module chỉ được import qua `index.ts` (code dùng được ở client) và `server.ts` (chỉ server), ESLint chặn import sâu
+- [x] `core/`, `shared/` không import `modules/`, `app/`
+- [x] typecheck, lint, test, build xanh sau mỗi bước
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc; các đường dẫn trong `docs/` và `.claude/agents/`.
 
@@ -52,3 +52,9 @@ Mốc trước khi sửa: 178 file test, 4886 test xanh.
 | Phase 3 · dashboard | đạt | đạt | 4886 đạt | đạt |
 | Phase 3 · privacy | đạt | đạt | 4886 đạt | đạt |
 | Phase 3 · shell | đạt | đạt | 4886 đạt | đạt |
+| Phase 4 | đạt | đạt | 4886 đạt | đạt |
+
+## Còn lại
+
+- Kiểm tay khi đã đăng nhập: Tổng quan, Công việc (bật / tắt đồng bộ lịch), xoá không gian có công việc đã đồng bộ, Tài liệu (tạo, gắn, bỏ gắn), Lịch, Ctrl+K, hộp thoại tạo mới.
+- Review code rồi mở Pull Request vào `develop`.

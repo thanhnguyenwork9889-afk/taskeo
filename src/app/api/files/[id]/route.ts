@@ -5,7 +5,7 @@ import { getApiUserId } from "@/core/auth/session";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// `@/server/google/*`. Đoạn tĩnh `files/attach` (chỉ POST) được Next.js ưu tiên hơn `[id]`.
+// code Google phía server. Đoạn tĩnh `files/attach` (chỉ POST) được Next.js ưu tiên hơn `[id]`.
 
 interface FileRouteContext {
   params: Promise<{ id: string }>;

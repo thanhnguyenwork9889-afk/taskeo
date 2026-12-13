@@ -75,7 +75,7 @@ describe("GET /api/drive/picker-token — phiên", () => {
     expect(mocks.getPickerAccessToken).not.toHaveBeenCalled();
   });
 
-  it("trả 503 no-store ở chế độ demo và không import @/server/google/picker-token", async () => {
+  it("trả 503 no-store ở chế độ demo và không import @/modules/docs/services/server/picker-token", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet();

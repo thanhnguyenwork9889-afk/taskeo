@@ -98,7 +98,7 @@ describe("GET /api/tasks — phiên", () => {
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/tasks", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/tasks", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet(getRequest());
@@ -186,7 +186,7 @@ describe("POST /api/tasks — phiên", () => {
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo, không đọc body và không import @/server/tasks", async () => {
+  it("trả 503 ở chế độ demo, không đọc body và không import @/modules/tasks/services/server/tasks", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { POST: freshPost } = await freshRoute();
     const request = postJson({ title: "A" });

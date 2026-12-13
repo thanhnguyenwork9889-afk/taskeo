@@ -75,7 +75,7 @@ describe("GET /api/files — phiên", () => {
     expect(mocks.listFiles).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/drive-files", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/docs/services/server/drive-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet(getRequest());
@@ -241,7 +241,7 @@ describe("POST /api/files — phiên", () => {
     expect(mocks.createFile).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/drive-files", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/docs/services/server/drive-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { POST: freshPost } = await freshRoute();
     const response = await freshPost(postRequest(VALID_BODY));

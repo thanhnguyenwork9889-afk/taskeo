@@ -72,7 +72,7 @@ async function freshGET(): Promise<() => Promise<Response>> {
 }
 
 describe("GET /api/projects", () => {
-  it("trả 401 khi chưa đăng nhập và không nạp @/server/projects", async () => {
+  it("trả 401 khi chưa đăng nhập và không nạp @/modules/projects/services/server/projects", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 401 });
     const response = await (await freshGET())();
     expect(response.status).toBe(401);
@@ -94,7 +94,7 @@ describe("GET /api/projects", () => {
 
   // Chốt hạ cho hai ca trên: cùng cách nạp, nhưng đi hết đường thành công → factory **phải** chạy.
   // Nếu `freshGET` hỏng (vd. không reset được registry) thì ca này đỏ chứ không âm thầm xanh.
-  it("nạp @/server/projects đúng một lần khi đã đăng nhập", async () => {
+  it("nạp @/modules/projects/services/server/projects đúng một lần khi đã đăng nhập", async () => {
     mocks.listAllProjects.mockResolvedValue([]);
     const response = await (await freshGET())();
     expect(response.status).toBe(200);

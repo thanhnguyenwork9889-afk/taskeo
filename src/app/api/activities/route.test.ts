@@ -67,7 +67,7 @@ describe("GET /api/activities — phiên", () => {
     expect(mocks.listActivities).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/activities", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/dashboard/services/server/activities", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet(getRequest());

@@ -99,7 +99,7 @@ describe.each(CALLS)("%s /api/tasks/[id]/calendar — phiên và id", (method, c
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/task-calendar", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/task-calendar", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const response = await call("tk_1", await freshRoute());
     expect(response.status).toBe(503);
@@ -108,7 +108,7 @@ describe.each(CALLS)("%s /api/tasks/[id]/calendar — phiên và id", (method, c
     expectNoServerCall();
   });
 
-  it("import @/server/task-calendar khi đã đăng nhập", async () => {
+  it("import @/modules/tasks/services/server/task-calendar khi đã đăng nhập", async () => {
     const response = await call("tk_1", await freshRoute());
     expect(response.status).toBe(200);
     expect(mocks.serverModuleLoaded).toHaveBeenCalledTimes(1);

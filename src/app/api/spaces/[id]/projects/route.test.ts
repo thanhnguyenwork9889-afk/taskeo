@@ -79,7 +79,7 @@ describe.each(CALLS)("%s /api/spaces/[id]/projects — phiên và id", (_method,
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/projects", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/projects/services/server/projects", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const response = await call("sp_1");
     expect(response.status).toBe(503);

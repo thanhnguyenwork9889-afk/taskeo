@@ -54,7 +54,7 @@ describe("DELETE /api/tasks/[id]/files/[driveFileId] — phiên", () => {
     expect(mocks.detachTaskFile).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/task-files", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/task-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { DELETE: freshDelete } = await freshRoute();
     const response = await freshDelete(deleteRequest(), context());
@@ -64,7 +64,7 @@ describe("DELETE /api/tasks/[id]/files/[driveFileId] — phiên", () => {
     expect(mocks.detachTaskFile).not.toHaveBeenCalled();
   });
 
-  it("import @/server/task-files khi đã đăng nhập", async () => {
+  it("import @/modules/tasks/services/server/task-files khi đã đăng nhập", async () => {
     const { DELETE: freshDelete } = await freshRoute();
     const response = await freshDelete(deleteRequest(), context());
     expect(response.status).toBe(204);

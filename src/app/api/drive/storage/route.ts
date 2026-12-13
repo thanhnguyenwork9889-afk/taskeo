@@ -5,7 +5,7 @@ import { getApiUserId } from "@/core/auth/session";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/modules/docs/services/server/drive-storage` được import động: chế độ demo (503) không khởi tạo Prisma và
-// không nạp `@/server/google/*`.
+// không nạp code Google phía server.
 
 const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const DRIVE_ERROR_MESSAGE = "Không lấy được dung lượng Google Drive, vui lòng thử lại sau";

@@ -153,7 +153,7 @@ Lưu ý:
 
 ## 8. Cất giữ và đổi `TOKEN_ENCRYPTION_KEY`
 
-Token Google trong bảng `Account` (`access_token`, `refresh_token`, `id_token`) được mã hoá bằng `TOKEN_ENCRYPTION_KEY` (`src/server/crypto.ts`). Mất khoá là mất mọi token: người dùng phải kết nối Google lại. Biến trên Vercel đánh dấu *Sensitive* không đọc lại được, nên bản dự phòng duy nhất là trình quản lý mật khẩu.
+Token Google trong bảng `Account` (`access_token`, `refresh_token`, `id_token`) được mã hoá bằng `TOKEN_ENCRYPTION_KEY` (`src/core/crypto.ts`). Mất khoá là mất mọi token: người dùng phải kết nối Google lại. Biến trên Vercel đánh dấu *Sensitive* không đọc lại được, nên bản dự phòng duy nhất là trình quản lý mật khẩu.
 
 ### Cất khoá
 

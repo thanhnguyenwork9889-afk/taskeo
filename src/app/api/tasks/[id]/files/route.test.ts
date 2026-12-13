@@ -93,7 +93,7 @@ describe.each(CALLS)("%s /api/tasks/[id]/files — phiên và id", (_method, cal
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/task-files", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/task-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const response = await call("tk_1", await freshRoute());
     expect(response.status).toBe(503);
@@ -102,7 +102,7 @@ describe.each(CALLS)("%s /api/tasks/[id]/files — phiên và id", (_method, cal
     expectNoServerCall();
   });
 
-  it("import @/server/task-files khi đã đăng nhập", async () => {
+  it("import @/modules/tasks/services/server/task-files khi đã đăng nhập", async () => {
     const response = await call("tk_1", await freshRoute());
     expect(response.status).toBeLessThan(300);
     expect(mocks.serverModuleLoaded).toHaveBeenCalledTimes(1);

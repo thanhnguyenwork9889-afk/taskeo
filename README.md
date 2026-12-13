@@ -29,13 +29,10 @@ Mở http://localhost:3000. Chưa có `.env.local` thì `npm run dev` chạy **c
 
 ```
 src/
-  config/      biến môi trường
-  server/      DB, auth, Google (chỉ chạy trên server)
-  domain/      logic nghiệp vụ thuần + test
-  store/       state phía client
-  components/  ui/ dùng chung, layout/ app shell
-  features/    dashboard, tasks, spaces, projects, docs, calendar
-  app/         routing
+  app/         routing: trang, layout, API route
+  modules/     một thư mục cho mỗi nghiệp vụ (tasks, spaces, projects, docs, calendar…), dùng qua index.ts / server.ts
+  core/        hạ tầng: env, DB, auth, mã hoá, HTTP, client Google
+  shared/      UI, kiểu, schema, hằng, hàm thuần dùng chung
 docs/          tài liệu đánh số 01 → 06
 prisma/        schema
 ```

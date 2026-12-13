@@ -14,7 +14,7 @@ import {
 } from "@/core/http/api-response";
 
 // `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// `@/server/google/*`.
+// code Google phía server.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";

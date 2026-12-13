@@ -9,7 +9,7 @@ describe("TASK_QUERY_PARAM", () => {
   // Một nguồn duy nhất: tên tham số do `modules/search/services/search-entries.ts` quyết (nó dựng href
   // `/tasks?task=<id>` cho hộp thoại tìm kiếm). Viết lại chuỗi "task" ở đây là bug im lặng —
   // đổi một bên thì hộp thoại mở URL mà trang không đọc.
-  it("là đúng hằng của domain/search-entries", () => {
+  it("là đúng hằng của modules/search/services/search-entries", () => {
     expect(TASK_QUERY_PARAM).toBe(DOMAIN_TASK_QUERY_PARAM);
   });
 });

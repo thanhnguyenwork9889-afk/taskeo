@@ -6,7 +6,7 @@ import { getApiUserId } from "@/core/auth/session";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/modules/docs/services/server/picker-token` được import động: chế độ demo (503) và thiếu cấu hình Picker
-// không khởi tạo Prisma và không nạp `@/server/google/*`.
+// không khởi tạo Prisma và không nạp code Google phía server.
 //
 // Ngoại lệ duy nhất cho phép access token rời server (docs/02-google-cloud.md). Mọi phản hồi
 // `Cache-Control: no-store`; không bao giờ log token.
