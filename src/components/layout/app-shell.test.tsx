@@ -29,7 +29,7 @@ import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
 
 vi.mock("./sidebar", () => ({ Sidebar: () => <nav aria-label="Điều hướng (giả)" /> }));
 

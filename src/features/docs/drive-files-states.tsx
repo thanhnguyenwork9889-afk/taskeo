@@ -8,7 +8,7 @@ import { driveFilesErrorInfo } from "./drive-files-state";
 // Chỉ vẽ phần nội dung; khung (card) do nơi dùng quyết định.
 // `DriveConnectPrompt` đã chuyển sang `components/layout` (T017); re-export để chỗ dùng cũ không đổi.
 
-export { DriveConnectPrompt } from "@/components/layout/drive-connect-prompt";
+export { DriveConnectPrompt } from "@/modules/auth";
 
 const blockClass = "flex flex-col items-center border-t border-line-soft px-4 py-8 text-center";
 

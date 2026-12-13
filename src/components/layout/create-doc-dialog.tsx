@@ -9,7 +9,7 @@ import { control, cx, field, primaryButton, secondaryButton } from "@/shared/com
 import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues, type NamedOption } from "./create-doc-api";
 import { createDocDialogState, type CreateDocDialogState } from "./create-doc-state";
 import { DocKindField } from "./doc-kind-field";
-import { DriveConnectPrompt } from "./drive-connect-prompt";
+import { DriveConnectPrompt } from "@/modules/auth";
 import { DrivePlacementFields, LoadingSkeleton, SpacesError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useApiSpaces } from "./use-create-doc-data";

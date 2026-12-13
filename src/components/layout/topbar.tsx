@@ -8,7 +8,7 @@ import { isOverdue } from "@/shared/utils/dates";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { useSignOut } from "./use-sign-out";
+import { useSignOut } from "@/modules/auth";
 
 type Panel = "notifications" | "profile" | null;
 

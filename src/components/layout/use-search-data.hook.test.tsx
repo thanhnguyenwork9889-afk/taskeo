@@ -39,7 +39,7 @@ vi.mock("next/navigation", () => nextNavigationMock());
 
 // `drive-connect-prompt.tsx` (nhóm Tài liệu) import **tĩnh** server action → kéo Prisma và
 // `next/server` vào graph jsdom. Chỉ cần đúng một export mà nó dùng.
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 /** Tên không trùng bất cứ gì trong `modules/workspace/services/seed.ts`, và chuẩn hoá xong vẫn là một từ khoá lạ. */
 const UNIQUE_TASK_TITLE = "Zyrqx bàn giao hồ sơ";

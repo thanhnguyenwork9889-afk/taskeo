@@ -17,7 +17,7 @@ import { Modal } from "@/shared/components/ui/modal";
 import { SEARCH_GROUP_LABEL } from "@/shared/constants/labels";
 import type { SearchEntry, SearchGroupId } from "@/shared/utils/search";
 import { cx, field, secondaryButton } from "@/shared/components/ui/styles";
-import { DriveConnectPrompt } from "./drive-connect-prompt";
+import { DriveConnectPrompt } from "@/modules/auth";
 import {
   SEARCH_LISTBOX_ID,
   searchActiveOptionId,

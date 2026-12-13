@@ -10,7 +10,7 @@ import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { control, cx } from "@/shared/components/ui/styles";
 import { googleStatus } from "@/shared/utils/drive-status";
 import { DriveStorageMeter } from "./drive-storage-meter";
-import { DriveSwitch } from "./drive-switch";
+import { DriveSwitch } from "@/modules/auth";
 import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 

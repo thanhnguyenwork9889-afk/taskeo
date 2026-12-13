@@ -16,7 +16,7 @@ describe("driveNoticeFromParams", () => {
     expect(driveNoticeFromParams(new URLSearchParams("drive=wrong-account"))).toBe(WRONG_ACCOUNT_MESSAGE);
   });
 
-  // Phía server (src/server/auth/actions.ts) gắn đúng các chuỗi literal này, không import chéo lớp.
+  // Phía server (src/modules/auth/services/actions.ts) gắn đúng các chuỗi literal này, không import chéo lớp.
   it("returns the disconnected message for drive=disconnected", () => {
     expect(driveNoticeFromParams(new URLSearchParams("drive=disconnected"))).toBe(DISCONNECTED_MESSAGE);
   });

@@ -15,7 +15,7 @@ import type { DriveFileScope } from "./scoped-drive-files-state";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 // `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const FILES_PATH = "/api/files";
 const SPACE: DriveFileScope = { kind: "space", spaceId: "space-1" };

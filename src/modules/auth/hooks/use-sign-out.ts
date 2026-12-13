@@ -3,8 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { unstable_rethrow } from "next/navigation";
 import { useCallback, useRef } from "react";
-import { signOutAction } from "@/server/auth/actions";
-import { hardNavigate } from "./hard-navigate";
+import { signOutAction } from "../services/actions";
+import { hardNavigate } from "../components/hard-navigate";
 import { useUI } from "@/shared/components/layout/ui-context";
 
 /** Trang sau khi đăng xuất; `signOutAction` cũng chuyển về đây. */

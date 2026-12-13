@@ -14,7 +14,7 @@ import { CreateDialog } from "./create-dialog";
 vi.mock("next/navigation", () => nextNavigationMock());
 
 // `create-dialog` → hộp thoại Drive → `drive-connect-prompt` import tĩnh server action.
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

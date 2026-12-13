@@ -36,7 +36,7 @@ vi.mock("next/navigation", () => nextNavigationMock());
 
 // `drive-connect-prompt.tsx` (lời mời kết nối ở nhóm Tài liệu) import **tĩnh** server action → kéo
 // Prisma và `next/server` vào graph jsdom. Chỉ cần đúng một export mà nó dùng.
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const INPUT_LABEL = "Từ khoá tìm kiếm";
 /** Từ khoá khớp **đầu** tiêu đề của cả bốn nhóm → cùng `tier` 0, thứ tự chỉ do thứ tự nhóm quyết. */

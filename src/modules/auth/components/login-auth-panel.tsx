@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { signInWithGoogle } from "@/server/auth/actions";
+import { signInWithGoogle } from "../services/actions";
 import { getAppEnv } from "@/core/app";
 import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/core/env";
 import { control, cx } from "@/shared/components/ui/styles";

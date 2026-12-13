@@ -2,11 +2,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { signOutAction } from "@/server/auth/actions";
+import { signOutAction } from "@/modules/auth/services/actions";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell } from "@/test/render";
-import { hardNavigate } from "./hard-navigate";
-import { SIGN_OUT_FAILED_MESSAGE } from "./use-sign-out";
+import { hardNavigate } from "@/modules/auth/components/hard-navigate";
+import { SIGN_OUT_FAILED_MESSAGE } from "@/modules/auth/hooks/use-sign-out";
 import { Topbar } from "./topbar";
 
 // Đăng xuất (T029 · R5): sau khi server action xong phải xoá cache TanStack Query và điều hướng
@@ -15,8 +15,8 @@ import { Topbar } from "./topbar";
 
 // `use-sign-out` dùng `unstable_rethrow` thật của `next/navigation` để nhận ra lỗi redirect (R17).
 vi.mock("next/navigation", async (importOriginal) => ({ ...(await importOriginal<object>()), ...nextNavigationMock() }));
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
-vi.mock("./hard-navigate", () => ({ hardNavigate: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
+vi.mock("@/modules/auth/components/hard-navigate", () => ({ hardNavigate: vi.fn() }));
 
 /** Lỗi mà promise của server action reject khi action gọi `redirect()` (Next 16, server-action-reducer). */
 const redirectError = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;push;/login;303;" });

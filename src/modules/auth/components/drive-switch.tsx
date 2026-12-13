@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, HardDrive } from "lucide-react";
-import { connectGoogleDrive, disconnectGoogleDrive } from "@/server/auth/actions";
+import { connectGoogleDrive, disconnectGoogleDrive } from "../services/actions";
 import { Modal } from "@/shared/components/ui/modal";
 import { control, cx, dangerButton, secondaryButton } from "@/shared/components/ui/styles";
 import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "@/shared/utils/drive-status";

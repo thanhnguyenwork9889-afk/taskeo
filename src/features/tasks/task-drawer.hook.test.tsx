@@ -34,7 +34,7 @@ vi.mock("@/components/layout/google-picker", async (importActual) => {
   return fakeGooglePickerModule(await importActual());
 });
 // Chặn Prisma / next/server lọt vào graph jsdom; luật scope + `redirectTo` test ở `actions.test.ts`.
-vi.mock("@/server/auth/actions", () => ({
+vi.mock("@/modules/auth/services/actions", () => ({
   connectGoogleCalendar: vi.fn(),
   connectGoogleCalendarEvents: vi.fn(),
   connectGoogleDrive: vi.fn(),

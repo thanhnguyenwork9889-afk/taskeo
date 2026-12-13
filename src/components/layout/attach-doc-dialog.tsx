@@ -13,7 +13,7 @@ import {
   type AttachPhase,
 } from "./attach-doc-state";
 import type { NamedOption } from "./create-doc-api";
-import { DriveConnectPrompt } from "./drive-connect-prompt";
+import { DriveConnectPrompt } from "@/modules/auth";
 import { DrivePlacementFields, LoadingSkeleton, SpacesError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useAttachDoc, type AttachTarget } from "./use-attach-doc";

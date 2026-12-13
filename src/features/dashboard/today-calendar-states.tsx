@@ -8,7 +8,7 @@ import { todayCalendarErrorInfo } from "./today-calendar-state";
 // Chỉ vẽ phần nội dung; khung (card) do `today-calendar.tsx` quyết định — như `docs/drive-files-states.tsx`.
 // `CalendarConnectPrompt` đã chuyển sang `components/layout` (T021); re-export để chỗ dùng cũ không đổi.
 
-export { CalendarConnectPrompt } from "@/components/layout/calendar-connect-prompt";
+export { CalendarConnectPrompt } from "@/modules/auth";
 
 /** Khối chiếm hết chiều cao còn lại của thẻ (thẻ là flex column) rồi canh giữa. */
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";

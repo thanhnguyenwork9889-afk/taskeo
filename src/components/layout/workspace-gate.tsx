@@ -17,7 +17,7 @@ import { WorkspaceLoadError } from "./workspace-load-error";
 //   - demo       → `DemoWorkspaceProvider` (localStorage). **Không** mount provider API, nên demo
 //                  không có request nào tới `/api/spaces|projects|tasks|activities`.
 //   - api        → `ApiWorkspaceProvider`: lỗi ghi → `notify`; 401 → `/login` (luồng T026, như
-//                  `proxy.ts` và `server/auth/actions.ts`); GET lỗi → `WorkspaceLoadError`.
+//                  `proxy.ts` và `modules/auth/services/actions.ts`); GET lỗi → `WorkspaceLoadError`.
 //   - signed-out → đã bật đăng nhập mà phiên không hợp lệ: về `/login` (thay `SessionGuard` cũ),
 //                  trong lúc chờ chỉ hiện khung chờ, không đọc store nào.
 

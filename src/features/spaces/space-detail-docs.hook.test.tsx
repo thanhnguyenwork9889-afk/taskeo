@@ -15,7 +15,7 @@ const params = vi.hoisted(() => ({ id: "s1" }));
 
 vi.mock("next/navigation", () => ({ ...nextNavigationMock(), useParams: () => params }));
 // `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
-vi.mock("@/server/auth/actions", () => ({ connectGoogleDrive: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
 const FILES_PATH = "/api/files";

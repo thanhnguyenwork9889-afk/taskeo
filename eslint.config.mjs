@@ -12,13 +12,13 @@ const TEST_HELPER_PATTERN = {
   message: "src/test/ là hạ tầng test (import vitest, @testing-library): chỉ *.test.ts / *.test.tsx được import @/test/*.",
 };
 
-// Code chạy trên trình duyệt không chạm vào server/ (trừ server action) hay phần server của core/. Hằng số vì luật này
+// Code giao diện không chạm vào server/, phần server của core/ hay entry server.ts của module. Hằng số vì luật này
 // phải được **nhập lại** vào mọi hàng hẹp hơn: hàng khớp sau ghi đè hẳn luật của hàng rộng
 // (xem ghi chú ở `layerConfigs`), và trước khi sửa (phát hiện N3 của T024) thì
 // components/ui/ (nay là shared/components/ui/) là chỗ duy nhất trong src/ không có gì chặn `@/server/*`.
 const UI_SERVER_PATTERN = {
-  regex: "^@/(server/(?!auth/actions$)|app/|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$))",
-  message: "Code giao diện không import server/ hay phần server của core/ (trừ server action trong server/auth/actions).",
+  regex: "^@/(server/|app/|modules/[^/]+/server$|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$))",
+  message: "Code giao diện không import server/, phần server của core/ hay server.ts của module (server action lấy qua index.ts).",
 };
 
 // Ranh giới giữa các lớp trong src/ (xem docs/04-architecture.md).
@@ -48,10 +48,20 @@ const DOMAIN_MODULE_PATTERN = {
   message: "domain/ là logic thuần: không phụ thuộc module.",
 };
 
+const MODULE_UPPER_PATTERN = {
+  regex: "^@/(app|features|store|components)(/|$)",
+  message: "modules/ không import app/ hay các thư mục cũ.",
+};
+
 const LAYER_RULES = [
   {
     files: ["src/modules/**"],
-    patterns: [{ regex: "^@/(app|features|store|components)(/|$)", message: "modules/ không import app/ hay các thư mục cũ." }],
+    patterns: [MODULE_UPPER_PATTERN],
+  },
+  {
+    // Phần chạy ở trình duyệt của module. Hàng hẹp hơn ghi đè hàng src/modules/**, nên nhập lại đủ.
+    files: ["src/modules/*/{components,hooks,store,views}/**"],
+    patterns: [MODULE_UPPER_PATTERN, UI_SERVER_PATTERN],
   },
   {
     files: ["src/core/**"],

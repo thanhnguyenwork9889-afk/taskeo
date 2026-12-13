@@ -3,7 +3,7 @@
 import { useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { HardDrive } from "lucide-react";
-import { connectGoogleDrive } from "@/server/auth/actions";
+import { connectGoogleDrive } from "../services/actions";
 import { cx, primaryButton } from "@/shared/components/ui/styles";
 import { currentLocation } from "@/shared/utils/drive-status";
 

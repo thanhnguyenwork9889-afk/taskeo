@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { AlertTriangle, HardDrive, RotateCw, X } from "lucide-react";
 import { attachButtonLabel } from "@/components/layout/attach-doc-state";
-import { DriveConnectPrompt } from "@/components/layout/drive-connect-prompt";
+import { DriveConnectPrompt } from "@/modules/auth";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { DocIcon } from "@/shared/components/ui/doc-icon";
 import { control, cx, field, secondaryButton } from "@/shared/components/ui/styles";
