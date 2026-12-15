@@ -43,6 +43,8 @@ Prisma CLI chỉ tự đọc file `.env`, không đọc `.env.local`, nên ba sc
 
 Không chạy `migrate dev` hay `migrate reset` trên production.
 
+Backup (lịch sử 6 giờ trên gói Free) và cách khôi phục Neon `main` ra branch mới: [08 mục 9](08-deploy.md#9-backup-và-khôi-phục-database-t055). Khôi phục DB không lùi code và schema lùi theo thời điểm khôi phục.
+
 ## Migration khi deploy production
 
 Từ T049, lệnh build của Vercel khai trong repo (`vercel.json` → `buildCommand`: `node scripts/vercel-build.mjs`) và chọn bước theo `VERCEL_ENV`:
