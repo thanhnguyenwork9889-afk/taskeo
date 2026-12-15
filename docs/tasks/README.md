@@ -59,7 +59,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T052 | [Trang /privacy: mục log khớp T051](T052-privacy-log-wording.md) | `fix/T052-privacy-log-wording` | done | |
 | T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | done | |
 | T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | done | |
-| T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | 5-fix | |
+| T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | 7-final | |
 
 ## Việc chờ làm (backlog)
 

@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T055-neon-backup-restore` |
 | Tạo từ | `develop` @ `6cd734c` |
-| Trạng thái | 5-fix |
+| Trạng thái | 7-final (chờ P4: người dùng thử khôi phục) |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T69** "Backup DB (Neon PITR) và thử khôi phục ít nhất 1 lần".
@@ -52,7 +52,7 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | người dùng gửi ảnh chụp Neon: gói Free, lịch sử 6 giờ | không | — | — | — | — |
+| P1 | — (người dùng gửi ảnh chụp Neon: gói Free, lịch sử 6 giờ) | không | — | — | — | — |
 | P2 | `11286e3` | không (docs) | ✅ | ✅ | ✅ 5103 | ✅ |
 | P3 | `11286e3` | không (docs) | ✅ | ✅ | ✅ | ✅ |
 | P4 | chờ người dùng chạy thử khôi phục | | | | | |
@@ -78,16 +78,18 @@ Không có CRITICAL / HIGH. SQL, anchor, tên bảng/cột, secret: đã đối 
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: chuyển dòng lên dưới T054 | fix commit |
-| R2 | đã sửa: thêm mục 3–7 vào file | fix commit |
-| R3 | đã sửa: nói rõ tạo thư mục khi cần | fix commit |
-| R4 | đã sửa: cảnh báo in đậm | fix commit |
-| R5 | đã sửa: tách 4a / 4b, nhắc đọc SQL migration | fix commit |
-| R6 | đã sửa: mô tả chung | fix commit |
-| R7 | đã sửa: câu giải thích ở đầu 08 | fix commit |
-| R8 | đã sửa: ghi nguồn là ảnh chụp console | fix commit |
+| R1 | đã sửa: chuyển dòng lên dưới T054 | `177a245`, `0d9b49e` |
+| R2 | đã sửa: thêm mục 3–7 vào file | `177a245`, `0d9b49e` |
+| R3 | đã sửa: nói rõ tạo thư mục khi cần | `177a245`, `0d9b49e` |
+| R4 | đã sửa: cảnh báo in đậm | `177a245`, `0d9b49e` |
+| R5 | đã sửa: tách 4a / 4b, nhắc đọc SQL migration | `177a245`, `0d9b49e` |
+| R6 | đã sửa: mô tả chung | `177a245`, `0d9b49e` |
+| R7 | đã sửa: câu giải thích ở đầu 08 | `177a245`, `0d9b49e` |
+| R8 | đã sửa: ghi nguồn là ảnh chụp console | `177a245`, `0d9b49e` |
 
 ## 6. Review lại
+
+Vòng 1 (`layer-reviewer`, diff `11286e3..HEAD`): R1–R8 đã sửa đúng, không còn CRITICAL / HIGH. Còn MEDIUM (cột Commit ghi "fix commit": đã điền hash), LOW (giải thích "Neon main" lặp ở đầu 08 và mục 9: giữ, chấp nhận). 4 lệnh chưa chạy lại sau bước 5 vì chỉ đổi `.md`; kết quả ở mục 3 là của P2–P3.
 
 ## 7. Final
 
