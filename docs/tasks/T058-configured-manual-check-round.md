@@ -1,0 +1,121 @@
+# T058 · Kiểm tay configured: đăng xuất + Back, Calendar, thẻ Hoạt động, Ctrl+K, tài liệu không gian / dự án (dòng T103 + T105 + T116)
+
+| | |
+|---|---|
+| Nhánh | `test/T058-configured-manual-check-round` |
+| Tạo từ | `develop` @ `f0562cd` |
+| Trạng thái | 2-plan |
+| Ngày tạo | 2026-12-15 |
+
+Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng môi trường, cùng tài khoản Google thật):
+- **T103** "Kiểm tay: đăng xuất rồi bấm Back không hiện lại dữ liệu cũ từ cache" (TC45).
+- **T105** "Kiểm tay các ca configured còn bỏ ngỏ: nút Kết nối Calendar + vòng OAuth, sự kiện thật render, lời mời kết nối khi chưa cấp quyền, khung chờ / khối lỗi thẻ Hoạt động, chế độ demo của thẻ Hoạt động" + Ctrl+K ở configured (từ ghi chú T44) (TC36, TC37, TC46, TC47, TC48).
+- **T116** "Kiểm tay configured đợt 2: tài liệu không gian / dự án, lối tắt, Ctrl+K, lịch dày, thẻ Hoạt động, activity task_updated" (T116 ghi "có thể gộp với T105").
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** Kiểm tay bằng tài khoản Google thật những ca mà các nhiệm vụ trước (T020/T021, T022, T023, T029, T034, T035, T037, T038, T039, T044) chỉ phủ bằng test tự động; ghi kết quả từng ca kèm bằng chứng, sửa lỗi phát hiện, và cập nhật cột Trạng thái các test case liên quan (nêu cho người dùng, vì chỉ sửa ô D / I của dòng nhiệm vụ).
+
+**Hiện trạng:**
+- Mô hình đã dùng ở T041 / T043: chạy `npm run dev` ở `configured` (`.env.local`, `.claude/launch.json` cấu hình `dev`, cổng 3000) trong browser pane; **người dùng tự đăng nhập Google** (Claude không nhập mật khẩu); dữ liệu thử đặt tên bắt đầu "T058 thử".
+- Code liên quan (cấu trúc module `src/modules/*`, T054):
+  - Đăng xuất: `src/modules/auth/hooks/use-sign-out.ts` (xoá QueryClient + `location.replace`), `services/actions.ts`, `src/proxy.ts`.
+  - Calendar: `src/modules/calendar/*`, `src/modules/dashboard/components/today-calendar*.tsx`.
+  - Thẻ Hoạt động: `src/modules/dashboard/components/activity-card*.tsx`.
+  - Ctrl+K: `src/modules/search/components/search-dialog.tsx`.
+  - Tài liệu không gian / dự án, lối tắt: `src/modules/docs/components/*`, `src/modules/spaces`, `src/modules/projects`.
+- Tài khoản dev đã có sẵn `drive.file` và `calendar.*` nên một số ca "chưa cấp quyền" cần thu hồi (công tắc Google ở sidebar, hoặc myaccount.google.com do người dùng tự làm).
+
+**Phạm vi** — các ca kiểm tay (mỗi ca ghi Đạt / Lỗi / Không kiểm được + lý do + bằng chứng: ảnh chụp, request trong network, giá trị console):
+
+*T103 · Phiên*
+- **A1 · Đăng xuất rồi Back** (TC45): đăng nhập, mở Tổng quan và một trang có dữ liệu (Công việc), đăng xuất, bấm Back của trình duyệt nhiều lần → về `/login`, không thấy lại dữ liệu cũ; dữ liệu cache (QueryClient) đã xoá.
+
+*T105 · Calendar*
+- **B1 · Chưa cấp `calendar.readonly`**: thẻ Lịch hôm nay ở Tổng quan hiện nút "Kết nối Google Calendar"; `/calendar` hiện lời mời kết nối thay vì lưới; không lỗi trắng trang (TC46).
+- **B2 · Vòng OAuth Calendar**: bấm nút → qua màn hình Google → quay về đúng trang, thẻ / lưới hiện sự kiện (TC46).
+- **B3 · Sự kiện thật render** (TC36, TC37): đúng giờ múi `Asia/Ho_Chi_Minh`, đúng thứ tự; ngày không có sự kiện hiện trạng thái trống; sự kiện cả ngày và qua nửa đêm.
+- **B4 · Lịch dày** (T116, T038): tuần / tháng có hơn 250 sự kiện không mất các ngày cuối cửa sổ (tạo bằng lịch thử riêng hoặc dữ liệu có sẵn; không kiểm được thì ghi lý do).
+- **B5 · Sự kiện hạn chót** (T030/T112): bật / tắt lịch cho một công việc thử → sự kiện xuất hiện / biến mất trên Google Calendar.
+
+*T105 · Thẻ Hoạt động* (TC47)
+- **C1 · Khung chờ** (làm chậm `GET /api/activities` bằng bọc `window.fetch`).
+- **C2 · Khối lỗi + nút Thử lại** (chặn request / trả 500), Thử lại chạy.
+- **C3 · Câu 401** khi phiên hỏng.
+- **C4 · Số liệu thật**: % hoàn thành, 4 số đếm, quá hạn, biểu đồ 7 ngày khớp dữ liệu; cảnh báo trần 200 bản ghi (T039).
+- **C5 · Chế độ demo** của thẻ (chạy tạm không có `.env.local`, TC07): hiện đúng dữ liệu mẫu, không gọi API.
+- **C6 · Activity task_updated** (T116, T112): bật / tắt lịch, gắn / bỏ gắn file, sửa công việc → thẻ / danh sách hoạt động hiện đúng câu, khớp chế độ demo.
+
+*T105 + T116 · Ctrl+K* (TC48)
+- **D1 · Bốn nhóm dữ liệu thật** (công việc, dự án, không gian, file Drive); gõ không dấu ("cong viec") vẫn ra.
+- **D2 · Lời mời kết nối Drive** khi chưa cấp `drive.file`.
+- **D3 · Mở file Drive ở tab mới** (`target=_blank`, `rel=noopener noreferrer`).
+- **D4 · 401 và khối lỗi** (chặn request / phiên hỏng).
+- **D5 · File mới thấy ngay** (T037): tạo / gắn / bỏ gắn tài liệu rồi mở Ctrl+K → thấy đổi ngay, không trễ 60 s.
+
+*T116 · Tài liệu không gian / dự án*
+- **E1 · Tab Tài liệu** của không gian / dự án dùng dữ liệu Drive thật (T034): danh sách, tạo, gắn bằng Picker.
+- **E2 · Bỏ gắn lối tắt** (T035) và **nhãn "File gốc đã bị xoá"** khi xoá file gốc trên Drive.
+- **E3 · Toast "Đã gắn"** của luồng Picker (T041 chưa bắt được): ghi nhận bằng cách bắt DOM ngay khi POST 201.
+
+**Ngoài phạm vi:**
+- Sửa ô Trạng thái ở tab Test case của sheet (chỉ liệt kê TC nào đạt / lỗi trong báo cáo cuối).
+- Số đếm tài liệu ở thẻ dự án / thẻ không gian / hộp thoại xoá (T117), nhãn file gốc đã xoá ở danh sách không lọc (T118), hiện file của dự án đã xoá (T119), đưa thư mục về dưới gốc "Taskeo" (T115).
+- Phiên hỏng chặn request 401 trước `/login` (T104): chỉ ghi nhận nếu gặp.
+- Viết e2e tự động (B10 / T48).
+- Lỗi phát hiện mức LOW không sửa mà ghi "để sau"; lỗi mức MEDIUM trở lên sửa (mỗi lỗi một phần P).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] Mỗi ca A1, B1–B5, C1–C6, D1–D5, E1–E3 có kết quả ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
+- [ ] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH / MEDIUM: đã sửa (có test hồi quy) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
+- [ ] Nếu có code sửa: typecheck, lint, test, build xanh.
+- [ ] Bảng ánh xạ ca → test case (TC07, TC36, TC37, TC45–TC48) ghi ở mục 7 để người dùng cập nhật cột Trạng thái.
+
+**Tài liệu bị ảnh hưởng:** không (trừ khi phần sửa đổi hành vi; khi đó 04 / 06 tương ứng).
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Chuẩn bị: bật lại công tắc Google ở sidebar (T041 đã tắt), xác nhận dev server `configured` chạy, tạo dữ liệu thử "T058 thử" (không gian, dự án, 2 công việc, vài file Drive) | — | tự làm + người dùng đăng nhập | — |
+| P2 | Chạy nhóm A (T103) + nhóm C, D (không cần đổi quyền Google): ghi kết quả + bằng chứng | `docs/tasks/T058-*.md` | tự làm | — |
+| P3 | Chạy nhóm E (tài liệu, lối tắt, toast Picker) và B3–B5 (Calendar đã cấp quyền) | `docs/tasks/T058-*.md` | tự làm (+ người dùng thao tác Picker) | — |
+| P4 | Chạy ca "chưa cấp quyền": B1, B2 (vòng OAuth), D2, rồi cấp lại; làm cuối vì cần thu hồi quyền | `docs/tasks/T058-*.md` | tự làm + người dùng (thu hồi / cấp quyền) | — |
+| P5 | C5 (chế độ demo của thẻ Hoạt động): chạy tạm với biến môi trường rỗng, trả `.env.local` về như cũ | — | tự làm | — |
+| P6…Pn | (chỉ khi có ca Lỗi) mỗi lỗi một phần sửa | theo lỗi, thường `src/modules/*` | `feature-builder` / `api-builder` / `google-integrator` theo vùng file | test hồi quy tái hiện lỗi trước khi sửa |
+
+Rủi ro / phụ thuộc:
+- Cần người dùng đăng nhập Google trong browser pane, thao tác iframe Picker và màn hình đồng ý OAuth.
+- B1, B2, D2 cần thu hồi `calendar.readonly` / `drive.file` (sidebar hoặc myaccount.google.com), sẽ tạm mất Drive / Calendar trên tài khoản dev; cấp lại ở cuối.
+- B4 cần > 250 sự kiện trong một cửa sổ tuần / tháng: nếu không có sẵn thì tạo ở lịch thử riêng (cần người dùng đồng ý) hoặc ghi "Không kiểm được".
+- C5 cần chạy không có `.env.local`: dùng biến môi trường tạm hoặc đổi tên file rồi trả lại; không để thay đổi sót.
+- Gắn / bỏ gắn / tạo ghi vào DB dev và Drive thật của người dùng; dữ liệu thử dọn ở cuối (thư mục thử trong thùng rác Drive).
+- Nếu không có lỗi: bước 4–6 chỉ review diff tài liệu (`layer-reviewer`), không có code.
+
+Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Ca | Kết quả | Bằng chứng / ghi chú |
+|---|---|---|
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+
+## 4. Review code
+
+## 5. Fix bug
+
+## 6. Review lại
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Pull Request:** điền khi mở PR
+
+**Sheet nhiệm vụ:** dòng T103, T105, T116 sẽ chuyển `Xong` sau khi PR merge
+
+**Việc để sau:**
