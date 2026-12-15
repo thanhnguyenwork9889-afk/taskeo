@@ -58,7 +58,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T051 | [Log lỗi không chứa nội dung người dùng và thông tin tài khoản](T051-sanitize-error-logs.md) | `fix/T051-sanitize-error-logs` | done | |
 | T052 | [Trang /privacy: mục log khớp T051](T052-privacy-log-wording.md) | `fix/T052-privacy-log-wording` | done | |
 | T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | done | |
-| T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | review | |
+| T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | done | |
 
 ## Việc chờ làm (backlog)
 
