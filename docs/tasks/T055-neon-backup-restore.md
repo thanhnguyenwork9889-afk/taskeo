@@ -46,4 +46,4 @@ Rủi ro / phụ thuộc:
 - Thử khôi phục tạo branch tốn dung lượng; xoá ngay sau khi thử.
 - Thử trên `main` chứa dữ liệu thật: chỉ đọc branch khôi phục, tuyệt đối không "Restore" đè lên `main`.
 
-Duyệt kế hoạch: ☐ chờ
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
