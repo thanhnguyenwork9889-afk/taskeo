@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ScopedDocCount } from "@/modules/docs";
 import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
@@ -17,11 +18,9 @@ export function SpacesCard() {
       <SectionHeading title="Không gian của bạn" action="Tất cả không gian" href="/spaces" />
       <div className="grid gap-3 md:grid-cols-2">
         {visible.map((space) => {
-          const counts = [
-            `${projects.filter((p) => p.spaceId === space.id).length} dự án`,
-            `${tasks.filter((t) => t.spaceId === space.id).length} công việc`,
-            `${files.filter((f) => f.spaceId === space.id).length} tài liệu`,
-          ];
+          const projectCount = projects.filter((p) => p.spaceId === space.id).length;
+          const taskCount = tasks.filter((t) => t.spaceId === space.id).length;
+          const demoFileCount = files.filter((f) => f.spaceId === space.id).length;
           return (
             <Link
               key={space.id}
@@ -33,7 +32,10 @@ export function SpacesCard() {
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{space.name}</span>
-                <span className="mt-1.5 block text-xs leading-5 text-muted">{counts.join(" · ")}</span>
+                <span className="mt-1.5 block text-xs leading-5 text-muted">
+                  {projectCount} dự án · {taskCount} công việc ·{" "}
+                  <ScopedDocCount scope={{ kind: "space", spaceId: space.id }} demo={demoFileCount} /> tài liệu
+                </span>
               </span>
             </Link>
           );
