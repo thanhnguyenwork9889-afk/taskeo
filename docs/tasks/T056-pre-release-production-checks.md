@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T056-pre-release-production-checks` |
 | Tạo từ | `develop` @ `07164b7` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu tiên: kiểm trùng Account trên Neon main, xem log build Production và Preview".
@@ -45,13 +45,15 @@ Rủi ro / phụ thuộc:
 - Tiêu chí log Production chỉ kiểm được khi có release thật (ghi "chờ PR").
 - Có dòng trùng ở P1 → dừng, báo người dùng, không tự xoá dữ liệu.
 
-Duyệt kế hoạch: ☐ chờ
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | chờ người dùng chạy câu kiểm trên Neon `main` | không | – | – | – | – |
+| P2 | chờ người dùng đối chiếu log Preview | không | – | – | – | – |
+| P3 | (commit sau) thêm checklist vào docs/08 mục 5 | không | – | – | – | – |
 
 ## 4. Review code
 
