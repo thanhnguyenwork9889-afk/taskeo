@@ -71,7 +71,7 @@ Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng m�
 - [ ] Nếu có code sửa: typecheck, lint, test, build xanh.
 - [ ] Bảng ánh xạ ca → test case (TC07, TC36, TC37, TC45–TC48) ghi ở mục 7 để người dùng cập nhật cột Trạng thái.
 
-**Tài liệu bị ảnh hưởng:** không (trừ khi phần sửa đổi hành vi; khi đó 04 / 06 tương ứng).
+**Tài liệu bị ảnh hưởng:** `docs/04-architecture.md` (mô tả `shared/utils/search.ts`: chuẩn hoá bỏ dấu, từ phát hiện F1 / TC39 ở ca D1); 06 không (không đổi route).
 
 ## 2. Kế hoạch từng phần
 
@@ -128,10 +128,10 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 |---|---|---|---|---|---|---|
 | P1 | `1489131` | — | — | — | — | — |
 | P2 | `f154748` | — | — | — | — | — |
-| P3 | `61f7d62`, `25127d0` | — | — | — | — | — |
-| P4 | (commit này) | — | — | — | — | — |
+| P3 | `61f7d62`, `25127d0`, `e7f10f7` (B3 bổ sung) | — | — | — | — | — |
+| P4 | `78b6f46` | — | — | — | — | — |
 | P5 | `29c9069` | — | — | — | — | — |
-| P6 | `efdd3e4` | `search.test.ts`: +7 ca (đỏ 7 trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
+| P6 | `efdd3e4` | `search.test.ts`: +6 ca ròng (32 → 38 `it(`; 2 ca cũ sửa nội dung; agent báo đỏ 7 ca trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
 
 ## 4. Review code
 

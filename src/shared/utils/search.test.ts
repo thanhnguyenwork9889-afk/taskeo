@@ -3,6 +3,9 @@ import {
   SEARCH_GROUP_LIMIT,
   SEARCH_GROUP_ORDER,
   flattenSearchHits,
+  MATCH_CACHE_MAX_ENTRIES,
+  MATCH_CACHE_MAX_FIELD_LENGTH,
+  matchCacheSize,
   matchesQuery,
   normalizeSearchText,
   searchEntries,
@@ -26,7 +29,7 @@ function legacyNormalize(value: string): string {
 
 /** Bỏ dấu độc lập với bản cài đặt: để đối chiếu với `normalizeSearchText`. */
 function stripMarks(value: string): string {
-  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
 
 function entry(fields: {
@@ -84,7 +87,17 @@ describe("normalizeSearchText", () => {
     for (const sample of samples) {
       expect(normalizeSearchText(sample)).toBe(stripMarks(legacyNormalize(sample)));
     }
-    expect(normalizeSearchText("Ra Mắt")).not.toBe(legacyNormalize("Ra Mắt"));
+    expect(legacyNormalize("Ra Mắt")).toBe("ra mắt");
+    expect(normalizeSearchText("Ra Mắt")).toBe("ra mat");
+  });
+
+  it("chỉ bỏ dấu phạm vi Latin / tiếng Việt: Cyrillic và Nhật giữ nguyên dấu", () => {
+    // "й" = и + U+0306, "が" = か + U+3099: không thuộc khối Combining Diacritical Marks U+0300–U+036F.
+    expect(normalizeSearchText("Й")).toBe("й".normalize("NFD"));
+    expect(normalizeSearchText("й")).not.toBe("и");
+    expect(normalizeSearchText("が")).toBe("が".normalize("NFD"));
+    expect(normalizeSearchText("が")).not.toBe("か");
+    expect(normalizeSearchText("Café")).toBe("cafe");
   });
 });
 
@@ -169,6 +182,35 @@ describe("matchesQuery", () => {
   it("field có khoảng trắng hai đầu vẫn khớp", () => {
     expect(matchesQuery("họp", "  Họp tuần  ")).toBe(true);
     expect(matchesQuery("  họp  ", "\tHọp tuần\n")).toBe(true);
+  });
+});
+
+// `matchesQuery` chạy mỗi lần render / gõ phím trên mô tả tới 5000 ký tự × 1000 dự án, nên chuẩn hoá
+// field đi qua một cache CÓ TRẦN (số mục + độ dài tối đa của chuỗi được giữ).
+describe("matchesQuery · cache có trần", () => {
+  it("kết quả khớp không đổi dù field đã nằm trong cache", () => {
+    const field = "Kế hoạch Lộ trình quý";
+    for (let round = 0; round < 3; round += 1) {
+      expect(matchesQuery("lo trinh", field)).toBe(true);
+      expect(matchesQuery("xyz", field)).toBe(false);
+    }
+  });
+
+  it("số mục không bao giờ vượt trần, mục cũ nhất bị bỏ trước", () => {
+    for (let index = 0; index < MATCH_CACHE_MAX_ENTRIES * 2; index += 1) {
+      matchesQuery("x", `Công việc số ${index}`);
+      expect(matchCacheSize()).toBeLessThanOrEqual(MATCH_CACHE_MAX_ENTRIES);
+    }
+    expect(matchCacheSize()).toBe(MATCH_CACHE_MAX_ENTRIES);
+    expect(matchesQuery("cong viec so 0", "Công việc số 0")).toBe(true);
+  });
+
+  it("chuỗi quá dài vẫn khớp đúng nhưng không bị giữ lại", () => {
+    const before = matchCacheSize();
+    const long = `${"Lộ trình ".repeat(Math.ceil(MATCH_CACHE_MAX_FIELD_LENGTH / 9) + 1)}cuối`;
+    expect(long.length).toBeGreaterThan(MATCH_CACHE_MAX_FIELD_LENGTH);
+    expect(matchesQuery("lo trinh cuoi", long)).toBe(true);
+    expect(matchCacheSize()).toBe(before);
   });
 });
 

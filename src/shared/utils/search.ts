@@ -8,7 +8,7 @@
 //     hiện hết".
 //   - `searchEntries` ở đây trả **0 kết quả** khi từ khoá rỗng — palette không được đổ cả
 //     workspace ra màn hình.
-// Hai bên dùng chung đúng một cách chuẩn hoá: `normalizeSearchText` (hạ chữ thường + bỏ dấu, T058 F1).
+// Hai bên dùng chung đúng một cách chuẩn hoá khi so khớp: `normalizeSearchText` (hạ chữ thường + bỏ dấu, T058 F1).
 
 /** Bốn nhóm kết quả của hộp thoại tìm kiếm. */
 export type SearchGroupId = "task" | "project" | "space" | "doc";
@@ -42,20 +42,28 @@ export const SEARCH_GROUP_ORDER: readonly SearchGroupId[] = ["task", "project", 
 export const SEARCH_GROUP_LIMIT = 5;
 
 /**
- * Cách chuẩn hoá **duy nhất** của cả app khi so khớp văn bản: bỏ khoảng trắng hai đầu, hạ về
- * chữ thường theo tiếng Việt (`toLocaleLowerCase("vi")` để "HỌP" ↔ "họp", "Đ" ↔ "đ"), rồi **bỏ
- * dấu** (T058 F1): tách NFD, xoá dấu kết hợp, đổi "đ" → "d" (đ không phân rã bằng NFD). Nhờ vậy
+ * Cách chuẩn hoá **duy nhất cho so khớp tìm kiếm / lọc** của app (không áp cho so sánh tên trùng
+ * ở `workspace-actions.ts`, nơi dấu phải được giữ): bỏ khoảng trắng hai đầu, hạ về chữ thường
+ * theo tiếng Việt (`toLocaleLowerCase("vi")` để "HỌP" ↔ "họp", "Đ" ↔ "đ"), rồi **bỏ dấu**
+ * (T058 F1): tách NFD, xoá dấu kết hợp, đổi "đ" → "d" (đ không phân rã bằng NFD). Nhờ vậy
  * "cong viec" khớp "Công việc", "dang" khớp "Đặng"; bỏ dấu cả hai phía nên "hop" khớp cả "họp"
  * lẫn "hợp" (chấp nhận được).
+ *
+ * Phạm vi **chỉ Latin / tiếng Việt**: chỉ xoá khối Combining Diacritical Marks (U+0300–U+036F)
+ * đứng sau một chữ Latin. Dấu của chữ khác (Cyrillic "й", kana "が"…) giữ nguyên, vì bỏ dấu ở đó
+ * đổi nghĩa chữ ("й" ≠ "и").
  */
 export function normalizeSearchText(value: string): string {
   return value
     .trim()
     .toLocaleLowerCase("vi")
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+    .replace(LATIN_WITH_MARKS, "$1")
     .replace(/đ/g, "d");
 }
+
+/** Một chữ Latin kèm một hay nhiều dấu thuộc khối U+0300–U+036F; nhóm 1 là chữ gốc. */
+const LATIN_WITH_MARKS = /(\p{Script=Latin})[\u0300-\u036f]+/gu;
 
 /** Trường văn bản có thể vắng → chuỗi (dữ liệu API / store không luôn đủ, và có thể sai kiểu). */
 function textField(value: string | null | undefined): string {
@@ -67,21 +75,59 @@ function normalizeField(value: string | null | undefined): string {
   return normalizeSearchText(textField(value));
 }
 
+/** Số mục tối đa của cache field trong `matchesQuery`. */
+export const MATCH_CACHE_MAX_ENTRIES = 2000;
+/** Field dài hơn ngưỡng này không được giữ lại (mô tả tối đa 5000 ký tự vẫn vào cache). */
+export const MATCH_CACHE_MAX_FIELD_LENGTH = 5000;
+/** Tổng số ký tự gốc tối đa được giữ (tối đa khoảng 16 MB cả khoá lẫn giá trị), chống phình RSS kiểu T020. */
+const MATCH_CACHE_MAX_TOTAL_CHARS = 4_000_000;
+
+/**
+ * Cache chuỗi gốc → chuỗi đã chuẩn hoá cho `matchesQuery`. `Map` giữ thứ tự chèn nên mục đầu
+ * tiên là mục cũ nhất; đầy (theo số mục hoặc tổng ký tự) thì bỏ từ đầu. Có trần cứng ở cả ba chiều:
+ * số mục, độ dài mỗi field, tổng ký tự.
+ */
+const matchFieldCache = new Map<string, string>();
+let matchCacheChars = 0;
+
+/** Số mục hiện có trong cache field của `matchesQuery` (dùng cho test). */
+export function matchCacheSize(): number {
+  return matchFieldCache.size;
+}
+
+/** Như `normalizeField` nhưng nhớ kết quả có trần; chuỗi quá dài chuẩn hoá thẳng, không giữ lại. */
+function normalizeFieldCached(value: string | null | undefined): string {
+  const text = textField(value);
+  if (text.length > MATCH_CACHE_MAX_FIELD_LENGTH) return normalizeSearchText(text);
+  const cached = matchFieldCache.get(text);
+  if (cached !== undefined) return cached;
+  const normalized = normalizeSearchText(text);
+  matchFieldCache.set(text, normalized);
+  matchCacheChars += text.length;
+  for (const oldest of matchFieldCache.keys()) {
+    if (matchFieldCache.size <= MATCH_CACHE_MAX_ENTRIES && matchCacheChars <= MATCH_CACHE_MAX_TOTAL_CHARS) break;
+    matchFieldCache.delete(oldest);
+    matchCacheChars -= oldest.length;
+  }
+  return normalized;
+}
+
 /**
  * So khớp không phân biệt hoa thường và dấu tiếng Việt (T058 F1), dùng để lọc danh sách của **trang đang mở**
- * (9 file trong `features/` gọi nó qua re-export ở `shared/components/layout/ui-context.tsx`).
+ * (9 file trong `modules/` gọi nó qua re-export ở `shared/components/layout/ui-context.tsx`).
  *
  * **Luật trái ngược `searchEntries`, có chủ ý:** từ khoá rỗng ở đây trả `true` ("chưa lọc gì thì
  * hiện hết"), còn `searchEntries` trả 0 kết quả (hộp thoại Ctrl+K không được đổ cả workspace ra
  * màn hình). Đừng sửa cho hai bên giống nhau. Khác nữa: ở đây chỉ cần chuỗi **chứa** từ khoá,
  * không xếp hạng đầu / giữa chuỗi.
  *
- * Field vắng hoặc sai kiểu được coi là chuỗi rỗng, không ném.
+ * Field vắng hoặc sai kiểu được coi là chuỗi rỗng, không ném. Field được chuẩn hoá qua cache có
+ * trần (`normalizeFieldCached`) vì hàm này chạy mỗi lần render / gõ phím trên cả danh sách.
  */
 export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
   const needle = normalizeSearchText(query);
   if (!needle) return true;
-  return fields.some((field) => normalizeField(field).includes(needle));
+  return fields.some((field) => normalizeFieldCached(field).includes(needle));
 }
 
 /**
@@ -119,9 +165,11 @@ function tierOf(needle: string, text: NormalizedText): number | null {
 /**
  * Bản đã chuẩn hoá của mỗi entry, nhớ theo **chính object entry**.
  *
- * Vì sao cần: `toLocaleLowerCase("vi")` đi qua ICU, không rẻ, mà trần thật của repo là 2000 công
+ * Vì sao cần: chuẩn hoá (hạ chữ thường qua ICU, rồi NFD + regex bỏ dấu — phần NFD + regex là chi
+ * phí chính trên chuỗi tiếng Việt có dấu) không rẻ, mà trần thật của repo là 2000 công
  * việc (mô tả tới 5000 ký tự) + 1000 dự án + 200 không gian ⇒ cỡ 10⁷ ký tự. Không nhớ thì **mỗi
- * ký tự người dùng gõ** hạ chữ thường lại toàn bộ khối đó.
+ * ký tự người dùng gõ** chuẩn hoá lại toàn bộ khối đó. (`matchesQuery` không có entry object để làm khoá nên dùng cache
+ * `Map` có trần riêng ở trên.)
  *
  * Vì sao `WeakMap` chứ không `Map`: khoá là object entry nên bản ghi tự biến mất cùng entry và
  * cache **không bao giờ phình** (T020 từng bị RSS phình vì một cache `Map` không trần). Bên gọi
