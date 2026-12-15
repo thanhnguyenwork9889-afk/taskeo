@@ -100,10 +100,21 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 
 | Ca | Kết quả | Bằng chứng / ghi chú |
 |---|---|---|
+| A1 | Đạt | Đăng nhập, mở Công việc, bấm Đăng xuất → `/login`, `history.length` 8. Bấm Back 4 lần liên tiếp: mỗi lần tiêu đề tab thoáng hiện trang cũ (`/docs?type=doc`, `/tasks`, `/`) rồi dừng ở `/login` (`proxy.ts` chuyển hướng); không có chữ nào của dữ liệu cũ ("T058", "Công việc của tôi", "Hoạt động của tôi"), không có request `/api/*` nào bắn ra, `localStorage` rỗng. Sau đó người dùng đăng nhập lại Google (qua màn hình đồng ý), phiên mới chạy bình thường. Chưa thử bấm Forward và chưa thử trên Preview. |
+| C1 | Đạt | Tải trang trong iframe cùng origin, vá `fetch` để `GET /api/activities?…from=…` chậm 15 s: thẻ "Hoạt động của tôi" hiện khung chờ (`role=status`, "Đang tải số liệu hoạt động"), phần còn lại của Tổng quan dùng được. Lưu ý: bản `limit=200` không có `from` là của store workspace và chặn cả app ("Đang tải không gian làm việc…") nên không làm chậm bản đó. Khi dữ liệu đã có trong cache (60 s) thì chỉ refetch nền, không hiện khung chờ (đúng thiết kế). |
+| C2 | Đạt | `GET /api/activities?…from=…` trả 500: khối lỗi "Không tải được số liệu hoạt động / Có thể máy chủ đang bận hoặc mạng chập chờn…" + nút "Thử lại"; tự thử lại 1 lần (2 request). Bấm Thử lại → đúng 1 request, vẫn lỗi; khi API hồi phục → bấm Thử lại → hiện số liệu thật. |
+| C3 | Đạt | Trả 401: khối lỗi "Phiên đăng nhập đã hết hạn, hãy tải lại trang để đăng nhập lại.", không có nút Thử lại, không tự chuyển trang. |
+| C4 | Đạt | Với 2 công việc thử (TODO): "0% hoàn thành", "0/2 việc", Hoàn thành 0 · Chưa bắt đầu 2 · Đang tiến hành 0 · Quá hạn 0, biểu đồ 7 ngày đủ 7 điểm (T4…Nay) toàn 0. Chưa kiểm cảnh báo trần 200 (cần > 200 hoạt động; T039 đã có test). |
+| C6 | Một phần | `PATCH` ưu tiên Cao → `GET /api/activities` có `task_updated` "Đặt ưu tiên: Cao" (đúng câu của chế độ demo); trước đó có `task_updated` "Cập nhật hạn chót" từ lần thử trước. Bật lịch: `PUT /api/tasks/[id]/calendar` → 403 `calendar_events_not_connected` "Bạn chưa cấp quyền ghi Google Calendar, hãy kết nối lại" (tài khoản mới chỉ có `calendar.readonly`) → chuyển sang P3 sau vòng OAuth cấp `calendar.events`. Gắn / bỏ gắn file: chờ P3 (cần Picker). |
+| D1 | Đạt (có F1) | Ctrl+K, "t058": đủ ba nhóm Công việc (2), Dự án (1), Không gian (1); "test": nhóm Không gian (4) + Tài liệu (5) từ Drive thật (file khớp qua tên không gian / dự án ở dòng phụ). **F1:** "lo trinh" (không dấu) không ra "Lộ trình phát triển…" vì tìm kiếm không bỏ dấu (`normalizeSearchText` chỉ `toLocaleLowerCase("vi")`, ghi rõ "ngoài phạm vi T023"), trong khi TC39 kỳ vọng "cong viec" ra "Công việc". |
+| D3 | Đạt | Chọn "T015 test doc A" → `window.open("https://docs.google.com/document/d/…/edit?usp=drivesdk", "_blank", "noopener,noreferrer")`, hộp thoại đóng, trang giữ nguyên (ghi đè `window.open` để bắt tham số; không mở tab thật). |
+| D4 | Đạt | Tải mới (iframe) rồi mở Ctrl+K với `GET /api/files?limit=100` trả 500: ba nhóm còn lại tìm được; nhóm Tài liệu hiện "Không tải được tài liệu từ Google Drive. Các nhóm còn lại vẫn tìm được." + "Một số nhóm chưa tải được…" + nút Thử lại. Đổi sang 401 rồi bấm Thử lại: câu "Phiên đăng nhập đã hết hạn, hãy tải lại trang…", không chuyển trang. |
+| D5 | Đạt (có F2) | Tạo "T058 doc D5" bằng hộp thoại Tạo soạn thảo của app rồi mở Ctrl+K ngay: sau vài giây (refetch `GET /api/files?limit=100` khi mở) thấy cả "T058 doc D5" và "T058 doc thử" (tạo trước đó bằng `fetch` thô, nên trước khi tải lại chưa thấy). **F2 (LOW):** trong lúc refetch nền, hộp thoại hiện "Không có kết quả cho …" thay vì trạng thái đang tải. |
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | (commit này) | — | — | — | — | — |
+| P1 | `1489131` | — | — | — | — | — |
+| P2 | (commit này) | — | — | — | — | — |
 
 ## 4. Review code
 
