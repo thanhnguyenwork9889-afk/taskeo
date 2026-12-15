@@ -60,6 +60,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | done | |
 | T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | done | |
 | T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | done | |
+| T056 | [Kiểm trước release production đầu tiên (dòng T121)](T056-pre-release-production-checks.md) | `docs/T056-pre-release-production-checks` | done | |
 
 ## Việc chờ làm (backlog)
 
