@@ -10,6 +10,8 @@ Checklist dựng production lần đầu (nhiệm vụ T003) và dựng Preview 
 | OAuth client | `Taskeo` | `Taskeo Dev` (chung với máy local) |
 | Mẫu biến | `.env.production.example` | `.env.example` (giá trị như `.env.local`) + `AUTH_REDIRECT_PROXY_URL` |
 
+Trong tài liệu này "Neon `main`" là branch production của Neon; tên thật trên console là `production` (xem [mục 9](#9-backup-và-khôi-phục-database-t055)).
+
 Production dùng **secret riêng**: không chép `AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`, OAuth client hay chuỗi database từ `.env.local` (development) sang.
 
 Không có staging. Bản **Preview** của Vercel chạy môi trường `development` với bộ biến development (mục 7). Mỗi biến trên Vercel chỉ tick **đúng một** Environment: giá trị production chỉ tick Production, giá trị development chỉ tick Preview.
@@ -220,7 +222,7 @@ Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 
 Neon không có "bản backup" tách rời trên gói Free: bảo vệ dữ liệu là **lịch sử thay đổi** của branch (PITR). Trang Neon → project `taskeo` → branch → **Backup & Restore**.
 
-**Số liệu của project này** (đọc trên console, 2026-12-15): gói **Free**, cửa sổ lịch sử **6 giờ**; *Create snapshot* có nút tạo tay, lịch tự động cần nâng gói. Hệ quả: lỗi dữ liệu phát hiện **sau hơn 6 giờ** thì không khôi phục theo thời điểm được; muốn giữ điểm lâu hơn thì tạo snapshot tay trước việc rủi ro (migration phá dữ liệu, release lớn). Số snapshot tối đa của gói Free chưa kiểm. Muốn kéo dài cửa sổ: *Configure* cạnh dòng "history window" (tuỳ gói) hoặc nâng gói.
+**Số liệu của project này** (theo ảnh chụp trang Backup & Restore trên Neon console do người dùng gửi, 2026-12-15): gói **Free**, cửa sổ lịch sử **6 giờ**; *Create snapshot* có nút tạo tay, lịch tự động cần nâng gói. Hệ quả: lỗi dữ liệu phát hiện **sau hơn 6 giờ** thì không khôi phục theo thời điểm được; muốn giữ điểm lâu hơn thì tạo snapshot tay trước việc rủi ro (migration phá dữ liệu, release lớn). Số snapshot tối đa của gói Free chưa kiểm. Muốn kéo dài cửa sổ: *Configure* cạnh dòng "history window" (tuỳ gói) hoặc nâng gói.
 
 Tên branch: trong tài liệu "Neon `main`" là branch **production** của Neon, tên thật trên console là `production` (mặc định); `dev` là branch development.
 
@@ -230,7 +232,7 @@ Tên branch: trong tài liệu "Neon `main`" là branch **production** của Neo
 |---|---|---|
 | **Preview data** (Backup & Restore, chọn thời điểm) | Không, chỉ xem | Kiểm xem dữ liệu ở thời điểm đó có đúng cái cần lấy lại không |
 | **Create branch** từ thời điểm trong quá khứ (Branches → Create branch → chọn dữ liệu quá khứ / *Past data*) | Không, tạo branch mới | **Cách mặc định** khi sự cố và cho bản thử: lấy lại một phần dữ liệu, hoặc chuyển production sang branch mới |
-| **Restore** (nút đen cùng trang) | **Có**: đưa chính branch về thời điểm đã chọn | Chỉ khi chắc chắn cần lùi cả branch, sau khi đã Preview data; không dùng cho bản thử |
+| **Restore** (nút đen cùng trang) | **Có**: đưa chính branch về thời điểm đã chọn (nếu bấm trên `production` thì ghi đè dữ liệu đang chạy) | **Không bấm trên `production` khi chưa Preview data.** Chỉ dùng khi chắc chắn cần lùi cả branch; không dùng cho bản thử |
 
 Nhãn nút có thể khác theo phiên bản giao diện Neon; nếu khác, ghi lại vào mục này.
 
@@ -256,10 +258,12 @@ Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử ch
 
 ### Khi có sự cố thật
 
-1. Dừng ghi thêm nếu được (Vercel → Pause Production tuỳ mức độ); ghi lại giờ phát hiện. Còn trong 6 giờ kể từ lúc dữ liệu đúng.
+1. Dừng ghi thêm nếu được (tạm dừng project trên Vercel tuỳ mức độ); ghi lại giờ phát hiện. Còn trong 6 giờ kể từ lúc dữ liệu đúng.
 2. **Preview data** ở thời điểm ngay trước sự cố để chọn đúng giờ.
 3. **Create branch** `restore-<ngày>` từ thời điểm đó. Kiểm như bước 2 ở trên.
-4. Hoặc lấy lại phần dữ liệu cần thiết bằng SQL từ branch mới sang `production`; hoặc chuyển production sang branch mới: ở Vercel đổi `DATABASE_URL` (có `-pooler`) và `DIRECT_URL` của Environment **Production** sang chuỗi của branch mới, rồi Redeploy. Build Production chạy `migrate deploy` trên branch mới, an toàn vì nó đã có đúng các migration tại thời điểm đó (migration sau thời điểm này được áp lại).
+4. Chọn một trong hai:
+   - **4a. Lấy lại một phần** (mất ít dòng, phần còn lại của `production` vẫn đúng): chép phần dữ liệu cần thiết bằng SQL từ branch mới sang `production`.
+   - **4b. Chuyển production sang branch mới** (dữ liệu hỏng diện rộng): ở Vercel đổi `DATABASE_URL` (có `-pooler`) và `DIRECT_URL` của Environment **Production** sang chuỗi của branch mới, rồi Redeploy. Trước khi Redeploy đọc SQL các migration chưa có ở branch mới: build Production chạy `migrate deploy` và sẽ áp lại chúng, kể cả migration phá dữ liệu.
 5. Giữ branch `production` cũ tới khi chắc chắn rồi mới xoá. Cập nhật `.env.production.example` nếu host đổi (không ghi chuỗi thật).
 
 **Lưu ý đặc thù Taskeo:**

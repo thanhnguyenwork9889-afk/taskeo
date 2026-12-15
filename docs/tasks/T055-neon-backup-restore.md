@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T055-neon-backup-restore` |
 | Tạo từ | `develop` @ `6cd734c` |
-| Trạng thái | 3-build (chờ P4: người dùng thử khôi phục) |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T69** "Backup DB (Neon PITR) và thử khôi phục ít nhất 1 lần".
@@ -47,3 +47,48 @@ Rủi ro / phụ thuộc:
 - Thử trên `main` chứa dữ liệu thật: chỉ đọc branch khôi phục, tuyệt đối không "Restore" đè lên `main`.
 
 Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | người dùng gửi ảnh chụp Neon: gói Free, lịch sử 6 giờ | không | — | — | — | — |
+| P2 | `11286e3` | không (docs) | ✅ | ✅ | ✅ 5103 | ✅ |
+| P3 | `11286e3` | không (docs) | ✅ | ✅ | ✅ | ✅ |
+| P4 | chờ người dùng chạy thử khôi phục | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy: `layer-reviewer` (diff chỉ có `.md`: bỏ `typescript-reviewer`, `security-reviewer`).
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | MEDIUM | docs/tasks/README.md | Dòng T055 nằm ngoài bảng (cuối file) | layer |
+| R2 | MEDIUM | file nhiệm vụ | Trỏ "mục 7" nhưng file chưa có mục 3–7 | layer |
+| R3 | MEDIUM | 08 mục 9 | Trỏ `docs/incidents/` chưa tồn tại | layer |
+| R4 | MEDIUM | 08 mục 9 | Hàng Restore chưa cảnh báo ghi đè `production` | layer |
+| R5 | LOW | 08 mục 9 | Bước 4 sự cố gộp hai lựa chọn, thiếu cảnh báo migration áp lại | layer |
+| R6 | LOW | 08 mục 9 | Tên thao tác "Pause Production" chưa kiểm | layer |
+| R7 | LOW | 08 | "Neon `main`" = branch `production` chỉ giải thích ở mục 9 | layer |
+| R8 | LOW | 08 mục 9 | Nguồn số liệu gói Free chưa ghi rõ | layer |
+
+Không có CRITICAL / HIGH. SQL, anchor, tên bảng/cột, secret: đã đối chiếu, không lỗi.
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa: chuyển dòng lên dưới T054 | fix commit |
+| R2 | đã sửa: thêm mục 3–7 vào file | fix commit |
+| R3 | đã sửa: nói rõ tạo thư mục khi cần | fix commit |
+| R4 | đã sửa: cảnh báo in đậm | fix commit |
+| R5 | đã sửa: tách 4a / 4b, nhắc đọc SQL migration | fix commit |
+| R6 | đã sửa: mô tả chung | fix commit |
+| R7 | đã sửa: câu giải thích ở đầu 08 | fix commit |
+| R8 | đã sửa: ghi nguồn là ảnh chụp console | fix commit |
+
+## 6. Review lại
+
+## 7. Final
+
+**Kết quả thử khôi phục (P4):** chưa có.

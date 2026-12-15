@@ -59,6 +59,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T052 | [Trang /privacy: mục log khớp T051](T052-privacy-log-wording.md) | `fix/T052-privacy-log-wording` | done | |
 | T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | done | |
 | T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | done | |
+| T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | 5-fix | |
 
 ## Việc chờ làm (backlog)
 
@@ -92,4 +93,3 @@ Chưa có mã, nhánh hay file. Khi bắt đầu, chạy `/task new <mô tả>` 
 - Quyết định với nhánh local `master` (đang ở `b4e7a34`, lệch `origin/main`): xoá hay đồng bộ.
 - Nhánh `feat/app-shell-scaffold` ở local đi trước remote 1 commit (`0d93f3a`, đã có trong `develop`): push hoặc bỏ.
 - Trước giai đoạn 3–4: đối chiếu phân loại scope trên Google Cloud Console ([02](../02-google-cloud.md)).
-| T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | 3-build | |
