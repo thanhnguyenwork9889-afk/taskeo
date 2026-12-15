@@ -113,6 +113,44 @@ describe("SpaceDetail · Tài liệu (configured)", () => {
   });
 });
 
+describe("SpaceDetail · số tài liệu trên thẻ dự án (T117)", () => {
+  const projectCard = () => screen.getByRole("link", { name: /Ra mắt/ });
+
+  it("configured: thẻ dự án hiện số file Drive của dự án (3), không phải số store", async () => {
+    params.id = "s1";
+    const api = fakeWorkspaceApi((url) => {
+      if (url.startsWith("/api/files?projectId=p1")) return filesResponse([PLAN, LOOSE, { ...PLAN, id: "f3" }]);
+      if (url.startsWith(FILES_PATH)) return filesResponse([PLAN]);
+      return undefined;
+    });
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+
+    await waitFor(() => expect(projectCard()).toHaveTextContent("3 tài liệu"));
+    expect(fileUrls(api)).toContain("/api/files?projectId=p1&limit=100");
+  });
+
+  it("configured: API lỗi 401 → thẻ dự án hiện '–', không phải 0", async () => {
+    params.id = "s1";
+    fakeWorkspaceApi((url) => (url.startsWith(FILES_PATH) ? errorResponse(401, "unauthorized") : undefined));
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+
+    await waitFor(() => expect(projectCard()).toHaveTextContent("– tài liệu"));
+    expect(projectCard()).not.toHaveTextContent("0 tài liệu");
+  });
+
+  it("demo: thẻ dự án hiện số file trong store, không gọi /api/files", async () => {
+    params.id = "sp-viewix";
+    const spy = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(async () => jsonResponse({}, 404));
+    vi.stubGlobal("fetch", spy);
+    await renderSuspendedInShell(<SpaceDetail />);
+
+    const card = await screen.findByRole("link", { name: /Website redesign/ });
+    expect(card).toHaveTextContent("1 tài liệu");
+    expect(screen.getByRole("link", { name: /Viewix Content/ })).toHaveTextContent("3 tài liệu");
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
 describe("SpaceDetail · Tài liệu (demo)", () => {
   it("không gọi /api/files, hiện file + số đếm từ store như cũ", async () => {
     params.id = "sp-viewix";

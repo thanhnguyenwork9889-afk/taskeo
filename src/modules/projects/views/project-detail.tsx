@@ -7,6 +7,7 @@ import { CalendarDays, FileText, FolderOpen, Pencil, Plus, Sparkles, Trash2 } fr
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { AttachDriveButton, DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
 
+import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/labels";
@@ -56,12 +57,19 @@ function ProjectHeaderActions({ project, onDeletingChange }: { project: Project;
 export function ProjectDetail() {
   const { id: projectId } = useParams<{ id: string }>();
   const { projects, spaces, tasks, files } = useWorkspace();
-  // Bật khi người dùng xoá dự án này: render rỗng trong lúc chuyển về trang không gian thay vì nháy 404.
-  const [deleting, setDeleting] = useState(false);
+  // Đích đến khi người dùng xoá dự án này (null = không xoá). Lưu lúc bật cờ vì sau khi dự án mất thì
+  // không còn biết `spaceId`; render chuyển trang thay vì nháy 404, kể cả khi DELETE lỗi mà dự án đã mất (T96).
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
 
   const project = projects.find((p) => p.id === projectId);
+  // Lưu đích lúc bật cờ, không bao giờ xoá: DELETE lỗi mà dự án đã mất lúc refetch thì cờ `false` có
+  // thể tới cùng lượt render với việc dự án biến mất (hộp thoại chưa kịp unmount). Còn dự án thì
+  // `leavingTo` không ảnh hưởng gì.
+  const markLeaving = (deleting: boolean) => {
+    if (deleting && project) setLeavingTo(`/spaces/${project.spaceId}`);
+  };
   if (!project) {
-    if (deleting) return null;
+    if (leavingTo) return <ReplaceRoute href={leavingTo} />;
     notFound();
   }
   const space = spaces.find((s) => s.id === project.spaceId);
@@ -82,7 +90,7 @@ export function ProjectDetail() {
         <span className="font-medium text-brand-ink">{project.name}</span>
       </nav>
 
-      <ProjectHeader project={project} tasks={items} files={projectFiles} onDeletingChange={setDeleting} />
+      <ProjectHeader project={project} tasks={items} files={projectFiles} onDeletingChange={markLeaving} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <ProjectTasks project={project} tasks={items} />
