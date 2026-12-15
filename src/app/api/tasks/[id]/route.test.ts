@@ -202,6 +202,27 @@ describe("PATCH /api/tasks/[id]", () => {
     expect(mocks.updateTask).not.toHaveBeenCalled();
   });
 
+  it("trả 415 khi Content-Type là text/plain (body JSON hợp lệ), không gọi updateTask", async () => {
+    const request = new Request(TASK_URL, {
+      method: "PATCH",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ title: "A" }),
+    });
+    const response = await PATCH(request, context());
+    expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({
+      data: null,
+      error: {
+        message: "Dữ liệu gửi lên phải có Content-Type: application/json",
+        code: "unsupported_media_type",
+      },
+    });
+    expect(mocks.getApiUserId).toHaveBeenCalled();
+    expect(request.bodyUsed).toBe(false);
+    expect(mocks.updateTask).not.toHaveBeenCalled();
+    expect(mocks.syncTaskCalendarAfterUpdate).not.toHaveBeenCalled();
+  });
+
   it("trả 400 khi body rỗng {}", async () => {
     const response = await PATCH(patchJson({}), context());
     expect(response.status).toBe(400);
