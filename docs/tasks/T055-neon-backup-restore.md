@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T055-neon-backup-restore` |
 | Tạo từ | `develop` @ `6cd734c` |
-| Trạng thái | 7-final (chờ P4: người dùng thử khôi phục) |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T69** "Backup DB (Neon PITR) và thử khôi phục ít nhất 1 lần".
@@ -24,11 +24,11 @@ Nguồn: sheet nhiệm vụ, dòng **T69** "Backup DB (Neon PITR) và thử khô
 - Cảnh báo chi phí (T70), error monitoring (T65).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `docs/08-deploy.md` có mục backup/khôi phục, ghi đúng cửa sổ PITR của gói người dùng đang dùng (đối chiếu trên Neon console, không đoán)
-- [ ] Các bước khôi phục chỉ tạo branch mới, không ghi đè branch `main` của Neon
-- [ ] Người dùng đã khôi phục thử ra một branch mới, đối chiếu số dòng một bảng với `main`, rồi xoá branch thử (kết quả ghi ở mục 7)
-- [ ] Mục nêu rõ phụ thuộc vào `TOKEN_ENCRYPTION_KEY` cũ và việc migration không tự lùi
-- [ ] `docs/README` / liên kết giữa 03 và 08 không gãy
+- [x] `docs/08-deploy.md` có mục backup/khôi phục, ghi đúng cửa sổ PITR của gói người dùng đang dùng (đối chiếu trên Neon console, không đoán)
+- [x] Các bước khôi phục chỉ tạo branch mới, không ghi đè branch `main` của Neon
+- [x] Người dùng đã khôi phục thử ra một branch mới, đối chiếu số dòng một bảng với `main`, rồi xoá branch thử (kết quả ghi ở mục 7)
+- [x] Mục nêu rõ phụ thuộc vào `TOKEN_ENCRYPTION_KEY` cũ và việc migration không tự lùi
+- [x] `docs/README` / liên kết giữa 03 và 08 không gãy
 
 **Tài liệu bị ảnh hưởng:** 08 (mục mới), 03 (liên kết tới mục mới, câu về migration không tự lùi). Không đổi code, không cần 4 lệnh ngoài kiểm lint/build không đổi.
 
@@ -102,5 +102,20 @@ Vòng 1 (`layer-reviewer`, diff `11286e3..HEAD`): R1–R8 đã sửa đúng, kh�
 
 - Hai branch khớp, token đều là bản mã hoá. **Hạn chế:** `production` hiện gần như chưa có dữ liệu (chỉ Space và Account), nên phép so không chứng minh khôi phục đúng với dữ liệu nhiều bảng; lần thử sau (khi có dữ liệu thật) nên chọn thời điểm trước một thay đổi đã biết và kiểm đúng thay đổi đó.
 - Thời gian làm, nhãn nút lệch tài liệu: người dùng chưa báo; Claude không quan sát việc tạo branch.
-- Branch `restore-test` lúc kiểm vẫn **còn** (Active, hạn còn 23 giờ); chờ xoá.
+- Branch `restore-test` lúc kiểm vẫn còn (Active, hạn còn 23 giờ); sau đó Claude xoá theo yêu cầu của người dùng (hộp xác nhận ghi đúng `restore-test`), danh sách Neon còn `production` và `dev`.
 - Đã thêm vào 08 mục 9: Neon tự đặt hạn cho branch thử.
+
+**Tóm tắt:** thêm mục 9 "Backup và khôi phục database" vào `docs/08-deploy.md`: số liệu gói Free (lịch sử 6 giờ, snapshot tay có, lịch tự động cần nâng gói), bảng ba cách (Preview data, Create branch từ quá khứ, Restore ghi đè) với cảnh báo không bấm Restore trên `production`, quy trình thử khôi phục không đụng production, quy trình khi có sự cố thật (4a lấy lại một phần, 4b chuyển production sang branch mới), lưu ý `TOKEN_ENCRYPTION_KEY` cũ, migration không tự lùi và Drive/Calendar không lùi theo DB. Đã thử một lần trên Neon: tạo branch `restore-test`, đối chiếu số dòng với `production` (khớp), xoá branch.
+
+**Tiêu chí nghiệm thu:** cả 5 mục ở mục 1 đạt. Hạn chế: `production` gần như trống nên phép so yếu; người dùng chưa báo thời điểm đã chọn và nhãn nút (nhãn "Past data" ở mục 9 chưa được xác nhận).
+
+**Tài liệu đã cập nhật:** 08 (mục 9 mới, ghi chú "Neon `main`" = branch `production`), 03 (liên kết sang 08 mục 9).
+
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+
+**Sheet nhiệm vụ:** dòng T69 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+- Lần thử khôi phục sau khi `production` có dữ liệu thật: chọn thời điểm trước một thay đổi đã biết và kiểm đúng thay đổi đó; xác nhận nhãn nút "Create branch → Past data" trên giao diện Neon.
+- Các chỗ khác trong 03 / 08 vẫn viết "Neon `main`" cho branch `production` (đã có ghi chú giải thích ở đầu 08).
+- Gói Free chỉ giữ lịch sử 6 giờ: cân nhắc nâng gói hoặc snapshot tay trước release / migration phá dữ liệu.
