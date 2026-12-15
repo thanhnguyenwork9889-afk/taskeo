@@ -1,7 +1,7 @@
 import { isEventColor } from "@/shared/utils/calendar-events";
 import type { CalendarEvent } from "@/shared/types/types";
 
-// Gọi `GET /api/calendar/today` từ trình duyệt (T020). Không import server/: dạng phản hồi
+// Gọi `GET /api/calendar/today` từ trình duyệt (T020). Không import code server: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây, theo khuôn `modules/docs/services/drive-files-api.ts`.
 
 export const CALENDAR_TODAY_PATH = "/api/calendar/today";

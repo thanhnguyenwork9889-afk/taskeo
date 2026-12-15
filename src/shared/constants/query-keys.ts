@@ -7,13 +7,13 @@ import {
   SEARCH_TASKS_QUERY_KEY,
 } from "./search-query-keys";
 
-// Key TanStack Query dùng chung giữa `components/layout` và `features/` (T017).
-// Lớp shared không import hai lớp đó, nên key nằm ở đây để hộp thoại tạo tài liệu
-// invalidate được danh sách file Drive mà `features/docs` đang hiển thị.
+// Key TanStack Query dùng chung giữa các module (T017).
+// Lớp shared không import module, nên key nằm ở đây để hộp thoại tạo tài liệu
+// invalidate được danh sách file Drive mà trang `/docs` (module docs) đang hiển thị.
 //
-// Luật đặt key: key nào **chỉ một** feature dùng thì khai ngay trong feature đó; key nằm ở đây khi
+// Luật đặt key: key nào **chỉ một** module dùng thì khai ngay trong module đó; key nằm ở đây khi
 // **hai lớp khác nhau** cần đúng cùng một key, như `DRIVE_FILES_QUERY_KEY` mà hộp thoại tạo tài liệu
-// invalidate và `features/docs` hiển thị. T029 chuyển `API_TASKS_QUERY_KEY` /
+// invalidate và module docs hiển thị. T029 chuyển `API_TASKS_QUERY_KEY` /
 // `API_ACTIVITIES_QUERY_KEY` của thẻ Hoạt động (T022) về đây vì lớp workspace ở layout phải
 // **invalidate** chúng sau mỗi lần ghi; `modules/dashboard/services/activity-card-query.ts` re-export dưới
 // tên cũ. Chỉ chia key để invalidate, **không** để dùng chung cache với fetcher khác (xem dưới).

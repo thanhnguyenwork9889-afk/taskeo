@@ -35,6 +35,11 @@ const PURE_PATTERN = {
   message: "shared/{types,schemas,constants,utils} là code thuần: không phụ thuộc React hay Next.",
 };
 
+const SERVICE_PATTERN = {
+  group: ["react", "next/*"],
+  message: "services/ của module không phụ thuộc React hay Next (đặt ở hooks/ hoặc components/).",
+};
+
 const APP_PATTERN = {
   regex: "^@/app(/|$)",
   message: "modules/ không import app/.",
@@ -70,6 +75,13 @@ const LAYER_RULES = [
     patterns: [APP_PATTERN, UI_SERVER_PATTERN],
   },
   {
+    // services/ (không gồm services/server/) là hàm thuần và lời gọi API phía client. Ngoại lệ:
+    // server action của auth, chạy trên server nên rơi về hàng src/modules/**.
+    files: ["src/modules/*/services/*.{ts,tsx}"],
+    ignores: ["src/modules/auth/services/actions.ts"],
+    patterns: [APP_PATTERN, UI_SERVER_PATTERN, SERVICE_PATTERN],
+  },
+  {
     // `server-only` được alias về stub rỗng khi chạy test, nên không gì chặn lúc chạy: luật này
     // chặn trước, hiện chưa file nào trong src/test/ vi phạm.
     files: ["src/test/**"],
@@ -93,11 +105,15 @@ const testRows = (files, patterns) =>
     ? []
     : [{ files: files.map((dir) => [dir, TEST_FILE_GLOB]), rules: restrictImports(patterns) }];
 
-const layerConfigs = LAYER_RULES.flatMap(({ files, patterns, isTestHelper }) => {
+const layerConfigs = LAYER_RULES.flatMap(({ files, ignores = [], patterns, isTestHelper }) => {
   if (isTestHelper) return [{ files, rules: restrictImports(patterns) }];
   return [
-    { files, ignores: [TEST_FILE_GLOB], rules: restrictImports([...patterns, TEST_HELPER_PATTERN, DEEP_MODULE_PATTERN]) },
-    ...testRows(files, patterns.filter((pattern) => ![UPPER_LAYER_PATTERN, APP_PATTERN].includes(pattern))),
+    {
+      files,
+      ignores: [...ignores, TEST_FILE_GLOB],
+      rules: restrictImports([...patterns, TEST_HELPER_PATTERN, DEEP_MODULE_PATTERN]),
+    },
+    ...testRows(files, patterns.filter((pattern) => ![UPPER_LAYER_PATTERN, APP_PATTERN, SERVICE_PATTERN].includes(pattern))),
   ];
 });
 

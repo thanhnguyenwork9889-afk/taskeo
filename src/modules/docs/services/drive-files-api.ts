@@ -2,7 +2,7 @@ import { isDriveFileItem } from "@/shared/utils/drive-files";
 import type { DocKind, DriveFileItem, UnlinkFileResponse } from "@/shared/types/types";
 import { isDriveUrl } from "@/shared/schemas/validation";
 
-// Gọi `GET /api/files` (T015) và `DELETE /api/files/[id]` (T035) từ trình duyệt. Không import server/: dạng phản hồi
+// Gọi `GET /api/files` (T015) và `DELETE /api/files/[id]` (T035) từ trình duyệt. Không import code server: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây.
 
 const FILES_PATH = "/api/files";

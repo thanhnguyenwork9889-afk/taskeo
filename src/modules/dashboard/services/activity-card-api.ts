@@ -3,7 +3,7 @@ import type { Activity, Task } from "@/shared/types/types";
 import { activitySchema, taskReadSchema } from "@/shared/schemas/validation";
 
 // Gọi `GET /api/tasks` và `GET /api/activities` từ trình duyệt cho thẻ "Hoạt động của tôi" (T022).
-// Không import server/: dạng phản hồi `{ data, error }` được kiểm lại ở đây bằng chính schema của
+// Không import code server: dạng phản hồi `{ data, error }` được kiểm lại ở đây bằng chính schema của
 // `shared/schemas/validation.ts` (`taskReadSchema` / `activitySchema`), theo khuôn `today-calendar-api.ts`.
 // Khác route lịch: `data` của hai route này là **mảng trực tiếp**, không bọc thêm key.
 

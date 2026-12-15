@@ -7,7 +7,7 @@ import { connectGoogleCalendar } from "../services/actions";
 import { cx, primaryButton } from "@/shared/components/ui/styles";
 import { currentLocation } from "@/shared/utils/drive-status";
 
-// Lời mời cấp quyền Google Calendar (T020, chuyển từ `features/dashboard` ở T021 để trang Lịch làm việc dùng lại).
+// Lời mời cấp quyền Google Calendar (T020, chuyển từ module dashboard ở T021 để trang Lịch làm việc dùng lại).
 // Riêng với `DriveConnectPrompt`: khác scope, khác server action, nên hai file đứng cạnh nhau chứ không gộp.
 
 /** Khối chiếm hết chiều cao còn lại của khung chứa (khung là flex column) rồi canh giữa. */

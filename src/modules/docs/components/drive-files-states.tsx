@@ -6,7 +6,7 @@ import { driveFilesErrorInfo } from "../services/drive-files-state";
 
 // Các trạng thái phụ của danh sách file Drive (T015): mời kết nối, đang tải, lỗi.
 // Chỉ vẽ phần nội dung; khung (card) do nơi dùng quyết định.
-// `DriveConnectPrompt` đã chuyển sang `components/layout` (T017); re-export để chỗ dùng cũ không đổi.
+// `DriveConnectPrompt` đã chuyển sang `modules/auth` (T017); re-export để chỗ dùng cũ không đổi.
 
 export { DriveConnectPrompt } from "@/modules/auth";
 

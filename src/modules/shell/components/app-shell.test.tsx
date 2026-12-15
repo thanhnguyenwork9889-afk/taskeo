@@ -40,7 +40,7 @@ vi.mock("./mobile-nav", () => ({ MobileNav: () => null }));
 /** Nhãn của hộp thoại tìm kiếm giả; dùng để phân biệt nó với hộp thoại có sẵn trong `children`. */
 const SEARCH_DIALOG_NAME = "Tìm kiếm (giả)";
 
-/** Nhãn của một hộp thoại **khác** đang mở sẵn, đóng vai sáu chỗ render `<Modal>` ở `features/`. */
+/** Nhãn của một hộp thoại **khác** đang mở sẵn, đóng vai sáu chỗ render `<Modal>` ở các module khác. */
 const OTHER_DIALOG_NAME = "Hộp thoại đang mở (giả)";
 
 // Hộp thoại giả **phơi prop `open` ra DOM** (review R1): `AppShell` mount hộp thoại có điều kiện
@@ -210,7 +210,7 @@ describe("AppShell · tổ hợp không được bắt", () => {
 
 describe("AppShell · không xếp lớp hai hộp thoại", () => {
   // ⚠️ Ca chịu lực của cả file (đột biến M5). `children` mang sẵn một `[role="dialog"]` — đúng
-  // hình thái của sáu chỗ render `<Modal>` ở `features/` và `drive-switch.tsx`, nơi state cục bộ
+  // hình thái của sáu chỗ render `<Modal>` ở các module khác và `drive-switch.tsx`, nơi state cục bộ
   // mà `AppShell` không thấy được, nên guard phải hỏi DOM chứ không liệt kê state.
   it("đã có một hộp thoại trên màn hình thì Ctrl+K không mở thêm cái thứ hai", async () => {
     const user = userEvent.setup();

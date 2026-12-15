@@ -32,9 +32,9 @@ const SUBTITLE_SEPARATOR = " · ";
  * Một bản ghi có `name` + mô tả: không gian hoặc dự án.
  *
  * Kiểu khai **tại đây** chứ không nhập `NamedOption` của `modules/docs/services/create-doc-api.ts`:
- * `domain/` là lớp dưới, không được import `components/` (ESLint chặn). Khai theo cấu trúc nên
+ * `services/` thuần không import module khác (ESLint chặn). Khai theo cấu trúc nên
  * `NamedOption` (`{ id, name, description }`), `Space` và `Project` đều khớp vào một cách tự
- * nhiên, và `components/layout` chỉ việc truyền thẳng dữ liệu API vào.
+ * nhiên, và nơi gọi chỉ việc truyền thẳng dữ liệu API vào.
  */
 export interface SearchNamedRecord {
   id: string;

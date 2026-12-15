@@ -4,7 +4,7 @@
 //
 // Hai luật trái ngược nhau phải nhớ:
 //   - `matchesQuery` (lọc trang đang mở; khai ở đây, `shared/components/layout/ui-context.tsx` re-export
-//     dưới đúng tên cũ cho 9 file `features/`) trả `true` khi từ khoá rỗng — "chưa lọc gì thì
+//     dưới đúng tên cũ cho các file của module) trả `true` khi từ khoá rỗng — "chưa lọc gì thì
 //     hiện hết".
 //   - `searchEntries` ở đây trả **0 kết quả** khi từ khoá rỗng — palette không được đổ cả
 //     workspace ra màn hình.

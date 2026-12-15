@@ -44,7 +44,7 @@ function readsSearchParamsInMetadata(file: string): boolean {
   return /searchParams/.test(metadataSource(file));
 }
 
-/** Tên component nhập từ `@/features/...` hay `@/modules/...` — nội dung client của trang. */
+/** Tên component nhập từ `@/modules/...` — nội dung client của trang. */
 function featureComponents(file: string): string[] {
   return [...source(file).matchAll(FEATURE_IMPORT)].flatMap((match) =>
     match[1]

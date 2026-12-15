@@ -4,7 +4,7 @@ import { fetchTodayEvents, shouldRetryTodayCalendar } from "./today-calendar-api
 // Tuỳ chọn TanStack Query cho thẻ "Lịch làm việc hôm nay" (T020). Tách khỏi hook để test được
 // "demo / chưa kết nối Calendar thì không gọi API" mà không cần React.
 // Key nằm ngay đây (không ở `shared/constants/query-keys.ts`) vì chỉ thẻ này dùng:
-// không có bên nào ngoài `features/dashboard` cần invalidate lịch hôm nay.
+// không có bên nào ngoài `modules/dashboard` cần invalidate lịch hôm nay.
 
 /** Lịch hôm nay ít đổi trong một lượt xem; 5 phút để không gọi lại mỗi lần đổi trang. */
 export const TODAY_CALENDAR_STALE_TIME_MS = 5 * 60_000;

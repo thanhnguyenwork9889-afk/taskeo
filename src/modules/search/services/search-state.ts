@@ -14,8 +14,7 @@ import { ApiEnvelopeError } from "@/core/http/api-envelope";
 // đều lỗi mà không còn dữ liệu nào thì cả hộp thoại mới vào `error`.
 //
 // Ba câu thông báo và quy tắc `canRetry` của `searchErrorInfo` thì chép theo
-// `drive-files-state.ts` / `activity-card-state.ts` (chép thay vì import chéo: `components/layout`
-// không được import `features/`), chỉ đổi lớp lỗi sang `ApiEnvelopeError`.
+// `drive-files-state.ts` / `activity-card-state.ts` (chép thay vì import chéo giữa các module), chỉ đổi lớp lỗi sang `ApiEnvelopeError`.
 
 /** Hộp thoại tìm kiếm đang ở trạng thái nào. */
 export type SearchDialogState = "idle" | "loading" | "error" | "empty" | "results";

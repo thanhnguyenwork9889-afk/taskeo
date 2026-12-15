@@ -5,8 +5,8 @@ import { isTimeoutSignal } from "@/core/http/abort-signal";
 import { ApiEnvelopeError, isRecord, requestJson } from "@/core/http/api-envelope";
 
 // Gọi API cho hộp thoại tạo tài liệu ở chế độ configured (T017): `GET /api/spaces`,
-// `GET /api/spaces/[id]/projects`, `POST /api/files`. `components/layout/` không được import
-// `features/` hay `server/`, nên đây là bản gọn theo khuôn `drive-storage-api.ts`.
+// `GET /api/spaces/[id]/projects`, `POST /api/files`. Code client không import
+// `server/` hay phần server của `core/`, nên đây là bản gọn theo khuôn `drive-storage-api.ts`.
 //
 // T023 chuyển phần gọi API dùng chung (`requestJson`, lớp lỗi, predicate `retry`) sang
 // `api-envelope.ts` và re-export ở đây dưới **đúng tên cũ**, nên T017 / T018 không phải sửa gì.

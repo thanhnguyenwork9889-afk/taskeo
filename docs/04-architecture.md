@@ -41,7 +41,7 @@ Tách hai cửa vì một barrel chung sẽ kéo Prisma vào bundle client. Tron
 
 API route nạp `server.ts` bằng `await import()` sau khi qua kiểm đăng nhập. **Đừng import tĩnh giá trị** từ `server.ts`: nó kéo Prisma vào cả chế độ demo. Hằng và mã lỗi route cần đọc tĩnh đặt ở `shared/constants/`.
 
-Module được phụ thuộc module khác nhưng không tạo vòng. Hiện tại: `workspace`, `auth` không phụ thuộc module nào; `docs` → `auth`, `workspace`; `tasks` → `docs`; `spaces`, `projects`, `calendar` → `tasks`; `shell` ghép `auth`, `docs`, `search`, `workspace` và không module nào import nó.
+Module được phụ thuộc module khác nhưng không tạo vòng. Hiện tại: `workspace`, `auth`, `privacy` không phụ thuộc module nào; `docs` → `auth`, `workspace`; `tasks` → `auth`, `docs`, `workspace`; `dashboard`, `search` → `auth`, `docs`, `workspace`; `calendar` → `auth`, `tasks`, `workspace`; `projects`, `spaces` → `docs`, `tasks`, `workspace`; `shell` → `auth`, `docs`, `search`, `workspace` và không module nào import nó.
 
 ## Quy tắc import
 

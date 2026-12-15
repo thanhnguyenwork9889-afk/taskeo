@@ -1,7 +1,7 @@
 import type { DriveStorage } from "@/shared/types/types";
 
-// Gọi `GET /api/drive/storage` từ trình duyệt (T016). `components/layout/` không được import
-// `features/` hay `server/`, nên đây là bản gọn theo khuôn `modules/docs/services/drive-files-api.ts`.
+// Gọi `GET /api/drive/storage` từ trình duyệt (T016). Code client không import
+// `server/` hay phần server của `core/`, nên đây là bản gọn theo khuôn `modules/docs/services/drive-files-api.ts`.
 
 export const DRIVE_STORAGE_PATH = "/api/drive/storage";
 const FALLBACK_MESSAGE = "Không tải được dung lượng";

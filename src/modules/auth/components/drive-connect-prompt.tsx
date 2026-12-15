@@ -7,7 +7,7 @@ import { connectGoogleDrive } from "../services/actions";
 import { cx, primaryButton } from "@/shared/components/ui/styles";
 import { currentLocation } from "@/shared/utils/drive-status";
 
-// Lời mời kết nối Google Drive (T015, chuyển từ `features/docs` ở T017 để hộp thoại tạo tài liệu dùng lại).
+// Lời mời kết nối Google Drive (T015, chuyển từ module docs ở T017 để hộp thoại tạo tài liệu dùng lại).
 
 const blockClass = "flex flex-col items-center border-t border-line-soft px-4 py-8 text-center";
 const DEFAULT_TITLE = "Kết nối Google Drive để xem tài liệu";

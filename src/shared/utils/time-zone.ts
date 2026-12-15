@@ -277,7 +277,7 @@ export function formatTimeInZone(iso: string, timeZone: string): string {
  * Múi giờ IANA của thiết bị, gửi lên server qua `?tz=` để biên "hôm nay" / cửa sổ tuần, tháng
  * trùng đồng hồ trình duyệt. Giá trị chỉ đi vào query key và URL fetch, **không** in ra HTML,
  * nên không gây lệch hydration. Runtime không có dữ liệu múi giờ (trả rỗng) → dùng cùng mặc
- * định với server. Chỉ đọc `Intl`, không đọc `window`, nên nằm được ở `domain/`.
+ * định với server. Chỉ đọc `Intl`, không đọc `window`, nên nằm được ở `shared/utils/`.
  */
 export function deviceTimeZone(): string {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;

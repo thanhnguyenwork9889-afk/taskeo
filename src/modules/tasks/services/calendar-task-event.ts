@@ -1,7 +1,7 @@
 // Hàm thuần cho việc đẩy hạn chót công việc lên Google Calendar (T030): dựng body sự kiện cả ngày,
 // mã lỗi dùng chung giữa route và client, id sự kiện theo quy tắc Google.
 // Không import `googleapis`: kiểu body khai theo cấu trúc, đủ để gán vào `calendar_v3.Schema$Event`
-// ở `server/google/`. Không I/O, không đọc đồng hồ, không đọc nguồn ngẫu nhiên toàn cục.
+// ở `services/server/calendar-task-events.ts`. Không I/O, không đọc đồng hồ, không đọc nguồn ngẫu nhiên toàn cục.
 //
 // Sự kiện cả ngày theo ngày của `dueDate` (YYYY-MM-DD, cùng quy ước `dueDateToDb` / `dueDateFromDb`),
 // không gửi `timeZone`. `end.date` là **exclusive** theo Google nên bằng hạn chót + 1 ngày.

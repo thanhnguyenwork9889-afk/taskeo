@@ -17,7 +17,7 @@ import {
 import { SEARCH_GROUP_ORDER } from "@/shared/utils/search";
 
 // Nhãn tiếng Việt theo `CalendarView` + nhãn thứ trong tuần (T021 · R2 / R11): chúng từ
-// `features/calendar/*` chuyển về đây, nên ghim lại đúng chuỗi đang hiện trên giao diện —
+// `modules/calendar/*` chuyển về đây, nên ghim lại đúng chuỗi đang hiện trên giao diện —
 // `calendarPageTitle` ghép `CALENDAR_VIEW_LABEL` vào `<title>` và `<h1>`, đổi chuỗi là đổi
 // tiêu đề trang.
 

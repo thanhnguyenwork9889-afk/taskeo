@@ -8,16 +8,16 @@ import { namedOptionsFromBody, withSafeUrl, type NamedOption } from "@/modules/d
 // Gọi API cho hộp thoại tìm kiếm Ctrl+K ở chế độ configured (T023): `GET /api/tasks` (không lọc),
 // `GET /api/spaces`, `GET /api/projects`, `GET /api/files?limit=100`. Lọc / xếp hạng làm hoàn toàn
 // trong bộ nhớ (`shared/utils/search.ts`), nên không route nào nhận từ khoá người dùng gõ.
-// `components/layout/` không được import `features/` hay `server/` → phần gọi chung lấy từ
+// Code client không import phần server → phần gọi chung lấy từ
 // `api-envelope.ts`, phần hình dạng dùng lại đúng hàm của `create-doc-api.ts` (xem ghi chú dưới).
 //
 // Hộp thoại **không** chia khoá cache với ai (khoá riêng `["search", …]`, xem `search-query.ts`:
 // chia khoá mà khác `queryFn` / `retry` / lớp lỗi là bug, phát hiện review R1). Hình dạng trả về
 // thì vẫn dùng lại đúng parser của bên khác — một hình dạng một parser, không viết lại cái thứ hai:
-// - `/api/tasks` → `Task[]` đầy đủ (`taskSchema` của `domain/`), không phải bản rút gọn.
+// - `/api/tasks` → `Task[]` đầy đủ (`taskSchema` ở `shared/schemas/`), không phải bản rút gọn.
 // - `/api/spaces`, `/api/projects` → `NamedOption[]` qua **chính** `namedOptionsFromBody` của hộp
 //   thoại tạo tài liệu.
-// - `/api/files` → `DriveFileItem[]` qua `isDriveFileItem` của `domain/`.
+// - `/api/files` → `DriveFileItem[]` qua `isDriveFileItem` ở `shared/utils/drive-files.ts`.
 
 const TASKS_PATH = "/api/tasks";
 const SPACES_PATH = "/api/spaces";
