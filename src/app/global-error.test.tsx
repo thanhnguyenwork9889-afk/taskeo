@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { ERROR_BOUNDARY_LABELS } from "@/domain/labels";
+import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 import GlobalError from "./global-error";
 
 // Test cho lưới lỗi cuối cùng (T026 · P5). Component tự vẽ `<html>` / `<body>` nên:

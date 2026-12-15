@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
-import type * as GooglePicker from "@/components/layout/google-picker";
-import type { PickerResult } from "@/components/layout/google-picker";
-import { UIContext, type UIContextValue } from "@/components/layout/ui-context";
-import { toISODate } from "@/domain/dates";
+import type * as GooglePicker from "@/modules/docs/services/google-picker";
+import type { PickerResult } from "@/modules/docs/services/google-picker";
+import { UIContext, type UIContextValue } from "@/shared/components/layout/ui-context";
+import { toISODate } from "@/shared/utils/dates";
 
 // Google Picker giả cho test hook chạy luồng "Chọn từ Google Drive" (T033 · P1). Dùng trong file test:
 //

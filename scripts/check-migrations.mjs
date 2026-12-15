@@ -13,14 +13,14 @@
 // Exit code: 0 không có gì bị chặn (in cả các migration được phép nhờ dòng đánh dấu, kèm lý do);
 // 1 có migration bị chặn (chi tiết ra stderr), hoặc lỗi đọc file / tham số sai.
 //
-// Logic nằm ở src/server/migration-safety.mts (thuần, đã có test); file này chỉ làm I/O.
+// Logic nằm ở src/core/ops/migration-safety.mts (thuần, đã có test); file này chỉ làm I/O.
 //
 // An toàn: chỉ in tên thư mục migration, loại câu lệnh và đoạn trích SQL (nội dung chuỗi đã giấu);
 // không đọc hay in biến môi trường.
 
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { checkMigrations, formatProblems, UNSAFE_KIND_LABELS } from "../src/server/migration-safety.mts";
+import { checkMigrations, formatProblems, UNSAFE_KIND_LABELS } from "../src/core/ops/migration-safety.mts";
 
 const DEFAULT_MIGRATIONS_DIR = path.resolve(import.meta.dirname, "..", "prisma", "migrations");
 

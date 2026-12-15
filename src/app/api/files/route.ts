@@ -1,13 +1,13 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import type { CreateFileResponse } from "@/domain/types";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import type { CreateFileResponse } from "@/shared/types/types";
 import {
   createFileInputSchema,
   LIST_FILES_QUERY_KEYS,
   listFilesQuerySchema,
   queryToObject,
-} from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+} from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   duplicateQueryKeyMessage,
   fail,
@@ -18,10 +18,10 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
-// `@/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// `@/server/google/*`.
+// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
+// code Google phía server.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
@@ -50,7 +50,7 @@ export async function GET(request: Request): Promise<Response> {
     const parsed = listFilesQuerySchema.safeParse(query.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { listFiles } = await import("@/server/drive-files");
+    const { listFiles } = await import("@/modules/docs/server");
     const result = await listFiles(viewer.userId, parsed.data);
     if (result.ok) return ok({ files: result.files });
 
@@ -86,7 +86,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = createFileInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { createFile } = await import("@/server/drive-files");
+    const { createFile } = await import("@/modules/docs/server");
     const result = await createFile(viewer.userId, parsed.data);
     if (result.ok) {
       const data: CreateFileResponse = { file: result.file };

@@ -93,17 +93,17 @@ Branch `dev` dùng chung giữa máy local và mọi bản Preview (T045): migra
 
 ## Schema
 
-File: `prisma/schema.prisma`. Migration: `prisma/migrations/` (commit vào repo). Prisma client dùng chung ở `src/server/db.ts` (giữ một instance duy nhất khi hot reload).
+File: `prisma/schema.prisma`. Migration: `prisma/migrations/` (commit vào repo). Prisma client dùng chung ở `src/core/db.ts` (giữ một instance duy nhất khi hot reload).
 
-Mô hình dữ liệu: **Không gian → Dự án → Công việc**. Enum trong `src/domain/types.ts` trùng với enum Prisma.
+Mô hình dữ liệu: **Không gian → Dự án → Công việc**. Enum trong `src/shared/types/types.ts` trùng với enum Prisma.
 
 ## Khác với bản kế hoạch
 
 - Bỏ trạng thái "Quá hạn": quá hạn = `dueDate` < hôm nay và chưa xong.
 - Thêm bảng `TaskFile` (gắn file Drive vào công việc) và `Activity.meta` (nhật ký từng thay đổi).
-- `TaskFile` (dùng từ T028, không cần migration): khoá `(taskId, driveFileId)`, `onDelete: Cascade` theo `Task`. `driveFileId` luôn là id **file đích** (gắn qua lối tắt thì server quy về đích), `name` / `mimeType` lấy từ Drive lúc gắn và không tự cập nhật khi file đổi tên / bị xoá trên Drive. Tối đa 50 file mỗi công việc (`MAX_FILES_PER_TASK`, đếm rồi tạo, không atomic). Mọi đọc / xoá đi qua `Task.userId` (`src/server/task-files.ts`).
-- `Activity` (T008): server ghi `task_created`, `task_done`, `project_created` và (T040) `task_updated` trong cùng transaction với thay đổi — từ T044 cả khi bật / tắt lịch và gắn / bỏ gắn file vào công việc; `meta = { message }` (câu theo `ACTIVITY_MESSAGE` trong `domain/labels.ts`, riêng `task_updated` theo `domain/task-update-message.ts` — có thể chứa tên dự án hoặc tên file Drive; đọc ra cắt tối đa 200 ký tự), `createdAt` = cùng mốc với `completedAt`. `entityId` không có khoá ngoại: xoá công việc / dự án không xoá activity (`completionsByDay` bỏ công việc không còn `DONE`); xoá user thì cascade.
-- `Task.calendarEventId` (dùng từ T030, không cần migration): id sự kiện Google Calendar trên lịch `primary` khi người dùng bật "Đẩy hạn chót lên Google Calendar"; client chỉ thấy `addToCalendar = calendarEventId !== null`. Chỉ `src/server/task-calendar.ts` ghi cột này, luôn có điều kiện trên giá trị đã đọc. Xoá không gian / dự án cascade công việc mà không xoá sự kiện (việc để sau).
+- `TaskFile` (dùng từ T028, không cần migration): khoá `(taskId, driveFileId)`, `onDelete: Cascade` theo `Task`. `driveFileId` luôn là id **file đích** (gắn qua lối tắt thì server quy về đích), `name` / `mimeType` lấy từ Drive lúc gắn và không tự cập nhật khi file đổi tên / bị xoá trên Drive. Tối đa 50 file mỗi công việc (`MAX_FILES_PER_TASK`, đếm rồi tạo, không atomic). Mọi đọc / xoá đi qua `Task.userId` (`src/modules/tasks/services/server/task-files.ts`).
+- `Activity` (T008): server ghi `task_created`, `task_done`, `project_created` và (T040) `task_updated` trong cùng transaction với thay đổi — từ T044 cả khi bật / tắt lịch và gắn / bỏ gắn file vào công việc; `meta = { message }` (câu theo `ACTIVITY_MESSAGE` trong `shared/constants/labels.ts`, riêng `task_updated` theo `shared/utils/task-update-message.ts` — có thể chứa tên dự án hoặc tên file Drive; đọc ra cắt tối đa 200 ký tự), `createdAt` = cùng mốc với `completedAt`. `entityId` không có khoá ngoại: xoá công việc / dự án không xoá activity (`completionsByDay` bỏ công việc không còn `DONE`); xoá user thì cascade.
+- `Task.calendarEventId` (dùng từ T030, không cần migration): id sự kiện Google Calendar trên lịch `primary` khi người dùng bật "Đẩy hạn chót lên Google Calendar"; client chỉ thấy `addToCalendar = calendarEventId !== null`. Chỉ `src/modules/tasks/services/server/task-calendar.ts` ghi cột này, luôn có điều kiện trên giá trị đã đọc. Xoá không gian / dự án cascade công việc mà không xoá sự kiện (việc để sau).
 - `Task.space` dùng `onDelete: Cascade`; `Task.project` dùng `SetNull` (công việc rơi về không gian).
 - `Account` có `@@unique([userId, provider])` (T011, migration `20261126162202_account_unique_user_provider`): một user chỉ một tài khoản mỗi provider; thay cho `@@index([userId])` vì index mới có `userId` đứng đầu. Callback `signIn` chặn trước ở tầng app (xem [02-google-cloud.md](02-google-cloud.md)); ràng buộc là lớp chặn cuối ở DB.
   - Trước khi áp lên một DB đã có dữ liệu, kiểm không có dòng trùng (phải trả 0 dòng; có dòng thì dừng, xử lý tay):

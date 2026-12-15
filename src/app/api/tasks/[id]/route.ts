@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { updateTaskInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import { updateTaskInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   handleUnexpected,
@@ -10,10 +10,10 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
-// `@/server/tasks` và `@/server/task-calendar` được import động: chế độ demo (503) không khởi tạo
-// Prisma và không nạp `@/server/google/*`.
+// `@/modules/tasks/services/server/tasks` và `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) không khởi tạo
+// Prisma và không nạp code Google phía server.
 
 interface TaskRouteContext {
   params: Promise<{ id: string }>;
@@ -37,7 +37,7 @@ export async function GET(_request: Request, { params }: TaskRouteContext): Prom
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { getTask } = await import("@/server/tasks");
+    const { getTask } = await import("@/modules/tasks/server");
     const task = await getTask(viewer.userId, id);
     return task ? ok(task) : notFound();
   } catch (error) {
@@ -68,10 +68,10 @@ export async function PATCH(request: Request, { params }: TaskRouteContext): Pro
     const parsed = updateTaskInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { updateTask } = await import("@/server/tasks");
+    const { updateTask } = await import("@/modules/tasks/server");
     const result = await updateTask(viewer.userId, id, parsed.data);
     if (result.ok) {
-      const { syncTaskCalendarAfterUpdate } = await import("@/server/task-calendar");
+      const { syncTaskCalendarAfterUpdate } = await import("@/modules/tasks/server");
       return ok(await syncTaskCalendarAfterUpdate(viewer.userId, result.task, parsed.data));
     }
     switch (result.reason) {
@@ -103,7 +103,7 @@ export async function DELETE(_request: Request, { params }: TaskRouteContext): P
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { deleteTaskWithCalendarEvent } = await import("@/server/task-calendar");
+    const { deleteTaskWithCalendarEvent } = await import("@/modules/tasks/server");
     const deleted = await deleteTaskWithCalendarEvent(viewer.userId, id);
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

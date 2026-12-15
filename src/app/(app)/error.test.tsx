@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ERROR_BOUNDARY_LABELS } from "@/domain/labels";
+import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 import AppError from "./error";
 
 // Test jsdom cho error boundary của nhóm (app) (T026 · P5).

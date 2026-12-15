@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/domain/types";
+import type { Project } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/projects", () => {
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/modules/projects/services/server/projects", () => {
   mocks.serverModuleLoaded();
   return {
     listAllProjects: mocks.listAllProjects,
@@ -51,18 +51,18 @@ beforeEach(() => {
 });
 
 /**
- * `GET` nạp lại từ registry module sạch, kèm **đăng ký lại** mock `@/server/projects` để factory
+ * `GET` nạp lại từ registry module sạch, kèm **đăng ký lại** mock `@/modules/projects/services/server/projects` để factory
  * chạy đúng một lượt cho lần nạp này — `vi.resetModules()` một mình không đủ: factory của
  * `vi.mock` ở đầu file chỉ chạy **một lần** cho cả file, nên lần nạp sau không gọi lại cờ.
  *
- * Hai ca "không nạp `@/server/projects`" phải đi qua đây: với `GET` import tĩnh ở đầu file, khẳng
+ * Hai ca "không nạp `@/modules/projects/services/server/projects`" phải đi qua đây: với `GET` import tĩnh ở đầu file, khẳng
  * định `serverModuleLoaded` chỉ đúng khi hai ca đó chạy **trước** mọi ca nạp thành công
  * (`vi.clearAllMocks()` của `beforeEach` xoá lịch sử gọi) — đổi chỗ chúng xuống dưới là xanh một
  * cách rỗng. Qua `freshGET` thì đúng bất kể thứ tự test (T023 · R10).
  */
 async function freshGET(): Promise<() => Promise<Response>> {
   vi.resetModules();
-  vi.doMock("@/server/projects", () => {
+  vi.doMock("@/modules/projects/services/server/projects", () => {
     mocks.serverModuleLoaded();
     return { listAllProjects: mocks.listAllProjects, MAX_PROJECTS_PER_USER: 1000 };
   });
@@ -72,7 +72,7 @@ async function freshGET(): Promise<() => Promise<Response>> {
 }
 
 describe("GET /api/projects", () => {
-  it("trả 401 khi chưa đăng nhập và không nạp @/server/projects", async () => {
+  it("trả 401 khi chưa đăng nhập và không nạp @/modules/projects/services/server/projects", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 401 });
     const response = await (await freshGET())();
     expect(response.status).toBe(401);
@@ -94,7 +94,7 @@ describe("GET /api/projects", () => {
 
   // Chốt hạ cho hai ca trên: cùng cách nạp, nhưng đi hết đường thành công → factory **phải** chạy.
   // Nếu `freshGET` hỏng (vd. không reset được registry) thì ca này đỏ chứ không âm thầm xanh.
-  it("nạp @/server/projects đúng một lần khi đã đăng nhập", async () => {
+  it("nạp @/modules/projects/services/server/projects đúng một lần khi đã đăng nhập", async () => {
     mocks.listAllProjects.mockResolvedValue([]);
     const response = await (await freshGET())();
     expect(response.status).toBe(200);

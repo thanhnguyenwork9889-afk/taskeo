@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AttachFileResponse, DriveFileItem } from "@/domain/types";
+import type { AttachFileResponse, DriveFileItem } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { attachFile: mocks.attachFile };
 });
 
-vi.mock("@/server/drive-files", serverDriveFilesModule);
+vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
 
 import { POST } from "./route";
 
@@ -47,12 +47,12 @@ function postRequest(body: unknown): Request {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/drive-files")` chạy lại nếu
- * route import `@/server/drive-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/docs/services/server/drive-files")` chạy lại nếu
+ * route import `@/modules/docs/services/server/drive-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/drive-files", serverDriveFilesModule);
+  vi.doMock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
   return import("./route");
 }
 
@@ -79,7 +79,7 @@ describe("POST /api/files/attach — phiên", () => {
     expect(mocks.attachFile).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/drive-files", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/docs/services/server/drive-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { POST: freshPost } = await freshRoute();
     const response = await freshPost(postRequest(VALID_BODY));
@@ -89,7 +89,7 @@ describe("POST /api/files/attach — phiên", () => {
     expect(mocks.attachFile).not.toHaveBeenCalled();
   });
 
-  it("import @/server/drive-files khi đã đăng nhập", async () => {
+  it("import @/modules/docs/services/server/drive-files khi đã đăng nhập", async () => {
     const { POST: freshPost } = await freshRoute();
     const response = await freshPost(postRequest(VALID_BODY));
     expect(response.status).toBe(201);

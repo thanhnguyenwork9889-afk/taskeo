@@ -3,15 +3,15 @@ import path from "node:path";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTH_SESSION_COOKIE_NAMES } from "@/config/auth-cookies";
-import { getAuthMode, type AuthMode } from "@/config/env";
+import { AUTH_SESSION_COOKIE_NAMES } from "@/core/auth-cookies";
+import { getAuthMode, type AuthMode } from "@/core/env";
 import {
   CROSS_ORIGIN_REJECTED_CODE,
   CROSS_ORIGIN_REJECTED_MESSAGE,
-} from "@/domain/request-guard";
+} from "@/shared/utils/request-guard";
 import { config, proxy } from "./proxy";
 
-vi.mock("@/config/env", () => ({ getAuthMode: vi.fn() }));
+vi.mock("@/core/env", () => ({ getAuthMode: vi.fn() }));
 
 const ORIGIN = "https://app.example.test";
 const ALL_MODES: readonly AuthMode[] = ["demo", "configured", "misconfigured"];
@@ -70,7 +70,7 @@ describe("proxy: cookie phiên", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// T053: chống CSRF cho các route ghi /api/* (luật ở src/domain/request-guard.ts).
+// T053: chống CSRF cho các route ghi /api/* (luật ở src/shared/utils/request-guard.ts).
 // ---------------------------------------------------------------------------------------------
 
 type GuardHeaders = { secFetchSite?: string; origin?: string; cookie?: string };

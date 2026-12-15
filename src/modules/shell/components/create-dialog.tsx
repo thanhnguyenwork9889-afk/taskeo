@@ -1,0 +1,304 @@
+"use client";
+
+import { Suspense, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Modal } from "@/shared/components/ui/modal";
+import { SpaceStylePicker, type SpaceStyle } from "@/shared/components/ui/space-style-picker";
+import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
+import { usePending } from "@/shared/hooks/use-pending";
+import type { DocKind, Project, Space } from "@/shared/types/types";
+import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas/validation";
+import {
+  type WorkspaceActionResult,
+  type WorkspaceActions,
+  useWorkspace,
+  useWorkspaceActions,
+  useWorkspaceCapabilities,
+  actionErrorPlacement,
+} from "@/modules/workspace";
+import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
+import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "../services/create-plan";
+import { DriveAttachDocDialog, DriveCreateDocDialog, DocKindField } from "@/modules/docs";
+
+import { useUI, useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
+
+/** Các loại tạo qua form store; "attach" có hộp thoại riêng, không qua form này. */
+type StoreRequest = Exclude<CreateRequest, { kind: "attach" }>;
+type StoreKind = StoreRequest["kind"];
+
+const TITLES: Record<StoreKind, string> = {
+  task: "Tạo công việc mới",
+  space: "Tạo không gian mới",
+  project: "Tạo dự án mới",
+  doc: "Tạo tài liệu mới",
+};
+
+const NOTES: Record<StoreKind, string> = {
+  task: "Chế độ demo: công việc được lưu trên trình duyệt này.",
+  space: "Chế độ demo: không tạo thư mục Google Drive. Khi đã kết nối Drive, thư mục được tạo cùng không gian.",
+  project: "Chế độ demo: không tạo thư mục Google Drive. Khi đã kết nối Drive, dự án có thư mục con trong thư mục không gian.",
+  doc: "Chế độ demo: chưa tạo tệp trên Google Drive.",
+};
+
+/** Màu mặc định giống `createSpace` khi không truyền màu, để ô chọn hiện đúng màu sẽ được lưu. */
+function defaultSpaceStyle(spaceCount: number): SpaceStyle {
+  return { color: SPACE_PALETTE[spaceCount % SPACE_PALETTE.length].color, icon: DEFAULT_SPACE_ICON };
+}
+
+type ActionPlan = Exclude<CreatePlan, { kind: "error" }>;
+
+/** Gọi đúng thao tác của provider (demo: store; configured: API) cho mô tả `plan`. */
+function runPlan(actions: WorkspaceActions, plan: ActionPlan): Promise<WorkspaceActionResult<{ id: string }>> {
+  if (plan.kind === "space") return actions.createSpace(plan.input);
+  if (plan.kind === "project") return actions.createProject(plan.spaceId, plan.name);
+  if (plan.kind === "doc") return actions.createDemoFile(plan.input);
+  return actions.createTask(plan.input);
+}
+
+/** State của form; dự án được yêu cầu quyết định luôn không gian, để form hiện đúng nơi sẽ lưu. */
+function useCreateForm(request: StoreRequest, spaces: Space[], projects: Project[]) {
+  const requestedProject = "projectId" in request ? projects.find((p) => p.id === request.projectId) : undefined;
+  const [title, setTitle] = useState("");
+  const [spaceId, setSpaceId] = useState(requestedProject?.spaceId || ("spaceId" in request && request.spaceId) || spaces[0]?.id || "");
+  const [projectId, setProjectId] = useState(requestedProject?.id ?? "");
+  const [docKind, setDocKind] = useState<DocKind>((request.kind === "doc" && request.docKind) || "doc");
+  const [description, setDescription] = useState("");
+  const [style, setStyle] = useState<SpaceStyle>(() => defaultSpaceStyle(spaces.length));
+  const values: CreateFormValues = { title, spaceId, projectId, docKind, description, style };
+  const changeSpace = (id: string) => {
+    setSpaceId(id);
+    setProjectId("");
+  };
+  return { values, setTitle, changeSpace, setProjectId, setDocKind, setDescription, setStyle };
+}
+
+interface CreateDialogProps {
+  request: CreateRequest;
+  onClose: () => void;
+}
+
+interface StoreCreateDialogProps {
+  request: StoreRequest;
+  onClose: () => void;
+}
+
+/**
+ * Tài liệu: demo → form store; configured → `DriveCreateDocDialog` (tạo file Drive thật, T017).
+ * Gắn file: demo → không hiện gì (demo dùng `AttachDriveDialog` trong features); configured → `DriveAttachDocDialog` (T018).
+ * `useViewer()` có thể suspend mà `AppShell` render hộp thoại ngoài <Suspense>, nên hai nhánh này tự bọc.
+ */
+export function CreateDialog({ request, onClose }: CreateDialogProps) {
+  if (request.kind === "doc") {
+    return (
+      <Suspense fallback={null}>
+        <DocCreateBranch request={request} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if (request.kind === "attach") {
+    return (
+      <Suspense fallback={null}>
+        <AttachBranch request={request} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  return <StoreCreateDialog request={request} onClose={onClose} />;
+}
+
+function DocCreateBranch({ request, onClose }: { request: Extract<CreateRequest, { kind: "doc" }>; onClose: () => void }) {
+  const { isDemo } = useViewer();
+  if (isDemo) return <StoreCreateDialog request={request} onClose={onClose} />;
+  return <DriveCreateDocDialog request={request} onClose={onClose} />;
+}
+
+function AttachBranch({ request, onClose }: { request: Extract<CreateRequest, { kind: "attach" }>; onClose: () => void }) {
+  const { isDemo } = useViewer();
+  if (isDemo) return null;
+  return <DriveAttachDocDialog request={request} onClose={onClose} />;
+}
+
+/**
+ * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Chờ kết quả: chỉ đóng
+ * và điều hướng khi thành công. Lỗi API thì provider đã `notify`, form giữ nguyên; tại chỗ chỉ hiện
+ * 409 trùng tên (dưới ô Tên) và lỗi trước khi gửi (`actionErrorPlacement`). Đang gửi thì Hủy / Esc /
+ * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
+ */
+function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
+  const workspace = useWorkspace();
+  const { spaces, projects } = workspace;
+  const actions = useWorkspaceActions();
+  // Ghi chú "Chế độ demo: …" chỉ đúng khi đang ghi vào store trình duyệt (demo).
+  const { demoFiles: isDemoStore } = useWorkspaceCapabilities();
+  const { notify } = useUI();
+  const router = useRouter();
+  const form = useCreateForm(request, spaces, projects);
+  const { values } = form;
+  const { pending, run } = usePending();
+  const [error, setError] = useState<{ field: "name" | "form"; message: string } | null>(null);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (pending || !values.title.trim()) return;
+    const plan = createPlanFor(request.kind, values, workspace);
+    if (plan.kind === "error") {
+      notify(plan.message);
+      return;
+    }
+    void run(async (active) => {
+      setError(null);
+      const result = await runPlan(actions, plan);
+      if (!active()) return;
+      if (!result.ok) {
+        const field = actionErrorPlacement(result);
+        if (field) setError({ field, message: result.message });
+        return;
+      }
+      notify("Đã tạo mới.");
+      onClose();
+      const href = createdHref(request.kind, result.data.id);
+      if (href) router.push(href);
+    });
+  };
+
+  return (
+    <Modal title={TITLES[request.kind]} onClose={onClose} dismissible={!pending}>
+      <form onSubmit={submit} className="space-y-5">
+        <TitleField kind={request.kind} value={values.title} onChange={form.setTitle} error={error?.field === "name" ? error.message : undefined} />
+        {request.kind === "space" && (
+          <SpaceFields description={values.description} onDescriptionChange={form.setDescription} style={values.style} onStyleChange={form.setStyle} />
+        )}
+        {request.kind === "doc" && <DocKindField value={values.docKind} onChange={form.setDocKind} />}
+        {request.kind !== "space" && (
+          <PlacementFields
+            spaces={spaces}
+            projects={projects.filter((p) => p.spaceId === values.spaceId)}
+            spaceId={values.spaceId}
+            projectId={values.projectId}
+            showProjectPicker={request.kind === "task" || request.kind === "doc"}
+            onSpaceChange={form.changeSpace}
+            onProjectChange={form.setProjectId}
+          />
+        )}
+        {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
+        {error?.field === "form" && (
+          <p role="alert" className="text-sm text-red-700">
+            {error.message}
+          </p>
+        )}
+        <DialogActions onCancel={onClose} pending={pending} />
+      </form>
+    </Modal>
+  );
+}
+
+interface TitleFieldProps {
+  kind: StoreKind;
+  value: string;
+  onChange: (value: string) => void;
+  /** Lỗi gắn vào ô Tên (409 trùng tên). */
+  error?: string;
+}
+
+function TitleField({ kind, value, onChange, error }: TitleFieldProps) {
+  return (
+    <div>
+      <label className="block text-sm font-medium">
+        Tên
+        <input
+          required
+          maxLength={SPACE_NAME_MAX}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={kind === "space" ? "Ví dụ: Dự án cá nhân" : "Bạn đang lên kế hoạch gì?"}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "create-title-error" : undefined}
+          className={cx(field, "mt-2")}
+        />
+      </label>
+      {error && (
+        <p id="create-title-error" role="alert" className="mt-1.5 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface SpaceFieldsProps {
+  description: string;
+  onDescriptionChange: (value: string) => void;
+  style: SpaceStyle;
+  onStyleChange: (next: SpaceStyle) => void;
+}
+
+function SpaceFields({ description, onDescriptionChange, style, onStyleChange }: SpaceFieldsProps) {
+  return (
+    <>
+      <label className="block text-sm font-medium">
+        Mô tả <span className="font-normal text-muted">(không bắt buộc)</span>
+        <textarea
+          rows={3}
+          maxLength={SPACE_DESCRIPTION_MAX}
+          value={description}
+          onChange={(event) => onDescriptionChange(event.target.value)}
+          placeholder="Không gian này dùng để làm gì?"
+          className={cx(field, "mt-2 py-2 leading-6")}
+        />
+      </label>
+      <SpaceStylePicker color={style.color} icon={style.icon} onChange={onStyleChange} />
+    </>
+  );
+}
+
+interface PlacementFieldsProps {
+  spaces: Space[];
+  projects: Project[];
+  spaceId: string;
+  projectId: string;
+  showProjectPicker: boolean;
+  onSpaceChange: (id: string) => void;
+  onProjectChange: (id: string) => void;
+}
+
+function PlacementFields({ spaces, projects, spaceId, projectId, showProjectPicker, onSpaceChange, onProjectChange }: PlacementFieldsProps) {
+  return (
+    <>
+      <label className="block text-sm font-medium">
+        Không gian
+        <select value={spaceId} onChange={(event) => onSpaceChange(event.target.value)} className={cx(field, "mt-2")}>
+          {spaces.map((space) => (
+            <option key={space.id} value={space.id}>
+              {space.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {showProjectPicker && (
+        <label className="block text-sm font-medium">
+          Dự án
+          <select value={projectId} onChange={(event) => onProjectChange(event.target.value)} className={cx(field, "mt-2")}>
+            <option value="">Không gắn dự án</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
+function DialogActions({ onCancel, pending }: { onCancel: () => void; pending: boolean }) {
+  return (
+    <div className="flex justify-end gap-3">
+      <button type="button" onClick={onCancel} disabled={pending} className={cx(control, "border border-[#E5E3ED] px-4 text-sm disabled:opacity-40")}>
+        Hủy
+      </button>
+      <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+        {pending ? "Đang tạo…" : "Tạo mới"}
+      </button>
+    </div>
+  );
+}

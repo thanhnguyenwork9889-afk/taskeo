@@ -46,7 +46,7 @@ Khi nhiệm vụ đổi kiến trúc, API, biến môi trường hay scope Googl
 
 | Project | File | Môi trường | Dành cho |
 |---|---|---|---|
-| `node` | `src/**/*.test.ts` | `node` | Logic thuần: `domain/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
+| `node` | `src/**/*.test.ts` | `node` | Logic thuần: `services/`, `shared/utils/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
 | `jsdom` | `src/**/*.test.tsx` | `jsdom` | Component và hook: phần **nối dây**, bàn phím, focus, trạng thái tải / lỗi / lời mời |
 
 Quy tắc viết test:
@@ -66,7 +66,7 @@ Quy tắc viết test:
 - Đừng đặt `vi.mock("next/navigation")` vào `setupFiles`: mock toàn cục làm mọi test sau này ngầm
   chạy với router giả mà không ai thấy. Factory dùng chung ở `src/test/next-navigation.ts`, lời gọi
   `vi.mock` khai ở **từng file test**.
-- `vi.mock("@/server/**")` trong `.test.tsx` chỉ để chặn Prisma và `next/server` lọt vào graph
+- `vi.mock` code server (`@/core/**`, `services/server/**`) trong `.test.tsx` chỉ để chặn Prisma và `next/server` lọt vào graph
   jsdom. **Mock tới đâu thì phần đó không còn được test**: mọi luật quyền (scope Google, lọc theo
   `userId`, chặn liên kết tài khoản…) phải có `.test.ts` riêng ở project `node`, và đừng coi một
   `.test.tsx` xanh là bằng chứng cho lớp đã bị mock.

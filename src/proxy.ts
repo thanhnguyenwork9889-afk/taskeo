@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_SESSION_COOKIE_NAMES } from "@/config/auth-cookies";
-import { getAuthMode } from "@/config/env";
+import { AUTH_SESSION_COOKIE_NAMES } from "@/core/auth-cookies";
+import { getAuthMode } from "@/core/env";
 import {
   CROSS_ORIGIN_REJECTED_CODE,
   CROSS_ORIGIN_REJECTED_MESSAGE,
@@ -9,7 +9,7 @@ import {
   isApiPath,
   isCsrfGuardedPath,
   isMutatingMethod,
-} from "@/domain/request-guard";
+} from "@/shared/utils/request-guard";
 
 // Hai việc, tách theo đường dẫn:
 //
@@ -18,11 +18,11 @@ import {
 //    (mọi `/api/*` trừ `/api/auth/*`, Auth.js có CSRF token riêng) mà không đến từ chính origin của
 //    app (`Sec-Fetch-Site` khác `same-origin`, hoặc thiếu header đó mà `Origin` khác / `null`) bị trả
 //    403 `cross_origin_rejected` ngay tại đây, handler không được nạp. Luật thuần nằm ở
-//    `src/domain/request-guard.ts`. Origin của app để so với `Origin` lấy từ `X-Forwarded-Host` / `Host`
+//    `src/shared/utils/request-guard.ts`. Origin của app để so với `Origin` lấy từ `X-Forwarded-Host` / `Host`
 //    (`appOriginFromRequest`), không từ `request.nextUrl.origin`: Next 16 dựng URL đó từ địa chỉ lắng
 //    nghe (`http://localhost:<port>`), sẽ chặn nhầm khi mở qua IP LAN / sau reverse proxy. Áp ở mọi
 //    chế độ (demo, configured, misconfigured). Body lỗi dựng tay theo dạng `ApiResponse` vì proxy
-//    không import được `@/server/http` (server-only).
+//    không import được `@/core/http/api-response` (server-only).
 //
 // 2. Trang: kiểm tra lạc quan, chưa có cookie phiên của Auth.js thì chuyển về /login.
 //    Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).

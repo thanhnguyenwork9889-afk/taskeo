@@ -6,14 +6,14 @@ const mocks = vi.hoisted(() => ({
   serverModuleLoaded: vi.fn(),
 }));
 
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTaskFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { detachTaskFile: mocks.detachTaskFile };
 });
 
-vi.mock("@/server/task-files", serverTaskFilesModule);
+vi.mock("@/modules/tasks/services/server/task-files", serverTaskFilesModule);
 
 import { DELETE } from "./route";
 
@@ -32,7 +32,7 @@ function deleteRequest(): Request {
 
 async function freshRoute(): Promise<RouteModule> {
   vi.resetModules();
-  vi.doMock("@/server/task-files", serverTaskFilesModule);
+  vi.doMock("@/modules/tasks/services/server/task-files", serverTaskFilesModule);
   return import("./route");
 }
 
@@ -54,7 +54,7 @@ describe("DELETE /api/tasks/[id]/files/[driveFileId] — phiên", () => {
     expect(mocks.detachTaskFile).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/task-files", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/task-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { DELETE: freshDelete } = await freshRoute();
     const response = await freshDelete(deleteRequest(), context());
@@ -64,7 +64,7 @@ describe("DELETE /api/tasks/[id]/files/[driveFileId] — phiên", () => {
     expect(mocks.detachTaskFile).not.toHaveBeenCalled();
   });
 
-  it("import @/server/task-files khi đã đăng nhập", async () => {
+  it("import @/modules/tasks/services/server/task-files khi đã đăng nhập", async () => {
     const { DELETE: freshDelete } = await freshRoute();
     const response = await freshDelete(deleteRequest(), context());
     expect(response.status).toBe(204);

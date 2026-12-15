@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/domain/types";
+import type { Project } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/projects", () => {
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/modules/projects/services/server/projects", () => {
   mocks.serverModuleLoaded();
   return {
     listProjects: mocks.listProjects,
@@ -79,7 +79,7 @@ describe.each(CALLS)("%s /api/spaces/[id]/projects — phiên và id", (_method,
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/projects", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/projects/services/server/projects", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const response = await call("sp_1");
     expect(response.status).toBe(503);

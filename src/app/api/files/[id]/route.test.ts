@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/domain/drive-files";
-import type { UnlinkFileResponse } from "@/domain/types";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import type { UnlinkFileResponse } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   getApiUserId: vi.fn(),
@@ -8,14 +8,14 @@ const mocks = vi.hoisted(() => ({
   serverModuleLoaded: vi.fn(),
 }));
 
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { unlinkFile: mocks.unlinkFile };
 });
 
-vi.mock("@/server/drive-files", serverDriveFilesModule);
+vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
 
 import { DELETE } from "./route";
 
@@ -31,7 +31,7 @@ function deleteRequest(): Request {
 
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/drive-files", serverDriveFilesModule);
+  vi.doMock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
   return import("./route");
 }
 
@@ -53,7 +53,7 @@ describe("DELETE /api/files/[id] — phiên", () => {
     expect(mocks.unlinkFile).not.toHaveBeenCalled();
   });
 
-  it("503 ở chế độ demo, không import @/server/drive-files", async () => {
+  it("503 ở chế độ demo, không import @/modules/docs/services/server/drive-files", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { DELETE: freshDelete } = await freshRoute();
     const response = await freshDelete(deleteRequest(), context());
@@ -63,7 +63,7 @@ describe("DELETE /api/files/[id] — phiên", () => {
     expect(mocks.unlinkFile).not.toHaveBeenCalled();
   });
 
-  it("import @/server/drive-files khi đã đăng nhập", async () => {
+  it("import @/modules/docs/services/server/drive-files khi đã đăng nhập", async () => {
     const { DELETE: freshDelete } = await freshRoute();
     const response = await freshDelete(deleteRequest(), context());
     expect(response.status).toBe(200);

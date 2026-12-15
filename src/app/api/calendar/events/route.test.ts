@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
-import { DEFAULT_TIME_ZONE, rangeInTimeZone } from "@/domain/time-zone";
-import type { CalendarRangeEvent } from "@/domain/types";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
+import { DEFAULT_TIME_ZONE, rangeInTimeZone } from "@/shared/utils/time-zone";
+import type { CalendarRangeEvent } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -11,14 +11,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverCalendarEventsModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { getCalendarEventsInRange: mocks.getCalendarEventsInRange };
 });
 
-vi.mock("@/server/google/calendar-events", serverCalendarEventsModule);
+vi.mock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
 
 import { GET } from "./route";
 
@@ -65,12 +65,12 @@ const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
 const VALIDATION_MESSAGE = "Dữ liệu gửi lên không hợp lệ";
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/google/calendar-events")` chạy
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/calendar/services/server/calendar-events")` chạy
  * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/calendar-events", serverCalendarEventsModule);
+  vi.doMock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
   return import("./route");
 }
 
@@ -144,7 +144,7 @@ describe("GET /api/calendar/events — phiên", () => {
     expect(mocks.getCalendarEventsInRange).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/google/calendar-events", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/calendar/services/server/calendar-events", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet(request(rangeQuery(MONTH_FROM, MONTH_TO, DEFAULT_TIME_ZONE)));

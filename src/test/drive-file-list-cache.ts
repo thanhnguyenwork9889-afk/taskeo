@@ -1,11 +1,11 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { driveFilesQueryKey } from "@/components/layout/query-keys";
+import { driveFilesQueryKey } from "@/shared/constants/query-keys";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,
   SEARCH_SPACES_QUERY_KEY,
   SEARCH_TASKS_QUERY_KEY,
-} from "@/components/layout/search-query";
+} from "@/modules/search/services/search-query";
 
 // Cache mẫu cho test hook của ba chỗ ghi file Drive (T037 · P2): tạo / gắn / bỏ gắn phải invalidate mọi
 // danh sách file Drive — kể cả `["search","files"]` của Ctrl+K — mà không chạm ba nguồn tìm kiếm khác.

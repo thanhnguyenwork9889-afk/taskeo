@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { updateSpaceInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import { updateSpaceInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   handleUnexpected,
@@ -10,9 +10,9 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
-// `@/server/spaces` và `@/server/task-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/spaces/services/server/spaces` và `@/modules/spaces/services/server/space-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface SpaceRouteContext {
   params: Promise<{ id: string }>;
@@ -35,7 +35,7 @@ export async function GET(_request: Request, { params }: SpaceRouteContext): Pro
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { getSpace } = await import("@/server/spaces");
+    const { getSpace } = await import("@/modules/spaces/server");
     const space = await getSpace(viewer.userId, id);
     return space ? ok(space) : notFound();
   } catch (error) {
@@ -61,7 +61,7 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
     const parsed = updateSpaceInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { updateSpace } = await import("@/server/spaces");
+    const { updateSpace } = await import("@/modules/spaces/server");
     const space = await updateSpace(viewer.userId, id, parsed.data);
     return space ? ok(space) : notFound();
   } catch (error) {
@@ -83,7 +83,7 @@ export async function DELETE(_request: Request, { params }: SpaceRouteContext): 
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { deleteSpaceWithCalendarEvents } = await import("@/server/task-calendar");
+    const { deleteSpaceWithCalendarEvents } = await import("@/modules/spaces/server");
     const deleted = await deleteSpaceWithCalendarEvents(viewer.userId, id);
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

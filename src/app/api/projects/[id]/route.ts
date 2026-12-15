@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { updateProjectInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import { updateProjectInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   handleUnexpected,
@@ -10,9 +10,9 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
-// `@/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface ProjectRouteContext {
   params: Promise<{ id: string }>;
@@ -36,7 +36,7 @@ export async function GET(_request: Request, { params }: ProjectRouteContext): P
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { getProject } = await import("@/server/projects");
+    const { getProject } = await import("@/modules/projects/server");
     const project = await getProject(viewer.userId, id);
     return project ? ok(project) : notFound();
   } catch (error) {
@@ -65,7 +65,7 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext): 
     const parsed = updateProjectInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { updateProject } = await import("@/server/projects");
+    const { updateProject } = await import("@/modules/projects/server");
     const result = await updateProject(viewer.userId, id, parsed.data);
     if (result.ok) return ok(result.project);
     return result.reason === "conflict" ? fail(409, CONFLICT_MESSAGE) : notFound();
@@ -88,7 +88,7 @@ export async function DELETE(_request: Request, { params }: ProjectRouteContext)
     const { id } = await params;
     if (!isValidRouteId(id)) return notFound();
 
-    const { deleteProject } = await import("@/server/projects");
+    const { deleteProject } = await import("@/modules/projects/server");
     const deleted = await deleteProject(viewer.userId, id);
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/domain/types";
+import type { Task } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTasksModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
@@ -21,7 +21,7 @@ const serverTasksModule = vi.hoisted(() => () => {
   };
 });
 
-vi.mock("@/server/tasks", serverTasksModule);
+vi.mock("@/modules/tasks/services/server/tasks", serverTasksModule);
 
 import { GET, POST } from "./route";
 
@@ -60,13 +60,13 @@ function postJson(value: unknown): Request {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/tasks")` chạy lại nếu route
- * (tĩnh hoặc động) import `@/server/tasks`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/tasks")` chạy lại nếu route
+ * (tĩnh hoặc động) import `@/modules/tasks/services/server/tasks`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   // resetModules không xoá kết quả mock đã cache ("mock:*"); doMock đăng ký lại và xoá cache đó.
   vi.resetModules();
-  vi.doMock("@/server/tasks", serverTasksModule);
+  vi.doMock("@/modules/tasks/services/server/tasks", serverTasksModule);
   return import("./route");
 }
 
@@ -98,7 +98,7 @@ describe("GET /api/tasks — phiên", () => {
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/tasks", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/tasks", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet(getRequest());
@@ -186,7 +186,7 @@ describe("POST /api/tasks — phiên", () => {
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo, không đọc body và không import @/server/tasks", async () => {
+  it("trả 503 ở chế độ demo, không đọc body và không import @/modules/tasks/services/server/tasks", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { POST: freshPost } = await freshRoute();
     const request = postJson({ title: "A" });

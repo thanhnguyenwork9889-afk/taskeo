@@ -15,15 +15,15 @@
 // Exit code: 0 mọi bước xong; 1 sai nhánh hoặc thiếu biến ở production; còn lại là mã của bước lỗi đầu tiên (bước sau
 // không chạy). Tiến trình con bị kill bởi signal → 1.
 //
-// Logic nằm ở src/server/vercel-build-plan.mts (chọn bước, dừng ở bước lỗi) và
-// src/server/migration-safety.mts (qua scripts/check-migrations.mjs); file này chỉ làm I/O.
+// Logic nằm ở src/core/ops/vercel-build-plan.mts (chọn bước, dừng ở bước lỗi) và
+// src/core/ops/migration-safety.mts (qua scripts/check-migrations.mjs); file này chỉ làm I/O.
 //
 // An toàn: không in biến môi trường (chỉ VERCEL_ENV đã lọc); tiến trình con nhận env của Vercel và
 // tự in log của nó (stdio inherit).
 
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { describePlan, planBuild, runPlan } from "../src/server/vercel-build-plan.mts";
+import { describePlan, planBuild, runPlan } from "../src/core/ops/vercel-build-plan.mts";
 import { runMigrationCheck } from "./check-migrations.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");

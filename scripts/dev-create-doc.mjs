@@ -15,7 +15,7 @@
 // Cần: DATABASE_URL, TOKEN_ENCRYPTION_KEY, AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET; người dùng đã kết nối Drive.
 // Tuỳ chọn: TOKEN_ENCRYPTION_KEY_PREVIOUS (khoá cũ, dùng trong lúc đổi khoá).
 //
-// Giải mã token bằng lõi chung src/server/token-cipher.mts (Node 24 chạy thẳng file .mts, lõi chỉ
+// Giải mã token bằng lõi chung src/core/token-cipher.mts (Node 24 chạy thẳng file .mts, lõi chỉ
 // import node:*), nên định dạng mã hoá chỉ có một bản. Thử TOKEN_ENCRYPTION_KEY trước, không được
 // thì thử TOKEN_ENCRYPTION_KEY_PREVIOUS để vẫn chạy được khi đang đổi khoá.
 //
@@ -23,11 +23,11 @@
 
 import { PrismaClient } from "@prisma/client";
 import { google } from "googleapis";
-import { decryptWithKey, parseKey } from "../src/server/token-cipher.mts";
+import { decryptWithKey, parseKey } from "../src/core/token-cipher.mts";
 
 const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
-// Giống GOOGLE_ACCOUNT_ORDER trong src/server/google/granted-scopes.ts.
+// Giống GOOGLE_ACCOUNT_ORDER trong src/core/google/granted-scopes.ts.
 const GOOGLE_ACCOUNT_ORDER = { createdAt: "asc" };
 
 const MIME_TYPES = {

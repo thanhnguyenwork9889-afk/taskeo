@@ -13,15 +13,15 @@ Chạy `git status` và `git diff` (cộng `git diff --cached`; nếu được g
 
 ## Kiểm tra
 
-1. **Ranh giới lớp.** `config/` không import `@/`; `domain/` không import React, `next/*`, `app`, `server`, `store`, `features`, `components`; `store/`, `features/`, `components/` không import `server/` (trừ `server/auth/actions`) hay `app/`; `components/ui/` không import `features`, `components/layout`, `store`. ESLint bắt import tĩnh, bạn bắt thêm: lách bằng đường dẫn tương đối (`../../server`), `import()` động, hay chép logic server sang client.
-2. **Chỗ đặt file.** Trang trong `app/` chỉ import một view từ `features/`, không có logic. Tính toán nằm trong `domain/`, không nằm trong component. Component trong `components/ui/` không biết nghiệp vụ.
-3. **server-only.** File mới trong `src/server/` có `import "server-only"`. Token Google, `process.env` bí mật, Prisma không xuất hiện trong code client.
-4. **Hàm thuần.** Hàm trong `domain/workspace-actions.ts` trả state mới, không mutate; nhận `now` làm tham số. Feature ghi dữ liệu qua `updateWorkspace()`, không gọi `localStorage` trực tiếp.
+1. **Ranh giới lớp.** `app → modules → core, shared`. `core/`, `shared/` không import `modules/` hay `app/`; module không import `app/`; module khác chỉ dùng qua `index.ts` / `server.ts`; code giao diện không import phần server của `core/` hay `server.ts`. ESLint bắt import tĩnh, bạn bắt thêm: lách bằng đường dẫn tương đối, `import()` động, vòng giữa các module, API route import **tĩnh** giá trị từ `server.ts` (kéo Prisma vào cả chế độ demo), hay chép logic server sang client.
+2. **Chỗ đặt file.** Trang trong `app/` chỉ import một view của module, không có logic. Tính toán nằm trong `services/` hay `shared/utils/`, không nằm trong component. Component trong `shared/components/ui/` không biết nghiệp vụ.
+3. **server-only.** File server mới (`core/`, `modules/*/services/server/`) có `import "server-only"`. Token Google, `process.env` bí mật, Prisma không xuất hiện trong code client.
+4. **Hàm thuần.** Hàm trong `modules/workspace/services/workspace-actions.ts` trả state mới, không mutate; nhận `now` làm tham số. Feature ghi dữ liệu qua `updateWorkspace()`, không gọi `localStorage` trực tiếp.
 5. **Chế độ chạy.** Thay đổi không làm hỏng chế độ `demo`; chế độ `misconfigured` vẫn chặn truy cập.
-6. **Test.** Hàm mới/sửa trong `domain/` có test tương ứng trong `*.test.ts`.
+6. **Test.** Hàm thuần mới/sửa có test tương ứng trong `*.test.ts`.
 7. **Next.js.** Dùng API Next khớp với `node_modules/next/dist/docs/` (bản 16.4: `proxy.ts`, `cacheComponents`, `instant`…), không dùng API cũ/đã đổi tên. Khi nghi ngờ, mở tài liệu ra kiểm tra trước khi báo.
-8. **Đồng bộ.** Enum `domain/types.ts` khớp `prisma/schema.prisma`. Biến môi trường mới có trong `config/env.ts`, `.env.example`, `docs/01-environment.md`. Route mới có trong `docs/06-api.md`. Scope Google mới có trong `docs/02-google-cloud.md`.
-9. **Nhãn tiếng Việt.** Chữ hiển thị theo enum lấy từ `domain/labels.ts`, không viết cứng rải rác.
+8. **Đồng bộ.** Enum `shared/types/types.ts` khớp `prisma/schema.prisma`. Biến môi trường mới có trong `core/env.ts`, `.env.example`, `docs/01-environment.md`. Route mới có trong `docs/06-api.md`. Scope Google mới có trong `docs/02-google-cloud.md`.
+9. **Nhãn tiếng Việt.** Chữ hiển thị theo enum lấy từ `shared/constants/labels.ts`, không viết cứng rải rác.
 10. **Kích thước.** Hàm > 50 dòng, file > 800 dòng, lồng > 4 cấp, `console.log` còn sót.
 
 Có thể chạy `npm run lint` và `npm run typecheck` để xác nhận; không chạy `npm run build` (để `verifier` làm).
@@ -31,7 +31,7 @@ Có thể chạy `npm run lint` và `npm run typecheck` để xác nhận; khôn
 Mỗi phát hiện một dòng: `MỨC · file:dòng · vấn đề · cách sửa`, xếp từ nặng đến nhẹ.
 
 - CRITICAL: lộ token/bí mật ra client, phá fail-closed, route thiếu kiểm tra đăng nhập.
-- HIGH: vi phạm ranh giới lớp, mutate state, thiếu test cho logic domain, phá chế độ demo.
+- HIGH: vi phạm ranh giới lớp, mutate state, thiếu test cho logic nghiệp vụ, phá chế độ demo.
 - MEDIUM: đặt sai chỗ, thiếu cập nhật docs, lệch enum.
 - LOW: kích thước, đặt tên, nhãn viết cứng.
 

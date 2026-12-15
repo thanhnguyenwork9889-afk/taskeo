@@ -1,13 +1,13 @@
 import { connection } from "next/server";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/domain/calendar-events";
-import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/domain/time-zone";
-import type { TodayEventsResponse } from "@/domain/types";
-import { queryToObject } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
-import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/server/http";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
+import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/shared/utils/time-zone";
+import type { TodayEventsResponse } from "@/shared/types/types";
+import { queryToObject } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
+import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
-// `@/server/google/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
-// (401) không khởi tạo Prisma và không nạp `@/server/google/*`.
+// `@/modules/calendar/services/server/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
+// (401) không khởi tạo Prisma và không nạp code Google phía server.
 //
 // Không đặt `Cache-Control`: mỗi lần tải thẻ là một `events.list` thật (cache + rate limit là T73).
 
@@ -20,7 +20,7 @@ const TODAY_EVENTS_QUERY_KEYS = ["tz"] as const;
 /**
  * `?tz=` → tên múi giờ IANA dùng được. Thiếu, rỗng, rác (`?tz=Mars/Olympus`) hoặc gửi lặp
  * (`?tz=a&tz=b`) → `DEFAULT_TIME_ZONE`, và route vẫn trả 200: một múi giờ sai không đáng làm vỡ
- * thẻ "Lịch làm việc hôm nay", client (`features/dashboard/today-calendar-api.ts`) cũng không xử
+ * thẻ "Lịch làm việc hôm nay", client (`modules/dashboard/services/today-calendar-api.ts`) cũng không xử
  * lý 400. Riêng key gửi lặp: về mặc định chứ không lấy giá trị đầu — client tự mâu thuẫn thì
  * không đoán ý (các route khác trả 400 cho trường hợp này, xem `GET /api/files`).
  */
@@ -47,7 +47,7 @@ export async function GET(request: Request): Promise<Response> {
     const timeZone = timeZoneFromQuery(request.url);
     const { timeMin, timeMax } = dayRangeInTimeZone(new Date(), timeZone);
 
-    const { getTodayCalendarEvents } = await import("@/server/google/calendar-events");
+    const { getTodayCalendarEvents } = await import("@/modules/calendar/server");
     const result = await getTodayCalendarEvents(viewer.userId, { timeZone, timeMin, timeMax });
 
     switch (result.status) {

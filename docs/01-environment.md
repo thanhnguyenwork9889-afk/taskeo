@@ -40,11 +40,11 @@ Taskeo có hai môi trường, `development` và `production`, với **hai bộ 
 Google không nhận redirect URI dạng wildcard, nên URL ngẫu nhiên của từng PR (`taskeo-abc123-….vercel.app`) không đăng ký được. Taskeo dùng redirect proxy của Auth.js: mọi bản Preview đặt `AUTH_REDIRECT_PROXY_URL` trỏ tới alias cố định của nhánh `develop`; Google luôn trả về alias đó, alias kiểm `state` rồi chuyển tiếp về đúng bản Preview đã bắt đầu đăng nhập. Chỉ alias develop cần redirect URI trên OAuth client dev ([02-google-cloud.md](02-google-cloud.md)).
 
 - Alias develop và các bản Preview phải cùng `AUTH_SECRET` (cùng Environment Preview là đủ).
-- `AUTH_REDIRECT_PROXY_URL` chỉ hợp lệ khi `NEXT_PUBLIC_APP_ENV=development`, đúng dạng chuẩn `https://<host>/api/auth`: host ASCII viết thường (tên miền quốc tế ghi dạng punycode `xn--…`), không ghi cổng `:443`, không `/` cuối, không query (Auth.js nối nguyên chuỗi này làm `redirect_uri`). Đặt ở production hoặc sai dạng → chế độ `misconfigured` (bị chặn), và Auth.js không dùng proxy (`src/config/env.ts`, `resolveRedirectProxyIssue`). Máy local để trống.
+- `AUTH_REDIRECT_PROXY_URL` chỉ hợp lệ khi `NEXT_PUBLIC_APP_ENV=development`, đúng dạng chuẩn `https://<host>/api/auth`: host ASCII viết thường (tên miền quốc tế ghi dạng punycode `xn--…`), không ghi cổng `:443`, không `/` cuối, không query (Auth.js nối nguyên chuỗi này làm `redirect_uri`). Đặt ở production hoặc sai dạng → chế độ `misconfigured` (bị chặn), và Auth.js không dùng proxy (`src/core/env.ts`, `resolveRedirectProxyIssue`). Máy local để trống.
 
 Nếu một bản Preview **không** đặt `NEXT_PUBLIC_APP_ENV`, app suy ra production từ `NEXT_PUBLIC_VERCEL_ENV=preview` (dự phòng chặt nhất) và chặn truy cập vì Preview không có biến production.
 
-Cách app xác định môi trường (`src/config/app.ts`, hàm `resolveAppEnv`):
+Cách app xác định môi trường (`src/core/app.ts`, hàm `resolveAppEnv`):
 
 1. `NEXT_PUBLIC_APP_ENV` nếu có. Giá trị khác `development` / `production` (kể cả `staging`) → app **dừng với lỗi** (fail fast). Chuỗi rỗng coi như không đặt.
 2. Không có thì suy từ `NEXT_PUBLIC_VERCEL_ENV` do Vercel tự cấp: `production` và `preview` → production (với Preview đây chỉ là dự phòng khi quên đặt biến), `development` → development.
@@ -74,7 +74,7 @@ Sao chép `.env.example` thành `.env.local` rồi điền giá trị. **Không 
 | `GOOGLE_PICKER_API_KEY` | **Tuỳ chọn.** API key cho Google Picker (gắn file Drive có sẵn, T018). Gửi ra trình duyệt nên phải giới hạn API + referrer. Không tính vào 5 biến auth: thiếu thì chỉ nút Picker báo chưa cấu hình (503 `picker_not_configured`) | [02-google-cloud.md](02-google-cloud.md#gắn-file-có-sẵn-bằng-google-picker-t018) |
 | `GOOGLE_CLOUD_PROJECT_NUMBER` | **Tuỳ chọn.** Project number (chỉ chữ số) của project chứa OAuth client: app ID của Picker, để quyền `drive.file` trên file được chọn gắn đúng app | [02-google-cloud.md](02-google-cloud.md#gắn-file-có-sẵn-bằng-google-picker-t018) |
 
-Danh sách biến và cách đọc chúng nằm ở `src/config/env.ts`.
+Danh sách biến và cách đọc chúng nằm ở `src/core/env.ts`.
 
 ## Ba chế độ chạy
 
@@ -84,7 +84,7 @@ Danh sách biến và cách đọc chúng nằm ở `src/config/env.ts`.
 | `configured` | Đủ cả 5 biến auth | Bật đăng nhập Google |
 | `misconfigured` | Có một phần, thiếu một phần; production mà thiếu biến; hoặc `AUTH_REDIRECT_PROXY_URL` sai dạng / đặt ở production (xét trước cả `configured` lẫn `demo`) | **Chặn truy cập** (không lặng lẽ rơi về demo). Ở development, trang `/login` nêu lý do: tên các biến còn thiếu, `AUTH_REDIRECT_PROXY_URL` sai; ở production chỉ hiện thông báo chung |
 
-Chế độ tính bằng hàm thuần `resolveAuthMode` trong `src/config/env.ts`.
+Chế độ tính bằng hàm thuần `resolveAuthMode` trong `src/core/env.ts`.
 
 ## Lệnh
 
