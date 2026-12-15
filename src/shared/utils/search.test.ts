@@ -19,9 +19,14 @@ import {
 // Test tránh khẳng định thứ tự giữa hai tên chỉ khác dấu: `localeCompare(..., "vi")` phụ thuộc
 // phiên bản ICU của Node.
 
-/** Cách chuẩn hoá cũ của `matchesQuery` trong `ui-context.tsx`, giữ lại để so sánh. */
+/** Cách chuẩn hoá cũ (T023: chỉ trim + hạ chữ thường, không bỏ dấu), giữ lại để so sánh. */
 function legacyNormalize(value: string): string {
   return value.trim().toLocaleLowerCase("vi");
+}
+
+/** Bỏ dấu độc lập với bản cài đặt: để đối chiếu với `normalizeSearchText`. */
+function stripMarks(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
 }
 
 function entry(fields: {
@@ -55,16 +60,65 @@ function idsOf(groups: readonly { group: SearchGroupId; items: SearchEntry[] }[]
 }
 
 describe("normalizeSearchText", () => {
-  it("cắt khoảng trắng hai đầu và hạ về chữ thường tiếng Việt", () => {
-    expect(normalizeSearchText("  Ra Mắt  ")).toBe("ra mắt");
-    expect(normalizeSearchText("HỌP")).toBe("họp");
+  it("cắt khoảng trắng hai đầu, hạ chữ thường và bỏ dấu tiếng Việt (T058 F1)", () => {
+    expect(normalizeSearchText("  Ra Mắt  ")).toBe("ra mat");
+    expect(normalizeSearchText("HỌP")).toBe("hop");
+    expect(normalizeSearchText("Đặng ĐỨC")).toBe("dang duc");
+    expect(normalizeSearchText("Lộ trình")).toBe("lo trinh");
     expect(normalizeSearchText("")).toBe("");
     expect(normalizeSearchText("   ")).toBe("");
   });
 
-  it("khớp đúng hành vi chuẩn hoá cũ của matchesQuery", () => {
+  it("chuỗi đã ở dạng NFD cho cùng kết quả với dạng NFC", () => {
+    expect(normalizeSearchText("Lộ trình".normalize("NFD"))).toBe("lo trinh");
+    expect(normalizeSearchText("Đặng".normalize("NFD"))).toBe(normalizeSearchText("Đặng".normalize("NFC")));
+  });
+
+  it("chuỗi ASCII không đổi ngoài việc hạ chữ thường", () => {
+    expect(normalizeSearchText("abc-123 xyz")).toBe("abc-123 xyz");
+    expect(normalizeSearchText("ABC-123")).toBe("abc-123");
+  });
+
+  it("khác chuẩn hoá cũ (chỉ trim + hạ chữ thường) đúng ở phần dấu", () => {
     const samples = ["", "   ", "Ra Mắt", "  HỌP   ", "Đặng ĐỨC", "ĐiỆn Thoại", "ABC-123", "\tTài liệu\n"];
-    for (const sample of samples) expect(normalizeSearchText(sample)).toBe(legacyNormalize(sample));
+    for (const sample of samples) {
+      expect(normalizeSearchText(sample)).toBe(stripMarks(legacyNormalize(sample)));
+    }
+    expect(normalizeSearchText("Ra Mắt")).not.toBe(legacyNormalize("Ra Mắt"));
+  });
+});
+
+describe("tìm không dấu (T058 F1)", () => {
+  it("matchesQuery: gõ không dấu khớp chữ có dấu và ngược lại", () => {
+    expect(matchesQuery("cong viec", "Công việc")).toBe(true);
+    expect(matchesQuery("lo trinh", "Lộ trình")).toBe(true);
+    expect(matchesQuery("dang", "Đặng Đức")).toBe(true);
+    expect(matchesQuery("công việc", "Cong viec")).toBe(true);
+    expect(matchesQuery("họp", "lich hop")).toBe(true);
+  });
+
+  it("matchesQuery: bỏ dấu cả hai phía nên 'hop' khớp cả 'họp' lẫn 'hợp'", () => {
+    expect(matchesQuery("hop", "Họp tuần")).toBe(true);
+    expect(matchesQuery("hop", "Hợp đồng")).toBe(true);
+  });
+
+  it("searchTier: không dấu vẫn phân tầng đầu / giữa / mô tả", () => {
+    expect(searchTier("cong", "Công việc", "ghi chú")).toBe(0);
+    expect(searchTier("viec", "Công việc")).toBe(1);
+    expect(searchTier("ghi chu", "Công việc", "ghi chú")).toBe(2);
+    expect(searchTier("dang", "Đặng Đức")).toBe(0);
+  });
+
+  it("searchEntries: gõ không dấu ra mục có dấu, gõ có dấu ra mục không dấu", () => {
+    const entries = [
+      entry({ id: "t1", title: "Công việc" }),
+      entry({ id: "p1", title: "Lộ trình", group: "project" }),
+      entry({ id: "t2", title: "Cong viec khac" }),
+    ];
+    expect(idsOf(searchEntries("cong viec", entries), "task").sort()).toEqual(["t1", "t2"]);
+    expect(idsOf(searchEntries("lo trinh", entries), "project")).toEqual(["p1"]);
+    expect(idsOf(searchEntries("lộ trình", entries), "project")).toEqual(["p1"]);
+    expect(idsOf(searchEntries("công việc", entries), "task").sort()).toEqual(["t1", "t2"]);
   });
 });
 

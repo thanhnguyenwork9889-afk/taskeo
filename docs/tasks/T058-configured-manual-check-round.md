@@ -82,7 +82,8 @@ Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng m�
 | P3 | Chạy nhóm E (tài liệu, lối tắt, toast Picker) và B3–B5 (Calendar đã cấp quyền) | `docs/tasks/T058-*.md` | tự làm (+ người dùng thao tác Picker) | — |
 | P4 | Chạy ca "chưa cấp quyền": B1, B2 (vòng OAuth), D2, rồi cấp lại; làm cuối vì cần thu hồi quyền | `docs/tasks/T058-*.md` | tự làm + người dùng (thu hồi / cấp quyền) | — |
 | P5 | C5 (chế độ demo của thẻ Hoạt động): chạy tạm với biến môi trường rỗng, trả `.env.local` về như cũ | — | tự làm | — |
-| P6…Pn | (chỉ khi có ca Lỗi) mỗi lỗi một phần sửa | theo lỗi, thường `src/modules/*` | `feature-builder` / `api-builder` / `google-integrator` theo vùng file | test hồi quy tái hiện lỗi trước khi sửa |
+| P6 | Sửa F1: `normalizeSearchText` bỏ dấu tiếng Việt (NFD, bỏ dấu kết hợp, đ → d) để Ctrl+K và bộ lọc trang khớp không dấu (TC39) | `src/shared/utils/search.ts`, `search.test.ts` | `feature-builder` | `search.test.ts`: bỏ dấu, NFD = NFC, ASCII không đổi; `matchesQuery` / `searchTier` / `searchEntries` khớp không dấu hai chiều (đỏ trước khi sửa) |
+| P7…Pn | (chỉ khi có ca Lỗi) mỗi lỗi một phần sửa | theo lỗi, thường `src/modules/*` | `feature-builder` / `api-builder` / `google-integrator` theo vùng file | test hồi quy tái hiện lỗi trước khi sửa |
 
 Rủi ro / phụ thuộc:
 - Cần người dùng đăng nhập Google trong browser pane, thao tác iframe Picker và màn hình đồng ý OAuth.
@@ -107,6 +108,7 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 | C4 | Đạt | Với 2 công việc thử (TODO): "0% hoàn thành", "0/2 việc", Hoàn thành 0 · Chưa bắt đầu 2 · Đang tiến hành 0 · Quá hạn 0, biểu đồ 7 ngày đủ 7 điểm (T4…Nay) toàn 0. Chưa kiểm cảnh báo trần 200 (cần > 200 hoạt động; T039 đã có test). |
 | C6 | Một phần | `PATCH` ưu tiên Cao → `GET /api/activities` có `task_updated` "Đặt ưu tiên: Cao" (đúng câu của chế độ demo); trước đó có `task_updated` "Cập nhật hạn chót" từ lần thử trước. Bật lịch: `PUT /api/tasks/[id]/calendar` → 403 `calendar_events_not_connected` "Bạn chưa cấp quyền ghi Google Calendar, hãy kết nối lại" (tài khoản mới chỉ có `calendar.readonly`) → chuyển sang P3 sau vòng OAuth cấp `calendar.events`. Gắn / bỏ gắn file: chờ P3 (cần Picker). |
 | D1 | Đạt (có F1) | Ctrl+K, "t058": đủ ba nhóm Công việc (2), Dự án (1), Không gian (1); "test": nhóm Không gian (4) + Tài liệu (5) từ Drive thật (file khớp qua tên không gian / dự án ở dòng phụ). **F1:** "lo trinh" (không dấu) không ra "Lộ trình phát triển…" vì tìm kiếm không bỏ dấu (`normalizeSearchText` chỉ `toLocaleLowerCase("vi")`, ghi rõ "ngoài phạm vi T023"), trong khi TC39 kỳ vọng "cong viec" ra "Công việc". |
+| F1 sau sửa (P6) | Đạt | Dev server nạp bản sửa: Ctrl+K gõ "viec" → T058 việc 1 / 2; "du an thu" → T058 dự án thử; "lo trinh" → "Lộ trình phát triển nghề nghiệp…" (Drive); "VIỆC" vẫn ra. Hệ quả có chủ ý: bộ lọc "Lọc trên trang này" dùng chung `matchesQuery` nên cũng bỏ dấu; lọc ô tìm của danh sách Công việc (`task-filters.ts`) có hàm chuẩn hoá riêng, chưa đổi. |
 | D3 | Đạt | Chọn "T015 test doc A" → `window.open("https://docs.google.com/document/d/…/edit?usp=drivesdk", "_blank", "noopener,noreferrer")`, hộp thoại đóng, trang giữ nguyên (ghi đè `window.open` để bắt tham số; không mở tab thật). |
 | D4 | Đạt | Tải mới (iframe) rồi mở Ctrl+K với `GET /api/files?limit=100` trả 500: ba nhóm còn lại tìm được; nhóm Tài liệu hiện "Không tải được tài liệu từ Google Drive. Các nhóm còn lại vẫn tìm được." + "Một số nhóm chưa tải được…" + nút Thử lại. Đổi sang 401 rồi bấm Thử lại: câu "Phiên đăng nhập đã hết hạn, hãy tải lại trang…", không chuyển trang. |
 | D5 | Đạt (có F2) | Tạo "T058 doc D5" bằng hộp thoại Tạo soạn thảo của app rồi mở Ctrl+K ngay: sau vài giây (refetch `GET /api/files?limit=100` khi mở) thấy cả "T058 doc D5" và "T058 doc thử" (tạo trước đó bằng `fetch` thô, nên trước khi tải lại chưa thấy). **F2 (LOW):** trong lúc refetch nền, hộp thoại hiện "Không có kết quả cho …" thay vì trạng thái đang tải. |
@@ -114,7 +116,8 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `1489131` | — | — | — | — | — |
-| P2 | (commit này) | — | — | — | — | — |
+| P2 | `f154748` | — | — | — | — | — |
+| P6 | (commit này) | `search.test.ts`: +7 ca (đỏ 7 trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
 
 ## 4. Review code
 

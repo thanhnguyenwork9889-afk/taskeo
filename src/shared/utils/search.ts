@@ -8,7 +8,7 @@
 //     hiện hết".
 //   - `searchEntries` ở đây trả **0 kết quả** khi từ khoá rỗng — palette không được đổ cả
 //     workspace ra màn hình.
-// Hai bên dùng chung đúng một cách chuẩn hoá: `normalizeSearchText`.
+// Hai bên dùng chung đúng một cách chuẩn hoá: `normalizeSearchText` (hạ chữ thường + bỏ dấu, T058 F1).
 
 /** Bốn nhóm kết quả của hộp thoại tìm kiếm. */
 export type SearchGroupId = "task" | "project" | "space" | "doc";
@@ -43,11 +43,18 @@ export const SEARCH_GROUP_LIMIT = 5;
 
 /**
  * Cách chuẩn hoá **duy nhất** của cả app khi so khớp văn bản: bỏ khoảng trắng hai đầu, hạ về
- * chữ thường theo tiếng Việt (`toLocaleLowerCase("vi")` để "HỌP" ↔ "họp", "Đ" ↔ "đ").
- * Không bỏ dấu: tìm gần đúng / bỏ dấu nằm ngoài phạm vi T023.
+ * chữ thường theo tiếng Việt (`toLocaleLowerCase("vi")` để "HỌP" ↔ "họp", "Đ" ↔ "đ"), rồi **bỏ
+ * dấu** (T058 F1): tách NFD, xoá dấu kết hợp, đổi "đ" → "d" (đ không phân rã bằng NFD). Nhờ vậy
+ * "cong viec" khớp "Công việc", "dang" khớp "Đặng"; bỏ dấu cả hai phía nên "hop" khớp cả "họp"
+ * lẫn "hợp" (chấp nhận được).
  */
 export function normalizeSearchText(value: string): string {
-  return value.trim().toLocaleLowerCase("vi");
+  return value
+    .trim()
+    .toLocaleLowerCase("vi")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d");
 }
 
 /** Trường văn bản có thể vắng → chuỗi (dữ liệu API / store không luôn đủ, và có thể sai kiểu). */
@@ -61,7 +68,7 @@ function normalizeField(value: string | null | undefined): string {
 }
 
 /**
- * So khớp không phân biệt hoa thường theo tiếng Việt, dùng để lọc danh sách của **trang đang mở**
+ * So khớp không phân biệt hoa thường và dấu tiếng Việt (T058 F1), dùng để lọc danh sách của **trang đang mở**
  * (9 file trong `features/` gọi nó qua re-export ở `shared/components/layout/ui-context.tsx`).
  *
  * **Luật trái ngược `searchEntries`, có chủ ý:** từ khoá rỗng ở đây trả `true` ("chưa lọc gì thì
