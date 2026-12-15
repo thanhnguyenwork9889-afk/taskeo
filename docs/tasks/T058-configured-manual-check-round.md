@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T058-configured-manual-check-round` |
 | Tạo từ | `develop` @ `f0562cd` |
-| Trạng thái | 3-build |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng môi trường, cùng tài khoản Google thật):
@@ -134,6 +134,24 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 | P6 | `efdd3e4` | `search.test.ts`: +7 ca (đỏ 7 trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
 
 ## 4. Review code
+
+Reviewer đã chạy (trên `git diff origin/develop...HEAD` @ `e7f10f7`): `layer-reviewer`, `typescript-reviewer`. Không chạy `security-reviewer`: diff không đụng auth, token, `src/core/google`, `src/core/crypto.ts`, `src/app/api`, Prisma hay xử lý input người dùng (phần code chỉ là hàm thuần chuẩn hoá chuỗi tìm kiếm).
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | MEDIUM | `src/modules/tasks/services/task-filters.ts:50,61` | `filterTasks` tự chuẩn hoá bằng `trim().toLocaleLowerCase("vi")`, không bỏ dấu: cùng ô "Lọc trên trang này" ở topbar, trang dùng `matchesQuery` gõ "cong viec" khớp, còn `/tasks` thì không (kể cả ô "Tìm công việc"). Comment `search.ts:44` ("cách chuẩn hoá **duy nhất** của cả app") cũng sai theo `task-filters.ts` và `workspace-actions.ts:188` (so tên trùng, không bỏ dấu là đúng) | layer |
+| R2 | MEDIUM | `docs/tasks/T058-*.md` mục 1; `docs/04-architecture.md` (dòng mô tả `search.ts`, Ctrl+K) | Mục 1 ghi "Tài liệu bị ảnh hưởng: không", nhưng F1 đổi hành vi (Ctrl+K và 10 file dùng `matchesQuery` giờ bỏ dấu; "hop" khớp cả "họp" lẫn "hợp"); 04 chưa nói gì về chuẩn hoá | layer |
+| R3 | MEDIUM | `search.ts:51-58`, `:81-85` | Chuẩn hoá chậm hơn khoảng 25 lần trên văn bản tiếng Việt có dấu (đo lại: 10⁷ ký tự 25 ms → 659 ms; 10⁶ ký tự 2,3 → 59 ms; ASCII thuần không chậm đi). `searchEntries` có `WeakMap` cache nên chỉ lần đầu / khi entries đổi; `matchesQuery` không cache nên chuẩn hoá lại mọi field mỗi lần render / gõ phím (mô tả tới 5000 ký tự × 1000 dự án ≈ 5·10⁶ ký tự ≈ 300 ms ở trần, ước lượng, chưa đo trong UI) | typescript |
+| R4 | MEDIUM | `search.ts:56` | `\p{M}` xoá mọi dấu kết hợp, rộng hơn tiếng Việt: `й`→`и`, `が`→`か`, dấu nguyên âm Thái / Devanagari. Query và field cùng chuẩn hoá nên nhất quán, nhưng khớp thừa với văn bản đa ngữ. Gợi ý: chỉ khối Combining Diacritical Marks `\u0300-\u036f` (đủ cho tiếng Việt) và ghi rõ phạm vi | typescript |
+| R5 | LOW | `search.ts:~122-124` | Comment `WeakMap` nói chi phí chính là `toLocaleLowerCase("vi")` qua ICU; nay NFD + regex mới là phần tốn kém (và `matchesQuery` không cache). Dòng 71 còn viết "9 file trong `features/`" (đã ở `modules/`, có từ trước) | typescript, layer |
+| R6 | LOW | `search.test.ts:29` | Regex `stripMarks` chứa ký tự kết hợp U+0300 / U+036F **thô** (vô hình, dễ bị công cụ chuẩn hoá làm hỏng); nên viết `\u0300-\u036f`. Ca "khác chuẩn hoá cũ… đúng ở phần dấu" gần tautology (ví dụ cụ thể như "Lộ trình" → "lo trinh" mới là kiểm chứng thật) | layer, typescript |
+| R7 | LOW | `search.ts:112-116` (`tierOf`) | Gõ "họp" xếp ngang "hợp" cùng tầng; có thể xếp khớp đúng dấu trước. Chỉ là gợi ý trải nghiệm | typescript |
+| R8 | LOW | `docs/tasks/T058-*.md` mục 3 (hàng P6) | Ghi "`search.test.ts`: +7 ca (đỏ 7 trước khi sửa, xanh sau)": đếm `it(` là 32 → 38 (+6 ròng; 2 ca cũ sửa nội dung, 6 ca mới); "đỏ 7" là số ca đỏ agent báo, reviewer không chạy lại được | layer |
+| R9 | LOW | `docs/tasks/T058-*.md` mục 3 (bảng commit) | Hàng P4 còn "(commit này)" (là `78b6f46`); hàng P3 thiếu `e7f10f7` (B3 bổ sung) | layer |
+| R10 | LOW | `docs/tasks/T058-*.md` mục 1, 5–7 | Tiêu chí nghiệm thu chưa tích, mục 5–7 và "Việc để sau" còn trống, thiếu bảng ánh xạ ca → test case (TC07, TC36, TC37, TC45–TC48). Việc của các bước sau, không phải lỗi; "Việc để sau" cần có F2, F3, B4 | layer |
+| R11 | LOW | `docs/tasks/T058-*.md` mục 1 / mục 3 (dòng F1) | Mục 1 không nói F1 là phát hiện trong lúc kiểm (ca D1 / TC39); chỉ khó đọc, không sai | layer |
+
+Tự kiểm lại: R3 đo lại bằng `node` trên máy này (số trên); R1 và R2 đọc code / docs xác nhận (`task-filters.ts:50,61` dùng `toLocaleLowerCase("vi")`; mục 1 ghi "không"). Bản cũ của `search.test.ts` có 32 `it(`.
 
 ## 5. Fix bug
 
