@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/domain/types";
+import type { Space } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/spaces", () => ({
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/modules/spaces/services/server/spaces", () => ({
   MAX_SPACES: 200,
   listSpaces: mocks.listSpaces,
   createSpace: mocks.createSpace,

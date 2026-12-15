@@ -1,0 +1,6 @@
+// Public API của module auth: lớp khác chỉ import từ đây (ESLint chặn import sâu).
+export { CalendarConnectButton, CalendarConnectPrompt } from "./components/calendar-connect-prompt";
+export { DriveConnectPrompt } from "./components/drive-connect-prompt";
+export { DriveSwitch } from "./components/drive-switch";
+export { useSignOut } from "./hooks/use-sign-out";
+export { connectGoogleCalendarEvents } from "./services/actions";

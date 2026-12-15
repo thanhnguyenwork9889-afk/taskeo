@@ -8,14 +8,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverPickerTokenModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { getPickerAccessToken: mocks.getPickerAccessToken };
 });
 
-vi.mock("@/server/google/picker-token", serverPickerTokenModule);
+vi.mock("@/modules/docs/services/server/picker-token", serverPickerTokenModule);
 
 import { GET } from "./route";
 
@@ -26,7 +26,7 @@ const APP_ID = "123456789012";
 
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/picker-token", serverPickerTokenModule);
+  vi.doMock("@/modules/docs/services/server/picker-token", serverPickerTokenModule);
   return import("./route");
 }
 
@@ -75,7 +75,7 @@ describe("GET /api/drive/picker-token — phiên", () => {
     expect(mocks.getPickerAccessToken).not.toHaveBeenCalled();
   });
 
-  it("trả 503 no-store ở chế độ demo và không import @/server/google/picker-token", async () => {
+  it("trả 503 no-store ở chế độ demo và không import @/modules/docs/services/server/picker-token", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet();

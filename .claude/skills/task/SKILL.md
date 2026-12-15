@@ -58,9 +58,9 @@ Chọn agent theo vùng file:
 
 | Vùng | Agent |
 |---|---|
-| `src/features`, `src/components`, `src/domain`, `src/app/(app)` | `feature-builder` |
-| `prisma/`, `src/server/db.ts`, `src/server/<resource>`, `src/app/api` (trừ auth), `src/store` | `api-builder` |
-| `src/server/google`, `src/server/auth`, `src/server/crypto.ts`, `src/proxy.ts`, `src/config` | `google-integrator` |
+| `src/modules` (giao diện, hàm thuần), `src/shared`, `src/app/(app)` | `feature-builder` |
+| `prisma/`, `src/core/db.ts`, `src/modules/*/services/server`, `src/app/api` (trừ auth), `src/modules/workspace` | `api-builder` |
+| `src/core/google`, `src/core/auth`, `src/modules/auth`, `src/core/crypto.ts`, `src/proxy.ts`, `src/core/env.ts` | `google-integrator` |
 | chỉ `docs/` | tự làm |
 
 Commit: `docs(T<số>): spec and plan`. Cập nhật *Trạng thái* = `3-build`.
@@ -71,7 +71,7 @@ Commit: `docs(T<số>): spec and plan`. Cập nhật *Trạng thái* = `3-build`
 
 Với từng phần, theo thứ tự (phần độc lập, khác file nhau có thể giao song song):
 
-1. Giao cho agent phụ trách: đưa mục 1, đúng dòng của phần đó trong mục 2, và nhắc viết test trước với logic trong `domain/`. Agent không được commit.
+1. Giao cho agent phụ trách: đưa mục 1, đúng dòng của phần đó trong mục 2, và nhắc viết test trước với hàm thuần. Agent không được commit.
 2. Xem diff agent tạo ra; giao `verifier` chạy 4 lệnh.
 3. Đỏ → giao lại cho agent đó kèm lỗi nguyên văn (tối đa 2 lần, quá thì dừng hỏi người dùng).
 4. Xanh → commit `<loại>(T<số>): P<n> <việc>`, điền một dòng ở mục 3.
@@ -84,7 +84,7 @@ Chạy song song trên `git diff develop...HEAD`:
 
 - `layer-reviewer` (luôn luôn)
 - `typescript-reviewer` (khi có file `.ts` / `.tsx` đổi)
-- `security-reviewer` khi diff đụng auth, token, `src/server/google`, `src/server/crypto.ts`, `src/app/api`, Prisma, hay xử lý input người dùng
+- `security-reviewer` khi diff đụng auth, token, `src/core/google`, `src/core/crypto.ts`, `src/app/api`, Prisma, hay xử lý input người dùng
 
 Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). Tự kiểm tra lại phát hiện nào nghi ngờ bằng cách đọc code; phát hiện sai thì ghi "bỏ qua: không tái hiện được" ở bước 5. Commit `docs(T<số>): code review findings`. *Trạng thái* = `5-fix`.
 

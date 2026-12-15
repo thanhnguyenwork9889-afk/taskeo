@@ -14,9 +14,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-vi.mock("@/server/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
-vi.mock("@/server/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/google/granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
+vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
 
 import { GET } from "./route";

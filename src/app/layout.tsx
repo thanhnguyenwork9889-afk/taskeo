@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { appTitle, getAppEnv } from "@/config/app";
+import { appTitle, getAppEnv } from "@/core/app";
 import { inter } from "./fonts";
 import "./globals.css";
 

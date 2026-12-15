@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DriveStorage } from "@/domain/types";
+import type { DriveStorage } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveStorageModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { getDriveStorageQuota: mocks.getDriveStorageQuota };
 });
 
-vi.mock("@/server/google/drive-storage", serverDriveStorageModule);
+vi.mock("@/modules/docs/services/server/drive-storage", serverDriveStorageModule);
 
 import { GET } from "./route";
 
@@ -28,12 +28,12 @@ const STORAGE: DriveStorage = {
 };
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/google/drive-storage")` chạy
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/docs/services/server/drive-storage")` chạy
  * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
-  vi.doMock("@/server/google/drive-storage", serverDriveStorageModule);
+  vi.doMock("@/modules/docs/services/server/drive-storage", serverDriveStorageModule);
   return import("./route");
 }
 
@@ -60,7 +60,7 @@ describe("GET /api/drive/storage — phiên", () => {
     expect(mocks.getDriveStorageQuota).not.toHaveBeenCalled();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/google/drive-storage", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/docs/services/server/drive-storage", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
     const response = await freshGet();

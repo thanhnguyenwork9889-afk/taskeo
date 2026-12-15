@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/domain/types";
+import type { Task } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTaskCalendarModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
@@ -20,7 +20,7 @@ const serverTaskCalendarModule = vi.hoisted(() => () => {
   };
 });
 
-vi.mock("@/server/task-calendar", serverTaskCalendarModule);
+vi.mock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
 
 import { DELETE, PUT } from "./route";
 
@@ -65,12 +65,12 @@ function expectNoServerCall(): void {
 }
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/task-calendar")` chạy lại nếu
- * route import `@/server/task-calendar`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/task-calendar")` chạy lại nếu
+ * route import `@/modules/tasks/services/server/task-calendar`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<RouteModule> {
   vi.resetModules();
-  vi.doMock("@/server/task-calendar", serverTaskCalendarModule);
+  vi.doMock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
   return import("./route");
 }
 
@@ -99,7 +99,7 @@ describe.each(CALLS)("%s /api/tasks/[id]/calendar — phiên và id", (method, c
     expectNoServerCall();
   });
 
-  it("trả 503 ở chế độ demo và không import @/server/task-calendar", async () => {
+  it("trả 503 ở chế độ demo và không import @/modules/tasks/services/server/task-calendar", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const response = await call("tk_1", await freshRoute());
     expect(response.status).toBe(503);
@@ -108,7 +108,7 @@ describe.each(CALLS)("%s /api/tasks/[id]/calendar — phiên và id", (method, c
     expectNoServerCall();
   });
 
-  it("import @/server/task-calendar khi đã đăng nhập", async () => {
+  it("import @/modules/tasks/services/server/task-calendar khi đã đăng nhập", async () => {
     const response = await call("tk_1", await freshRoute());
     expect(response.status).toBe(200);
     expect(mocks.serverModuleLoaded).toHaveBeenCalledTimes(1);

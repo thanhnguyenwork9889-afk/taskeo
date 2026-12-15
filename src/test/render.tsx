@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, type RenderResult } from "@testing-library/react";
 import { Suspense, type ReactElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
-import { UIContext, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/components/layout/ui-context";
-import { WorkspaceLoadError } from "@/components/layout/workspace-load-error";
-import { toISODate } from "@/domain/dates";
-import { DemoWorkspaceProvider } from "@/store/demo-workspace-provider";
-import { ApiWorkspaceProvider } from "@/store/workspace-api-provider";
+import { UIContext, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
+import { WorkspaceLoadError } from "@/modules/shell/components/workspace-load-error";
+import { toISODate } from "@/shared/utils/dates";
+import { DemoWorkspaceProvider } from "@/modules/workspace/store/demo-workspace-provider";
+import { ApiWorkspaceProvider } from "@/modules/workspace/store/workspace-api-provider";
 import { mockRouter, type MockRouter } from "./next-navigation";
 
 // Helper render dùng chung cho test component (T024 · P2). Dựng lại **đúng** các lớp provider mà

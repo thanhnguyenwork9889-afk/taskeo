@@ -12,8 +12,8 @@
 
 | Agent | Việc | Sửa code? | Model |
 |---|---|---|---|
-| `feature-builder` | Trang, màn hình trong `features/`, hàm thuần trong `domain/` (TDD) | Có | theo phiên |
-| `api-builder` | Giai đoạn 2: API route + Prisma + Zod, hàm truy vấn trong `server/`, thay store bằng TanStack Query | Có | theo phiên |
+| `feature-builder` | Trang, màn hình trong `modules/`, hàm thuần trong `services/` và `shared/utils/` (TDD) | Có | theo phiên |
+| `api-builder` | Giai đoạn 2: API route + Prisma + Zod, hàm truy vấn trong `modules/*/services/server/`, thay store bằng TanStack Query | Có | theo phiên |
 | `google-integrator` | Auth.js, scope theo giai đoạn, mã hoá token, Drive (GĐ 3), Calendar (GĐ 4) | Có | theo phiên |
 | `layer-reviewer` | Review diff theo quy ước riêng của repo (ranh giới lớp, server-only, chế độ demo, docs đi kèm) | Không | sonnet |
 | `verifier` | Chạy typecheck, lint, test, build và báo kết quả | Không | haiku |

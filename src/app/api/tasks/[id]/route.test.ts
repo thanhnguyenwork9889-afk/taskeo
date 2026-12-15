@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/domain/types";
+import type { Task } from "@/shared/types/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("@/server/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
+vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
 // Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTasksModule = vi.hoisted(() => () => {
   mocks.serverImported();
@@ -32,8 +32,8 @@ const serverTaskCalendarModule = vi.hoisted(() => () => {
   };
 });
 
-vi.mock("@/server/tasks", serverTasksModule);
-vi.mock("@/server/task-calendar", serverTaskCalendarModule);
+vi.mock("@/modules/tasks/services/server/tasks", serverTasksModule);
+vi.mock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
 
 import { DELETE, GET, PATCH } from "./route";
 
@@ -101,15 +101,15 @@ const CALLS = [
 ] as const;
 
 /**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/server/tasks")` /
- * `vi.mock("@/server/task-calendar")` chạy lại nếu route (tĩnh hoặc động) import module đó, nên
+ * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/tasks")` /
+ * `vi.mock("@/modules/tasks/services/server/task-calendar")` chạy lại nếu route (tĩnh hoặc động) import module đó, nên
  * `serverImported` phản ánh đúng lần gọi này.
  */
 async function freshRoute(): Promise<RouteModule> {
   // resetModules không xoá kết quả mock đã cache ("mock:*"); doMock đăng ký lại và xoá cache đó.
   vi.resetModules();
-  vi.doMock("@/server/tasks", serverTasksModule);
-  vi.doMock("@/server/task-calendar", serverTaskCalendarModule);
+  vi.doMock("@/modules/tasks/services/server/tasks", serverTasksModule);
+  vi.doMock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
   return import("./route");
 }
 

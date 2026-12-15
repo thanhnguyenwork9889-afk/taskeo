@@ -1,6 +1,6 @@
 "use client";
 
-import { ErrorFallback } from "@/components/ui/error-fallback";
+import { ErrorFallback } from "@/shared/components/ui/error-fallback";
 
 // Error boundary của nhóm (app) (T026): bọc page bên trong AppShell nên sidebar / topbar vẫn còn.
 // Props theo Next 16.3+ (node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/error.md):

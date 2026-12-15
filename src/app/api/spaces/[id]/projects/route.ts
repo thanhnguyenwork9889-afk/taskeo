@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { createProjectInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import { createProjectInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   handleUnexpected,
@@ -10,9 +10,9 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
-// `@/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
+// `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
 // Thư mục động bắt buộc tên `[id]` (trùng route không gian), nên `params.id` ở đây là id KHÔNG GIAN.
 
 interface SpaceProjectsRouteContext {
@@ -37,7 +37,7 @@ export async function GET(_request: Request, { params }: SpaceProjectsRouteConte
     const { id: spaceId } = await params;
     if (!isValidRouteId(spaceId)) return spaceNotFound();
 
-    const { listProjects } = await import("@/server/projects");
+    const { listProjects } = await import("@/modules/projects/server");
     const projects = await listProjects(viewer.userId, spaceId);
     return projects ? ok(projects) : spaceNotFound();
   } catch (error) {
@@ -63,7 +63,7 @@ export async function POST(request: Request, { params }: SpaceProjectsRouteConte
     const parsed = createProjectInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { createProject, MAX_PROJECTS_PER_SPACE } = await import("@/server/projects");
+    const { createProject, MAX_PROJECTS_PER_SPACE } = await import("@/modules/projects/server");
     const result = await createProject(viewer.userId, spaceId, parsed.data);
     if (result.ok) return ok(result.project, 201);
 

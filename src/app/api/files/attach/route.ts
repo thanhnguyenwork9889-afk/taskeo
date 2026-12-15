@@ -1,7 +1,7 @@
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/domain/drive-files";
-import type { AttachFileResponse } from "@/domain/types";
-import { attachFileInputSchema } from "@/domain/validation";
-import { getApiUserId } from "@/server/auth/session";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import type { AttachFileResponse } from "@/shared/types/types";
+import { attachFileInputSchema } from "@/shared/schemas/validation";
+import { getApiUserId } from "@/core/auth/session";
 import {
   fail,
   failWithCode,
@@ -11,10 +11,10 @@ import {
   unauthorized,
   unavailable,
   validationError,
-} from "@/server/http";
+} from "@/core/http/api-response";
 
-// `@/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// `@/server/google/*`.
+// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
+// code Google phía server.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
@@ -47,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = attachFileInputSchema.safeParse(body.value);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { attachFile } = await import("@/server/drive-files");
+    const { attachFile } = await import("@/modules/docs/server");
     const result = await attachFile(viewer.userId, parsed.data);
     if (result.ok) {
       const data: AttachFileResponse = { file: result.file };
