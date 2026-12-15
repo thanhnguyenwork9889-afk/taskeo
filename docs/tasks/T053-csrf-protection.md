@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T053-csrf-protection` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / PATCH / DELETE" (từ ghi chú T32; phát hiện R10 của T004, R5 của T017).
@@ -142,7 +142,16 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5103 /
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (`git diff 0270ba9..HEAD`, `layer-reviewer` + agent `general-purpose` đóng vai typescript và security): **không có CRITICAL / HIGH / MEDIUM**. R1–R5, R7, R11 xác nhận đã sửa thật; security xác nhận trang khác không điều khiển được `Host` / `X-Forwarded-Host` (form không đặt được, `no-cors` bỏ header, `cors` cần preflight, redirect chéo gửi `Origin: null`), Vercel không bị chặn nhầm (`x-forwarded-proto`, `Host`, `X-Forwarded-Host` luôn có).
+
+| # | Mức | Vấn đề | Xử lý |
+|---|---|---|---|
+| RR1 | LOW | docs 06 còn ghi test quét `route.ts` | đã sửa (docs 06: mọi file `route.*`) |
+| RR2 | LOW | Tự host sau reverse proxy không chuyển `X-Forwarded-Proto` / bỏ cổng khỏi host → chặn nhầm trình duyệt không gửi `Sec-Fetch-Site` | đã ghi vào docs 06 |
+| RR3 | LOW | Comment `checkRequestOrigin` chưa nhắc `appOriginFromRequest` / origin opaque | để sau |
+| RR4 | LOW | Test quét: route chỉ đọc dùng `export * from …` có thể giấu POST | để sau (chặn thêm `/export\s*\*/` cho route chỉ đọc) |
+| RR5 | LOW (thông tin) | DNS rebinding ở demo: nhánh `Origin` dự phòng giờ cũng cho qua như nhánh `Sec-Fetch-Site` vốn đã cho qua — không đổi mức phơi nhiễm | không làm |
+| RR6 | LOW | Chưa có test `Host` IPv6 (`[::1]:3000`); code xử lý đúng | để sau |
 
 ## 7. Final
 

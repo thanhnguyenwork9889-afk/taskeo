@@ -57,7 +57,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T050 | [Trang chính sách bảo mật công khai /privacy (dòng T49)](T050-privacy-page.md) | `feat/T050-privacy-page` | done | |
 | T051 | [Log lỗi không chứa nội dung người dùng và thông tin tài khoản](T051-sanitize-error-logs.md) | `fix/T051-sanitize-error-logs` | done | |
 | T052 | [Trang /privacy: mục log khớp T051](T052-privacy-log-wording.md) | `fix/T052-privacy-log-wording` | done | |
-| T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | 6-rereview | |
+| T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | 7-final | |
 
 ## Việc chờ làm (backlog)
 
