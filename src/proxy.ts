@@ -4,7 +4,9 @@ import { getAuthMode } from "@/config/env";
 import {
   CROSS_ORIGIN_REJECTED_CODE,
   CROSS_ORIGIN_REJECTED_MESSAGE,
+  appOriginFromRequest,
   checkRequestOrigin,
+  isApiPath,
   isCsrfGuardedPath,
   isMutatingMethod,
 } from "@/domain/request-guard";
@@ -16,25 +18,29 @@ import {
 //    (mọi `/api/*` trừ `/api/auth/*`, Auth.js có CSRF token riêng) mà không đến từ chính origin của
 //    app (`Sec-Fetch-Site` khác `same-origin`, hoặc thiếu header đó mà `Origin` khác / `null`) bị trả
 //    403 `cross_origin_rejected` ngay tại đây, handler không được nạp. Luật thuần nằm ở
-//    `src/domain/request-guard.ts`. Áp ở mọi chế độ (demo, configured, misconfigured). Body lỗi dựng
-//    tay theo dạng `ApiResponse` vì proxy không import được `@/server/http` (server-only).
+//    `src/domain/request-guard.ts`. Origin của app để so với `Origin` lấy từ `X-Forwarded-Host` / `Host`
+//    (`appOriginFromRequest`), không từ `request.nextUrl.origin`: Next 16 dựng URL đó từ địa chỉ lắng
+//    nghe (`http://localhost:<port>`), sẽ chặn nhầm khi mở qua IP LAN / sau reverse proxy. Áp ở mọi
+//    chế độ (demo, configured, misconfigured). Body lỗi dựng tay theo dạng `ApiResponse` vì proxy
+//    không import được `@/server/http` (server-only).
 //
 // 2. Trang: kiểm tra lạc quan, chưa có cookie phiên của Auth.js thì chuyển về /login.
 //    Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).
 //    Chế độ demo (chỉ ở development, không có biến auth nào) bỏ qua; cấu hình thiếu thì luôn về /login
 //    (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured. Misconfigured còn
 //    gồm AUTH_REDIRECT_PROXY_URL sai dạng hoặc đặt ở production (xem env.ts).
-function isApiPath(pathname: string): boolean {
-  return pathname === "/api" || pathname.startsWith("/api/");
-}
-
 function guardApiRequest(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   if (isMutatingMethod(request.method) && isCsrfGuardedPath(pathname)) {
     const verdict = checkRequestOrigin({
       secFetchSite: request.headers.get("sec-fetch-site"),
       origin: request.headers.get("origin"),
-      appOrigin: request.nextUrl.origin,
+      appOrigin: appOriginFromRequest({
+        protocol: request.nextUrl.protocol,
+        host: request.headers.get("host"),
+        forwardedHost: request.headers.get("x-forwarded-host"),
+        fallback: request.nextUrl.origin,
+      }),
     });
     if (verdict === "reject") {
       return NextResponse.json(

@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T053-csrf-protection` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / PATCH / DELETE" (từ ghi chú T32; phát hiện R10 của T004, R5 của T017).
@@ -123,9 +123,22 @@ Reviewer đã chạy trên `git diff develop...HEAD` @ `ed39584`: `layer-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: `appOriginFromRequest` (domain) dựng origin của app từ `nextUrl.protocol` + `X-Forwarded-Host` (giá trị đầu) / `Host`, chỉ nhận tên máy trần (có đường dẫn / userinfo / `?` / `#` → dùng `nextUrl.origin`); proxy dùng nó. Test: 21 ca domain + 7 ca proxy với URL `http://localhost:3000` (giả địa chỉ lắng nghe) và `host` LAN / `x-forwarded-host`. Đột biến: proxy dùng lại `nextUrl.origin` → 3 ca đỏ; bỏ kiểm tên máy trần → 6 ca đỏ | (commit này) |
+| R2 | đã sửa: quét `route.(ts\|tsx\|js\|mjs\|jsx\|cjs)`; mỗi file route phải có handler ghi hoặc nằm trong `READ_ONLY_ROUTES` (6 route GET), file chỉ đọc không chứa chữ POST / PUT / PATCH / DELETE, danh sách không có mục cũ. Đột biến: thêm `/api/tasks` vào danh sách → 1 ca đỏ; route tạm `__t053tmp/route.js` có POST: bộ lọc mới bắt được (403), bộ lọc cũ bỏ sót; đã xoá file tạm | (commit này) |
+| R3 | đã sửa: comment nói rõ test quét chứng minh matcher phủ mọi đường dẫn route ghi và ngoại lệ `/api/auth`; 403 chỉ phụ thuộc đường dẫn | (commit này) |
+| R4 | đã sửa: bỏ kiểm chuỗi `"null"`; giữ `actual !== "null"` cho origin opaque (`data:`), thêm 3 ca. Đột biến bỏ `actual !== "null"` → 1 ca đỏ | (commit này) |
+| R5 | đã sửa: `isApiPath` export từ `request-guard.ts`, `isCsrfGuardedPath` và proxy dùng chung | (commit này) |
+| R6 | đã sửa ở commit `0270ba9` (hash P4) | `0270ba9` |
+| R7 | đã sửa: tham số `path` → `urlPath` | (commit này) |
+| R8 | để sau: tách test quét ra file riêng — không đổi hành vi, file test vẫn đọc được | — |
+| R9 | để sau: có từ trước T053, ngoài phạm vi (lookahead `login` của matcher) | — |
+| R10 | để sau: vô hại (request không có body) | — |
+| R11 | đã sửa (docs): `docs/06-api.md` ghi route ghi không body chỉ dựa vào lớp nguồn gốc, `POST` mới phải đọc body bằng `readJson` | (commit này) |
+| R12 | bỏ qua: đúng thiết kế, ghi vào docs 06 sẵn (chặn `same-site`) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Ghi chú: agent sửa domain viết code trước test (đột biến ở trên bù lại); docs 04 thêm `isApiPath`, `appOriginFromRequest`.
+
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5103 / 5103 (179 file) · build ✅
 
 ## 6. Review lại
 

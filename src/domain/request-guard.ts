@@ -27,9 +27,14 @@ function isUnder(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+/** `true` với `/api` và `/api/...`; `/apix`, `/api-docs` → `false`. */
+export function isApiPath(pathname: string): boolean {
+  return isUnder(pathname, "/api");
+}
+
 /** `true` với `/api` và `/api/...`, trừ `/api/auth` và `/api/auth/...` (Auth.js có CSRF token riêng). */
 export function isCsrfGuardedPath(pathname: string): boolean {
-  return isUnder(pathname, "/api") && !isUnder(pathname, "/api/auth");
+  return isApiPath(pathname) && !isUnder(pathname, "/api/auth");
 }
 
 function parseOrigin(value: string): string | null {
@@ -41,10 +46,51 @@ function parseOrigin(value: string): string | null {
 }
 
 function originMatches(origin: string, appOrigin: string): boolean {
-  if (origin.trim() === "null") return false;
   const actual = parseOrigin(origin.trim());
   const expected = parseOrigin(appOrigin);
+  // Origin mờ (`data:`, `blob:` không host…) đều parse ra chuỗi "null": hai origin mờ khác nhau vẫn bằng nhau
+  // về chuỗi nên phải chặn riêng. Chuỗi `Origin: null` thì `new URL` ném lỗi → `actual === null`.
   return actual !== null && actual !== "null" && actual === expected;
+}
+
+function firstNonEmpty(...values: (string | null | undefined)[]): string | null {
+  for (const value of values) {
+    const trimmed = value?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+function isBareHost(url: URL): boolean {
+  return url.pathname === "/" && url.username === "" && url.password === "" && !url.search && !url.hash;
+}
+
+/**
+ * Origin mà trình duyệt đã dùng để gọi app: `protocol` (vd `"https:"`) + host đầu tiên của `X-Forwarded-Host`,
+ * nếu trống thì `Host`. Next 16 dựng `request.nextUrl.origin` từ địa chỉ lắng nghe (`http://localhost:<port>`)
+ * khi không bật `trustHostHeader`, nên nhánh dự phòng theo `Origin` phải so với Host mà trình duyệt dùng.
+ * Trang lạ không đặt được `Host` / `X-Forwarded-Host` lên request của nạn nhân (header tự đặt cần preflight CORS).
+ * Không có host hoặc host không hợp lệ (có `/`, `@`, khoảng trắng…) → trả `fallback`.
+ */
+export function appOriginFromRequest({
+  protocol,
+  host,
+  forwardedHost,
+  fallback,
+}: {
+  protocol: string;
+  host: string | null;
+  forwardedHost: string | null;
+  fallback: string;
+}): string {
+  const chosen = firstNonEmpty(forwardedHost?.split(",", 1)[0], host);
+  if (chosen === null) return fallback;
+  try {
+    const url = new URL(`${protocol}//${chosen}`);
+    return isBareHost(url) ? url.origin : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /**

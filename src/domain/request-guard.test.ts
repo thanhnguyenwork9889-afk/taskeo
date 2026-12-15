@@ -4,7 +4,9 @@ import {
   CROSS_ORIGIN_REJECTED_MESSAGE,
   UNSUPPORTED_MEDIA_TYPE_CODE,
   UNSUPPORTED_MEDIA_TYPE_MESSAGE,
+  appOriginFromRequest,
   checkRequestOrigin,
+  isApiPath,
   isCsrfGuardedPath,
   isJsonContentType,
   isMutatingMethod,
@@ -40,6 +42,20 @@ describe("isMutatingMethod", () => {
     ["POSTX", false],
   ])("%j → %s", (method, expected) => {
     expect(isMutatingMethod(method)).toBe(expected);
+  });
+});
+
+describe("isApiPath", () => {
+  it.each([
+    ["/api", true],
+    ["/api/x", true],
+    ["/api/auth/session", true],
+    ["/apix", false],
+    ["/api-docs", false],
+    ["/", false],
+    ["", false],
+  ])("%j → %s", (pathname, expected) => {
+    expect(isApiPath(pathname)).toBe(expected);
   });
 });
 
@@ -112,12 +128,56 @@ describe("checkRequestOrigin with Origin only", () => {
     ["different port", "https://taskeo.vercel.app:8443", APP, "reject"],
     ["different localhost port", "http://localhost:3001", "http://localhost:3000", "reject"],
     ["null origin", "null", APP, "reject"],
+    ["padded null origin", "  null  ", APP, "reject"],
+    ["opaque origin vs opaque app origin", "data:text/plain,x", "data:text/plain,y", "reject"],
+    ["opaque origin vs real app", "data:text/plain,x", APP, "reject"],
     ["empty origin", "", APP, "reject"],
     ["garbage origin", "not a url", APP, "reject"],
     ["host without scheme", "taskeo.vercel.app", APP, "reject"],
     ["unparseable app origin", APP, "not a url", "reject"],
   ] as const)("%s → %s", (_label, origin, appOrigin, expected) => {
     expect(checkRequestOrigin({ secFetchSite: null, origin, appOrigin })).toBe(expected);
+  });
+});
+
+describe("appOriginFromRequest", () => {
+  const FALLBACK = "http://localhost:3000";
+
+  it.each([
+    ["plain host", "https:", "taskeo.vercel.app", null, APP],
+    ["host with port", "http:", "192.168.1.5:3000", null, "http://192.168.1.5:3000"],
+    ["forwarded host wins", "https:", "internal:8080", "taskeo.vercel.app", APP],
+    ["forwarded list takes first", "https:", "internal", "a.com, b.com", "https://a.com"],
+    ["forwarded list padded", "https:", "internal", "  a.com  ,b.com", "https://a.com"],
+    ["empty forwarded falls back to host", "https:", "taskeo.vercel.app", "", APP],
+    ["blank forwarded falls back to host", "https:", "taskeo.vercel.app", "   ", APP],
+    ["empty first forwarded falls back to host", "https:", "taskeo.vercel.app", " , b.com", APP],
+    ["uppercase host normalised", "https:", "TASKEO.Vercel.APP", null, APP],
+    ["https default port normalised", "https:", "taskeo.vercel.app:443", null, APP],
+    ["http default port normalised", "http:", "localhost:80", null, "http://localhost"],
+    ["padded host", "https:", "  taskeo.vercel.app  ", null, APP],
+    ["missing host", "https:", null, null, FALLBACK],
+    ["empty host", "https:", "", null, FALLBACK],
+    ["blank host and forwarded", "https:", "   ", "  ", FALLBACK],
+    ["host with path", "https:", "evil.com/x", null, FALLBACK],
+    ["host with userinfo", "https:", "a@b", null, FALLBACK],
+    ["host with space", "https:", "a b", null, FALLBACK],
+    ["host with query", "https:", "evil.com?x", null, FALLBACK],
+    ["host with fragment", "https:", "evil.com#x", null, FALLBACK],
+    ["forwarded host with path", "https:", "taskeo.vercel.app", "evil.com/x", FALLBACK],
+  ] as const)("%s", (_label, protocol, host, forwardedHost, expected) => {
+    const result = appOriginFromRequest({ protocol, host, forwardedHost, fallback: FALLBACK });
+    expect(result).toBe(expected);
+    expect(new URL(result).origin).toBe(result);
+  });
+
+  it("never returns a path or userinfo for hostile hosts", () => {
+    for (const host of ["evil.com/x", "a@b", "user:pw@evil.com", "evil.com/x@y"]) {
+      const result = appOriginFromRequest({ protocol: "https:", host, forwardedHost: null, fallback: FALLBACK });
+      expect(result).not.toContain("/x");
+      expect(result).not.toContain("@");
+      expect(result).toBe(FALLBACK);
+    }
   });
 });
 
