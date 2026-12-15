@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T059-drive-counts-revoked-delete` |
 | Tạo từ | `develop` @ `b99143d` |
-| Trạng thái | 3-build |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T117**, **T119**, **T96**, **T95** (người dùng yêu cầu làm một lượt: `/task new Làm 1 lượt T117, T119, T96, T95`).
@@ -86,11 +86,24 @@ Ghi chú: ở P5 cờ "đang xoá" chỉ bật, không tắt khi DELETE lỗi (l
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer` (diff chạm token, picker-token, Prisma, Drive). Không có CRITICAL. Một HIGH từ typescript-reviewer, đã đối chiếu code (R1).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | HIGH (không tái hiện) | `revoked-grant-notice.tsx:20-26` | Toast chỉ nghe query cache nên 403 từ picker-token (fetch trực tiếp trong `use-drive-picker`) không toast | typescript |
+| R2 | MEDIUM | `project-delete-dialog.tsx:70-74` | Câu "được chuyển về thư mục Drive của không gian" chắc hơn thực tế (best-effort: không gian chưa có thư mục, lỗi, quá hạn, tối đa 200 file) | layer |
+| R3 | MEDIUM | `projects.ts` deleteProject + `drive-folder-move.ts` | Move + detach chạy đồng bộ sau khi xoá DB; tiến trình bị cắt giữa chừng thì file mồ côi; 200 `update` tuần tự | security, typescript |
+| R4 | MEDIUM | `drive-folder-move.ts:80-83` | Thư mục đích không kiểm thuộc user (rủi ro khi `space.driveFolderId` là thư mục người khác chia sẻ chọn qua Picker) | security |
+| R5 | LOW | `space-detail.tsx:245` | Dòng JSX rất dài | layer |
+| R6 | LOW | `project-detail.tsx:9-10` | Dòng trống thừa, import lẫn nhóm | layer |
+| R7 | MEDIUM | `revoked-grant-notice.tsx:17,23` | `announced` sống cả phiên: thu hồi lần hai sau khi kết nối lại không toast tới khi tải lại | typescript |
+| R8 | MEDIUM | `project-detail.tsx:64-70`, `space-detail.tsx:145-152` | `leavingTo` không bao giờ tắt (sau xoá lỗi + xoá ở tab khác → về danh sách thay vì 404); hai kiểu cờ khác nhau (`boolean` / `string \| null`); `markLeaving` đọc `project` | typescript, layer |
+| R9 | MEDIUM | `drive-folder-move.ts:94` | Log lỗi không có số file đã chuyển; lỗi tạm thời ở file N bỏ cả phần còn lại | typescript |
+| R10 | LOW | `after-response.ts:11-15` | `catch {}` nuốt mọi lỗi của `after()`; chữ ký `Promise<void>` không bảo đảm không reject | typescript, security |
+| R11 | LOW | `revoked-grant-notice.hook.test.tsx:39-43` | `settle()` dùng `setTimeout(30)`, hai test phủ định có thể xanh giả | typescript |
+| R12 | LOW | `client.test.ts` ~439-475 | dọn `mockReset` thủ công | typescript |
+| R13 | LOW | `revoked-grant.ts:12-15` | Chuỗi toast viết cứng trong service | layer |
+| R14 | INFO | picker-token route | Không rate limit, mỗi lần gọi là một refresh | security |
 
 ## 5. Fix bug
 
