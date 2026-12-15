@@ -74,10 +74,10 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 
 Log build của bản Preview có dòng `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`; Preview không chạm database. Không thấy dòng `[taskeo build]` trong log → Vercel không dùng `vercel.json` (kiểm Settings → Build and Deployment không có override khác, file ở gốc repo).
 
-**Kiểm trước release production đầu tiên (T056 / dòng T121 của sheet):** làm theo thứ tự, ghi kết quả vào `docs/tasks/T056-*.md`.
+**Kiểm trước mỗi release production (làm lần đầu ở T056, 2026-12-15):** làm theo thứ tự; bước 1 chỉ bắt buộc khi PR release có migration unique / check mới (khớp [03-database.md](03-database.md#migration-khi-deploy-production)).
 
-1. Neon → SQL Editor, branch `main`: chạy câu kiểm trùng `Account` ở [03-database.md](03-database.md#schema) (phải trả 0 dòng; có dòng thì dừng, xử lý tay, chưa Merge PR release).
-2. Sau khi Merge PR release: Vercel → Deployments → bản Production → Build Logs. Phải có `[taskeo build] VERCEL_ENV=production → …`, rồi `migrate deploy` báo `All migrations have been successfully applied` hoặc `No pending migrations to apply`, rồi `next build` xanh.
+1. Neon → SQL Editor, branch `main`: chạy câu kiểm dữ liệu đi kèm migration (với unique của `Account`: câu ở [03-database.md](03-database.md#khác-với-bản-kế-hoạch), dòng `Account`) (phải trả 0 dòng; có dòng thì dừng, xử lý tay, chưa Merge PR release).
+2. Mỗi lần Merge PR release: Vercel → Deployments → bản Production → Build Logs. Phải có `[taskeo build] VERCEL_ENV=production → …`, rồi `migrate deploy` báo `All migrations have been successfully applied` hoặc `No pending migrations to apply`, rồi `next build` xanh.
 3. Mở log build Preview của một PR: phải có `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate` và không có phần Prisma.
 
 Phần Prisma trong log build Production in host Neon và tên database (không có mật khẩu): giữ log build ở chế độ riêng tư (Vercel → Settings → Security, *Build Logs and Source Protection* bật).

@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T056-pre-release-production-checks` |
 | Tạo từ | `develop` @ `07164b7` |
-| Trạng thái | 4-review |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu tiên: kiểm trùng Account trên Neon main, xem log build Production và Preview".
@@ -14,7 +14,7 @@ Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu 
 **Mục tiêu:** Trước khi merge PR release `develop` → `main` đầu tiên, xác nhận migration T011 (`@@unique([userId, provider])` trên `Account`) áp được lên Neon `main`, và quy trình build Vercel chạy đúng bước migrate ở Production, không chạy ở Preview.
 
 **Phạm vi:**
-- Chạy câu kiểm trùng `Account` (docs/03, mục Schema) trên Neon `main` (SQL Editor, branch `main`); ghi kết quả.
+- Chạy câu kiểm trùng `Account` (docs/03, mục "Khác với bản kế hoạch", dòng `Account`) trên Neon `main` (SQL Editor, branch `main`); ghi kết quả.
 - Xem log build Production: có bước `prisma migrate deploy` (sau bước kiểm migration).
 - Xem log build Preview: không có bước migrate.
 - Ghi kết quả và ngày kiểm vào file nhiệm vụ này; cập nhật docs/03 và docs/08 nếu thực tế khác tài liệu.
@@ -52,24 +52,32 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | 2026-12-15: Claude chạy câu kiểm trùng `Account` (chỉ SELECT) trên Neon, project `taskeo`, branch mặc định `production` (tên Neon của branch `main`), database `neondb`: 0 dòng ("Statement executed successfully", không có kết quả) → migration T011 áp được | không | – | – | – | – |
-| P2 | 2026-12-15: Claude xem log Vercel (project `taskeo`). Preview `EXWgx5P4H` (nhánh `docs/T055-neon-backup-restore`, `794aa98`): `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`, chỉ có `prisma generate` ở postinstall. Production `5i7ZfwRhE` (`main` @ `2b72780`, PR #22): `[taskeo build] VERCEL_ENV=production, nhánh main → kiểm migration`, `[taskeo db:check] Đã kiểm 2 migration`, `2 migrations found in prisma/migrations`, `No pending migrations to apply`, build xanh. Phát hiện: Production đã được deploy nhiều lần từ `main` (qua PR nhầm base, xem T125), nên "release production đầu tiên" thực tế đã xảy ra và T011 đã áp | không | – | – | – | – |
+| P2 | 2026-12-15: Claude xem log Vercel (project `taskeo`). Preview `EXWgx5P4H` (nhánh `docs/T055-neon-backup-restore`, `794aa98`): `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`, chỉ có `prisma generate` ở postinstall. Production `5i7ZfwRhE` (`main` @ `2b72780`, PR #22): `[taskeo build] VERCEL_ENV=production, nhánh main → kiểm migration`, `[taskeo db:check] Đã kiểm 2 migration`, `2 migrations found in prisma/migrations`, `No pending migrations to apply`, build xanh. Phát hiện: Production đã được deploy nhiều lần từ `main` (qua PR nhầm base, xem dòng T125 của sheet), nên "release production đầu tiên" thực tế đã xảy ra và T011 đã áp | không | – | – | – | – |
 | P3 | thêm checklist vào docs/08 mục 5 (`b500308`); sửa dòng "chưa áp" trong docs/03 | không | – | – | – | – |
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer` (diff chỉ có docs, không chạy `typescript-reviewer` / `security-reviewer`).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | docs/08-deploy.md:77-82 | Checklist nói "release production đầu tiên" nhưng Production đã deploy nhiều lần; bước 1 lệch với docs/03 | layer |
+| R2 | MEDIUM | docs/08-deploy.md:79 | Link `#schema` trỏ sai mục (câu SQL ở "Khác với bản kế hoạch") | layer |
+| R3 | LOW | docs/03 dòng Account | Câu "migration mới về sau" chung chung, lệch docs/08 | layer |
+| R4 | LOW | T056 mục 3 | "T125" không giải thích là dòng sheet | layer |
+| R5 | LOW | T056 mục 4-7 | Điền khi review xong | layer |
 
 ## 5. Fix bug
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | | |
+| R1 | đã sửa: đổi tiêu đề thành "mỗi release", bước 1 chỉ bắt buộc khi có migration unique / check mới, bước 2 "mỗi lần Merge" | (commit này) |
+| R2 | đã sửa: link đổi sang `#khác-với-bản-kế-hoạch` (docs/08 và mục 1) | (commit này) |
+| R3 | đã sửa cùng R1 (docs/08 nay khớp docs/03) | (commit này) |
+| R4 | đã sửa: ghi "dòng T125 của sheet" | (commit này) |
+| R5 | đã điền mục 4 | (commit này) |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: không chạy, chỉ đổi docs.
 
 ## 6. Review lại
 
