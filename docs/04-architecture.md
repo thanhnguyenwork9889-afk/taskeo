@@ -59,6 +59,7 @@ src/
 ├── domain/            3. Logic nghiệp vụ thuần, có test, chạy được cả client lẫn server
 │   ├── types.ts labels.ts       Kiểu dữ liệu + nhãn tiếng Việt (gồm CALENDAR_VIEW_LABEL, CALENDAR_WEEKDAYS, CALENDAR_DIRECTION_LABEL của trang Lịch)
 │   ├── validation.ts            Schema Zod dùng chung (storage + input API)
+│   ├── request-guard.ts         Luật chống CSRF (T053): isMutatingMethod, isApiPath, isCsrfGuardedPath (/api/* trừ /api/auth/*), checkRequestOrigin (Sec-Fetch-Site / Origin), appOriginFromRequest (origin của app từ X-Forwarded-Host / Host, không từ nextUrl.origin), isJsonContentType; mã + câu lỗi cross_origin_rejected / unsupported_media_type. proxy.ts và server/http.ts (readJson) dùng chung
 │   ├── space-record.ts          Bản ghi DB → Space phía client
 │   ├── project-record.ts        Bản ghi DB → Project phía client, dueDate ↔ YYYY-MM-DD theo UTC
 │   ├── task-record.ts           Bản ghi DB → Task phía client; linkedFileIds theo `files` (T028)
@@ -125,7 +126,7 @@ src/
 │   ├── api/drive/picker-token/  Access token + developer key + app ID cho Google Picker (gọi server/google/picker-token)
 │   ├── api/calendar/today/      Sự kiện hôm nay của lịch primary (gọi server/google/calendar-events)
 │   └── api/calendar/events/     Sự kiện lịch primary trong một khoảng ngày, tối đa 42 ngày (gọi server/google/calendar-events)
-└── proxy.ts           Chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth); công khai thêm đúng đường dẫn /privacy
+└── proxy.ts           Trang: chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth); công khai thêm đúng đường dẫn /privacy. `/api/*` (T053): không bao giờ chuyển về /login; request ghi (POST / PUT / PATCH / DELETE, trừ /api/auth/*) khác nguồn gốc → 403 cross_origin_rejected trước khi nạp route, ở mọi chế độ
 
 scripts/
 ├── check-migrations.mjs  `npm run db:check`: kiểm mọi prisma/migrations/*/migration.sql (thêm trước, xoá sau), không chạm DB; thoát 1 khi có câu lệnh bị chặn — docs/03-database.md
