@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `refactor/modular-architecture` |
 | Tạo từ | `develop` @ `088d237` (đã merge `develop` @ `172e504` vào nhánh) |
-| Trạng thái | 4-review (đã xong 4 phase, chờ kiểm tay và review) |
+| Trạng thái | done (đã merge) |
 | Ngày tạo | 2026-12-13 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị).
@@ -57,6 +57,10 @@ Mốc trước khi sửa: 178 file test, 4886 test xanh.
 ## Còn lại
 
 - Kiểm tay khi đã đăng nhập: Tổng quan, Công việc (bật / tắt đồng bộ lịch), xoá không gian có công việc đã đồng bộ, Tài liệu (tạo, gắn, bỏ gắn), Lịch, Ctrl+K, hộp thoại tạo mới.
-- Review code rồi mở Pull Request vào `develop`.
+- Review code: đã chạy trên cả nhánh, 4 phát hiện nhỏ, 3 đã sửa, 1 chưa đo (kích thước bundle client của các entry point module).
+
+**Pull Request:** #18 (vào `main`) và #19 (vào `develop`), cả hai đã merge từ nhánh `refactor/modular-architecture`.
+
+Chưa có xác nhận kiểm tay khi đã đăng nhập (danh sách ở trên); làm trên Preview hoặc production.
 
 Ghi chú: nhiệm vụ này làm khi chưa có T053 chống CSRF nên commit trên nhánh ghi `(T053)`; số đúng là **T054** (T053 là `T053-csrf-protection.md`).
