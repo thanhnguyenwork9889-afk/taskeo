@@ -1,13 +1,56 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_SESSION_COOKIE_NAMES } from "@/config/auth-cookies";
 import { getAuthMode } from "@/config/env";
+import {
+  CROSS_ORIGIN_REJECTED_CODE,
+  CROSS_ORIGIN_REJECTED_MESSAGE,
+  checkRequestOrigin,
+  isCsrfGuardedPath,
+  isMutatingMethod,
+} from "@/domain/request-guard";
 
-// Kiểm tra lạc quan: chưa có cookie phiên của Auth.js thì chuyển về /login.
-// Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).
-// Chế độ demo (chỉ ở development, không có biến auth nào) bỏ qua; cấu hình thiếu thì luôn về /login
-// (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured. Misconfigured còn gồm
-// AUTH_REDIRECT_PROXY_URL sai dạng hoặc đặt ở production (xem env.ts).
+// Hai việc, tách theo đường dẫn:
+//
+// 1. `/api` và `/api/...` (T053, chống CSRF): KHÔNG BAO GIỜ chuyển về /login — route API tự trả
+//    401 / 503 bằng JSON. Request ghi (POST / PUT / PATCH / DELETE) tới đường dẫn được bảo vệ
+//    (mọi `/api/*` trừ `/api/auth/*`, Auth.js có CSRF token riêng) mà không đến từ chính origin của
+//    app (`Sec-Fetch-Site` khác `same-origin`, hoặc thiếu header đó mà `Origin` khác / `null`) bị trả
+//    403 `cross_origin_rejected` ngay tại đây, handler không được nạp. Luật thuần nằm ở
+//    `src/domain/request-guard.ts`. Áp ở mọi chế độ (demo, configured, misconfigured). Body lỗi dựng
+//    tay theo dạng `ApiResponse` vì proxy không import được `@/server/http` (server-only).
+//
+// 2. Trang: kiểm tra lạc quan, chưa có cookie phiên của Auth.js thì chuyển về /login.
+//    Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).
+//    Chế độ demo (chỉ ở development, không có biến auth nào) bỏ qua; cấu hình thiếu thì luôn về /login
+//    (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured. Misconfigured còn
+//    gồm AUTH_REDIRECT_PROXY_URL sai dạng hoặc đặt ở production (xem env.ts).
+function isApiPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+function guardApiRequest(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  if (isMutatingMethod(request.method) && isCsrfGuardedPath(pathname)) {
+    const verdict = checkRequestOrigin({
+      secFetchSite: request.headers.get("sec-fetch-site"),
+      origin: request.headers.get("origin"),
+      appOrigin: request.nextUrl.origin,
+    });
+    if (verdict === "reject") {
+      return NextResponse.json(
+        {
+          data: null,
+          error: { message: CROSS_ORIGIN_REJECTED_MESSAGE, code: CROSS_ORIGIN_REJECTED_CODE },
+        },
+        { status: 403 },
+      );
+    }
+  }
+  return NextResponse.next();
+}
+
 export function proxy(request: NextRequest) {
+  if (isApiPath(request.nextUrl.pathname)) return guardApiRequest(request);
   // Trang chính sách bảo mật công khai ở mọi chế độ (Google cần đọc được cho consent screen).
   // Khớp chính xác, không dùng tiền tố, để không mở thêm đường dẫn nào.
   if (request.nextUrl.pathname === "/privacy") return NextResponse.next();
@@ -19,6 +62,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Bỏ qua trang đăng nhập, API, file tĩnh của Next và favicon.
-  matcher: ["/((?!login|api|_next/static|_next/image|favicon.ico).*)"],
+  // Bỏ qua trang đăng nhập, file tĩnh của Next và favicon. `/api` phải đi qua proxy (T053: chặn
+  // request ghi khác nguồn gốc). Phải là literal: Next đọc tĩnh lúc build.
+  matcher: ["/((?!login|_next/static|_next/image|favicon.ico).*)"],
 };
