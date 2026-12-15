@@ -96,11 +96,14 @@ Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-15) 
 
 ## 3. Thực hiện + kiểm thử
 
+Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`, browser pane; phiên đăng nhập Google còn, Drive và Calendar đã được cấp lại (`GET /api/calendar/today` và `GET /api/files` đều 200). Dữ liệu thử tạo qua API của app: không gian "T058 thử" (có thư mục Drive), dự án "T058 dự án thử", công việc "T058 việc 1" (có hạn chót, thuộc dự án) và "T058 việc 2" (không dự án, không hạn).
+
 | Ca | Kết quả | Bằng chứng / ghi chú |
 |---|---|---|
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
+| P1 | (commit này) | — | — | — | — | — |
 
 ## 4. Review code
 
