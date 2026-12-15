@@ -86,6 +86,12 @@ const MATCH_CACHE_MAX_TOTAL_CHARS = 4_000_000;
  * Cache chuỗi gốc → chuỗi đã chuẩn hoá cho `matchesQuery`. `Map` giữ thứ tự chèn nên mục đầu
  * tiên là mục cũ nhất; đầy (theo số mục hoặc tổng ký tự) thì bỏ từ đầu. Có trần cứng ở cả ba chiều:
  * số mục, độ dài mỗi field, tổng ký tự.
+ *
+ * Đây là cache **best-effort kiểu FIFO**: lần trúng cache KHÔNG làm mới thứ tự, mục chỉ bị đẩy theo
+ * thứ tự nạp. Nó chỉ có lợi khi tập field của mỗi lượt lọc nằm gọn trong trần (2000 mục /
+ * 4 000 000 ký tự). Tập lớn hơn mà duyệt tuần tự thì lần nào cũng trượt cache: kết quả vẫn đúng
+ * nhưng chậm bằng lúc chưa có cache. Cache là **chung cho cả process** (kể cả khi SSR component
+ * client) và chỉ giữ chuỗi làm khoá / giá trị bên trong, không trả ra ngoài.
  */
 const matchFieldCache = new Map<string, string>();
 let matchCacheChars = 0;

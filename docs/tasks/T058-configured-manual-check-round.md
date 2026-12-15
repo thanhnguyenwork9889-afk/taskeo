@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T058-configured-manual-check-round` |
 | Tạo từ | `develop` @ `f0562cd` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng môi trường, cùng tài khoản Google thật):
@@ -131,7 +131,7 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 | P3 | `61f7d62`, `25127d0`, `e7f10f7` (B3 bổ sung) | — | — | — | — | — |
 | P4 | `78b6f46` | — | — | — | — | — |
 | P5 | `29c9069` | — | — | — | — | — |
-| P6 | `efdd3e4`, `492c6b7` (sửa theo review) | `search.test.ts`: +6 ca ròng (32 → 38 `it(`; 2 ca cũ sửa nội dung; agent báo đỏ 7 ca trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
+| P6 | `efdd3e4`, `492c6b7` (sửa theo review) | `search.test.ts`: 32 → 43 `it(` (+6 ở commit F1, +4 ở commit sửa review, +1 ca trần tổng ký tự ở commit follow-up; 2 ca cũ sửa nội dung); `task-filters.test.ts` +1 ca; agent báo đỏ 7 ca trước khi sửa F1 | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
 
 ## 4. Review code
 
@@ -159,7 +159,7 @@ Tự kiểm lại: R3 đo lại bằng `node` trên máy này (số trên); R1 v
 |---|---|---|
 | R1 | đã sửa: `filterTasks` (`task-filters.ts`) dùng `normalizeSearchText` cho cả từ khoá và chuỗi đối chiếu, nên "cong viec" khớp ở `/tasks`; test đỏ (`[]` thay vì `["t-103"]`) rồi xanh; comment `search.ts` sửa thành "duy nhất cho so khớp tìm kiếm / lọc"; `projectNameExists` giữ nguyên dấu có chủ ý (thêm comment: "Họp" ≠ "Hợp") | 492c6b7 |
 | R2 | đã sửa: `docs/04-architecture.md` mô tả chuẩn hoá bỏ dấu của `search.ts`; mục 1 của file nhiệm vụ ghi tài liệu bị ảnh hưởng là 04 | 492c6b7 |
-| R3 | đã sửa: `matchesQuery` chuẩn hoá field qua cache `Map` có trần (2000 mục, mỗi field ≤ 5000 ký tự, tổng ≤ 4 000 000 ký tự, bỏ mục cũ nhất); 3 test (đỏ vì chưa có export, rồi xanh). Đo (node, 1000 field × 5000 ký tự, 5·10⁶ ký tự): không cache 131 ms mỗi lượt gõ, có cache từ lượt thứ hai ≈ 0 ms. Hạn chế: nếu tổng ký tự của field vượt trần 4·10⁶ thì cache đầy và duyệt tuần tự có thể trượt cache, khi đó đúng kết quả nhưng chậm bằng lúc chưa có cache (hằng `MATCH_CACHE_MAX_TOTAL_CHARS`) | 492c6b7 |
+| R3 | giảm nhẹ một phần: `matchesQuery` chuẩn hoá field qua cache `Map` FIFO có trần (2000 mục, mỗi field ≤ 5000 ký tự, tổng ≤ 4 000 000 ký tự, bỏ mục cũ nhất); 3 test (đỏ vì chưa có export, rồi xanh). Đo (node, 1000 field × 5000 ký tự = 5·10⁶ ký tự, số của agent): không cache 131 ms mỗi lượt gõ; có cache từ lượt thứ hai ≈ 0 ms **chỉ khi tập field nằm trong trần**. Vòng review lại (M2) chỉ ra cache là FIFO nên tập field lớn hơn trần (ví dụ 5·10⁶ ký tự > 4·10⁶, hay 2000 tiêu đề + 1000 dự án > 2000 mục) duyệt tuần tự gần như không trúng: đúng kết quả nhưng chậm bằng lúc chưa có cache (≈ 130–300 ms ở trần, ước lượng). Chấp nhận (best-effort, đã ghi trong comment và docs 04); đổi sang LRU hay nâng trần để sau | 492c6b7 |
 | R4 | đã sửa, khác gợi ý: dải `\u0300-\u036f` đơn thuần vẫn đổi "й" thành "и" (NFD tách "й" = "и" + U+0306, dấu nằm trong khối); nên chỉ xoá dấu khi đứng sau chữ Latin: `/(\p{Script=Latin})[\u0300-\u036f]+/gu`. Test "Cyrillic và Nhật giữ nguyên dấu" đỏ rồi xanh | 492c6b7 |
 | R5 | đã sửa: comment `WeakMap` (chi phí chính là NFD + regex, `matchesQuery` có cache riêng); "9 file trong `modules/`" (đếm bằng grep: 9 file gọi `matchesQuery`) | 492c6b7 |
 | R6 | đã sửa: `stripMarks` trong test viết bằng escape `\u0300-\u036f` (kiểm bằng `od -c`); ca "khác chuẩn hoá cũ" đổi sang giá trị cụ thể ("Ra Mắt" → "ra mắt" cũ, "ra mat" mới) | 492c6b7 |
@@ -169,9 +169,26 @@ Tự kiểm lại: R3 đo lại bằng `node` trên máy này (số trên); R1 v
 | R10 | xử lý ở bước 7: tích tiêu chí nghiệm thu, điền mục 7, bảng ánh xạ ca → TC, "Việc để sau" có F2, F3, B4, R7 | — |
 | R11 | bỏ qua: chỉ là chỗ khó đọc, F1 đã được mô tả ở ca D1 và mục 3 | — |
 
-Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 179 file / 5114 test · build ✅ (`verifier`).
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 179 file / 5114 test · build ✅ (`verifier`); sau follow-up vòng review lại: test ✅ 179 file / 5115 test.
 
 ## 6. Review lại
+
+Vòng 1 (`git diff e92ad5e..HEAD`, `layer-reviewer` + `typescript-reviewer`): không có CRITICAL / HIGH. Cả hai xác nhận R1, R2, R4, R5, R6, R9 sửa đúng (R4 tốt hơn gợi ý ban đầu: chỉ xoá dấu sau chữ Latin; `typescript-reviewer` thử 67 chữ thường có dấu + bản hoa, NFD, dấu chồng, chuỗi rỗng, ß æ ø, Cyrillic, kana), R7 / R10 / R11 hoãn hợp lý; chạy `vitest` 56 test, `tsc` và `eslint` sạch.
+
+| # | Mức | File:dòng | Vấn đề | Xử lý |
+|---|---|---|---|---|
+| M1 | MEDIUM | `docs/04-architecture.md` (dòng `search.ts`) | Chưa nói `Map` có trần của `matchesQuery` và phạm vi bỏ dấu chỉ Latin | đã sửa (thêm câu vào 04) |
+| M2 | MEDIUM | `search.ts:78-117` | Cache FIFO gần như vô hiệu khi tập field vượt trần, đúng tải trần R3 nhắm tới; số đo "5·10⁶ ký tự ≈ 0 ms" mâu thuẫn với trần 4·10⁶ | chấp nhận: ghi rõ best-effort trong comment và docs 04, sửa dòng R3 mục 5 thành "giảm nhẹ một phần"; LRU / nâng trần để sau |
+| M3 | LOW | `search.ts:88-89` | Cache chung cho cả process (kể cả SSR component client) | đã sửa: ghi trong comment và docs 04 (cache chỉ giữ chuỗi làm khoá, không trả ra ngoài) |
+| M4 | MEDIUM (test) | `search.test.ts:198-206` | Không có test cho trần tổng ký tự `MATCH_CACHE_MAX_TOTAL_CHARS` | đã sửa (test mới, thử đỏ khi bỏ nhánh trừ ký tự) |
+| M5 | LOW (test) | `search.test.ts:206` | Ca "mục cũ nhất bị bỏ trước" không chứng minh thứ tự đẩy | đã sửa theo cách trung thực (xem mục 3) |
+| L1 | LOW | T058 mục 3, hàng P6 | Số ca test lỗi thời ("+6", "5109") | đã sửa |
+| L2 | LOW | T058 mục 5, dòng R3 | "đã sửa" lạc quan | đã sửa thành "giảm nhẹ một phần" |
+| L3 | LOW | `search.ts:96-97` | Khoá cache chưa trim: "A" và "A " thành hai mục | để sau (ảnh hưởng không đáng kể) |
+| L4 | LOW | `search.ts:66` | Dấu kết hợp ngoài U+0300–U+036F sau chữ Latin (U+1AB0, U+1DC4, U+20D7, U+FE20) không còn bị xoá, khác `\p{M}` cũ | chấp nhận: tiếng Việt không dùng; nằm trong phạm vi Latin / tiếng Việt đã ghi ở comment |
+| L5 | LOW | `task-filters.test.ts:28-35` | Test so với bản không dấu, không khẳng định id cụ thể (hơi lỏng) | để sau |
+
+Kết luận vòng 1: không còn CRITICAL / HIGH → sạch, sang bước 7. Các MEDIUM / LOW nhỏ trên (M1, M3, M4, M5, L1, L2) đã sửa ngay ở commit `fix(T058): re-review follow-ups`; M2, L3, L4, L5 để sau hoặc chấp nhận, ghi ở mục 7.
 
 ## 7. Final
 

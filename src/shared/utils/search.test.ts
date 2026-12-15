@@ -196,13 +196,31 @@ describe("matchesQuery · cache có trần", () => {
     }
   });
 
-  it("số mục không bao giờ vượt trần, mục cũ nhất bị bỏ trước", () => {
+  // Chỉ chứng minh trần số mục (size đúng bằng trần sau khi nạp gấp đôi), KHÔNG chứng minh thứ tự
+  // đẩy mục cũ: kết quả khớp luôn được tính lại nên không dò được mục nào bị bỏ nếu không export thêm.
+  it("số mục không bao giờ vượt trần", () => {
     for (let index = 0; index < MATCH_CACHE_MAX_ENTRIES * 2; index += 1) {
       matchesQuery("x", `Công việc số ${index}`);
       expect(matchCacheSize()).toBeLessThanOrEqual(MATCH_CACHE_MAX_ENTRIES);
     }
     expect(matchCacheSize()).toBe(MATCH_CACHE_MAX_ENTRIES);
     expect(matchesQuery("cong viec so 0", "Công việc số 0")).toBe(true);
+  });
+
+  // Trần tổng ký tự (4_000_000, không export): 900 field × 5000 ký tự = 4,5·10⁶ > trần trong khi
+  // 900 mục < MATCH_CACHE_MAX_ENTRIES, nên chỉ nhánh trần ký tự mới có thể đẩy mục ra (còn ≤ 800).
+  it("tổng ký tự vượt trần thì cache bỏ bớt mục dù chưa chạm trần số mục", () => {
+    const fieldCount = 900;
+    expect(fieldCount).toBeLessThan(MATCH_CACHE_MAX_ENTRIES);
+    for (let index = 0; index < fieldCount; index += 1) {
+      const tail = ` ZQCHARCAP${index}`;
+      const field = `Lộ trình ${"a".repeat(MATCH_CACHE_MAX_FIELD_LENGTH - "Lộ trình ".length - tail.length)}${tail}`;
+      expect(field.length).toBe(MATCH_CACHE_MAX_FIELD_LENGTH);
+      expect(matchesQuery(`zqcharcap${index}`, field)).toBe(true);
+      expect(matchesQuery("zqcharcap-khong-co", field)).toBe(false);
+    }
+    expect(matchCacheSize()).toBeLessThan(fieldCount);
+    expect(matchCacheSize()).toBeLessThanOrEqual(800);
   });
 
   it("chuỗi quá dài vẫn khớp đúng nhưng không bị giữ lại", () => {
