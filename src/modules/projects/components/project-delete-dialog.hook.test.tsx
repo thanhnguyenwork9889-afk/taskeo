@@ -92,13 +92,13 @@ const driveFile = (id: string) => ({
 const docsItem = () => screen.getAllByRole("listitem").find((li) => /tài liệu/.test(li.textContent ?? ""));
 
 describe("ProjectDeleteDialog · số tài liệu và thư mục Drive (T036 · T117 · T119)", () => {
-  it("configured: nói tài liệu chuyển về thư mục Drive của không gian, thư mục dự án được giữ lại và đổi tên", async () => {
+  it("configured: nói tài liệu sẽ được chuyển về thư mục Drive nếu có thể của không gian, thư mục dự án được giữ lại và đổi tên", async () => {
     fakeWorkspaceApi(() => undefined);
     await renderDelete();
 
     expect(
       await screen.findByText(
-        "Tài liệu trong thư mục dự án được chuyển về thư mục Drive của không gian; thư mục dự án được giữ lại và đổi tên thành “Ra mắt (đã xoá khỏi Taskeo)”.",
+        "Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “Ra mắt (đã xoá khỏi Taskeo)”.",
       ),
     ).toBeInTheDocument();
   });

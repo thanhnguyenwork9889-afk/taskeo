@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T059-drive-counts-revoked-delete` |
 | Tạo từ | `develop` @ `b99143d` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T117**, **T119**, **T96**, **T95** (người dùng yêu cầu làm một lượt: `/task new Làm 1 lượt T117, T119, T96, T95`).
@@ -109,9 +109,19 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | bỏ qua: không tái hiện. Luồng Picker là hành động người dùng bấm trong hộp thoại "Gắn file", `use-drive-picker` đã hiện lỗi / lời mời kết nối ngay tại đó (T018); T95c nhắm tới thu hồi được phát hiện *ngầm* qua truy vấn nền (toast tránh đôi với hộp thoại). Test "lỗi mutation không toast" là chủ ý | — |
+| R2 | đã sửa: câu mềm hơn "sẽ được chuyển … nếu có thể (tối đa 200 tài liệu)", test cập nhật | (commit fix) |
+| R3 | để sau: best-effort, đã nêu trong docs 06; xoá DB sau Drive sẽ chuyển file nhầm khi xoá DB lỗi; chuyển song song / `after()` cho move + detach ghi ở "Việc để sau" | — |
+| R4 | bỏ qua, ghi rủi ro: `toFolderId` lấy từ `project.space` của đúng user (xoá có `where {id, userId}`); `drive.file` chỉ cho thao tác file app tạo / được cấp; thư mục không gian do Taskeo tạo (`ensureSpaceFolderId`), không chọn từ Picker | — |
+| R5 | đã sửa: tách `demoFileCount` | (commit fix) |
+| R6 | đã sửa: gộp import | (commit fix) |
+| R7 | bỏ qua, chủ ý: cờ `viewer.*Connected` giữ nguyên tới khi tải lại trang (đã ghi ở kế hoạch); sau kết nối lại người dùng thường tải lại trang | — |
+| R8 | bỏ qua, chủ ý (đã ghi chú trong code + mục 3): cờ chỉ bật vì tắt cờ làm test T96 vẫn đỏ (cùng lượt render); thống nhất hai kiểu cờ để sau | — |
+| R9 | để sau: log kèm số file đã chuyển, `continue` với lỗi tạm thời từng file | — |
+| R10–R13 | để sau (LOW): thu hẹp `catch` của `after()`, `settle()` chờ theo trạng thái, `afterEach` cho `mockReset`, đưa chuỗi toast vào `labels.ts` | — |
+| R14 | để sau: rate limit cho picker-token (chưa có hạ tầng) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: xem mục 6 (verifier chạy sau commit sửa).
 
 ## 6. Review lại
 

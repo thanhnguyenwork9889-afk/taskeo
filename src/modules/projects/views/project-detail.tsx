@@ -6,10 +6,9 @@ import { notFound, useParams } from "next/navigation";
 import { CalendarDays, FileText, FolderOpen, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { AttachDriveButton, DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
-
-import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
+import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/labels";
 import type { Project, ProjectStatus, Task, WorkspaceFile } from "@/shared/types/types";
 import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";

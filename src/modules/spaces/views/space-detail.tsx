@@ -237,13 +237,14 @@ function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
         .filter((p) => matchesQuery(query, p.name, p.description))
         .map((project) => {
           const items = tasks.filter((t) => t.projectId === project.id);
+          const demoFileCount = files.filter((f) => f.projectId === project.id).length;
           return (
             <ProjectCard
               key={project.id}
               project={project}
               taskCount={items.length}
               doneCount={items.filter((t) => t.status === "DONE").length}
-              docCount={<ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={files.filter((f) => f.projectId === project.id).length} />}
+              docCount={<ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={demoFileCount} />}
             />
           );
         })}

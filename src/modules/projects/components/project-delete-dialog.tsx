@@ -69,7 +69,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
         {/* T036: xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
         {!isDemo && (
           <p className="text-muted">
-            Tài liệu trong thư mục dự án được chuyển về thư mục Drive của không gian; thư mục dự án được giữ lại và đổi tên thành “
+            Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “
             {project.name} (đã xoá khỏi Taskeo)”.
           </p>
         )}
