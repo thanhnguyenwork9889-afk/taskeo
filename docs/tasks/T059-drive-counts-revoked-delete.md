@@ -64,13 +64,25 @@ Rủi ro / phụ thuộc:
 - T95a: thêm một lần refresh mỗi lần mở Picker; Google 5xx → 502 thay vì token cache.
 - T95b: test nào mock `next/server` thiếu `after` có thể lỗi → chạy toàn bộ test suite.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `1ff70a6` | after-response.test (2), client.test (+3); đột biến bỏ `keepAliveAfterResponse` → 2 đỏ | ✔ | ✔ | ✔ | ✔ |
+| P2 | `d2c6da7` | drive-folder-move.test (12); đột biến đảo/bỏ removeParents, bỏ lọc thư mục → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P3 | `8f0adaa` | projects.test (+move trước detach, thiếu thư mục không gian); RED trước; đột biến đảo thứ tự / sai đích → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P4 | `933c5fb` | picker-token.test (+2), route.revoked.test (mới); đột biến bỏ `setCredentials` → 3 đỏ | ✔ | ✔ | ✔ | ✔ |
+| P5 | `1762eba` | space/project-detail-delete (+2 mỗi file), space-detail-docs (+3); đột biến `return null`, số store → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P6 | `93be6e4` | spaces-card.hook.test (4); đột biến → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P7 | `e5ac7e7` | space-delete-dialog (+4), project-delete-dialog (+3); đột biến `impact.files` → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P8 | `07081d1` | revoked-grant.test, revoked-grant-notice.hook.test; đột biến bỏ Set / kiểm connected → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P9 | (commit docs) | docs 02, 04, 06 | — | — | — | — |
+
+4 lệnh chạy một lần trên toàn cây sau P1–P8 (agent làm song song): typecheck, lint, test 5174/5174 (185 file), build đều xanh.
+
+Ghi chú: ở P5 cờ "đang xoá" chỉ bật, không tắt khi DELETE lỗi (làm đúng nguyên văn spec thì test T96 vẫn đỏ, vì lệnh tắt cờ cùng lượt render với việc thực thể biến mất); hệ quả: sau một lần xoá lỗi, nếu thực thể bị xoá ở tab khác thì trang chuyển về danh sách thay vì 404. 3 test thẻ dự án (space-detail-docs) viết sau code, chỉ kiểm bằng đột biến.
 
 ## 4. Review code
 
