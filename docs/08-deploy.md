@@ -253,7 +253,7 @@ Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử ch
    ```
 
    Số dòng ở `restore-test` phải khớp với những gì có tại thời điểm đã chọn (bằng hoặc ít hơn `production` nếu từ đó có thêm dữ liệu). Kiểm thêm `SELECT count(*) FROM "Account" WHERE access_token NOT LIKE 'v1:%'` bằng 0 (token vẫn là bản mã hoá).
-3. Ghi kết quả (ngày, thời điểm, thời gian làm, điều gặp) vào file nhiệm vụ hoặc `docs/incidents/` nếu là sự cố thật.
+3. Ghi kết quả (ngày, thời điểm, thời gian làm, điều gặp) vào mục kết quả của file nhiệm vụ; sự cố thật thì tạo `docs/incidents/<ngày>.md` (thư mục chưa có, tạo khi cần).
 4. **Xoá** branch `restore-test` (Branches → Delete) để khỏi tốn dung lượng và để không còn chuỗi kết nối thừa.
 
 ### Khi có sự cố thật
