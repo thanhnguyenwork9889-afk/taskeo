@@ -76,7 +76,7 @@ Log build của bản Preview có dòng `[taskeo build] VERCEL_ENV=preview → c
 
 **Kiểm trước mỗi release production (làm lần đầu ở T056, 2026-12-15):** làm theo thứ tự; bước 1 chỉ bắt buộc khi PR release có migration unique / check mới (khớp [03-database.md](03-database.md#migration-khi-deploy-production)).
 
-1. Neon → SQL Editor, branch `main`: chạy câu kiểm dữ liệu đi kèm migration (với unique của `Account`: câu ở [03-database.md](03-database.md#khác-với-bản-kế-hoạch), dòng `Account`) (phải trả 0 dòng; có dòng thì dừng, xử lý tay, chưa Merge PR release).
+1. Neon → SQL Editor, branch `main`: chạy câu kiểm dữ liệu đi kèm migration (với unique của `Account`: câu ở [03-database.md](03-database.md#khác-với-bản-kế-hoạch), dòng `Account`); phải trả 0 dòng, có dòng thì dừng, xử lý tay, chưa Merge PR release.
 2. Mỗi lần Merge PR release: Vercel → Deployments → bản Production → Build Logs. Phải có `[taskeo build] VERCEL_ENV=production → …`, rồi `migrate deploy` báo `All migrations have been successfully applied` hoặc `No pending migrations to apply`, rồi `next build` xanh.
 3. Mở log build Preview của một PR: phải có `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate` và không có phần Prisma.
 

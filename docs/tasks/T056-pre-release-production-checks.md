@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T056-pre-release-production-checks` |
 | Tạo từ | `develop` @ `07164b7` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu tiên: kiểm trùng Account trên Neon main, xem log build Production và Preview".
@@ -71,29 +71,29 @@ Reviewer đã chạy: `layer-reviewer` (diff chỉ có docs, không chạy `type
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: đổi tiêu đề thành "mỗi release", bước 1 chỉ bắt buộc khi có migration unique / check mới, bước 2 "mỗi lần Merge" | (commit này) |
-| R2 | đã sửa: link đổi sang `#khác-với-bản-kế-hoạch` (docs/08 và mục 1) | (commit này) |
-| R3 | đã sửa cùng R1 (docs/08 nay khớp docs/03) | (commit này) |
-| R4 | đã sửa: ghi "dòng T125 của sheet" | (commit này) |
-| R5 | đã điền mục 4 | (commit này) |
+| R1 | đã sửa: đổi tiêu đề thành "mỗi release", bước 1 chỉ bắt buộc khi có migration unique / check mới, bước 2 "mỗi lần Merge" | `eef441f` |
+| R2 | đã sửa: link đổi sang `#khác-với-bản-kế-hoạch` (docs/08 và mục 1) | `eef441f` |
+| R3 | đã sửa cùng R1 (docs/08 nay khớp docs/03) | `eef441f` |
+| R4 | đã sửa: ghi "dòng T125 của sheet" | `eef441f` |
+| R5 | đã điền mục 4 | `eef441f` |
 
 Kết quả 4 lệnh sau khi sửa: không chạy, chỉ đổi docs.
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1: `layer-reviewer` trên diff của bước 5: sạch, R1–R5 đã giải quyết, anchor khớp; 2 LOW mới (ngoặc đơn liền nhau ở docs/08 bước 1, "(commit này)" trong mục 5) đã sửa ở commit final.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Kiểm trước release production (dòng T121): câu kiểm trùng `Account` trên Neon `main` trả 0 dòng (2026-12-15); log build Preview không migrate, log build Production (`main` @ `2b72780`) có kiểm migration + `migrate deploy` ("No pending migrations to apply"). Phát hiện Production đã deploy nhiều lần nên T011 đã áp; docs/03 sửa "chưa áp" thành "đã áp", docs/08 mục 5 thêm checklist kiểm trước mỗi release.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** cả 4 tiêu chí ở mục 1 đã đạt (không có mục "chờ PR").
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/03-database.md` (dòng Account), `docs/08-deploy.md` (mục 5).
 
 **Pull Request:** điền khi mở PR
 
 **Sheet nhiệm vụ:** dòng T121 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B)
 
 **Việc để sau:**
--
+- Không có việc mới. Dòng T125 của sheet (checklist GitHub, kiểm production sau release ngoài kế hoạch) vẫn là việc riêng.
