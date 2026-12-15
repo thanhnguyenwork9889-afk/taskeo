@@ -3,6 +3,9 @@ import {
   SEARCH_GROUP_LIMIT,
   SEARCH_GROUP_ORDER,
   flattenSearchHits,
+  MATCH_CACHE_MAX_ENTRIES,
+  MATCH_CACHE_MAX_FIELD_LENGTH,
+  matchCacheSize,
   matchesQuery,
   normalizeSearchText,
   searchEntries,
@@ -19,9 +22,14 @@ import {
 // Test tránh khẳng định thứ tự giữa hai tên chỉ khác dấu: `localeCompare(..., "vi")` phụ thuộc
 // phiên bản ICU của Node.
 
-/** Cách chuẩn hoá cũ của `matchesQuery` trong `ui-context.tsx`, giữ lại để so sánh. */
+/** Cách chuẩn hoá cũ (T023: chỉ trim + hạ chữ thường, không bỏ dấu), giữ lại để so sánh. */
 function legacyNormalize(value: string): string {
   return value.trim().toLocaleLowerCase("vi");
+}
+
+/** Bỏ dấu độc lập với bản cài đặt: để đối chiếu với `normalizeSearchText`. */
+function stripMarks(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
 
 function entry(fields: {
@@ -55,16 +63,75 @@ function idsOf(groups: readonly { group: SearchGroupId; items: SearchEntry[] }[]
 }
 
 describe("normalizeSearchText", () => {
-  it("cắt khoảng trắng hai đầu và hạ về chữ thường tiếng Việt", () => {
-    expect(normalizeSearchText("  Ra Mắt  ")).toBe("ra mắt");
-    expect(normalizeSearchText("HỌP")).toBe("họp");
+  it("cắt khoảng trắng hai đầu, hạ chữ thường và bỏ dấu tiếng Việt (T058 F1)", () => {
+    expect(normalizeSearchText("  Ra Mắt  ")).toBe("ra mat");
+    expect(normalizeSearchText("HỌP")).toBe("hop");
+    expect(normalizeSearchText("Đặng ĐỨC")).toBe("dang duc");
+    expect(normalizeSearchText("Lộ trình")).toBe("lo trinh");
     expect(normalizeSearchText("")).toBe("");
     expect(normalizeSearchText("   ")).toBe("");
   });
 
-  it("khớp đúng hành vi chuẩn hoá cũ của matchesQuery", () => {
+  it("chuỗi đã ở dạng NFD cho cùng kết quả với dạng NFC", () => {
+    expect(normalizeSearchText("Lộ trình".normalize("NFD"))).toBe("lo trinh");
+    expect(normalizeSearchText("Đặng".normalize("NFD"))).toBe(normalizeSearchText("Đặng".normalize("NFC")));
+  });
+
+  it("chuỗi ASCII không đổi ngoài việc hạ chữ thường", () => {
+    expect(normalizeSearchText("abc-123 xyz")).toBe("abc-123 xyz");
+    expect(normalizeSearchText("ABC-123")).toBe("abc-123");
+  });
+
+  it("khác chuẩn hoá cũ (chỉ trim + hạ chữ thường) đúng ở phần dấu", () => {
     const samples = ["", "   ", "Ra Mắt", "  HỌP   ", "Đặng ĐỨC", "ĐiỆn Thoại", "ABC-123", "\tTài liệu\n"];
-    for (const sample of samples) expect(normalizeSearchText(sample)).toBe(legacyNormalize(sample));
+    for (const sample of samples) {
+      expect(normalizeSearchText(sample)).toBe(stripMarks(legacyNormalize(sample)));
+    }
+    expect(legacyNormalize("Ra Mắt")).toBe("ra mắt");
+    expect(normalizeSearchText("Ra Mắt")).toBe("ra mat");
+  });
+
+  it("chỉ bỏ dấu phạm vi Latin / tiếng Việt: Cyrillic và Nhật giữ nguyên dấu", () => {
+    // "й" = и + U+0306, "が" = か + U+3099: không thuộc khối Combining Diacritical Marks U+0300–U+036F.
+    expect(normalizeSearchText("Й")).toBe("й".normalize("NFD"));
+    expect(normalizeSearchText("й")).not.toBe("и");
+    expect(normalizeSearchText("が")).toBe("が".normalize("NFD"));
+    expect(normalizeSearchText("が")).not.toBe("か");
+    expect(normalizeSearchText("Café")).toBe("cafe");
+  });
+});
+
+describe("tìm không dấu (T058 F1)", () => {
+  it("matchesQuery: gõ không dấu khớp chữ có dấu và ngược lại", () => {
+    expect(matchesQuery("cong viec", "Công việc")).toBe(true);
+    expect(matchesQuery("lo trinh", "Lộ trình")).toBe(true);
+    expect(matchesQuery("dang", "Đặng Đức")).toBe(true);
+    expect(matchesQuery("công việc", "Cong viec")).toBe(true);
+    expect(matchesQuery("họp", "lich hop")).toBe(true);
+  });
+
+  it("matchesQuery: bỏ dấu cả hai phía nên 'hop' khớp cả 'họp' lẫn 'hợp'", () => {
+    expect(matchesQuery("hop", "Họp tuần")).toBe(true);
+    expect(matchesQuery("hop", "Hợp đồng")).toBe(true);
+  });
+
+  it("searchTier: không dấu vẫn phân tầng đầu / giữa / mô tả", () => {
+    expect(searchTier("cong", "Công việc", "ghi chú")).toBe(0);
+    expect(searchTier("viec", "Công việc")).toBe(1);
+    expect(searchTier("ghi chu", "Công việc", "ghi chú")).toBe(2);
+    expect(searchTier("dang", "Đặng Đức")).toBe(0);
+  });
+
+  it("searchEntries: gõ không dấu ra mục có dấu, gõ có dấu ra mục không dấu", () => {
+    const entries = [
+      entry({ id: "t1", title: "Công việc" }),
+      entry({ id: "p1", title: "Lộ trình", group: "project" }),
+      entry({ id: "t2", title: "Cong viec khac" }),
+    ];
+    expect(idsOf(searchEntries("cong viec", entries), "task").sort()).toEqual(["t1", "t2"]);
+    expect(idsOf(searchEntries("lo trinh", entries), "project")).toEqual(["p1"]);
+    expect(idsOf(searchEntries("lộ trình", entries), "project")).toEqual(["p1"]);
+    expect(idsOf(searchEntries("công việc", entries), "task").sort()).toEqual(["t1", "t2"]);
   });
 });
 
@@ -115,6 +182,53 @@ describe("matchesQuery", () => {
   it("field có khoảng trắng hai đầu vẫn khớp", () => {
     expect(matchesQuery("họp", "  Họp tuần  ")).toBe(true);
     expect(matchesQuery("  họp  ", "\tHọp tuần\n")).toBe(true);
+  });
+});
+
+// `matchesQuery` chạy mỗi lần render / gõ phím trên mô tả tới 5000 ký tự × 1000 dự án, nên chuẩn hoá
+// field đi qua một cache CÓ TRẦN (số mục + độ dài tối đa của chuỗi được giữ).
+describe("matchesQuery · cache có trần", () => {
+  it("kết quả khớp không đổi dù field đã nằm trong cache", () => {
+    const field = "Kế hoạch Lộ trình quý";
+    for (let round = 0; round < 3; round += 1) {
+      expect(matchesQuery("lo trinh", field)).toBe(true);
+      expect(matchesQuery("xyz", field)).toBe(false);
+    }
+  });
+
+  // Chỉ chứng minh trần số mục (size đúng bằng trần sau khi nạp gấp đôi), KHÔNG chứng minh thứ tự
+  // đẩy mục cũ: kết quả khớp luôn được tính lại nên không dò được mục nào bị bỏ nếu không export thêm.
+  it("số mục không bao giờ vượt trần", () => {
+    for (let index = 0; index < MATCH_CACHE_MAX_ENTRIES * 2; index += 1) {
+      matchesQuery("x", `Công việc số ${index}`);
+      expect(matchCacheSize()).toBeLessThanOrEqual(MATCH_CACHE_MAX_ENTRIES);
+    }
+    expect(matchCacheSize()).toBe(MATCH_CACHE_MAX_ENTRIES);
+    expect(matchesQuery("cong viec so 0", "Công việc số 0")).toBe(true);
+  });
+
+  // Trần tổng ký tự (4_000_000, không export): 900 field × 5000 ký tự = 4,5·10⁶ > trần trong khi
+  // 900 mục < MATCH_CACHE_MAX_ENTRIES, nên chỉ nhánh trần ký tự mới có thể đẩy mục ra (còn ≤ 800).
+  it("tổng ký tự vượt trần thì cache bỏ bớt mục dù chưa chạm trần số mục", () => {
+    const fieldCount = 900;
+    expect(fieldCount).toBeLessThan(MATCH_CACHE_MAX_ENTRIES);
+    for (let index = 0; index < fieldCount; index += 1) {
+      const tail = ` ZQCHARCAP${index}`;
+      const field = `Lộ trình ${"a".repeat(MATCH_CACHE_MAX_FIELD_LENGTH - "Lộ trình ".length - tail.length)}${tail}`;
+      expect(field.length).toBe(MATCH_CACHE_MAX_FIELD_LENGTH);
+      expect(matchesQuery(`zqcharcap${index}`, field)).toBe(true);
+      expect(matchesQuery("zqcharcap-khong-co", field)).toBe(false);
+    }
+    expect(matchCacheSize()).toBeLessThan(fieldCount);
+    expect(matchCacheSize()).toBeLessThanOrEqual(800);
+  });
+
+  it("chuỗi quá dài vẫn khớp đúng nhưng không bị giữ lại", () => {
+    const before = matchCacheSize();
+    const long = `${"Lộ trình ".repeat(Math.ceil(MATCH_CACHE_MAX_FIELD_LENGTH / 9) + 1)}cuối`;
+    expect(long.length).toBeGreaterThan(MATCH_CACHE_MAX_FIELD_LENGTH);
+    expect(matchesQuery("lo trinh cuoi", long)).toBe(true);
+    expect(matchCacheSize()).toBe(before);
   });
 });
 

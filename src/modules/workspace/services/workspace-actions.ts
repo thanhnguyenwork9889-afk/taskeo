@@ -185,6 +185,8 @@ export function deleteSpace(state: WorkspaceState, id: string): WorkspaceState {
 
 /** Tên dự án đã có trong không gian chưa (không phân biệt hoa thường); bỏ qua dự án `excludeId`. */
 export function projectNameExists(state: WorkspaceState, spaceId: string, name: string, excludeId?: string): boolean {
+  // Cố ý KHÔNG dùng `normalizeSearchText`: bỏ dấu sẽ coi "Họp" và "Hợp" là trùng tên, trong khi
+  // đây là hai tên khác nhau. So tên trùng chỉ hạ chữ thường, giữ nguyên dấu.
   const target = name.trim().toLocaleLowerCase("vi");
   return state.projects.some(
     (p) => p.id !== excludeId && p.spaceId === spaceId && p.name.toLocaleLowerCase("vi") === target,
