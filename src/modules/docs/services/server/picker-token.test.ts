@@ -271,7 +271,11 @@ describe("getPickerAccessToken", () => {
       // Arrange
       mocks.hasGoogleScope.mockResolvedValue(true);
       const getAccessToken = vi.fn().mockResolvedValue({ token: SECRET_TOKEN });
-      mocks.getGoogleAuth.mockResolvedValue({ getAccessToken, credentials: { expiry_date: EXPIRY_MS } });
+      mocks.getGoogleAuth.mockResolvedValue({
+        getAccessToken,
+        setCredentials: vi.fn(),
+        credentials: { expiry_date: EXPIRY_MS },
+      });
 
       // Act
       const result = await getPickerAccessToken(USER);
@@ -284,6 +288,53 @@ describe("getPickerAccessToken", () => {
         accessToken: SECRET_TOKEN,
         expiresAt: new Date(EXPIRY_MS).toISOString(),
       });
+    });
+
+    it("drops the cached access_token and expiry_date before getAccessToken so Google must refresh", async () => {
+      // Arrange
+      mocks.hasGoogleScope.mockResolvedValue(true);
+      const farFuture = Date.now() + 3_600_000;
+      const auth = {
+        credentials: { access_token: "ya29.CACHED", refresh_token: "1//R", expiry_date: farFuture } as Record<
+          string,
+          unknown
+        >,
+        setCredentials: vi.fn((next: Record<string, unknown>) => {
+          auth.credentials = next;
+        }),
+        getAccessToken: vi.fn(async () => {
+          expect(auth.credentials.access_token).toBeUndefined();
+          expect(auth.credentials.expiry_date).toBeUndefined();
+          expect(auth.credentials.refresh_token).toBe("1//R");
+          return { token: SECRET_TOKEN };
+        }),
+      };
+      mocks.getGoogleAuth.mockResolvedValue(auth);
+
+      // Act
+      const result = await getPickerAccessToken(USER);
+
+      // Assert
+      expect(auth.setCredentials).toHaveBeenCalledTimes(1);
+      expect(auth.getAccessToken).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe("ok");
+    });
+
+    it("returns not_connected without logging when the forced refresh gets 400 invalid_grant", async () => {
+      // Arrange
+      mocks.hasGoogleScope.mockResolvedValue(true);
+      mocks.getGoogleAuth.mockResolvedValue({
+        credentials: { access_token: "ya29.CACHED", expiry_date: Date.now() + 3_600_000 },
+        setCredentials: vi.fn(),
+        getAccessToken: vi.fn().mockRejectedValue(fakeRevokedError()),
+      });
+
+      // Act
+      const result = await getPickerAccessToken(USER);
+
+      // Assert
+      expect(result).toEqual({ status: "not_connected" });
+      expect(errorSpy).not.toHaveBeenCalled();
     });
   });
 });
