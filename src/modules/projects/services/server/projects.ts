@@ -6,6 +6,7 @@ import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas/va
 import { prisma } from "@/core/db";
 import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
 import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
+import { moveDriveFolderFiles } from "@/core/google/drive-folder-move";
 import { provisionProjectFolder } from "@/core/google/drive-provision";
 import { MAX_PROJECTS_PER_SPACE } from "@/shared/constants/limits";
 
@@ -280,21 +281,25 @@ export async function updateProject(
  * → Prisma ném `P2025` → `false`. Có thư mục Drive → `detachDriveFolder` với tên **cũ** (best-effort,
  * không ném): thư mục được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)", không vào thùng rác.
  *
- * File nằm trong thư mục dự án được giữ lại sẽ không còn hiện trong app (thư mục không còn gắn với
- * bản ghi nào); chuyển chúng về thư mục không gian nằm ngoài phạm vi T036.
+ * Trước khi detach, file nằm trong thư mục dự án được chuyển về thư mục không gian
+ * (`moveDriveFolderFiles`, best-effort, không ném) để không bị mồ côi. Không gian chưa có thư mục →
+ * bỏ bước chuyển (không tạo thư mục mới), vẫn detach.
  */
 export async function deleteProject(userId: string, id: string): Promise<boolean> {
-  let deleted: { name: string; driveFolderId: string | null };
+  let deleted: { name: string; driveFolderId: string | null; space: { driveFolderId: string | null } };
   try {
     deleted = await prisma.project.delete({
       where: { id, userId },
-      select: { name: true, driveFolderId: true },
+      select: { name: true, driveFolderId: true, space: { select: { driveFolderId: true } } },
     });
   } catch (error) {
     if (isRecordNotFound(error)) return false;
     throw error;
   }
   if (deleted.driveFolderId) {
+    if (deleted.space.driveFolderId) {
+      await moveDriveFolderFiles(userId, { fromFolderId: deleted.driveFolderId, toFolderId: deleted.space.driveFolderId });
+    }
     await detachDriveFolder(userId, { folderId: deleted.driveFolderId, name: deleted.name, kind: "project" });
   }
   return true;
