@@ -1,0 +1,75 @@
+// Luật chống CSRF cho các route ghi `/api/*` (T053). Hàm thuần, chỉ nhận chuỗi header / path;
+// `src/proxy.ts` đọc header từ request rồi gọi các hàm này, `readJson` dùng `isJsonContentType`.
+
+/** Mã lỗi khi request ghi không đến từ chính origin của app (HTTP 403). */
+export const CROSS_ORIGIN_REJECTED_CODE = "cross_origin_rejected";
+
+/** Câu báo lỗi đi kèm `CROSS_ORIGIN_REJECTED_CODE`. */
+export const CROSS_ORIGIN_REJECTED_MESSAGE = "Yêu cầu không đến từ Taskeo nên đã bị từ chối";
+
+/** Mã lỗi khi body gửi lên không khai báo `Content-Type: application/json` (HTTP 415). */
+export const UNSUPPORTED_MEDIA_TYPE_CODE = "unsupported_media_type";
+
+/** Câu báo lỗi đi kèm `UNSUPPORTED_MEDIA_TYPE_CODE`. */
+export const UNSUPPORTED_MEDIA_TYPE_MESSAGE = "Dữ liệu gửi lên phải có Content-Type: application/json";
+
+/** Kết quả kiểm nguồn gốc của một request ghi. */
+export type OriginCheck = "allow" | "reject";
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** `true` với POST / PUT / PATCH / DELETE (không phân biệt hoa thường); GET / HEAD / OPTIONS và còn lại → `false`. */
+export function isMutatingMethod(method: string): boolean {
+  return MUTATING_METHODS.has(method.toUpperCase());
+}
+
+function isUnder(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/** `true` với `/api` và `/api/...`, trừ `/api/auth` và `/api/auth/...` (Auth.js có CSRF token riêng). */
+export function isCsrfGuardedPath(pathname: string): boolean {
+  return isUnder(pathname, "/api") && !isUnder(pathname, "/api/auth");
+}
+
+function parseOrigin(value: string): string | null {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+function originMatches(origin: string, appOrigin: string): boolean {
+  if (origin.trim() === "null") return false;
+  const actual = parseOrigin(origin.trim());
+  const expected = parseOrigin(appOrigin);
+  return actual !== null && actual !== "null" && actual === expected;
+}
+
+/**
+ * Luật nguồn gốc: có `Sec-Fetch-Site` thì chỉ `same-origin` được qua; không có thì `Origin` phải trùng
+ * origin của app (scheme + host + port, `"null"` bị chặn); vắng cả hai (curl, script) → cho qua.
+ */
+export function checkRequestOrigin({
+  secFetchSite,
+  origin,
+  appOrigin,
+}: {
+  secFetchSite: string | null;
+  origin: string | null;
+  appOrigin: string;
+}): OriginCheck {
+  if (secFetchSite !== null) {
+    return secFetchSite.trim().toLowerCase() === "same-origin" ? "allow" : "reject";
+  }
+  if (origin !== null) return originMatches(origin, appOrigin) ? "allow" : "reject";
+  return "allow";
+}
+
+/** `true` khi media type (phần trước `;`, bỏ khoảng trắng, không phân biệt hoa thường) đúng `application/json`. */
+export function isJsonContentType(contentType: string | null): boolean {
+  if (contentType === null) return false;
+  const mediaType = contentType.split(";", 1)[0] ?? "";
+  return mediaType.trim().toLowerCase() === "application/json";
+}
