@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T058-configured-manual-check-round` |
 | Tạo từ | `develop` @ `f0562cd` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng môi trường, cùng tài khoản Google thật):
@@ -66,10 +66,10 @@ Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng m�
 - Lỗi phát hiện mức LOW không sửa mà ghi "để sau"; lỗi mức MEDIUM trở lên sửa (mỗi lỗi một phần P).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Mỗi ca A1, B1–B5, C1–C6, D1–D5, E1–E3 có kết quả ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
-- [ ] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH / MEDIUM: đã sửa (có test hồi quy) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
-- [ ] Nếu có code sửa: typecheck, lint, test, build xanh.
-- [ ] Bảng ánh xạ ca → test case (TC07, TC36, TC37, TC45–TC48) ghi ở mục 7 để người dùng cập nhật cột Trạng thái.
+- [x] Mỗi ca A1, B1–B5, C1–C6, D1–D5, E1–E3 có kết quả ở mục 3 (Đạt / Lỗi / Không kiểm được + lý do) kèm bằng chứng.
+- [x] Không còn ca nào ở trạng thái Lỗi mức CRITICAL / HIGH / MEDIUM: đã sửa (có test hồi quy) hoặc người dùng đồng ý tách thành dòng mới trong sheet.
+- [x] Nếu có code sửa: typecheck, lint, test, build xanh.
+- [x] Bảng ánh xạ ca → test case (TC07, TC36, TC37, TC45–TC48) ghi ở mục 7 để người dùng cập nhật cột Trạng thái.
 
 **Tài liệu bị ảnh hưởng:** `docs/04-architecture.md` (mô tả `shared/utils/search.ts`: chuẩn hoá bỏ dấu, từ phát hiện F1 / TC39 ở ca D1); 06 không (không đổi route).
 
@@ -192,12 +192,41 @@ Kết luận vòng 1: không còn CRITICAL / HIGH → sạch, sang bước 7. C�
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Đợt kiểm tay ở `configured` với tài khoản Google thật gộp ba dòng sheet T103 + T105 + T116: 20 ca (A1; B1–B5; C1–C6; D1–D5; E1–E3 — tính cả ca con và ca kiểm lại): 19 đạt (B3 sau bổ sung sự kiện có giờ, kèm F3; D1 kèm F1; D5 kèm F2) và 1 không kiểm được (B4, cần lịch có hơn 250 sự kiện); ngoài ra C4 chưa kiểm phần cảnh báo trần 200 hoạt động (T039 đã có test). Phát hiện F1 (Ctrl+K không bỏ dấu, khác kỳ vọng TC39) và đã sửa: `normalizeSearchText` bỏ dấu tiếng Việt (chỉ dấu sau chữ Latin), danh sách Công việc dùng cùng chuẩn hoá, `matchesQuery` có cache chặn trần; test đỏ trước khi sửa. Review 2 reviewer (không có CRITICAL / HIGH), sửa R1–R6, R8, R9 và các MEDIUM / LOW của vòng review lại; review lại sạch. Lần kiểm cuối: typecheck / lint / test (179 file, 5115 test) / build xanh. Ghi chú LOW còn lại: F2, F3, hạn chế của cache FIFO (M2).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả 4 (đánh dấu ở mục 1). Không có tiêu chí "chờ PR".
+
+**Ánh xạ ca → test case** (để người dùng cập nhật cột Trạng thái ở tab *Test case* của sheet; Claude không sửa tab này):
+
+| Test case | Ca | Kết quả |
+|---|---|---|
+| TC07 chạy không có `.env.local` | C5 | Đạt (demo, không gọi `/api/*`, thẻ Hoạt động dữ liệu mẫu) |
+| TC33 gắn file bằng Google Picker | E1, E3 | Đạt (toast "Đã gắn", danh sách tài liệu) |
+| TC34 dùng Drive khi chưa cấp `drive.file` | D2 | Đạt (lời mời "Kết nối Google Drive", không lỗi); ca có nút "Cho phép truy cập Drive" ở trang tài liệu chưa kiểm riêng ở đợt này |
+| TC35 xoá file trên Drive rồi mở lại app | E2 | Đạt (lối tắt "File gốc đã bị xoá", bỏ gắn dọn được) |
+| TC36 có sự kiện hôm nay | B3 | Đạt (đúng giờ múi `Asia/Ho_Chi_Minh`, đúng thứ tự) |
+| TC37 không có sự kiện hôm nay | B3 | Đạt ("Lịch trống hôm nay" ở thẻ; "Không có sự kiện nào trong tuần này" ở `/calendar`) |
+| TC38 sự kiện cả ngày và qua nửa đêm | B3 | Đạt, kèm F3 (LOW): chip qua đêm ở ngày sau mang nhãn giờ bắt đầu của ngày đầu |
+| TC39 Ctrl+K có / không dấu | D1, F1 | Đạt sau sửa F1 (trước sửa: Lỗi, "lo trinh" không ra) |
+| TC45 đăng xuất rồi Back | A1 | Đạt |
+| TC46 chưa cấp `calendar.readonly`, đi hết vòng OAuth | B1, B2 | Đạt |
+| TC47 thẻ Hoạt động: demo, khung chờ, khối lỗi, câu 401 | C1–C5 | Đạt |
+| TC48 Ctrl+K ở configured | D1–D5 | Đạt |
+| TC26 sửa chi tiết drawer: Activity ghi lại | C6 | Đạt cho ưu tiên, lịch, liên kết file |
+
+**Tài liệu đã cập nhật:** `docs/04-architecture.md` (mô tả `shared/utils/search.ts`: bỏ dấu phạm vi Latin, cache có trần của `matchesQuery`), `docs/tasks/README.md`. 01 / 02 / 03 / 06 không đổi (không đổi biến môi trường, scope, DB, route).
 
 **Pull Request:** điền khi mở PR
 
-**Sheet nhiệm vụ:** dòng T103, T105, T116 sẽ chuyển `Xong` sau khi PR merge
+**Sheet nhiệm vụ:** dòng T103, T105, T116 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo). T116 có một mục chưa kiểm được là lịch hơn 250 sự kiện (B4): ghi trong *Ghi chú* hoặc tách thành dòng mới nếu người dùng muốn.
 
 **Việc để sau:**
+- B4: kiểm lịch hơn 250 sự kiện trong một cửa sổ (cần lịch dày; T038 đã có test cho phân trang `events.list`).
+- F2 (LOW): Ctrl+K hiện "Không có kết quả" trong lúc Drive refetch nền, nên hiện trạng thái đang tải.
+- F3 (LOW, đã biết từ T021): chip sự kiện nhiều ngày có giờ cần nhãn / thứ tự theo vị trí trong khoảng; cần kiểu riêng cho "sự kiện trong một ô" và sửa `event-chip.tsx`.
+- M2 (LOW): cache `matchesQuery` là FIFO nên tập field vượt trần thì trượt; cân nhắc LRU hoặc nâng trần.
+- R7 (LOW): `tierOf` xếp khớp đúng dấu trước khớp không dấu.
+- L3, L4, L5 (LOW): khoá cache chưa trim; dấu kết hợp ngoài U+0300–U+036F sau chữ Latin; test `task-filters` hơi lỏng.
+- Dữ liệu thử trong DB dev và Drive: không gian "T058 thử" (dự án "T058 dự án thử", 2 công việc, thư mục Drive và Doc "T058 doc thử") chưa dọn.
+- Quyền Google của tài khoản dev: Drive đang bị thu hồi (sau ca B1 / D2) và Calendar chỉ ở mức đọc; người dùng bật lại công tắc Google ở sidebar khi cần.
+- Đường bấm công tắc *bật* lịch bằng giao diện chưa kiểm riêng (lần bật đầu gọi bằng `fetch`; chiều tắt, liên kết và bỏ liên kết file đã kiểm bằng giao diện).
