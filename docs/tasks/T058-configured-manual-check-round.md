@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T058-configured-manual-check-round` |
 | Tạo từ | `develop` @ `f0562cd` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng môi trường, cùng tài khoản Google thật):
@@ -131,7 +131,7 @@ Môi trường (P1, 2026-12-15): `next dev` ở `configured` với `.env.local`,
 | P3 | `61f7d62`, `25127d0`, `e7f10f7` (B3 bổ sung) | — | — | — | — | — |
 | P4 | `78b6f46` | — | — | — | — | — |
 | P5 | `29c9069` | — | — | — | — | — |
-| P6 | `efdd3e4` | `search.test.ts`: +6 ca ròng (32 → 38 `it(`; 2 ca cũ sửa nội dung; agent báo đỏ 7 ca trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
+| P6 | `efdd3e4`, `492c6b7` (sửa theo review) | `search.test.ts`: +6 ca ròng (32 → 38 `it(`; 2 ca cũ sửa nội dung; agent báo đỏ 7 ca trước khi sửa, xanh sau) | ✅ | ✅ | ✅ 179 file / 5109 test | ✅ |
 
 ## 4. Review code
 
@@ -154,6 +154,22 @@ Reviewer đã chạy (trên `git diff origin/develop...HEAD` @ `e7f10f7`): `laye
 Tự kiểm lại: R3 đo lại bằng `node` trên máy này (số trên); R1 và R2 đọc code / docs xác nhận (`task-filters.ts:50,61` dùng `toLocaleLowerCase("vi")`; mục 1 ghi "không"). Bản cũ của `search.test.ts` có 32 `it(`.
 
 ## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa: `filterTasks` (`task-filters.ts`) dùng `normalizeSearchText` cho cả từ khoá và chuỗi đối chiếu, nên "cong viec" khớp ở `/tasks`; test đỏ (`[]` thay vì `["t-103"]`) rồi xanh; comment `search.ts` sửa thành "duy nhất cho so khớp tìm kiếm / lọc"; `projectNameExists` giữ nguyên dấu có chủ ý (thêm comment: "Họp" ≠ "Hợp") | 492c6b7 |
+| R2 | đã sửa: `docs/04-architecture.md` mô tả chuẩn hoá bỏ dấu của `search.ts`; mục 1 của file nhiệm vụ ghi tài liệu bị ảnh hưởng là 04 | 492c6b7 |
+| R3 | đã sửa: `matchesQuery` chuẩn hoá field qua cache `Map` có trần (2000 mục, mỗi field ≤ 5000 ký tự, tổng ≤ 4 000 000 ký tự, bỏ mục cũ nhất); 3 test (đỏ vì chưa có export, rồi xanh). Đo (node, 1000 field × 5000 ký tự, 5·10⁶ ký tự): không cache 131 ms mỗi lượt gõ, có cache từ lượt thứ hai ≈ 0 ms. Hạn chế: nếu tổng ký tự của field vượt trần 4·10⁶ thì cache đầy và duyệt tuần tự có thể trượt cache, khi đó đúng kết quả nhưng chậm bằng lúc chưa có cache (hằng `MATCH_CACHE_MAX_TOTAL_CHARS`) | 492c6b7 |
+| R4 | đã sửa, khác gợi ý: dải `\u0300-\u036f` đơn thuần vẫn đổi "й" thành "и" (NFD tách "й" = "и" + U+0306, dấu nằm trong khối); nên chỉ xoá dấu khi đứng sau chữ Latin: `/(\p{Script=Latin})[\u0300-\u036f]+/gu`. Test "Cyrillic và Nhật giữ nguyên dấu" đỏ rồi xanh | 492c6b7 |
+| R5 | đã sửa: comment `WeakMap` (chi phí chính là NFD + regex, `matchesQuery` có cache riêng); "9 file trong `modules/`" (đếm bằng grep: 9 file gọi `matchesQuery`) | 492c6b7 |
+| R6 | đã sửa: `stripMarks` trong test viết bằng escape `\u0300-\u036f` (kiểm bằng `od -c`); ca "khác chuẩn hoá cũ" đổi sang giá trị cụ thể ("Ra Mắt" → "ra mắt" cũ, "ra mat" mới) | 492c6b7 |
+| R7 | để sau (LOW): xếp khớp đúng dấu trước khớp không dấu ở `tierOf`, chỉ là gợi ý trải nghiệm | — |
+| R8 | đã sửa: hàng P6 ghi "+6 ca ròng (32 → 38 `it(`)" | 492c6b7 |
+| R9 | đã sửa: hàng P3 thêm `e7f10f7`, hàng P4 ghi `78b6f46` | 492c6b7 |
+| R10 | xử lý ở bước 7: tích tiêu chí nghiệm thu, điền mục 7, bảng ánh xạ ca → TC, "Việc để sau" có F2, F3, B4, R7 | — |
+| R11 | bỏ qua: chỉ là chỗ khó đọc, F1 đã được mô tả ở ca D1 và mục 3 | — |
+
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 179 file / 5114 test · build ✅ (`verifier`).
 
 ## 6. Review lại
 
