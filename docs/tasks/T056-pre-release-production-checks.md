@@ -25,7 +25,7 @@ Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu 
 - Mở PR release (làm bằng `/task release`).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Câu kiểm trùng `Account` trên Neon `main` trả 0 dòng (người dùng chạy, ghi kết quả vào mục 3).
+- [x] Câu kiểm trùng `Account` trên Neon `main` trả 0 dòng (người dùng chạy, ghi kết quả vào mục 3).
 - [ ] Log build Production có dòng chạy `prisma migrate deploy` và build xanh (chờ release thật; ghi "chờ PR release" nếu chưa có).
 - [ ] Log build Preview của một PR có bước migrate bị bỏ qua (đối chiếu log Vercel của PR của nhiệm vụ này).
 - [ ] Kết quả, ngày kiểm, người kiểm ghi trong file này; tài liệu khớp thực tế.
@@ -51,7 +51,7 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | chờ người dùng chạy câu kiểm trên Neon `main` | không | – | – | – | – |
+| P1 | 2026-12-15: Claude chạy câu kiểm trùng `Account` (chỉ SELECT) trên Neon, project `taskeo`, branch mặc định `production` (tên Neon của branch `main`), database `neondb`: 0 dòng ("Statement executed successfully", không có kết quả) → migration T011 áp được | không | – | – | – | – |
 | P2 | chờ người dùng đối chiếu log Preview | không | – | – | – | – |
 | P3 | (commit sau) thêm checklist vào docs/08 mục 5 | không | – | – | – | – |
 
