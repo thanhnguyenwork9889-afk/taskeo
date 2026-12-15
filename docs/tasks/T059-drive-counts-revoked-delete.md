@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T059-drive-counts-revoked-delete` |
 | Tạo từ | `develop` @ `b99143d` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T117**, **T119**, **T96**, **T95** (người dùng yêu cầu làm một lượt: `/task new Làm 1 lượt T117, T119, T96, T95`).
@@ -24,13 +24,13 @@ Nguồn: sheet nhiệm vụ, dòng **T117**, **T119**, **T96**, **T95** (ngườ
 - Thêm scope Google, biến môi trường, bảng hay migration (nếu bước 2 thấy T119 buộc phải đổi schema thì dừng hỏi).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] T117: ở configured, thẻ dự án (trang không gian), thẻ không gian (Tổng quan), hộp thoại xoá không gian và dự án hiện số tài liệu lấy từ Drive (test khẳng định số đếm theo dữ liệu Drive khi store có số khác); khi chưa có dữ liệu / lỗi hiện `–`, không hiện số sai; demo không đổi.
-- [ ] T119: file Drive nằm trong thư mục của dự án đã xoá hiện lại trong app theo cách bước 2 chốt, có test; xoá dự án vẫn không xoá file; hộp thoại xoá mô tả đúng.
-- [ ] T96: DELETE lỗi khi thực thể đã mất → trang chi tiết điều hướng đi (không kẹt trang trống), có test `.test.tsx` cho cả dự án và không gian, và test đỏ khi bỏ bản sửa.
-- [ ] T95a: picker-token sau khi quyền bị thu hồi trả `403 drive_not_connected` (không trả token chết), có test; token còn sống vẫn trả 200 như cũ, không log token.
-- [ ] T95b: xoá token khi `invalid_grant` chạy qua `after()` (không bị cắt khi response trả về), có test.
-- [ ] T95c: khi API báo `drive_not_connected` / `calendar_not_connected` sau khi đã từng kết nối (quyền bị thu hồi), UI hiện đúng một toast; chưa bao giờ kết nối thì không hiện.
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh; lớp `src/` đúng (`layer-reviewer`).
+- [x] T117: ở configured, thẻ dự án (trang không gian), thẻ không gian (Tổng quan), hộp thoại xoá không gian và dự án hiện số tài liệu lấy từ Drive (test khẳng định số đếm theo dữ liệu Drive khi store có số khác); khi chưa có dữ liệu / lỗi hiện `–`, không hiện số sai; demo không đổi.
+- [x] T119: file Drive nằm trong thư mục của dự án đã xoá hiện lại trong app theo cách bước 2 chốt, có test; xoá dự án vẫn không xoá file; hộp thoại xoá mô tả đúng. — đạt bằng test tự động; kiểm tay configured: chờ PR
+- [x] T96: DELETE lỗi khi thực thể đã mất → trang chi tiết điều hướng đi (không kẹt trang trống), có test `.test.tsx` cho cả dự án và không gian, và test đỏ khi bỏ bản sửa.
+- [x] T95a: picker-token sau khi quyền bị thu hồi trả `403 drive_not_connected` (không trả token chết), có test; token còn sống vẫn trả 200 như cũ, không log token. — đạt bằng test tự động; kiểm tay configured: chờ PR
+- [x] T95b: xoá token khi `invalid_grant` chạy qua `after()` (không bị cắt khi response trả về), có test.
+- [x] T95c: khi API báo `drive_not_connected` / `calendar_not_connected` sau khi đã từng kết nối (quyền bị thu hồi), UI hiện đúng một toast; chưa bao giờ kết nối thì không hiện. — đạt bằng test tự động; kiểm tay configured: chờ PR
+- [x] 4 lệnh (typecheck, lint, test, build) xanh; lớp `src/` đúng (`layer-reviewer`).
 
 **Tài liệu bị ảnh hưởng:** 02 (picker-token, thu hồi quyền) · 04 (nếu thêm file) · 06 (picker-token, `/api/files`) · có thể 03 nếu T119 đổi appProperties.
 
@@ -125,19 +125,22 @@ Kết quả 4 lệnh sau khi sửa: xem mục 6 (verifier chạy sau commit sử
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1: `layer-reviewer` và `typescript-reviewer` chạy lại trên diff sửa (`git diff HEAD~1..HEAD -- src`): sạch, không phát sinh lỗi mới (số 200 trong câu hộp thoại viết cứng, khớp `MAX_FILES_PER_MOVE`; LOW chấp nhận). `security-reviewer` không chạy lại: diff sửa chỉ đổi chữ hộp thoại, tách biến, thứ tự import, không đụng vùng bảo mật. `verifier` sau commit sửa: typecheck, lint, test, build đều xanh.
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** gom bốn việc "để sau" vào một nhánh. (T117) Số tài liệu ở thẻ dự án (trang không gian), thẻ không gian (Tổng quan), hộp thoại xoá không gian / dự án dùng `ScopedDocCount` (Drive thật ở configured, `–` khi tải / lỗi, demo giữ số store). (T119) Xoá dự án chuyển file con sang thư mục Drive của không gian cha (best-effort, tối đa 200) trước khi tách thư mục, nên file hiện lại trong tab Tài liệu của không gian; hộp thoại nói đúng điều đó. (T96) `ReplaceRoute` điều hướng khi DELETE lỗi mà thực thể đã mất. (T95) Picker-token luôn refresh nên không trả token đã thu hồi (403 `drive_not_connected`); xoá token qua `after()`; toast một lần mỗi loại khi truy vấn nền báo quyền bị thu hồi. Không đổi schema, scope, biến môi trường.
 
 **Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 02, 04, 06 (03 không đổi).
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T117, T119, T96, T95 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay configured với tài khoản thật: thu hồi quyền ở myaccount.google.com rồi mở Picker (403, không token chết) và thấy toast; xoá dự án có file → file hiện ở tab Tài liệu không gian; số tài liệu thẻ / hộp thoại khớp Drive (chờ PR / Preview).
+- R3: chạy move + detach qua `after()` hoặc chuyển song song có giới hạn; R9: log số file đã chuyển, `continue` với lỗi tạm thời từng file.
+- R8: thống nhất hai kiểu cờ "đang xoá" (`leaving` / `leavingTo`) bằng hook dùng chung.
+- R10–R13: thu hẹp `catch` của `after()`, `settle()` chờ theo trạng thái, `afterEach` cho `mockReset`, chuỗi toast vào `labels.ts`; R14: rate limit cho picker-token.
