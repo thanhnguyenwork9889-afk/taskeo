@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T053-csrf-protection` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / PATCH / DELETE" (từ ghi chú T32; phát hiện R10 của T004, R5 của T017).
@@ -80,7 +80,25 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-15) 
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `051e3e3` | `src/domain/request-guard.test.ts` (82 ca) | ✅ | ✅ | ✅ 4968 | ✅ |
+| P2 | `b32e88b` | `src/proxy.test.ts` +74 ca (103 tổng): 4 method × `Sec-Fetch-Site` / `Origin`, GET/HEAD/OPTIONS, `/api/auth/*`, không redirect `/api` ở cả 3 chế độ, `unstable_doesMiddlewareMatch`, test quét 12 route ghi / 16 cặp route × method | ✅ | ✅ | ✅ 5062 | ✅ |
+| P3 | `eca76f2` | `src/server/http.test.ts` +5 ca 415 (kèm `bodyUsed === false`) + 2 ca charset / hoa thường; `tasks/route.test.ts` POST `text/plain` → 415; `tasks/[id]/route.test.ts` PATCH → 415 | ✅ | ✅ | ✅ 5062 | ✅ |
+| P4 | (commit này) | — (docs 04, 06) | — | — | — | — |
+
+Test viết trước: P1 đỏ vì chưa có module; P2 74 ca mới đỏ trước khi sửa proxy; P3 7 ca mới đỏ trước khi sửa `readJson`.
+
+Đột biến (AC8), mỗi ca hoàn nguyên và kiểm lại xanh:
+
+| Luật | Đột biến | Kết quả |
+|---|---|---|
+| AC1 | proxy bỏ kiểm cho `DELETE` | 14 ca đỏ: 7 ca DELETE `/api/tasks/x` (3 `Sec-Fetch-Site`, 4 `Origin`), ca "có cookie mà cross-site", 6 ca DELETE của test quét |
+| AC2 | `parseOrigin` so `hostname` thay vì `origin` (bỏ scheme / port) | 11 ca đỏ: 3 ca khác scheme / port / cổng localhost ở `request-guard.test.ts` + 8 ca `Origin` khác scheme / port ở `proxy.test.ts` |
+| AC2 | bỏ dòng `if (origin.trim() === "null") return false;` | **vẫn xanh** (185/185): `new URL("null")` ném lỗi nên `parseOrigin` đã từ chối `null`; dòng đó thừa. Ca `Origin: null` vẫn được phủ — đột biến làm `parseOrigin` nhận mọi chuỗi mới làm nó đỏ. Ghi để bước 4 xét (bỏ dòng thừa hay giữ làm phòng thủ) |
+| AC4 | `readJson` bỏ kiểm Content-Type (`if (false && …)`) | 7 ca đỏ: 5 ca 415 ở `http.test.ts` + POST `/api/tasks` + PATCH `/api/tasks/[id]` |
+| AC5 | `isCsrfGuardedPath` không loại `/api/auth` | 2 ca đỏ: POST `/api/auth/callback/google`, `/api/auth/signout` cross-site |
+| AC6 | đưa `api` về lookahead của `matcher` | 19 ca đỏ: 3 ca matcher `/api/...` + 16 ca test quét |
+
+Rà soát client (AC7): `src/store/workspace-api.ts` (`requestInit`), `src/features/tasks/task-files-api.ts`, `src/components/layout/create-doc-api.ts`, `src/components/layout/attach-doc-api.ts` gửi `Content-Type: application/json` khi có body; `src/features/docs/drive-files-api.ts` và DELETE của `task-files-api.ts` không có body (không qua `readJson`). Mọi lời gọi là `fetch` tương đối cùng origin nên trình duyệt gửi `Sec-Fetch-Site: same-origin`. Kiểm tay trên Preview: chờ PR.
 
 ## 4. Review code
 
