@@ -254,7 +254,7 @@ Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử ch
 
    Số dòng ở `restore-test` phải khớp với những gì có tại thời điểm đã chọn (bằng hoặc ít hơn `production` nếu từ đó có thêm dữ liệu). Kiểm thêm `SELECT count(*) FROM "Account" WHERE access_token NOT LIKE 'v1:%'` bằng 0 (token vẫn là bản mã hoá).
 3. Ghi kết quả (ngày, thời điểm, thời gian làm, điều gặp) vào mục kết quả của file nhiệm vụ; sự cố thật thì tạo `docs/incidents/<ngày>.md` (thư mục chưa có, tạo khi cần).
-4. **Xoá** branch `restore-test` (Branches → Delete) để khỏi tốn dung lượng và để không còn chuỗi kết nối thừa.
+4. **Xoá** branch `restore-test` (Branches → menu hàng → Delete). Neon tự đặt hạn cho branch thử (cột *Expires* ở trang Branches; ngày 2026-12-15 `restore-test` hiện hạn còn 23 giờ) nhưng đừng chờ: xoá tay để khỏi tốn dung lượng và để không còn chuỗi kết nối thừa.
 
 ### Khi có sự cố thật
 

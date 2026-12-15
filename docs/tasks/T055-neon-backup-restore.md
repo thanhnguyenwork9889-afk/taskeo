@@ -93,4 +93,14 @@ Vòng 1 (`layer-reviewer`, diff `11286e3..HEAD`): R1–R8 đã sửa đúng, kh�
 
 ## 7. Final
 
-**Kết quả thử khôi phục (P4):** chưa có.
+**Kết quả thử khôi phục (P4), 2026-12-15:** người dùng tạo branch `restore-test` từ `production` (thời điểm chọn: người dùng chưa báo). Claude đối chiếu qua SQL Editor của Neon (chỉ `SELECT`), cùng câu đếm ở 08 mục 9, lúc 12:14–12:15 UTC:
+
+| Branch | Space | Project | Task | TaskFile | Activity | Account | token không có `v1:` |
+|---|---|---|---|---|---|---|---|
+| `restore-test` | 1 | 0 | 0 | 0 | 0 | 3 | 0 |
+| `production` | 1 | 0 | 0 | 0 | 0 | 3 | 0 |
+
+- Hai branch khớp, token đều là bản mã hoá. **Hạn chế:** `production` hiện gần như chưa có dữ liệu (chỉ Space và Account), nên phép so không chứng minh khôi phục đúng với dữ liệu nhiều bảng; lần thử sau (khi có dữ liệu thật) nên chọn thời điểm trước một thay đổi đã biết và kiểm đúng thay đổi đó.
+- Thời gian làm, nhãn nút lệch tài liệu: người dùng chưa báo; Claude không quan sát việc tạo branch.
+- Branch `restore-test` lúc kiểm vẫn **còn** (Active, hạn còn 23 giờ); chờ xoá.
+- Đã thêm vào 08 mục 9: Neon tự đặt hạn cho branch thử.
