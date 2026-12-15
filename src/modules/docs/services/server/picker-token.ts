@@ -5,7 +5,7 @@ import "server-only";
 //
 // Đây là ngoại lệ duy nhất cho phép access token rời server (docs/02-google-cloud.md): route
 // `GET /api/drive/picker-token` trả nó cho Google Picker. Token mang mọi scope đã cấp, nên:
-// chỉ lấy khi user bấm, `Cache-Control: no-store`, không bao giờ log.
+// chỉ lấy khi user bấm (luôn refresh để phát hiện quyền bị thu hồi), `Cache-Control: no-store`, không bao giờ log.
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
 import { hasGoogleScope } from "@/core/google/granted-scopes";
@@ -25,7 +25,7 @@ export interface PickerAccessToken {
 export interface PickerTokenDeps {
   /** User đã cấp scope `drive.file` chưa. */
   hasDriveScope(userId: string): Promise<boolean>;
-  /** Access token còn hạn (thư viện tự refresh). Có thể ném `GoogleNotConnectedError`. */
+  /** Access token vừa refresh (luôn buộc refresh, không dùng token cache). Có thể ném `GoogleNotConnectedError`. */
   getAccessToken(userId: string): Promise<PickerAccessToken>;
   /** Ghi đè `PICKER_TOKEN_TIMEOUT_MS` (dùng cho test). */
   totalTimeoutMs?: number;
@@ -36,7 +36,10 @@ export const defaultDeps: PickerTokenDeps = {
   async getAccessToken(userId) {
     const { getGoogleAuth } = await import("@/core/google/client");
     const auth = await getGoogleAuth(userId);
-    // Hết hạn thì thư viện refresh; listener "tokens" trong `getGoogleAuth` lưu token mới vào DB.
+    // Buộc refresh: bỏ access token đang giữ để thư viện đổi refresh token lấy token mới (listener
+    // "tokens" trong `getGoogleAuth` lưu vào DB). Nhờ đó quyền đã thu hồi → Google 400 invalid_grant
+    // → `not_connected`, thay vì trả token còn hạn nhưng đã chết.
+    auth.setCredentials({ ...auth.credentials, access_token: undefined, expiry_date: undefined });
     const { token } = await auth.getAccessToken();
     return { token, expiryDate: auth.credentials.expiry_date };
   },

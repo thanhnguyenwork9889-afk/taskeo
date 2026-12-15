@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { ScopedDocCount } from "@/modules/docs";
 import { actionErrorPlacement, spaceDeletionImpact, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
@@ -66,13 +67,18 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
         <ul className="list-disc space-y-1 pl-5">
           <li>{impact.projects} dự án</li>
           <li>{impact.tasks} công việc</li>
-          <li>{impact.files} tài liệu</li>
+          <li>
+            <ScopedDocCount scope={{ kind: "space", spaceId: space.id }} demo={impact.files} /> tài liệu
+          </li>
         </ul>
         {/* T036: xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
         {!isDemo && (
-          <p className="text-muted">
-            Thư mục Google Drive của không gian được giữ lại và đổi tên thành “{space.name} (đã xoá khỏi Taskeo)”.
-          </p>
+          <>
+            <p className="text-muted">
+              Thư mục Google Drive của không gian được giữ lại và đổi tên thành “{space.name} (đã xoá khỏi Taskeo)”.
+            </p>
+            <p className="text-muted">Tài liệu vẫn nằm trong thư mục Drive đó, không bị xoá khỏi Drive.</p>
+          </>
         )}
         <p className="rounded-lg bg-red-50 p-3 font-medium text-red-800">Thao tác này không thể hoàn tác.</p>
         {error && (

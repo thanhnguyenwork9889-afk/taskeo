@@ -2,6 +2,7 @@ import "server-only";
 import { google, type Auth } from "googleapis";
 import { prisma } from "@/core/db";
 import { decrypt, encrypt } from "@/core/crypto";
+import { keepAliveAfterResponse } from "./after-response";
 import { isInvalidGrantError } from "./drive-errors";
 import { GOOGLE_ACCOUNT_ORDER } from "./granted-scopes";
 import { buildDisconnectedAccountUpdate } from "./revoke";
@@ -95,7 +96,9 @@ function isApiUnauthorizedError(error: unknown, tokenUrl: string): boolean {
  * - Response interceptor (`rejected`), luôn ném lại **lỗi gốc**:
  *   - `invalid_grant` (cả lúc refresh, vì request refresh cũng đi qua `client.transporter`): bắt
  *     đầu xoá token (một lần cho mỗi client, qua `clearRevokedGoogleTokens`) nhưng **không chờ**
- *     việc ghi DB, để DB chậm không ăn vào hạn tổng của nơi gọi; nơi gọi phân loại `revoked`.
+ *     việc ghi DB, để DB chậm không ăn vào hạn tổng của nơi gọi; nơi gọi phân loại `revoked`. Việc
+ *     xoá được đăng ký với `after()` (`keepAliveAfterResponse`) để không bị cắt khi response đã trả về;
+ *     ngoài request scope thì `after()` bị bỏ qua, việc xoá vẫn chạy.
  *   - `401` từ request API (access token chết nhưng `expires_at` trong DB còn hạn): bỏ
  *     `expiry_date` khỏi credentials để thư viện refresh + gọi lại **đúng một lần**, thay vì lỗi
  *     tới khi hết hạn (~1 giờ). **Chỉ 401**: 403 (thiếu quyền file, rate limit) không refresh.
@@ -150,8 +153,9 @@ export async function getGoogleAuth(userId: string) {
     rejected: (error) => {
       if (isInvalidGrantError(error)) {
         // clearRevokedGoogleTokens không bao giờ reject; `.catch` chỉ là lưới an toàn.
-        clearing ??= clearRevokedGoogleTokens(userId, account.providerAccountId, encryptedRefreshToken).catch(
-          () => undefined,
+        // `after()` giữ việc ghi DB sống sau khi response trả về (không bị cắt) mà vẫn không chặn.
+        clearing ??= keepAliveAfterResponse(
+          clearRevokedGoogleTokens(userId, account.providerAccountId, encryptedRefreshToken).catch(() => undefined),
         );
       } else if (isApiUnauthorizedError(error, tokenUrl)) {
         client.setCredentials({ ...client.credentials, expiry_date: undefined });

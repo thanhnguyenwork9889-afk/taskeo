@@ -8,6 +8,7 @@ import { DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@
 
 import { TaskListRow } from "@/modules/tasks";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
+import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";
 import { isOverdue } from "@/shared/utils/dates";
@@ -141,12 +142,20 @@ export function SpaceDetail() {
   const { id: spaceId } = useParams<{ id: string }>();
   const { spaces, projects, tasks, files } = useWorkspace();
   const [tab, setTab] = useState<Tab>("projects");
-  // Bật khi người dùng xoá không gian này: render rỗng trong lúc chuyển về /spaces thay vì nháy 404.
+  // Bật khi người dùng xoá không gian này: chuyển về /spaces thay vì nháy 404 (kể cả khi DELETE lỗi
+  // mà không gian đã mất lúc refetch, T96).
   const [leaving, setLeaving] = useState(false);
+
+  // Chỉ ghi nhận "đã bấm xoá", không bao giờ tắt: DELETE lỗi mà không gian đã mất lúc refetch thì cờ
+  // `false` có thể tới cùng lượt render với việc không gian biến mất (hộp thoại chưa kịp unmount).
+  // Còn không gian thì cờ không ảnh hưởng gì.
+  const markLeaving = (deleting: boolean) => {
+    if (deleting) setLeaving(true);
+  };
 
   const space = spaces.find((s) => s.id === spaceId);
   if (!space) {
-    if (leaving) return null;
+    if (leaving) return <ReplaceRoute href="/spaces" />;
     notFound();
   }
 
@@ -167,7 +176,7 @@ export function SpaceDetail() {
       <p className="text-xs text-muted">
         {APP_NAME} / Không gian / <span className="text-brand-ink">{space.name}</span>
       </p>
-      <SpaceHeader space={space} onDeletingChange={setLeaving} />
+      <SpaceHeader space={space} onDeletingChange={markLeaving} />
 
       <SpaceStats {...content} />
 
@@ -228,13 +237,14 @@ function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
         .filter((p) => matchesQuery(query, p.name, p.description))
         .map((project) => {
           const items = tasks.filter((t) => t.projectId === project.id);
+          const demoFileCount = files.filter((f) => f.projectId === project.id).length;
           return (
             <ProjectCard
               key={project.id}
               project={project}
               taskCount={items.length}
               doneCount={items.filter((t) => t.status === "DONE").length}
-              fileCount={files.filter((f) => f.projectId === project.id).length}
+              docCount={<ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={demoFileCount} />}
             />
           );
         })}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, FileText, FolderOpen } from "lucide-react";
 import { ProjectStatusBadge } from "@/shared/components/ui/badges";
@@ -11,10 +12,11 @@ interface ProjectCardProps {
   project: Project;
   taskCount: number;
   doneCount: number;
-  fileCount: number;
+  /** Số tài liệu đã dựng sẵn: số store ở demo, số Drive ("–" khi chưa có) ở configured. */
+  docCount: ReactNode;
 }
 
-export function ProjectCard({ project, taskCount, doneCount, fileCount }: ProjectCardProps) {
+export function ProjectCard({ project, taskCount, doneCount, docCount }: ProjectCardProps) {
   const percent = percentOf(doneCount, taskCount);
   const accent = PROJECT_STATUS_STYLE[project.status].accent;
   return (
@@ -44,7 +46,7 @@ export function ProjectCard({ project, taskCount, doneCount, fileCount }: Projec
           </span>
           <span className="flex items-center gap-1.5">
             <FileText className="h-3.5 w-3.5" aria-hidden />
-            {fileCount} tài liệu
+            {docCount} tài liệu
           </span>
         </div>
       </div>

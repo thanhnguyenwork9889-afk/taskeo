@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { fakeWorkspaceApi } from "@/test/fake-workspace-api";
+import { apiError, fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
 import { SpaceDetail } from "./space-detail";
@@ -60,7 +60,7 @@ describe("SpaceDetail · xoá không gian", () => {
     await confirmDelete();
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces"));
-    expect(notify).toHaveBeenCalledWith("Đã xoá không gian “Marketing”.");
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Đã xoá không gian “Marketing”."));
     expect(api.calls("DELETE", "/api/spaces/s1")).toHaveLength(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Marketing" })).not.toBeInTheDocument();
@@ -76,5 +76,40 @@ describe("SpaceDetail · xoá không gian", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces"));
     expect(notify).toHaveBeenCalledWith("Đã xoá không gian “Viewix Factory”.");
     expect(screen.queryByRole("heading", { name: "Viewix Factory" })).not.toBeInTheDocument();
+  });
+
+  it("T96 · configured: DELETE bị 403 nhưng refetch đã gỡ không gian → về /spaces, không kẹt trang trống", async () => {
+    params.id = "s1";
+    // Xoá ở tab khác / 5xx sau khi commit: server từ chối nhưng bản ghi đã mất khi refetch.
+    const api = fakeWorkspaceApi((url, init, db) => {
+      if (url !== "/api/spaces/s1" || init.method !== "DELETE") return undefined;
+      db.spaces = [];
+      db.projects = [];
+      return apiError("Không gian không còn tồn tại", 403);
+    });
+    const { router } = renderInShell(<SpaceDetail />, { isDemo: false, workspace: "api" });
+    expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
+
+    await confirmDelete();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces"));
+    expect(api.calls("DELETE", "/api/spaces/s1")).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("T96 · configured: DELETE bị 403 mà không gian còn → không điều hướng, hộp thoại vẫn mở", async () => {
+    params.id = "s1";
+    fakeWorkspaceApi((url, init) =>
+      url === "/api/spaces/s1" && init.method === "DELETE" ? apiError("Không có quyền xoá không gian", 403) : undefined,
+    );
+    const { router, notify } = renderInShell(<SpaceDetail />, { isDemo: false, workspace: "api" });
+    expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
+
+    await confirmDelete();
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền xoá không gian"));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Marketing" })).toBeInTheDocument();
   });
 });

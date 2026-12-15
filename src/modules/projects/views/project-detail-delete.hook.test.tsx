@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { fakeWorkspaceApi } from "@/test/fake-workspace-api";
+import { apiError, fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
 import { ProjectDetail } from "./project-detail";
@@ -59,7 +59,7 @@ describe("ProjectDetail · xoá dự án", () => {
     await confirmDelete();
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces/s1"));
-    expect(notify).toHaveBeenCalledWith("Đã xoá dự án “Ra mắt”.");
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Đã xoá dự án “Ra mắt”."));
     expect(api.calls("DELETE", "/api/projects/p1")).toHaveLength(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Ra mắt" })).not.toBeInTheDocument();
@@ -75,5 +75,38 @@ describe("ProjectDetail · xoá dự án", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces/sp-viewix"));
     expect(notify).toHaveBeenCalledWith("Đã xoá dự án “Website redesign”.");
     expect(screen.queryByRole("heading", { name: "Website redesign" })).not.toBeInTheDocument();
+  });
+
+  it("T96 · configured: DELETE bị 403 nhưng refetch đã gỡ dự án → về trang không gian, không kẹt trang trống", async () => {
+    params.id = "p1";
+    const api = fakeWorkspaceApi((url, init, db) => {
+      if (url !== "/api/projects/p1" || init.method !== "DELETE") return undefined;
+      db.projects = [];
+      return apiError("Dự án không còn tồn tại", 403);
+    });
+    const { router } = renderInShell(<ProjectDetail />, { isDemo: false, workspace: "api" });
+    expect(await screen.findByRole("heading", { name: "Ra mắt" })).toBeInTheDocument();
+
+    await confirmDelete();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces/s1"));
+    expect(api.calls("DELETE", "/api/projects/p1")).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("T96 · configured: DELETE bị 403 mà dự án còn → không điều hướng, hộp thoại vẫn mở", async () => {
+    params.id = "p1";
+    fakeWorkspaceApi((url, init) =>
+      url === "/api/projects/p1" && init.method === "DELETE" ? apiError("Không có quyền xoá dự án", 403) : undefined,
+    );
+    const { router, notify } = renderInShell(<ProjectDetail />, { isDemo: false, workspace: "api" });
+    expect(await screen.findByRole("heading", { name: "Ra mắt" })).toBeInTheDocument();
+
+    await confirmDelete();
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền xoá dự án"));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ra mắt" })).toBeInTheDocument();
   });
 });
