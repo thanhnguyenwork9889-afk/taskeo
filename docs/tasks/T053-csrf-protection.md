@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T053-csrf-protection` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / PATCH / DELETE" (từ ghi chú T32; phát hiện R10 của T004, R5 của T017).
@@ -83,7 +83,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-15) 
 | P1 | `051e3e3` | `src/domain/request-guard.test.ts` (82 ca) | ✅ | ✅ | ✅ 4968 | ✅ |
 | P2 | `b32e88b` | `src/proxy.test.ts` +74 ca (103 tổng): 4 method × `Sec-Fetch-Site` / `Origin`, GET/HEAD/OPTIONS, `/api/auth/*`, không redirect `/api` ở cả 3 chế độ, `unstable_doesMiddlewareMatch`, test quét 12 route ghi / 16 cặp route × method | ✅ | ✅ | ✅ 5062 | ✅ |
 | P3 | `eca76f2` | `src/server/http.test.ts` +5 ca 415 (kèm `bodyUsed === false`) + 2 ca charset / hoa thường; `tasks/route.test.ts` POST `text/plain` → 415; `tasks/[id]/route.test.ts` PATCH → 415 | ✅ | ✅ | ✅ 5062 | ✅ |
-| P4 | (commit này) | — (docs 04, 06) | — | — | — | — |
+| P4 | `ed39584` | — (docs 04, 06) | — | — | — | — |
 
 Test viết trước: P1 đỏ vì chưa có module; P2 74 ca mới đỏ trước khi sửa proxy; P3 7 ca mới đỏ trước khi sửa `readJson`.
 
@@ -102,11 +102,22 @@ Rà soát client (AC7): `src/store/workspace-api.ts` (`requestInit`), `src/featu
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy trên `git diff develop...HEAD` @ `ed39584`: `layer-reviewer`; `typescript` và `security` chạy bằng agent `general-purpose` (repo không có định nghĩa agent `typescript-reviewer` / `security-reviewer`). Không có CRITICAL / HIGH. Security không tìm được đường lách: method (không route nào tự export HEAD / OPTIONS, Next bỏ qua header override method), đường dẫn (`..`, `%2e`, `//`, gạch chéo cuối, chữ hoa đều chỉ có thể chặn nhầm chứ không lách được), GET không đổi dữ liệu người dùng, server action do Next kiểm, `/api/auth` có token riêng.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `src/proxy.ts:37` | `appOrigin = request.nextUrl.origin`: Next 16.4.6 dựng URL này từ địa chỉ lắng nghe (`http://localhost:<port>`), không từ Host, khi không bật `experimental.trustHostHeader` (`node_modules/next/dist/server/lib/router-utils/resolve-routes.js:118`, đã đọc lại: đúng). Nhánh dự phòng (không có `Sec-Fetch-Site`, chỉ có `Origin`) vì thế chặn nhầm mọi request ghi khi mở dev qua IP LAN / HTTP thường (trình duyệt chỉ gửi `Sec-Fetch-*` ở ngữ cảnh an toàn) hoặc trình duyệt cũ sau reverse proxy. Vercel không bị (kiểm trên Preview theo AC7) | security |
+| R2 | MEDIUM | `src/proxy.test.ts:229` | Test quét chỉ đọc file tên đúng `route.ts` (bỏ sót `route.tsx` / `.js` / `.mjs`) và regex export có thể sót dạng lạ; `>= 12` chỉ chặn trường hợp quét ra rỗng, không chặn sót một route mới. Đề xuất: khớp mọi đuôi route và bắt mỗi file route phải được xếp loại (có handler ghi, hoặc nằm trong danh sách chỉ đọc khai rõ) | typescript |
+| R3 | MEDIUM | `src/proxy.test.ts` ~240–275 | Comment test quét nói quá: proxy chặn theo đường dẫn nên `403` đúng với mọi `/api/*`; bằng chứng riêng từng route chỉ là `matches(urlPath)` + ngoại lệ `/api/auth` | typescript |
+| R4 | LOW | `src/domain/request-guard.ts:39,41` | Kiểm `"null"` thừa (`new URL("null")` ném lỗi); khớp đột biến AC2 vẫn xanh ở mục 3 | layer, typescript |
+| R5 | LOW | `src/proxy.ts:27` | `isApiPath` lặp logic `isUnder(pathname, "/api")` của domain; nên export một hàm từ `request-guard.ts` | layer, typescript |
+| R6 | LOW | `docs/tasks/T053-csrf-protection.md` mục 3 | Dòng P4 ghi "(commit này)" thay vì hash `ed39584` | layer |
+| R7 | LOW | `src/proxy.test.ts` | Tham số `path` che module `node:path` đã import | typescript |
+| R8 | LOW | `src/proxy.test.ts` | File ~280 dòng gồm ba việc (redirect trang, chặn CSRF, quét route); đề xuất tách phần quét ra `src/proxy.routes.test.ts` | typescript |
+| R9 | LOW | `src/proxy.ts` `matcher` | Có từ trước T053: lookahead `(?!login…)` bỏ qua cả `/login-x`, `/loginfoo` | typescript |
+| R10 | LOW | `src/server/http.test.ts` | Ca "415 khi vắng Content-Type" không khẳng định `bodyUsed === false` (request đó không có body nên vô hại) | typescript |
+| R11 | LOW | route ghi không body (`tasks/[id]/calendar`, các DELETE) | Không qua `readJson` nên chỉ dựa vào lớp nguồn gốc (+ preflight CORS, `SameSite=Lax`). Hiện không khai thác được; nên ghi vào docs 06 | security |
+| R12 | LOW (thông tin) | `src/domain/request-guard.ts` | `Sec-Fetch-Site: same-origin` thắng cả khi `Origin` lạ (đúng spec, trình duyệt không giả được); `same-site` bị chặn — đừng tách app / api ra subdomain | typescript, security |
 
 ## 5. Fix bug
 
