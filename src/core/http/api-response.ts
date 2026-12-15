@@ -1,5 +1,10 @@
 import "server-only";
 import { z } from "zod";
+import {
+  isJsonContentType,
+  UNSUPPORTED_MEDIA_TYPE_CODE,
+  UNSUPPORTED_MEDIA_TYPE_MESSAGE,
+} from "@/shared/utils/request-guard";
 import { hasNoNul, ID_MAX_LENGTH } from "@/shared/schemas/validation";
 import { summarizeError } from "@/core/error-summary";
 
@@ -54,8 +59,19 @@ export function validationError(error: z.ZodError): Response {
   return fail(400, VALIDATION_MESSAGE, z.flattenError(error));
 }
 
-/** Đọc body JSON; body hỏng hoặc rỗng → phản hồi 400 dựng sẵn. */
+/**
+ * Đọc body JSON. `Content-Type` phải là `application/json` (cho phép tham số như `; charset=utf-8`,
+ * không phân biệt hoa thường); sai hoặc vắng → 415 `unsupported_media_type` mà không đọc body, để
+ * chặn form HTML / `text/plain` gửi từ trang khác (request "simple" không cần preflight, T053).
+ * Body hỏng hoặc rỗng → phản hồi 400 dựng sẵn.
+ */
 export async function readJson(request: Request): Promise<JsonReadResult> {
+  if (!isJsonContentType(request.headers.get("content-type"))) {
+    return {
+      ok: false,
+      response: failWithCode(415, UNSUPPORTED_MEDIA_TYPE_MESSAGE, UNSUPPORTED_MEDIA_TYPE_CODE),
+    };
+  }
   try {
     return { ok: true, value: await request.json() };
   } catch {

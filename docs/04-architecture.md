@@ -106,7 +106,7 @@ Lỗi của Prisma, Auth.js hay Google có thể lặp lại nội dung người
 - **`app/api/drive/picker-token/`** — Access token + developer key + app ID cho Google Picker (gọi modules/docs/services/server/picker-token)
 - **`app/api/calendar/today/`** — Sự kiện hôm nay của lịch primary (gọi modules/calendar/services/server/calendar-events)
 - **`app/api/calendar/events/`** — Sự kiện lịch primary trong một khoảng ngày, tối đa 42 ngày (gọi modules/calendar/services/server/calendar-events)
-- **`proxy.ts`** — Chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth); công khai thêm đúng đường dẫn /privacy
+- **`proxy.ts`** — Trang: chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth); công khai thêm đúng đường dẫn /privacy. `/api/*` (T053): không bao giờ chuyển về /login; request ghi (POST / PUT / PATCH / DELETE, trừ /api/auth/*) khác nguồn gốc → 403 cross_origin_rejected trước khi nạp route, ở mọi chế độ
 
 ### core
 
@@ -155,6 +155,7 @@ Lỗi của Prisma, Auth.js hay Google có thể lặp lại nội dung người
 - **`shared/utils/task-completion.ts`** — completedAtFor: quy tắc completedAt dùng chung cho server và store demo
 - **`shared/utils/activity-record.ts`** — Bản ghi DB → Activity phía client; taskActivityTypes, activityRows (dòng activity cần ghi, `messages` tuỳ chọn thay câu mặc định theo type — T040)
 - **`shared/utils/task-update-message.ts`** — taskUpdateMessage: câu mô tả `task_updated` từ các trường đã sửa, dùng chung cho demo / drawer / server (T040); T044: TASK_CALENDAR_ACTIVITY_MESSAGE, taskFileLinkMessage / taskFileUnlinkMessage
+- **`shared/utils/request-guard.ts`** — Luật chống CSRF (T053): isMutatingMethod, isApiPath, isCsrfGuardedPath (/api/* trừ /api/auth/*), checkRequestOrigin (Sec-Fetch-Site / Origin), appOriginFromRequest (origin của app từ X-Forwarded-Host / Host, không từ nextUrl.origin), isJsonContentType; mã + câu lỗi cross_origin_rejected / unsupported_media_type. proxy.ts và server/http.ts (readJson) dùng chung
 - **`shared/utils/search.ts`** — Lõi hộp thoại tìm kiếm Ctrl+K (T023): normalizeSearchText (cách chuẩn hoá **duy nhất** của cả app) và `matchesQuery` (lọc danh sách của trang đang mở; khai **ở đây**, `shared/components/layout/ui-context.tsx` chỉ re-export dưới tên cũ nên 9 file feature không phải sửa), searchTier (0 khớp đầu tên · 1 khớp giữa tên · 2 chỉ khớp mô tả · null), searchEntries luôn trả đủ 4 nhóm theo SEARCH_GROUP_ORDER kèm hiddenCount, flattenSearchHits. Thứ tự toàn phần tier → localeCompare(title,"vi") → id nên không phụ thuộc thứ tự đầu vào. **Từ khoá rỗng → 0 kết quả**, ngược với matchesQuery (rỗng → true). Giữ một `WeakMap` ở phạm vi module nhớ bản đã chuẩn hoá của từng entry (khoá là chính object nên không phình, và chỉ chạy phía client vì hộp thoại mount có điều kiện) — **đừng sửa một `SearchEntry` tại chỗ**, mapper luôn tạo object mới
 - **`shared/components/ui/`** — Badge, modal, checkbox, SpaceIcon, SpaceStylePicker... + styles.ts
 

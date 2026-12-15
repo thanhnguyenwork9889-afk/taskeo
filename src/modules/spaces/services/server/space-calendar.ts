@@ -1,7 +1,7 @@
 import "server-only";
 
 // Xoá không gian kèm sự kiện lịch của mọi công việc trong đó (cascade trong DB không chạm tới Google).
-// Tách khỏi task-calendar.ts để chiều phụ thuộc là spaces → tasks, không vòng lại (T053).
+// Tách khỏi task-calendar.ts để chiều phụ thuộc là spaces → tasks, không vòng lại (T054).
 import { prisma } from "@/core/db";
 import { deleteSpace } from "./spaces";
 import {

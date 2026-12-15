@@ -53,20 +53,70 @@ describe("ok / fail", () => {
 });
 
 describe("readJson", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const UNSUPPORTED = {
+    data: null,
+    error: {
+      message: "Dữ liệu gửi lên phải có Content-Type: application/json",
+      code: "unsupported_media_type",
+    },
+  };
+
   it("đọc body JSON hợp lệ", async () => {
-    const result = await readJson(new Request("http://x", { method: "POST", body: '{"a":1}' }));
+    const result = await readJson(new Request("http://x", { method: "POST", headers: JSON_HEADERS, body: '{"a":1}' }));
+    expect(result).toEqual({ ok: true, value: { a: 1 } });
+  });
+
+  it.each(["application/json; charset=utf-8", "Application/JSON"])("chấp nhận Content-Type %s", async (type) => {
+    const result = await readJson(
+      new Request("http://x", { method: "POST", headers: { "content-type": type }, body: '{"a":1}' }),
+    );
     expect(result).toEqual({ ok: true, value: { a: 1 } });
   });
 
   it("trả 400 khi JSON hỏng hoặc rỗng", async () => {
     for (const body of ["{", ""]) {
-      const result = await readJson(new Request("http://x", { method: "POST", body }));
+      const result = await readJson(new Request("http://x", { method: "POST", headers: JSON_HEADERS, body }));
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.response.status).toBe(400);
         expect((await result.response.json()).error.message).toBe("Dữ liệu gửi lên không phải JSON hợp lệ");
       }
     }
+  });
+
+  it.each([
+    ["text/plain", "text/plain;charset=UTF-8"],
+    ["form urlencoded", "application/x-www-form-urlencoded"],
+    ["multipart", "multipart/form-data; boundary=abc"],
+  ])("trả 415 và không đọc body khi Content-Type là %s", async (_label, type) => {
+    const request = new Request("http://x", { method: "POST", headers: { "content-type": type }, body: '{"a":1}' });
+    const result = await readJson(request);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.response.status).toBe(415);
+      expect(await result.response.json()).toEqual(UNSUPPORTED);
+    }
+    expect(request.bodyUsed).toBe(false);
+  });
+
+  it("trả 415 khi vắng Content-Type", async () => {
+    const request = new Request("http://x", { method: "POST" });
+    expect(request.headers.get("content-type")).toBeNull();
+    const result = await readJson(request);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.response.status).toBe(415);
+      expect(await result.response.json()).toEqual(UNSUPPORTED);
+    }
+  });
+
+  it("body chuỗi không header tự mang text/plain → 415", async () => {
+    const request = new Request("http://x", { method: "POST", body: '{"a":1}' });
+    const result = await readJson(request);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.response.status).toBe(415);
+    expect(request.bodyUsed).toBe(false);
   });
 });
 

@@ -209,6 +209,26 @@ describe("POST /api/tasks — validate", () => {
     expect(mocks.createTask).not.toHaveBeenCalled();
   });
 
+  it("trả 415 khi Content-Type là text/plain (body JSON hợp lệ), không gọi createTask", async () => {
+    const request = new Request(URL_BASE, {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ title: "A" }),
+    });
+    const response = await POST(request);
+    expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({
+      data: null,
+      error: {
+        message: "Dữ liệu gửi lên phải có Content-Type: application/json",
+        code: "unsupported_media_type",
+      },
+    });
+    expect(mocks.getApiUserId).toHaveBeenCalled();
+    expect(request.bodyUsed).toBe(false);
+    expect(mocks.createTask).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["tiêu đề rỗng", { title: "   " }, "title"],
     ["tiêu đề 201 ký tự", { title: "a".repeat(201) }, "title"],

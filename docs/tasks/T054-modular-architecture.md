@@ -1,9 +1,9 @@
-# T053 · Chuyển sang kiến trúc module
+# T054 · Chuyển sang kiến trúc module
 
 | | |
 |---|---|
 | Nhánh | `refactor/modular-architecture` |
-| Tạo từ | `develop` @ `088d237` |
+| Tạo từ | `develop` @ `088d237` (đã merge `develop` @ `172e504` vào nhánh) |
 | Trạng thái | 4-review (đã xong 4 phase, chờ kiểm tay và review) |
 | Ngày tạo | 2026-12-13 |
 
@@ -58,3 +58,5 @@ Mốc trước khi sửa: 178 file test, 4886 test xanh.
 
 - Kiểm tay khi đã đăng nhập: Tổng quan, Công việc (bật / tắt đồng bộ lịch), xoá không gian có công việc đã đồng bộ, Tài liệu (tạo, gắn, bỏ gắn), Lịch, Ctrl+K, hộp thoại tạo mới.
 - Review code rồi mở Pull Request vào `develop`.
+
+Ghi chú: nhiệm vụ này làm khi chưa có T053 chống CSRF nên commit trên nhánh ghi `(T053)`; số đúng là **T054** (T053 là `T053-csrf-protection.md`).

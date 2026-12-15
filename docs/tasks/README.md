@@ -57,6 +57,8 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T050 | [Trang chính sách bảo mật công khai /privacy (dòng T49)](T050-privacy-page.md) | `feat/T050-privacy-page` | done | |
 | T051 | [Log lỗi không chứa nội dung người dùng và thông tin tài khoản](T051-sanitize-error-logs.md) | `fix/T051-sanitize-error-logs` | done | |
 | T052 | [Trang /privacy: mục log khớp T051](T052-privacy-log-wording.md) | `fix/T052-privacy-log-wording` | done | |
+| T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | done | |
+| T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | review | |
 
 ## Việc chờ làm (backlog)
 
@@ -65,7 +67,7 @@ Chưa có mã, nhánh hay file. Khi bắt đầu, chạy `/task new <mô tả>` 
 ### Hiện trạng (2026-11-23)
 
 - Giai đoạn 1 đã có khung: Auth.js + Google, adapter Prisma, mã hoá token, `proxy.ts`, ba chế độ chạy. Chưa chạy thử với Google thật và chưa có migration (`prisma/` chỉ có `schema.prisma`).
-- Dữ liệu vẫn là chế độ demo: `src/store/workspace-store.ts` lưu localStorage; mọi trang vẽ hoàn toàn ở trình duyệt.
+- Dữ liệu vẫn là chế độ demo: `src/modules/workspace/store/workspace-store.ts` lưu localStorage; mọi trang vẽ hoàn toàn ở trình duyệt.
 - Drive (giai đoạn 3) và Calendar (giai đoạn 4) mới là chữ chú thích và dữ liệu mẫu trong giao diện.
 - typecheck xanh, 22/22 test (chỉ `domain/`: dates, task-filters, workspace-actions).
 
