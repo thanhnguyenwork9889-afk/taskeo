@@ -126,6 +126,8 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 2. *Settings → Branches* (hoặc *Rules → Rulesets*), **chỉ sau khi T046 đã merge** (trước đó luồng cũ còn push thẳng `develop`): thêm luật cho `develop` và `main` — *Require a pull request before merging* (số approval 0, vì làm một mình), chặn force push và xoá nhánh. **Không** bật *Require linear history* (chặn merge commit). *Require status checks* để dành khi có CI (T52); nếu bật với check Vercel thì Preview đỏ sẽ chặn Merge.
 3. Luật trên cũng bịt kẽ hở mà hook `protect-main.mjs` không bắt: `git push origin HEAD:develop` từ nhánh nhiệm vụ.
 
+**Kết quả checklist (T057, 2026-12-15):** mục 1 xong: squash và rebase tắt, tự xoá nhánh bật, chỉ còn merge commit. Mục 2 xong: luật `develop` tạo mới (bắt buộc PR, không force push, không xoá, không linear history); luật `main` đã bỏ cho phép force push và xoá nhánh (trước đó cả hai đều đang bật). Số approval 0, không bật "Do not allow bypassing" (admin duy nhất). Status checks để dành cho CI (T52). Mục 3 là hệ quả của mục 2. Chi tiết: [T057](tasks/T057-github-settings-prod-check.md).
+
 ## Sheet nhiệm vụ
 
 Danh sách nhiệm vụ gốc của dự án (mã `T01`…`T75`, khác mã `T001`… của file nhiệm vụ) nằm ở sheet **Danh sách nhiệm vụ – Workspace cá nhân**, một Sheets artifact trên claude.ai: https://claude.ai/artifact/CgmHoabvhVbWtY8JAQsjK1 (tab *Nhiệm vụ*; tab *Review code*, *Test case*, *Release* là hướng dẫn).
