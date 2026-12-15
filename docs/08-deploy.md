@@ -10,6 +10,8 @@ Checklist dựng production lần đầu (nhiệm vụ T003) và dựng Preview 
 | OAuth client | `Taskeo` | `Taskeo Dev` (chung với máy local) |
 | Mẫu biến | `.env.production.example` | `.env.example` (giá trị như `.env.local`) + `AUTH_REDIRECT_PROXY_URL` |
 
+Trong tài liệu này "Neon `main`" là branch production của Neon; tên thật trên console là `production` (xem [mục 9](#9-backup-và-khôi-phục-database-t055)).
+
 Production dùng **secret riêng**: không chép `AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`, OAuth client hay chuỗi database từ `.env.local` (development) sang.
 
 Không có staging. Bản **Preview** của Vercel chạy môi trường `development` với bộ biến development (mục 7). Mỗi biến trên Vercel chỉ tick **đúng một** Environment: giá trị production chỉ tick Production, giá trị development chỉ tick Preview.
@@ -71,6 +73,12 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 **Tự động từ T049:** build Production chạy `prisma migrate deploy` trước `next build` ([03-database.md](03-database.md#migration-khi-deploy-production)). Log build có dòng `[taskeo build] VERCEL_ENV=production → …`, rồi phần của Prisma (`… migrations found`, `All migrations have been successfully applied` hoặc `No pending migrations to apply`). Migration bị chặn (quy tắc [thêm trước, xoá sau](03-database.md#thêm-trước-xoá-sau)) hoặc build không từ nhánh `main` → build đỏ trước khi chạm database, production giữ bản cũ: đọc log, sửa bằng PR mới. `migrate deploy` lỗi **giữa chừng** thì khác: xem *Migration lỗi* dưới.
 
 Log build của bản Preview có dòng `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`; Preview không chạm database. Không thấy dòng `[taskeo build]` trong log → Vercel không dùng `vercel.json` (kiểm Settings → Build and Deployment không có override khác, file ở gốc repo).
+
+**Kiểm trước mỗi release production (làm lần đầu ở T056, 2026-12-15):** làm theo thứ tự; bước 1 chỉ bắt buộc khi PR release có migration unique / check mới (khớp [03-database.md](03-database.md#migration-khi-deploy-production)).
+
+1. Neon → SQL Editor, branch `main`: chạy câu kiểm dữ liệu đi kèm migration (với unique của `Account`: câu ở [03-database.md](03-database.md#khác-với-bản-kế-hoạch), dòng `Account`); phải trả 0 dòng, có dòng thì dừng, xử lý tay, chưa Merge PR release.
+2. Mỗi lần Merge PR release: Vercel → Deployments → bản Production → Build Logs. Phải có `[taskeo build] VERCEL_ENV=production → …`, rồi `migrate deploy` báo `All migrations have been successfully applied` hoặc `No pending migrations to apply`, rồi `next build` xanh.
+3. Mở log build Preview của một PR: phải có `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate` và không có phần Prisma.
 
 Phần Prisma trong log build Production in host Neon và tên database (không có mật khẩu): giữ log build ở chế độ riêng tư (Vercel → Settings → Security, *Build Logs and Source Protection* bật).
 
@@ -215,6 +223,59 @@ Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 - **Đổi nhầm khoá / quên giữ khoá cũ**, log có `kind: "decrypt_failed"` (hint "kiểm tra TOKEN_ENCRYPTION_KEY", xem [02-google-cloud.md](02-google-cloud.md)): đặt lại `TOKEN_ENCRYPTION_KEY` = khoá cũ (hoặc `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá cũ nếu đã có token ghi bằng khoá mới), Redeploy. Route không xoá token khi giải mã lỗi, nên khôi phục khoá là đủ.
 - **Mất khoá hẳn** (không còn bản nào): không cứu được token. Đặt khoá mới, Redeploy; mỗi người dùng vào app sẽ gặp lỗi Google, bấm ngắt kết nối (token bị xoá khỏi DB, trạng thái `disconnected-local`) rồi kết nối Google lại.
 - **Nghi lộ khoá:** đổi khoá theo quy trình trên ngay. Khoá bị lộ cùng bản sao DB vẫn giải được token cũ trong bản sao đó, nên cân nhắc thu hồi token ở Google (người dùng ngắt kết nối và kết nối lại).
+
+## 9. Backup và khôi phục database (T055)
+
+Neon không có "bản backup" tách rời trên gói Free: bảo vệ dữ liệu là **lịch sử thay đổi** của branch (PITR). Trang Neon → project `taskeo` → branch → **Backup & Restore**.
+
+**Số liệu của project này** (theo ảnh chụp trang Backup & Restore trên Neon console do người dùng gửi, 2026-12-15): gói **Free**, cửa sổ lịch sử **6 giờ**; *Create snapshot* có nút tạo tay, lịch tự động cần nâng gói. Hệ quả: lỗi dữ liệu phát hiện **sau hơn 6 giờ** thì không khôi phục theo thời điểm được; muốn giữ điểm lâu hơn thì tạo snapshot tay trước việc rủi ro (migration phá dữ liệu, release lớn). Số snapshot tối đa của gói Free chưa kiểm. Muốn kéo dài cửa sổ: *Configure* cạnh dòng "history window" (tuỳ gói) hoặc nâng gói.
+
+Tên branch: trong tài liệu "Neon `main`" là branch **production** của Neon, tên thật trên console là `production` (mặc định); `dev` là branch development.
+
+### Ba cách xem / khôi phục
+
+| Cách | Ghi đè branch? | Dùng khi |
+|---|---|---|
+| **Preview data** (Backup & Restore, chọn thời điểm) | Không, chỉ xem | Kiểm xem dữ liệu ở thời điểm đó có đúng cái cần lấy lại không |
+| **Create branch** từ thời điểm trong quá khứ (Branches → Create branch → chọn dữ liệu quá khứ / *Past data*) | Không, tạo branch mới | **Cách mặc định** khi sự cố và cho bản thử: lấy lại một phần dữ liệu, hoặc chuyển production sang branch mới |
+| **Restore** (nút đen cùng trang) | **Có**: đưa chính branch về thời điểm đã chọn (nếu bấm trên `production` thì ghi đè dữ liệu đang chạy) | **Không bấm trên `production` khi chưa Preview data.** Chỉ dùng khi chắc chắn cần lùi cả branch; không dùng cho bản thử |
+
+Nhãn nút có thể khác theo phiên bản giao diện Neon; nếu khác, ghi lại vào mục này.
+
+### Thử khôi phục (không đụng production)
+
+Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử chỉ 6 giờ nên chọn thời điểm trong **vài giờ gần đây**.
+
+1. Neon → Branches → **Create branch**: tên `restore-test`, parent `production`, chọn thời điểm khoảng 1–2 giờ trước (múi giờ hiển thị là máy bạn). Branch mới có chuỗi kết nối riêng, **không** thêm vào Vercel.
+2. Mở SQL Editor của branch `restore-test` và của `production`, chạy cùng câu đếm, rồi so:
+
+   ```sql
+   SELECT 'Space' AS bang, count(*) FROM "Space"
+   UNION ALL SELECT 'Project', count(*) FROM "Project"
+   UNION ALL SELECT 'Task', count(*) FROM "Task"
+   UNION ALL SELECT 'TaskFile', count(*) FROM "TaskFile"
+   UNION ALL SELECT 'Activity', count(*) FROM "Activity"
+   UNION ALL SELECT 'Account', count(*) FROM "Account";
+   ```
+
+   Số dòng ở `restore-test` phải khớp với những gì có tại thời điểm đã chọn (bằng hoặc ít hơn `production` nếu từ đó có thêm dữ liệu). Kiểm thêm `SELECT count(*) FROM "Account" WHERE access_token NOT LIKE 'v1:%'` bằng 0 (token vẫn là bản mã hoá).
+3. Ghi kết quả (ngày, thời điểm, thời gian làm, điều gặp) vào mục kết quả của file nhiệm vụ; sự cố thật thì tạo `docs/incidents/<ngày>.md` (thư mục chưa có, tạo khi cần).
+4. **Xoá** branch `restore-test` (Branches → menu hàng → Delete). Neon tự đặt hạn cho branch thử (cột *Expires* ở trang Branches; ngày 2026-12-15 `restore-test` hiện hạn còn 23 giờ) nhưng đừng chờ: xoá tay để khỏi tốn dung lượng và để không còn chuỗi kết nối thừa.
+
+### Khi có sự cố thật
+
+1. Dừng ghi thêm nếu được (tạm dừng project trên Vercel tuỳ mức độ); ghi lại giờ phát hiện. Còn trong 6 giờ kể từ lúc dữ liệu đúng.
+2. **Preview data** ở thời điểm ngay trước sự cố để chọn đúng giờ.
+3. **Create branch** `restore-<ngày>` từ thời điểm đó. Kiểm như bước 2 ở trên.
+4. Chọn một trong hai:
+   - **4a. Lấy lại một phần** (mất ít dòng, phần còn lại của `production` vẫn đúng): chép phần dữ liệu cần thiết bằng SQL từ branch mới sang `production`.
+   - **4b. Chuyển production sang branch mới** (dữ liệu hỏng diện rộng): ở Vercel đổi `DATABASE_URL` (có `-pooler`) và `DIRECT_URL` của Environment **Production** sang chuỗi của branch mới, rồi Redeploy. Trước khi Redeploy đọc SQL các migration chưa có ở branch mới: build Production chạy `migrate deploy` và sẽ áp lại chúng, kể cả migration phá dữ liệu.
+5. Giữ branch `production` cũ tới khi chắc chắn rồi mới xoá. Cập nhật `.env.production.example` nếu host đổi (không ghi chuỗi thật).
+
+**Lưu ý đặc thù Taskeo:**
+- Token Google trong DB mã hoá bằng `TOKEN_ENCRYPTION_KEY`. Khôi phục dữ liệu mà token ghi bằng khoá **cũ** thì cần khoá đó ([mục 8](#8-cất-giữ-và-đổi-token_encryption_key)): giữ khoá cũ trong trình quản lý mật khẩu.
+- Rollback code trên Vercel không lùi migration; khôi phục DB thì schema lùi theo thời điểm, nên code deploy phải tương thích schema đó ([03](03-database.md#thêm-trước-xoá-sau)).
+- Thư mục Drive và sự kiện Calendar nằm ở Google, không nằm trong DB: khôi phục DB không lùi chúng, nên có thể lệch (task trỏ tới file đã xoá, sự kiện mồ côi).
 
 ## Về sau
 

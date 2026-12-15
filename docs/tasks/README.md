@@ -59,6 +59,10 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T052 | [Trang /privacy: mục log khớp T051](T052-privacy-log-wording.md) | `fix/T052-privacy-log-wording` | done | |
 | T053 | [Chống CSRF cho route ghi](T053-csrf-protection.md) | `feat/T053-csrf-protection` | done | |
 | T054 | [Chuyển sang kiến trúc module (app / modules / core / shared)](T054-modular-architecture.md) | `refactor/modular-architecture` | done | |
+| T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | done | |
+| T056 | [Kiểm trước release production đầu tiên (dòng T121)](T056-pre-release-production-checks.md) | `docs/T056-pre-release-production-checks` | done | |
+| T057 | [Checklist GitHub và kiểm production (dòng T125)](T057-github-settings-prod-check.md) | `docs/T057-github-settings-prod-check` | done | |
+| T058 | [Kiểm tay configured: đăng xuất + Back, Calendar, thẻ Hoạt động, Ctrl+K, tài liệu không gian / dự án (dòng T103 + T105 + T116)](T058-configured-manual-check-round.md) | `test/T058-configured-manual-check-round` | done | |
 
 ## Việc chờ làm (backlog)
 

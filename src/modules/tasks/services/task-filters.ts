@@ -1,4 +1,5 @@
 import { addDays, isOverdue } from "@/shared/utils/dates";
+import { normalizeSearchText } from "@/shared/utils/search";
 import type { ISODate, Priority, Project, Space, Task, TaskStatus } from "@/shared/types/types";
 
 export type DueFilter = "" | "today" | "tomorrow" | "overdue" | "none";
@@ -47,7 +48,7 @@ interface FilterContext {
 export function filterTasks(tasks: Task[], filters: TaskFilters, context: FilterContext): Task[] {
   const spaceName = new Map(context.spaces.map((s) => [s.id, s.name]));
   const projectName = new Map(context.projects.map((p) => [p.id, p.name]));
-  const needles = [context.globalQuery, filters.search].map((q) => q.trim().toLocaleLowerCase("vi")).filter(Boolean);
+  const needles = [context.globalQuery, filters.search].map(normalizeSearchText).filter(Boolean);
 
   return tasks.filter((task) => {
     if (filters.spaceId && task.spaceId !== filters.spaceId) return false;
@@ -56,9 +57,9 @@ export function filterTasks(tasks: Task[], filters: TaskFilters, context: Filter
     if (filters.priority && task.priority !== filters.priority) return false;
     if (!matchesDue(task, filters.due, context.today)) return false;
     if (!needles.length) return true;
-    const haystack = [task.title, projectName.get(task.projectId ?? ""), spaceName.get(task.spaceId ?? "")]
-      .join(" ")
-      .toLocaleLowerCase("vi");
+    const haystack = normalizeSearchText(
+      [task.title, projectName.get(task.projectId ?? ""), spaceName.get(task.spaceId ?? "")].join(" "),
+    );
     return needles.every((needle) => haystack.includes(needle));
   });
 }

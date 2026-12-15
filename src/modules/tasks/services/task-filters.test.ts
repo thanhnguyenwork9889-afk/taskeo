@@ -24,6 +24,15 @@ describe("filterTasks", () => {
     const result = filterTasks(state.tasks, { ...EMPTY_FILTERS, search: "blog" }, { ...context, globalQuery: "xu hướng" });
     expect(result.map((t) => t.id)).toEqual(["t-103"]);
   });
+
+  it("matches without Vietnamese diacritics, in both directions (T058 R1)", () => {
+    const accented = filterTasks(state.tasks, { ...EMPTY_FILTERS, search: "xu hướng" }, context);
+    expect(accented.length).toBeGreaterThan(0);
+    const plain = filterTasks(state.tasks, { ...EMPTY_FILTERS, search: "xu huong" }, context);
+    expect(plain.map((t) => t.id)).toEqual(accented.map((t) => t.id));
+    const viaGlobal = filterTasks(state.tasks, EMPTY_FILTERS, { ...context, globalQuery: "XU HUONG" });
+    expect(viaGlobal.map((t) => t.id)).toEqual(accented.map((t) => t.id));
+  });
 });
 
 describe("stats", () => {
