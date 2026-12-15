@@ -1,0 +1,49 @@
+# T055 · Backup DB (Neon PITR) và thử khôi phục
+
+| | |
+|---|---|
+| Nhánh | `docs/T055-neon-backup-restore` |
+| Tạo từ | `develop` @ `6cd734c` |
+| Trạng thái | 3-build |
+| Ngày tạo | 2026-12-15 |
+
+Nguồn: sheet nhiệm vụ, dòng **T69** "Backup DB (Neon PITR) và thử khôi phục ít nhất 1 lần".
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** có quy trình viết sẵn để khôi phục Neon `main` về một thời điểm trước sự cố, đã được người dùng chạy thử ít nhất một lần, và biết rõ khoảng thời gian PITR của gói đang dùng. "Backup chưa thử khôi phục = chưa có backup."
+
+**Phạm vi:**
+- Thêm mục "Backup và khôi phục" vào `docs/08-deploy.md`: cửa sổ PITR của gói hiện tại, cách khôi phục ra branch mới (không ghi đè `main`), cách đối chiếu dữ liệu, cách chuyển production sang branch đã khôi phục (đổi `DATABASE_URL` / `DIRECT_URL` trên Vercel, redeploy), việc dọn branch thử.
+- Lưu ý đặc thù của Taskeo: token Google trong DB mã hoá bằng `TOKEN_ENCRYPTION_KEY` (khôi phục branch cũ cần khoá tại thời điểm đó, xem 08 mục 8); migration không tự lùi theo rollback code (03).
+- Bản thử khôi phục thật do người dùng chạy trên Neon console; ghi kết quả (ngày, điểm thời gian, thời gian làm, vấn đề gặp) vào mục 7.
+- Cập nhật tab Release của sheet nếu cần (hàng 10, 30, 35 trỏ T69).
+
+**Ngoài phạm vi:**
+- Đổi gói Neon, backup ra ngoài Neon (pg_dump định kỳ), tự động hoá bằng script.
+- Cảnh báo chi phí (T70), error monitoring (T65).
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] `docs/08-deploy.md` có mục backup/khôi phục, ghi đúng cửa sổ PITR của gói người dùng đang dùng (đối chiếu trên Neon console, không đoán)
+- [ ] Các bước khôi phục chỉ tạo branch mới, không ghi đè branch `main` của Neon
+- [ ] Người dùng đã khôi phục thử ra một branch mới, đối chiếu số dòng một bảng với `main`, rồi xoá branch thử (kết quả ghi ở mục 7)
+- [ ] Mục nêu rõ phụ thuộc vào `TOKEN_ENCRYPTION_KEY` cũ và việc migration không tự lùi
+- [ ] `docs/README` / liên kết giữa 03 và 08 không gãy
+
+**Tài liệu bị ảnh hưởng:** 08 (mục mới), 03 (liên kết tới mục mới, câu về migration không tự lùi). Không đổi code, không cần 4 lệnh ngoài kiểm lint/build không đổi.
+
+## 2. Kế hoạch từng phần
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Người dùng đọc cửa sổ PITR của gói trên Neon console (Settings → Storage / Backup & Restore) và báo lại | không | người dùng | không |
+| P2 | Viết mục "Backup và khôi phục" trong 08 từ số liệu P1 | `docs/08-deploy.md` | tự làm | không |
+| P3 | Liên kết từ 03 sang mục mới | `docs/03-database.md` | tự làm | không |
+| P4 | Người dùng chạy thử khôi phục theo mục vừa viết, ghi kết quả | mục 7 file này | người dùng | không |
+
+Rủi ro / phụ thuộc:
+- Phụ thuộc T63 (hai môi trường, đã xong). Gói Neon Free có cửa sổ lịch sử ngắn; số liệu thật phải lấy từ console ở P1.
+- Thử khôi phục tạo branch tốn dung lượng; xoá ngay sau khi thử.
+- Thử trên `main` chứa dữ liệu thật: chỉ đọc branch khôi phục, tuyệt đối không "Restore" đè lên `main`.
+
+Duyệt kế hoạch: ☐ chờ

@@ -92,3 +92,4 @@ Chưa có mã, nhánh hay file. Khi bắt đầu, chạy `/task new <mô tả>` 
 - Quyết định với nhánh local `master` (đang ở `b4e7a34`, lệch `origin/main`): xoá hay đồng bộ.
 - Nhánh `feat/app-shell-scaffold` ở local đi trước remote 1 commit (`0d93f3a`, đã có trong `develop`): push hoặc bỏ.
 - Trước giai đoạn 3–4: đối chiếu phân loại scope trên Google Cloud Console ([02](../02-google-cloud.md)).
+| T055 | [Backup DB (Neon PITR) và thử khôi phục (dòng T69)](T055-neon-backup-restore.md) | `docs/T055-neon-backup-restore` | 3-build | |
