@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T055-neon-backup-restore` |
 | Tạo từ | `develop` @ `6cd734c` |
-| Trạng thái | 3-build |
+| Trạng thái | 3-build (chờ P4: người dùng thử khôi phục) |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T69** "Backup DB (Neon PITR) và thử khôi phục ít nhất 1 lần".

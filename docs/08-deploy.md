@@ -216,6 +216,57 @@ Dev (khoá dùng chung `.env.local` và Environment Preview, chung Neon `dev`):
 - **Mất khoá hẳn** (không còn bản nào): không cứu được token. Đặt khoá mới, Redeploy; mỗi người dùng vào app sẽ gặp lỗi Google, bấm ngắt kết nối (token bị xoá khỏi DB, trạng thái `disconnected-local`) rồi kết nối Google lại.
 - **Nghi lộ khoá:** đổi khoá theo quy trình trên ngay. Khoá bị lộ cùng bản sao DB vẫn giải được token cũ trong bản sao đó, nên cân nhắc thu hồi token ở Google (người dùng ngắt kết nối và kết nối lại).
 
+## 9. Backup và khôi phục database (T055)
+
+Neon không có "bản backup" tách rời trên gói Free: bảo vệ dữ liệu là **lịch sử thay đổi** của branch (PITR). Trang Neon → project `taskeo` → branch → **Backup & Restore**.
+
+**Số liệu của project này** (đọc trên console, 2026-12-15): gói **Free**, cửa sổ lịch sử **6 giờ**; *Create snapshot* có nút tạo tay, lịch tự động cần nâng gói. Hệ quả: lỗi dữ liệu phát hiện **sau hơn 6 giờ** thì không khôi phục theo thời điểm được; muốn giữ điểm lâu hơn thì tạo snapshot tay trước việc rủi ro (migration phá dữ liệu, release lớn). Số snapshot tối đa của gói Free chưa kiểm. Muốn kéo dài cửa sổ: *Configure* cạnh dòng "history window" (tuỳ gói) hoặc nâng gói.
+
+Tên branch: trong tài liệu "Neon `main`" là branch **production** của Neon, tên thật trên console là `production` (mặc định); `dev` là branch development.
+
+### Ba cách xem / khôi phục
+
+| Cách | Ghi đè branch? | Dùng khi |
+|---|---|---|
+| **Preview data** (Backup & Restore, chọn thời điểm) | Không, chỉ xem | Kiểm xem dữ liệu ở thời điểm đó có đúng cái cần lấy lại không |
+| **Create branch** từ thời điểm trong quá khứ (Branches → Create branch → chọn dữ liệu quá khứ / *Past data*) | Không, tạo branch mới | **Cách mặc định** khi sự cố và cho bản thử: lấy lại một phần dữ liệu, hoặc chuyển production sang branch mới |
+| **Restore** (nút đen cùng trang) | **Có**: đưa chính branch về thời điểm đã chọn | Chỉ khi chắc chắn cần lùi cả branch, sau khi đã Preview data; không dùng cho bản thử |
+
+Nhãn nút có thể khác theo phiên bản giao diện Neon; nếu khác, ghi lại vào mục này.
+
+### Thử khôi phục (không đụng production)
+
+Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử chỉ 6 giờ nên chọn thời điểm trong **vài giờ gần đây**.
+
+1. Neon → Branches → **Create branch**: tên `restore-test`, parent `production`, chọn thời điểm khoảng 1–2 giờ trước (múi giờ hiển thị là máy bạn). Branch mới có chuỗi kết nối riêng, **không** thêm vào Vercel.
+2. Mở SQL Editor của branch `restore-test` và của `production`, chạy cùng câu đếm, rồi so:
+
+   ```sql
+   SELECT 'Space' AS bang, count(*) FROM "Space"
+   UNION ALL SELECT 'Project', count(*) FROM "Project"
+   UNION ALL SELECT 'Task', count(*) FROM "Task"
+   UNION ALL SELECT 'TaskFile', count(*) FROM "TaskFile"
+   UNION ALL SELECT 'Activity', count(*) FROM "Activity"
+   UNION ALL SELECT 'Account', count(*) FROM "Account";
+   ```
+
+   Số dòng ở `restore-test` phải khớp với những gì có tại thời điểm đã chọn (bằng hoặc ít hơn `production` nếu từ đó có thêm dữ liệu). Kiểm thêm `SELECT count(*) FROM "Account" WHERE access_token NOT LIKE 'v1:%'` bằng 0 (token vẫn là bản mã hoá).
+3. Ghi kết quả (ngày, thời điểm, thời gian làm, điều gặp) vào file nhiệm vụ hoặc `docs/incidents/` nếu là sự cố thật.
+4. **Xoá** branch `restore-test` (Branches → Delete) để khỏi tốn dung lượng và để không còn chuỗi kết nối thừa.
+
+### Khi có sự cố thật
+
+1. Dừng ghi thêm nếu được (Vercel → Pause Production tuỳ mức độ); ghi lại giờ phát hiện. Còn trong 6 giờ kể từ lúc dữ liệu đúng.
+2. **Preview data** ở thời điểm ngay trước sự cố để chọn đúng giờ.
+3. **Create branch** `restore-<ngày>` từ thời điểm đó. Kiểm như bước 2 ở trên.
+4. Hoặc lấy lại phần dữ liệu cần thiết bằng SQL từ branch mới sang `production`; hoặc chuyển production sang branch mới: ở Vercel đổi `DATABASE_URL` (có `-pooler`) và `DIRECT_URL` của Environment **Production** sang chuỗi của branch mới, rồi Redeploy. Build Production chạy `migrate deploy` trên branch mới, an toàn vì nó đã có đúng các migration tại thời điểm đó (migration sau thời điểm này được áp lại).
+5. Giữ branch `production` cũ tới khi chắc chắn rồi mới xoá. Cập nhật `.env.production.example` nếu host đổi (không ghi chuỗi thật).
+
+**Lưu ý đặc thù Taskeo:**
+- Token Google trong DB mã hoá bằng `TOKEN_ENCRYPTION_KEY`. Khôi phục dữ liệu mà token ghi bằng khoá **cũ** thì cần khoá đó ([mục 8](#8-cất-giữ-và-đổi-token_encryption_key)): giữ khoá cũ trong trình quản lý mật khẩu.
+- Rollback code trên Vercel không lùi migration; khôi phục DB thì schema lùi theo thời điểm, nên code deploy phải tương thích schema đó ([03](03-database.md#thêm-trước-xoá-sau)).
+- Thư mục Drive và sự kiện Calendar nằm ở Google, không nằm trong DB: khôi phục DB không lùi chúng, nên có thể lệch (task trỏ tới file đã xoá, sự kiện mồ côi).
+
 ## Về sau
 
 - Domain riêng + consent screen In production: T71.
