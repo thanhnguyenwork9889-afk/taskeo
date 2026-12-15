@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T058-configured-manual-check-round` |
 | Tạo từ | `develop` @ `f0562cd` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, ba dòng gộp thành một đợt kiểm (cùng môi trường, cùng tài khoản Google thật):
@@ -92,7 +92,7 @@ Rủi ro / phụ thuộc:
 - Gắn / bỏ gắn / tạo ghi vào DB dev và Drive thật của người dùng; dữ liệu thử dọn ở cuối (thư mục thử trong thùng rác Drive).
 - Nếu không có lỗi: bước 4–6 chỉ review diff tài liệu (`layer-reviewer`), không có code.
 
-Duyệt kế hoạch: ☒ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☒ người dùng đã duyệt (2026-12-15) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
