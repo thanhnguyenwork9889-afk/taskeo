@@ -74,7 +74,7 @@ Rủi ro / phụ thuộc:
 - Client: `workspace-api.ts`, `task-files-api.ts`, `create-doc-api.ts`, `attach-doc-api.ts` gửi `Content-Type: application/json` khi có body; `drive-files-api.ts` DELETE không body.
 - Server action (`src/server/auth/actions.ts`) đã được Next kiểm Origin; `/api/auth` không đổi.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-15) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
