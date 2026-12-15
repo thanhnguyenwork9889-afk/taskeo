@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T053-csrf-protection` |
 | Tạo từ | `develop` @ `088d237` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / PATCH / DELETE" (từ ghi chú T32; phát hiện R10 của T004, R5 của T017).
@@ -36,15 +36,15 @@ Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / P
 - Route `GET` (chỉ đọc; trang khác không đọc được phản hồi vì không có CORS).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] AC1. `POST` / `PUT` / `PATCH` / `DELETE` tới một route ghi với `Sec-Fetch-Site: cross-site` (và `same-site`, `none`) → `403`, `error.code = "cross_origin_rejected"`, handler / hàm server không được gọi. Có test cho ít nhất một route mỗi method.
-- [ ] AC2. Không có `Sec-Fetch-Site`, `Origin` khác origin của app (khác host, khác scheme, khác port, `null`) → `403` cùng mã. Cùng origin → qua.
-- [ ] AC3. `Sec-Fetch-Site: same-origin` hoặc vắng cả hai header → hành vi route không đổi (toàn bộ test route hiện có vẫn xanh).
-- [ ] AC4. Request có body tới route dùng `readJson` với `Content-Type` `text/plain`, `application/x-www-form-urlencoded`, `multipart/form-data` hoặc vắng → `415`, `error.code = "unsupported_media_type"`, không ghi DB; `application/json; charset=utf-8` và `Application/JSON` → qua.
-- [ ] AC5. `GET` / `HEAD` / `OPTIONS` và `/api/auth/*` không bị kiểm (test khẳng định đi qua với `Sec-Fetch-Site: cross-site`).
-- [ ] AC6. Mọi route ghi hiện có đều được bảo vệ, và một route ghi mới không thể vô tình bỏ qua: hoặc kiểm ở proxy (test `matcher` / luồng proxy), hoặc test quét `src/app/api/**/route.ts` và đỏ khi một handler ghi không qua lớp kiểm.
-- [ ] AC7. Giao diện configured vẫn ghi được: các client gọi API ghi đều gửi `Content-Type: application/json` khi có body (test hoặc rà soát ghi ở mục 3); chế độ demo không đổi. Kiểm tay trên Preview: tạo / sửa / xoá một công việc — chờ PR.
-- [ ] AC8. Mỗi luật ở AC1, AC2, AC4, AC6 có ca đột biến: tạm phá luật → đúng test đó đỏ, ghi kết quả ở mục 3.
-- [ ] AC9. `docs/06-api.md` và `docs/04-architecture.md` mô tả luật, mã lỗi `403 cross_origin_rejected` / `415 unsupported_media_type`, và lý do không dùng CSRF token.
+- [x] AC1. `POST` / `PUT` / `PATCH` / `DELETE` tới một route ghi với `Sec-Fetch-Site: cross-site` (và `same-site`, `none`) → `403`, `error.code = "cross_origin_rejected"`, handler / hàm server không được gọi. Có test cho ít nhất một route mỗi method.
+- [x] AC2. Không có `Sec-Fetch-Site`, `Origin` khác origin của app (khác host, khác scheme, khác port, `null`) → `403` cùng mã. Cùng origin → qua.
+- [x] AC3. `Sec-Fetch-Site: same-origin` hoặc vắng cả hai header → hành vi route không đổi (toàn bộ test route hiện có vẫn xanh).
+- [x] AC4. Request có body tới route dùng `readJson` với `Content-Type` `text/plain`, `application/x-www-form-urlencoded`, `multipart/form-data` hoặc vắng → `415`, `error.code = "unsupported_media_type"`, không ghi DB; `application/json; charset=utf-8` và `Application/JSON` → qua.
+- [x] AC5. `GET` / `HEAD` / `OPTIONS` và `/api/auth/*` không bị kiểm (test khẳng định đi qua với `Sec-Fetch-Site: cross-site`).
+- [x] AC6. Mọi route ghi hiện có đều được bảo vệ, và một route ghi mới không thể vô tình bỏ qua: hoặc kiểm ở proxy (test `matcher` / luồng proxy), hoặc test quét `src/app/api/**/route.ts` và đỏ khi một handler ghi không qua lớp kiểm.
+- [x] AC7. Giao diện configured vẫn ghi được: các client gọi API ghi đều gửi `Content-Type: application/json` khi có body (test hoặc rà soát ghi ở mục 3); chế độ demo không đổi. Kiểm tay trên Preview: tạo / sửa / xoá một công việc — **chờ PR** (phần client đã rà soát ở mục 3).
+- [x] AC8. Mỗi luật ở AC1, AC2, AC4, AC6 có ca đột biến: tạm phá luật → đúng test đó đỏ, ghi kết quả ở mục 3.
+- [x] AC9. `docs/06-api.md` và `docs/04-architecture.md` mô tả luật, mã lỗi `403 cross_origin_rejected` / `415 unsupported_media_type`, và lý do không dùng CSRF token.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc · 06 API
 
@@ -52,7 +52,7 @@ Nguồn: sheet nhiệm vụ, dòng **T79** "Chống CSRF cho các route POST / P
 
 Lập bởi agent `Plan` (repo không có agent `planner`).
 
-**Vị trí lớp kiểm: `src/proxy.ts`.** Next 16 gọi proxy cho cả route handler khi `matcher` khớp, nên request bị từ chối trước khi handler được nạp (handler không chạy: AC1 bảo đảm theo cấu trúc), và route ghi mới tự được bảo vệ (AC6). Cách gọi helper trong từng route phải sửa 12 handler, test quét bằng regex dễ vỡ, và handler vẫn bị nạp. Origin của app lấy từ `request.nextUrl.origin` (trên Vercel Host là domain đang truy cập, đúng cho cả Production và Preview). Luật thuần đặt ở `src/domain` (chỉ nhận chuỗi); proxy không import `@/server/http` (`server-only`) nên dựng body lỗi dạng `ApiResponse` ngay trong proxy.
+**Vị trí lớp kiểm: `src/proxy.ts`.** Next 16 gọi proxy cho cả route handler khi `matcher` khớp, nên request bị từ chối trước khi handler được nạp (handler không chạy: AC1 bảo đảm theo cấu trúc), và route ghi mới tự được bảo vệ (AC6). Cách gọi helper trong từng route phải sửa 12 handler, test quét bằng regex dễ vỡ, và handler vẫn bị nạp. Origin của app lấy từ `request.nextUrl.origin` (trên Vercel Host là domain đang truy cập, đúng cho cả Production và Preview) — **đổi ở bước 5 (R1)**: dựng từ `X-Forwarded-Host` / `Host` bằng `appOriginFromRequest`. Luật thuần đặt ở `src/domain` (chỉ nhận chuỗi); proxy không import `@/server/http` (`server-only`) nên dựng body lỗi dạng `ApiResponse` ngay trong proxy.
 
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
@@ -155,15 +155,21 @@ Vòng 1 (`git diff 0270ba9..HEAD`, `layer-reviewer` + agent `general-purpose` đ
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Chống CSRF cho mọi route ghi của API bằng hai lớp, không dùng CSRF token.
+- **Nguồn gốc** (`src/proxy.ts`, `matcher` giờ gồm `/api`): mọi `POST` / `PUT` / `PATCH` / `DELETE` tới `/api/*` trừ `/api/auth/*` phải có `Sec-Fetch-Site: same-origin`; thiếu header đó thì `Origin` phải trùng origin của app, dựng từ `X-Forwarded-Host` / `Host` (`appOriginFromRequest`, vì Next 16 dựng `nextUrl.origin` từ địa chỉ lắng nghe); vắng cả hai thì cho qua. Bị chặn → `403 cross_origin_rejected`, route không được nạp. Áp ở mọi chế độ; proxy không bao giờ chuyển `/api` về `/login`.
+- **JSON bắt buộc** (`readJson`): `Content-Type` khác `application/json` → `415 unsupported_media_type`, không đọc body.
+- Luật thuần ở `src/domain/request-guard.ts`. Test quét mọi file `route.*` dưới `src/app/api` bắt mỗi route được xếp loại (có handler ghi → phải bị chặn; hoặc nằm trong danh sách chỉ đọc).
+- Test: 5103 (tăng từ 4886 trước nhánh); mỗi luật có ca đột biến ghi ở mục 3 và 5. Review: 3 MEDIUM + 9 LOW ở vòng đầu, sửa 3 MEDIUM + 5 LOW; vòng lại không còn CRITICAL / HIGH / MEDIUM.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** AC1–AC6, AC8, AC9 đạt (test tự động + đột biến). AC7: client đã rà soát, demo không đổi; kiểm tay trên Preview (tạo / sửa / xoá một công việc) **chờ PR**.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** `docs/06-api.md` (mục chống CSRF, mã lỗi 403 / 415, lý do không dùng token, route không body, reverse proxy), `docs/04-architecture.md` (`domain/request-guard.ts`, `proxy.ts`). Không đổi 01 / 02 / 03 (không biến môi trường, scope, migration mới).
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
 **Sheet nhiệm vụ:** dòng T79 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Kiểm tay trên Preview (AC7).
+- LOW còn lại: R8 tách test quét ra file riêng; R9 lookahead `login` của `matcher` khớp cả `/login-x` (có từ trước); R10 khẳng định `bodyUsed` ở ca 415 vắng header; RR3 comment `checkRequestOrigin`; RR4 route chỉ đọc dùng `export *` có thể giấu POST; RR6 test `Host` IPv6.
+- Rate limit, giới hạn kích thước body, security headers: T73.
