@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T056-pre-release-production-checks` |
 | Tạo từ | `develop` @ `07164b7` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu tiên: kiểm trùng Account trên Neon main, xem log build Production và Preview".
@@ -26,9 +26,9 @@ Nguồn: sheet nhiệm vụ, dòng **T121** "Trước release production đầu 
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
 - [x] Câu kiểm trùng `Account` trên Neon `main` trả 0 dòng (người dùng chạy, ghi kết quả vào mục 3).
-- [ ] Log build Production có dòng chạy `prisma migrate deploy` và build xanh (chờ release thật; ghi "chờ PR release" nếu chưa có).
-- [ ] Log build Preview của một PR có bước migrate bị bỏ qua (đối chiếu log Vercel của PR của nhiệm vụ này).
-- [ ] Kết quả, ngày kiểm, người kiểm ghi trong file này; tài liệu khớp thực tế.
+- [x] Log build Production có bước kiểm migration + `migrate deploy` và build xanh: đã có sẵn bản Production (`main` @ `2b72780`), xem mục 3.
+- [x] Log build Preview có bước migrate bị bỏ qua (bản Preview của `docs/T055-neon-backup-restore` @ `794aa98`, xem mục 3).
+- [x] Kết quả, ngày kiểm, người kiểm ghi trong file này; tài liệu khớp thực tế.
 
 **Tài liệu bị ảnh hưởng:** 03 (nếu trạng thái "chưa áp" của Production đổi), 08 (nếu log khác mô tả).
 
@@ -52,8 +52,8 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-15)
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | 2026-12-15: Claude chạy câu kiểm trùng `Account` (chỉ SELECT) trên Neon, project `taskeo`, branch mặc định `production` (tên Neon của branch `main`), database `neondb`: 0 dòng ("Statement executed successfully", không có kết quả) → migration T011 áp được | không | – | – | – | – |
-| P2 | chờ người dùng đối chiếu log Preview | không | – | – | – | – |
-| P3 | (commit sau) thêm checklist vào docs/08 mục 5 | không | – | – | – | – |
+| P2 | 2026-12-15: Claude xem log Vercel (project `taskeo`). Preview `EXWgx5P4H` (nhánh `docs/T055-neon-backup-restore`, `794aa98`): `[taskeo build] VERCEL_ENV=preview → chỉ next build, không migrate`, chỉ có `prisma generate` ở postinstall. Production `5i7ZfwRhE` (`main` @ `2b72780`, PR #22): `[taskeo build] VERCEL_ENV=production, nhánh main → kiểm migration`, `[taskeo db:check] Đã kiểm 2 migration`, `2 migrations found in prisma/migrations`, `No pending migrations to apply`, build xanh. Phát hiện: Production đã được deploy nhiều lần từ `main` (qua PR nhầm base, xem T125), nên "release production đầu tiên" thực tế đã xảy ra và T011 đã áp | không | – | – | – | – |
+| P3 | thêm checklist vào docs/08 mục 5 (`b500308`); sửa dòng "chưa áp" trong docs/03 | không | – | – | – | – |
 
 ## 4. Review code
 

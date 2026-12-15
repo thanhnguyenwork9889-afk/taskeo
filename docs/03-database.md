@@ -114,5 +114,5 @@ Mô hình dữ liệu: **Không gian → Dự án → Công việc**. Enum trong
     SELECT "userId", provider, COUNT(*) FROM "Account" GROUP BY "userId", provider HAVING COUNT(*) > 1;
     ```
 
-  - Production (Neon `main`) **chưa áp**: build Production đầu tiên sau T049 sẽ tự áp. Trước khi Merge PR release đó, chạy câu trên trên `main` (Neon → SQL Editor, branch `main`); có dòng trùng thì `migrate deploy` lỗi, build dừng, production giữ bản cũ.
+  - Production (Neon `main`) **đã áp** (T056, 2026-12-15): câu kiểm trên trả 0 dòng, và log build Production của `main` @ `2b72780` báo `2 migrations found` rồi `No pending migrations to apply`. Với migration unique / check mới về sau, vẫn chạy câu kiểm tương ứng trên `main` (Neon → SQL Editor, branch `main`) trước khi Merge PR release; có dòng trùng thì `migrate deploy` lỗi, build dừng, production giữ bản cũ.
   - `migrate dev` từ chối chạy trong shell không tương tác khi migration thêm ràng buộc unique (Prisma cảnh báo và đòi xác nhận). Khi đó sinh SQL bằng `prisma migrate diff --from-url <DIRECT_URL dev> --to-schema-datamodel prisma/schema.prisma --script`, ghi vào `prisma/migrations/<timestamp>_<tên>/migration.sql`, đọc lại rồi áp bằng `npm run db:migrate`.
