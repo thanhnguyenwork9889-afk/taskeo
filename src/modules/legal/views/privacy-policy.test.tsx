@@ -62,6 +62,12 @@ describe("PrivacyPolicy", () => {
     expect(linkTargets()).toContain(`mailto:${EMAIL}`);
   });
 
+  it("dẫn sang điều khoản sử dụng", () => {
+    render(<PrivacyPolicy />);
+
+    expect(screen.getByRole("link", { name: "Điều khoản sử dụng" }).getAttribute("href")).toBe("/terms");
+  });
+
   it("có liên kết thu hồi quyền và Google API Services User Data Policy", () => {
     render(<PrivacyPolicy />);
 

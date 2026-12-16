@@ -5,7 +5,8 @@ import { GOOGLE_SCOPES } from "@/core/google/scopes";
 import { metadata } from "./page";
 
 const readSource = (relative: string) => readFileSync(path.resolve(import.meta.dirname, relative), "utf8");
-const POLICY_SOURCE = readSource("../../modules/privacy/views/privacy-policy.tsx");
+const POLICY_SOURCE = readSource("../../modules/legal/views/privacy-policy.tsx");
+const PARTS_SOURCE = readSource("../../modules/legal/views/legal-parts.tsx");
 const PAGE_SOURCE = readSource("./page.tsx");
 
 describe("trang /privacy", () => {
@@ -18,6 +19,7 @@ describe("trang /privacy", () => {
     "nội dung không dùng %s",
     (forbidden) => {
       expect(POLICY_SOURCE).not.toContain(forbidden);
+      expect(PARTS_SOURCE).not.toContain(forbidden);
       expect(PAGE_SOURCE).not.toContain(forbidden);
     },
   );

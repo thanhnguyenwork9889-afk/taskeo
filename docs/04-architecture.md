@@ -28,7 +28,7 @@ Chiều import: `app → modules → core, shared`. `core/` và `shared/` không
 | `docs/` | Tài liệu Google Drive: liệt kê, tạo, gắn, bỏ gắn, Picker, dung lượng. | `DocsView`, hộp thoại, `useDriveFiles`…; `server.ts` |
 | `calendar/` | Trang Lịch và đọc Google Calendar. | `CalendarView`, parser URL; `server.ts` |
 | `search/` | Hộp thoại tìm kiếm Ctrl+K. | `SearchDialog`, `isSearchShortcut` |
-| `privacy/` | Trang chính sách bảo mật. | `PrivacyPolicy` |
+| `legal/` | Trang pháp lý công khai: chính sách bảo mật, điều khoản sử dụng. | `PrivacyPolicy`, `TermsOfService` |
 
 Mỗi module chỉ tạo thư mục con nó cần: `components/`, `views/`, `hooks/`, `store/`, `services/` (hàm thuần, gọi API, mapper) và `services/server/` (Prisma, Google; đầu file có `import "server-only"`).
 
@@ -41,7 +41,7 @@ Tách hai cửa vì một barrel chung sẽ kéo Prisma vào bundle client. Tron
 
 API route nạp `server.ts` bằng `await import()` sau khi qua kiểm đăng nhập. **Đừng import tĩnh giá trị** từ `server.ts`: nó kéo Prisma vào cả chế độ demo. Hằng và mã lỗi route cần đọc tĩnh đặt ở `shared/constants/`.
 
-Module được phụ thuộc module khác nhưng không tạo vòng. Hiện tại: `workspace`, `auth`, `privacy` không phụ thuộc module nào; `docs` → `auth`, `workspace`; `tasks` → `auth`, `docs`, `workspace`; `dashboard`, `search` → `auth`, `docs`, `workspace`; `calendar` → `auth`, `tasks`, `workspace`; `projects`, `spaces` → `docs`, `tasks`, `workspace`; `shell` → `auth`, `docs`, `search`, `workspace` và không module nào import nó.
+Module được phụ thuộc module khác nhưng không tạo vòng. Hiện tại: `workspace`, `auth`, `legal` không phụ thuộc module nào; `docs` → `auth`, `workspace`; `tasks` → `auth`, `docs`, `workspace`; `dashboard`, `search` → `auth`, `docs`, `workspace`; `calendar` → `auth`, `tasks`, `workspace`; `projects`, `spaces` → `docs`, `tasks`, `workspace`; `shell` → `auth`, `docs`, `search`, `workspace` và không module nào import nó.
 
 ## Quy tắc import
 
@@ -87,7 +87,7 @@ Lỗi của Prisma, Auth.js hay Google có thể lặp lại nội dung người
 ### app
 
 - **`app/(auth)/login/`** — Trang đăng nhập
-- **`app/privacy/`** — Chính sách bảo mật công khai (T050), ngoài (app) nên không cần đăng nhập
+- **`app/privacy/`**, **`app/terms/`** — Chính sách bảo mật (T050) và điều khoản sử dụng (T061) công khai, ngoài (app) nên không cần đăng nhập
 - **`app/(app)/`** — Layout có sidebar + các trang; layout chỉ render AppShell với getViewer(). Bảy page.tsx bọc nội dung client trong <PageGate> (T032); /docs và /calendar (generateMetadata đọc ?type= / ?view=&date=) render thêm <RequestTimeMarker /> **cạnh** PageGate để khai trang có dữ liệu theo request — cacheComponents đòi điều này, và marker lồng trong PageGate thì lúc prerender không được render. pages-gated.test.ts quét mã nguồn để giữ hai luật đó; not-found.tsx / error.tsx nằm trong slot children mà không có PageGate nên không được đọc useUI() / useWorkspace()
 - **`app/(app)/error.tsx`** — Error boundary trong khung app (T026): giữ sidebar / topbar, chữ từ ERROR_BOUNDARY_LABELS, nút Thử lại gọi retry() (Next 16.3+); không bao giờ hiện error.message
 - **`app/global-error.tsx`** — Lưới cuối khi root layout lỗi: tự có <html lang="vi"><body>, tự import globals.css; cùng khối shared/components/ui/error-fallback.tsx
@@ -106,7 +106,7 @@ Lỗi của Prisma, Auth.js hay Google có thể lặp lại nội dung người
 - **`app/api/drive/picker-token/`** — Access token + developer key + app ID cho Google Picker (gọi modules/docs/services/server/picker-token)
 - **`app/api/calendar/today/`** — Sự kiện hôm nay của lịch primary (gọi modules/calendar/services/server/calendar-events)
 - **`app/api/calendar/events/`** — Sự kiện lịch primary trong một khoảng ngày, tối đa 42 ngày (gọi modules/calendar/services/server/calendar-events)
-- **`proxy.ts`** — Trang: chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth); công khai thêm đúng đường dẫn /privacy. `/api/*` (T053): không bao giờ chuyển về /login; request ghi (POST / PUT / PATCH / DELETE, trừ /api/auth/*) khác nguồn gốc → 403 cross_origin_rejected trước khi nạp route, ở mọi chế độ
+- **`proxy.ts`** — Trang: chuyển về /login khi chưa có cookie phiên (chỉ khi bật auth); công khai thêm đúng hai đường dẫn /privacy và /terms. `/api/*` (T053): không bao giờ chuyển về /login; request ghi (POST / PUT / PATCH / DELETE, trừ /api/auth/*) khác nguồn gốc → 403 cross_origin_rejected trước khi nạp route, ở mọi chế độ
 
 ### core
 
@@ -237,9 +237,9 @@ Ghi chú dưới đây viết khi các phần này còn chung một thư mục, 
 
 - **`modules/search/services/search-entries.ts`** — Dữ liệu nghiệp vụ → SearchEntry + đích nhảy tới (T023): TASK_QUERY_PARAM (nguồn duy nhất, modules/tasks/services/task-param.ts nhập lại), href encode id, searchEntriesFromWorkspace / searchEntriesFromApi. File chỉ mở được khi url là liên kết Drive https hợp lệ (isDriveUrl của validation.ts), ngược lại target "none" kèm lý do đọc được để hộp thoại notify. Kiểu SearchNamedRecord khai theo **cấu trúc** ở đây vì NamedOption thuộc modules/docs và phần thuần này không phụ thuộc module đó
 
-### modules/privacy
+### modules/legal
 
-- **Giao diện** (`views/`, `components/`, `hooks/`, `services/`) — privacy-policy.tsx nội dung trang /privacy (T050), server component tĩnh; đổi scope / dữ liệu lưu / cách ngắt kết nối thì sửa trang và ngày hiệu lực
+- **Giao diện** (`views/`, `components/`, `hooks/`, `services/`) — privacy-policy.tsx nội dung trang /privacy (T050), terms-of-service.tsx nội dung trang /terms (T061), legal-parts.tsx phần trình bày và email liên hệ dùng chung; server component tĩnh. Đổi scope / dữ liệu lưu / cách ngắt kết nối thì sửa hai trang (nếu bị ảnh hưởng) và ngày hiệu lực
 
 ### test
 

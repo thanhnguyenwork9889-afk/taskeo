@@ -55,6 +55,22 @@ describe("proxy: đường dẫn công khai /privacy", () => {
   });
 });
 
+describe("proxy: đường dẫn công khai /terms", () => {
+  it.each(ALL_MODES)("cho qua /terms không cookie ở chế độ %s", (mode) => {
+    expectPass(run(mode, "/terms"));
+  });
+
+  it.each(ALL_MODES)("vẫn cho qua khi có query string ở chế độ %s", (mode) => {
+    expectPass(run(mode, "/terms?lang=en"));
+  });
+
+  describe.each(BLOCKING_MODES)("chế độ %s", (mode) => {
+    it.each(["/terms-x", "/terms/x", "/Terms"])("chuyển %s về /login khi không có cookie", (urlPath) => {
+      expectLoginRedirect(run(mode, urlPath));
+    });
+  });
+});
+
 describe("proxy: cookie phiên", () => {
   it.each(AUTH_SESSION_COOKIE_NAMES)("configured có cookie %s thì cho qua", (name) => {
     expectPass(run("configured", "/tasks", name));
