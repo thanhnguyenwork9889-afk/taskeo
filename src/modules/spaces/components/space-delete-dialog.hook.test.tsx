@@ -28,18 +28,9 @@ function renderDelete(options: { isDemo: boolean }) {
   );
 }
 
-const driveFile = (id: string) => ({
-  id,
-  name: `Tài liệu ${id}`,
-  kind: "doc",
-  url: `https://docs.google.com/document/d/${id}/edit`,
-  modifiedAt: "2026-11-30T09:00:00.000Z",
-  spaceId: "s1",
-  projectId: null,
-  spaceName: "Marketing",
-  projectName: null,
-  shortcut: false,
-});
+const COUNTS_PATH = "/api/files/counts";
+const countsResponse = (spaces: Record<string, { count: number; capped: boolean }>) =>
+  jsonResponse({ data: { spaces, projects: {} }, error: null });
 
 const docsItem = () => screen.getAllByRole("listitem").find((li) => /tài liệu/.test(li.textContent ?? ""));
 
@@ -63,17 +54,30 @@ describe("SpaceDeleteDialog · thư mục Drive (T036)", () => {
 });
 
 describe("SpaceDeleteDialog · số tài liệu và câu chữ Drive (T117 · T119)", () => {
-  it("configured: số tài liệu lấy từ Drive (3), không phải số store (0)", async () => {
-    fakeWorkspaceApi((url) =>
-      url.startsWith("/api/files") ? jsonResponse({ data: { files: ["a", "b", "c"].map(driveFile) } }) : undefined,
-    );
+  it("configured: số tài liệu lấy từ /api/files/counts (3), không phải số store (0); một request", async () => {
+    const api = fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 3, capped: false } }) : undefined));
     await renderDelete({ isDemo: false });
 
     await waitFor(() => expect(docsItem()).toHaveTextContent("3 tài liệu"));
+    expect(api.fetchMock.mock.calls.filter(([input]) => String(input).startsWith("/api/files"))).toHaveLength(1);
+  });
+
+  it("configured: capped → 'N+ tài liệu'", async () => {
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 100, capped: true } }) : undefined));
+    await renderDelete({ isDemo: false });
+
+    await waitFor(() => expect(docsItem()).toHaveTextContent("100+ tài liệu"));
+  });
+
+  it("configured: không gian thiếu khỏi counts → '–', không hiện 0", async () => {
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({}) : undefined));
+    await renderDelete({ isDemo: false });
+
+    await waitFor(() => expect(docsItem()).toHaveTextContent("– tài liệu"));
   });
 
   it("configured: API lỗi 401 → '–', không hiện 0", async () => {
-    fakeWorkspaceApi((url) => (url.startsWith("/api/files") ? errorResponse(401, "unauthorized") : undefined));
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? errorResponse(401, "unauthorized") : undefined));
     await renderDelete({ isDemo: false });
 
     await waitFor(() => expect(docsItem()).toHaveTextContent("– tài liệu"));

@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useViewer } from "@/shared/components/layout/ui-context";
-import { ScopedDriveFileCount } from "./scoped-drive-files";
-import type { DriveFileScope } from "../services/scoped-drive-files-state";
+import { driveFileCountsQueryOptions } from "../services/drive-file-counts-api";
+import { scopedCountLabel, type DriveFileScope } from "../services/scoped-drive-files-state";
 
 const NO_COUNT = "–";
 
@@ -14,8 +15,9 @@ interface ScopedDocCountProps {
 }
 
 /**
- * Số đếm tài liệu của một không gian / dự án ở badge / thẻ thống kê (T034): demo → `demo` (store),
- * configured → số file Drive ("–" khi chưa có dữ liệu). `useViewer()` có thể treo nên tự bọc
+ * Số đếm tài liệu của một không gian / dự án ở badge / thẻ thống kê (T034, T117): demo → `demo` (store),
+ * configured → số file Drive từ MỘT request `GET /api/files/counts` dùng chung cho mọi chỗ hiện số
+ * ("–" khi đang tải / lỗi / chưa kết nối / thiếu; "N+" khi chạm trần). `useViewer()` có thể treo nên tự bọc
  * `<Suspense fallback="–">`.
  */
 export function ScopedDocCount(props: ScopedDocCountProps) {
@@ -27,6 +29,15 @@ export function ScopedDocCount(props: ScopedDocCountProps) {
 }
 
 function ScopedDocCountBranch({ scope, demo }: ScopedDocCountProps) {
-  const { isDemo } = useViewer();
-  return isDemo ? demo : <ScopedDriveFileCount scope={scope} />;
+  const { isDemo, driveConnected } = useViewer();
+  return isDemo ? demo : <DriveCountText scope={scope} enabled={driveConnected} />;
+}
+
+function DriveCountText({ scope, enabled }: { scope: DriveFileScope; enabled: boolean }) {
+  const { data } = useQuery({
+    ...driveFileCountsQueryOptions(),
+    enabled,
+    select: (counts) => scopedCountLabel(counts, scope),
+  });
+  return data ?? NO_COUNT;
 }

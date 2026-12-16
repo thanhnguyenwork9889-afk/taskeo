@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DriveFileItem } from "@/shared/types/types";
-import { deferred, jsonResponse } from "@/test/fake-picker";
+import { deferred, errorResponse, jsonResponse } from "@/test/fake-picker";
 import { fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
@@ -19,6 +19,7 @@ vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() 
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
 const FILES_PATH = "/api/files";
+const COUNTS_PATH = "/api/files/counts";
 
 const PLAN: DriveFileItem = {
   id: "f1",
@@ -36,9 +37,24 @@ const LINKED: DriveFileItem = { ...PLAN, id: "f2", name: "Bảng giá", kind: "s
 
 const filesResponse = (files: DriveFileItem[]) => jsonResponse({ data: { files } });
 
-function stubApi(handler: () => Response | Promise<Response> = () => filesResponse([PLAN, LINKED])) {
-  return fakeWorkspaceApi((url) => (url.startsWith(FILES_PATH) ? handler() : undefined));
+type CountEntry = { count: number; capped: boolean };
+const countsResponse = (projects: Record<string, CountEntry>) => jsonResponse({ data: { spaces: {}, projects }, error: null });
+
+/** Server giả: workspace + `/api/files` (danh sách) theo `handler` + `/api/files/counts` theo `counts`. */
+function stubApi(
+  handler: () => Response | Promise<Response> = () => filesResponse([PLAN, LINKED]),
+  counts: () => Response | Promise<Response> = () => countsResponse({ p1: { count: 2, capped: false } }),
+) {
+  return fakeWorkspaceApi((url) => {
+    if (url === COUNTS_PATH) return counts();
+    return url.startsWith(FILES_PATH) ? handler() : undefined;
+  });
 }
+
+const listUrls = (api: ReturnType<typeof stubApi>) =>
+  api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(`${FILES_PATH}?`));
+const countUrls = (api: ReturnType<typeof stubApi>) =>
+  api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url === COUNTS_PATH);
 
 const docsSection = () => screen.getByRole("heading", { name: "Tài liệu dự án" }).closest("section") as HTMLElement;
 /** Badge số đếm cạnh tiêu đề khối. */
@@ -55,24 +71,54 @@ describe("ProjectDetail · Tài liệu dự án (configured)", () => {
     const plan = await screen.findByRole("link", { name: /Kế hoạch quý/ }, { timeout: 5000 });
     expect(within(plan).getByText("Tài liệu Drive")).toBeInTheDocument();
     expect(within(screen.getByRole("link", { name: /Bảng giá/ })).getByText("Gắn từ Drive")).toBeInTheDocument();
-    const urls = api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(FILES_PATH));
-    expect(new Set(urls)).toEqual(new Set(["/api/files?projectId=p1&limit=100"]));
+    expect(new Set(listUrls(api))).toEqual(new Set(["/api/files?projectId=p1&limit=100"]));
   });
 
-  it("badge khối + 'N tài liệu' ở header: '–' khi đang tải, rồi số file", async () => {
+  it("badge khối + 'N tài liệu' ở header: '–' khi đang tải, rồi số từ counts (một request counts)", async () => {
     params.id = "p1";
     const later = deferred<Response>();
-    stubApi(() => later.promise);
+    const api = stubApi(undefined, () => later.promise);
     await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
     await screen.findByRole("heading", { name: "Ra mắt" });
 
     await waitFor(() => expect(headerCount()).toHaveTextContent(/^– tài liệu$/));
     expect(docsBadge()).toHaveTextContent(/^–$/);
 
-    await act(async () => later.resolve(filesResponse([PLAN, LINKED])));
+    await act(async () => later.resolve(countsResponse({ p1: { count: 2, capped: false } })));
 
     await waitFor(() => expect(headerCount()).toHaveTextContent(/^2 tài liệu$/));
     expect(docsBadge()).toHaveTextContent(/^2$/);
+    expect(countUrls(api)).toHaveLength(1);
+  });
+
+  it("capped → 'N+' ở header và badge", async () => {
+    params.id = "p1";
+    stubApi(undefined, () => countsResponse({ p1: { count: 100, capped: true } }));
+    await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
+
+    await waitFor(() => expect(headerCount()).toHaveTextContent(/^100\+ tài liệu$/));
+    expect(docsBadge()).toHaveTextContent(/^100\+$/);
+  });
+
+  it("dự án thiếu khỏi counts → '–', danh sách vẫn hiện từ /api/files", async () => {
+    params.id = "p1";
+    const api = stubApi(undefined, () => countsResponse({}));
+    await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
+
+    await screen.findByRole("link", { name: /Kế hoạch quý/ });
+    await waitFor(() => expect(countUrls(api)).toHaveLength(1));
+    expect(headerCount()).toHaveTextContent(/^– tài liệu$/);
+    expect(docsBadge()).toHaveTextContent(/^–$/);
+  });
+
+  it("counts lỗi 401 → '–', không phải 0", async () => {
+    params.id = "p1";
+    const api = stubApi(undefined, () => errorResponse(401, "unauthorized"));
+    await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
+
+    await screen.findByRole("link", { name: /Kế hoạch quý/ });
+    await waitFor(() => expect(countUrls(api)).toHaveLength(1));
+    expect(headerCount()).toHaveTextContent(/^– tài liệu$/);
   });
 
   it("nút Tạo / Gắn trong khối truyền spaceId + projectId", async () => {

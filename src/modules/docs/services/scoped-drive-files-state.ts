@@ -1,6 +1,5 @@
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileCount, DriveFileCounts, DriveFileItem } from "@/shared/types/types";
 import type { DriveFilesParams } from "./drive-files-api";
-import type { DriveFilesViewState } from "./drive-files-state";
 
 // Phần thuần của khối file Drive theo phạm vi (T034): tham số truy vấn, dòng phụ, chuỗi số đếm.
 
@@ -28,8 +27,19 @@ export function scopedFileSubtitle(file: DriveFileItem, scope: DriveFileScope): 
   return file.shortcut ? "Gắn từ Drive" : "Tài liệu Drive";
 }
 
-/** Số đếm tài liệu: có dữ liệu → tổng (chạm giới hạn → "100+"); chưa có dữ liệu → "–". */
-export function driveFileCountLabel(state: DriveFilesViewState, total: number): string {
-  if (state !== "list" && state !== "empty") return NO_COUNT;
-  return total >= SCOPED_FILES_LIMIT ? `${SCOPED_FILES_LIMIT}+` : String(total);
+/** Nhãn của một số đếm: chạm trần ("capped") → "N+"; chưa có (undefined) → "–". */
+export function countLabel(entry: DriveFileCount | undefined): string {
+  if (!entry) return NO_COUNT;
+  return entry.capped ? `${entry.count}+` : String(entry.count);
+}
+
+/**
+ * Nhãn số đếm của một phạm vi từ bản đồ số đếm: không gian → `counts.spaces[id]`, dự án →
+ * `counts.projects[id]`. Thiếu khỏi bản đồ (không gian bị bỏ vì vượt trần) / chưa có dữ liệu → "–";
+ * chạm trần → "N+". Chỉ dùng khi query đã thành công; đang tải / lỗi / chưa kết nối do nơi gọi hiện "–".
+ */
+export function scopedCountLabel(counts: DriveFileCounts | undefined, scope: DriveFileScope): string {
+  if (!counts) return NO_COUNT;
+  const [map, id] = scope.kind === "space" ? [counts.spaces, scope.spaceId] : [counts.projects, scope.projectId];
+  return countLabel(Object.hasOwn(map, id) ? map[id] : undefined);
 }

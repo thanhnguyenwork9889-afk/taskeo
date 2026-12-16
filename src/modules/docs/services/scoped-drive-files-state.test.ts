@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { driveFilesQueryKey } from "@/shared/constants/query-keys";
-import type { DriveFileItem } from "@/shared/types/types";
-import type { DriveFilesViewState } from "./drive-files-state";
+import type { DriveFileCounts, DriveFileItem } from "@/shared/types/types";
 import {
-  driveFileCountLabel,
+  scopedCountLabel,
   SCOPED_FILES_LIMIT,
   scopedDriveFilesParams,
   scopedFileSubtitle,
@@ -76,23 +75,34 @@ describe("scopedFileSubtitle", () => {
   });
 });
 
-describe("driveFileCountLabel", () => {
-  it.each<[DriveFilesViewState, number, string]>([
-    ["list", 3, "3"],
-    ["list", 99, "99"],
-    ["list", 100, "100+"],
-    ["empty", 0, "0"],
-    ["loading", 0, "–"],
-    ["loading", 5, "–"],
-    ["error", 0, "–"],
-    ["error", 4, "–"],
-    ["connect", 2, "–"],
-    ["demo", 7, "–"],
-  ])("%s, tổng %i → %s", (state, total, expected) => {
-    expect(driveFileCountLabel(state, total)).toBe(expected);
+describe("scopedCountLabel", () => {
+  const space = (id: string): DriveFileScope => ({ kind: "space", spaceId: id });
+  const project = (id: string): DriveFileScope => ({ kind: "project", projectId: id });
+  const counts: DriveFileCounts = {
+    spaces: { s1: { count: 3, capped: false }, s2: { count: 100, capped: true }, s0: { count: 0, capped: false } },
+    projects: { p1: { count: 7, capped: false } },
+  };
+
+  it("không gian có số → số đó; capped → 'N+'; 0 → '0'", () => {
+    expect(scopedCountLabel(counts, space("s1"))).toBe("3");
+    expect(scopedCountLabel(counts, space("s2"))).toBe("100+");
+    expect(scopedCountLabel(counts, space("s0"))).toBe("0");
   });
 
-  it("rỗng sau lọc tìm kiếm nhưng tổng còn file → vẫn hiện tổng", () => {
-    expect(driveFileCountLabel("empty", 4)).toBe("4");
+  it("dự án đọc từ projects, không lẫn với spaces", () => {
+    expect(scopedCountLabel(counts, project("p1"))).toBe("7");
+    expect(scopedCountLabel(counts, project("s1"))).toBe("–");
+  });
+
+  it("thiếu khỏi bản đồ (bị bỏ vì vượt trần) → '–'", () => {
+    expect(scopedCountLabel(counts, space("zzz"))).toBe("–");
+  });
+
+  it("id trùng tên thuộc tính của Object (constructor) → '–'", () => {
+    expect(scopedCountLabel(counts, space("constructor"))).toBe("–");
+  });
+
+  it("chưa có dữ liệu → '–'", () => {
+    expect(scopedCountLabel(undefined, space("s1"))).toBe("–");
   });
 });
