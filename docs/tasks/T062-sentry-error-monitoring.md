@@ -1,0 +1,118 @@
+# T062 · Theo dõi lỗi server và client bằng Sentry
+
+| | |
+|---|---|
+| Nhánh | `feat/T062-sentry-error-monitoring` |
+| Tạo từ | `develop` @ `c9ecb85` |
+| Trạng thái | 2-plan |
+| Ngày tạo | 2026-12-16 |
+
+Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
+
+## 1. Docs – yêu cầu
+
+**Mục tiêu:** lỗi không lường trước ở server và trình duyệt được gửi về Sentry để biết mà sửa, và sự kiện gửi đi không mang token, email hay nội dung người dùng.
+
+**Hiện trạng (đã đọc code):**
+- Chưa có `instrumentation.ts` / `instrumentation-client.ts`, chưa có phụ thuộc Sentry.
+- Server: lỗi 500 của API đi qua `handleUnexpected` (`core/http/api-response.ts`), việc chạy sau response qua `keepAliveAfterResponse`, lỗi Auth.js qua `logAuthError`. Cả ba chỉ log `console.error` (T051).
+- Client: `app/(app)/error.tsx` và `app/global-error.tsx` cố ý không đọc `error`, nên lỗi render ở trình duyệt không được ghi ở đâu.
+- Trang `/privacy` hiện nói không có công cụ phân tích và chỉ kể Vercel, Neon là nhà cung cấp hạ tầng.
+
+**Phạm vi:**
+- `@sentry/nextjs`, chỉ theo dõi lỗi.
+- Server (Node và Edge): lỗi Next bắt được (`onRequestError`) và lỗi app đã tự bắt ở ba chỗ nêu trên.
+- Client: lỗi không bắt, promise bị reject, lỗi tới hai error boundary.
+- Bộ lọc trước khi gửi theo **danh sách cho phép**, cùng luật T051: chỉ tên / mã lỗi, vị trí trong code, ngữ cảnh do code đặt, môi trường và phiên bản. Bỏ message, user, request (header, cookie, body, query), breadcrumb, extra.
+- Không đặt `NEXT_PUBLIC_SENTRY_DSN` thì Sentry tắt hẳn (demo, test, máy local).
+- Trang `/privacy` (mục 1, mục log, tóm tắt tiếng Anh, ngày hiệu lực), `.env*.example`, docs 01 / 04 / 08.
+
+**Ngoài phạm vi:**
+- Tracing / hiệu năng, Session Replay, Sentry Logs, khảo sát người dùng.
+- Upload source map (cần `SENTRY_AUTH_TOKEN`): stack phía client sẽ ở dạng đã nén.
+- Chuyển request Sentry qua domain của app (tunnel).
+- Route `/api/health` và uptime (sheet T64).
+- Tạo tài khoản / project Sentry, đặt biến trên Vercel, bật cảnh báo email: **người dùng tự làm**.
+
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+- [ ] AC1 — Không có DSN: SDK không khởi tạo, không request nào tới Sentry, 4 lệnh chạy được mà không cần biến Sentry nào.
+- [ ] AC2 — Sự kiện có message, user, header, cookie, body, query, breadcrumb, extra chứa email / token / tiêu đề công việc: sau bộ lọc không chuỗi nào còn lại; có test.
+- [ ] AC3 — Sự kiện sau lọc vẫn có tên lỗi, mã lỗi (vd `P2002`) nếu có, vị trí trong code và ngữ cảnh; có test.
+- [ ] AC4 — Lỗi 500 của API, lỗi việc sau response và lỗi Auth.js được gửi đúng một lần; phản hồi HTTP và log `console` không đổi; có test.
+- [ ] AC5 — Lỗi server Next tự bắt được gửi qua `onRequestError`; có test.
+- [ ] AC6 — Lỗi tới hai error boundary được gửi; giao diện vẫn không hiện message / stack; có test.
+- [ ] AC7 — Trang `/privacy` khớp hành vi mới; docs và `.env*.example` có biến mới.
+- [ ] AC8 — Với DSN thật trên Preview: một lỗi thử server và một lỗi thử client hiện trên Sentry, không có email / token / nội dung (chờ PR, cần người dùng tạo project Sentry).
+
+**Tài liệu bị ảnh hưởng:** 01 môi trường · 04 kiến trúc · 08 deploy.
+
+## 2. Kế hoạch từng phần
+
+Thiết kế: bộ lọc là hàm thuần dùng chung server / client, dựng event mới theo danh sách cho phép (không xoá dần từng trường). Regex tên / mã lỗi của T051 tách khỏi `core/error-summary.ts` (file `server-only`) để client dùng được.
+
+| Phần | Việc | File | Agent | Test cần viết |
+|---|---|---|---|---|
+| P1 | Cài `@sentry/nextjs@11.27.0` (ghim bản); kiểm API thật trong `node_modules` (`sendDefaultPii` / `dataCollection`, tắt tracing, lọc integrations, `captureRequestError`, có cần `withSentryConfig`, entry Node / Edge, `isInitialized`), ghi kết luận vào mục 3 | `package.json`, `package-lock.json` | tự làm | không; chạy 4 lệnh khi chưa đặt biến Sentry |
+| P2 | Tách mẫu tên / mã lỗi và hàm đọc `code` / `errorCode` sang file thuần | `shared/utils/error-fields.ts`, `core/error-summary.ts` | api-builder | `error-fields.test.ts`; test cũ giữ nguyên |
+| P3 | `resolveSentryDsn` / `sentryDsn()`: rỗng hoặc không phải `https:` → tắt; phiên bản từ `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` | `core/env.ts` | google-integrator | `env.test.ts`; chế độ auth không đổi |
+| P4 | `filterSentryEvent(event, hint)`: giữ tên / mã lỗi, frame (bỏ query), tag trong danh sách cố định; bỏ mọi thứ còn lại; breadcrumb luôn `null` | `shared/utils/sentry-event-filter.ts` | feature-builder | AC2, AC3, lỗi lồng, giá trị không phải `Error` |
+| P5 | Options và khởi tạo: không DSN → không `init`; không tracing, không replay, không logs, `sendDefaultPii: false` | `core/monitoring/sentry-options.ts`, `init.ts` | api-builder | `sentry-options.test.ts`, `init.test.ts` (AC1) |
+| P6 | `register()` và `onRequestError` (request đã bỏ header, cookie, query) | `src/instrumentation.ts`, `core/monitoring/request-error.ts` | api-builder | `request-error.test.ts` (AC5) |
+| P7 | `reportServerError` (server-only, không ném), gắn vào `handleUnexpected`; thêm vào luật ranh giới eslint | `core/monitoring/report-server-error.ts`, `core/http/api-response.ts`, `eslint.config.mjs` | api-builder | test reporter, `api-response.test.ts` (AC4) |
+| P8 | Gắn reporter vào việc sau response và lỗi Auth.js | `core/google/after-response.ts`, `core/auth/auth-logger.ts` | google-integrator | hai file test tương ứng (AC4) |
+| P9 | Khởi tạo client và gửi lỗi từ hai error boundary, giao diện không đổi | `src/instrumentation-client.ts`, `core/monitoring/report-client-error.ts`, `app/(app)/error.tsx`, `app/global-error.tsx` | feature-builder | test hai boundary, `report-client-error.test.ts` (AC6) |
+| P10 | Trang `/privacy`: nêu Sentry, mục log, tóm tắt tiếng Anh, ngày hiệu lực | `modules/legal/views/privacy-policy.tsx` | feature-builder | `privacy-policy.test.tsx` (AC7) |
+| P11 | Biến `NEXT_PUBLIC_SENTRY_DSN` và hướng dẫn | `.env.example`, `.env.production.example`, `docs/01`, `04`, `08` | tự làm | không |
+
+Sau khi mở PR (chờ người dùng tạo project Sentry, đặt DSN): gây một lỗi thử ở server và client trên Preview (AC8).
+
+Rủi ro / phụ thuộc:
+- SDK v11 mới: tên option phải kiểm ở P1 trước khi viết P5–P9.
+- Đề xuất không bọc `withSentryConfig` (không upload source map); nếu bắt buộc thì `telemetry: false` và kiểm build Turbopack / `cacheComponents`.
+- SDK Node tự dựng OpenTelemetry, patch http / fetch: kiểm prerender khi build.
+- Không DSN thì không request, nhưng trình duyệt vẫn tải mã SDK (cần import tĩnh để bắt lỗi trước hydration).
+- Gửi đúng một lần: lỗi Auth.js có thể qua cả `logAuthError` lẫn `onRequestError`; kiểm ở P8.
+- `NEXT_PUBLIC_*` nhúng lúc build: đổi DSN trên Vercel phải build lại.
+
+Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | | | | | | |
+
+## 4. Review code
+
+Reviewer đã chạy:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | | | | |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa / bỏ qua: lý do | |
+
+Kết quả 4 lệnh sau khi sửa:
+
+## 6. Review lại
+
+Vòng 1:
+
+## 7. Final
+
+**Tóm tắt:**
+
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+
+**Tài liệu đã cập nhật:**
+
+**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+
+**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+
+**Việc để sau:**
+-
