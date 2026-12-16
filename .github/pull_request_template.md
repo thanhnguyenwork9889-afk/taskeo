@@ -15,11 +15,10 @@
 
 - [ ] `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` xanh (kết quả ở mục 3 / 7 file nhiệm vụ)
 - [ ] Test case chạy tay:
-- Preview: <!-- link Vercel gắn vào PR; chưa dựng Preview thì ghi "kiểm ở máy" -->
 
 ## Trước khi merge
 
-- [ ] Đạt tiêu chí nghiệm thu trong file nhiệm vụ (cái chỉ kiểm được trên Preview / sau merge đã ghi rõ)
+- [ ] Đạt tiêu chí nghiệm thu trong file nhiệm vụ (cái chỉ kiểm được sau merge / trên production đã ghi rõ)
 - [ ] Đã review (bước 4–6), hết CRITICAL / HIGH
 - [ ] Tự đọc tab *Files changed*: không còn code chết, `console.log`, TODO vô chủ
 - [ ] Không có secret, token trong diff; biến bí mật không ra client
