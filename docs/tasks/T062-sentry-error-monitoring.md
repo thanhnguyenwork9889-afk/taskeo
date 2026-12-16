@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T062-sentry-error-monitoring` |
 | Tạo từ | `develop` @ `c9ecb85` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
@@ -142,7 +142,16 @@ Kết quả 4 lệnh sau khi sửa: typecheck, lint, test (5649), build đều x
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (diff `4597366..af63a43`): security-reviewer (Approve), typescript-reviewer kiêm quy ước lớp. Không còn CRITICAL / HIGH.
+
+Đã sửa thêm: regex `(error: …)` chậm bậc hai với message rất lớn; bỏ gửi `InvalidCallbackUrl`; luật eslint cho `init-server` / `flush`; docs 04, 08.
+
+Chấp nhận, không sửa:
+- `CallbackRouteError` / `InvalidCheck` người ngoài tạo được (cũng báo lỗi cấu hình thật): bật Spike Protection (docs/08 mục 10).
+- Code tự nối thêm vào `error.stack` (hoặc đổi `message` sau khi đã đọc `stack`) thì dòng nối thêm có thể lọt; không có chỗ nào trong `src/` làm vậy.
+- Mất frame thật khi tên lỗi có dấu `-` hoặc đường dẫn nằm trong message (đánh đổi về phía an toàn).
+- Phản hồi lỗi có thể trễ thêm tối đa 2 giây khi Sentry không phản hồi.
+- Luật "message kết thúc ở đâu trong stack" có hai bản (`error-summary.ts` và bộ lọc).
 
 ## 7. Final
 
