@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T063-drop-vercel-preview` |
 | Tạo từ | `develop` @ `7100068` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: không có dòng trong sheet (người dùng đề nghị; dòng T63 "Tách môi trường Preview / Production" đã `Xong` ở T045).
@@ -49,7 +49,7 @@ Rủi ro / phụ thuộc:
 - Gỡ code mà không đặt `redirectProxyUrl: ""` thì Auth.js vẫn tự đọc `AUTH_REDIRECT_PROXY_URL` từ env (`@auth/core/lib/utils/env.js:39`).
 - Worktree chưa có `node_modules`: cần `npm install` trước 4 lệnh.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-16), gồm gỡ code redirect proxy
 
 ## 3. Thực hiện + kiểm thử
 
