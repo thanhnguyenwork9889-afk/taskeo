@@ -55,11 +55,13 @@ function guardApiRequest(request: NextRequest): NextResponse {
   return NextResponse.next();
 }
 
+// Trang chính sách bảo mật và điều khoản công khai ở mọi chế độ (Google cần đọc được cho consent
+// screen). Khớp chính xác cả pathname, không dùng tiền tố, để không mở thêm đường dẫn nào.
+const PUBLIC_PATHS: readonly string[] = ["/privacy", "/terms"];
+
 export function proxy(request: NextRequest) {
   if (isApiPath(request.nextUrl.pathname)) return guardApiRequest(request);
-  // Trang chính sách bảo mật công khai ở mọi chế độ (Google cần đọc được cho consent screen).
-  // Khớp chính xác, không dùng tiền tố, để không mở thêm đường dẫn nào.
-  if (request.nextUrl.pathname === "/privacy") return NextResponse.next();
+  if (PUBLIC_PATHS.includes(request.nextUrl.pathname)) return NextResponse.next();
   const mode = getAuthMode();
   if (mode === "demo") return NextResponse.next();
   const hasSession = AUTH_SESSION_COOKIE_NAMES.some((name) => request.cookies.has(name));
