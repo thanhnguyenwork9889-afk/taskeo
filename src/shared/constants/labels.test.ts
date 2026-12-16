@@ -6,6 +6,7 @@ import {
   CALENDAR_TRUNCATED_NOTE,
   CALENDAR_VIEW_LABEL,
   CALENDAR_WEEKDAYS,
+  REVOKED_GRANT_MESSAGE,
   SEARCH_GROUP_LABEL,
   TARGET_MISSING_LABEL,
   calendarTruncatedNote,
@@ -118,5 +119,14 @@ describe("ghi chú lịch bị cắt (T038)", () => {
   it("câu trên trang Lịch lấy số từ RANGE_EVENTS_LIMIT", () => {
     expect(CALENDAR_TRUNCATED_NOTE).toBe(calendarTruncatedNote(RANGE_EVENTS_LIMIT));
     expect(CALENDAR_TRUNCATED_NOTE).toContain(String(RANGE_EVENTS_LIMIT));
+  });
+});
+
+describe("câu báo quyền Google bị thu hồi (T060 · R13)", () => {
+  it("có câu riêng cho từng loại, nhắc kết nối lại", () => {
+    expect(REVOKED_GRANT_MESSAGE.drive).toContain("Google Drive");
+    expect(REVOKED_GRANT_MESSAGE.calendar).toContain("Google Calendar");
+    expect(REVOKED_GRANT_MESSAGE.drive).toContain("kết nối lại");
+    expect(REVOKED_GRANT_MESSAGE.calendar).toContain("kết nối lại");
   });
 });

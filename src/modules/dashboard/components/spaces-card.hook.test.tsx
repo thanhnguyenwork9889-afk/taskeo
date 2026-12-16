@@ -6,8 +6,8 @@ import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { SpacesCard } from "./spaces-card";
 
-// T117: thẻ không gian ở Tổng quan — số tài liệu configured lấy từ Drive (`/api/files?spaceId=`),
-// demo giữ số store; số dự án / công việc không đổi.
+// T117: thẻ không gian ở Tổng quan — số tài liệu configured lấy từ Drive qua MỘT request
+// `/api/files/counts`, demo giữ số store; số dự án / công việc không đổi.
 
 vi.mock("next/navigation", () => nextNavigationMock());
 // `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
@@ -18,36 +18,59 @@ afterEach(() => {
 });
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
-const FILES_PATH = "/api/files";
+const COUNTS_PATH = "/api/files/counts";
 
-const driveFile = (id: string) => ({
-  id,
-  name: `Tài liệu ${id}`,
-  kind: "doc",
-  url: `https://docs.google.com/document/d/${id}/edit`,
-  modifiedAt: "2026-11-30T09:00:00.000Z",
-  spaceId: "s1",
-  projectId: null,
-  spaceName: "Marketing",
-  projectName: null,
-  shortcut: false,
-});
+const countsResponse = (spaces: Record<string, { count: number; capped: boolean }>) =>
+  jsonResponse({ data: { spaces, projects: {} }, error: null });
 
 const spaceCard = (name: RegExp) => screen.getByRole("link", { name });
+const countCalls = (api: ReturnType<typeof fakeWorkspaceApi>) =>
+  api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith("/api/files"));
 
 describe("SpacesCard · số tài liệu (configured)", () => {
-  it("lấy số file Drive của không gian (3), không phải số store; dự án / công việc giữ nguyên", async () => {
-    const api = fakeWorkspaceApi((url) =>
-      url.startsWith(FILES_PATH) ? jsonResponse({ data: { files: ["a", "b", "c"].map(driveFile) } }) : undefined,
-    );
+  it("lấy số file Drive của không gian (3) từ /api/files/counts, không phải số store; dự án / công việc giữ nguyên", async () => {
+    const api = fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 3, capped: false } }) : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
     await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · 3 tài liệu"));
-    expect(api.fetchMock.mock.calls.map(([input]) => String(input))).toContain("/api/files?spaceId=s1&limit=100");
+    expect(countCalls(api)).toEqual([COUNTS_PATH]);
+  });
+
+  it("nhiều không gian → vẫn ĐÚNG 1 fetch /api/files/counts, số khớp từng không gian", async () => {
+    const api = fakeWorkspaceApi((url) =>
+      url === COUNTS_PATH
+        ? countsResponse({ s1: { count: 3, capped: false }, s2: { count: 7, capped: false }, s3: { count: 0, capped: false } })
+        : undefined,
+    );
+    api.db.spaces = [
+      ...api.db.spaces,
+      { ...(api.db.spaces[0] as object), id: "s2", name: "Kinh doanh" },
+      { ...(api.db.spaces[0] as object), id: "s3", name: "Nhân sự" },
+    ];
+    await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
+
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("3 tài liệu"));
+    expect(spaceCard(/Kinh doanh/)).toHaveTextContent("7 tài liệu");
+    expect(spaceCard(/Nhân sự/)).toHaveTextContent("0 tài liệu");
+    expect(countCalls(api)).toEqual([COUNTS_PATH]);
+  });
+
+  it("capped → 'N+'", async () => {
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 100, capped: true } }) : undefined));
+    await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
+
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("100+ tài liệu"));
+  });
+
+  it("không gian thiếu khỏi counts (vượt trần) → '–'", async () => {
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({}) : undefined));
+    await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
+
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · – tài liệu"));
   });
 
   it("API lỗi 401 → '–' chứ không phải 0", async () => {
-    fakeWorkspaceApi((url) => (url.startsWith(FILES_PATH) ? errorResponse(401, "unauthorized") : undefined));
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? errorResponse(401, "unauthorized") : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
     await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · – tài liệu"));
@@ -58,9 +81,7 @@ describe("SpacesCard · số tài liệu (configured)", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    fakeWorkspaceApi((url) =>
-      url.startsWith(FILES_PATH) ? gate.then(() => jsonResponse({ data: { files: [driveFile("a")] } })) : undefined,
-    );
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? gate.then(() => countsResponse({ s1: { count: 1, capped: false } })) : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
     await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("– tài liệu"));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RATE_LIMITED_CODE } from "@/shared/constants/limits";
 import {
   ALREADY_ATTACHED_CODE,
   DRIVE_NOT_CONNECTED_CODE,
@@ -55,6 +56,14 @@ describe("attachErrorMessage", () => {
   it("403 → mời kết nối lại Drive", () => {
     expect(attachErrorMessage(err(403, DRIVE_NOT_CONNECTED_CODE))).toContain("kết nối lại Google Drive");
     expect(attachErrorMessage(err(403))).toContain("kết nối lại Google Drive");
+  });
+
+  it("429 / rate_limited → thao tác quá nhanh, thử lại sau ít giây", () => {
+    expect(attachErrorMessage(err(429, RATE_LIMITED_CODE))).toBe(
+      "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
+    );
+    expect(attachErrorMessage(err(429))).toContain("thử lại sau ít giây");
+    expect(attachErrorMessage(err(429))).not.toContain("kết nối lại");
   });
 
   it("503 picker_not_configured ≠ 503 khác", () => {

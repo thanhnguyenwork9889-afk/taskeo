@@ -7,6 +7,7 @@ import {
 } from "@/shared/utils/request-guard";
 import { hasNoNul, ID_MAX_LENGTH } from "@/shared/schemas/validation";
 import { summarizeError } from "@/core/error-summary";
+import { RATE_LIMITED_CODE } from "@/shared/constants/limits";
 
 /**
  * Lỗi trả cho client: thông điệp ngắn, `details` chỉ có khi là lỗi validate, `code` chỉ có khi
@@ -28,6 +29,7 @@ const VALIDATION_MESSAGE = "Dữ liệu gửi lên không hợp lệ";
 const UNAUTHORIZED_MESSAGE = "Bạn cần đăng nhập để tiếp tục";
 const UNAVAILABLE_MESSAGE = "Máy chủ chưa được cấu hình đăng nhập và cơ sở dữ liệu";
 const UNEXPECTED_MESSAGE = "Đã có lỗi xảy ra, vui lòng thử lại sau";
+const TOO_MANY_REQUESTS_MESSAGE = "Bạn thao tác quá nhanh, vui lòng thử lại sau";
 
 export function ok<T>(data: T, status = 200): Response {
   const body: ApiResponse<T> = { data, error: null };
@@ -48,6 +50,13 @@ export function failWithCode(status: number, message: string, code: string): Res
 
 export function unauthorized(): Response {
   return fail(401, UNAUTHORIZED_MESSAGE);
+}
+
+/** 429 `rate_limited` kèm header `Retry-After` (giây). */
+export function tooManyRequests(retryAfterSeconds: number, message = TOO_MANY_REQUESTS_MESSAGE): Response {
+  const response = failWithCode(429, message, RATE_LIMITED_CODE);
+  response.headers.set("Retry-After", String(retryAfterSeconds));
+  return response;
 }
 
 export function unavailable(): Response {

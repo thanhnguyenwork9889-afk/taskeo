@@ -6,11 +6,11 @@ import type { DriveFileItem } from "@/shared/types/types";
 import { callsTo, deferred, errorResponse, jsonResponse, stubRoutes, type FetchHandler } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
-import { ScopedDriveFileCount, ScopedDriveFiles } from "./scoped-drive-files";
+import { ScopedDriveFiles } from "./scoped-drive-files";
 import type { DriveFileScope } from "@/modules/docs/services/scoped-drive-files-state";
 
 // Khối file Drive theo phạm vi (T034 · P1): đúng URL theo phạm vi, 6 trạng thái, nút Tạo / Gắn,
-// số đếm dùng chung query key với danh sách, và invalidate `DRIVE_FILES_QUERY_KEY` làm mới khối.
+// và invalidate `DRIVE_FILES_QUERY_KEY` làm mới khối.
 // Tên `.hook.test.tsx` để không trùng tên gốc với `scoped-drive-files-state.test.ts` (docs/07).
 
 vi.mock("next/navigation", () => nextNavigationMock());
@@ -54,21 +54,16 @@ function fileUrls(spy: ReturnType<typeof stubFiles>): string[] {
   return spy.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(FILES_PATH));
 }
 
-/** Khối danh sách + số đếm cạnh nhau, như trang không gian / dự án sẽ đặt. */
+/** Khối danh sách như trang không gian / dự án sẽ đặt. */
 function renderBlock(scope: DriveFileScope, options: RenderInShellOptions = {}) {
   const projectId = scope.kind === "project" ? scope.projectId : undefined;
   return renderSuspendedInShell(
     <>
-      <output data-testid="count">
-        <ScopedDriveFileCount scope={scope} />
-      </output>
       <ScopedDriveFiles scope={scope} spaceId="space-1" projectId={projectId} layout={projectId ? "aside" : "panel"} />
     </>,
     { ...CONFIGURED, ...options },
   );
 }
-
-const count = () => screen.getByTestId("count");
 
 describe("ScopedDriveFiles · URL và danh sách", () => {
   it("phạm vi không gian → GET /api/files?spaceId=space-1&limit=100, dòng phụ là tên dự án / 'Không gắn dự án'", async () => {
@@ -111,7 +106,6 @@ describe("ScopedDriveFiles · trạng thái", () => {
 
     expect(await screen.findByText("Kết nối Google Drive để xem tài liệu")).toBeInTheDocument();
     expect(fileUrls(spy)).toHaveLength(0);
-    expect(count()).toHaveTextContent("–");
   });
 
   it("API trả 403 drive_not_connected → lời mời kết nối", async () => {
@@ -119,18 +113,16 @@ describe("ScopedDriveFiles · trạng thái", () => {
     await renderBlock(SPACE);
 
     expect(await screen.findByText("Kết nối Google Drive để xem tài liệu")).toBeInTheDocument();
-    expect(count()).toHaveTextContent("–");
   });
 
-  it("đang tải → khung chờ, số đếm '–'", async () => {
+  it("đang tải → khung chờ", async () => {
     stubFiles(() => new Promise<Response>(() => undefined));
     await renderBlock(SPACE);
 
     expect(await screen.findByRole("status", { name: "Đang tải tài liệu" })).toBeInTheDocument();
-    expect(count()).toHaveTextContent("–");
   });
 
-  it("401 → câu hết phiên, số đếm '–'", async () => {
+  it("401 → câu hết phiên", async () => {
     stubFiles(() => errorResponse(401, "unauthorized"));
     await renderBlock(SPACE);
 
@@ -138,7 +130,6 @@ describe("ScopedDriveFiles · trạng thái", () => {
     expect(alert).toHaveTextContent("Phiên đăng nhập đã hết hạn");
     // 4xx không cho thử lại (driveFilesErrorInfo); nút Thử lại kiểm ở ca dưới.
     expect(within(alert).queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
-    expect(count()).toHaveTextContent("–");
   });
 
   it("lỗi máy chủ → Thử lại gọi lại API rồi hiện danh sách", async () => {
@@ -163,7 +154,6 @@ describe("ScopedDriveFiles · trạng thái", () => {
     await renderBlock(SPACE);
 
     expect(await screen.findByText("Chưa có tài liệu trong không gian này")).toBeInTheDocument();
-    expect(count()).toHaveTextContent("0");
   });
 
   it("rỗng, phạm vi dự án → câu riêng cho dự án", async () => {
@@ -208,35 +198,8 @@ describe("ScopedDriveFiles · nút Tạo / Gắn", () => {
   });
 });
 
-describe("ScopedDriveFileCount", () => {
-  it("có dữ liệu → tổng số file; danh sách + số đếm chỉ gây một lần fetch", async () => {
-    const spy = stubFiles();
-    await renderBlock(SPACE);
-
-    await screen.findByRole("link", { name: /Kế hoạch quý/ });
-    expect(count()).toHaveTextContent(/^2$/);
-    expect(fileUrls(spy)).toHaveLength(1);
-  });
-
-  it("đang tìm kiếm → vẫn là tổng, không phải số đang hiện", async () => {
-    stubFiles();
-    await renderBlock(SPACE, { query: "ghi chú" });
-
-    await screen.findByRole("link", { name: /Ghi chú chung/ });
-    expect(count()).toHaveTextContent(/^2$/);
-  });
-
-  it("đủ 100 file → '100+'", async () => {
-    const many = Array.from({ length: 100 }, (_, index) => driveFile({ id: `m${index}`, name: `Tệp ${index}` }));
-    stubFiles(() => filesResponse(many));
-    await renderBlock(SPACE);
-
-    await waitFor(() => expect(count()).toHaveTextContent("100+"));
-  });
-});
-
 describe("ScopedDriveFiles · làm mới", () => {
-  it("invalidate DRIVE_FILES_QUERY_KEY → gọi lại API, hiện file mới và số đếm mới", async () => {
+  it("invalidate DRIVE_FILES_QUERY_KEY → gọi lại API, hiện file mới", async () => {
     const later = deferred<Response>();
     let calls = 0;
     const spy = stubFiles(() => {
@@ -245,7 +208,6 @@ describe("ScopedDriveFiles · làm mới", () => {
     });
     const { queryClient } = await renderBlock(SPACE);
     await screen.findByRole("link", { name: /Kế hoạch quý/ });
-    expect(count()).toHaveTextContent(/^1$/);
 
     await act(async () => {
       void queryClient.invalidateQueries({ queryKey: DRIVE_FILES_QUERY_KEY });
@@ -254,7 +216,6 @@ describe("ScopedDriveFiles · làm mới", () => {
     await act(async () => later.resolve(filesResponse([PLAN, LOOSE])));
 
     expect(await screen.findByRole("link", { name: /Ghi chú chung/ })).toBeInTheDocument();
-    expect(count()).toHaveTextContent(/^2$/);
   });
 });
 

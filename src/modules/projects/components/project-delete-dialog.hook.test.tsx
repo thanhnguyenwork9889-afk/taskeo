@@ -36,7 +36,7 @@ describe("ProjectDeleteDialog · configured", () => {
   it("DELETE /api/projects/p1 → bật cờ trước, về trang không gian sau khi xoá xong", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init, db) => {
-      if (url.startsWith("/api/files")) return apiError("Không có quyền", 403); // số đếm tài liệu → "–"
+      if (url === COUNTS_PATH) return apiError("Không có quyền", 403); // số đếm tài liệu → "–"
       if (url !== "/api/projects/p1" || init.method !== "DELETE") return undefined;
       db.projects = [];
       return new Response(null, { status: 204 });
@@ -58,7 +58,7 @@ describe("ProjectDeleteDialog · configured", () => {
   it("DELETE bị 403 → chỉ toast câu lỗi API (không lặp tại chỗ), tắt cờ, hộp thoại còn mở, không rời trang", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init) => {
-      if (url.startsWith("/api/files")) return apiError("Không có quyền", 403); // số đếm tài liệu → "–"
+      if (url === COUNTS_PATH) return apiError("Không có quyền", 403); // số đếm tài liệu → "–"
       return url === "/api/projects/p1" && init.method === "DELETE" ? apiError("Không có quyền xoá dự án", 403) : undefined;
     });
     const { router, notify, onDeletingChange, onClose } = await renderDelete();
@@ -76,18 +76,9 @@ describe("ProjectDeleteDialog · configured", () => {
   });
 });
 
-const driveFile = (id: string) => ({
-  id,
-  name: `Tài liệu ${id}`,
-  kind: "doc",
-  url: `https://docs.google.com/document/d/${id}/edit`,
-  modifiedAt: "2026-11-30T09:00:00.000Z",
-  spaceId: "s1",
-  projectId: "p1",
-  spaceName: "Marketing",
-  projectName: "Ra mắt",
-  shortcut: false,
-});
+const COUNTS_PATH = "/api/files/counts";
+const countsResponse = (projects: Record<string, { count: number; capped: boolean }>) =>
+  jsonResponse({ data: { spaces: {}, projects }, error: null });
 
 const docsItem = () => screen.getAllByRole("listitem").find((li) => /tài liệu/.test(li.textContent ?? ""));
 
@@ -103,17 +94,30 @@ describe("ProjectDeleteDialog · số tài liệu và thư mục Drive (T036 · 
     ).toBeInTheDocument();
   });
 
-  it("configured: số tài liệu lấy từ Drive (3), không phải số store (0)", async () => {
-    fakeWorkspaceApi((url) =>
-      url.startsWith("/api/files") ? jsonResponse({ data: { files: ["a", "b", "c"].map(driveFile) } }) : undefined,
-    );
+  it("configured: số tài liệu lấy từ /api/files/counts (3), không phải số store (0); một request", async () => {
+    const api = fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ p1: { count: 3, capped: false } }) : undefined));
     await renderDelete();
 
     await waitFor(() => expect(docsItem()).toHaveTextContent("3 tài liệu"));
+    expect(api.fetchMock.mock.calls.filter(([input]) => String(input).startsWith("/api/files"))).toHaveLength(1);
+  });
+
+  it("configured: capped → 'N+ tài liệu'", async () => {
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ p1: { count: 100, capped: true } }) : undefined));
+    await renderDelete();
+
+    await waitFor(() => expect(docsItem()).toHaveTextContent("100+ tài liệu"));
+  });
+
+  it("configured: dự án thiếu khỏi counts → '–', không hiện 0", async () => {
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({}) : undefined));
+    await renderDelete();
+
+    await waitFor(() => expect(docsItem()).toHaveTextContent("– tài liệu"));
   });
 
   it("configured: API lỗi 401 → '–', không hiện 0", async () => {
-    fakeWorkspaceApi((url) => (url.startsWith("/api/files") ? errorResponse(401, "unauthorized") : undefined));
+    fakeWorkspaceApi((url) => (url === COUNTS_PATH ? errorResponse(401, "unauthorized") : undefined));
     await renderDelete();
 
     await waitFor(() => expect(docsItem()).toHaveTextContent("– tài liệu"));

@@ -8,11 +8,6 @@ export interface GrantViewer {
   calendarConnected: boolean;
 }
 
-export const REVOKED_GRANT_MESSAGE: Record<RevokedGrantKind, string> = {
-  drive: "Quyền Google Drive đã bị thu hồi. Hãy kết nối lại Google Drive để tiếp tục dùng tài liệu.",
-  calendar: "Quyền Google Calendar đã bị thu hồi. Hãy kết nối lại Google Calendar để tiếp tục dùng lịch.",
-};
-
 /**
  * Lỗi API có phải "quyền Google đã bị thu hồi" không. Duck-type (status + code) để không import lớp
  * lỗi của module khác; chỉ tính khi viewer từng kết nối loại đó (chưa kết nối thì là trạng thái bình thường).
@@ -24,4 +19,13 @@ export function revokedGrantKind(error: unknown, viewer: GrantViewer): RevokedGr
   if (code === DRIVE_NOT_CONNECTED_CODE && viewer.driveConnected) return "drive";
   if (code === CALENDAR_NOT_CONNECTED_CODE && viewer.calendarConnected) return "calendar";
   return null;
+}
+
+/** Quên các loại viewer không còn kết nối, để kết nối lại rồi bị thu hồi lần nữa vẫn được báo. Trả Set mới. */
+export function forgetDisconnected(announced: ReadonlySet<RevokedGrantKind>, viewer: GrantViewer): Set<RevokedGrantKind> {
+  const connected: Record<RevokedGrantKind, boolean> = {
+    drive: viewer.driveConnected,
+    calendar: viewer.calendarConnected,
+  };
+  return new Set([...announced].filter((kind) => connected[kind]));
 }

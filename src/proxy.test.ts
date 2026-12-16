@@ -298,6 +298,7 @@ const READ_ONLY_ROUTES: readonly string[] = [
   "/api/calendar/today",
   "/api/drive/picker-token",
   "/api/drive/storage",
+  "/api/files/counts",
   "/api/projects",
 ];
 

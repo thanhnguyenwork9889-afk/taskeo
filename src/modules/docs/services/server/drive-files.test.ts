@@ -38,6 +38,8 @@ import {
   attachFile,
   createFile,
   listFiles,
+  parentBlocks,
+  parentQueries,
   unlinkFile,
   type AttachFileDeps,
   type CreateFileDeps,
@@ -106,6 +108,24 @@ beforeEach(() => {
 
 const PROJECT_SELECT = { id: true, name: true, driveFolderId: true };
 const SCOPED_PROJECTS = { where: { userId: USER }, take: expect.any(Number), select: PROJECT_SELECT };
+
+describe("parentBlocks / parentQueries", () => {
+  const ids = Array.from({ length: DRIVE_PARENTS_PER_QUERY + 2 }, (_, i) => `f${i}`);
+  const index = new Map(ids.map((id) => [id, null]));
+
+  it("mỗi khối có q dựng đúng từ parentIds của nó, theo thứ tự index", () => {
+    const blocks = parentBlocks(index, "doc");
+    expect(blocks.map((b) => b.parentIds)).toEqual([ids.slice(0, DRIVE_PARENTS_PER_QUERY), ids.slice(DRIVE_PARENTS_PER_QUERY)]);
+    for (const block of blocks) {
+      expect(block.q).toBe(buildDriveFilesQuery({ kind: "doc", parentIds: block.parentIds }));
+    }
+  });
+
+  it("parentQueries trả đúng q của parentBlocks; index rỗng → không khối", () => {
+    expect(parentQueries(index)).toEqual(parentBlocks(index).map((b) => b.q));
+    expect(parentBlocks(new Map())).toEqual([]);
+  });
+});
 
 describe("listFiles — truy vấn DB", () => {
   it("không lọc: một truy vấn không gian + dự án lọc theo userId, có take", async () => {
