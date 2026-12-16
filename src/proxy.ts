@@ -27,8 +27,7 @@ import {
 // 2. Trang: kiểm tra lạc quan, chưa có cookie phiên của Auth.js thì chuyển về /login.
 //    Kiểm tra thật nằm ở getViewer() và ở từng API route (auth()).
 //    Chế độ demo (chỉ ở development, không có biến auth nào) bỏ qua; cấu hình thiếu thì luôn về /login
-//    (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured. Misconfigured còn
-//    gồm AUTH_REDIRECT_PROXY_URL sai dạng hoặc đặt ở production (xem env.ts).
+//    (ở development trang đó nêu lý do). Ở production thiếu biến luôn là misconfigured.
 function guardApiRequest(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   if (isMutatingMethod(request.method) && isCsrfGuardedPath(pathname)) {

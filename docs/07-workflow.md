@@ -83,7 +83,7 @@ cẩn thận: đổi chỗ hai nguồn khác kiểu nhau thì `tsc` bắt trư�
 
 ## Pull Request
 
-Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo của remote `origin`); release `develop` → `main` cũng vậy. Lý do: PR lưu lịch sử review, Vercel tạo bản Preview riêng cho mỗi PR (cấu hình ở [08 mục 7](08-deploy.md)), và sau này CI (dòng T52) chạy lại 4 lệnh trên máy sạch.
+Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo của remote `origin`); release `develop` → `main` cũng vậy. Lý do: PR lưu lịch sử review, và sau này CI (dòng T52) chạy lại 4 lệnh trên máy sạch.
 
 **Ai làm gì**
 
@@ -92,7 +92,7 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 | Bước 1–6, lượt A bước 7 (kiểm, gộp `develop` mới vào nhánh, soạn mô tả PR) | Claude |
 | Cho phép push nhánh nhiệm vụ | Người dùng (hỏi mỗi lượt) |
 | Push nhánh, mở PR vào `develop` | Claude (`gh pr create`) — hoặc người dùng tạo PR từ link Claude đưa khi máy không có `gh` |
-| Xem diff (tab *Files changed*), xem bản Preview, chạy tay test case liên quan | Người dùng |
+| Xem diff (tab *Files changed*), chạy tay test case liên quan ở máy | Người dùng |
 | Bấm **Merge** (kiểu *Create a merge commit*) | **Người dùng**. Claude không chạy `gh pr merge` (hook bắt hỏi lại) |
 | Lượt B: xác nhận đã merge, kéo `develop`, xoá nhánh, cập nhật sheet | Claude, ở lần `/task continue` sau đó |
 
@@ -102,15 +102,15 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 
 **PR merge nhầm vào `main`** (đã xảy ra: PR #5 và #6 của T046, 2026-12-10 — kéo cả T034–T046 lên production): lượt B thấy đỉnh nhánh không có trong `origin/develop` nhưng có trong `origin/main` (`git merge-base --is-ancestor <đỉnh> origin/main`) và báo "PR merge nhầm vào `main`" thay vì "chưa merge". Phép kiểm `main` luôn chạy **sau** phép kiểm `develop`, vì sau mỗi lần release `main` chứa mọi nhánh cũ. Hướng xử lý, người dùng chọn: (1) mở PR `main` → `develop` kiểu merge commit để `develop` có lại nhánh — cách đã làm lần đó (`develop` = `main` = `d66cfa9`); (2) revert trên `main` (deploy production lần nữa). Cả hai đều kiểm `prisma/migrations` mới như `/task release` bước 4 (áp lên Neon `main`), và người dùng đối chiếu biến môi trường production trên Vercel nếu các nhánh vừa lên mang biến mới. Claude không tự làm gì trên `main`.
 
-**Mô tả PR** theo [`.github/pull_request_template.md`](../.github/pull_request_template.md): mục tiêu, file nhiệm vụ, cách kiểm, Preview, checklist trước khi merge.
+**Mô tả PR** theo [`.github/pull_request_template.md`](../.github/pull_request_template.md): mục tiêu, file nhiệm vụ, cách kiểm, checklist trước khi merge.
 
-**Xem Preview:** Vercel tự deploy nhánh của PR và gắn link vào PR. Preview dùng Neon `dev` và bộ secret dev (xem [01](01-environment.md)), đăng nhập qua redirect proxy. PR có migration → chạy `npm run db:migrate` lên `dev` trước khi xem. Preview chưa dựng (chưa làm checklist 08 mục 7) → kiểm ở máy; check Vercel đỏ khi đó không chặn Merge.
+**Chạy thử trước khi merge:** không có Vercel Preview (bỏ ở T063), Vercel chỉ deploy nhánh `main`. Kiểm PR ở máy: `npm run dev` để chạy tay test case, `npm run build` để bắt lỗi build. PR có migration → chạy `npm run db:migrate` lên Neon `dev` trước. Lỗi chỉ xảy ra trên Vercel sẽ lộ ở lần deploy production.
 
 **Merge commit, không squash / rebase:** lượt B xác nhận PR đã merge bằng `git merge-base --is-ancestor <đỉnh nhánh> origin/develop` và tìm merge commit có một cha (từ cha thứ hai) là đỉnh nhánh. Squash hay rebase đổi hash nên phép kiểm đó không thành công; lượt B khi đó **so cây trước** (`git merge-tree --write-tree origin/develop <đỉnh>` cho ra đúng cây của `origin/develop` = thay đổi đã có trong `develop`) rồi mới xét upstream. So cây khớp → hỏi người dùng xác nhận đã squash / rebase, không báo "chưa merge"; xoá nhánh bằng `-D` khi được đồng ý. So cây không khớp → xét upstream của nhánh: chưa từng push thì về lượt A bước 4; đã push tay không `-u` thì coi như đã push; còn lại thì hỏi người dùng trạng thái PR.
 
 **Máy đi trước GitHub:** lượt B so nhánh ở máy với `origin/<nhánh>`. Máy có commit chưa push (`origin/<nhánh>` là tổ tiên của nhánh ở máy) không phải force push: Claude liệt kê các commit đó và hỏi — PR còn mở thì push (hỏi trước), PR đã merge thì các commit đó không có trong PR và xoá nhánh cần `-D`. Hai bên phân kỳ mới là force push → dừng, hỏi.
 
-**PR cần sửa** (review trên GitHub, Preview lỗi): quay lại bước 5–6 trên chính nhánh đó, chạy lại lượt A (push mới phải hỏi lại); PR tự cập nhật. **PR bị đóng không merge:** Claude báo và hỏi, không tự xoá nhánh.
+**PR cần sửa** (review trên GitHub, chạy thử ở máy lỗi): quay lại bước 5–6 trên chính nhánh đó, chạy lại lượt A (push mới phải hỏi lại); PR tự cập nhật. **PR bị đóng không merge:** Claude báo và hỏi, không tự xoá nhánh.
 
 **Release có migration:** từ T049 build Production tự chạy `prisma migrate deploy` lên Neon `main` trước `next build` ([03](03-database.md#migration-khi-deploy-production)); không còn áp tay trước khi Merge. `/task release` liệt kê migration mới, chạy `npm run db:check`, và nhắc người dùng đọc SQL, chạy câu kiểm dữ liệu đi kèm (nếu 03 có) trên `main` trước khi bấm Merge, rồi theo dõi log build Production. Build lỗi ở bước migrate → production giữ bản cũ; chạy tay theo [08 mục 5](08-deploy.md) chỉ là dự phòng.
 
@@ -123,7 +123,7 @@ Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo 
 **Checklist trên GitHub** (người dùng tự làm, Claude không đổi cài đặt repo):
 
 1. *Settings → General → Pull Requests*: bật *Allow merge commits*; tắt *Allow squash merging* và *Allow rebase merging* để nút Merge luôn là merge commit; bật *Automatically delete head branches*.
-2. *Settings → Branches* (hoặc *Rules → Rulesets*), **chỉ sau khi T046 đã merge** (trước đó luồng cũ còn push thẳng `develop`): thêm luật cho `develop` và `main` — *Require a pull request before merging* (số approval 0, vì làm một mình), chặn force push và xoá nhánh. **Không** bật *Require linear history* (chặn merge commit). *Require status checks* để dành khi có CI (T52); nếu bật với check Vercel thì Preview đỏ sẽ chặn Merge.
+2. *Settings → Branches* (hoặc *Rules → Rulesets*), **chỉ sau khi T046 đã merge** (trước đó luồng cũ còn push thẳng `develop`): thêm luật cho `develop` và `main` — *Require a pull request before merging* (số approval 0, vì làm một mình), chặn force push và xoá nhánh. **Không** bật *Require linear history* (chặn merge commit). *Require status checks* để dành khi có CI (T52). Không bật với check Vercel: nhánh khác `main` không được deploy nên check đó không bao giờ tới.
 3. Luật trên cũng bịt kẽ hở mà hook `protect-main.mjs` không bắt: `git push origin HEAD:develop` từ nhánh nhiệm vụ.
 
 **Kết quả checklist (T057, 2026-12-15):** mục 1 xong: squash và rebase tắt, tự xoá nhánh bật, chỉ còn merge commit. Mục 2 xong: luật `develop` tạo mới (bắt buộc PR, không force push, không xoá, không linear history); luật `main` đã bỏ cho phép force push và xoá nhánh (trước đó cả hai đều đang bật). Số approval 0, không bật "Do not allow bypassing" (admin duy nhất). Status checks để dành cho CI (T52). Mục 3 là hệ quả của mục 2. Chi tiết: [T057](tasks/T057-github-settings-prod-check.md).

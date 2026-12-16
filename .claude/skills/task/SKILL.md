@@ -104,14 +104,14 @@ Chạy lại đúng các reviewer ở bước 4 trên diff của bước 5 (`git
 
 ## Bước 7 · Final (qua Pull Request)
 
-Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng; người dùng xem PR (và bản Vercel Preview của nó) và **tự bấm Merge** trên GitHub; **lượt B** chạy ở lần `/task continue` sau đó. Claude không merge vào `develop` ở máy và không commit gì lên `develop`.
+Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng; người dùng xem PR và **tự bấm Merge** trên GitHub; **lượt B** chạy ở lần `/task continue` sau đó. Claude không merge vào `develop` ở máy và không commit gì lên `develop`.
 
 *Trạng thái* chuyển `done` ngay ở commit `final summary` (lượt A bước 3): người dùng có thể bấm Merge bất cứ lúc nào sau khi push, nên commit đầu tiên có trong PR đã phải mang trạng thái đúng. Link PR là phần bổ sung (bước 8).
 
 ### Lượt A · trước PR
 
 1. `verifier` lần cuối; cả 4 lệnh phải xanh.
-2. Đối chiếu từng tiêu chí nghiệm thu ở mục 1, đánh dấu cái đã đạt. Tiêu chí chỉ kiểm được trên Preview / sau merge → ghi "chờ PR" cạnh nó (lượt B đối chiếu lại). Cái nào chưa đạt mà không phải "chờ PR" → chưa mở PR; báo người dùng.
+2. Đối chiếu từng tiêu chí nghiệm thu ở mục 1, đánh dấu cái đã đạt. Tiêu chí chỉ kiểm được sau merge / trên production → ghi "chờ PR" cạnh nó (lượt B đối chiếu lại). Cái nào chưa đạt mà không phải "chờ PR" → chưa mở PR; báo người dùng.
 3. Cập nhật tài liệu đánh số bị ảnh hưởng (01, 02, 03, 04, 06). Điền mục 7 (dòng *Pull Request*: "điền khi mở PR"), *Trạng thái* = `done` trong file nhiệm vụ và README. Commit `docs(T<số>): final summary`.
 4. Gộp `develop` mới nếu nó đã đi trước nhánh:
    ```bash
@@ -124,13 +124,13 @@ Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng
 7. Mở PR vào `develop`. Tiêu đề: `<loại>(T<số>): <tên nhiệm vụ>` (tên lấy từ dòng `# T<số> · …`). Mô tả theo `.github/pull_request_template.md`, điền từ file nhiệm vụ: mục tiêu, tiêu chí nghiệm thu (kể cả "chờ PR"), tóm tắt mục 7, cách kiểm, đường dẫn file nhiệm vụ; kết thúc bằng dòng ghi công Claude Code. Soạn vào file trong scratchpad.
    - Có `gh` (`command -v gh` và `gh auth status` thành công): `gh pr create --base develop --head <nhánh> --title "…" --body-file <file>`.
    - Không có `gh`: lấy `<owner/repo>` bằng `git remote get-url origin | sed -E 's#^.*github\.com[:/]+##; s#/+$##; s#\.git$##'` (bỏ cả phần `user:token@` nếu có, không in URL gốc), đưa người dùng URL `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` kèm tiêu đề và mô tả soạn sẵn (trong code block để dán), dặn người dùng **chỉ mở PR từ link này** — không dùng banner "Compare & pull request" hay nút *New pull request* trên trang repo (chúng lấy nhánh mặc định `main` làm base; nhiều khả năng là nguyên nhân PR #5 / #6 của T046 vào `main`) — và trước khi bấm *Create pull request* xác nhận dòng `base: develop ← compare: <nhánh>`; rồi xin người dùng dán link PR sau khi tạo. Chưa có link → dừng lượt (lần `continue` sau tiếp từ bước 8).
-   - Nhắc người dùng: Vercel tự deploy Preview cho PR; nếu Preview chưa dựng (checklist `docs/08-deploy.md` mục 7) thì kiểm ở máy. PR có migration → `npm run db:migrate` lên Neon `dev` trước khi xem Preview.
+   - Nhắc người dùng: không có Vercel Preview (Vercel chỉ deploy `main`), kiểm PR ở máy. PR có migration → `npm run db:migrate` lên Neon `dev` trước.
 8. Chạy khi đã có link PR (người dùng dán, hoặc `gh pr create` in ra). Hai phần, theo thứ tự:
    - **Kiểm base** — luôn làm, kể cả khi PR đã merge: có `gh` → `gh pr view <N> --json baseRefName,state` (phải là `develop`); không có `gh` → mở trang PR bằng trình duyệt tích hợp, đọc dòng "… wants to merge … into `develop`" (hoặc "merged … into …"); không mở được (repo riêng tư, chưa đăng nhập) → hỏi người dùng base là gì. (`git ls-remote origin refs/pull/<N>/head` chỉ cho head, không cho base.) Base khác `develop` và PR còn mở → nhắc người dùng bấm *Edit* cạnh tiêu đề PR, đổi base sang `develop`, rồi mới ghi link; PR đã merge vào `main` → không ghi link, chuyển sang lượt B (bước 2 ca "đã vào `main`").
    - **Ghi link** — chỉ khi base là `develop` **và PR còn mở** (người dùng chưa merge — hỏi nếu không rõ): ghi link vào dòng *Pull Request* của mục 7 và cột *PR / merge* của README, commit `docs(T<số>): PR link`, `git push` (đã được đồng ý ở bước 5). PR đã merge vào `develop` → bỏ phần ghi link (phần kiểm base vẫn làm); link ghi vào sheet ở lượt B.
-9. Dừng lượt: báo "chờ người dùng xem PR / Preview và bấm Merge (kiểu *Create a merge commit*, không squash / rebase), rồi gõ `/task continue T<số>`". Người dùng muốn sửa gì trước khi merge → xem *PR cần sửa* dưới.
+9. Dừng lượt: báo "chờ người dùng xem PR và bấm Merge (kiểu *Create a merge commit*, không squash / rebase), rồi gõ `/task continue T<số>`". Người dùng muốn sửa gì trước khi merge → xem *PR cần sửa* dưới.
 
-**PR cần sửa** (review trên GitHub, Preview lỗi, người dùng yêu cầu): *Trạng thái* = `5-fix`, sửa và review lại như bước 5–6 trên chính nhánh đó, rồi chạy lại lượt A từ bước 1 (bước 7 bỏ qua vì PR đã có; push mới phải hỏi lại). PR tự cập nhật khi nhánh được push. **PR bị đóng không merge** → báo người dùng, hỏi mở lại, mở PR mới hay bỏ nhiệm vụ; không tự xoá nhánh.
+**PR cần sửa** (review trên GitHub, chạy thử ở máy lỗi, người dùng yêu cầu): *Trạng thái* = `5-fix`, sửa và review lại như bước 5–6 trên chính nhánh đó, rồi chạy lại lượt A từ bước 1 (bước 7 bỏ qua vì PR đã có; push mới phải hỏi lại). PR tự cập nhật khi nhánh được push. **PR bị đóng không merge** → báo người dùng, hỏi mở lại, mở PR mới hay bỏ nhiệm vụ; không tự xoá nhánh.
 
 ### Lượt B · sau khi người dùng merge
 
@@ -200,7 +200,7 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    - Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
 6. **Cập nhật sheet nhiệm vụ** (khi dòng *Nguồn* của file nhiệm vụ trỏ tới sheet):
    - *Trạng thái* = `Xong`; *Ghi chú* viết lại theo mẫu `Task T<số> trong code, đã merge vào develop qua PR #N (<hash merge 7 ký tự>). <đã làm gì>. <đã kiểm gì>. Để sau: …`.
-   - Tiêu chí "chờ PR": đối chiếu lại (Preview, sau merge) nếu làm được ngay; kết quả — hoặc "chưa kiểm" — ghi vào *Ghi chú* và báo cáo cuối lượt.
+   - Tiêu chí "chờ PR": đối chiếu lại (sau merge, trên production) nếu làm được ngay; kết quả — hoặc "chưa kiểm" — ghi vào *Ghi chú* và báo cáo cuối lượt.
    - Không sửa file nhiệm vụ hay README ở lượt này (hash merge và link PR còn thiếu chỉ ghi vào sheet); kết quả nêu trong báo cáo cuối lượt.
    - Sửa không được (không có docs connector, `update` bị từ chối, không tìm thấy dòng) → đưa người dùng nội dung ô D và I để tự dán; chưa đưa nội dung đó thì chưa coi nhiệm vụ là xong.
    - Không có dòng trong sheet → bỏ qua, nói rõ trong báo cáo. Dòng khác chỉ sửa khi người dùng yêu cầu (nêu ra nếu thấy ghi chú đã cũ).
@@ -235,4 +235,4 @@ Khi chạy lệnh /task kèm tham số, trình nạp skill của Claude Code tha
 
 ## Báo cáo cuối mỗi lượt
 
-Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, dán link PR khi không có `gh`, xem Preview và bấm Merge PR, áp migration lên Neon `main` trước khi merge PR release, quyết định khi review lặp quá 2 vòng). Có PR thì nêu link PR.
+Nêu: nhiệm vụ, nhánh, bước vừa xong, bước tiếp theo, đã cập nhật sheet nhiệm vụ chưa, và điều gì đang chờ người dùng (duyệt kế hoạch, cho phép push, dán link PR khi không có `gh`, xem và bấm Merge PR, áp migration lên Neon `main` trước khi merge PR release, quyết định khi review lặp quá 2 vòng). Có PR thì nêu link PR.
