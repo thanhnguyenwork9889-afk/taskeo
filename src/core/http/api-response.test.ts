@@ -12,9 +12,13 @@ import {
   unavailable,
   validationError,
 } from "./api-response";
+import { reportServerError } from "../monitoring/report-server-error";
+
+vi.mock("../monitoring/report-server-error", () => ({ reportServerError: vi.fn() }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(reportServerError).mockReset();
 });
 
 describe("ok / fail", () => {
@@ -172,6 +176,16 @@ describe("handleUnexpected", () => {
     expect(response.status).toBe(500);
     expect(spy).toHaveBeenCalledWith("ctx", { name: "NonError", type: "string", frames: [] });
     expect(logged(spy.mock.calls)).not.toContain(SECRET);
+  });
+
+  it("gửi lỗi đúng một lần kèm ngữ cảnh", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = new TypeError(SECRET);
+
+    handleUnexpected(error, "GET /api/spaces");
+
+    expect(reportServerError).toHaveBeenCalledTimes(1);
+    expect(reportServerError).toHaveBeenCalledWith(error, "GET /api/spaces");
   });
 });
 

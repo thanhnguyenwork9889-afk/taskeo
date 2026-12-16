@@ -277,6 +277,17 @@ Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử ch
 - Rollback code trên Vercel không lùi migration; khôi phục DB thì schema lùi theo thời điểm, nên code deploy phải tương thích schema đó ([03](03-database.md#thêm-trước-xoá-sau)).
 - Thư mục Drive và sự kiện Calendar nằm ở Google, không nằm trong DB: khôi phục DB không lùi chúng, nên có thể lệch (task trỏ tới file đã xoá, sự kiện mồ côi).
 
+## 10. Theo dõi lỗi bằng Sentry (T062)
+
+Người dùng tự làm; app chạy bình thường khi chưa làm.
+
+1. Tạo tài khoản / project ở [sentry.io](https://sentry.io), nền tảng **Next.js**. Không chạy wizard cài đặt (code đã có sẵn). Chép **DSN**.
+2. Trong project: **Settings → Security & Privacy**, bật *Prevent Storing of IP Addresses*.
+3. Vercel → **Settings → Environment Variables**: thêm `NEXT_PUBLIC_SENTRY_DSN` cho Production và Preview. Bật *Automatically expose System Environment Variables* để sự kiện có `release`.
+4. Deploy lại (biến `NEXT_PUBLIC_*` nhúng lúc build).
+5. Sentry → **Alerts**: bật email khi có lỗi mới. Bật *Spike Protection* (hoặc rate limit cho DSN): người ngoài không đăng nhập vẫn tạo được một số lỗi đăng nhập (`CallbackRouteError`, `InvalidCheck`) làm tốn quota. Hai loại này không bị lọc vì cũng báo lỗi cấu hình thật.
+6. Kiểm trên Preview: gây một lỗi thử ở server và một ở trình duyệt, mở sự kiện trên Sentry, xác nhận không có message, email, token hay nội dung đã nhập.
+
 ## Về sau
 
 - Domain riêng + consent screen In production: T71.
