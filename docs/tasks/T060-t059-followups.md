@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T060-t059-followups` |
 | Tạo từ | `develop` @ `72adcf6` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: không có dòng trong sheet (người dùng yêu cầu xử lý hết các mục "Việc để sau" của T059 thay vì để lại).
@@ -30,17 +30,17 @@ Nguồn: không có dòng trong sheet (người dùng yêu cầu xử lý hết 
 **Ngoài phạm vi:** file người dùng tự kéo vào thư mục Drive (ngoài scope `drive.file`, Google không cho app thấy / chuyển) — giới hạn của nền tảng, ghi ở docs.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] R3: `deleteProject` chạy move + detach qua `after()` (test: `after` nhận đúng 1 promise, DELETE vẫn trả kết quả trước khi Drive xong); move song song có giới hạn (test: không quá N update đồng thời).
-- [ ] R9: một file lỗi tạm thời (5xx) thì các file sau vẫn được chuyển; log đúng 1 dòng chứa `moved`/`total`, không chứa id / tên / token.
-- [ ] R8: một hook cờ dùng chung cho hai trang; sau DELETE lỗi mà thực thể còn → hiện lại bình thường / 404 khi mất ở tab khác; DELETE lỗi mà thực thể đã mất → điều hướng (test đỏ khi bỏ).
-- [ ] R7: kết nối lại rồi thu hồi lần hai trong cùng phiên → toast lần hai (test); không toast đôi.
-- [ ] Picker: `picker-token` 403 `drive_not_connected` khi viewer đã kết nối → đúng một toast, không toast đôi với lời mời (test).
-- [ ] R10: `after()` ném lỗi khác "ngoài request scope" thì không bị nuốt im lặng; task reject không gây unhandled rejection (test).
-- [ ] R11–R13: không còn `setTimeout` cố định trong `revoked-grant-notice.hook.test.tsx`; `mockReset` trong `afterEach`; chuỗi toast ở `labels.ts`.
-- [ ] R14: gọi `picker-token` quá hạn mức → 429 (có `Retry-After`), dưới hạn mức → 200; test; ghi giới hạn của bộ đếm trong bộ nhớ (theo instance).
-- [ ] R4: thư mục đích không do Taskeo quản thì không chuyển file (test).
-- [ ] Kiểm tay configured: xoá-lỗi-thực-thể-mất trên trang không gian; toast đường Picker.
-- [ ] 4 lệnh xanh; `layer-reviewer` sạch.
+- [x] R3: `deleteProject` chạy move + detach qua `after()` (test: `after` nhận đúng 1 promise, DELETE vẫn trả kết quả trước khi Drive xong); move song song có giới hạn (test: không quá N update đồng thời).
+- [x] R9: một file lỗi tạm thời (5xx) thì các file sau vẫn được chuyển; log đúng 1 dòng chứa `moved`/`total`, không chứa id / tên / token.
+- [x] R8: một hook cờ dùng chung cho hai trang; sau DELETE lỗi mà thực thể còn → hiện lại bình thường / 404 khi mất ở tab khác; DELETE lỗi mà thực thể đã mất → điều hướng (test đỏ khi bỏ). — đạt bằng test; thiết kế cuối: bỏ timer, giữ đích tới khi xoá lại; hành vi (d) đổi (xoá ở tab khác sau một lần xoá lỗi → điều hướng thay vì 404), ghi docs 04
+- [x] R7: kết nối lại rồi thu hồi lần hai trong cùng phiên → toast lần hai (test); không toast đôi.
+- [x] Picker: `picker-token` 403 `drive_not_connected` khi viewer đã kết nối → đúng một toast, không toast đôi với lời mời (test).
+- [x] R10: `after()` ném lỗi khác "ngoài request scope" thì không bị nuốt im lặng; task reject không gây unhandled rejection (test).
+- [x] R11–R13: không còn `setTimeout` cố định trong `revoked-grant-notice.hook.test.tsx`; `mockReset` trong `afterEach`; chuỗi toast ở `labels.ts`.
+- [x] R14: gọi `picker-token` quá hạn mức → 429 (có `Retry-After`), dưới hạn mức → 200; test; ghi giới hạn của bộ đếm trong bộ nhớ (theo instance).
+- [x] R4: thư mục đích không do Taskeo quản thì không chuyển file (test).
+- [x] Kiểm tay configured: xoá-lỗi-thực-thể-mất trên trang không gian; toast đường Picker. — đã kiểm 2026-12-16: xoá-lỗi-thực-thể-mất trên trang không gian (về /spaces, không kẹt trang trống); xoá dự án → file về thư mục không gian sau ~4,7 s qua `after()`; `/api/files/counts` khớp danh sách (4 / 2) và 429 ở lần 31; `picker-token` 429 ở lần 11. Toast Picker thật (Google Picker) chỉ có test jsdom, chưa kiểm tay
+- [x] 4 lệnh xanh; `layer-reviewer` sạch.
 
 **Tài liệu bị ảnh hưởng:** 02 (picker-token, 429, thu hồi) · 04 (file mới) · 06 (429 picker-token, move song song).
 
@@ -169,15 +169,20 @@ Vòng 1 (diff `f943330`): `security-reviewer` sạch (chỉ LOW: nhiễu log khi
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** đóng toàn bộ "Việc để sau" của T059. (R3) xoá dự án trả 204 ngay, việc chuyển file + tách thư mục chạy trong `after()`; chuyển 5 luồng, hạn 30 s, ngắt mạch, chỉ vào thư mục không gian do Taskeo quản, log `moved/total/failed` hoặc `skipped: target_*`. (R10) `keepAliveAfterResponse(task, context)` không nuốt lỗi lạ, task không bao giờ reject. (R8) hook `useDeleteRedirect` dùng chung, không timer. (R7, toast Picker) toast thu hồi lại sau khi kết nối lại; Picker lấy token qua `fetchQuery` (key theo lượt, xoá khỏi cache ngay) nên 403 của Picker toast qua cùng bộ đếm. (R14, R17) rate limit 10/phút cho `picker-token`, 30/phút cho `/api/files/counts` (429 + `Retry-After`, theo instance). (T117) `GET /api/files/counts`: một request cho cả app thay vì một request cho mỗi không gian / dự án, kết quả một phần khi một khối lỗi, `N+` thay trần "100+"; xoá code chết (`useScopedDriveFileCount`, `ScopedDriveFileCount`, `driveFileCountLabel`). Không đổi schema, scope, biến môi trường.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1; kiểm tay configured đã làm 2026-12-16, trừ toast Google Picker thật)
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 02, 04, 06 (03 không đổi).
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** không có dòng (T060 là việc dọn T059)
 
-**Việc để sau:**
--
+**Giới hạn đã biết (không phải việc để sau):**
+- File người dùng tự kéo vào thư mục Drive nằm ngoài scope `drive.file`: Google không cho app thấy / chuyển (docs 06).
+- Bộ đếm rate limit trong bộ nhớ, theo từng instance Vercel; chặt hơn cần store dùng chung + biến môi trường (docs 02, 06).
+- 204 của xoá dự án trả trước khi file được chuyển: file hiện lại ở lần refetch sau (~vài giây, tối đa ~60 s).
+- Hành vi (d): sau một lần xoá lỗi mà thực thể còn, nếu nó bị xoá ở tab khác thì trang điều hướng thay vì 404.
+- Toast của Google Picker thật chỉ có test jsdom (đã kiểm tay ca thu hồi qua truy vấn nền ở T059).
+- Hai test `tasks` (`task-drawer.hook.test.tsx`, `use-task-files.hook.test.tsx`) giữ import sâu `attach-doc-api` vì `vi.mock` lỗi khởi tạo khi nạp barrel.
