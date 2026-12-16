@@ -97,6 +97,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 | P6 | `feat(T062): P6` | request-error, instrumentation | ✓ | ✓ | ✓ 5523 | ✓ |
 | P7 | `feat(T062): P7` | report-server-error, api-response | ✓ | ✓ | ✓ 5523 | ✓ |
 | P8 | `feat(T062): P8` | after-response, auth-logger, reported-mark | ✓ | ✓ | ✓ 5532 | ✓ |
+| P9 | `feat(T062): P9` | report-client-error, error boundary, instrumentation-client | ✓ | ✓ | ✓ 5549 | ✓ |
 
 ## 4. Review code
 
