@@ -22,8 +22,8 @@ describe("PrivacyPolicy", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chính sách bảo mật");
     expect(text).toContain(APP_NAME);
-    expect(text).toContain("Ngày hiệu lực: 12/12/2026");
-    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-12");
+    expect(text).toContain("Ngày hiệu lực: 16/12/2026");
+    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-16");
   });
 
   it.each(["drive.file", "calendar.readonly", "calendar.events"])("nêu scope %s", (scope) => {
@@ -54,6 +54,37 @@ describe("PrivacyPolicy", () => {
     expect(text).toContain("không ghi câu thông báo lỗi");
     expect(text).toContain("Next.js");
     expect(text).not.toContain("Error logs may include content you entered and account details");
+  });
+
+  it("mục 5: nêu Sentry, bên thứ ba, nhận gì và không nhận gì", () => {
+    render(<PrivacyPolicy />);
+    const section = screen.getByRole("heading", { name: "5. Log máy chủ và theo dõi lỗi" }).parentElement;
+    const text = section?.textContent ?? "";
+
+    expect(text).toContain("Sentry, dịch vụ theo dõi lỗi của bên thứ ba");
+    expect(text).toContain("máy chủ hoặc trình duyệt");
+    expect(text).toContain("tên lỗi, mã lỗi, vị trí trong code");
+    expect(text).toContain("/api/tasks/[id]");
+    expect(text).toContain("môi trường và phiên bản app");
+    expect(text).toContain("không có câu thông báo lỗi, email, tên của bạn, token, header, cookie");
+    expect(text).toContain("nội dung bạn nhập");
+  });
+
+  it("nói rõ trình duyệt gửi thẳng tới Sentry và đường dẫn trang có thể đi kèm", () => {
+    const text = renderText();
+
+    expect(text).toContain("gửi thẳng từ trình duyệt tới Sentry");
+    expect(text).toContain("địa chỉ IP và thông tin trình duyệt");
+    expect(text).toContain("đường dẫn của trang đang mở");
+  });
+
+  it("mục 1, mục 8 và tóm tắt tiếng Anh có nhắc theo dõi lỗi", () => {
+    const text = renderText();
+
+    expect(text).toContain("dùng Sentry để theo dõi lỗi");
+    expect(text).toContain("nhà cung cấp hạ tầng và theo dõi lỗi");
+    expect(text).toContain("sends an error report to Sentry");
+    expect(text).toContain("no analytics tools");
   });
 
   it("có email liên hệ bấm được", () => {

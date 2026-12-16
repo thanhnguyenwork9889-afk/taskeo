@@ -5,8 +5,8 @@
 import { APP_NAME } from "@/core/app";
 import { ContactLink, ExternalLink, InternalLink, List, Section } from "./legal-parts";
 
-const EFFECTIVE_DATE = "2026-12-12";
-const EFFECTIVE_DATE_LABEL = "12/12/2026";
+const EFFECTIVE_DATE = "2026-12-16";
+const EFFECTIVE_DATE_LABEL = "16/12/2026";
 const PERMISSIONS_URL = "https://myaccount.google.com/permissions";
 const USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy";
 
@@ -23,7 +23,12 @@ function EnglishSummary() {
         features. Google data is used only to provide the features you see. There are no ads and no analytics tools, and
         we do not sell your data. When the app handles an error it logs internal IDs, error names, codes and code
         locations, not the error message; errors the app does not catch may still be logged by the framework with their
-        message, which can include content or account details. You can disconnect in the app or revoke access in your
+        message, which can include content or account details. For unexpected server or browser errors, sign-in errors and
+        background task errors, the app also sends an error report to Sentry, a third-party error monitoring service:
+        error names and codes, code locations, context such as route patterns, the environment and the app version. The
+        report is filtered to leave out error messages, emails, your name, tokens, headers, cookies and what you type.
+        Browser reports go directly from your browser to Sentry, so Sentry sees the IP address and browser information
+        of that connection and may keep them. You can disconnect in the app or revoke access in your
         Google Account, and request deletion of your data by email at <ContactLink />.
       </p>
       <p className="mt-2">
@@ -62,7 +67,7 @@ function CollectedData() {
       </List>
       <p>
         Các dữ liệu trên nằm trong cơ sở dữ liệu Neon. Ứng dụng chạy trên Vercel. Ứng dụng không gắn quảng cáo hay
-        công cụ phân tích hành vi.
+        công cụ phân tích hành vi; app có dùng Sentry để theo dõi lỗi (xem mục 5).
       </p>
     </Section>
   );
@@ -120,6 +125,26 @@ function CalendarAccess() {
   );
 }
 
+function ErrorReports() {
+  return (
+    <>
+      <p>
+        Khi có lỗi không lường trước ở máy chủ hoặc trình duyệt, lỗi đăng nhập hay lỗi của việc chạy nền, app gửi một
+        báo cáo lỗi tới Sentry, dịch vụ theo dõi lỗi của bên thứ ba. Báo cáo gồm tên lỗi, mã lỗi, vị trí trong code
+        (tên file, hàm, dòng, cột), ngữ cảnh (ví dụ phương thức và đường dẫn mẫu như /api/tasks/[id], lỗi xảy ra ở máy
+        chủ hay trình duyệt, mã tham chiếu lỗi), mã sự kiện, thời điểm, mức độ, nền tảng, môi trường và phiên bản app.
+        Với lỗi ở trình duyệt, vị trí trong code có thể là đường dẫn của trang đang mở (không kèm phần sau dấu ? hoặc
+        #), trong đó có thể có mã không gian / dự án nội bộ.
+      </p>
+      <p>
+        App lọc báo cáo trước khi gửi: nội dung báo cáo không có câu thông báo lỗi, email, tên của bạn, token, header,
+        cookie hay nội dung bạn nhập. Báo cáo lỗi ở trình duyệt được gửi thẳng từ trình duyệt tới Sentry, nên Sentry
+        thấy địa chỉ IP và thông tin trình duyệt của kết nối đó, và có thể lưu lại theo chính sách của họ.
+      </p>
+    </>
+  );
+}
+
 function BrowserAndLogs() {
   return (
     <>
@@ -130,7 +155,7 @@ function BrowserAndLogs() {
           {APP_NAME}, kể cả quyền lịch nếu có. App không lưu token này trong trình duyệt và không ghi nó vào log.
         </p>
       </Section>
-      <Section title="5. Log máy chủ">
+      <Section title="5. Log máy chủ và theo dõi lỗi">
         <p>
           Khi có lỗi, máy chủ ghi log gồm mã người dùng nội bộ, mã không gian / dự án / công việc, tên lỗi, mã lỗi,
           mã HTTP và vị trí trong code. Với lỗi app tự xử lý, gồm cả lỗi đăng nhập, app không ghi câu thông báo lỗi
@@ -139,6 +164,7 @@ function BrowserAndLogs() {
           thông tin tài khoản. Vercel và Neon, là nhà cung cấp hạ tầng, có thể ghi log riêng (ví dụ địa chỉ IP, loại
           trình duyệt, đường dẫn truy cập) theo chính sách của họ.
         </p>
+        <ErrorReports />
       </Section>
     </>
   );
@@ -195,8 +221,8 @@ function GooglePolicy() {
       <List>
         <li>Chỉ dùng dữ liệu Google để cung cấp các tính năng bạn thấy trong app.</li>
         <li>
-          Không bán; không chuyển cho bên khác, ngoài các nhà cung cấp hạ tầng cần để vận hành app, trừ khi pháp luật
-          yêu cầu.
+          Không bán; không chuyển cho bên khác, ngoài các nhà cung cấp hạ tầng và theo dõi lỗi cần để vận hành app, trừ
+          khi pháp luật yêu cầu.
         </li>
         <li>Không dùng cho quảng cáo và không dùng để huấn luyện mô hình AI.</li>
         <li>
