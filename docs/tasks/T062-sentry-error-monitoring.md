@@ -90,6 +90,9 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P1 | `chore(T062): P1` | không | ✓ | ✓ | ✓ 5352 | ✓ |
+| P2 | `feat(T062): P2` | error-fields | ✓ | ✓ | ✓ 5453 | ✓ |
+| P3 | `feat(T062): P3` | env (DSN, release) | ✓ | ✓ | ✓ 5453 | ✓ |
+| P4 | `feat(T062): P4` | sentry-event-filter | ✓ | ✓ | ✓ 5453 | ✓ |
 
 ## 4. Review code
 
