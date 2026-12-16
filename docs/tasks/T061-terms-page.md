@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T061-terms-page` |
 | Tạo từ | `develop` @ `3d69642` |
-| Trạng thái | 4-review |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (phần còn lại: điều khoản; phần chính sách bảo mật đã làm ở T050, T052).
@@ -26,12 +26,12 @@ Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + đi
 - Tính năng tự xoá tài khoản.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Không có cookie phiên, mở `/terms` trả 200 và hiện nội dung, không chuyển về `/login`.
-- [ ] `/terms-x`, `/terms/x`, `/Terms`, `/tasks`, `/` vẫn chuyển về `/login` khi chưa đăng nhập.
-- [ ] Trang nêu đủ các mục ở Phạm vi, có email liên hệ, ngày hiệu lực và link `/privacy`.
-- [ ] `/login` và `/privacy` có link mở được `/terms`.
-- [ ] Tiêu đề tab `Điều khoản sử dụng · Taskeo` (production; dev có thêm `· Dev`).
-- [ ] `/terms` prerender tĩnh khi build; typecheck / lint / test / build xanh.
+- [x] Không có cookie phiên, mở `/terms` trả 200 và hiện nội dung, không chuyển về `/login`.
+- [x] `/terms-x`, `/terms/x`, `/Terms`, `/tasks`, `/` vẫn chuyển về `/login` khi chưa đăng nhập.
+- [x] Trang nêu đủ các mục ở Phạm vi, có email liên hệ, ngày hiệu lực và link `/privacy`.
+- [x] `/login` và `/privacy` có link mở được `/terms`.
+- [x] Tiêu đề tab `Điều khoản sử dụng · Taskeo` (production; dev có thêm `· Dev`). Đã thấy ở dev; bản production chờ release.
+- [x] `/terms` prerender tĩnh khi build; typecheck / lint / test / build xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (đường dẫn công khai, module), 06 API (ngoại lệ proxy), 08 deploy (link điều khoản cho consent screen).
 
@@ -67,3 +67,41 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 | P3 | `3bc16c3` | `terms-of-service.test.tsx`, `app/terms/page.test.ts` | ✓ | ✓ | ✓ 5350 | ✓ (`/terms` tĩnh) |
 | P4 | `0593b64` | `login-view.test.ts`, `privacy-policy.test.tsx` | ✓ | ✓ | ✓ 5352 | ✓ |
 | P5 | `d3f1594` | — | — | — | — | — |
+
+## 4. Review code
+
+Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer. Không có CRITICAL / HIGH / MEDIUM; proxy không mở thêm đường dẫn nào ngoài `/terms`.
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | LOW | `terms-of-service.tsx` (English summary) | Hẹp hơn bản tiếng Việt: thiếu khoá tài khoản "gây rủi ro cho dịch vụ hay người khác" | security |
+| R2 | LOW | `terms-of-service.tsx` (English summary) | Không nhắc điều khoản có thể thay đổi (mục 10) | typescript |
+| R3 | LOW | `terms-of-service.tsx` (mục 3) | "Chia sẻ qua app" ngụ ý có tính năng chia sẻ, app không có | security |
+| R4 | LOW | `login-view.tsx` chân trang | Ở 375px nhãn "Chính sách bảo mật" bị ngắt giữa chừng | tự kiểm trên trình duyệt |
+
+## 5. Fix bug
+
+Không có phát hiện cần sửa (chỉ LOW, ghi lại để sau).
+
+## 6. Review lại
+
+Không cần: không có bản sửa.
+
+## 7. Final
+
+**Tóm tắt:** thêm trang tĩnh `/terms` (tiếng Việt + tóm tắt tiếng Anh, hiệu lực 16/12/2026) xem được không cần đăng nhập; link từ `/login` và `/privacy`; `proxy.ts` mở đúng đường dẫn đó; module `privacy` đổi thành `legal`.
+
+Kiểm cuối: typecheck / lint / build xanh, 5352 test. Trên dev: `/terms`, `/privacy` 200 không cookie; `/terms-x`, `/terms/x`, `/Terms`, `/tasks`, `/` 307 về `/login`; khổ 375px không tràn ngang.
+
+**Tiêu chí nghiệm thu:** đạt (xem mục 1); tiêu đề trên production kiểm sau release.
+
+**Tài liệu đã cập nhật:** 04, 06, 08.
+
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+
+**Sheet nhiệm vụ:** dòng T49 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B).
+
+**Việc để sau:**
+- R1–R4 ở mục 4.
+- Sau release: điền link Terms of service vào trang Branding trên Google Cloud Console (người dùng tự làm).
+- Nội dung điều khoản chưa được luật sư rà.
