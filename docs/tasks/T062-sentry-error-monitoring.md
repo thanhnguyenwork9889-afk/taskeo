@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T062-sentry-error-monitoring` |
 | Tạo từ | `develop` @ `c9ecb85` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
@@ -98,6 +98,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 | P7 | `feat(T062): P7` | report-server-error, api-response | ✓ | ✓ | ✓ 5523 | ✓ |
 | P8 | `feat(T062): P8` | after-response, auth-logger, reported-mark | ✓ | ✓ | ✓ 5532 | ✓ |
 | P9 | `feat(T062): P9` | report-client-error, error boundary, instrumentation-client | ✓ | ✓ | ✓ 5549 | ✓ |
+| P10 | `feat(T062): P10` | privacy-policy | ✓ | ✓ | ✓ 5552 | ✓ |
+| P11 | `docs(T062): P11` | không | ✓ | ✓ | ✓ 5552 | ✓ |
 
 ## 4. Review code
 
