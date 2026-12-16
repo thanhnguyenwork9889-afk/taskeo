@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T062-sentry-error-monitoring` |
 | Tạo từ | `develop` @ `c9ecb85` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
@@ -103,11 +103,25 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (tái hiện R1 bằng SDK thật, transport giả).
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | CRITICAL | `shared/utils/sentry-event-filter.ts` | Message lỗi (tiêu đề, token) lọt qua `frames[].filename` / `function`: SDK đọc dòng của message thành frame | security |
+| R2 | HIGH | `modules/legal/views/privacy-policy.tsx` | Câu "báo cáo không có message, token, nội dung" sai do R1 | security |
+| R3 | HIGH | `core/monitoring/request-error.ts` | `onRequestError` không chờ flush; trên Node serverless sự kiện có thể mất (AC5) | typescript |
+| R4 | MEDIUM | `core/auth/auth-logger.ts` | Lỗi do người gọi (`MissingCSRF`, `AccessDenied`…) cũng gửi, dễ cạn quota | typescript |
+| R5 | MEDIUM | `core/monitoring/init.ts` | Nghi chunk SDK phía client lớn (~247 KB gzip), chưa xác minh nguyên nhân | typescript |
+| R6 | MEDIUM | test trong `core/monitoring` | Mock hết SDK: không chứng minh envelope thật sạch | typescript |
+| R7 | LOW | `core/monitoring/sentry-options.ts` | `SENTRY_DEBUG` có thể làm SDK log message lỗi | security |
+| R8 | LOW | `privacy-policy.tsx`, bộ lọc | Thiếu "phiên bản bộ SDK" trong danh sách; frame `*-extension://` lộ tiện ích đang cài | security |
+| R9 | LOW | bộ lọc | Email mã hoá `%40` trong filename lọt qua | security |
+| R10 | LOW | bộ lọc | Cắt `#` làm mất tên method private | typescript |
+| R11 | LOW | `AFTER_RESPONSE_CONTEXTS` | Danh sách chép tay | layer |
+| R12 | LOW | `eslint.config.mjs` | Code giao diện import được `monitoring/request-error` | layer |
+| R13 | LOW | `core/monitoring/reported-mark.ts` | Thiếu test riêng | layer |
+| R14 | LOW | `docs/04-architecture.md` | Cây `src/` thiếu file mới | layer |
+| R15 | LOW | `report-client-error.ts` | Lỗi server component tạo hai sự kiện (server + trình duyệt) | typescript |
 
 ## 5. Fix bug
 
