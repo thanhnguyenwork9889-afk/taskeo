@@ -2,7 +2,14 @@ import { inspect } from "node:util";
 import { Auth, type AuthConfig } from "@auth/core";
 import type { Adapter } from "@auth/core/adapters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { filterSentryEvent } from "@/shared/utils/sentry-event-filter";
+import { isReported } from "../monitoring/reported-mark";
 import { logAuthError } from "./auth-logger";
+
+const report = vi.hoisted(() => vi.fn());
+
+// Test chạy `Auth` thật: thay reporter để không bao giờ gửi gì ra mạng.
+vi.mock("../monitoring/report-server-error", () => ({ reportServerError: report }));
 
 const EMAIL = "nguoi.dung@example.com";
 const NAME = "Tran Thi Bi Mat";
@@ -16,6 +23,7 @@ let lines: string[] = [];
 
 beforeEach(() => {
   lines = [];
+  report.mockReset();
   for (const method of CONSOLE_METHODS) {
     vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       lines.push(args.map((arg) => (typeof arg === "string" ? arg : inspect(arg, { depth: Infinity }))).join(" "));
@@ -90,6 +98,21 @@ describe("logAuthError qua @auth/core thật", () => {
     expect(output).toMatch(/at .*auth-logger\.test\.ts:\d+:\d+/);
   });
 
+  // Auth.js gọi logger hai lần cho cùng một lỗi adapter: AdapterError rồi SessionTokenError bọc nó.
+  it("gửi Sentry đúng một lần, là lỗi gốc có mã lỗi, dù logger được gọi hai lần", async () => {
+    const logger = vi.fn(logAuthError);
+
+    await requestSession({ error: logger });
+
+    expect(logger).toHaveBeenCalledTimes(2);
+    expect(console.error).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: "PrismaClientKnownRequestError", code: "P2025" }),
+      "[auth][error]",
+    );
+    for (const [error] of logger.mock.calls) expect(isReported(error)).toBe(true);
+  });
+
   // Đối chứng: nếu test này đỏ thì các khẳng định "không chứa" ở trên không còn chứng minh được gì.
   it("đối chứng: logger mặc định của Auth.js làm lộ cả bốn giá trị", async () => {
     const output = await requestSession();
@@ -112,5 +135,39 @@ describe("logAuthError", () => {
       cause: expect.objectContaining({ name: "PrismaClientKnownRequestError", code: "P2025" }),
     });
     for (const secret of SECRETS) expect(lines.join("\n")).not.toContain(secret);
+  });
+});
+
+describe("logAuthError gửi Sentry", () => {
+  it("lỗi không bọc lỗi gốc: gửi chính nó, một lần", () => {
+    const error = new TypeError("fetch failed");
+
+    logAuthError(error);
+    logAuthError(error);
+
+    expect(report).toHaveBeenCalledExactlyOnceWith(error, "[auth][error]");
+  });
+
+  it("hai lỗi khác nhau: gửi cả hai", () => {
+    logAuthError(new Error("a"));
+    logAuthError(new Error("b"));
+
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it("chuỗi cause.err vòng lặp không làm treo", () => {
+    const first = new Error("a");
+    const second = Object.assign(new Error("b"), { cause: { err: first } });
+    Object.assign(first, { cause: { err: second } });
+
+    logAuthError(first);
+
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it("context được bộ lọc giữ lại", () => {
+    const tags = { context: "[auth][error]" };
+
+    expect(filterSentryEvent({ tags }).tags).toEqual(tags);
   });
 });

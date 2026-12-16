@@ -1,5 +1,39 @@
 import "server-only";
 import { summarizeAuthError } from "@/core/error-summary";
+import { isReported, markReported } from "../monitoring/reported-mark";
+import { reportServerError } from "../monitoring/report-server-error";
+
+const CONTEXT = "[auth][error]";
+/** Chặn chuỗi `cause.err` vòng lặp; Auth.js chỉ bọc vài lớp. */
+const MAX_CAUSE_DEPTH = 5;
+
+/**
+ * Lỗi gốc nằm ở đáy chuỗi `cause.err` của Auth.js (vd `SessionTokenError` → `AdapterError` → lỗi
+ * Prisma). Không có thì là chính lỗi nhận vào.
+ */
+function rootError(error: Error): Error {
+  let current = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
+    const inner = (current.cause as { err?: unknown } | null | undefined)?.err;
+    if (!(inner instanceof Error)) break;
+    current = inner;
+  }
+  return current;
+}
+
+/**
+ * Gửi lỗi gốc để Sentry có tên, mã lỗi và stack thật (AuthError không mang mã, `cause` của nó
+ * không phải `Error` nên Sentry không đi tiếp được). Auth.js có thể gọi logger nhiều lần cho cùng
+ * một lỗi, và ném tiếp AuthError ra `onRequestError` (signIn server action): đánh dấu cả hai.
+ */
+function reportOnce(error: Error): void {
+  const root = rootError(error);
+  const alreadyReported = isReported(root);
+  markReported(error);
+  if (alreadyReported) return;
+  markReported(root);
+  reportServerError(root, CONTEXT);
+}
 
 /**
  * Thay `logger.error` mặc định của Auth.js: bản mặc định in `message`, stack của lỗi gốc và
@@ -7,4 +41,5 @@ import { summarizeAuthError } from "@/core/error-summary";
  */
 export function logAuthError(error: Error): void {
   console.error("[auth][error]", summarizeAuthError(error));
+  reportOnce(error);
 }

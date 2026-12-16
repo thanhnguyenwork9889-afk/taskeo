@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/nextjs";
 import { filterSentryEvent } from "@/shared/utils/sentry-event-filter";
+import { markReported } from "./reported-mark";
 import { captureServerRequestError } from "./request-error";
 
 const scope = vi.hoisted(() => ({ setTag: vi.fn() }));
@@ -48,6 +49,15 @@ describe("captureServerRequestError", () => {
     expect(capture).toHaveBeenCalledTimes(1);
     expect(capture).toHaveBeenCalledWith(error, { path: "/api/tasks/abc", method: "PATCH", headers: {} }, context);
     expect(JSON.stringify(capture.mock.calls)).not.toContain("secret");
+  });
+
+  it("skips an error that was already reported (Auth.js logger)", () => {
+    const error = new Error("boom");
+    markReported(error);
+
+    captureServerRequestError(error, request, context);
+
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it("sets tags that the event filter keeps", () => {
