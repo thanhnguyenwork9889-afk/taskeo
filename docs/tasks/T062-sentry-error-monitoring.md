@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T062-sentry-error-monitoring` |
 | Tạo từ | `develop` @ `c9ecb85` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
@@ -127,9 +127,18 @@ Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (t�
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1, R2 | đã sửa: chỉ giữ frame có dòng / cột dương, đúng dạng vị trí code và không nằm trong message nào; test chạy parser thật | `af63a43` |
+| R3 | đã sửa: `onRequestError` chờ flush, đăng ký thêm `after()` | `af63a43` |
+| R4 | đã sửa: bỏ gửi các loại lỗi Auth.js do người gọi gây ra | `af63a43` |
+| R5 | đã sửa một phần: tách `init-server.ts`, import đích danh; `rootMainFiles` 325 → 223 KB gzip (không có Sentry client: 132 KB). Phần còn lại là SDK; cờ bỏ tracing / debug chỉ bớt 2 KB nên không thêm | `af63a43` |
+| R6 | đã sửa: `sentry-envelope.test.ts` chạy SDK thật, transport giả | `af63a43` |
+| R7–R10, R12–R14 | đã sửa | `af63a43` |
+| R11 | bỏ qua: `after-response.test.ts` đã có test quét mọi lời gọi `keepAliveAfterResponse` | |
+| R15 | bỏ qua: AC6 yêu cầu gửi lỗi tới boundary; hai sự kiện ghép được bằng tag `digest` | |
 
-Kết quả 4 lệnh sau khi sửa:
+Giới hạn còn lại của R1: nếu message bị cắt ngắn đúng cuối một dòng sau khi stack đã tạo, dòng cũ có dạng vị trí code và `:dòng:cột` không bị nhận ra (cùng giới hạn với `core/error-summary.ts`).
+
+Kết quả 4 lệnh sau khi sửa: typecheck, lint, test (5649), build đều xanh.
 
 ## 6. Review lại
 
