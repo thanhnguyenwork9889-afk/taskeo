@@ -249,12 +249,24 @@ function messageMatcher(values: unknown[], originalException: unknown): (text: s
 }
 
 /**
+ * Lớp lỗi của Auth.js bị nén tên trên bản build (`name` thành vd. "P"), còn `type` là chuỗi cố định.
+ * Chỉ áp cho sự kiện của logger Auth.js; lỗi được gửi là phần tử cuối của `values`.
+ */
+function withAuthType(values: Fields[], context: unknown, originalException: unknown): Fields[] {
+  const type = matching(asFields(originalException).type, NAME_PATTERN);
+  if (context !== "[auth][error]" || type === undefined) return values;
+  return values.map((value, index) => (index === values.length - 1 ? { ...value, type } : value));
+}
+
+/**
  * Kiểu trả về giữ nguyên kiểu đầu vào để gán thẳng làm `beforeSend`; thực tế kết quả chỉ là tập con
  * các trường (mọi trường của event Sentry bị bỏ đều là tuỳ chọn).
  */
 export function filterSentryEvent<E extends SentryEventLike>(event: E, hint?: SentryHintLike): E {
   const values = asList(asFields(event.exception).values);
   const isFromMessage = messageMatcher(values, hint?.originalException);
+  const filtered = values.map((value) => filterException(value, isFromMessage));
+  const tags = filterTags(event.tags, hint?.originalException);
   return defined({
     event_id: matching(event.event_id, EVENT_ID_PATTERN),
     timestamp: Number.isFinite(event.timestamp) ? event.timestamp : undefined,
@@ -262,8 +274,9 @@ export function filterSentryEvent<E extends SentryEventLike>(event: E, hint?: Se
     platform: matching(event.platform, WORDS_PATTERN),
     environment: matching(event.environment, WORDS_PATTERN),
     release: matching(event.release, RELEASE_PATTERN),
-    exception: values.length > 0 ? { values: values.map((value) => filterException(value, isFromMessage)) } : undefined,
-    tags: filterTags(event.tags, hint?.originalException),
+    exception:
+      filtered.length > 0 ? { values: withAuthType(filtered, tags?.context, hint?.originalException) } : undefined,
+    tags,
   }) as E;
 }
 

@@ -393,3 +393,20 @@ describe("filterSentryEvent with a huge single-line message", () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });
+
+describe("filterSentryEvent with a minified Auth.js error", () => {
+  const event = (context: string) => ({ exception: { values: [{ type: "P" }] }, tags: { context } });
+  const originalException = Object.assign(new Error("secret"), { type: "MissingSecret" });
+
+  it("names the Auth.js error by its type", () => {
+    const result = filterSentryEvent(event("[auth][error]"), { originalException });
+
+    expect(result.exception).toEqual({ values: [{ type: "MissingSecret" }] });
+  });
+
+  it("ignores the type property outside the Auth.js logger", () => {
+    const result = filterSentryEvent(event("[tasks] POST"), { originalException });
+
+    expect(result.exception).toEqual({ values: [{ type: "P" }] });
+  });
+});
