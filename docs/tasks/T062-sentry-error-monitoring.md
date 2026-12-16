@@ -96,6 +96,7 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 | P5 | `feat(T062): P5` | sentry-options, init | ✓ | ✓ | ✓ 5468 | ✓ |
 | P6 | `feat(T062): P6` | request-error, instrumentation | ✓ | ✓ | ✓ 5523 | ✓ |
 | P7 | `feat(T062): P7` | report-server-error, api-response | ✓ | ✓ | ✓ 5523 | ✓ |
+| P8 | `feat(T062): P8` | after-response, auth-logger, reported-mark | ✓ | ✓ | ✓ 5532 | ✓ |
 
 ## 4. Review code
 
