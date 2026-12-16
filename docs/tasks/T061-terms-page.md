@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T061-terms-page` |
 | Tạo từ | `develop` @ `3d69642` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (phần còn lại: điều khoản; phần chính sách bảo mật đã làm ở T050, T052).
@@ -56,4 +56,4 @@ Rủi ro / phụ thuộc:
 - Nội dung điều khoản chưa được luật sư rà.
 - `matcher` khớp tiền tố `login` (`/login-x` không bị chặn): có từ trước, không sửa.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) · ☐ bỏ qua (`--yes`)
