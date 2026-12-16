@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T060-t059-followups` |
 | Tạo từ | `develop` @ `72adcf6` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: không có dòng trong sheet (người dùng yêu cầu xử lý hết các mục "Việc để sau" của T059 thay vì để lại).
@@ -97,7 +97,7 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-16)
 | P9 | `7ce073e` | delete-redirect (bảng), use-delete-redirect (6), 2 trang × 4 ca; đột biến chỉ-bật-cờ → ca (d) đỏ, tắt cờ ngay → ca (b) đỏ | ✔ | ✔ | ✔ | ✔ |
 | P10 | `f180c92` | drive-file-counts (13), route (7); đột biến bỏ lọc `userId`, bỏ `capped` → đỏ; dùng lại `loadAllFolders` / `parentQueries` (export); `/api/files/counts` khai vào `READ_ONLY_ROUTES` của `proxy.test.ts` | ✔ | ✔ | ✔ | ✔ |
 | P11 | `913764a` | drive-file-counts-api (8 ca sai hình dạng…), spaces-card (3 không gian → 1 fetch), trang / hộp thoại; đột biến fetch theo scope, bỏ `capped` → đỏ; xoá `useScopedDriveFileCount`, `ScopedDriveFileCount`, `driveFileCountLabel` (code chết) | ✔ | ✔ | ✔ | ✔ |
-| P12 | (commit docs) | docs 02, 04, 06 | — | — | — | — |
+| P12 | `61aa67f` | docs 02, 04, 06 | — | — | — | — |
 
 Ghi chú / lệch thiết kế:
 - P9: hook về `idle` sau một macrotask (`setTimeout(0)`) nếu thực thể còn, vì lệnh `onDeletingChange(false)` và việc thực thể biến mất tới ở hai lượt render khác nhau; dựa vào thứ tự timer của React Query (đã đưa vào review).
@@ -109,11 +109,30 @@ Ghi chú / lệch thiết kế:
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer`. Không có CRITICAL; 3 HIGH (R5, R6, R7) từ `typescript-reviewer`, đã đối chiếu code.
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `drive-file-counts.ts:160-163` | `parentQueries` và `chunk(...)` cắt hai lần cùng danh sách rồi ghép theo chỉ số, typecheck không bắt lệch | layer |
+| R2 | LOW | `revoked-grant-notice.picker.hook.test.tsx:4-6` | test shell import sâu ba đường dẫn của docs | layer |
+| R3 | LOW | `use-drive-picker.ts` | `launchPicker` 5 tham số | layer |
+| R4 | LOW | mục 3 của file này | hàng P12 còn `(commit docs)` thay vì hash | layer |
+| R5 | HIGH | `use-delete-redirect.ts:23-27` | pha `failed` về `idle` bằng `setTimeout(0)` phụ thuộc thứ tự timer React Query; refetch trễ thật → ra `notFound()` thay vì điều hướng | typescript |
+| R6 | HIGH | `use-delete-redirect.hook.test.tsx` | `tick = setTimeout(5)`; chưa có ca refetch trễ nên test không đỏ ở kịch bản thật | typescript |
+| R7 | HIGH | `drive-folder-move.ts:56-58,127-131` | `files.get` đích 404 / 403 return im lặng không log; `detach` vẫn chạy → file con không được chuyển mà không dấu vết | typescript |
+| R8 | MEDIUM | `use-drive-picker.ts:35-50` | `tokenKey` dùng chung mọi lượt: abort rồi mở lại ngay → lượt 2 nhận promise đã abort | typescript |
+| R9 | MEDIUM | `use-drive-picker.ts:40-47` | chưa có test cache rỗng khi `loadPickerScript` reject | typescript |
+| R10 | MEDIUM | `drive-folder-move.ts:94-111` | `MoveState` mutable dùng chung, ngắt mạch xấp xỉ, sau deadline `work` còn chạy ngầm làm lệch số liệu log | typescript |
+| R11 | MEDIUM | `drive-folder-move.ts:116-126` | kiểm đích ném 5xx / rate limit → log `moved:0,total:0,failed:0` mơ hồ | typescript |
+| R12 | MEDIUM | `rate-limit.ts:34-37,111-130` | khi đầy `maxKeys` quét O(n) mỗi khoá mới, có thể đuổi khoá đang bị chặn | typescript, security |
+| R13 | MEDIUM | `scoped-doc-count.tsx:34-42` | `enabled:false` vẫn trả số cũ trong cache sau khi ngắt kết nối | typescript |
+| R14 | MEDIUM | `revoked-grant-notice.tsx:20-32` | hai effect, resubscribe có cửa sổ rớt sự kiện | typescript |
+| R15 | MEDIUM | `drive-file-counts.ts:154-190` | một khối lỗi làm cả lượt đếm lỗi | typescript |
+| R16 | LOW | các test `*.hook.test.tsx` | `setTimeout(0)` / delay thật thay cho `waitFor` | typescript |
+| R17 | MEDIUM | `files/counts/route.ts` | chưa có rate limit (2 truy vấn Prisma + tối đa 20 `files.list` mỗi lần) | security |
+| R18 | LOW | `use-drive-picker.ts` | token trong cache query: chưa cấm persister / devtools bằng comment / meta | security |
+| R19 | LOW | `drive-folder-move.ts` | `fromFolderId` không xác minh (giá trị DB của chính user, do Taskeo tạo) | security |
+| R20 | INFO | `after-response.ts`, `concurrency.ts`, `forgetDisconnected`, `T034` doc lịch sử | không cần sửa | typescript, layer |
 
 ## 5. Fix bug
 
