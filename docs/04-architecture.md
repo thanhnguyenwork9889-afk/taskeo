@@ -66,6 +66,25 @@ Lỗi của Prisma, Auth.js hay Google có thể lặp lại nội dung người
 - Lỗi bất kỳ: `console.error(ngữ_cảnh, summarizeError(error))` (`core/error-summary.ts`); chỉ cần tên lỗi thì log `error.name`.
 - Lỗi Auth.js: `logger.error` ở `core/auth/auth-logger.ts`. Không khai `logger.debug`: Auth.js gọi nó kể cả khi debug tắt, mà tham số chứa token.
 
+## Theo dõi lỗi (Sentry, T062)
+
+Chỉ theo dõi lỗi, không tracing / replay / logs. Không có `NEXT_PUBLIC_SENTRY_DSN` thì không khởi tạo SDK và không request nào đi ra (trình duyệt vẫn tải mã SDK: cần import tĩnh để bắt lỗi trước hydration).
+
+| Nơi lỗi xảy ra | Đường gửi |
+|---|---|
+| Next tự bắt ở server | `src/instrumentation.ts` → `core/monitoring/request-error.ts` |
+| App tự bắt: API 500, việc sau response, Auth.js | `core/monitoring/report-server-error.ts` |
+| Lỗi không bắt ở trình duyệt | `src/instrumentation-client.ts` |
+| Hai error boundary | `core/monitoring/report-client-error.ts` |
+
+Mọi sự kiện đi qua `shared/utils/sentry-event-filter.ts`, dựng event mới theo **danh sách cho phép** (cùng luật với log ở trên). Cần biết khi thêm code:
+
+- Tag `context` sai mẫu bị bỏ **âm thầm**. Lời gọi `keepAliveAfterResponse` mới phải thêm câu của nó vào `AFTER_RESPONSE_CONTEXTS`.
+- Trường mới muốn gửi thì phải thêm vào bộ lọc, và sửa trang `/privacy` nếu là loại dữ liệu mới.
+- `core/monitoring/sentry-options.ts` tắt từng mục `dataCollection` và chỉ giữ integration trong danh sách cho phép; nâng SDK thì kiểm lại hai danh sách này.
+- `core/monitoring/reported-mark.ts` đánh dấu lỗi đã gửi để không gửi hai lần.
+- Không bọc `withSentryConfig`, không upload source map: stack phía trình duyệt ở dạng đã nén.
+
 ## Đặt file mới ở đâu
 
 | Bạn viết… | Đặt vào |
