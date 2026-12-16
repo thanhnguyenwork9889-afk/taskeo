@@ -18,7 +18,10 @@ const MOVE_LIST_PAGE_SIZE = 100;
 
 /** Số `files.update` chạy cùng lúc. */
 export const MOVE_CONCURRENCY = 5;
-/** Đạt số lỗi tạm thời này thì ngắt mạch: không mở thêm việc mới. */
+/**
+ * Đạt số lỗi tạm thời này thì ngắt mạch: không mở thêm việc mới. Chỉ là XẤP XỈ: với `MOVE_CONCURRENCY`
+ * request đang bay, `failed` có thể vượt ngưỡng tối đa `MOVE_CONCURRENCY - 1` lần trước khi các request đó xong.
+ */
 export const MAX_MOVE_FAILURES = 10;
 /** Hạn tổng cho một lượt chuyển (mặc định; `deps.totalTimeoutMs` ghi đè). */
 export const MOVE_TOTAL_TIMEOUT_MS = 30_000;
@@ -85,7 +88,13 @@ async function listChildFileIds(
   return ids;
 }
 
+/**
+ * Trạng thái dùng chung giữa các worker. Sau `runWithDeadline` `work` có thể còn chạy ngầm (request không
+ * tôn trọng signal): `closed` được đặt ngay khi lượt kết thúc, mọi worker thấy `closed` thì không ghi state nữa,
+ * và log chỉ dùng snapshot chụp ngay sau `runWithDeadline`.
+ */
 interface MoveState {
+  closed: boolean;
   moved: number;
   total: number;
   failed: number;
@@ -94,6 +103,11 @@ interface MoveState {
   fatal: unknown;
   hasFatal: boolean;
   skippedTarget: boolean;
+  /** `files.get` thư mục đích 404 / 403: file con không được chuyển (thư mục đã đổi tên là dấu vết). */
+  targetUnavailable: boolean;
+  /** `files.get` thư mục đích lỗi khác (5xx, rate limit, ...). */
+  targetCheckFailed: boolean;
+  targetCheckError: unknown;
 }
 
 function moveOneFile(
@@ -103,12 +117,12 @@ function moveOneFile(
   signal: AbortSignal,
 ) {
   return async (fileId: string): Promise<void> => {
-    if (state.hasFatal || state.failed >= MAX_MOVE_FAILURES || signal.aborted) return;
+    if (state.closed || state.hasFatal || state.failed >= MAX_MOVE_FAILURES || signal.aborted) return;
     try {
       await drive.files.update({ fileId, addParents: toFolderId, removeParents: fromFolderId, fields: "id" }, { signal });
-      state.moved += 1;
+      if (!state.closed) state.moved += 1;
     } catch (error) {
-      if (signal.aborted || isDriveFileUnavailable(error)) return;
+      if (state.closed || signal.aborted || isDriveFileUnavailable(error)) return;
       const kind = classifyDriveError(error).kind;
       if (isSilentDriveError(kind) || kind === "decrypt_failed") {
         state.hasFatal = true;
@@ -129,7 +143,8 @@ function moveOneFile(
  * 1. Chưa có scope `drive.file` → bỏ qua, không gọi `getDrive`.
  * 2. Chạy trong hạn tổng; hết hạn thì huỷ request (signal chuyển tới gaxios) và dừng lượt.
  * 3. Trước khi list, `files.get` thư mục đích: chỉ chuyển khi là thư mục không gian `spaceId` của
- *    app, của người dùng, chưa vào thùng rác. Không đạt → 0 update, log `skipped`; 404 → im lặng.
+ *    app, của người dùng, chưa vào thùng rác. Không đạt → 0 update, log `skipped`; 404 / 403 → `target_unavailable`
+ *    (vẫn detach, thư mục đổi tên là dấu vết); lỗi khác → `target_check_failed`; thu hồi → im lặng.
  * 4. Chuyển song song `MOVE_CONCURRENCY`. 404 / 403 không phải rate limit ở một file → bỏ qua;
  *    lỗi tạm thời → tính `failed`, đi tiếp; đạt `MAX_MOVE_FAILURES` thì ngắt mạch.
  * 5. Thu hồi / chưa kết nối → dừng lượt, im lặng.
@@ -142,6 +157,10 @@ export async function moveDriveFolderFiles(
   deps: DriveProvisionDeps = defaultDeps,
 ): Promise<void> {
   const state: MoveState = {
+    closed: false,
+    targetUnavailable: false,
+    targetCheckFailed: false,
+    targetCheckError: undefined,
     moved: 0,
     total: 0,
     failed: 0,
@@ -155,8 +174,19 @@ export async function moveDriveFolderFiles(
       if (!(await deps.hasDriveScope(userId))) return;
       signal.throwIfAborted();
       const drive = await deps.getDrive(userId);
-      const managed = await isManagedSpaceFolder(drive, input.toFolderId, input.spaceId, signal);
-      if (managed === null) return;
+      let managed: boolean | null;
+      try {
+        managed = await isManagedSpaceFolder(drive, input.toFolderId, input.spaceId, signal);
+      } catch (error) {
+        if (signal.aborted) throw error; // quá hạn: để outcome báo TimeoutError
+        state.targetCheckFailed = true;
+        state.targetCheckError = error;
+        return;
+      }
+      if (managed === null) {
+        state.targetUnavailable = true;
+        return;
+      }
       if (!managed) {
         state.skippedTarget = true;
         return;
@@ -169,14 +199,25 @@ export async function moveDriveFolderFiles(
     deps.totalTimeoutMs ?? MOVE_TOTAL_TIMEOUT_MS,
     "Quá hạn chuyển file Drive",
   );
-  if (state.skippedTarget) {
+  // Snapshot bất biến ngay sau lượt: việc chạy ngầm sau deadline không được làm lệch số liệu log.
+  state.closed = true;
+  const { moved, total, failed, skippedTarget, targetUnavailable, targetCheckFailed, targetCheckError } = state;
+  if (skippedTarget) {
     console.error(LOG_MESSAGE, { userId, op: "move", skipped: "target_not_managed" });
+    return;
+  }
+  if (targetUnavailable) {
+    console.error(LOG_MESSAGE, { userId, op: "move", skipped: "target_unavailable" });
+    return;
+  }
+  if (targetCheckFailed) {
+    if (isSilentDriveError(classifyDriveError(targetCheckError).kind)) return;
+    console.error(LOG_MESSAGE, { userId, op: "move", skipped: "target_check_failed", ...driveErrorLogFields(targetCheckError) });
     return;
   }
   const error = outcome.ok ? (state.hasFatal ? state.fatal : state.firstError) : outcome.error;
   const stoppedEarly = !outcome.ok || state.hasFatal || state.failed >= MAX_MOVE_FAILURES;
   if (state.failed === 0 && !stoppedEarly) return;
   if (isSilentDriveError(classifyDriveError(error).kind)) return;
-  const { moved, total, failed } = state;
   console.error(LOG_MESSAGE, { userId, op: "move", moved, total, failed, ...driveErrorLogFields(error) });
 }

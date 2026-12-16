@@ -1,9 +1,11 @@
 /**
  * Trạng thái điều hướng khi xoá thực thể từ trang chi tiết (T060 · R8, T96).
- * - `idle`: không xoá, hoặc xoá lỗi mà thực thể còn.
+ * - `idle`: chưa xoá lần nào.
  * - `deleting`: đang gọi DELETE; `href` là đích chụp lúc bật.
- * - `failed`: DELETE báo lỗi; giữ `href` vì cờ `false` có thể tới cùng lượt render với việc thực
- *   thể biến mất (refetch gỡ nó) — lúc đó vẫn phải điều hướng thay vì 404.
+ * - `failed`: DELETE báo lỗi; giữ `href` tới khi người dùng xoá lại (`true` đặt lại). Cờ `false` có
+ *   thể tới trước lần render mà refetch gỡ thực thể, nên không đoán theo thời gian: quyết định chỉ
+ *   theo `exists` hiện hành. Hệ quả chấp nhận: thực thể mất ở nơi khác sau một lần xoá lỗi thì
+ *   điều hướng thay vì 404.
  */
 export type DeleteRedirectPhase =
   | { kind: "idle" }
@@ -17,11 +19,6 @@ export function nextOnDeletingChange(phase: DeleteRedirectPhase, deleting: boole
   if (deleting) return target === null ? phase : { kind: "deleting", href: target };
   if (phase.kind === "idle") return phase;
   return { kind: "failed", href: phase.href };
-}
-
-/** Sau commit: DELETE lỗi mà thực thể còn → về idle (trang bình thường, mất sau đó thì 404). */
-export function settleOnExists(phase: DeleteRedirectPhase, exists: boolean): DeleteRedirectPhase {
-  return phase.kind === "failed" && exists ? IDLE : phase;
 }
 
 /** Đích cần chuyển tới, hoặc null (còn thực thể, hoặc mất mà không do người dùng xoá → notFound). */

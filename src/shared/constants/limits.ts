@@ -8,6 +8,9 @@ export const MAX_PROJECTS_PER_SPACE = 200;
 /** `GET /api/drive/picker-token`: số lần tối đa mỗi người dùng trong một cửa sổ. */
 export const PICKER_TOKEN_RATE_LIMIT = 10;
 export const PICKER_TOKEN_RATE_WINDOW_MS = 60_000;
+/** `GET /api/files/counts`: số lần tối đa mỗi người dùng trong một cửa sổ (client đã có staleTime 60 s). */
+export const COUNTS_RATE_LIMIT = 30;
+export const COUNTS_RATE_WINDOW_MS = 60_000;
 /** Số khoá (người dùng) tối đa limiter giữ trong bộ nhớ. */
 export const RATE_LIMIT_MAX_KEYS = 10_000;
 /** `error.code` của phản hồi 429. */

@@ -278,16 +278,61 @@ describe("moveDriveFolderFiles: kiểm tra thư mục đích (R4)", () => {
     expect(errorSpy.mock.calls[0]).toEqual([LOG, { userId: USER, op: "move", skipped: "target_not_managed" }]);
   });
 
-  it("404 khi files.get: im lặng, 0 update", async () => {
+  it.each([404, 403])("%i khi files.get: 0 update, đúng 1 log target_unavailable không chứa id", async (status) => {
     const { drive, get, list, update } = fakeDrive();
-    get.mockRejectedValue(fakeGaxiosError(404));
+    get.mockRejectedValue(fakeGaxiosError(status));
     list.mockResolvedValue({ data: { files: [{ id: "f1" }] } });
     const { deps } = fakeDeps(drive);
 
     await moveDriveFolderFiles(USER, { fromFolderId: FROM, toFolderId: TO, spaceId: SPACE }, deps);
 
     expect(update).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]).toEqual([LOG, { userId: USER, op: "move", skipped: "target_unavailable" }]);
+    const json = JSON.stringify(errorSpy.mock.calls);
+    for (const secret of [TO, FROM, SECRET_TOKEN]) expect(json).not.toContain(secret);
+  });
+
+  it("5xx khi files.get: 0 update, đúng 1 log target_check_failed", async () => {
+    const { drive, get, update } = fakeDrive();
+    get.mockRejectedValue(fakeGaxiosError(503));
+    const { deps } = fakeDeps(drive);
+
+    await moveDriveFolderFiles(USER, { fromFolderId: FROM, toFolderId: TO, spaceId: SPACE }, deps);
+
+    expect(update).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]).toEqual([
+      LOG,
+      { userId: USER, op: "move", skipped: "target_check_failed", error: "GaxiosError", status: 503 },
+    ]);
+    const json = JSON.stringify(errorSpy.mock.calls);
+    for (const secret of [TO, FROM, SECRET_TOKEN, "Bearer"]) expect(json).not.toContain(secret);
+  });
+
+  it("thu hồi khi files.get: im lặng, 0 update", async () => {
+    const { drive, get, update } = fakeDrive();
+    get.mockRejectedValue(invalidGrant());
+    const { deps } = fakeDeps(drive);
+
+    await moveDriveFolderFiles(USER, { fromFolderId: FROM, toFolderId: TO, spaceId: SPACE }, deps);
+
+    expect(update).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("quá hạn ngay lúc files.get: vẫn log TimeoutError như cũ, không phải target_check_failed", async () => {
+    vi.useFakeTimers();
+    const { drive, get } = fakeDrive();
+    get.mockImplementation(() => new Promise(() => {}));
+    const { deps } = fakeDeps(drive, { totalTimeoutMs: 50 });
+
+    const pending = moveDriveFolderFiles(USER, { fromFolderId: FROM, toFolderId: TO, spaceId: SPACE }, deps);
+    await vi.advanceTimersByTimeAsync(60);
+    await pending;
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, op: "move", moved: 0, total: 0, failed: 0, error: "TimeoutError" });
   });
 });
 
@@ -384,6 +429,29 @@ describe("moveDriveFolderFiles: song song và lỗi từng file (R9)", () => {
 
     expect(update).toHaveBeenCalledTimes(MOVE_CONCURRENCY);
     expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]?.[1]).toEqual({
+      userId: USER, op: "move", moved: 0, total: 30, failed: 0, error: "TimeoutError",
+    });
+  });
+
+  it("update hoàn tất muộn sau hạn: số liệu log không lệch, không mở việc mới", async () => {
+    vi.useFakeTimers();
+    const { drive, list, update } = fakeDrive();
+    list.mockResolvedValue({ data: { files: fileIds("f", 30) } });
+    const releases: Array<() => void> = [];
+    update.mockImplementation(() => new Promise((resolve) => releases.push(() => resolve({ data: { id: "x" } }))));
+    const { deps } = fakeDeps(drive, { totalTimeoutMs: 50 });
+
+    const pending = moveDriveFolderFiles(USER, input, deps);
+    await vi.advanceTimersByTimeAsync(60);
+    await pending;
+    const logged = JSON.stringify(errorSpy.mock.calls);
+    releases.splice(0).forEach((release) => release());
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(update).toHaveBeenCalledTimes(MOVE_CONCURRENCY);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(errorSpy.mock.calls)).toBe(logged);
     expect(errorSpy.mock.calls[0]?.[1]).toEqual({
       userId: USER, op: "move", moved: 0, total: 30, failed: 0, error: "TimeoutError",
     });

@@ -20,17 +20,25 @@ export interface SlidingWindowLimiter {
 
 export function createSlidingWindowLimiter(options: SlidingWindowLimiterOptions): SlidingWindowLimiter {
   const { limit, windowMs, maxKeys, now = Date.now } = options;
-  // Thứ tự chèn của Map = thứ tự LRU (khoá dùng gần nhất ở cuối).
+  // Thứ tự chèn của Map = thứ tự LRU (khoá dùng gần nhất, kể cả lần bị chặn, ở cuối).
   const hits = new Map<string, number[]>();
+  let lastSweep = Number.NEGATIVE_INFINITY;
 
+  // Chỉ chạy khi một khoá MỚI đến lúc bộ nhớ đầy. Quét khoá hết hạn tối đa một lần mỗi cửa sổ (O(n)
+  // nhưng hiếm); sau đó đuổi khoá cũ nhất theo LRU (O(1)). Khoá cũ nhất thường là khoá đã hết hạn, và
+  // khoá đang bị chặn mà còn gọi lại được đưa về cuối nên khó bị đuổi. Giới hạn: khi mọi khoá đều
+  // còn sống và kẻ tấn công tạo > maxKeys khoá mới, khoá cũ nhất vẫn bị quên (được reset). Bộ nhớ
+  // chỉ trong một instance, không chia sẻ giữa các instance.
   function evictFor(time: number): void {
-    for (const [key, stamps] of hits) {
-      if (stamps.length === 0 || stamps[stamps.length - 1] <= time - windowMs) hits.delete(key);
+    if (time - lastSweep >= windowMs) {
+      lastSweep = time;
+      for (const [key, stamps] of hits) {
+        if (stamps.length === 0 || stamps[stamps.length - 1] <= time - windowMs) hits.delete(key);
+      }
     }
-    while (hits.size >= maxKeys) {
+    if (hits.size >= maxKeys) {
       const oldest = hits.keys().next();
-      if (oldest.done) break;
-      hits.delete(oldest.value);
+      if (!oldest.done) hits.delete(oldest.value);
     }
   }
 

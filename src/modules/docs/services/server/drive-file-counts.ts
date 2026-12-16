@@ -1,8 +1,6 @@
 import "server-only";
 import {
   buildFolderIndex,
-  chunk,
-  DRIVE_PARENTS_PER_QUERY,
   pickRawDriveFile,
   toDriveFileItem,
   type FolderOwner,
@@ -14,9 +12,9 @@ import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { DRIVE_LIST_FIELDS } from "./google-drive-files";
-import { loadAllFolders, parentQueries, type FolderSpaceRows } from "./drive-files";
+import { loadAllFolders, parentBlocks, type FolderSpaceRows, type ParentBlock } from "./drive-files";
 
-// Dùng lại `loadAllFolders` / `parentQueries` của `drive-files.ts`.
+// Dùng lại `loadAllFolders` / `parentBlocks` của `drive-files.ts`.
 // Phạm vi nạp như `drive-files.ts`: chỉ `GET /api/files/counts` import động sau khi đã có phiên.
 // `files.list` gọi trực tiếp (không qua `listDriveFiles`) vì cần phân trang và giới hạn đồng thời.
 
@@ -37,11 +35,8 @@ export type CountFilesResult =
 
 type Drive = Awaited<ReturnType<DriveProvisionDeps["getDrive"]>>;
 
-/** Một khối `q`: các thư mục cha của nó (để biết khối nào còn trang dư thì không gian / dự án nào bị `capped`). */
-interface QueryBlock {
-  parentIds: string[];
-  q: string;
-}
+/** Một khối `q` cùng thư mục cha của nó (để biết khối nào còn trang dư / lỗi thì không gian / dự án nào bị ảnh hưởng). */
+type QueryBlock = ParentBlock;
 
 type SpaceRows = FolderSpaceRows;
 
@@ -120,25 +115,41 @@ function tallyCapped(tally: Tally, block: QueryBlock, index: ReadonlyMap<string,
   }
 }
 
-async function countBlocks(
-  drive: Drive,
-  blocks: readonly QueryBlock[],
-  signal: AbortSignal,
-): Promise<{ files: RawDriveFile[]; truncatedBlocks: QueryBlock[] }> {
+interface BlocksOutcome {
+  files: RawDriveFile[];
+  truncatedBlocks: QueryBlock[];
+  /** Khối `files.list` lỗi riêng lẻ: thư mục của chúng không được đếm (không gian / dự án chứa chúng bị bỏ). */
+  failedBlocks: QueryBlock[];
+  /** Lý do khối lỗi đầu tiên, để log. */
+  firstFailure?: unknown;
+}
+
+/**
+ * Khối lỗi riêng lẻ không làm hỏng cả lượt: chỉ ném khi mọi khối lỗi, khi quá hạn tổng (signal đã
+ * abort) hoặc khi một khối lỗi thuộc loại "chưa kết nối / thu hồi quyền" (cả lượt cùng hỏng).
+ */
+async function countBlocks(drive: Drive, blocks: readonly QueryBlock[], signal: AbortSignal): Promise<BlocksOutcome> {
   const results = await mapWithConcurrency(
     blocks,
     COUNT_CONCURRENCY,
     (block) => listBlock(drive, block.q, signal),
     signal,
   );
-  const files: RawDriveFile[] = [];
-  const truncatedBlocks: QueryBlock[] = [];
+  const outcome: BlocksOutcome = { files: [], truncatedBlocks: [], failedBlocks: [] };
   results.forEach((result, i) => {
-    if (result.status === "rejected") throw result.reason;
-    files.push(...result.value.files);
-    if (result.value.truncated) truncatedBlocks.push(blocks[i]);
+    if (result.status === "rejected") {
+      if (isSilentDriveError(classifyDriveError(result.reason).kind)) throw result.reason;
+      outcome.failedBlocks.push(blocks[i]);
+      outcome.firstFailure ??= result.reason;
+      return;
+    }
+    outcome.files.push(...result.value.files);
+    if (result.value.truncated) outcome.truncatedBlocks.push(blocks[i]);
   });
-  return { files, truncatedBlocks };
+  if (outcome.failedBlocks.length === blocks.length || (outcome.failedBlocks.length > 0 && signal.aborted)) {
+    throw outcome.firstFailure;
+  }
+  return outcome;
 }
 
 /**
@@ -146,7 +157,9 @@ async function countBlocks(
  * `toDriveFileItem` nên khớp danh sách `GET /api/files`: số của không gian gồm cả file trong dự án
  * của nó. Không kiểm file đích của lối tắt (chỉ đếm). Mỗi khối 40 thư mục một `q`, tối đa
  * `COUNT_MAX_QUERIES` khối, mỗi khối tối đa `COUNT_MAX_PAGES` trang; không gian không nằm trọn
- * trong phần đã truy vấn bị bỏ khỏi kết quả, còn trang chưa đọc → `capped: true`.
+ * trong phần đã truy vấn thành công (vượt số khối, hoặc khối của nó lỗi riêng lẻ) bị bỏ khỏi kết
+ * quả, còn trang chưa đọc → `capped: true`. Chỉ khi mọi khối lỗi (hoặc chưa kết nối / thu hồi /
+ * quá hạn tổng) mới trả lỗi.
  *
  * Không có thư mục nào → không gọi Google. Lỗi phân loại như `listDriveFiles`; không bao giờ ném
  * (ngoài lỗi Prisma, do route xử lý).
@@ -157,11 +170,9 @@ export async function countDriveFiles(
 ): Promise<CountFilesResult> {
   const spaces = await loadAllFolders(userId);
   const index = buildFolderIndex(spaces);
-  // `parentQueries` và `chunk` cắt cùng một danh sách theo cùng cỡ khối nên khớp từng cặp.
-  const queries = parentQueries(index).slice(0, COUNT_MAX_QUERIES);
-  const parentGroups = chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY);
-  const blocks: QueryBlock[] = queries.map((q, i) => ({ parentIds: parentGroups[i], q }));
-  const tally = initTally(spaces, new Set(blocks.flatMap((block) => block.parentIds)));
+  const blocks = parentBlocks(index).slice(0, COUNT_MAX_QUERIES);
+  const queried = new Set(blocks.flatMap((block) => block.parentIds));
+  let tally = initTally(spaces, queried);
 
   if (blocks.length > 0) {
     const outcome = await runWithDeadline(
@@ -183,8 +194,14 @@ export async function countDriveFiles(
       return { ok: false, reason: "drive_error" };
     }
     if (outcome.value === null) return { ok: false, reason: "drive_not_connected" };
-    tallyFiles(tally, outcome.value.files, index);
-    for (const block of outcome.value.truncatedBlocks) tallyCapped(tally, block, index);
+    const { files, truncatedBlocks, failedBlocks, firstFailure } = outcome.value;
+    if (failedBlocks.length > 0) {
+      console.error(LOG_MESSAGE, { userId, failedBlocks: failedBlocks.length, ...driveErrorLogFields(firstFailure) });
+      for (const block of failedBlocks) for (const id of block.parentIds) queried.delete(id);
+      tally = initTally(spaces, queried);
+    }
+    tallyFiles(tally, files, index);
+    for (const block of truncatedBlocks) tallyCapped(tally, block, index);
   }
 
   return { ok: true, counts: { spaces: toRecord(tally.spaces), projects: toRecord(tally.projects) } };

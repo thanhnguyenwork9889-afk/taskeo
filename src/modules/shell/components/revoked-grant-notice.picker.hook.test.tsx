@@ -1,9 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useDrivePicker } from "@/modules/docs/hooks/use-drive-picker";
-import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
-import { attachErrorMessage } from "@/modules/docs/services/attach-doc-state";
+import { attachErrorMessage, PICKER_TOKEN_PATH, useDrivePicker } from "@/modules/docs";
 import { REVOKED_GRANT_MESSAGE } from "@/shared/constants/labels";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { deferred, errorResponse, fakePicker, jsonResponse, PICKER_TOKEN_BODY, resetFakePicker, stubRoutes } from "@/test/fake-picker";

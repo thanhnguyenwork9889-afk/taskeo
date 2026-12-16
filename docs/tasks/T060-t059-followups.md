@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T060-t059-followups` |
 | Tạo từ | `develop` @ `72adcf6` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: không có dòng trong sheet (người dùng yêu cầu xử lý hết các mục "Việc để sau" của T059 thay vì để lại).
@@ -138,9 +138,28 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa: `parentBlocks(index, kind?)` trả `{ parentIds, q }`, `parentQueries` và counts dùng chung; bỏ `chunk`; test đối chiếu `q` với `parentIds`; đột biến đảo `parentIds` → đỏ | (commit fix) |
+| R2 | đã sửa: test import `useDrivePicker`, `PICKER_TOKEN_PATH`, `attachErrorMessage` qua `@/modules/docs` | (commit fix) |
+| R3 | đã sửa: `launchPicker` còn 3 tham số (`TokenSource`) | (commit fix) |
+| R4 | đã sửa: hash `61aa67f` | `ed39489` |
+| R5 | đã sửa: bỏ hẳn timer; đích giữ tới khi người dùng xoá lại, điều hướng chỉ theo `exists` hiện hành. Hệ quả ghi ở docs 04: sau một lần xoá lỗi mà thực thể còn, nếu nó bị xoá ở tab khác thì điều hướng thay vì 404 | (commit fix) |
+| R6 | đã sửa: bỏ `setTimeout(5)`; ca refetch trễ có kiểm soát (`vi.useFakeTimers`); đột biến dùng lại timer → ca hook và hai ca (d) đỏ | (commit fix) |
+| R7 | đã sửa: log `skipped: target_unavailable` (404 / 403 khi kiểm đích); `detach` vẫn chạy (thư mục đổi tên là dấu vết để người dùng tìm file trong Drive), ghi docs 06; đột biến bỏ log → đỏ | (commit fix) |
+| R8 | đã sửa: key `["picker-token", instanceId, attempt]`; ca abort rồi mở lại ngay; đột biến bỏ `attempt` → đỏ | (commit fix) |
+| R9 | đã sửa: test cache rỗng khi nạp script lỗi sau khi token đã về | (commit fix) |
+| R10 | đã sửa: comment ngắt mạch xấp xỉ; cờ `closed` đặt ngay sau `runWithDeadline` để `work` chạy ngầm không làm lệch số liệu log; test update hoàn tất muộn sau hạn | (commit fix) |
+| R11 | đã sửa: log `skipped: target_check_failed` + `driveErrorLogFields`; thu hồi vẫn im lặng; timeout vẫn là `TimeoutError` | (commit fix) |
+| R12 | đã sửa: đuổi O(1) theo thứ tự chèn của Map sau tối đa một lần quét hết hạn mỗi cửa sổ; 3 test; ghi giới hạn (theo instance, kẻ tạo > `maxKeys` khoá mới vẫn làm khoá cũ bị quên) | (commit fix) |
+| R13 | đã sửa: `–` khi `!driveConnected`, `select` hoist; test ngắt kết nối sau khi đã có số; đột biến bỏ nhánh → đỏ | (commit fix) |
+| R14 | đã sửa: một lần subscribe (`[queryClient]`) + ref viewer mới nhất | (commit fix) |
+| R15 | đã sửa: một khối lỗi chỉ bỏ không gian / dự án trong khối đó (client hiện `–`), chỉ lỗi toàn bộ / quá hạn / thu hồi mới trả lỗi; 3 test; đột biến ném lỗi khối đầu → đỏ | (commit fix) |
+| R16 | đã sửa: bỏ `setTimeout` chờ trong test (chỉ còn độ trễ của server giả trong stub `fetch`) | (commit fix) |
+| R17 | đã sửa: limiter 30 / 60 s / user cho `/api/files/counts` (429 + `Retry-After`, 401 không bị đếm); 4 test; đột biến bỏ kiểm → đỏ | (commit fix) |
+| R18 | đã sửa: comment cấm persister / devtools giữ key `picker-token` (repo không có persister nên không thêm `meta`) | (commit fix) |
+| R19 | bỏ qua: `fromFolderId` là `driveFolderId` do Taskeo tạo và lưu trong DB của chính user (xoá lọc `userId`), scope `drive.file` giới hạn phạm vi; kiểm đích (`toFolderId`) mới là chỗ rủi ro và đã chặt ở P3 | — |
+| R20 | không cần sửa (INFO) | — |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck, lint, build xanh; test 197 file, 5306 test đều qua.
 
 ## 6. Review lại
 

@@ -95,4 +95,40 @@ describe("createSlidingWindowLimiter", () => {
     expect(limiter.hit("a")).toEqual({ allowed: true, remaining: 2 });
     expect(limiter.hit("b")).toEqual({ allowed: true, remaining: 4 });
   });
+
+  it("đầy bộ nhớ: không bao giờ vượt maxKeys và quét khoá hết hạn tối đa một lần mỗi cửa sổ", () => {
+    const { limiter, advance } = setup({ limit: 1, maxKeys: 3 });
+    limiter.hit("a");
+    limiter.hit("b");
+    limiter.hit("c");
+    advance(1_000);
+    limiter.hit("d"); // sweep (chưa ai hết hạn) rồi đuổi "a"
+    advance(30_000);
+    limiter.hit("e"); // trong cùng cửa sổ: không quét, chỉ đuổi "b"
+    expect(limiter.hit("c").allowed).toBe(false); // "c" còn
+    expect(limiter.hit("d").allowed).toBe(false);
+    expect(limiter.hit("e").allowed).toBe(false);
+    expect(limiter.hit("b").allowed).toBe(true); // đã bị quên
+  });
+
+  it("khoá bị chặn mà còn gọi lại thì về cuối LRU, nên không bị đuổi trước khoá im lặng", () => {
+    const { limiter } = setup({ limit: 1, maxKeys: 2 });
+    limiter.hit("blocked");
+    limiter.hit("quiet");
+    expect(limiter.hit("blocked").allowed).toBe(false); // blocked mới nhất
+    limiter.hit("new"); // đuổi "quiet"
+    expect(limiter.hit("blocked").allowed).toBe(false); // vẫn bị chặn, không được reset
+  });
+
+  it("sau khi đầy, khoá hết hạn bị quét ở cửa sổ kế tiếp thay vì đuổi khoá còn sống", () => {
+    const { limiter, advance } = setup({ limit: 1, maxKeys: 2 });
+    limiter.hit("a");
+    advance(10_000);
+    limiter.hit("b");
+    limiter.hit("x"); // sweep tại t+10s (chưa ai hết hạn), đuổi "a"
+    advance(60_000); // "b" và "x" hết hạn
+    limiter.hit("live");
+    limiter.hit("y"); // sweep: bỏ b, x → còn live, y
+    expect(limiter.hit("live").allowed).toBe(false);
+  });
 });

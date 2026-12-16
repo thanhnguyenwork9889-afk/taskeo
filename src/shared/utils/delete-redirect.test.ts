@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IDLE, redirectHref, settleOnExists, nextOnDeletingChange, type DeleteRedirectPhase } from "./delete-redirect";
+import { IDLE, redirectHref, nextOnDeletingChange, type DeleteRedirectPhase } from "./delete-redirect";
 
 const deleting: DeleteRedirectPhase = { kind: "deleting", href: "/spaces" };
 const failed: DeleteRedirectPhase = { kind: "failed", href: "/spaces" };
@@ -30,25 +30,6 @@ describe("nextOnDeletingChange", () => {
     const before = { ...deleting };
     nextOnDeletingChange(deleting, false, null);
     expect(deleting).toEqual(before);
-  });
-});
-
-describe("settleOnExists", () => {
-  it("failed + còn thực thể → idle", () => {
-    expect(settleOnExists(failed, true)).toBe(IDLE);
-  });
-
-  it("failed + đã mất → giữ failed", () => {
-    expect(settleOnExists(failed, false)).toBe(failed);
-  });
-
-  it("deleting + còn thực thể → giữ deleting (DELETE chưa trả)", () => {
-    expect(settleOnExists(deleting, true)).toBe(deleting);
-  });
-
-  it("idle → idle", () => {
-    expect(settleOnExists(IDLE, true)).toBe(IDLE);
-    expect(settleOnExists(IDLE, false)).toBe(IDLE);
   });
 });
 

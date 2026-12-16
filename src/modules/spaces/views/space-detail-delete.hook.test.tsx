@@ -37,6 +37,12 @@ class CatchNotFound extends Component<{ children: ReactNode }, { failed: boolean
 
 beforeEach(() => notFoundSpy.mockClear());
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Server giả: sau DELETE, mỗi GET refetch về ở một tick khác nhau; list không gian về trước. */
@@ -116,6 +122,38 @@ describe("SpaceDetail · xoá không gian", () => {
     expect(notFoundSpy).not.toHaveBeenCalled();
   });
 
+  it("T96 · configured: DELETE bị 403, refetch về TRỄ (thực thể còn một lúc rồi mới mất) → vẫn điều hướng, không 404", async () => {
+    params.id = "s1";
+    const gate = deferred();
+    const api = fakeWorkspaceApi((url, init, db) => {
+      if (url !== "/api/spaces/s1" || init.method !== "DELETE") return undefined;
+      db.spaces = [];
+      db.projects = [];
+      return apiError("Không còn tồn tại", 403);
+    });
+    let deleted = false;
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const method = init.method ?? "GET";
+      if (deleted && method === "GET") await gate.promise;
+      const response = await baseFetch(input, init);
+      if (method === "DELETE") deleted = true;
+      return response;
+    });
+    const { router } = renderInShell(<CatchNotFound><SpaceDetail /></CatchNotFound>, { isDemo: false, workspace: "api" });
+    expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
+
+    await confirmDelete();
+    await waitFor(() => expect(api.calls("DELETE", "/api/spaces/s1")).toHaveLength(1));
+    // Refetch chưa về: thực thể còn, chưa điều hướng, chưa 404.
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(notFoundSpy).not.toHaveBeenCalled();
+
+    gate.resolve();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces"));
+    expect(notFoundSpy).not.toHaveBeenCalled();
+  });
+
   it("T96 · configured: DELETE bị 403 mà không gian còn → không điều hướng, hộp thoại vẫn mở", async () => {
     params.id = "s1";
     fakeWorkspaceApi((url, init) =>
@@ -133,7 +171,7 @@ describe("SpaceDetail · xoá không gian", () => {
     expect(screen.getByRole("heading", { name: "Marketing" })).toBeInTheDocument();
   });
 
-  it("T96 · configured: DELETE lỗi, thực thể còn, rồi bị xoá ở tab khác → notFound() như cũ, không điều hướng", async () => {
+  it("T96 · configured: DELETE lỗi, thực thể còn, rồi bị xoá ở tab khác → điều hướng (pha failed giữ đích), không 404", async () => {
     params.id = "s1";
     const api = fakeWorkspaceApi((url, init) =>
       url === "/api/spaces/s1" && init.method === "DELETE" ? apiError("Không có quyền xoá không gian", 403) : undefined,
@@ -149,7 +187,7 @@ describe("SpaceDetail · xoá không gian", () => {
     api.db.projects = [];
     await queryClient.invalidateQueries();
 
-    await waitFor(() => expect(notFoundSpy).toHaveBeenCalled());
-    expect(router.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces"));
+    expect(notFoundSpy).not.toHaveBeenCalled();
   });
 });

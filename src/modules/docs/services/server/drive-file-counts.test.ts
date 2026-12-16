@@ -227,6 +227,64 @@ describe("countDriveFiles — quyền", () => {
   });
 });
 
+describe("countDriveFiles — khối lỗi riêng lẻ", () => {
+  /** Hai khối: khối 1 = "big" + 39 không gian đệm, khối 2 = "tail" (project "tp" cùng khối). */
+  function twoBlockSpaces(): SpaceRow[] {
+    return [
+      { id: "big", name: "Lớn", driveFolderId: "f-big", projects: [] },
+      ...Array.from({ length: DRIVE_PARENTS_PER_QUERY - 1 }, (_, i) => ({
+        id: `f${i}`, name: "n", driveFolderId: `f-f${i}`, projects: [],
+      })),
+      { id: "tail", name: "Cuối", driveFolderId: "f-tail", projects: [{ id: "tp", name: "p", driveFolderId: "f-tp" }] },
+    ];
+  }
+
+  it("một khối lỗi: khối còn lại vẫn có số, không gian / dự án của khối lỗi vắng mặt, log một dòng", async () => {
+    db.space.findMany.mockResolvedValue(twoBlockSpaces());
+    const fake = makeDrive((q) => [[raw("x", q.includes("'f-tail'") ? "f-tail" : "f-big")]]);
+    fake.list.mockImplementation(async (params: { q?: string | null }) => {
+      if ((params.q ?? "").includes("'f-tail'")) throw new Error("secret-token");
+      return { data: { files: [raw("x", "f-big")], nextPageToken: undefined } };
+    });
+    const result = await countDriveFiles(USER, makeDeps(fake.drive));
+    expect(result).toEqual({
+      ok: true,
+      counts: { spaces: { big: { count: 1, capped: false }, ...Object.fromEntries(Array.from({ length: DRIVE_PARENTS_PER_QUERY - 1 }, (_, i) => [`f${i}`, { count: 0, capped: false }])) }, projects: {} },
+    });
+    expect(console.error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret-token");
+  });
+
+  it("mọi khối lỗi → drive_error", async () => {
+    db.space.findMany.mockResolvedValue(twoBlockSpaces());
+    const fake = makeDrive(() => [[]]);
+    fake.list.mockRejectedValue(new Error("boom"));
+    expect(await countDriveFiles(USER, makeDeps(fake.drive))).toEqual({ ok: false, reason: "drive_error" });
+  });
+
+  it("một khối lỗi thu hồi quyền → drive_not_connected cho cả lượt", async () => {
+    db.space.findMany.mockResolvedValue(twoBlockSpaces());
+    const fake = makeDrive(() => [[]]);
+    fake.list.mockImplementation(async (params: { q?: string | null }) => {
+      if ((params.q ?? "").includes("'f-tail'")) throw namedError("GoogleNotConnectedError");
+      return { data: { files: [], nextPageToken: undefined } };
+    });
+    expect(await countDriveFiles(USER, makeDeps(fake.drive))).toEqual({ ok: false, reason: "drive_not_connected" });
+  });
+
+  it("mỗi q gửi đi khớp đúng thư mục của khối (không lệch parentIds / q)", async () => {
+    db.space.findMany.mockResolvedValue(twoBlockSpaces());
+    const fake = makeDrive(() => [[]]);
+    await countDriveFiles(USER, makeDeps(fake.drive));
+    const qs = fake.list.mock.calls.map((call) => call[0].q);
+    const ids = ["f-big", ...Array.from({ length: DRIVE_PARENTS_PER_QUERY - 1 }, (_, i) => `f-f${i}`), "f-tail", "f-tp"];
+    expect(qs).toEqual([
+      buildDriveFilesQuery({ parentIds: ids.slice(0, DRIVE_PARENTS_PER_QUERY) }),
+      buildDriveFilesQuery({ parentIds: ids.slice(DRIVE_PARENTS_PER_QUERY) }),
+    ]);
+  });
+});
+
 describe("countDriveFiles — lỗi", () => {
   it("thiếu scope → drive_not_connected, không getDrive", async () => {
     const deps = makeDeps(null, { hasDriveScope: vi.fn(async () => false) });

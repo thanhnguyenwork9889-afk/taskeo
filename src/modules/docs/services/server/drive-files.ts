@@ -106,11 +106,23 @@ async function planDriveQuery(userId: string, params: ListFilesParams): Promise<
   return { index, queries, pageSize: FILE_LIST_MAX };
 }
 
+/** Một khối thư mục cha cùng `q` dựng từ chính các thư mục đó (không thể lệch nhau). */
+export interface ParentBlock {
+  parentIds: string[];
+  q: string;
+}
+
+/** Mỗi khối DRIVE_PARENTS_PER_QUERY thư mục một `q`; không có thư mục → không khối nào. */
+export function parentBlocks(index: ReadonlyMap<string, unknown>, kind?: DocKind): ParentBlock[] {
+  return chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY).map((parentIds) => ({
+    parentIds,
+    q: buildDriveFilesQuery({ kind, parentIds }),
+  }));
+}
+
 /** Một `q` cho mỗi khối DRIVE_PARENTS_PER_QUERY thư mục; không có thư mục → không `q` nào. */
 export function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): string[] {
-  return chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY).map((parentIds) =>
-    buildDriveFilesQuery({ kind, parentIds }),
-  );
+  return parentBlocks(index, kind).map((block) => block.q);
 }
 
 /** Không gian + dự án của user (thư mục để lọc kết quả không lọc, để bỏ gắn và để đếm file). */

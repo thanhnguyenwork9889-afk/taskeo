@@ -13,23 +13,26 @@ import { forgetDisconnected, revokedGrantKind, type RevokedGrantKind } from "../
 export function RevokedGrantNotice() {
   const queryClient = useQueryClient();
   const { notify } = useUI();
-  const viewer = useViewer();
-  const { driveConnected, calendarConnected } = viewer;
+  const { driveConnected, calendarConnected } = useViewer();
   const announced = useRef<Set<RevokedGrantKind>>(new Set());
+  const latest = useRef({ notify, viewer: { driveConnected, calendarConnected } });
 
+  // Viewer / notify mới nhất + quên loại đã ngắt kết nối, cùng một chỗ; việc nghe cache không phụ thuộc chúng
+  // nên không có khoảng hở huỷ-đăng ký lại làm rớt sự kiện lỗi.
   useEffect(() => {
+    latest.current = { notify, viewer: { driveConnected, calendarConnected } };
     announced.current = forgetDisconnected(announced.current, { driveConnected, calendarConnected });
-  }, [driveConnected, calendarConnected]);
+  }, [notify, driveConnected, calendarConnected]);
 
   useEffect(() => {
     return queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== "updated" || event.action.type !== "error") return;
-      const kind = revokedGrantKind(event.action.error, { driveConnected, calendarConnected });
+      const kind = revokedGrantKind(event.action.error, latest.current.viewer);
       if (!kind || announced.current.has(kind)) return;
       announced.current.add(kind);
-      notify(REVOKED_GRANT_MESSAGE[kind]);
+      latest.current.notify(REVOKED_GRANT_MESSAGE[kind]);
     });
-  }, [queryClient, notify, driveConnected, calendarConnected]);
+  }, [queryClient]);
 
   return null;
 }

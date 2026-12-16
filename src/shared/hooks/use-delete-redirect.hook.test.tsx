@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useDeleteRedirect } from "./use-delete-redirect";
 
 // Hook gọi thẳng: "false tới cùng lượt render với việc thực thể mất" khó dựng qua giao diện.
@@ -9,9 +9,9 @@ interface Props {
   exists: boolean;
 }
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
-
 const setup = (initial: Props) => renderHook((props: Props) => useDeleteRedirect(props.target, props.exists), { initialProps: initial });
+
+afterEach(() => vi.useRealTimers());
 
 describe("useDeleteRedirect", () => {
   it("ban đầu không điều hướng", () => {
@@ -36,21 +36,31 @@ describe("useDeleteRedirect", () => {
     expect(result.current.redirectTo).toBe("/spaces/s1");
   });
 
-  it("false rồi thực thể mất ở lượt render kế tiếp (trước khi hết macrotask) → vẫn điều hướng", async () => {
+  it("false tới khi thực thể còn, refetch trễ có kiểm soát, rồi mới mất → điều hướng", async () => {
     const { result, rerender } = setup({ target: "/spaces/s1", exists: true });
     act(() => result.current.onDeletingChange(true));
+    // Hộp thoại nhận ok:false (refetch xong trong cache) nhưng React chưa render lần gỡ thực thể.
+    vi.useFakeTimers();
     act(() => result.current.onDeletingChange(false));
+    expect(result.current.redirectTo).toBeNull();
+    // Refetch trễ lâu tuỳ ý: không timer nào được phép đưa pha về idle trong lúc chờ.
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(result.current.redirectTo).toBeNull();
     rerender({ target: null, exists: false });
-    await act(() => tick());
     expect(result.current.redirectTo).toBe("/spaces/s1");
   });
 
-  it("false khi thực thể còn → về idle; sau đó mất ở tab khác → không điều hướng", async () => {
+  it("false khi thực thể còn → không điều hướng; mất ở nơi khác sau đó → điều hướng (không 404)", () => {
     const { result, rerender } = setup({ target: "/spaces/s1", exists: true });
     act(() => result.current.onDeletingChange(true));
     act(() => result.current.onDeletingChange(false));
-    await act(() => tick());
     expect(result.current.redirectTo).toBeNull();
+    rerender({ target: null, exists: false });
+    expect(result.current.redirectTo).toBe("/spaces/s1");
+  });
+
+  it("chưa từng xoá mà thực thể mất → không điều hướng (để notFound)", () => {
+    const { result, rerender } = setup({ target: "/spaces/s1", exists: true });
     rerender({ target: null, exists: false });
     expect(result.current.redirectTo).toBeNull();
   });
