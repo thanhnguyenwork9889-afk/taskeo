@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T061-terms-page` |
 | Tạo từ | `develop` @ `3d69642` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T49** "Trang chính sách bảo mật + điều khoản (cần cho OAuth)" (phần còn lại: điều khoản; phần chính sách bảo mật đã làm ở T050, T052).
@@ -57,3 +57,13 @@ Rủi ro / phụ thuộc:
 - `matcher` khớp tiền tố `login` (`/login-x` không bị chặn): có từ trước, không sửa.
 
 Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | `862f54c` | `proxy.test.ts` | ✓ | ✓ | ✓ | ✓ |
+| P2 | `3183a64` | — (chỉ đổi đường dẫn) | ✓ | ✓ | ✓ 5319 | ✓ (chạy chung với P1) |
+| P3 | `3bc16c3` | `terms-of-service.test.tsx`, `app/terms/page.test.ts` | ✓ | ✓ | ✓ 5350 | ✓ (`/terms` tĩnh) |
+| P4 | `0593b64` | `login-view.test.ts`, `privacy-policy.test.tsx` | ✓ | ✓ | ✓ 5352 | ✓ |
+| P5 | `d3f1594` | — | — | — | — | — |
