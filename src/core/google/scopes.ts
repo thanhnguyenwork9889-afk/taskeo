@@ -1,6 +1,6 @@
 // Scope theo từng giai đoạn của kế hoạch. Trước giai đoạn 3–4, đối chiếu lại phân loại
 // (non-sensitive / sensitive / restricted) trên Google Cloud Console.
-// Đổi scope thì cập nhật trang chính sách bảo mật: src/modules/privacy/views/privacy-policy.tsx.
+// Đổi scope thì cập nhật trang chính sách bảo mật: src/modules/legal/views/privacy-policy.tsx.
 export const GOOGLE_SCOPES = {
   drive: "https://www.googleapis.com/auth/drive.file", // giai đoạn 3
   calendarRead: "https://www.googleapis.com/auth/calendar.readonly", // giai đoạn 4

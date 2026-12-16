@@ -2,39 +2,13 @@
 // cookie, header, biến chế độ đăng nhập hay đồng hồ.
 // Mỗi câu ở đây mô tả hành vi thật của code. Đổi scope (core/google/scopes.ts), dữ liệu lưu
 // (prisma/schema.prisma), cách ngắt kết nối hay dịch vụ bên thứ ba thì phải sửa trang và ngày hiệu lực.
-import type { ReactNode } from "react";
 import { APP_NAME } from "@/core/app";
+import { ContactLink, ExternalLink, List, Section } from "./legal-parts";
 
 const EFFECTIVE_DATE = "2026-12-12";
 const EFFECTIVE_DATE_LABEL = "12/12/2026";
-const CONTACT_EMAIL = "thanhnguyen.work9889@gmail.com";
 const PERMISSIONS_URL = "https://myaccount.google.com/permissions";
 const USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy";
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
-      <div className="space-y-3">{children}</div>
-    </section>
-  );
-}
-
-function List({ children }: { children: ReactNode }) {
-  return <ul className="list-disc space-y-2 pl-5">{children}</ul>;
-}
-
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} className="break-words font-medium text-brand-ink underline" rel="noreferrer">
-      {children}
-    </a>
-  );
-}
-
-function ContactLink() {
-  return <ExternalLink href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</ExternalLink>;
-}
 
 function EnglishSummary() {
   return (
