@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T062-sentry-error-monitoring` |
 | Tạo từ | `develop` @ `c9ecb85` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
@@ -35,14 +35,14 @@ Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server +
 - Tạo tài khoản / project Sentry, đặt biến trên Vercel, bật cảnh báo email: **người dùng tự làm**.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] AC1 — Không có DSN: SDK không khởi tạo, không request nào tới Sentry, 4 lệnh chạy được mà không cần biến Sentry nào.
-- [ ] AC2 — Sự kiện có message, user, header, cookie, body, query, breadcrumb, extra chứa email / token / tiêu đề công việc: sau bộ lọc không chuỗi nào còn lại; có test.
-- [ ] AC3 — Sự kiện sau lọc vẫn có tên lỗi, mã lỗi (vd `P2002`) nếu có, vị trí trong code và ngữ cảnh; có test.
-- [ ] AC4 — Lỗi 500 của API, lỗi việc sau response và lỗi Auth.js được gửi đúng một lần; phản hồi HTTP và log `console` không đổi; có test.
-- [ ] AC5 — Lỗi server Next tự bắt được gửi qua `onRequestError`; có test.
-- [ ] AC6 — Lỗi tới hai error boundary được gửi; giao diện vẫn không hiện message / stack; có test.
-- [ ] AC7 — Trang `/privacy` khớp hành vi mới; docs và `.env*.example` có biến mới.
-- [ ] AC8 — Với DSN thật trên Preview: một lỗi thử server và một lỗi thử client hiện trên Sentry, không có email / token / nội dung (chờ PR, cần người dùng tạo project Sentry).
+- [x] AC1 — Không có DSN: SDK không khởi tạo, không request nào tới Sentry, 4 lệnh chạy được mà không cần biến Sentry nào.
+- [x] AC2 — Sự kiện có message, user, header, cookie, body, query, breadcrumb, extra chứa email / token / tiêu đề công việc: sau bộ lọc không chuỗi nào còn lại; có test.
+- [x] AC3 — Sự kiện sau lọc vẫn có tên lỗi, mã lỗi (vd `P2002`) nếu có, vị trí trong code và ngữ cảnh; có test.
+- [x] AC4 — Lỗi 500 của API, lỗi việc sau response và lỗi Auth.js được gửi đúng một lần; phản hồi HTTP và log `console` không đổi; có test.
+- [x] AC5 — Lỗi server Next tự bắt được gửi qua `onRequestError`; có test.
+- [x] AC6 — Lỗi tới hai error boundary được gửi; giao diện vẫn không hiện message / stack; có test.
+- [x] AC7 — Trang `/privacy` khớp hành vi mới; docs và `.env*.example` có biến mới.
+- [ ] AC8 — Với DSN thật trên Preview: một lỗi thử server và một lỗi thử client hiện trên Sentry, không có email / token / nội dung (chờ PR, cần người dùng tạo project Sentry). → **chờ PR**
 
 **Tài liệu bị ảnh hưởng:** 01 môi trường · 04 kiến trúc · 08 deploy.
 
@@ -155,15 +155,18 @@ Chấp nhận, không sửa:
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** thêm theo dõi lỗi bằng Sentry (`@sentry/nextjs` 11.27.0), chỉ lỗi. Server: lỗi Next tự bắt, API 500, việc sau response, Auth.js. Trình duyệt: lỗi không bắt và hai error boundary. Mọi sự kiện đi qua bộ lọc danh sách cho phép. Không có `NEXT_PUBLIC_SENTRY_DSN` thì tắt hẳn. JS tải ở mọi trang tăng từ 132 lên khoảng 223 KB gzip (`rootMainFiles`), kể cả khi chưa đặt DSN.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** AC1–AC7 đạt; AC8 chờ PR (cần project Sentry và DSN).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 01, 04, 08, `.env.example`, `.env.production.example`, trang `/privacy`.
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T65 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
 **Việc để sau:**
--
+- Người dùng: tạo project Sentry, đặt DSN, bật cảnh báo email và Spike Protection (docs/08 mục 10), rồi kiểm AC8.
+- Upload source map để đọc được stack phía trình duyệt.
+- Giảm dung lượng SDK phía trình duyệt; route `/api/health` và uptime (sheet T64).
+- Trang `/terms` chưa kể Sentry trong dịch vụ bên thứ ba (câu hiện tại vẫn đúng).
