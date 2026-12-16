@@ -9,7 +9,9 @@ src/
 ├── core/      Hạ tầng và adapter bên thứ ba: env, DB, auth, mã hoá, HTTP, client Google
 ├── shared/    Dùng chung cho 2+ module: UI, kiểu, schema, hằng, hàm thuần
 ├── test/      Hạ tầng test, không phải code chạy thật
-└── proxy.ts
+├── proxy.ts
+├── instrumentation.ts         Sentry phía server (T062)
+└── instrumentation-client.ts  Sentry phía trình duyệt (T062)
 ```
 
 Chiều import: `app → modules → core, shared`. `core/` và `shared/` không biết gì về module.
@@ -139,6 +141,7 @@ Mọi sự kiện đi qua `shared/utils/sentry-event-filter.ts`, dựng event m�
 - **`core/ops/migration-safety.mts`** — Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
 - **`core/ops/vercel-build-plan.mts`** — Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)
 - **`core/http/api-response.ts`** — Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
+- **`core/monitoring/`** — Theo dõi lỗi bằng Sentry (T062): sentry-options, init, request-error, report-server-error, report-client-error, reported-mark, flush. Xem mục *Theo dõi lỗi*
 - **`core/error-summary.ts`** — summarizeError / summarizeAuthError: tóm tắt lỗi để ghi log (tên, mã lỗi, vị trí trong code; không message) — T051
 - **`core/google/drive-folder-sync.ts`** — ensureSpaceFolderId / ensureProjectFolderId: kiểm thư mục đã lưu (checkDriveFolderUsable: khôi phục khỏi thùng rác, "gone" → xoá id cũ có điều kiện rồi tạo lại · T036), tạo bù thư mục Drive (provision → ghi có điều kiện → đọc lại), saveDriveFolderId + log an toàn dùng chung với projects.ts
 - **`core/auth/auth.ts`** — Cấu hình Auth.js
@@ -176,6 +179,8 @@ Mọi sự kiện đi qua `shared/utils/sentry-event-filter.ts`, dựng event m�
 - **`shared/utils/task-completion.ts`** — completedAtFor: quy tắc completedAt dùng chung cho server và store demo
 - **`shared/utils/activity-record.ts`** — Bản ghi DB → Activity phía client; taskActivityTypes, activityRows (dòng activity cần ghi, `messages` tuỳ chọn thay câu mặc định theo type — T040)
 - **`shared/utils/task-update-message.ts`** — taskUpdateMessage: câu mô tả `task_updated` từ các trường đã sửa, dùng chung cho demo / drawer / server (T040); T044: TASK_CALENDAR_ACTIVITY_MESSAGE, taskFileLinkMessage / taskFileUnlinkMessage
+- **`shared/utils/error-fields.ts`** — Mẫu tên / mã lỗi và errorCodeOf, dùng chung cho log server và bộ lọc Sentry (T062)
+- **`shared/utils/sentry-event-filter.ts`** — beforeSend của Sentry: dựng event theo danh sách cho phép (T062)
 - **`shared/utils/request-guard.ts`** — Luật chống CSRF (T053): isMutatingMethod, isApiPath, isCsrfGuardedPath (/api/* trừ /api/auth/*), checkRequestOrigin (Sec-Fetch-Site / Origin), appOriginFromRequest (origin của app từ X-Forwarded-Host / Host, không từ nextUrl.origin), isJsonContentType; mã + câu lỗi cross_origin_rejected / unsupported_media_type. proxy.ts và server/http.ts (readJson) dùng chung
 - **`shared/utils/search.ts`** — Lõi hộp thoại tìm kiếm Ctrl+K (T023): normalizeSearchText (cách chuẩn hoá **duy nhất** của cả app cho so khớp tìm kiếm / lọc: hạ chữ thường tiếng Việt rồi bỏ dấu, T058 F1, nên "cong viec" khớp "Công việc" và "hop" khớp cả "họp" lẫn "hợp"; so sánh tên trùng không dùng hàm này) và `matchesQuery` (lọc danh sách của trang đang mở; khai **ở đây**, `shared/components/layout/ui-context.tsx` chỉ re-export dưới tên cũ nên 9 file feature không phải sửa), searchTier (0 khớp đầu tên · 1 khớp giữa tên · 2 chỉ khớp mô tả · null), searchEntries luôn trả đủ 4 nhóm theo SEARCH_GROUP_ORDER kèm hiddenCount, flattenSearchHits. Thứ tự toàn phần tier → localeCompare(title,"vi") → id nên không phụ thuộc thứ tự đầu vào. **Từ khoá rỗng → 0 kết quả**, ngược với matchesQuery (rỗng → true). Giữ một `WeakMap` ở phạm vi module nhớ bản đã chuẩn hoá của từng entry (khoá là chính object nên không phình, và chỉ chạy phía client vì hộp thoại mount có điều kiện) — **đừng sửa một `SearchEntry` tại chỗ**, mapper luôn tạo object mới. `matchesQuery` (lọc trang) không có entry object làm khoá nên dùng một `Map` có trần riêng (2000 mục, mỗi field ≤ 5000 ký tự, tổng ≤ 4 000 000 ký tự, bỏ mục cũ nhất; cache best-effort chung cho cả process, tập field lớn hơn trần thì trượt cache nhưng kết quả vẫn đúng). Bỏ dấu chỉ áp cho chữ Latin / tiếng Việt (dải U+0300–U+036F sau chữ Latin; Cyrillic, kana… giữ nguyên dấu) — T058
 - **`shared/components/ui/`** — Badge, modal, checkbox, SpaceIcon, SpaceStylePicker... + styles.ts

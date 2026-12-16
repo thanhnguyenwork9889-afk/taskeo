@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/nextjs";
+import { after } from "next/server";
 import { filterSentryEvent } from "@/shared/utils/sentry-event-filter";
 import { markReported } from "./reported-mark";
 import { captureServerRequestError } from "./request-error";
@@ -9,9 +10,13 @@ const scope = vi.hoisted(() => ({ setTag: vi.fn() }));
 vi.mock("@sentry/nextjs", () => ({
   withScope: vi.fn((callback: (value: typeof scope) => void) => callback(scope)),
   captureRequestError: vi.fn(),
+  flush: vi.fn(),
 }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 
 const capture = vi.mocked(Sentry.captureRequestError);
+const flush = vi.mocked(Sentry.flush);
+const keepAlive = vi.mocked(after);
 
 const request = {
   path: "/api/tasks/abc?token=secret#frag",
@@ -32,6 +37,8 @@ describe("captureServerRequestError", () => {
     vi.mocked(Sentry.withScope).mockClear();
     capture.mockReset();
     scope.setTag.mockReset();
+    flush.mockReset().mockResolvedValue(true);
+    keepAlive.mockReset();
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://abc@o1.ingest.sentry.io/2");
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
   });
@@ -92,15 +99,61 @@ describe("captureServerRequestError", () => {
 
     expect(Sentry.withScope).not.toHaveBeenCalled();
     expect(capture).not.toHaveBeenCalled();
+    expect(flush).not.toHaveBeenCalled();
   });
 
-  it("does not throw when the SDK throws, and logs no detail", () => {
+  it("resolves only after the event is flushed", async () => {
+    let finishFlush = (): void => {};
+    flush.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finishFlush = () => resolve(true);
+      }),
+    );
+    let settled = false;
+
+    const pending = Promise.resolve(captureServerRequestError(new Error("boom"), request, context)).then(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(flush).toHaveBeenCalledExactlyOnceWith(2000);
+    expect(capture.mock.invocationCallOrder[0]).toBeLessThan(flush.mock.invocationCallOrder[0]);
+    expect(settled).toBe(false);
+    finishFlush();
+    await pending;
+    expect(settled).toBe(true);
+  });
+
+  // Đường render của Next không await hook: `after()` giữ hàm serverless sống.
+  it("also hands the flush to after() before the first await", () => {
+    void captureServerRequestError(new Error("boom"), request, context);
+
+    expect(keepAlive).toHaveBeenCalledExactlyOnceWith(expect.any(Promise));
+  });
+
+  it("still waits for the flush outside a request scope", async () => {
+    keepAlive.mockImplementation(() => {
+      throw new Error("outside a request scope");
+    });
+
+    await expect(captureServerRequestError(new Error("boom"), request, context)).resolves.toBeUndefined();
+
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reject when the flush fails", async () => {
+    flush.mockRejectedValue(new Error("secret detail"));
+
+    await expect(captureServerRequestError(new Error("boom"), request, context)).resolves.toBeUndefined();
+  });
+
+  it("does not reject when the SDK throws, and logs no detail", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     capture.mockImplementation(() => {
       throw new Error("secret detail");
     });
 
-    expect(() => captureServerRequestError(new Error("boom"), request, context)).not.toThrow();
+    await expect(captureServerRequestError(new Error("boom"), request, context)).resolves.toBeUndefined();
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0].join(" ")).not.toContain("secret detail");
   });

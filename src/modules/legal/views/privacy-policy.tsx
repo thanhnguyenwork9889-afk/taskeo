@@ -25,8 +25,9 @@ function EnglishSummary() {
         locations, not the error message; errors the app does not catch may still be logged by the framework with their
         message, which can include content or account details. For unexpected server or browser errors, sign-in errors and
         background task errors, the app also sends an error report to Sentry, a third-party error monitoring service:
-        error names and codes, code locations, context such as route patterns, the environment and the app version. The
-        report is filtered to leave out error messages, emails, your name, tokens, headers, cookies and what you type.
+        error names and codes, code locations, context such as route patterns, the environment, the app version and the
+        name and version of the Sentry SDK. The report is filtered to leave out error messages, emails, your name,
+        tokens, headers, cookies and what you type.
         Browser reports go directly from your browser to Sentry, so Sentry sees the IP address and browser information
         of that connection and may keep them. You can disconnect in the app or revoke access in your
         Google Account, and request deletion of your data by email at <ContactLink />.
@@ -132,7 +133,8 @@ function ErrorReports() {
         Khi có lỗi không lường trước ở máy chủ hoặc trình duyệt, lỗi đăng nhập hay lỗi của việc chạy nền, app gửi một
         báo cáo lỗi tới Sentry, dịch vụ theo dõi lỗi của bên thứ ba. Báo cáo gồm tên lỗi, mã lỗi, vị trí trong code
         (tên file, hàm, dòng, cột), ngữ cảnh (ví dụ phương thức và đường dẫn mẫu như /api/tasks/[id], lỗi xảy ra ở máy
-        chủ hay trình duyệt, mã tham chiếu lỗi), mã sự kiện, thời điểm, mức độ, nền tảng, môi trường và phiên bản app.
+        chủ hay trình duyệt, mã tham chiếu lỗi), mã sự kiện, thời điểm, mức độ, nền tảng, môi trường, phiên bản app, tên và phiên
+        bản bộ công cụ Sentry.
         Với lỗi ở trình duyệt, vị trí trong code có thể là đường dẫn của trang đang mở (không kèm phần sau dấu ? hoặc
         #), trong đó có thể có mã không gian / dự án nội bộ.
       </p>

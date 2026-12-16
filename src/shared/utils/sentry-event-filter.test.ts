@@ -252,16 +252,124 @@ describe("filterSentryEvent · frame", () => {
     },
   );
 
-  it("bỏ query và hash", () => {
-    const result = onlyFrame({ filename: "https://app.test/a.js?dpl=abc#x", function: "load?abc" });
+  it("chỉ cắt query / hash ở filename, giữ '#' của method private", () => {
+    const result = onlyFrame({ filename: "https://app.test/a.js?dpl=abc#x", function: "TaskStore.#save" });
 
-    expect(result).toMatchObject({ filename: "https://app.test/a.js", function: "load" });
+    expect(result).toMatchObject({ filename: "https://app.test/a.js", function: "TaskStore.#save" });
   });
 
-  it.each(["", "a\nb", "a".repeat(301), `tệp ${TITLE}`, `/tmp/${EMAIL}`, 42])("bỏ filename/function %j", (value) => {
-    const result = onlyFrame({ filename: value, function: value });
+  it.each(["", "a\nb", `/${"a".repeat(300)}`, `tệp ${TITLE}`, `/tmp/${EMAIL}`, 42])("bỏ cả frame khi filename là %j", (filename) => {
+    expect(onlyFrame({ filename })).toBeUndefined();
+  });
 
-    expect(result).toEqual({ lineno: 12, colno: 5, in_app: true });
+  it.each(["", "a\nb", "a".repeat(129), `hàm ${TITLE}`, EMAIL, "load?abc", 42])("chỉ bỏ function %j", (name) => {
+    expect(onlyFrame({ function: name })).toEqual({
+      filename: "/var/task/.next/server/chunks/a.js",
+      lineno: 12,
+      colno: 5,
+      in_app: true,
+    });
+  });
+});
+
+describe("filterSentryEvent · R1 frame dựng từ message", () => {
+  it.each([undefined, 0, -1, 1.5, "12"])("bỏ frame khi lineno hoặc colno là %j", (value) => {
+    expect(onlyFrame({ lineno: value })).toBeUndefined();
+    expect(onlyFrame({ colno: value })).toBeUndefined();
+  });
+
+  it.each([
+    "Highlands with Nam about layoffs",
+    "ya29.a0AfH6SMBxFake",
+    "Customer Acme merger plan",
+    "see /Ke hoach",
+    "chrome-extension://abcdef/content.js",
+    "moz-extension://abcdef/content.js",
+    "safari-web-extension:https://app.test/a.js",
+  ])("bỏ frame khi filename không phải vị trí code: %s", (filename) => {
+    expect(onlyFrame({ filename })).toBeUndefined();
+  });
+
+  it.each(["/srv/app.js", "C:/app/a.js", "file:///srv/a.js", "app:///_next/a.js", "blob:https://app.test/1-2", "turbopack:///[project]/a.ts"])(
+    "giữ frame thật %s",
+    (filename) => {
+      expect(onlyFrame({ filename })?.filename).toBe(filename);
+    },
+  );
+
+  const PATH = "/Ke hoach sa thai/Nam";
+
+  function withMessage(value: unknown, originalException?: unknown, overrides: Record<string, unknown> = { filename: PATH }) {
+    const event = { exception: { values: [{ type: "Error", value, stacktrace: { frames: [frame(overrides)] } }] } };
+    return run(event, { originalException }).exception?.values?.[0]?.stacktrace;
+  }
+
+  function errorWith(message: string, extra: object = {}) {
+    return Object.assign(new Error(message), extra);
+  }
+
+  it.each([
+    ["exception.values[].value", `see ${PATH}`, undefined],
+    ["originalException là chuỗi", "", `see ${PATH}`],
+    ["object có message", "", { message: `see ${PATH}` }],
+    ["cause lồng", "", errorWith("outer", { cause: errorWith("mid", { cause: errorWith(`see ${PATH}`) }) })],
+    ["cause là chuỗi", "", errorWith("outer", { cause: `see ${PATH}` })],
+    ["AggregateError.errors", "", new AggregateError([errorWith(`see ${PATH}`)], "many")],
+    ["Error nằm trong object", "", { inner: errorWith(`see ${PATH}`) }],
+    ["bản URI đã encode", `see ${encodeURI(PATH)}`, undefined],
+    ["bản encodeURIComponent", `see ${encodeURIComponent(PATH)}`, undefined],
+    ["message có (error: …) kiểu webpack", "at /Ke (error: hoach sa thai/Nam)", undefined],
+  ])("bỏ frame khi filename nằm trong message: %s", (_label, value, originalException) => {
+    expect(withMessage(value, originalException)).toBeUndefined();
+  });
+
+  it("filename đã encode mà message ở dạng thường cũng bị bỏ", () => {
+    expect(withMessage(`see ${PATH}`, undefined, { filename: encodeURI(PATH) })).toBeUndefined();
+  });
+
+  it("function nằm trong message thì chỉ bỏ function", () => {
+    const result = withMessage("cannot createTask", undefined, {});
+
+    expect(result?.frames?.[0]).toMatchObject({ filename: "/var/task/.next/server/chunks/a.js", lineno: 12 });
+    expect(result?.frames?.[0]).not.toHaveProperty("function");
+  });
+
+  it.each([
+    ["message bị đổi sau khi tạo stack", Object.assign(errorWith("cũ"), { stack: "Error: cũ\n    at x", message: "mới" })],
+    ["message bị xoá sau khi tạo stack", Object.assign(errorWith(""), { stack: "Error: cũ\n    at x" })],
+    ["dòng tiêu đề không nhận ra", Object.assign(errorWith("mới"), { stack: "Tên lạ: cũ\n    at x" })],
+  ])("không định được chỗ message kết thúc trong stack thì bỏ mọi frame: %s", (_label, error) => {
+    expect(withMessage("", error, {})).toBeUndefined();
+  });
+
+  it.each([
+    ["V8", errorWith("boom")],
+    ["message rỗng", errorWith("")],
+    ["gecko không có dòng tiêu đề", Object.assign(errorWith("boom"), { stack: "f@https://app.test/a.js:1:2\n" })],
+  ])("stack bình thường thì giữ frame: %s", (_label, error) => {
+    expect(withMessage("", error, {})?.frames).toEqual([frame()]);
+  });
+
+  it("chuỗi cause vòng, quá sâu hoặc getter ném lỗi không làm bộ lọc ném", () => {
+    const loop = errorWith("loop");
+    Object.assign(loop, { cause: loop });
+    const hostile = {
+      get message(): string {
+        throw new Error("getter");
+      },
+    };
+    let deep = errorWith("đáy");
+    for (let i = 0; i < 5_000; i++) deep = errorWith("tầng", { cause: deep });
+
+    for (const originalException of [loop, hostile, deep]) {
+      expect(() => withMessage("", originalException, {})).not.toThrow();
+    }
+  });
+});
+
+describe("filterSentryEvent · R9 email mã hoá", () => {
+  it.each(["https://app.test/x/nam%40gmail.com", "https://app.test/x/%E0%A4%A"])("bỏ frame có filename %s", (filename) => {
+    expect(onlyFrame({ filename })).toBeUndefined();
   });
 });
 

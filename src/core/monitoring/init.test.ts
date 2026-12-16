@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/nextjs";
-import { initClientMonitoring, initServerMonitoring } from "./init";
+import { initClientMonitoring } from "./init";
+import { initServerMonitoring } from "./init-server";
 
 vi.mock("@sentry/nextjs", () => ({
   init: vi.fn(),

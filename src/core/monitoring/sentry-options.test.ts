@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dropBreadcrumb, filterSentryEvent } from "@/shared/utils/sentry-event-filter";
 import { buildSentryOptions } from "./sentry-options";
 
@@ -12,6 +12,17 @@ function build() {
 }
 
 describe("buildSentryOptions", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // SDK đọc `options.debug ?? SENTRY_DEBUG`: phải đặt `false` rõ ràng, log debug có message lỗi.
+  it("keeps SDK debug logging off even when SENTRY_DEBUG is set", () => {
+    vi.stubEnv("SENTRY_DEBUG", "1");
+
+    expect(build().debug).toBe(false);
+  });
+
   it("returns null without a DSN", () => {
     expect(buildSentryOptions({ dsn: null, environment: "development", release: undefined })).toBeNull();
   });

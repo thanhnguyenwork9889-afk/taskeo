@@ -8,6 +8,29 @@ const CONTEXT = "[auth][error]";
 const MAX_CAUSE_DEPTH = 5;
 
 /**
+ * Loại lỗi do người gọi gây ra (ai cũng tạo được, dễ cạn quota): `clientErrors` của
+ * `@auth/core/errors` và `UnknownAction` (URL / method lạ dưới /api/auth). Nhận theo `type`.
+ */
+const CALLER_ERROR_TYPES: ReadonlySet<unknown> = new Set([
+  "AccessDenied",
+  "AccountNotLinked",
+  "CredentialsSignin",
+  "MissingCSRF",
+  "OAuthAccountNotLinked",
+  "OAuthCallbackError",
+  "UnknownAction",
+  "Verification",
+  "WebAuthnVerificationError",
+]);
+
+function isCallerError(error: Error): boolean {
+  const { type } = error as { type?: unknown };
+  if (!CALLER_ERROR_TYPES.has(type)) return false;
+  // `signIn` callback ném (vd DB hỏng) cũng thành AccessDenied, có lỗi gốc trong `cause.err`.
+  return type !== "AccessDenied" || rootError(error) === error;
+}
+
+/**
  * Lỗi gốc nằm ở đáy chuỗi `cause.err` của Auth.js (vd `SessionTokenError` → `AdapterError` → lỗi
  * Prisma). Không có thì là chính lỗi nhận vào.
  */
@@ -41,5 +64,7 @@ function reportOnce(error: Error): void {
  */
 export function logAuthError(error: Error): void {
   console.error("[auth][error]", summarizeAuthError(error));
-  reportOnce(error);
+  // Vẫn đánh dấu: signIn server action ném tiếp lỗi này ra `onRequestError`.
+  if (isCallerError(error)) markReported(error);
+  else reportOnce(error);
 }

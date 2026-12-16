@@ -61,6 +61,8 @@ export function buildSentryOptions({ dsn, environment, release }: SentryOptionsI
     dsn,
     environment,
     release,
+    // Ghi rõ `false`: để trống thì SDK đọc SENTRY_DEBUG và log debug có message lỗi.
+    debug: false,
     dataCollection: DATA_COLLECTION,
     integrations: keepAllowedIntegrations,
     beforeSend: filterSentryEvent,

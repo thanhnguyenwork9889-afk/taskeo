@@ -65,7 +65,7 @@ describe("PrivacyPolicy", () => {
     expect(text).toContain("máy chủ hoặc trình duyệt");
     expect(text).toContain("tên lỗi, mã lỗi, vị trí trong code");
     expect(text).toContain("/api/tasks/[id]");
-    expect(text).toContain("môi trường và phiên bản app");
+    expect(text).toContain("môi trường, phiên bản app, tên và phiên bản bộ công cụ Sentry");
     expect(text).toContain("không có câu thông báo lỗi, email, tên của bạn, token, header, cookie");
     expect(text).toContain("nội dung bạn nhập");
   });
@@ -84,6 +84,7 @@ describe("PrivacyPolicy", () => {
     expect(text).toContain("dùng Sentry để theo dõi lỗi");
     expect(text).toContain("nhà cung cấp hạ tầng và theo dõi lỗi");
     expect(text).toContain("sends an error report to Sentry");
+    expect(text).toContain("the name and version of the Sentry SDK");
     expect(text).toContain("no analytics tools");
   });
 

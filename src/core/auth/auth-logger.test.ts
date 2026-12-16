@@ -138,6 +138,70 @@ describe("logAuthError", () => {
   });
 });
 
+describe("logAuthError với lỗi do người gọi", () => {
+  const authError = (type: string, cause?: unknown) => Object.assign(new Error(type, { cause }), { type });
+
+  it.each([
+    "AccessDenied",
+    "AccountNotLinked",
+    "CredentialsSignin",
+    "MissingCSRF",
+    "OAuthAccountNotLinked",
+    "OAuthCallbackError",
+    "UnknownAction",
+    "Verification",
+    "WebAuthnVerificationError",
+  ])("không gửi Sentry, vẫn log và đánh dấu: %s", (type) => {
+    const error = authError(type);
+
+    logAuthError(error);
+
+    expect(report).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledExactlyOnceWith("[auth][error]", expect.objectContaining({ type }));
+    // Đánh dấu để `onRequestError` (signIn server action ném tiếp lỗi này) không gửi.
+    expect(isReported(error)).toBe(true);
+  });
+
+  // `signIn` callback ném (vd DB hỏng) thì Auth.js bọc thành AccessDenied: lỗi máy chủ.
+  it("AccessDenied bọc lỗi máy chủ: vẫn gửi lỗi gốc", () => {
+    const inner = leakyError(SESSION_TOKEN);
+
+    logAuthError(authError("AccessDenied", { err: inner }));
+
+    expect(report).toHaveBeenCalledExactlyOnceWith(inner, "[auth][error]");
+  });
+
+  it.each(["CallbackRouteError", "InvalidCheck", "MissingSecret", "UntrustedHost", "SignOutError"])(
+    "lỗi cấu hình / máy chủ vẫn gửi: %s",
+    (type) => {
+      const error = authError(type);
+
+      logAuthError(error);
+
+      expect(report).toHaveBeenCalledExactlyOnceWith(error, "[auth][error]");
+    },
+  );
+
+  // Qua `@auth/core` thật để chắc nhận diện đúng `type` của SDK.
+  it.each([
+    ["MissingCSRF", new Request("http://localhost:3000/api/auth/signout", { method: "POST" })],
+    ["UnknownAction", new Request("http://localhost:3000/api/auth/khong-co")],
+  ])("request lạ từ ngoài (%s) không gửi Sentry", async (type, request) => {
+    const logger = vi.fn(logAuthError);
+
+    await Auth(request, {
+      basePath: "/api/auth",
+      secret: "x".repeat(32),
+      trustHost: true,
+      providers: [],
+      logger: { error: logger },
+    });
+
+    expect(logger).toHaveBeenCalledWith(expect.objectContaining({ type }));
+    expect(report).not.toHaveBeenCalled();
+  });
+});
+
 describe("logAuthError gửi Sentry", () => {
   it("lỗi không bọc lỗi gốc: gửi chính nó, một lần", () => {
     const error = new TypeError("fetch failed");

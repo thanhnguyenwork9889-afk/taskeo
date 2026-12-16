@@ -2,6 +2,9 @@
  * Bộ lọc `beforeSend` của Sentry, dùng chung server và client. Dựng event mới theo danh sách cho
  * phép (cùng luật T051): tên / mã lỗi, vị trí trong code, ngữ cảnh do code đặt, môi trường và phiên
  * bản. Trường không nêu ở đây thì không được gửi đi.
+ *
+ * Frame cũng là dữ liệu chưa tin cậy: SDK tách frame từ `error.stack`, nên các dòng của
+ * `error.message` có thể thành frame. Thà mất frame còn hơn lộ.
  */
 import { errorCodeOf, matching, NAME_PATTERN } from "./error-fields";
 
@@ -58,7 +61,9 @@ const MAX_FILENAME_LENGTH = 300;
 const MAX_FUNCTION_LENGTH = 128;
 /** Chỉ ASCII: xuống dòng, dấu nháy, `=`, chữ có dấu đều làm bỏ cả trường. */
 const FILENAME_PATTERN = /^[A-Za-z0-9_$.\-/\\:@()[\]{}<>%+~ ]+$/;
-const FUNCTION_PATTERN = /^[A-Za-z0-9_$.<>[\]() /:-]+$/;
+const FUNCTION_PATTERN = /^[A-Za-z0-9_$.#<>[\]() /:-]+$/;
+/** Dạng vị trí code. Không có `*-extension:` nên frame của tiện ích trình duyệt bị bỏ. */
+const LOCATION_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\|(?:https?|file|app|blob|webpack|webpack-internal|turbopack):|node:|<anonymous>$)/;
 /** Tên miền kết thúc bằng chữ, nên `next@16.4.0` trong đường dẫn pnpm không bị coi là email. */
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 
@@ -75,41 +80,137 @@ function defined(fields: Fields): Fields {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
-function codeLocation(value: unknown, pattern: RegExp, maxLength: number): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const text = value.split(/[?#]/, 1)[0];
-  if (text.length > maxLength || EMAIL_PATTERN.test(text)) return undefined;
-  return matching(text, pattern);
+/** Đủ cho chuỗi `cause` mà SDK đọc; chặn vòng lặp và chuỗi quá dài. */
+const MAX_CAUSE_DEPTH = 10;
+const MAX_CHAIN_NODES = 100;
+/** `Tên: ` hoặc kiểu Node `Tên [MÃ]: ` ở đầu stack V8. */
+const HEADER_PREFIX_PATTERN = /^[\w$.]+(?: \[\w+\])?: /;
+const EMPTY_HEADER_PATTERN = /^[\w$.]+(?: \[\w+\])?(?:: )?$/;
+/** Stack của Firefox / Safari không có dòng tiêu đề: dòng đầu đã là frame. */
+const FIRST_LINE_FRAME_PATTERN = /(?::\d+:\d+|\[native code\])\s*$/;
+
+/** Đọc thuộc tính của giá trị chưa tin cậy: getter ném lỗi thì coi như không có. */
+function read(source: unknown, key: string): unknown {
+  try {
+    return asFields(source)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Parser chỉ bỏ dòng đầu của stack, nên phải biết chắc message kết thúc ở đâu (xem core/error-summary). */
+function isStackReliable(stack: string, message: string): boolean {
+  const firstLine = stack.split("\n", 1)[0];
+  if (message === "") return stack === "" || EMPTY_HEADER_PATTERN.test(firstLine) || FIRST_LINE_FRAME_PATTERN.test(firstLine);
+  const prefix = HEADER_PREFIX_PATTERN.exec(stack)?.[0];
+  if (prefix === undefined) return stack === "" || FIRST_LINE_FRAME_PATTERN.test(firstLine);
+  if (!stack.startsWith(message, prefix.length)) return false;
+  const rest = stack.slice(prefix.length + message.length);
+  return rest === "" || rest.startsWith("\n");
+}
+
+/** Những giá trị SDK có thể lấy message / stack từ đó. */
+function linkedValues(value: unknown): unknown[] {
+  if (typeof value !== "object" || value === null) return [];
+  const errors = asList(read(value, "errors")).slice(0, MAX_CHAIN_NODES);
+  // Object thường chứa Error: SDK lấy message và stack của Error đó.
+  const properties = value instanceof Error ? [] : Object.keys(value).map((key) => read(value, key));
+  return [read(value, "cause"), ...errors, ...properties.filter((property) => property instanceof Error)];
+}
+
+function readErrorChain(root: unknown): { messages: string[]; reliable: boolean } {
+  const messages: string[] = [];
+  const queue: { value: unknown; depth: number }[] = [{ value: root, depth: 0 }];
+  let reliable = true;
+  for (let index = 0; index < queue.length && index < MAX_CHAIN_NODES; index++) {
+    const { value, depth } = queue[index];
+    const message = typeof value === "string" ? value : read(value, "message");
+    const stack = read(value, "stack");
+    if (typeof message === "string") messages.push(message);
+    if (typeof stack === "string") reliable &&= typeof message === "string" && isStackReliable(stack, message);
+    if (depth < MAX_CAUSE_DEPTH) queue.push(...linkedValues(value).map((next) => ({ value: next, depth: depth + 1 })));
+  }
+  return { messages, reliable };
+}
+
+function decodeRuns(text: string, decode: (run: string) => string): string {
+  return text.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      return decode(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
+/**
+ * Các dạng parser có thể biến một đoạn message thành: nguyên văn, giải mã URI (parser Node), và bỏ
+ * `(error: …)` (parser webpack của SDK).
+ */
+function variants(text: string): string[] {
+  const unwrapped = text
+    .split("\n")
+    .map((line) => line.replace(/\(error: (.*)\)/, "$1"))
+    .join("\n");
+  const forms = [text, unwrapped].flatMap((form) => [form, decodeRuns(form, decodeURI), decodeRuns(form, decodeURIComponent)]);
+  return [...new Set(forms)];
+}
+
+/** `null` khi chuỗi `%XX` hỏng. */
+function decoded(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+}
+
+function codeText(value: unknown, pattern: RegExp, maxLength: number): string | undefined {
+  if (typeof value !== "string" || value.length > maxLength) return undefined;
+  const plain = decoded(value);
+  if (plain === null || EMAIL_PATTERN.test(value) || EMAIL_PATTERN.test(plain)) return undefined;
+  return matching(value, pattern);
 }
 
 function position(value: unknown): number | undefined {
-  return Number.isInteger(value) && (value as number) >= 0 ? (value as number) : undefined;
+  return Number.isInteger(value) && (value as number) > 0 ? (value as number) : undefined;
 }
 
 function flag(value: unknown): boolean | undefined {
   return typeof value === "boolean" ? value : undefined;
 }
 
-function filterFrame(raw: unknown): Fields {
+/** `null`: bỏ cả frame (không chắc đó là vị trí trong code). */
+function filterFrame(raw: unknown, isFromMessage: (text: string) => boolean): Fields | null {
   const frame = asFields(raw);
+  const path = typeof frame.filename === "string" ? frame.filename.split(/[?#]/, 1)[0] : undefined;
+  const filename = codeText(path, FILENAME_PATTERN, MAX_FILENAME_LENGTH);
+  const lineno = position(frame.lineno);
+  const colno = position(frame.colno);
+  if (filename === undefined || lineno === undefined || colno === undefined) return null;
+  if (!LOCATION_PATTERN.test(filename) || isFromMessage(filename)) return null;
+
+  const name = codeText(frame.function, FUNCTION_PATTERN, MAX_FUNCTION_LENGTH);
   return defined({
-    filename: codeLocation(frame.filename, FILENAME_PATTERN, MAX_FILENAME_LENGTH),
-    function: codeLocation(frame.function, FUNCTION_PATTERN, MAX_FUNCTION_LENGTH),
-    lineno: position(frame.lineno),
-    colno: position(frame.colno),
+    filename,
+    function: name === undefined || isFromMessage(name) ? undefined : name,
+    lineno,
+    colno,
     in_app: flag(frame.in_app),
   });
 }
 
-function filterException(raw: unknown): Fields {
+function filterException(raw: unknown, isFromMessage: (text: string) => boolean): Fields {
   const exception = asFields(raw);
   const mechanism = asFields(exception.mechanism);
   const safeMechanism = defined({ type: matching(mechanism.type, NAME_PATTERN), handled: flag(mechanism.handled) });
-  const frames = asList(asFields(exception.stacktrace).frames);
+  const frames = asList(asFields(exception.stacktrace).frames)
+    .map((frame) => filterFrame(frame, isFromMessage))
+    .filter((frame) => frame !== null);
   return defined({
     type: matching(exception.type, NAME_PATTERN) ?? "Error",
     mechanism: Object.keys(safeMechanism).length > 0 ? safeMechanism : undefined,
-    stacktrace: frames.length > 0 ? { frames: frames.map(filterFrame) } : undefined,
+    stacktrace: frames.length > 0 ? { frames } : undefined,
   });
 }
 
@@ -124,11 +225,27 @@ function filterTags(raw: unknown, originalException: unknown): Fields | undefine
 }
 
 /**
+ * Hàm kiểm một chuỗi của frame có nằm trong message nào không. Không chắc message kết thúc ở đâu
+ * trong stack thì coi mọi chuỗi là của message (bỏ hết frame).
+ */
+function messageMatcher(values: unknown[], originalException: unknown): (text: string) => boolean {
+  const chain = readErrorChain(originalException);
+  if (!chain.reliable) return () => true;
+  const messages = [...values.map((value) => asFields(value).value), ...chain.messages];
+  const haystack = messages.flatMap((message) => (typeof message === "string" ? variants(message) : []));
+  return (text) => {
+    const needles = variants(text);
+    return haystack.some((message) => needles.some((needle) => message.includes(needle)));
+  };
+}
+
+/**
  * Kiểu trả về giữ nguyên kiểu đầu vào để gán thẳng làm `beforeSend`; thực tế kết quả chỉ là tập con
  * các trường (mọi trường của event Sentry bị bỏ đều là tuỳ chọn).
  */
 export function filterSentryEvent<E extends SentryEventLike>(event: E, hint?: SentryHintLike): E {
   const values = asList(asFields(event.exception).values);
+  const isFromMessage = messageMatcher(values, hint?.originalException);
   return defined({
     event_id: matching(event.event_id, EVENT_ID_PATTERN),
     timestamp: Number.isFinite(event.timestamp) ? event.timestamp : undefined,
@@ -136,7 +253,7 @@ export function filterSentryEvent<E extends SentryEventLike>(event: E, hint?: Se
     platform: matching(event.platform, WORDS_PATTERN),
     environment: matching(event.environment, WORDS_PATTERN),
     release: matching(event.release, RELEASE_PATTERN),
-    exception: values.length > 0 ? { values: values.map(filterException) } : undefined,
+    exception: values.length > 0 ? { values: values.map((value) => filterException(value, isFromMessage)) } : undefined,
     tags: filterTags(event.tags, hint?.originalException),
   }) as E;
 }

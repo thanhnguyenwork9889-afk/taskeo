@@ -20,7 +20,7 @@ const TEST_HELPER_PATTERN = {
 // này phải được **nhập lại** vào mọi hàng hẹp hơn: hàng khớp sau ghi đè hẳn luật của hàng rộng
 // (xem ghi chú ở `layerConfigs`).
 const UI_SERVER_PATTERN = {
-  regex: "^@/(modules/[^/]+/server$|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$|monitoring/report-server-error$))",
+  regex: "^@/(modules/[^/]+/server$|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$|monitoring/(report-server-error|request-error)$))",
   message: "Code giao diện không import phần server của core/ hay server.ts của module (server action lấy qua index.ts).",
 };
 

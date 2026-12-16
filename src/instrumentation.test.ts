@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { initServerMonitoring } from "@/core/monitoring/init";
+import { initServerMonitoring } from "@/core/monitoring/init-server";
 import { captureServerRequestError } from "@/core/monitoring/request-error";
 import { onRequestError, register } from "./instrumentation";
 
-vi.mock("@/core/monitoring/init", () => ({ initServerMonitoring: vi.fn() }));
+vi.mock("@/core/monitoring/init-server", () => ({ initServerMonitoring: vi.fn() }));
 vi.mock("@/core/monitoring/request-error", () => ({ captureServerRequestError: vi.fn() }));
 
 describe("instrumentation", () => {

@@ -1,7 +1,8 @@
 /**
  * Gửi lỗi đã tới error boundary về Sentry (T062). Chạy ở client: không `server-only`.
  */
-import * as Sentry from "@sentry/nextjs";
+// Import đích danh, không `* as`: giữ bundle client chỉ gồm phần dùng tới.
+import { captureException, withScope } from "@sentry/nextjs";
 import { sentryDsn } from "../env";
 
 export type ErrorBoundaryName = "app-error" | "global-error";
@@ -16,11 +17,11 @@ export function reportBoundaryError(error: unknown, boundary: ErrorBoundaryName)
   try {
     if (sentryDsn() === null) return;
     const digest = digestOf(error);
-    Sentry.withScope((scope) => {
+    withScope((scope) => {
       scope.setTag("boundary", boundary);
       scope.setTag("runtime", "browser");
       if (digest !== undefined) scope.setTag("digest", digest);
-      Sentry.captureException(error);
+      captureException(error);
     });
   } catch {
     // Chuỗi cố định: message của lỗi có thể chứa dữ liệu người dùng.
