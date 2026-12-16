@@ -3,7 +3,6 @@ import NextAuth, { type Account } from "next-auth";
 import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { Adapter, AdapterAccount } from "next-auth/adapters";
-import { effectiveRedirectProxyUrl } from "@/core/env";
 import { prisma } from "@/core/db";
 import { sessionWithUserId } from "@/core/auth/session-callback";
 import { guardSignIn } from "@/core/auth/account-link-data";
@@ -58,9 +57,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // Chỉ thay `error` (auth-logger.ts). Không khai `warn`: bản mặc định chỉ in mã cảnh báo. Không khai
   // `debug`: Auth.js sẽ gọi nó kể cả khi debug đang tắt, mà tham số debug chứa token.
   logger: { error: logAuthError },
-  // Route /api/auth không đi qua getAuthMode, nên chặn cả ở đây: AUTH_REDIRECT_PROXY_URL sai dạng
-  // hoặc đặt ở production → "" (tắt proxy). Không truyền undefined vì Auth.js sẽ lấy lại giá trị từ env (xem env.ts).
-  redirectProxyUrl: effectiveRedirectProxyUrl(),
+  // Tắt redirect proxy. Phải là "" chứ không bỏ trống: Auth.js sẽ tự đọc AUTH_REDIRECT_PROXY_URL (`??=`),
+  // và một biến còn sót trên môi trường sẽ đưa mã OAuth qua host khác.
+  redirectProxyUrl: "",
   providers: [
     Google({
       // Chỉ scope đăng nhập + offline/consent; lý do xem google-tokens.ts.

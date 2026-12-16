@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next-auth", () => ({ default: mocks.nextAuth }));
 vi.mock("next-auth/providers/google", () => ({ default: vi.fn() }));
 vi.mock("@auth/prisma-adapter", () => ({ PrismaAdapter: vi.fn(() => ({})) }));
-vi.mock("@/core/env", () => ({ effectiveRedirectProxyUrl: () => "" }));
 vi.mock("@/core/db", () => ({ prisma: {} }));
 vi.mock("@/core/auth/account-link-data", () => ({ guardSignIn: vi.fn() }));
 vi.mock("@/core/auth/google-tokens", () => ({
@@ -30,5 +29,20 @@ describe("cấu hình log của NextAuth", () => {
 
     expect(config.logger).toStrictEqual({ error: logAuthError });
     expect(config).not.toHaveProperty("debug");
+  });
+});
+
+describe("redirect proxy của Auth.js", () => {
+  // Auth.js tự đọc AUTH_REDIRECT_PROXY_URL khi config để trống (`??=`), nên phải chốt "" để một biến
+  // còn sót trên môi trường không đưa mã OAuth qua host khác.
+  it("chốt redirectProxyUrl là chuỗi rỗng kể cả khi biến môi trường được đặt", async () => {
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "https://other.example/api/auth");
+    vi.resetModules();
+    mocks.nextAuth.mockClear();
+
+    await import("./auth");
+
+    expect(mocks.nextAuth.mock.calls[0][0].redirectProxyUrl).toBe("");
+    vi.unstubAllEnvs();
   });
 });

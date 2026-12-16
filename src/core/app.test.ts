@@ -85,7 +85,7 @@ describe("resolveAppEnv", () => {
     expect(act).toThrow(/development, production/);
   });
 
-  it("NEXT_PUBLIC_APP_ENV=development wins over NEXT_PUBLIC_VERCEL_ENV=preview (standard Preview)", () => {
+  it("NEXT_PUBLIC_APP_ENV=development wins over NEXT_PUBLIC_VERCEL_ENV=preview (explicit variable wins on a manual Preview)", () => {
     // Arrange
     const input = { appEnv: "development", vercelEnv: "preview", nodeEnv: "production" };
 
