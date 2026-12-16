@@ -1,24 +1,41 @@
+import { Component, type ReactNode } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiError, fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
 import { SpaceDetail } from "./space-detail";
 
 // Xoá không gian **từ trang chi tiết** (T029 · R16). Thành công thì không gian biến khỏi state
-// trước khi `await deleteSpace` trả về → `SpaceDetail` (cờ `leaving`) render `null`, hộp thoại
+// trước khi `await deleteSpace` trả về → `SpaceDetail` (`useDeleteRedirect`) render `null`, hộp thoại
 // unmount. Điều hướng + toast vẫn phải xảy ra.
 
 const params = vi.hoisted(() => ({ id: "s1" }));
+const notFoundSpy = vi.hoisted(() => vi.fn());
+const NOT_FOUND = new Error("NEXT_NOT_FOUND");
 
 vi.mock("next/navigation", () => ({
   ...nextNavigationMock(),
   useParams: () => params,
   notFound: () => {
-    throw new Error("notFound() không được gọi khi đang xoá");
+    notFoundSpy();
+    throw NOT_FOUND;
   },
 }));
+
+/** Bắt lỗi `notFound()` như error boundary của Next (trả rỗng), để test khẳng định `notFoundSpy`. */
+class CatchNotFound extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+beforeEach(() => notFoundSpy.mockClear());
 
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -54,7 +71,7 @@ describe("SpaceDetail · xoá không gian", () => {
   it("configured: DELETE rồi refetch (lệch tick) → hộp thoại unmount nhưng vẫn về /spaces + toast", async () => {
     params.id = "s1";
     const api = apiWithStaggeredRefetch();
-    const { router, notify } = renderInShell(<SpaceDetail />, { isDemo: false, workspace: "api" });
+    const { router, notify } = renderInShell(<CatchNotFound><SpaceDetail /></CatchNotFound>, { isDemo: false, workspace: "api" });
     expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
 
     await confirmDelete();
@@ -63,12 +80,13 @@ describe("SpaceDetail · xoá không gian", () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Đã xoá không gian “Marketing”."));
     expect(api.calls("DELETE", "/api/spaces/s1")).toHaveLength(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(notFoundSpy).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: "Marketing" })).not.toBeInTheDocument();
   });
 
   it("demo: xoá trong store → trang render rỗng, vẫn về /spaces + toast", async () => {
     params.id = "sp-viewix";
-    const { router, notify } = await renderSuspendedInShell(<SpaceDetail />);
+    const { router, notify } = await renderSuspendedInShell(<CatchNotFound><SpaceDetail /></CatchNotFound>);
     expect(await screen.findByRole("heading", { name: "Viewix Factory" })).toBeInTheDocument();
 
     await confirmDelete();
@@ -87,7 +105,7 @@ describe("SpaceDetail · xoá không gian", () => {
       db.projects = [];
       return apiError("Không gian không còn tồn tại", 403);
     });
-    const { router } = renderInShell(<SpaceDetail />, { isDemo: false, workspace: "api" });
+    const { router } = renderInShell(<CatchNotFound><SpaceDetail /></CatchNotFound>, { isDemo: false, workspace: "api" });
     expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
 
     await confirmDelete();
@@ -95,6 +113,7 @@ describe("SpaceDetail · xoá không gian", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/spaces"));
     expect(api.calls("DELETE", "/api/spaces/s1")).toHaveLength(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(notFoundSpy).not.toHaveBeenCalled();
   });
 
   it("T96 · configured: DELETE bị 403 mà không gian còn → không điều hướng, hộp thoại vẫn mở", async () => {
@@ -102,14 +121,35 @@ describe("SpaceDetail · xoá không gian", () => {
     fakeWorkspaceApi((url, init) =>
       url === "/api/spaces/s1" && init.method === "DELETE" ? apiError("Không có quyền xoá không gian", 403) : undefined,
     );
-    const { router, notify } = renderInShell(<SpaceDetail />, { isDemo: false, workspace: "api" });
+    const { router, notify } = renderInShell(<CatchNotFound><SpaceDetail /></CatchNotFound>, { isDemo: false, workspace: "api" });
     expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
 
     await confirmDelete();
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền xoá không gian"));
     expect(router.replace).not.toHaveBeenCalled();
+    expect(notFoundSpy).not.toHaveBeenCalled();
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Marketing" })).toBeInTheDocument();
+  });
+
+  it("T96 · configured: DELETE lỗi, thực thể còn, rồi bị xoá ở tab khác → notFound() như cũ, không điều hướng", async () => {
+    params.id = "s1";
+    const api = fakeWorkspaceApi((url, init) =>
+      url === "/api/spaces/s1" && init.method === "DELETE" ? apiError("Không có quyền xoá không gian", 403) : undefined,
+    );
+    const { router, notify, queryClient } = renderInShell(<CatchNotFound><SpaceDetail /></CatchNotFound>, { isDemo: false, workspace: "api" });
+    expect(await screen.findByRole("heading", { name: "Marketing" })).toBeInTheDocument();
+    await confirmDelete();
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền xoá không gian"));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    // Tab khác xoá thực thể; lần refetch kế tiếp không còn thấy nó.
+    api.db.spaces = [];
+    api.db.projects = [];
+    await queryClient.invalidateQueries();
+
+    await waitFor(() => expect(notFoundSpy).toHaveBeenCalled());
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

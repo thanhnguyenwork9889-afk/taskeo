@@ -9,6 +9,7 @@ import { DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@
 import { TaskListRow } from "@/modules/tasks";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { ReplaceRoute } from "@/shared/components/ui/replace-route";
+import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";
 import { isOverdue } from "@/shared/utils/dates";
@@ -51,6 +52,8 @@ function StatCard({ label, value, note, icon: Icon, style }: StatCardProps) {
     </div>
   );
 }
+
+const SPACES_HREF = "/spaces";
 
 type Dialog = "edit" | "delete" | null;
 
@@ -142,20 +145,11 @@ export function SpaceDetail() {
   const { id: spaceId } = useParams<{ id: string }>();
   const { spaces, projects, tasks, files } = useWorkspace();
   const [tab, setTab] = useState<Tab>("projects");
-  // Bật khi người dùng xoá không gian này: chuyển về /spaces thay vì nháy 404 (kể cả khi DELETE lỗi
-  // mà không gian đã mất lúc refetch, T96).
-  const [leaving, setLeaving] = useState(false);
-
-  // Chỉ ghi nhận "đã bấm xoá", không bao giờ tắt: DELETE lỗi mà không gian đã mất lúc refetch thì cờ
-  // `false` có thể tới cùng lượt render với việc không gian biến mất (hộp thoại chưa kịp unmount).
-  // Còn không gian thì cờ không ảnh hưởng gì.
-  const markLeaving = (deleting: boolean) => {
-    if (deleting) setLeaving(true);
-  };
-
   const space = spaces.find((s) => s.id === spaceId);
+  // Xoá không gian này (kể cả DELETE lỗi mà không gian đã mất lúc refetch): về /spaces thay vì 404 (T96).
+  const { redirectTo, onDeletingChange } = useDeleteRedirect(space ? SPACES_HREF : null, Boolean(space));
   if (!space) {
-    if (leaving) return <ReplaceRoute href="/spaces" />;
+    if (redirectTo) return <ReplaceRoute href={redirectTo} />;
     notFound();
   }
 
@@ -176,7 +170,7 @@ export function SpaceDetail() {
       <p className="text-xs text-muted">
         {APP_NAME} / Không gian / <span className="text-brand-ink">{space.name}</span>
       </p>
-      <SpaceHeader space={space} onDeletingChange={markLeaving} />
+      <SpaceHeader space={space} onDeletingChange={onDeletingChange} />
 
       <SpaceStats {...content} />
 
