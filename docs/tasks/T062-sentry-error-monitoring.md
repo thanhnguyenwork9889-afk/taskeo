@@ -94,6 +94,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) 
 | P3 | `feat(T062): P3` | env (DSN, release) | ✓ | ✓ | ✓ 5453 | ✓ |
 | P4 | `feat(T062): P4` | sentry-event-filter | ✓ | ✓ | ✓ 5453 | ✓ |
 | P5 | `feat(T062): P5` | sentry-options, init | ✓ | ✓ | ✓ 5468 | ✓ |
+| P6 | `feat(T062): P6` | request-error, instrumentation | ✓ | ✓ | ✓ 5523 | ✓ |
+| P7 | `feat(T062): P7` | report-server-error, api-response | ✓ | ✓ | ✓ 5523 | ✓ |
 
 ## 4. Review code
 
