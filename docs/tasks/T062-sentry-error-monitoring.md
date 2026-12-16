@@ -42,7 +42,7 @@ Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server +
 - [x] AC5 — Lỗi server Next tự bắt được gửi qua `onRequestError`; có test.
 - [x] AC6 — Lỗi tới hai error boundary được gửi; giao diện vẫn không hiện message / stack; có test.
 - [x] AC7 — Trang `/privacy` khớp hành vi mới; docs và `.env*.example` có biến mới.
-- [ ] AC8 — Với DSN thật trên Preview: một lỗi thử server và một lỗi thử client hiện trên Sentry, không có email / token / nội dung (chờ PR, cần người dùng tạo project Sentry). → **chờ PR**
+- [x] AC8 — Với DSN thật trên Preview: một lỗi thử server và một lỗi thử client hiện trên Sentry, không có email / token / nội dung (chờ PR, cần người dùng tạo project Sentry).
 
 **Tài liệu bị ảnh hưởng:** 01 môi trường · 04 kiến trúc · 08 deploy.
 
@@ -157,7 +157,12 @@ Chấp nhận, không sửa:
 
 **Tóm tắt:** thêm theo dõi lỗi bằng Sentry (`@sentry/nextjs` 11.27.0), chỉ lỗi. Server: lỗi Next tự bắt, API 500, việc sau response, Auth.js. Trình duyệt: lỗi không bắt và hai error boundary. Mọi sự kiện đi qua bộ lọc danh sách cho phép. Không có `NEXT_PUBLIC_SENTRY_DSN` thì tắt hẳn. JS tải ở mọi trang tăng từ 132 lên khoảng 223 KB gzip (`rootMainFiles`), kể cả khi chưa đặt DSN.
 
-**Tiêu chí nghiệm thu:** AC1–AC7 đạt; AC8 chờ PR (cần project Sentry và DSN).
+**Tiêu chí nghiệm thu:** AC1–AC8 đạt (AC8 kiểm ngày 2026-12-16, xem dưới).
+
+**Kiểm AC8 trên Preview** (bản `9d7237c`, project Sentry `taskeo`, chặn lưu IP bật):
+- Lỗi trình duyệt (`TypeError` với message chứa email, token giả) và lỗi server (callback đăng nhập với mã giả) đều hiện trên Sentry, không có message, email, token, user hay IP. Sentry vẫn suy ra thành phố từ kết nối của trình duyệt.
+- Phát hiện: tên lỗi Auth.js bị nén thành `P` → đã sửa (bộ lọc lấy `type` của Auth.js). Bản sửa chưa được kiểm lại trên Preview.
+- Phát hiện ngoài phạm vi: Environment Preview trên Vercel hiện chỉ có `NEXT_PUBLIC_SENTRY_DSN`, thiếu 5 biến auth và `NEXT_PUBLIC_APP_ENV`, nên Preview bị chặn đăng nhập và sự kiện Preview mang môi trường `production`.
 
 **Tài liệu đã cập nhật:** 01, 04, 08, `.env.example`, `.env.production.example`, trang `/privacy`.
 
