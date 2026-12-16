@@ -67,7 +67,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T060 | [Xử lý hết các mục "để sau" của T059](T060-t059-followups.md) | `fix/T060-t059-followups` | done | |
 | T061 | [Trang điều khoản sử dụng công khai /terms (dòng T49)](T061-terms-page.md) | `feat/T061-terms-page` | done | |
 | T062 | [Theo dõi lỗi server và client bằng Sentry (dòng T65)](T062-sentry-error-monitoring.md) | `feat/T062-sentry-error-monitoring` | done | [PR #32](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/32) |
-| T063 | [Bỏ hỗ trợ Vercel Preview](T063-drop-vercel-preview.md) | `chore/T063-drop-vercel-preview` | 3-build | |
+| T063 | [Bỏ hỗ trợ Vercel Preview](T063-drop-vercel-preview.md) | `chore/T063-drop-vercel-preview` | done | |
 
 ## Việc chờ làm (backlog)
 
