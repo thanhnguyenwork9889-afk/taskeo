@@ -434,19 +434,26 @@ describe("moveDriveFolderFiles: song song và lỗi từng file (R9)", () => {
     });
   });
 
-  it("update hoàn tất muộn sau hạn: số liệu log không lệch, không mở việc mới", async () => {
+  it("update hoàn tất / lỗi muộn sau hạn: không log thêm, không mở update mới", async () => {
     vi.useFakeTimers();
     const { drive, list, update } = fakeDrive();
     list.mockResolvedValue({ data: { files: fileIds("f", 30) } });
-    const releases: Array<() => void> = [];
-    update.mockImplementation(() => new Promise((resolve) => releases.push(() => resolve({ data: { id: "x" } }))));
+    const settle: Array<() => void> = [];
+    update.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          const index = settle.length;
+          settle.push(() => (index % 2 === 0 ? resolve({ data: { id: "x" } }) : reject(fakeGaxiosError(500))));
+        }),
+    );
     const { deps } = fakeDeps(drive, { totalTimeoutMs: 50 });
 
     const pending = moveDriveFolderFiles(USER, input, deps);
     await vi.advanceTimersByTimeAsync(60);
     await pending;
+    expect(errorSpy).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(errorSpy.mock.calls);
-    releases.splice(0).forEach((release) => release());
+    settle.splice(0).forEach((fn) => fn());
     await vi.advanceTimersByTimeAsync(10);
 
     expect(update).toHaveBeenCalledTimes(MOVE_CONCURRENCY);

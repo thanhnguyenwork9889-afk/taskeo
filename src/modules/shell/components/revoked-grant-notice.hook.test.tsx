@@ -165,7 +165,7 @@ describe("RevokedGrantNotice", () => {
         });
         await waitForError(queryClient, [key]);
       };
-      return { notify, switchTo, fail };
+      return { notify, switchTo, fail, queryClient };
     }
 
     it("kết nối → thu hồi → ngắt → kết nối lại → thu hồi lần hai thì toast lần hai", async () => {
@@ -177,6 +177,20 @@ describe("RevokedGrantNotice", () => {
       await fail("second");
       expect(notify).toHaveBeenCalledTimes(2);
       expect(notify).toHaveBeenLastCalledWith(REVOKED_GRANT_MESSAGE.drive);
+    });
+
+    it("chỉ subscribe cache một lần qua nhiều lần viewer đổi, lỗi 403 sau đó vẫn ra đúng một toast", async () => {
+      const { notify, switchTo, fail, queryClient } = await mountSwitchable();
+      const subscribe = vi.spyOn(queryClient.getQueryCache(), "subscribe");
+      // Spy đặt sau mount: các lần đổi viewer sau đó không được đăng ký lại.
+      await switchTo("off");
+      await switchTo("on");
+      await switchTo("off");
+      await switchTo("on");
+      expect(subscribe).not.toHaveBeenCalled();
+      await fail("after-switch");
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(REVOKED_GRANT_MESSAGE.drive);
     });
 
     it("kết nối suốt phiên, thu hồi hai lần thì chỉ một toast", async () => {

@@ -90,11 +90,9 @@ async function listChildFileIds(
 
 /**
  * Trạng thái dùng chung giữa các worker. Sau `runWithDeadline` `work` có thể còn chạy ngầm (request không
- * tôn trọng signal): `closed` được đặt ngay khi lượt kết thúc, mọi worker thấy `closed` thì không ghi state nữa,
- * và log chỉ dùng snapshot chụp ngay sau `runWithDeadline`.
+ * tôn trọng signal); worker dừng nhờ `signal.aborted`, và log chỉ dùng snapshot chụp ngay sau `runWithDeadline`.
  */
 interface MoveState {
-  closed: boolean;
   moved: number;
   total: number;
   failed: number;
@@ -117,12 +115,12 @@ function moveOneFile(
   signal: AbortSignal,
 ) {
   return async (fileId: string): Promise<void> => {
-    if (state.closed || state.hasFatal || state.failed >= MAX_MOVE_FAILURES || signal.aborted) return;
+    if (state.hasFatal || state.failed >= MAX_MOVE_FAILURES || signal.aborted) return;
     try {
       await drive.files.update({ fileId, addParents: toFolderId, removeParents: fromFolderId, fields: "id" }, { signal });
-      if (!state.closed) state.moved += 1;
+      state.moved += 1;
     } catch (error) {
-      if (state.closed || signal.aborted || isDriveFileUnavailable(error)) return;
+      if (signal.aborted || isDriveFileUnavailable(error)) return;
       const kind = classifyDriveError(error).kind;
       if (isSilentDriveError(kind) || kind === "decrypt_failed") {
         state.hasFatal = true;
@@ -157,7 +155,6 @@ export async function moveDriveFolderFiles(
   deps: DriveProvisionDeps = defaultDeps,
 ): Promise<void> {
   const state: MoveState = {
-    closed: false,
     targetUnavailable: false,
     targetCheckFailed: false,
     targetCheckError: undefined,
@@ -200,8 +197,8 @@ export async function moveDriveFolderFiles(
     "Quá hạn chuyển file Drive",
   );
   // Snapshot bất biến ngay sau lượt: việc chạy ngầm sau deadline không được làm lệch số liệu log.
-  state.closed = true;
-  const { moved, total, failed, skippedTarget, targetUnavailable, targetCheckFailed, targetCheckError } = state;
+  const snapshot = { ...state };
+  const { moved, total, failed, skippedTarget, targetUnavailable, targetCheckFailed, targetCheckError } = snapshot;
   if (skippedTarget) {
     console.error(LOG_MESSAGE, { userId, op: "move", skipped: "target_not_managed" });
     return;
@@ -215,9 +212,9 @@ export async function moveDriveFolderFiles(
     console.error(LOG_MESSAGE, { userId, op: "move", skipped: "target_check_failed", ...driveErrorLogFields(targetCheckError) });
     return;
   }
-  const error = outcome.ok ? (state.hasFatal ? state.fatal : state.firstError) : outcome.error;
-  const stoppedEarly = !outcome.ok || state.hasFatal || state.failed >= MAX_MOVE_FAILURES;
-  if (state.failed === 0 && !stoppedEarly) return;
+  const error = outcome.ok ? (snapshot.hasFatal ? snapshot.fatal : snapshot.firstError) : outcome.error;
+  const stoppedEarly = !outcome.ok || snapshot.hasFatal || failed >= MAX_MOVE_FAILURES;
+  if (failed === 0 && !stoppedEarly) return;
   if (isSilentDriveError(classifyDriveError(error).kind)) return;
   console.error(LOG_MESSAGE, { userId, op: "move", moved, total, failed, ...driveErrorLogFields(error) });
 }

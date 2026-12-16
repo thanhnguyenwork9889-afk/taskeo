@@ -32,18 +32,19 @@ export type PickedFile = Extract<PickerResult, { type: "picked" }>;
 /** Pha của luồng chọn: cùng tập với hộp thoại gắn file (`AttachPhase`). */
 export type DrivePickerPhase = AttachPhase;
 
-/**
- * Token đi qua query cache để `RevokedGrantNotice` (nghe cache) thấy lỗi 403 `drive_not_connected` như mọi
- * query khác. Không giữ token: `gcTime: 0` + xoá query ngay khi xong. Key riêng, không dưới `drive-files`.
- * CẤM persister / devtools giữ lại key `picker-token` (repo hiện không có persister; nếu thêm, phải loại key này
- * khỏi `shouldDehydrateQuery`): giá trị là access token ngắn hạn.
- */
+/** Nguồn lấy token: query client + key của lượt này. */
 interface TokenSource {
   queryClient: QueryClient;
   /** Key riêng cho từng lượt (có bộ đếm): `fetchQuery` khử trùng theo key nên lượt sau không được nhận promise lượt trước. */
   queryKey: readonly unknown[];
 }
 
+/**
+ * Token đi qua query cache để `RevokedGrantNotice` (nghe cache) thấy lỗi 403 `drive_not_connected` như mọi
+ * query khác. Không giữ token: `gcTime: 0` + xoá query ngay khi xong. Key riêng, không dưới `drive-files`.
+ * CẤM persister / devtools giữ lại key `picker-token` (repo hiện không có persister; nếu thêm, phải loại key này
+ * khỏi `shouldDehydrateQuery`): giá trị là access token ngắn hạn.
+ */
 async function fetchTokenViaCache({ queryClient, queryKey }: TokenSource, signal: AbortSignal) {
   try {
     return await queryClient.fetchQuery({

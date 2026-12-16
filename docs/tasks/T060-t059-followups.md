@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T060-t059-followups` |
 | Tạo từ | `develop` @ `72adcf6` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: không có dòng trong sheet (người dùng yêu cầu xử lý hết các mục "Việc để sau" của T059 thay vì để lại).
@@ -138,32 +138,34 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa: `parentBlocks(index, kind?)` trả `{ parentIds, q }`, `parentQueries` và counts dùng chung; bỏ `chunk`; test đối chiếu `q` với `parentIds`; đột biến đảo `parentIds` → đỏ | (commit fix) |
-| R2 | đã sửa: test import `useDrivePicker`, `PICKER_TOKEN_PATH`, `attachErrorMessage` qua `@/modules/docs` | (commit fix) |
-| R3 | đã sửa: `launchPicker` còn 3 tham số (`TokenSource`) | (commit fix) |
+| R1 | đã sửa: `parentBlocks(index, kind?)` trả `{ parentIds, q }`, `parentQueries` và counts dùng chung; bỏ `chunk`; test đối chiếu `q` với `parentIds`; đột biến đảo `parentIds` → đỏ | `f943330` |
+| R2 | đã sửa: test import `useDrivePicker`, `PICKER_TOKEN_PATH`, `attachErrorMessage` qua `@/modules/docs` | `f943330` |
+| R3 | đã sửa: `launchPicker` còn 3 tham số (`TokenSource`) | `f943330` |
 | R4 | đã sửa: hash `61aa67f` | `ed39489` |
-| R5 | đã sửa: bỏ hẳn timer; đích giữ tới khi người dùng xoá lại, điều hướng chỉ theo `exists` hiện hành. Hệ quả ghi ở docs 04: sau một lần xoá lỗi mà thực thể còn, nếu nó bị xoá ở tab khác thì điều hướng thay vì 404 | (commit fix) |
-| R6 | đã sửa: bỏ `setTimeout(5)`; ca refetch trễ có kiểm soát (`vi.useFakeTimers`); đột biến dùng lại timer → ca hook và hai ca (d) đỏ | (commit fix) |
-| R7 | đã sửa: log `skipped: target_unavailable` (404 / 403 khi kiểm đích); `detach` vẫn chạy (thư mục đổi tên là dấu vết để người dùng tìm file trong Drive), ghi docs 06; đột biến bỏ log → đỏ | (commit fix) |
-| R8 | đã sửa: key `["picker-token", instanceId, attempt]`; ca abort rồi mở lại ngay; đột biến bỏ `attempt` → đỏ | (commit fix) |
-| R9 | đã sửa: test cache rỗng khi nạp script lỗi sau khi token đã về | (commit fix) |
-| R10 | đã sửa: comment ngắt mạch xấp xỉ; cờ `closed` đặt ngay sau `runWithDeadline` để `work` chạy ngầm không làm lệch số liệu log; test update hoàn tất muộn sau hạn | (commit fix) |
-| R11 | đã sửa: log `skipped: target_check_failed` + `driveErrorLogFields`; thu hồi vẫn im lặng; timeout vẫn là `TimeoutError` | (commit fix) |
-| R12 | đã sửa: đuổi O(1) theo thứ tự chèn của Map sau tối đa một lần quét hết hạn mỗi cửa sổ; 3 test; ghi giới hạn (theo instance, kẻ tạo > `maxKeys` khoá mới vẫn làm khoá cũ bị quên) | (commit fix) |
-| R13 | đã sửa: `–` khi `!driveConnected`, `select` hoist; test ngắt kết nối sau khi đã có số; đột biến bỏ nhánh → đỏ | (commit fix) |
-| R14 | đã sửa: một lần subscribe (`[queryClient]`) + ref viewer mới nhất | (commit fix) |
-| R15 | đã sửa: một khối lỗi chỉ bỏ không gian / dự án trong khối đó (client hiện `–`), chỉ lỗi toàn bộ / quá hạn / thu hồi mới trả lỗi; 3 test; đột biến ném lỗi khối đầu → đỏ | (commit fix) |
-| R16 | đã sửa: bỏ `setTimeout` chờ trong test (chỉ còn độ trễ của server giả trong stub `fetch`) | (commit fix) |
-| R17 | đã sửa: limiter 30 / 60 s / user cho `/api/files/counts` (429 + `Retry-After`, 401 không bị đếm); 4 test; đột biến bỏ kiểm → đỏ | (commit fix) |
-| R18 | đã sửa: comment cấm persister / devtools giữ key `picker-token` (repo không có persister nên không thêm `meta`) | (commit fix) |
+| R5 | đã sửa: bỏ hẳn timer; đích giữ tới khi người dùng xoá lại, điều hướng chỉ theo `exists` hiện hành. Hệ quả ghi ở docs 04: sau một lần xoá lỗi mà thực thể còn, nếu nó bị xoá ở tab khác thì điều hướng thay vì 404 | `f943330` |
+| R6 | đã sửa: bỏ `setTimeout(5)`; ca refetch trễ có kiểm soát (`vi.useFakeTimers`); đột biến dùng lại timer → ca hook và hai ca (d) đỏ | `f943330` |
+| R7 | đã sửa: log `skipped: target_unavailable` (404 / 403 khi kiểm đích); `detach` vẫn chạy (thư mục đổi tên là dấu vết để người dùng tìm file trong Drive), ghi docs 06; đột biến bỏ log → đỏ | `f943330` |
+| R8 | đã sửa: key `["picker-token", instanceId, attempt]`; ca abort rồi mở lại ngay; đột biến bỏ `attempt` → đỏ | `f943330` |
+| R9 | đã sửa: test cache rỗng khi nạp script lỗi sau khi token đã về | `f943330` |
+| R10 | đã sửa: comment ngắt mạch xấp xỉ; cờ `closed` đặt ngay sau `runWithDeadline` để `work` chạy ngầm không làm lệch số liệu log; test update hoàn tất muộn sau hạn | `f943330` |
+| R11 | đã sửa: log `skipped: target_check_failed` + `driveErrorLogFields`; thu hồi vẫn im lặng; timeout vẫn là `TimeoutError` | `f943330` |
+| R12 | đã sửa: đuổi O(1) theo thứ tự chèn của Map sau tối đa một lần quét hết hạn mỗi cửa sổ; 3 test; ghi giới hạn (theo instance, kẻ tạo > `maxKeys` khoá mới vẫn làm khoá cũ bị quên) | `f943330` |
+| R13 | đã sửa: `–` khi `!driveConnected`, `select` hoist; test ngắt kết nối sau khi đã có số; đột biến bỏ nhánh → đỏ | `f943330` |
+| R14 | đã sửa: một lần subscribe (`[queryClient]`) + ref viewer mới nhất | `f943330` |
+| R15 | đã sửa: một khối lỗi chỉ bỏ không gian / dự án trong khối đó (client hiện `–`), chỉ lỗi toàn bộ / quá hạn / thu hồi mới trả lỗi; 3 test; đột biến ném lỗi khối đầu → đỏ | `f943330` |
+| R16 | đã sửa: bỏ `setTimeout` chờ trong test (chỉ còn độ trễ của server giả trong stub `fetch`) | `f943330` |
+| R17 | đã sửa: limiter 30 / 60 s / user cho `/api/files/counts` (429 + `Retry-After`, 401 không bị đếm); 4 test; đột biến bỏ kiểm → đỏ | `f943330` |
+| R18 | đã sửa: comment cấm persister / devtools giữ key `picker-token` (repo không có persister nên không thêm `meta`) | `f943330` |
 | R19 | bỏ qua: `fromFolderId` là `driveFolderId` do Taskeo tạo và lưu trong DB của chính user (xoá lọc `userId`), scope `drive.file` giới hạn phạm vi; kiểm đích (`toFolderId`) mới là chỗ rủi ro và đã chặt ở P3 | — |
 | R20 | không cần sửa (INFO) | — |
 
-Kết quả 4 lệnh sau khi sửa: typecheck, lint, build xanh; test 197 file, 5306 test đều qua.
+Vòng sửa thứ hai (từ review lại vòng 1): `scoped-doc-count.tsx` bỏ `useCallback` + `eslint-disable` (select inline); `use-drive-picker.ts` đặt lại JSDoc; test mới ghim "chỉ subscribe một lần qua nhiều lần viewer đổi" cho `RevokedGrantNotice` (đột biến đổi deps → đỏ); `drive-folder-move.ts`: không dựng được ca làm test đỏ khi bỏ cờ `closed` (log phát đồng bộ ngay sau `runWithDeadline`, sau đó không ai đọc state) nên bỏ cờ thừa, mọi trường log / quyết định đọc từ snapshot bất biến, test "update hoàn tất / lỗi muộn sau hạn: không log thêm, không mở update mới". Hai test `tasks` (`task-drawer.hook.test.tsx`, `use-task-files.hook.test.tsx`) giữ import sâu `attach-doc-api`: đổi sang barrel `@/modules/docs` làm `vi.mock("…/google-picker")` lỗi khởi tạo (`Cannot access '__vi_import_7__'`), đã thử và hoàn tác. Hành vi (d) của cờ xoá đổi có chủ đích (xem R5), đã ghi docs 04.
+
+Kết quả 4 lệnh sau khi sửa: typecheck, lint, build xanh; test 197 file, 5307 test đều qua.
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1 (diff `f943330`): `security-reviewer` sạch (chỉ LOW: nhiễu log khi đích 404, giới hạn theo instance của limiter, đã có ghi chú). `layer-reviewer`: sạch về thiết kế, 3 LOW (`eslint-disable` thừa, hai test import sâu, hash commit) → đã sửa / có lý do. `typescript-reviewer`: không CRITICAL / HIGH; 1 MEDIUM (test của cờ `closed` không đỏ khi bỏ cờ) + LOW (snapshot chưa đủ trường, JSDoc, thiếu test R14) → đã sửa ở vòng sửa thứ hai (mục 5). Không còn CRITICAL / HIGH. `verifier` sau vòng sửa thứ hai: typecheck, lint, test (197 file, 5307 test), build đều xanh.
 
 ## 7. Final
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { driveFileCountsQueryOptions } from "../services/drive-file-counts-api";
@@ -34,11 +34,11 @@ function ScopedDocCountBranch({ scope, demo }: ScopedDocCountProps) {
 }
 
 function DriveCountText({ scope, enabled }: { scope: DriveFileScope; enabled: boolean }) {
-  const scopeId = scope.kind === "space" ? scope.spaceId : scope.projectId;
-  // `select` ổn định theo scope (không tạo lại mỗi lần render).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const select = useCallback((counts: Parameters<typeof scopedCountLabel>[0]) => scopedCountLabel(counts, scope), [scope.kind, scopeId]);
-  const { data } = useQuery({ ...driveFileCountsQueryOptions(), enabled, select });
+  const { data } = useQuery({
+    ...driveFileCountsQueryOptions(),
+    enabled,
+    select: (counts) => scopedCountLabel(counts, scope),
+  });
   // `enabled: false` vẫn trả data đã cache: ngắt kết nối thì không hiện số cũ.
   return enabled ? (data ?? NO_COUNT) : NO_COUNT;
 }

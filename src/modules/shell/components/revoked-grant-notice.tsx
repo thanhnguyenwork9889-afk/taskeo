@@ -17,6 +17,8 @@ export function RevokedGrantNotice() {
   const announced = useRef<Set<RevokedGrantKind>>(new Set());
   const latest = useRef({ notify, viewer: { driveConnected, calendarConnected } });
 
+  // Ghi `latest` trong effect (sau commit) nên có cửa sổ rất hẹp giữa render và commit mà lỗi tới vẫn thấy viewer
+  // cũ; chấp nhận vì effect chạy ngay sau commit. Không ghi ref trong render (không thuần).
   // Viewer / notify mới nhất + quên loại đã ngắt kết nối, cùng một chỗ; việc nghe cache không phụ thuộc chúng
   // nên không có khoảng hở huỷ-đăng ký lại làm rớt sự kiện lỗi.
   useEffect(() => {
