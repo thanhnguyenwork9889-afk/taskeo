@@ -166,7 +166,7 @@ Chấp nhận, không sửa:
 
 **Tài liệu đã cập nhật:** 01, 04, 08, `.env.example`, `.env.production.example`, trang `/privacy`.
 
-**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** [PR #32](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/32) · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
 **Sheet nhiệm vụ:** dòng T65 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
