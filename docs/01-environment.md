@@ -73,6 +73,8 @@ Sao chép `.env.example` thành `.env.local` rồi điền giá trị. **Không 
 | `AUTH_REDIRECT_PROXY_URL` | **Chỉ Environment Preview.** Redirect proxy của Auth.js: `https://<alias develop>/api/auth`. Không tính vào 5 biến auth; máy local và production để trống. Đặt ở production hoặc sai dạng → `misconfigured` | Mục *Đăng nhập trên Preview* ở trên, [08-deploy.md](08-deploy.md#7-dựng-preview) |
 | `GOOGLE_PICKER_API_KEY` | **Tuỳ chọn.** API key cho Google Picker (gắn file Drive có sẵn, T018). Gửi ra trình duyệt nên phải giới hạn API + referrer. Không tính vào 5 biến auth: thiếu thì chỉ nút Picker báo chưa cấu hình (503 `picker_not_configured`) | [02-google-cloud.md](02-google-cloud.md#gắn-file-có-sẵn-bằng-google-picker-t018) |
 | `GOOGLE_CLOUD_PROJECT_NUMBER` | **Tuỳ chọn.** Project number (chỉ chữ số) của project chứa OAuth client: app ID của Picker, để quyền `drive.file` trên file được chọn gắn đúng app | [02-google-cloud.md](02-google-cloud.md#gắn-file-có-sẵn-bằng-google-picker-t018) |
+| `NEXT_PUBLIC_SENTRY_DSN` | **Tuỳ chọn.** DSN của project Sentry (T062). Để trống hoặc không phải `https:` → Sentry tắt hẳn. Nhúng vào bundle trình duyệt lúc build. Không tính vào 5 biến auth | [08-deploy.md mục 10](08-deploy.md#10-theo-dõi-lỗi-bằng-sentry-t062) |
+| `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` | Do Vercel tự cấp khi bật *Automatically expose System Environment Variables*; dùng làm phiên bản (`release`) của sự kiện Sentry. Không tự đặt | — |
 
 Danh sách biến và cách đọc chúng nằm ở `src/core/env.ts`.
 

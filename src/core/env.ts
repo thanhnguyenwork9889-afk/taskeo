@@ -125,3 +125,28 @@ export function readPickerConfig(
   if (developerKey === "" || !PROJECT_NUMBER_PATTERN.test(appId)) return null;
   return { developerKey, appId };
 }
+
+/**
+ * Hàm thuần: DSN của Sentry (T062). Thiếu / rỗng / không parse được / không phải `https:` → `null`
+ * (Sentry tắt hẳn). Hợp lệ → chuỗi đã trim. Không nằm trong `AUTH_ENV_VARS`, không đổi chế độ auth.
+ */
+export function resolveSentryDsn(value: string | undefined): string | null {
+  const dsn = value?.trim() ?? "";
+  if (dsn === "") return null;
+  try {
+    return new URL(dsn).protocol === "https:" ? dsn : null;
+  } catch {
+    return null;
+  }
+}
+
+export function sentryDsn(): string | null {
+  // Truy cập literal để Next nhúng giá trị vào bundle client lúc build.
+  return resolveSentryDsn(process.env.NEXT_PUBLIC_SENTRY_DSN);
+}
+
+/** Phiên bản gửi kèm sự kiện Sentry: commit SHA do Vercel cấp; không có → `undefined`. */
+export function sentryRelease(): string | undefined {
+  // Truy cập literal, cùng lý do như `sentryDsn`.
+  return process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.trim() || undefined;
+}

@@ -1,8 +1,12 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { filterSentryEvent } from "@/shared/utils/sentry-event-filter";
 
-const mocks = vi.hoisted(() => ({ after: vi.fn() }));
+const mocks = vi.hoisted(() => ({ after: vi.fn(), report: vi.fn() }));
 
 vi.mock("next/server", () => ({ after: mocks.after }));
+vi.mock("../monitoring/report-server-error", () => ({ reportServerError: mocks.report }));
 
 import { keepAliveAfterResponse } from "./after-response";
 
@@ -13,6 +17,7 @@ let errorSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   mocks.after.mockReset();
+  mocks.report.mockReset();
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -31,6 +36,7 @@ describe("keepAliveAfterResponse", () => {
     await expect(returned).resolves.toBeUndefined();
     expect(task).toHaveBeenCalledTimes(1);
     expect(errorSpy).not.toHaveBeenCalled();
+    expect(mocks.report).not.toHaveBeenCalled();
   });
 
   it("after() ném lỗi ngoài request scope: không ném, không log, task vẫn chạy", async () => {
@@ -44,11 +50,13 @@ describe("keepAliveAfterResponse", () => {
     await expect(returned).resolves.toBeUndefined();
     expect(task).toHaveBeenCalledTimes(1);
     expect(errorSpy).not.toHaveBeenCalled();
+    expect(mocks.report).not.toHaveBeenCalled();
   });
 
   it("after() ném lỗi khác: log đúng một dòng, không ném, task vẫn chạy", async () => {
+    const failure = new Error("boom SECRET");
     mocks.after.mockImplementation(() => {
-      throw new Error("boom SECRET");
+      throw failure;
     });
     const task = vi.fn(() => Promise.resolve());
 
@@ -59,13 +67,15 @@ describe("keepAliveAfterResponse", () => {
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0]?.[0]).toBe(CONTEXT);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("SECRET");
+    expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, CONTEXT);
   });
 
   it("task reject: promise trả về vẫn resolve, log một dòng không lộ message, không unhandled rejection", async () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     try {
-      const returned = keepAliveAfterResponse(() => Promise.reject(new Error("Bearer ya29.SECRET")), CONTEXT);
+      const failure = new Error("Bearer ya29.SECRET");
+      const returned = keepAliveAfterResponse(() => Promise.reject(failure), CONTEXT);
 
       await expect(returned).resolves.toBeUndefined();
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -75,6 +85,7 @@ describe("keepAliveAfterResponse", () => {
       expect(errorSpy.mock.calls[0]?.[0]).toBe(CONTEXT);
       expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("SECRET");
       expect(unhandled).not.toHaveBeenCalled();
+      expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, CONTEXT);
     } finally {
       process.off("unhandledRejection", unhandled);
     }
@@ -87,5 +98,29 @@ describe("keepAliveAfterResponse", () => {
 
     await expect(returned).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** Tag `context` ngoài danh sách của bộ lọc bị bỏ âm thầm, nên đối chiếu mọi lời gọi trong src. */
+describe("keepAliveAfterResponse contexts in src", () => {
+  const srcDir = join(process.cwd(), "src");
+  const sources = readdirSync(srcDir, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith("after-response.ts"))
+    .map((file) => readFileSync(join(srcDir, file), "utf8"));
+  // Đối số cuối là chuỗi ngay trước dấu `)` đóng lời gọi.
+  const contexts = sources.flatMap((source) =>
+    source
+      .split(/\bkeepAliveAfterResponse\(/)
+      .slice(1)
+      .map((call) => /,\s*"([^"\n]*)",?\s*\)/.exec(call)?.[1]),
+  );
+
+  it("finds the call sites", () => {
+    expect(contexts.length).toBeGreaterThan(0);
+  });
+
+  it.each(contexts)("%s survives the event filter", (context) => {
+    expect(context).toBeDefined();
+    expect(filterSentryEvent({ tags: { context } }).tags).toEqual({ context });
   });
 });

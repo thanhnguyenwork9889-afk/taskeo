@@ -7,6 +7,7 @@ import {
 } from "@/shared/utils/request-guard";
 import { hasNoNul, ID_MAX_LENGTH } from "@/shared/schemas/validation";
 import { summarizeError } from "@/core/error-summary";
+import { reportServerError } from "../monitoring/report-server-error";
 import { RATE_LIMITED_CODE } from "@/shared/constants/limits";
 
 /**
@@ -90,10 +91,11 @@ export async function readJson(request: Request): Promise<JsonReadResult> {
 
 /**
  * Lỗi không lường trước: log ngữ cảnh + tóm tắt lỗi (name, code, vị trí trong code; không message,
- * vì message có thể lặp lại nội dung người dùng), trả 500 chung.
+ * vì message có thể lặp lại nội dung người dùng), gửi về Sentry, trả 500 chung.
  */
 export function handleUnexpected(error: unknown, context: string): Response {
   console.error(context, summarizeError(error));
+  reportServerError(error, context);
   return fail(500, UNEXPECTED_MESSAGE);
 }
 

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { reportBoundaryError } from "@/core/monitoring/report-client-error";
 import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 import GlobalError from "./global-error";
 
@@ -11,6 +12,7 @@ import GlobalError from "./global-error";
 //   Testing Library sẽ ra cảnh báo "<html> cannot be a child of <div>".
 
 vi.mock("./globals.css", () => ({}));
+vi.mock("@/core/monitoring/report-client-error", () => ({ reportBoundaryError: vi.fn() }));
 // `next/font/google` chỉ chạy được qua compiler của Next; ở jsdom thay bằng object cùng dạng.
 vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "font-inter-var", className: "font-inter", style: { fontFamily: "Inter" } }),
@@ -59,5 +61,18 @@ describe("GlobalError", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: ERROR_BOUNDARY_LABELS.retry }));
 
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("gửi lỗi đúng một lần và DOM không có message hay stack", () => {
+    const error = makeError();
+    const container = document as unknown as HTMLElement;
+    const { rerender } = render(<GlobalError error={error} retry={vi.fn()} />, { container });
+
+    rerender(<GlobalError error={error} retry={vi.fn()} />);
+
+    expect(reportBoundaryError).toHaveBeenCalledTimes(1);
+    expect(reportBoundaryError).toHaveBeenCalledWith(error, "global-error");
+    expect(document.documentElement.innerHTML).not.toContain(SECRET);
+    expect(document.documentElement.innerHTML).not.toContain("global-error.test.tsx");
   });
 });

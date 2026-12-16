@@ -8,6 +8,9 @@ import {
   resolveAuthMode,
   resolveEffectiveRedirectProxyUrl,
   resolveRedirectProxyIssue,
+  resolveSentryDsn,
+  sentryDsn,
+  sentryRelease,
   type AuthEnvVar,
   type RedirectProxyIssue,
 } from "./env";
@@ -345,5 +348,83 @@ describe("readPickerConfig", () => {
 
     // Assert
     expect(result).toEqual({ developerKey: "env-key", appId: "42" });
+  });
+});
+
+const VALID_DSN = "https://publickey@o0.ingest.sentry.io/1";
+
+describe("resolveSentryDsn", () => {
+  it.each([undefined, "", "   \t\n", "not a url", "o0.ingest.sentry.io/1"])("returns null for %j", (value) => {
+    expect(resolveSentryDsn(value)).toBeNull();
+  });
+
+  it.each(["http://publickey@o0.ingest.sentry.io/1", "ftp://o0.ingest.sentry.io/1", "javascript:alert(1)"])(
+    "returns null for the non-https value %j",
+    (value) => {
+      expect(resolveSentryDsn(value)).toBeNull();
+    },
+  );
+
+  it("returns a valid https DSN unchanged", () => {
+    expect(resolveSentryDsn(VALID_DSN)).toBe(VALID_DSN);
+  });
+
+  it("returns the trimmed DSN when it has surrounding whitespace", () => {
+    expect(resolveSentryDsn(`  ${VALID_DSN}\n`)).toBe(VALID_DSN);
+  });
+});
+
+describe("sentryDsn / sentryRelease (read process.env)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("reads NEXT_PUBLIC_SENTRY_DSN", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", VALID_DSN);
+
+    expect(sentryDsn()).toBe(VALID_DSN);
+  });
+
+  it("returns a null DSN when NEXT_PUBLIC_SENTRY_DSN is not set", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", undefined);
+
+    expect(sentryDsn()).toBeNull();
+  });
+
+  it("reads the release from NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", () => {
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", "c9ecb85");
+
+    expect(sentryRelease()).toBe("c9ecb85");
+  });
+
+  it.each([undefined, "", "   "])("returns an undefined release when the commit SHA is %j", (value) => {
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", value);
+
+    expect(sentryRelease()).toBeUndefined();
+  });
+});
+
+describe("getAuthMode with and without a Sentry DSN", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["demo", "development", ""],
+    ["configured", "production", "test-value"],
+    ["misconfigured", "production", ""],
+  ] as const)("stays %s whether or not the DSN is set", (expected, environment, authValue) => {
+    // Arrange
+    vi.stubEnv("NODE_ENV", environment);
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", environment);
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "");
+    for (const name of AUTH_ENV_VARS) vi.stubEnv(name, authValue);
+
+    // Act / Assert
+    for (const dsn of [undefined, VALID_DSN, "not a url"]) {
+      vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", dsn);
+      expect(getAuthMode()).toBe(expected);
+    }
   });
 });

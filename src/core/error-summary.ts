@@ -1,5 +1,7 @@
 import "server-only";
 
+import { errorCodeOf, matching, NAME_PATTERN } from "@/shared/utils/error-fields";
+
 /**
  * Tóm tắt lỗi để ghi log: chỉ tên / mã lỗi và vị trí trong code. Không bao giờ lấy `message`,
  * `meta` hay `cause` thô, vì chúng có thể lặp lại nội dung người dùng và thông tin tài khoản.
@@ -16,17 +18,11 @@ export interface AuthErrorSummary {
   cause?: ErrorSummary;
 }
 
-const NAME_PATTERN = /^[A-Za-z0-9_$.]{1,64}$/;
-const CODE_PATTERN = /^[A-Za-z0-9_]{1,32}$/;
 const FRAME_PATTERN = /^\s*at .+:\d+:\d+\)?$/;
 /** Đầu dòng tiêu đề của stack, trước message: `Tên: ` hoặc kiểu Node `Tên [MÃ]: `. */
 const HEADER_PREFIX_PATTERN = /^[\w$.]+(?: \[\w+\])?: /;
 /** Cả dòng tiêu đề khi message rỗng: không được còn chữ nào sau tên lỗi. */
 const EMPTY_HEADER_PATTERN = /^[\w$.]+(?: \[\w+\])?(?:: )?$/;
-
-function matching(value: unknown, pattern: RegExp): string | undefined {
-  return typeof value === "string" && pattern.test(value) ? value : undefined;
-}
 
 /**
  * Phần stack nằm sau dòng tiêu đề; `null` khi không xác định chắc được message kết thúc ở đâu.
@@ -57,9 +53,7 @@ export function summarizeError(value: unknown): ErrorSummary {
   if (!(value instanceof Error)) return { name: "NonError", type: typeof value, frames: [] };
 
   const name = matching(value.name, NAME_PATTERN) ?? "Error";
-  const { code: rawCode, errorCode } = value as { code?: unknown; errorCode?: unknown };
-  // `PrismaClientInitializationError` để mã ở `errorCode` thay vì `code`.
-  const code = matching(rawCode, CODE_PATTERN) ?? matching(errorCode, CODE_PATTERN);
+  const code = errorCodeOf(value);
   const frames = stackFrames(value);
   return code === undefined ? { name, frames } : { name, code, frames };
 }
