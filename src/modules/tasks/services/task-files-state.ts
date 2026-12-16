@@ -118,6 +118,7 @@ const MESSAGES = {
   scriptLoadFailed:
     "Không tải được Google Picker. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo cho trang này rồi thử lại.",
   unauthorized: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
+  rateLimited: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
 } as const;
 
 const GENERIC_MESSAGES: Record<TaskFileOp, string> = {
@@ -164,6 +165,7 @@ function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFile
   if (status === 404) return notFoundMessage(code, op);
   if (status === 403) return MESSAGES.notConnected;
   if (status === 401) return MESSAGES.unauthorized;
+  if (status === 429) return MESSAGES.rateLimited;
   if (status === 503) return code === PICKER_NOT_CONFIGURED_CODE ? MESSAGES.pickerNotConfigured : MESSAGES.unavailable;
   if (isClientTimeout(error)) return TIMEOUT_MESSAGES[op];
   return op === "attach" && status === 502 ? MESSAGES.drive : null;

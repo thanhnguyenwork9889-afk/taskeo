@@ -9,6 +9,7 @@ import {
   PICKER_NOT_CONFIGURED_CODE,
 } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/modules/tasks/services/task-files";
+import { RATE_LIMITED_CODE } from "@/shared/constants/limits";
 import type { DriveFileItem } from "@/shared/types/types";
 import {
   canListSpaceDriveFiles,
@@ -138,6 +139,7 @@ describe("taskFileErrorMessage", () => {
     ["409 đã gắn, không tên", err(409, ALREADY_ATTACHED_CODE), { op: "attach" }],
     ["409 quá nhiều file", err(409, TOO_MANY_FILES_CODE), { op: "attach" }],
     ["403 chưa kết nối Drive", err(403, DRIVE_NOT_CONNECTED_CODE), { op: "attach" }],
+    ["429 thao tác quá nhanh", err(429, RATE_LIMITED_CODE), { op: "attach" }],
     ["404 công việc", err(404), { op: "attach" }],
     ["404 file không hợp lệ", err(404, INVALID_TARGET_CODE), { op: "attach" }],
     ["404 khi bỏ gắn", err(404), { op: "detach" }],
@@ -173,6 +175,15 @@ describe("taskFileErrorMessage", () => {
     expect(taskFileErrorMessage(err(409, ALREADY_ATTACHED_CODE), { op: "attach", fileName: "   " })).toBe(
       taskFileErrorMessage(err(409, ALREADY_ATTACHED_CODE), { op: "attach" }),
     );
+  });
+
+  it("429 → thử lại sau ít giây, với mọi thao tác, kể cả không có code", () => {
+    for (const op of ["load", "attach", "detach"] as const) {
+      expect(taskFileErrorMessage(err(429, RATE_LIMITED_CODE), { op })).toBe(
+        "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
+      );
+    }
+    expect(taskFileErrorMessage(err(429), { op: "attach" })).toContain("thử lại sau ít giây");
   });
 
   it("409 quá nhiều file nhắc giới hạn", () => {
