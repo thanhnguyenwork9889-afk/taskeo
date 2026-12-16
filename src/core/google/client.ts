@@ -152,10 +152,11 @@ export async function getGoogleAuth(userId: string) {
   client.transporter.interceptors.response.add({
     rejected: (error) => {
       if (isInvalidGrantError(error)) {
-        // clearRevokedGoogleTokens không bao giờ reject; `.catch` chỉ là lưới an toàn.
-        // `after()` giữ việc ghi DB sống sau khi response trả về (không bị cắt) mà vẫn không chặn.
+        // `keepAliveAfterResponse` không bao giờ reject (tự log lỗi của việc xoá) và đăng ký với
+        // `after()` để việc ghi DB sống sau khi response trả về mà vẫn không chặn.
         clearing ??= keepAliveAfterResponse(
-          clearRevokedGoogleTokens(userId, account.providerAccountId, encryptedRefreshToken).catch(() => undefined),
+          () => clearRevokedGoogleTokens(userId, account.providerAccountId, encryptedRefreshToken),
+          "Không xoá được token Google đã bị thu hồi",
         );
       } else if (isApiUnauthorizedError(error, tokenUrl)) {
         client.setCredentials({ ...client.credentials, expiry_date: undefined });

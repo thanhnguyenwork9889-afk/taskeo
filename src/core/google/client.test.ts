@@ -405,6 +405,7 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
     warnSpy.mockRestore();
     errorSpy.mockRestore();
     logSpy.mockRestore();
+    nextServer.after.mockReset();
   });
 
   function allLogs(): string {
@@ -437,7 +438,6 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
   });
 
   it("after() nhận đúng một promise cho việc xoá token; updateMany vẫn chạy; ném lại lỗi gốc", async () => {
-    nextServer.after.mockReset();
     await getGoogleAuth(USER);
     const original = invalidGrant();
 
@@ -452,7 +452,6 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
   });
 
   it("invalid_grant lần hai trên cùng client: không gọi after() lại", async () => {
-    nextServer.after.mockReset();
     await getGoogleAuth(USER);
 
     await runRejected(invalidGrant());
@@ -462,16 +461,14 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
   });
 
   it("after() ném (ngoài request scope): vẫn xoá token, vẫn ném lại lỗi gốc", async () => {
-    nextServer.after.mockReset();
     nextServer.after.mockImplementation(() => {
-      throw new Error("outside request scope");
+      throw new Error("`after` was called outside a request scope.");
     });
     await getGoogleAuth(USER);
     const original = invalidGrant();
 
     expect(await runRejected(original)).toBe(original);
     await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
-    nextServer.after.mockReset();
   });
 
   it("invalid_grant lần hai trên cùng client: không updateMany lần nữa, warn đúng một lần", async () => {
