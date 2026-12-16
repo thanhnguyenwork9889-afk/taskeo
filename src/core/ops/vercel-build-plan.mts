@@ -6,7 +6,7 @@
 // development, không đặt, sai hoa thường) chỉ `next build`: bản Preview tạo tay (`vercel deploy`) không
 // được áp migration của PR chưa merge. Production còn phải build từ Git, nhánh `main`
 // (`VERCEL_GIT_COMMIT_REF === "main"`), khác thì dừng build: chặn `vercel --prod` từ máy (không có
-// ref) và "Promote to Production" một bản Preview của PR (ref là nhánh PR).
+// ref) và "Promote to Production" một bản Preview tạo tay hoặc cũ (ref không phải `main`).
 //
 // Ràng buộc giống `token-key-rotation.mts`: script Node import thẳng file này (type stripping,
 // Node 24), nên đuôi `.mts`, không import gì, không `server-only`, không `@/`, không Prisma,

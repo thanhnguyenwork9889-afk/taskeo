@@ -4,7 +4,7 @@
 //   production              → kiểm migration (như `npm run db:check`) → prisma migrate deploy → next build
 //   preview / development / không đặt → chỉ next build, không chạm database
 // Production không build từ Git nhánh main (VERCEL_GIT_COMMIT_REF khác "main" hoặc không đặt: `vercel --prod`
-// từ máy, Promote bản Preview của PR) hoặc thiếu DATABASE_URL / DIRECT_URL → dừng trước khi chạy bất kỳ bước nào.
+// từ máy, Promote một bản Preview tạo tay hoặc cũ) hoặc thiếu DATABASE_URL / DIRECT_URL → dừng trước khi chạy bất kỳ bước nào.
 // Chi tiết và quy tắc "thêm trước, xoá sau": docs/03-database.md, mục "Migration khi deploy production".
 //
 // Cách dùng (ở máy chỉ để thử; KHÔNG chạy với VERCEL_ENV=production và biến DB thật — sẽ migrate DB đó):

@@ -14,7 +14,7 @@ Không có staging và không dùng Vercel Preview: Vercel chỉ deploy nhánh `
 2. Bấm Deploy luôn, chưa cần biến. Bản đầu build từ `main` và sẽ **chặn truy cập** (chế độ `misconfigured`) — đúng như mong đợi.
 3. **Settings → Git → Production Branch** = `main`.
 4. **Settings → Build and Deployment → Node.js Version** = `24.x` (khớp `engines` trong `package.json`).
-5. **Settings → Deployment Protection → Vercel Authentication**: giữ **bật** (mặc định của gói Hobby). Nó không chặn domain production, chỉ chặn các URL deployment khác (gồm bản tạo tay bằng `vercel deploy`). Vì cùng lý do, **không** tạo *Protection Bypass for Automation* hay *Shareable Link* cho project này.
+5. **Settings → Deployment Protection → Vercel Authentication**: giữ **bật** (mặc định của gói Hobby). Nó không chặn domain production, chỉ chặn các URL deployment khác (gồm bản tạo tay bằng `vercel deploy`). Deployment cũ hoặc tạo tay vẫn mang biến lúc build, nên **không** tạo *Protection Bypass for Automation* hay *Shareable Link* cho project này.
 
 ## 2. Domain
 
@@ -119,9 +119,9 @@ Dọn phần còn lại của Preview cũ (người dùng tự làm, một lần
 1. Vercel → **Settings → Environment Variables**: xoá mọi biến của Environment **Preview** (bộ development: chuỗi Neon `dev`, `AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`, OAuth client, `AUTH_REDIRECT_PROXY_URL`). Biến tick cả Preview lẫn Production thì chỉ bỏ tick Preview.
 2. Vercel → **Deployments**: xoá các deployment Preview cũ. Chúng vẫn chạy với biến lúc build cho tới khi bị xoá.
 3. Google Cloud Console → OAuth client `Taskeo Dev`: xoá redirect URI của alias `develop` (`https://taskeo-git-develop-<scope>.vercel.app/api/auth/callback/google`).
-4. Kiểm: push một nhánh khác `main` rồi xem **Deployments**: không có bản mới.
+4. Kiểm: push một nhánh tạo từ `develop` mới (đã có `vercel.json` này) rồi xem **Deployments**: không có bản mới.
 
-Nếu trước đây nghi lộ biến Preview thì đổi secret dev ([mục 8](#8-cất-giữ-và-đổi-token_encryption_key)).
+Nếu nghi lộ biến Preview thì đổi cả bốn, rồi cập nhật `.env.local`: `AUTH_SECRET`, secret OAuth client `Taskeo Dev`, mật khẩu role của Neon branch `dev` (Neon → Roles; đổi luôn `DATABASE_URL`, `DIRECT_URL`) và `TOKEN_ENCRYPTION_KEY` ([mục 8](#8-cất-giữ-và-đổi-token_encryption_key)).
 
 ## 8. Cất giữ và đổi `TOKEN_ENCRYPTION_KEY`
 

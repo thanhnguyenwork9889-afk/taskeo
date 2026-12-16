@@ -106,8 +106,10 @@ describe("getViewer", () => {
 
   it("returns null in misconfigured mode without auth", async () => {
     mocks.getAuthMode.mockReturnValue("misconfigured");
+    mocks.missingAuthEnvVars.mockReturnValueOnce(["AUTH_SECRET"]);
 
     await expect(getViewer()).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), { missing: ["AUTH_SECRET"] });
     expect(mocks.connection).not.toHaveBeenCalled();
     expect(mocks.auth).not.toHaveBeenCalled();
   });
