@@ -382,3 +382,14 @@ describe("Sentry options", () => {
     expect(beforeBreadcrumb({ message: LEAK })).toBeNull();
   });
 });
+
+describe("filterSentryEvent with a huge single-line message", () => {
+  it("stays fast on repeated unclosed (error: markers", () => {
+    const value = "(error: ".repeat(80_000);
+    const started = performance.now();
+
+    filterSentryEvent({ exception: { values: [{ type: "Error", value }] } });
+
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});

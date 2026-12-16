@@ -141,7 +141,7 @@ Mọi sự kiện đi qua `shared/utils/sentry-event-filter.ts`, dựng event m�
 - **`core/ops/migration-safety.mts`** — Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
 - **`core/ops/vercel-build-plan.mts`** — Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)
 - **`core/http/api-response.ts`** — Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage
-- **`core/monitoring/`** — Theo dõi lỗi bằng Sentry (T062): sentry-options, init, request-error, report-server-error, report-client-error, reported-mark, flush. Xem mục *Theo dõi lỗi*
+- **`core/monitoring/`** — Theo dõi lỗi bằng Sentry (T062): sentry-options, init, init-server, request-error, report-server-error, report-client-error, reported-mark, flush. Xem mục *Theo dõi lỗi*
 - **`core/error-summary.ts`** — summarizeError / summarizeAuthError: tóm tắt lỗi để ghi log (tên, mã lỗi, vị trí trong code; không message) — T051
 - **`core/google/drive-folder-sync.ts`** — ensureSpaceFolderId / ensureProjectFolderId: kiểm thư mục đã lưu (checkDriveFolderUsable: khôi phục khỏi thùng rác, "gone" → xoá id cũ có điều kiện rồi tạo lại · T036), tạo bù thư mục Drive (provision → ghi có điều kiện → đọc lại), saveDriveFolderId + log an toàn dùng chung với projects.ts
 - **`core/auth/auth.ts`** — Cấu hình Auth.js

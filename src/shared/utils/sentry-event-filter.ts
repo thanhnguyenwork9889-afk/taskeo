@@ -143,6 +143,15 @@ function decodeRuns(text: string, decode: (run: string) => string): string {
   });
 }
 
+/** Như regex `(error: (.*))` của SDK nhưng tuyến tính: regex đó chậm bậc hai với dòng rất dài. */
+function unwrapErrorLine(line: string): string {
+  const marker = "(error: ";
+  const start = line.indexOf(marker);
+  const end = line.lastIndexOf(")");
+  if (start < 0 || end < start + marker.length) return line;
+  return line.slice(0, start) + line.slice(start + marker.length, end) + line.slice(end + 1);
+}
+
 /**
  * Các dạng parser có thể biến một đoạn message thành: nguyên văn, giải mã URI (parser Node), và bỏ
  * `(error: …)` (parser webpack của SDK).
@@ -150,7 +159,7 @@ function decodeRuns(text: string, decode: (run: string) => string): string {
 function variants(text: string): string[] {
   const unwrapped = text
     .split("\n")
-    .map((line) => line.replace(/\(error: (.*)\)/, "$1"))
+    .map(unwrapErrorLine)
     .join("\n");
   const forms = [text, unwrapped].flatMap((form) => [form, decodeRuns(form, decodeURI), decodeRuns(form, decodeURIComponent)]);
   return [...new Set(forms)];

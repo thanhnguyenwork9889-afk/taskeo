@@ -285,7 +285,7 @@ Người dùng tự làm; app chạy bình thường khi chưa làm.
 2. Trong project: **Settings → Security & Privacy**, bật *Prevent Storing of IP Addresses*.
 3. Vercel → **Settings → Environment Variables**: thêm `NEXT_PUBLIC_SENTRY_DSN` cho Production và Preview. Bật *Automatically expose System Environment Variables* để sự kiện có `release`.
 4. Deploy lại (biến `NEXT_PUBLIC_*` nhúng lúc build).
-5. Sentry → **Alerts**: bật email khi có lỗi mới.
+5. Sentry → **Alerts**: bật email khi có lỗi mới. Bật *Spike Protection* (hoặc rate limit cho DSN): người ngoài không đăng nhập vẫn tạo được một số lỗi đăng nhập (`CallbackRouteError`, `InvalidCheck`) làm tốn quota. Hai loại này không bị lọc vì cũng báo lỗi cấu hình thật.
 6. Kiểm trên Preview: gây một lỗi thử ở server và một ở trình duyệt, mở sự kiện trên Sentry, xác nhận không có message, email, token hay nội dung đã nhập.
 
 ## Về sau

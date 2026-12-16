@@ -15,6 +15,7 @@ const CALLER_ERROR_TYPES: ReadonlySet<unknown> = new Set([
   "AccessDenied",
   "AccountNotLinked",
   "CredentialsSignin",
+  "InvalidCallbackUrl",
   "MissingCSRF",
   "OAuthAccountNotLinked",
   "OAuthCallbackError",
