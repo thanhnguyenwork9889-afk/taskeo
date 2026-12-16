@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/core/env";
+import { getAuthMode, missingAuthEnvVars } from "@/core/env";
 import type { GoogleConnections } from "@/core/google/granted-scopes";
 
 export interface Viewer {
@@ -32,12 +32,9 @@ const NO_CONNECTIONS: GoogleConnections = {
   calendarEventsConnected: false,
 };
 
-/**
- * Lý do misconfigured để log: tên biến thiếu và mã lý do của AUTH_REDIRECT_PROXY_URL
- * (null nếu không có vấn đề). Không bao giờ đưa giá trị biến (URL) vào log.
- */
+/** Lý do misconfigured để log: chỉ tên biến thiếu, không bao giờ đưa giá trị biến vào log. */
 function misconfiguredLogContext() {
-  return { missing: missingAuthEnvVars(), redirectProxyUrl: redirectProxyUrlIssue() };
+  return { missing: missingAuthEnvVars() };
 }
 
 /** Đủ biến môi trường để bật đăng nhập Google thật hay chưa. */
@@ -49,7 +46,7 @@ export function isAuthConfigured(): boolean {
  * Người dùng hiện tại.
  * - Demo (chỉ ở development, không có biến auth nào): người dùng mẫu.
  * - Đã cấu hình: null nếu chưa đăng nhập.
- * - Cấu hình thiếu hoặc sai (gồm AUTH_REDIRECT_PROXY_URL sai): trả null (bị chặn) thay vì lặng lẽ rơi về demo.
+ * - Cấu hình thiếu: trả null (bị chặn) thay vì lặng lẽ rơi về demo.
  */
 export async function getViewer(): Promise<Viewer | null> {
   const mode = getAuthMode();

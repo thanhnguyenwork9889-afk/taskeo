@@ -1,6 +1,6 @@
 # 03 · Database
 
-Postgres trên [Neon](https://neon.tech): một project `taskeo` (region `aws-ap-southeast-1`, Singapore), hai branch `main` (production) và `dev` (development, dùng cho cả máy local lẫn bản Vercel Preview). Hai môi trường **không dùng chung database**; mỗi branch có chuỗi kết nối riêng đặt vào biến của môi trường đó ([01-environment.md](01-environment.md#hai-môi-trường)).
+Postgres trên [Neon](https://neon.tech): một project `taskeo` (region `aws-ap-southeast-1`, Singapore), hai branch `main` (production) và `dev` (development, máy local). Hai môi trường **không dùng chung database**; mỗi branch có chuỗi kết nối riêng đặt vào biến của môi trường đó ([01-environment.md](01-environment.md#hai-môi-trường)).
 
 ## Thiết lập lần đầu (development)
 
@@ -36,7 +36,7 @@ Prisma CLI chỉ tự đọc file `.env`, không đọc `.env.local`, nên ba sc
 
 | Môi trường | Neon branch | Tạo / áp migration |
 |---|---|---|
-| development (máy local + Vercel Preview) | `dev` | `npm run db:migrate` (tạo migration mới). Preview không tự migrate: PR có migration mới thì chạy lệnh này ở máy trước khi mở Preview của PR |
+| development (máy local) | `dev` | `npm run db:migrate` (tạo migration mới) |
 | production | `main` | Tự động: build Production trên Vercel chạy `prisma migrate deploy` trước `next build` ([Migration khi deploy production](#migration-khi-deploy-production)). Chạy tay `npm run db:deploy` chỉ khi cần dự phòng |
 
 `npm run db:deploy` không đọc `.env.local`: nó lấy `DATABASE_URL` / `DIRECT_URL` từ biến môi trường của shell (hoặc của Vercel khi build). Chạy tay thì đặt hai biến của đúng branch trong shell bằng `Read-Host` (để chuỗi không vào lịch sử PowerShell), chạy xong đóng shell. Từng bước: [08-deploy.md](08-deploy.md#5-áp-migration-lên-neon-main).
@@ -55,10 +55,9 @@ Từ T049, lệnh build của Vercel khai trong repo (`vercel.json` → `buildCo
 | `preview`, `development`, không đặt | chỉ `next build`, không chạm database |
 
 - Bước nào lỗi thì build dừng: Vercel giữ bản production cũ, xem log build. Thiếu `DATABASE_URL` / `DIRECT_URL` ở Production → build lỗi ngay (không bỏ qua lặng lẽ).
-- Build Production không từ nhánh `main` (`VERCEL_GIT_COMMIT_REF`, biến hệ thống của Vercel) → dừng trước mọi bước: migration chỉ lên Neon `main` qua PR đã merge vào `main`. *Instant Rollback* không build lại nên vẫn dùng được. Chưa kiểm trên Vercel (T049): *Promote to Production* một bản Preview có build lại không (nếu có, nhánh là nhánh PR → bị chặn), và `vercel --prod` từ máy có gửi tên nhánh không (nếu gửi `main` thì lớp này **không** chặn được cây chưa commit). Vì vậy: không deploy Production bằng CLI, không Promote bản Preview.
+- Build Production không từ nhánh `main` (`VERCEL_GIT_COMMIT_REF`, biến hệ thống của Vercel) → dừng trước mọi bước: migration chỉ lên Neon `main` qua PR đã merge vào `main`. *Instant Rollback* không build lại nên vẫn dùng được. Chưa kiểm trên Vercel (T049): *Promote to Production* một bản Preview cũ có build lại không (nếu có, nhánh không phải `main` → bị chặn), và `vercel --prod` từ máy có gửi tên nhánh không (nếu gửi `main` thì lớp này **không** chặn được cây chưa commit). Vì vậy: không deploy Production bằng CLI, không Promote bản Preview.
 - **Migration lỗi giữa chừng** (vd. `CREATE UNIQUE INDEX` / `ADD CONSTRAINT` gặp dữ liệu trùng — bộ kiểm không bắt được loại này): Prisma ghi migration đó là *failed* trong bảng `_prisma_migrations`, và **mọi** build Production sau lỗi `P3009` cho tới khi xử lý tay — PR sửa tiếp không deploy được. Xử lý ở [08 mục 5](08-deploy.md#5-áp-migration-lên-neon-main) (*Migration lỗi*).
 - Migration áp **trước** `next build`. `migrate deploy` xong mà `next build` lỗi thì database đã đi trước code đang chạy — an toàn chính nhờ quy tắc thêm trước, xoá sau (code cũ chạy được trên schema mới). Rollback code trên Vercel không lùi migration; sửa bằng migration mới (forward fix). Redeploy một commit cũ của `main` cũng chạy `migrate deploy`, với thư mục migration cũ: không có gì để áp, và không lùi schema.
-- Preview **không** tự migrate (Neon `dev` dùng chung, PR chưa merge không được đổi schema chung): PR có migration thì chạy `npm run db:migrate` ở máy như trước.
 - `npm run build` ở máy vẫn chỉ là `next build`.
 
 ## Thêm trước, xoá sau
@@ -91,7 +90,7 @@ Bước "xoá sau" là có chủ ý thì thêm vào `migration.sql` (lúc tạo 
 
 Lý do bắt buộc; dòng không có lý do vẫn bị chặn. Dòng phải là comment `--` thật, đứng đầu dòng (nằm trong `/* */`, chuỗi hay thân `$$` thì không tính). Một dòng đánh dấu cho qua **mọi** câu nguy hiểm trong file đó, nên tách việc xoá ra một migration riêng, chỉ chứa thứ cần xoá. Trước khi Merge PR release có migration như vậy, đọc lại SQL và chắc chắn bản production đang chạy không còn dùng thứ bị xoá.
 
-Branch `dev` dùng chung giữa máy local và mọi bản Preview (T045): migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và Preview của nhánh cũ có thể chạy với schema đã đổi. Vì chung database nên Preview cũng dùng đúng `TOKEN_ENCRYPTION_KEY` của `.env.local` ([08-deploy.md](08-deploy.md#7-dựng-preview)).
+Branch `dev` dùng chung giữa mọi nhánh và worktree ở máy: migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và nhánh cũ có thể chạy với schema đã đổi.
 
 ## Schema
 

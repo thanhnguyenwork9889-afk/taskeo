@@ -133,7 +133,7 @@ Mọi sự kiện đi qua `shared/utils/sentry-event-filter.ts`, dựng event m�
 
 - **`core/app.ts`** — APP_NAME ("Taskeo"), môi trường development / production
 - **`core/auth-cookies.ts`** — Tên cookie phiên Auth.js (một nguồn cho proxy.ts và server/auth), khoá với mặc định Auth.js bằng test
-- **`core/env.ts`** — Chế độ chạy demo / configured / misconfigured (demo chỉ ở development); kiểm AUTH_REDIRECT_PROXY_URL (redirect proxy cho Vercel Preview)
+- **`core/env.ts`** — Chế độ chạy demo / configured / misconfigured (demo chỉ ở development)
 - **`core/db.ts`** — Prisma client
 - **`core/crypto.ts`** — Mã hoá token Google (AES-256-GCM): đọc TOKEN_ENCRYPTION_KEY, giải mã thử thêm TOKEN_ENCRYPTION_KEY_PREVIOUS (T047)
 - **`core/token-cipher.mts`** — Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng

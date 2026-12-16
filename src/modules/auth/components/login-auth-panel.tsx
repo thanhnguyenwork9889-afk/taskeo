@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { signInWithGoogle } from "../services/actions";
 import { getAppEnv } from "@/core/app";
-import { getAuthMode, missingAuthEnvVars, redirectProxyUrlIssue } from "@/core/env";
+import { getAuthMode, missingAuthEnvVars } from "@/core/env";
 import { control, cx } from "@/shared/components/ui/styles";
 import { MisconfiguredAlert } from "./misconfigured-alert";
 
@@ -81,7 +81,7 @@ export async function LoginAuthPanel() {
   const mode = getAuthMode();
   if (mode === "misconfigured") {
     return (
-      <MisconfiguredAlert appEnv={getAppEnv()} missing={missingAuthEnvVars()} redirectProxyIssue={redirectProxyUrlIssue()} />
+      <MisconfiguredAlert appEnv={getAppEnv()} missing={missingAuthEnvVars()} />
     );
   }
   if (mode === "configured") return <GoogleSignInForm />;
