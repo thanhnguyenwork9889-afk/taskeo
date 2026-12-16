@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T060-t059-followups` |
 | Tạo từ | `develop` @ `72adcf6` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-15 |
 
 Nguồn: không có dòng trong sheet (người dùng yêu cầu xử lý hết các mục "Việc để sau" của T059 thay vì để lại).
@@ -80,13 +80,32 @@ Rủi ro / phụ thuộc:
 - R7 chỉ mang tính phòng thủ. R14 theo instance. T117 là thay đổi lớn nhất: số đếm không gian rất lớn có thể thành `–` khi vượt trần.
 - Giới hạn nền tảng (không sửa được): file người dùng tự kéo vào thư mục nằm ngoài scope `drive.file`; ghi docs và mục 7.
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-16)
 
 ## 3. Thực hiện + kiểm thử
 
-| Phần | Commit | Test thêm | typecheck | lint | test | build |
+| Phần | Commit | Test thêm / đột biến | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `f9e28d0` | after-response (5) + `.real` (ghim chuỗi lỗi của Next); đột biến `catch {}` trơn, bỏ `.catch` task → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P2 | `97e5d28` | concurrency (8); đột biến bỏ giới hạn → 2 đỏ | ✔ | ✔ | ✔ | ✔ |
+| P3 | `987459b` | drive-folder-move (25); đột biến bỏ `ownedByMe`, bỏ `continue`, bỏ giới hạn song song → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P4 | `064deee` | projects (6, RED 4); đột biến `await`, đảo thứ tự, sai `spaceId` → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P5 | `1cfd368` | rate-limit (8), route.rate-limit (4); RED; đột biến `>=`, bỏ `Retry-After` → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P6 | `35a1cb3` | attach-doc-state, task-files-state (429); RED 3; đột biến bỏ nhánh → 3 đỏ | ✔ | ✔ | ✔ | ✔ |
+| P7 | `8251cdc` | forgetDisconnected (4), labels, hook (2 ca toast lần 2 / không đôi); RED 3; đột biến bỏ `forgetDisconnected` → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P8 | `191e716` | revoked-grant-notice.picker (4), use-drive-picker (cache rỗng); RED; đột biến gọi trực tiếp, bỏ `removeQueries` → đỏ | ✔ | ✔ | ✔ | ✔ |
+| P9 | `7ce073e` | delete-redirect (bảng), use-delete-redirect (6), 2 trang × 4 ca; đột biến chỉ-bật-cờ → ca (d) đỏ, tắt cờ ngay → ca (b) đỏ | ✔ | ✔ | ✔ | ✔ |
+| P10 | `f180c92` | drive-file-counts (13), route (7); đột biến bỏ lọc `userId`, bỏ `capped` → đỏ; dùng lại `loadAllFolders` / `parentQueries` (export); `/api/files/counts` khai vào `READ_ONLY_ROUTES` của `proxy.test.ts` | ✔ | ✔ | ✔ | ✔ |
+| P11 | `913764a` | drive-file-counts-api (8 ca sai hình dạng…), spaces-card (3 không gian → 1 fetch), trang / hộp thoại; đột biến fetch theo scope, bỏ `capped` → đỏ; xoá `useScopedDriveFileCount`, `ScopedDriveFileCount`, `driveFileCountLabel` (code chết) | ✔ | ✔ | ✔ | ✔ |
+| P12 | (commit docs) | docs 02, 04, 06 | — | — | — | — |
+
+Ghi chú / lệch thiết kế:
+- P9: hook về `idle` sau một macrotask (`setTimeout(0)`) nếu thực thể còn, vì lệnh `onDeletingChange(false)` và việc thực thể biến mất tới ở hai lượt render khác nhau; dựa vào thứ tự timer của React Query (đã đưa vào review).
+- P3: thêm ca `decrypt_failed` dừng lượt nhưng vẫn log (khớp `isSilentDriveError`).
+- P8: `queryFn` dùng signal ngoài trực tiếp, không dùng `{signal}` của query; abort / timeout như cũ.
+- P10: `files.list` gọi trực tiếp (không qua `listDriveFiles`, vì hàm đó không có phân trang / giới hạn song song).
+- Một số phần viết test và code liền nhau nên không quan sát RED thật (P1, P3, P10): thay bằng đột biến.
+- Đã chạy `verifier` một lần trên toàn cây: typecheck, lint, build xanh, test đỏ ở `proxy.test.ts` (route mới chưa khai `READ_ONLY_ROUTES`) → đã sửa ở P10; chạy lại ở mục 5.
 
 ## 4. Review code
 
