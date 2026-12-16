@@ -5,7 +5,9 @@ import type { Project, ProjectStatus } from "@/shared/types/types";
 import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
 import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
+import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
+import { moveDriveFolderFiles } from "@/core/google/drive-folder-move";
 import { provisionProjectFolder } from "@/core/google/drive-provision";
 import { MAX_PROJECTS_PER_SPACE } from "@/shared/constants/limits";
 
@@ -275,27 +277,40 @@ export async function updateProject(
 /**
  * Xoá dự án của người dùng; công việc giữ lại với `projectId = null` (`onDelete: SetNull`).
  *
- * Đọc `name` + `driveFolderId` và xoá trong **một** lệnh (`delete` với `where: { id, userId }`, Prisma
- * 6 cho phép trường không unique trong `where` của `delete`); không khớp (không có / của người khác)
- * → Prisma ném `P2025` → `false`. Có thư mục Drive → `detachDriveFolder` với tên **cũ** (best-effort,
- * không ném): thư mục được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)", không vào thùng rác.
+ * Đọc `name` + `driveFolderId` + không gian và xoá trong **một** lệnh (`delete` với `where: { id, userId }`,
+ * Prisma 6 cho phép trường không unique trong `where` của `delete`); không khớp (không có / của người
+ * khác) → Prisma ném `P2025` → `false`, không đăng ký việc Drive nào.
  *
- * File nằm trong thư mục dự án được giữ lại sẽ không còn hiện trong app (thư mục không còn gắn với
- * bản ghi nào); chuyển chúng về thư mục không gian nằm ngoài phạm vi T036.
+ * Việc Drive KHÔNG chặn response: trả `true` (DELETE → 204) trước khi Drive xong. Việc nền được đăng ký
+ * với `keepAliveAfterResponse` (không bao giờ reject): trước hết chuyển file trong thư mục dự án về
+ * thư mục không gian (`moveDriveFolderFiles`, best-effort, không ném) để không bị mồ côi, rồi
+ * `detachDriveFolder` với tên **cũ** (thư mục được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)", không vào
+ * thùng rác). Không gian chưa có thư mục → bỏ bước chuyển, vẫn detach. Dự án không có thư mục → không
+ * có việc nền. Hệ quả: file chỉ hiện lại ở lần refetch sau, tối đa ~60 s; best-effort.
  */
 export async function deleteProject(userId: string, id: string): Promise<boolean> {
-  let deleted: { name: string; driveFolderId: string | null };
+  let deleted: { name: string; driveFolderId: string | null; space: { id: string; driveFolderId: string | null } };
   try {
     deleted = await prisma.project.delete({
       where: { id, userId },
-      select: { name: true, driveFolderId: true },
+      select: { name: true, driveFolderId: true, space: { select: { id: true, driveFolderId: true } } },
     });
   } catch (error) {
     if (isRecordNotFound(error)) return false;
     throw error;
   }
-  if (deleted.driveFolderId) {
-    await detachDriveFolder(userId, { folderId: deleted.driveFolderId, name: deleted.name, kind: "project" });
+  const { name, driveFolderId: projectFolderId, space } = deleted;
+  if (projectFolderId) {
+    void keepAliveAfterResponse(async () => {
+      if (space.driveFolderId) {
+        await moveDriveFolderFiles(userId, {
+          fromFolderId: projectFolderId,
+          toFolderId: space.driveFolderId,
+          spaceId: space.id,
+        });
+      }
+      await detachDriveFolder(userId, { folderId: projectFolderId, name, kind: "project" });
+    }, "Không dọn được thư mục Drive của dự án đã xoá");
   }
   return true;
 }

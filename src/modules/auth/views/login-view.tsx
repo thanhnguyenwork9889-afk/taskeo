@@ -44,6 +44,10 @@ export function LoginView() {
         Không gian cho những điều quan trọng. ·{" "}
         <Link href="/privacy" className="font-medium text-brand-ink underline">
           Chính sách bảo mật
+        </Link>{" "}
+        ·{" "}
+        <Link href="/terms" className="font-medium text-brand-ink underline">
+          Điều khoản sử dụng
         </Link>
       </p>
     </main>

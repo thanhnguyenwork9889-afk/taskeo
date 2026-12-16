@@ -3,7 +3,20 @@ import { readPickerConfig } from "@/core/env";
 import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
 import type { PickerTokenResponse } from "@/shared/types/types";
 import { getApiUserId } from "@/core/auth/session";
-import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
+import { fail, failWithCode, handleUnexpected, ok, tooManyRequests, unauthorized, unavailable } from "@/core/http/api-response";
+import { createSlidingWindowLimiter } from "@/core/http/rate-limit";
+import {
+  PICKER_TOKEN_RATE_LIMIT,
+  PICKER_TOKEN_RATE_WINDOW_MS,
+  RATE_LIMIT_MAX_KEYS,
+} from "@/shared/constants/limits";
+
+// Limiter mức module, theo userId, trong bộ nhớ của từng instance.
+const limiter = createSlidingWindowLimiter({
+  limit: PICKER_TOKEN_RATE_LIMIT,
+  windowMs: PICKER_TOKEN_RATE_WINDOW_MS,
+  maxKeys: RATE_LIMIT_MAX_KEYS,
+});
 
 // `@/modules/docs/services/server/picker-token` được import động: chế độ demo (503) và thiếu cấu hình Picker
 // không khởi tạo Prisma và không nạp code Google phía server.
@@ -25,6 +38,9 @@ async function handle(): Promise<Response> {
   try {
     const viewer = await getApiUserId();
     if (!viewer.ok) return viewer.status === 401 ? unauthorized() : unavailable();
+
+    const limit = limiter.hit(viewer.userId);
+    if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds);
 
     const config = readPickerConfig();
     if (config === null) {
@@ -56,6 +72,8 @@ async function handle(): Promise<Response> {
  * GET /api/drive/picker-token (không nhận query)
  * → 200 { data: PickerTokenResponse, error: null }
  * | 401 | 403 error.code = "drive_not_connected"
+ * | 429 error.code = "rate_limited" + header Retry-After (giây): quá 10 lần / 60 giây mỗi người dùng
+ *   (đếm sau bước xác thực, trước khi đọc cấu hình hay gọi Google)
  * | 502 lấy / refresh token lỗi hoặc quá hạn
  * | 503 demo | 503 error.code = "picker_not_configured" (thiếu biến Picker).
  * Mọi phản hồi có `Cache-Control: no-store`.

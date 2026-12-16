@@ -9,7 +9,7 @@ import type { DriveFileItem } from "@/shared/types/types";
 import { AttachDriveButton } from "./attach-drive-button";
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./drive-files-states";
 import { FileRow } from "./file-row";
-import { driveFileCountLabel, scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "../services/scoped-drive-files-state";
+import { scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "../services/scoped-drive-files-state";
 import { useDriveFileList } from "../hooks/use-drive-files";
 import { useUnlinkDriveFile } from "../hooks/use-unlink-drive-file";
 
@@ -147,26 +147,4 @@ function EmptyBlock({ icon: Icon, title, description }: { icon: LucideIcon; titl
       <p className="mt-2 max-w-sm text-sm leading-6 text-muted">{description}</p>
     </div>
   );
-}
-
-/**
- * Chuỗi số đếm tài liệu của phạm vi ("–" khi chưa có dữ liệu). Cùng query key với danh sách nên
- * không gọi API thêm. Dùng `useViewer()` nên phải nằm trong `<Suspense>` — xem `ScopedDriveFileCount`.
- */
-export function useScopedDriveFileCount(scope: DriveFileScope): string {
-  const { state, total } = useDriveFileList(scopedDriveFilesParams(scope), "");
-  return driveFileCountLabel(state, total);
-}
-
-/** Số đếm dạng chữ để đặt vào badge / thẻ thống kê; tự bọc `<Suspense fallback="–">`. */
-export function ScopedDriveFileCount({ scope }: { scope: DriveFileScope }) {
-  return (
-    <Suspense fallback="–">
-      <ScopedDriveFileCountText scope={scope} />
-    </Suspense>
-  );
-}
-
-function ScopedDriveFileCountText({ scope }: { scope: DriveFileScope }) {
-  return useScopedDriveFileCount(scope);
 }

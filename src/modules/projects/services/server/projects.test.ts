@@ -11,6 +11,8 @@ const {
   renameDriveFolder,
   detachDriveFolder,
   checkDriveFolderUsable,
+  moveDriveFolderFiles,
+  keepAliveAfterResponse,
 } = vi.hoisted(() => ({
   db: {
     space: { findFirst: vi.fn(), updateMany: vi.fn() },
@@ -33,6 +35,8 @@ const {
   renameDriveFolder: vi.fn(),
   detachDriveFolder: vi.fn(),
   checkDriveFolderUsable: vi.fn(),
+  moveDriveFolderFiles: vi.fn(),
+  keepAliveAfterResponse: vi.fn(),
 }));
 
 vi.mock("@/core/db", () => ({ prisma: db }));
@@ -40,6 +44,9 @@ vi.mock("@/core/google/drive-provision", () => ({ provisionSpaceFolder, provisio
 vi.mock("@/core/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
 // `ensureSpaceFolderId` (drive-folder-sync, không mock) kiểm thư mục đã lưu qua module này.
 vi.mock("@/core/google/drive-folder-trash", () => ({ checkDriveFolderUsable }));
+vi.mock("@/core/google/drive-folder-move", () => ({ moveDriveFolderFiles }));
+// Giữ lại task để test tự chạy; không chạy thì không có việc Drive nào xảy ra.
+vi.mock("@/core/google/after-response", () => ({ keepAliveAfterResponse }));
 
 import {
   createProject,
@@ -100,6 +107,8 @@ beforeEach(() => {
   provisionProjectFolder.mockResolvedValue(null);
   renameDriveFolder.mockResolvedValue(undefined);
   detachDriveFolder.mockResolvedValue(undefined);
+  moveDriveFolderFiles.mockResolvedValue(undefined);
+  keepAliveAfterResponse.mockResolvedValue(undefined);
   checkDriveFolderUsable.mockResolvedValue("ok");
 });
 
@@ -901,39 +910,99 @@ describe("deleteProject", () => {
     return Object.assign(new Error("Record to delete does not exist"), { code: "P2025" });
   }
 
-  it("xoá theo id + userId (đọc name, driveFolderId cùng bước), true; không có thư mục → không gọi Drive", async () => {
-    project.delete.mockResolvedValue({ name: "Dự án", driveFolderId: null });
+  function deleted(driveFolderId: string | null, spaceFolderId: string | null, name = "Dự án") {
+    return { name, driveFolderId, space: { id: SPACE, driveFolderId: spaceFolderId } };
+  }
+
+  /** Task đã đăng ký với keepAliveAfterResponse (đúng 1 lần). */
+  function registeredTask(): () => Promise<void> {
+    expect(keepAliveAfterResponse).toHaveBeenCalledTimes(1);
+    return keepAliveAfterResponse.mock.calls[0][0];
+  }
+
+  it("xoá theo id + userId (select có space.id), true; không có thư mục → không đăng ký, không gọi Drive", async () => {
+    project.delete.mockResolvedValue(deleted(null, "folder-s1"));
 
     expect(await deleteProject(USER, "p1")).toBe(true);
     const args = project.delete.mock.calls[0][0];
     expect(args.where).toEqual({ id: "p1", userId: USER });
-    expect(args.select).toEqual({ name: true, driveFolderId: true });
+    expect(args.select).toEqual({
+      name: true,
+      driveFolderId: true,
+      space: { select: { id: true, driveFolderId: true } },
+    });
+    expect(keepAliveAfterResponse).not.toHaveBeenCalled();
     expect(detachDriveFolder).not.toHaveBeenCalled();
+    expect(moveDriveFolderFiles).not.toHaveBeenCalled();
     expectAllWhereHaveUserId();
   });
 
-  it("có driveFolderId → detach với tên CŨ, kind project, sau khi xoá DB", async () => {
-    project.delete.mockResolvedValue({ name: "Tên cũ", driveFolderId: "folder-p1" });
+  it("trả true NGAY khi move còn treo; Drive chỉ chạy trong task đã đăng ký (1 lần, có context)", async () => {
+    project.delete.mockResolvedValue(deleted("folder-p1", "folder-s1"));
+    let release!: () => void;
+    moveDriveFolderFiles.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
+    // after() thật chạy task ngay và trả promise của nó: nếu deleteProject await thì sẽ treo ở đây.
+    let done!: Promise<void>;
+    keepAliveAfterResponse.mockImplementation((task: () => Promise<void>) => (done = task()));
 
     expect(await deleteProject(USER, "p1")).toBe(true);
+
+    expect(keepAliveAfterResponse).toHaveBeenCalledTimes(1);
+    expect(typeof keepAliveAfterResponse.mock.calls[0][1]).toBe("string");
+    expect(moveDriveFolderFiles).toHaveBeenCalledTimes(1);
+    expect(detachDriveFolder).not.toHaveBeenCalled();
+    release();
+    await done;
     expect(detachDriveFolder).toHaveBeenCalledTimes(1);
-    expect(detachDriveFolder).toHaveBeenCalledWith(USER, { folderId: "folder-p1", name: "Tên cũ", kind: "project" });
-    expect(project.delete.mock.invocationCallOrder[0]).toBeLessThan(detachDriveFolder.mock.invocationCallOrder[0]);
   });
 
-  it("P2025 (không có / của người khác) → false, không gọi Drive", async () => {
+  it("task: move (dự án → không gian, kèm spaceId) TRƯỚC detach với tên CŨ, kind project", async () => {
+    project.delete.mockResolvedValue(deleted("folder-p1", "folder-s1", "Tên cũ"));
+
+    expect(await deleteProject(USER, "p1")).toBe(true);
+    await registeredTask()();
+
+    expect(moveDriveFolderFiles).toHaveBeenCalledTimes(1);
+    expect(moveDriveFolderFiles).toHaveBeenCalledWith(USER, {
+      fromFolderId: "folder-p1",
+      toFolderId: "folder-s1",
+      spaceId: SPACE,
+    });
+    expect(detachDriveFolder).toHaveBeenCalledExactlyOnceWith(USER, {
+      folderId: "folder-p1",
+      name: "Tên cũ",
+      kind: "project",
+    });
+    expect(project.delete.mock.invocationCallOrder[0]).toBeLessThan(moveDriveFolderFiles.mock.invocationCallOrder[0]);
+    expect(moveDriveFolderFiles.mock.invocationCallOrder[0]).toBeLessThan(detachDriveFolder.mock.invocationCallOrder[0]);
+  });
+
+  it("không gian không có thư mục → task chỉ detach, không move", async () => {
+    project.delete.mockResolvedValue(deleted("folder-p1", null));
+
+    expect(await deleteProject(USER, "p1")).toBe(true);
+    await registeredTask()();
+
+    expect(moveDriveFolderFiles).not.toHaveBeenCalled();
+    expect(detachDriveFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it("P2025 (không có / của người khác) → false, không đăng ký, không gọi Drive", async () => {
     project.delete.mockRejectedValue(notFoundError());
 
     expect(await deleteProject(USER, "p-other")).toBe(false);
+    expect(keepAliveAfterResponse).not.toHaveBeenCalled();
     expect(detachDriveFolder).not.toHaveBeenCalled();
+    expect(moveDriveFolderFiles).not.toHaveBeenCalled();
     expect(renameDriveFolder).not.toHaveBeenCalled();
   });
 
-  it("lỗi DB khác ném tiếp, không gọi Drive", async () => {
+  it("lỗi DB khác ném tiếp, không đăng ký, không gọi Drive", async () => {
     const error = new Error("mất kết nối");
     project.delete.mockRejectedValue(error);
 
     await expect(deleteProject(USER, "p1")).rejects.toBe(error);
+    expect(keepAliveAfterResponse).not.toHaveBeenCalled();
     expect(detachDriveFolder).not.toHaveBeenCalled();
   });
 });

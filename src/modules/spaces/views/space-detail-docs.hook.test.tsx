@@ -19,6 +19,7 @@ vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() 
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
 const FILES_PATH = "/api/files";
+const COUNTS_PATH = "/api/files/counts";
 
 const PLAN: DriveFileItem = {
   id: "f1",
@@ -36,14 +37,29 @@ const LOOSE: DriveFileItem = { ...PLAN, id: "f2", name: "Ghi chú chung", kind: 
 
 const filesResponse = (files: DriveFileItem[]) => jsonResponse({ data: { files } });
 
-/** Server giả: 4 route workspace + `/api/files` theo `handler`. */
-function stubApi(handler: () => Response | Promise<Response> = () => filesResponse([PLAN, LOOSE])) {
-  return fakeWorkspaceApi((url) => (url.startsWith(FILES_PATH) ? handler() : undefined));
+type CountEntry = { count: number; capped: boolean };
+const countsResponse = (spaces: Record<string, CountEntry>, projects: Record<string, CountEntry> = {}) =>
+  jsonResponse({ data: { spaces, projects }, error: null });
+const DEFAULT_COUNTS = () => countsResponse({ s1: { count: 2, capped: false } }, { p1: { count: 1, capped: false } });
+
+/** Server giả: 4 route workspace + `/api/files` (danh sách) theo `handler` + `/api/files/counts` theo `counts`. */
+function stubApi(
+  handler: () => Response | Promise<Response> = () => filesResponse([PLAN, LOOSE]),
+  counts: () => Response | Promise<Response> = DEFAULT_COUNTS,
+) {
+  return fakeWorkspaceApi((url) => {
+    if (url === COUNTS_PATH) return counts();
+    return url.startsWith(FILES_PATH) ? handler() : undefined;
+  });
 }
 
+/** URL danh sách `/api/files?…` (không tính `/api/files/counts`). */
 function fileUrls(api: ReturnType<typeof stubApi>): string[] {
-  return api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(FILES_PATH));
+  return api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(`${FILES_PATH}?`));
 }
+
+const countUrls = (api: ReturnType<typeof stubApi>) =>
+  api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url === COUNTS_PATH);
 
 const docsTab = () => screen.getByRole("tab", { name: /Tài liệu/ });
 /** Ô số của thẻ thống kê "Tài liệu" (dòng ngay dưới hàng nhãn + icon). */
@@ -69,29 +85,52 @@ describe("SpaceDetail · Tài liệu (configured)", () => {
     expect(new Set(fileUrls(api))).toEqual(new Set(["/api/files?spaceId=s1&limit=100"]));
   });
 
-  it("badge tab + thẻ thống kê: '–' khi đang tải, rồi số file khi có dữ liệu", async () => {
+  it("badge tab + thẻ thống kê: '–' khi đang tải, rồi số từ counts (một request counts)", async () => {
     params.id = "s1";
     const later = deferred<Response>();
-    stubApi(() => later.promise);
+    const api = stubApi(undefined, () => later.promise);
     await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
     await screen.findByRole("heading", { name: "Marketing" });
 
     await waitFor(() => expect(docsTab()).toHaveTextContent(/Tài liệu–$/));
     expect(docsStat()).toHaveTextContent(/^–$/);
 
-    await act(async () => later.resolve(filesResponse([PLAN, LOOSE])));
+    await act(async () => later.resolve(countsResponse({ s1: { count: 2, capped: false } })));
 
     await waitFor(() => expect(docsTab()).toHaveTextContent(/Tài liệu2$/));
     expect(docsStat()).toHaveTextContent(/^2$/);
+    expect(countUrls(api)).toHaveLength(1);
+    expect(fileUrls(api)).toHaveLength(0);
   });
 
-  it("401 → số đếm vẫn '–', không phải 0", async () => {
+  it("capped → 'N+' ở badge tab và thẻ thống kê", async () => {
     params.id = "s1";
-    stubApi(() => errorResponse(401, "unauthorized"));
+    stubApi(undefined, () => countsResponse({ s1: { count: 100, capped: true } }));
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+
+    await waitFor(() => expect(docsTab()).toHaveTextContent(/Tài liệu100\+$/));
+    expect(docsStat()).toHaveTextContent(/^100\+$/);
+  });
+
+  it("không gian thiếu khỏi counts → '–'", async () => {
+    params.id = "s1";
+    const api = stubApi(undefined, () => countsResponse({}));
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+    await screen.findByRole("heading", { name: "Marketing" });
+
+    await waitFor(() => expect(countUrls(api)).toHaveLength(1));
+    await act(async () => undefined);
+    expect(docsTab()).toHaveTextContent(/Tài liệu–$/);
+    expect(docsStat()).toHaveTextContent(/^–$/);
+  });
+
+  it("counts 401 → số đếm '–', không phải 0; tab vẫn dùng /api/files cho danh sách", async () => {
+    params.id = "s1";
+    stubApi(undefined, () => errorResponse(401, "unauthorized"));
     await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
     await openDocsTab();
 
-    await screen.findByRole("alert");
+    await screen.findByRole("link", { name: /Kế hoạch quý/ });
     expect(docsTab()).toHaveTextContent(/Tài liệu–$/);
     expect(docsStat()).toHaveTextContent(/^–$/);
   });
@@ -110,6 +149,50 @@ describe("SpaceDetail · Tài liệu (configured)", () => {
     await userEvent.click(await within(panel).findByRole("button", { name: "Gắn file từ Drive" }));
     expect(openCreate).toHaveBeenNthCalledWith(1, { kind: "doc", spaceId: "s1", projectId: undefined });
     expect(openCreate).toHaveBeenNthCalledWith(2, { kind: "attach", spaceId: "s1", projectId: undefined });
+  });
+});
+
+describe("SpaceDetail · số tài liệu trên thẻ dự án (T117)", () => {
+  const projectCard = () => screen.getByRole("link", { name: /Ra mắt/ });
+
+  it("configured: thẻ dự án hiện số file Drive của dự án (3) từ counts, không phải số store; một request counts", async () => {
+    params.id = "s1";
+    const api = stubApi(undefined, () => countsResponse({ s1: { count: 5, capped: false } }, { p1: { count: 3, capped: false } }));
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+
+    await waitFor(() => expect(projectCard()).toHaveTextContent("3 tài liệu"));
+    expect(countUrls(api)).toHaveLength(1);
+    expect(fileUrls(api)).toHaveLength(0);
+  });
+
+  it("configured: dự án capped → 'N+'", async () => {
+    params.id = "s1";
+    stubApi(undefined, () => countsResponse({}, { p1: { count: 100, capped: true } }));
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+
+    await waitFor(() => expect(projectCard()).toHaveTextContent("100+ tài liệu"));
+  });
+
+  it("configured: counts lỗi 401 → thẻ dự án hiện '–', không phải 0", async () => {
+    params.id = "s1";
+    const api = stubApi(undefined, () => errorResponse(401, "unauthorized"));
+    await renderSuspendedInShell(<SpaceDetail />, CONFIGURED);
+
+    await waitFor(() => expect(countUrls(api)).toHaveLength(1));
+    await waitFor(() => expect(projectCard()).toHaveTextContent("– tài liệu"));
+    expect(projectCard()).not.toHaveTextContent("0 tài liệu");
+  });
+
+  it("demo: thẻ dự án hiện số file trong store, không gọi /api/files", async () => {
+    params.id = "sp-viewix";
+    const spy = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(async () => jsonResponse({}, 404));
+    vi.stubGlobal("fetch", spy);
+    await renderSuspendedInShell(<SpaceDetail />);
+
+    const card = await screen.findByRole("link", { name: /Website redesign/ });
+    expect(card).toHaveTextContent("1 tài liệu");
+    expect(screen.getByRole("link", { name: /Viewix Content/ })).toHaveTextContent("3 tài liệu");
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

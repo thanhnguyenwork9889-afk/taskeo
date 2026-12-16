@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchPickerToken } from "../services/attach-doc-api";
 import { PICKER_INVALID_MESSAGE, type AttachPhase } from "../services/attach-doc-state";
 import {
@@ -31,18 +32,46 @@ export type PickedFile = Extract<PickerResult, { type: "picked" }>;
 /** Pha của luồng chọn: cùng tập với hộp thoại gắn file (`AttachPhase`). */
 export type DrivePickerPhase = AttachPhase;
 
+/** Nguồn lấy token: query client + key của lượt này. */
+interface TokenSource {
+  queryClient: QueryClient;
+  /** Key riêng cho từng lượt (có bộ đếm): `fetchQuery` khử trùng theo key nên lượt sau không được nhận promise lượt trước. */
+  queryKey: readonly unknown[];
+}
+
+/**
+ * Token đi qua query cache để `RevokedGrantNotice` (nghe cache) thấy lỗi 403 `drive_not_connected` như mọi
+ * query khác. Không giữ token: `gcTime: 0` + xoá query ngay khi xong. Key riêng, không dưới `drive-files`.
+ * CẤM persister / devtools giữ lại key `picker-token` (repo hiện không có persister; nếu thêm, phải loại key này
+ * khỏi `shouldDehydrateQuery`): giá trị là access token ngắn hạn.
+ */
+async function fetchTokenViaCache({ queryClient, queryKey }: TokenSource, signal: AbortSignal) {
+  try {
+    return await queryClient.fetchQuery({
+      queryKey,
+      queryFn: () => fetchPickerToken(signal),
+      retry: false,
+      staleTime: 0,
+      gcTime: 0,
+    });
+  } finally {
+    queryClient.removeQueries({ queryKey, exact: true });
+  }
+}
+
 /**
  * Nạp script + lấy token song song rồi mở Picker. Lượt đã bị hủy (`signal` abort) hoặc đã unmount khi xong phần
  * chờ → không mở, trả `null`. Token có hạn chờ phía client (`fetchPickerToken`).
  */
 async function launchPicker(
+  tokenSource: TokenSource,
   signal: AbortSignal,
   isMounted: () => boolean,
   onResult: (result: PickerResult) => void,
 ): Promise<PickerHandle | null> {
   const [, token] = await Promise.all([
     loadPickerScript<HTMLScriptElement>({ doc: document, getGapi: () => pickerWindow().gapi }),
-    fetchPickerToken(signal),
+    fetchTokenViaCache(tokenSource, signal),
   ]);
   if (signal.aborted || !isMounted()) return null;
   const ns = pickerWindow().google?.picker;
@@ -120,6 +149,9 @@ export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePi
   const [phase, setPhase] = useState<DrivePickerPhase>("idle");
   const [error, setError] = useState<string | null>(null);
   const session = usePickerSession();
+  const queryClient = useQueryClient();
+  const instanceId = useId();
+  const attempt = useRef(0);
 
   /** Kết thúc lượt, mở khoá nút; `message` khác `null` → hiện lỗi. */
   const stop = (message: string | null) => {
@@ -158,7 +190,9 @@ export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePi
       else if (result.type === "invalid") stop(PICKER_INVALID_MESSAGE);
       else void runSubmit(result, submit, onSuccess);
     };
-    launchPicker(signal, session.isMounted, handleResult)
+    attempt.current += 1;
+    const tokenSource = { queryClient, queryKey: ["picker-token", instanceId, attempt.current] };
+    launchPicker(tokenSource, signal, session.isMounted, handleResult)
       .then((handle) => {
         if (!handle) return;
         session.adopt(handle);

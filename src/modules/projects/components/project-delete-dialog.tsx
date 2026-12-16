@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { ScopedDocCount } from "@/modules/docs";
 import { actionErrorPlacement, projectDeletionImpact, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
@@ -61,12 +62,15 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>{impact.tasks} công việc</li>
-          <li>{impact.files} tài liệu</li>
+          <li>
+            <ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={impact.files} /> tài liệu
+          </li>
         </ul>
         {/* T036: xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
         {!isDemo && (
           <p className="text-muted">
-            Thư mục Google Drive của dự án được giữ lại và đổi tên thành “{project.name} (đã xoá khỏi Taskeo)”.
+            Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “
+            {project.name} (đã xoá khỏi Taskeo)”.
           </p>
         )}
         <p className="rounded-lg bg-red-50 p-3 font-medium text-red-800">Thao tác này không thể hoàn tác.</p>

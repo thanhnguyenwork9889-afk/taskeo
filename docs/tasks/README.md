@@ -63,6 +63,9 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T056 | [Kiểm trước release production đầu tiên (dòng T121)](T056-pre-release-production-checks.md) | `docs/T056-pre-release-production-checks` | done | |
 | T057 | [Checklist GitHub và kiểm production (dòng T125)](T057-github-settings-prod-check.md) | `docs/T057-github-settings-prod-check` | done | |
 | T058 | [Kiểm tay configured: đăng xuất + Back, Calendar, thẻ Hoạt động, Ctrl+K, tài liệu không gian / dự án (dòng T103 + T105 + T116)](T058-configured-manual-check-round.md) | `test/T058-configured-manual-check-round` | done | |
+| T059 | [Số đếm tài liệu Drive thật, thu hồi quyền Google, hộp thoại xoá, file của dự án đã xoá (dòng T117 + T119 + T96 + T95)](T059-drive-counts-revoked-delete.md) | `fix/T059-drive-counts-revoked-delete` | done | |
+| T060 | [Xử lý hết các mục "để sau" của T059](T060-t059-followups.md) | `fix/T060-t059-followups` | done | |
+| T061 | [Trang điều khoản sử dụng công khai /terms (dòng T49)](T061-terms-page.md) | `feat/T061-terms-page` | done | |
 
 ## Việc chờ làm (backlog)
 

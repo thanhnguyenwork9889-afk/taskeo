@@ -8,6 +8,8 @@ import { DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@
 
 import { TaskListRow } from "@/modules/tasks";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
+import { ReplaceRoute } from "@/shared/components/ui/replace-route";
+import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";
 import { isOverdue } from "@/shared/utils/dates";
@@ -50,6 +52,8 @@ function StatCard({ label, value, note, icon: Icon, style }: StatCardProps) {
     </div>
   );
 }
+
+const SPACES_HREF = "/spaces";
 
 type Dialog = "edit" | "delete" | null;
 
@@ -141,12 +145,11 @@ export function SpaceDetail() {
   const { id: spaceId } = useParams<{ id: string }>();
   const { spaces, projects, tasks, files } = useWorkspace();
   const [tab, setTab] = useState<Tab>("projects");
-  // Bật khi người dùng xoá không gian này: render rỗng trong lúc chuyển về /spaces thay vì nháy 404.
-  const [leaving, setLeaving] = useState(false);
-
   const space = spaces.find((s) => s.id === spaceId);
+  // Xoá không gian này (kể cả DELETE lỗi mà không gian đã mất lúc refetch): về /spaces thay vì 404 (T96).
+  const { redirectTo, onDeletingChange } = useDeleteRedirect(space ? SPACES_HREF : null, Boolean(space));
   if (!space) {
-    if (leaving) return null;
+    if (redirectTo) return <ReplaceRoute href={redirectTo} />;
     notFound();
   }
 
@@ -167,7 +170,7 @@ export function SpaceDetail() {
       <p className="text-xs text-muted">
         {APP_NAME} / Không gian / <span className="text-brand-ink">{space.name}</span>
       </p>
-      <SpaceHeader space={space} onDeletingChange={setLeaving} />
+      <SpaceHeader space={space} onDeletingChange={onDeletingChange} />
 
       <SpaceStats {...content} />
 
@@ -228,13 +231,14 @@ function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
         .filter((p) => matchesQuery(query, p.name, p.description))
         .map((project) => {
           const items = tasks.filter((t) => t.projectId === project.id);
+          const demoFileCount = files.filter((f) => f.projectId === project.id).length;
           return (
             <ProjectCard
               key={project.id}
               project={project}
               taskCount={items.length}
               doneCount={items.filter((t) => t.status === "DONE").length}
-              fileCount={files.filter((f) => f.projectId === project.id).length}
+              docCount={<ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={demoFileCount} />}
             />
           );
         })}

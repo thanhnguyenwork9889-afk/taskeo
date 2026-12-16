@@ -41,7 +41,7 @@ Google Cloud Console → **APIs & Services → Credentials → Create Credential
 
 Consent screen đang ở chế độ Testing: chỉ test user đăng nhập được, refresh token hết hạn sau 7 ngày (hết khi làm T71).
 
-Để chuyển sang In production (**Google Auth Platform → Audience → Publish app**), Google đòi điền trang Branding trước: App name `Taskeo`, support email, Application home page `https://taskeo-zeta.vercel.app`, Privacy policy `https://taskeo-zeta.vercel.app/privacy` (trang có sẵn trong app, T050), Authorized domains `taskeo-zeta.vercel.app`. Publish mà không gửi xác minh: người dùng thấy cảnh báo app chưa xác minh, tối đa 100 người dùng mới, và ai có tài khoản Google cũng đăng nhập được vào app.
+Để chuyển sang In production (**Google Auth Platform → Audience → Publish app**), Google đòi điền trang Branding trước: App name `Taskeo`, support email, Application home page `https://taskeo-zeta.vercel.app`, Privacy policy `https://taskeo-zeta.vercel.app/privacy` (trang có sẵn trong app, T050), Terms of service `https://taskeo-zeta.vercel.app/terms` (T061; chỉ mở được sau khi release lên production), Authorized domains `taskeo-zeta.vercel.app`. Publish mà không gửi xác minh: người dùng thấy cảnh báo app chưa xác minh, tối đa 100 người dùng mới, và ai có tài khoản Google cũng đăng nhập được vào app.
 
 ## 4. Đặt biến môi trường trên Vercel
 

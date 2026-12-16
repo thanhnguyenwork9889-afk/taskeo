@@ -106,21 +106,35 @@ async function planDriveQuery(userId: string, params: ListFilesParams): Promise<
   return { index, queries, pageSize: FILE_LIST_MAX };
 }
 
-/** Một `q` cho mỗi khối DRIVE_PARENTS_PER_QUERY thư mục; không có thư mục → không `q` nào. */
-function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): string[] {
-  return chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY).map((parentIds) =>
-    buildDriveFilesQuery({ kind, parentIds }),
-  );
+/** Một khối thư mục cha cùng `q` dựng từ chính các thư mục đó (không thể lệch nhau). */
+export interface ParentBlock {
+  parentIds: string[];
+  q: string;
 }
 
-/** Không gian + dự án của user (thư mục để lọc kết quả không lọc và để bỏ gắn). */
-function loadAllFolders(userId: string) {
+/** Mỗi khối DRIVE_PARENTS_PER_QUERY thư mục một `q`; không có thư mục → không khối nào. */
+export function parentBlocks(index: ReadonlyMap<string, unknown>, kind?: DocKind): ParentBlock[] {
+  return chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY).map((parentIds) => ({
+    parentIds,
+    q: buildDriveFilesQuery({ kind, parentIds }),
+  }));
+}
+
+/** Một `q` cho mỗi khối DRIVE_PARENTS_PER_QUERY thư mục; không có thư mục → không `q` nào. */
+export function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): string[] {
+  return parentBlocks(index, kind).map((block) => block.q);
+}
+
+/** Không gian + dự án của user (thư mục để lọc kết quả không lọc, để bỏ gắn và để đếm file). */
+export function loadAllFolders(userId: string) {
   return prisma.space.findMany({
     where: { userId },
     take: MAX_SPACES,
     select: { ...projectSelect, projects: scopedProjects(userId) },
   });
 }
+
+export type FolderSpaceRows = Awaited<ReturnType<typeof loadAllFolders>>;
 
 /**
  * Đặt `targetMissing` cho lối tắt có file đích `missing` (T035). Chỉ kiểm các file thật sự trả về;

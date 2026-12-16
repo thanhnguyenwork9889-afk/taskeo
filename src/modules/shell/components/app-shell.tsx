@@ -7,6 +7,7 @@ import { useSessionStart } from "@/modules/workspace";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/drive-notice";
 import { MobileNav } from "./mobile-nav";
+import { RevokedGrantNotice } from "./revoked-grant-notice";
 import { ShellReadyContext } from "@/shared/components/layout/page-gate";
 import { QueryProvider } from "@/core/query-provider";
 import { SearchDialog, isSearchShortcut } from "@/modules/search";
@@ -196,6 +197,9 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
             </Suspense>
             <Suspense fallback={null}>
               <DriveNotice />
+            </Suspense>
+            <Suspense fallback={null}>
+              <RevokedGrantNotice />
             </Suspense>
             {toast && <Toast message={toast} />}
           </div>

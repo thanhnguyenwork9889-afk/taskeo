@@ -6,9 +6,10 @@ import { notFound, useParams } from "next/navigation";
 import { CalendarDays, FileText, FolderOpen, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { AttachDriveButton, DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
-
 import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
+import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
+import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/labels";
 import type { Project, ProjectStatus, Task, WorkspaceFile } from "@/shared/types/types";
 import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
@@ -56,12 +57,12 @@ function ProjectHeaderActions({ project, onDeletingChange }: { project: Project;
 export function ProjectDetail() {
   const { id: projectId } = useParams<{ id: string }>();
   const { projects, spaces, tasks, files } = useWorkspace();
-  // Bật khi người dùng xoá dự án này: render rỗng trong lúc chuyển về trang không gian thay vì nháy 404.
-  const [deleting, setDeleting] = useState(false);
-
   const project = projects.find((p) => p.id === projectId);
+  // Đích chụp lúc bật cờ xoá (sau khi dự án mất thì không còn biết `spaceId`); DELETE lỗi mà dự án đã
+  // mất lúc refetch vẫn chuyển trang thay vì 404 (T96).
+  const { redirectTo, onDeletingChange } = useDeleteRedirect(project ? `/spaces/${project.spaceId}` : null, Boolean(project));
   if (!project) {
-    if (deleting) return null;
+    if (redirectTo) return <ReplaceRoute href={redirectTo} />;
     notFound();
   }
   const space = spaces.find((s) => s.id === project.spaceId);
@@ -82,7 +83,7 @@ export function ProjectDetail() {
         <span className="font-medium text-brand-ink">{project.name}</span>
       </nav>
 
-      <ProjectHeader project={project} tasks={items} files={projectFiles} onDeletingChange={setDeleting} />
+      <ProjectHeader project={project} tasks={items} files={projectFiles} onDeletingChange={onDeletingChange} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <ProjectTasks project={project} tasks={items} />

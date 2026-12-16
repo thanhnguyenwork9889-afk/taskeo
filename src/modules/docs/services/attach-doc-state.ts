@@ -35,6 +35,7 @@ const MESSAGES = {
   scriptLoadFailed:
     "Không tải được Google Picker. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo cho trang này rồi thử lại.",
   unauthorized: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
+  rateLimited: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
   generic: "Không gắn được tài liệu. Kiểm tra kết nối mạng rồi thử lại.",
 } as const;
 
@@ -48,6 +49,7 @@ function requestErrorMessage(error: CreateDocRequestError, fileName: string | un
   if (status === 409 && code === ALREADY_ATTACHED_CODE) return alreadyAttachedMessage(fileName);
   if (status === 404) return code === INVALID_TARGET_CODE ? MESSAGES.invalidTarget : MESSAGES.notFound;
   if (status === 403) return MESSAGES.notConnected;
+  if (status === 429) return MESSAGES.rateLimited;
   if (status === 503) return code === PICKER_NOT_CONFIGURED_CODE ? MESSAGES.pickerNotConfigured : MESSAGES.unavailable;
   if (status === 502) return MESSAGES.drive;
   if (status === 0 && code === CREATE_DOC_TIMEOUT_CODE) return MESSAGES.timeout;

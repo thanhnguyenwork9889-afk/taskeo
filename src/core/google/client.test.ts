@@ -45,6 +45,9 @@ const fake = vi.hoisted(() => {
   return { state, FakeOAuth2 };
 });
 
+const nextServer = vi.hoisted(() => ({ after: vi.fn() }));
+
+vi.mock("next/server", () => ({ after: nextServer.after }));
 vi.mock("@/core/db", () => ({ prisma: db }));
 vi.mock("googleapis", () => ({ google: { auth: { OAuth2: fake.FakeOAuth2 } } }));
 
@@ -402,6 +405,7 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
     warnSpy.mockRestore();
     errorSpy.mockRestore();
     logSpy.mockRestore();
+    nextServer.after.mockReset();
   });
 
   function allLogs(): string {
@@ -431,6 +435,40 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
     expect(warnSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, error: "invalid_grant" });
     expect(errorSpy).not.toHaveBeenCalled();
     expectNoSecretsInLogs();
+  });
+
+  it("after() nhận đúng một promise cho việc xoá token; updateMany vẫn chạy; ném lại lỗi gốc", async () => {
+    await getGoogleAuth(USER);
+    const original = invalidGrant();
+
+    const thrown = await runRejected(original);
+
+    expect(thrown).toBe(original);
+    expect(nextServer.after).toHaveBeenCalledTimes(1);
+    const registered: unknown = nextServer.after.mock.calls[0]?.[0];
+    expect(registered).toBeInstanceOf(Promise);
+    await expect(registered).resolves.toBeUndefined();
+    expect(db.account.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalid_grant lần hai trên cùng client: không gọi after() lại", async () => {
+    await getGoogleAuth(USER);
+
+    await runRejected(invalidGrant());
+    await runRejected(invalidGrant());
+
+    expect(nextServer.after).toHaveBeenCalledTimes(1);
+  });
+
+  it("after() ném (ngoài request scope): vẫn xoá token, vẫn ném lại lỗi gốc", async () => {
+    nextServer.after.mockImplementation(() => {
+      throw new Error("`after` was called outside a request scope.");
+    });
+    await getGoogleAuth(USER);
+    const original = invalidGrant();
+
+    expect(await runRejected(original)).toBe(original);
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
   });
 
   it("invalid_grant lần hai trên cùng client: không updateMany lần nữa, warn đúng một lần", async () => {
