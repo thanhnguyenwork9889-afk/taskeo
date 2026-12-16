@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import { REVOKED_GRANT_MESSAGE, revokedGrantKind } from "./revoked-grant";
+import { forgetDisconnected, revokedGrantKind, type RevokedGrantKind } from "./revoked-grant";
 
 const BOTH = { driveConnected: true, calendarConnected: true };
 const NONE = { driveConnected: false, calendarConnected: false };
@@ -46,11 +46,30 @@ describe("revokedGrantKind", () => {
   });
 });
 
-describe("REVOKED_GRANT_MESSAGE", () => {
-  it("có câu riêng cho từng loại, nhắc kết nối lại", () => {
-    expect(REVOKED_GRANT_MESSAGE.drive).toContain("Google Drive");
-    expect(REVOKED_GRANT_MESSAGE.calendar).toContain("Google Calendar");
-    expect(REVOKED_GRANT_MESSAGE.drive).toContain("kết nối lại");
-    expect(REVOKED_GRANT_MESSAGE.calendar).toContain("kết nối lại");
+describe("forgetDisconnected", () => {
+  const both = new Set<RevokedGrantKind>(["drive", "calendar"]);
+
+  it("giữ nguyên các loại viewer vẫn kết nối", () => {
+    expect([...forgetDisconnected(both, BOTH)].sort()).toEqual(["calendar", "drive"]);
+  });
+
+  it("bỏ loại viewer không còn kết nối", () => {
+    expect([...forgetDisconnected(both, { driveConnected: false, calendarConnected: true })]).toEqual(["calendar"]);
+    expect([...forgetDisconnected(both, { driveConnected: true, calendarConnected: false })]).toEqual(["drive"]);
+    expect(forgetDisconnected(both, NONE).size).toBe(0);
+  });
+
+  it("trả Set mới, không sửa Set cũ", () => {
+    const input = new Set<RevokedGrantKind>(["drive"]);
+    const result = forgetDisconnected(input, NONE);
+    expect(result).not.toBe(input);
+    expect([...input]).toEqual(["drive"]);
+  });
+
+  it("Set rỗng vẫn trả Set rỗng mới", () => {
+    const input = new Set<RevokedGrantKind>();
+    const result = forgetDisconnected(input, NONE);
+    expect(result).not.toBe(input);
+    expect(result.size).toBe(0);
   });
 });
