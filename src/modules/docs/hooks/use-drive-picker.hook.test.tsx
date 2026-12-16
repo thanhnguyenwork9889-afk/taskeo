@@ -92,6 +92,28 @@ describe("useDrivePicker", () => {
     expect(result.current.phase).toBe("idle");
   });
 
+  it("token không nằm lại trong cache sau khi lấy xong (thành công và lỗi)", async () => {
+    const shell = pickerHookShell();
+    const hook = renderHook(() => useDrivePicker({ errorMessage: () => "lỗi chung" }), { wrapper: shell.wrapper });
+    // `gcTime: 0` cũng dọn query nhưng chậm một tick; hợp đồng là xoá ngay khi xong → kiểm `removeQueries`.
+    const removeSpy = vi.spyOn(shell.queryClient, "removeQueries");
+    const removedPickerToken = () =>
+      removeSpy.mock.calls.filter(([filters]) => (filters?.queryKey as unknown[] | undefined)?.[0] === "picker-token").length;
+    const pickerTokenQueries = () => shell.queryClient.getQueryCache().findAll({ queryKey: ["picker-token"] });
+
+    act(() => hook.result.current.choose(vi.fn(), vi.fn()));
+    await waitFor(() => expect(hook.result.current.phase).toBe("picking"));
+    expect(pickerTokenQueries()).toHaveLength(0);
+    expect(removedPickerToken()).toBe(1);
+    act(() => emitPickerResult({ type: "cancel" }));
+
+    stubRoutes({ [PICKER_TOKEN_PATH]: () => errorResponse(403) });
+    act(() => hook.result.current.choose(vi.fn(), vi.fn()));
+    await waitFor(() => expect(hook.result.current.error).toBe("lỗi chung"));
+    expect(pickerTokenQueries()).toHaveLength(0);
+    expect(removedPickerToken()).toBe(2);
+  });
+
   it("Picker hủy → không submit, về idle", async () => {
     const submit = vi.fn(async () => "ok");
     const { result } = setup();

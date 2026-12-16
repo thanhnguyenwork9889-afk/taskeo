@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchPickerToken } from "../services/attach-doc-api";
 import { PICKER_INVALID_MESSAGE, type AttachPhase } from "../services/attach-doc-state";
 import {
@@ -32,17 +33,37 @@ export type PickedFile = Extract<PickerResult, { type: "picked" }>;
 export type DrivePickerPhase = AttachPhase;
 
 /**
+ * Token đi qua query cache để `RevokedGrantNotice` (nghe cache) thấy lỗi 403 `drive_not_connected` như mọi
+ * query khác. Không giữ token: `gcTime: 0` + xoá query ngay khi xong. Key riêng, không dưới `drive-files`.
+ */
+async function fetchTokenViaCache(queryClient: QueryClient, queryKey: readonly unknown[], signal: AbortSignal) {
+  try {
+    return await queryClient.fetchQuery({
+      queryKey,
+      queryFn: () => fetchPickerToken(signal),
+      retry: false,
+      staleTime: 0,
+      gcTime: 0,
+    });
+  } finally {
+    queryClient.removeQueries({ queryKey, exact: true });
+  }
+}
+
+/**
  * Nạp script + lấy token song song rồi mở Picker. Lượt đã bị hủy (`signal` abort) hoặc đã unmount khi xong phần
  * chờ → không mở, trả `null`. Token có hạn chờ phía client (`fetchPickerToken`).
  */
 async function launchPicker(
+  queryClient: QueryClient,
+  tokenKey: readonly unknown[],
   signal: AbortSignal,
   isMounted: () => boolean,
   onResult: (result: PickerResult) => void,
 ): Promise<PickerHandle | null> {
   const [, token] = await Promise.all([
     loadPickerScript<HTMLScriptElement>({ doc: document, getGapi: () => pickerWindow().gapi }),
-    fetchPickerToken(signal),
+    fetchTokenViaCache(queryClient, tokenKey, signal),
   ]);
   if (signal.aborted || !isMounted()) return null;
   const ns = pickerWindow().google?.picker;
@@ -120,6 +141,8 @@ export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePi
   const [phase, setPhase] = useState<DrivePickerPhase>("idle");
   const [error, setError] = useState<string | null>(null);
   const session = usePickerSession();
+  const queryClient = useQueryClient();
+  const tokenKey = ["picker-token", useId()];
 
   /** Kết thúc lượt, mở khoá nút; `message` khác `null` → hiện lỗi. */
   const stop = (message: string | null) => {
@@ -158,7 +181,7 @@ export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePi
       else if (result.type === "invalid") stop(PICKER_INVALID_MESSAGE);
       else void runSubmit(result, submit, onSuccess);
     };
-    launchPicker(signal, session.isMounted, handleResult)
+    launchPicker(queryClient, tokenKey, signal, session.isMounted, handleResult)
       .then((handle) => {
         if (!handle) return;
         session.adopt(handle);
