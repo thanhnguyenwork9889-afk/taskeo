@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `feat/T062-sentry-error-monitoring` |
 | Tạo từ | `develop` @ `c9ecb85` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-16 |
 
 Nguồn: sheet nhiệm vụ, dòng **T65** "Cài Sentry theo dõi lỗi server + client (lọc bỏ token, email)".
@@ -74,13 +74,22 @@ Rủi ro / phụ thuộc:
 - Gửi đúng một lần: lỗi Auth.js có thể qua cả `logAuthError` lẫn `onRequestError`; kiểm ở P8.
 - `NEXT_PUBLIC_*` nhúng lúc build: đổi DSN trên Vercel phải build lại.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-16) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
+**P1 · API thật của `@sentry/nextjs` 11.27.0** (đọc trong `node_modules`, áp cho P5–P9):
+
+- Không còn `sendDefaultPii`; dùng `dataCollection` và phải tắt **từng** mục (mặc định đều bật).
+- Tắt OpenTelemetry phía Node bằng `enableOpenTelemetrySetup: false` (không phải `skipOpenTelemetrySetup`).
+- Integration mặc định có cả phiên (`BrowserSession`, `ProcessSession`: envelope không qua `beforeSend`), breadcrumb, console, HTTP, và client thêm `BrowserTracing` → lọc `integrations` theo **danh sách cho phép** tên; đặt `sendClientReports: false`.
+- `captureRequestError` vẫn export; nó gắn headers và `contexts.nextjs` vào scope → truyền headers rỗng, và bộ lọc bỏ `contexts`.
+- Entry Node / Edge / browser tự chọn theo điều kiện `exports`. Không bọc `withSentryConfig`: build Turbopack xanh.
+- Có `isInitialized()` / `getClient()`.
+
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P1 | `chore(T062): P1` | không | ✓ | ✓ | ✓ 5352 | ✓ |
 
 ## 4. Review code
 
