@@ -1,6 +1,7 @@
 // Phần trình bày và email liên hệ dùng chung cho các trang pháp lý công khai. Được prerender tĩnh:
 // không đọc cookie, header, biến chế độ đăng nhập hay đồng hồ.
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 const CONTACT_EMAIL = "thanhnguyen.work9889@gmail.com";
 
@@ -22,6 +23,14 @@ export function ExternalLink({ href, children }: { href: string; children: React
     <a href={href} className="break-words font-medium text-brand-ink underline" rel="noreferrer">
       {children}
     </a>
+  );
+}
+
+export function InternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="font-medium text-brand-ink underline">
+      {children}
+    </Link>
   );
 }
 

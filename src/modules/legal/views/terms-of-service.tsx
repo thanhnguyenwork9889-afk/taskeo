@@ -2,20 +2,11 @@
 // cookie, header, biến chế độ đăng nhập hay đồng hồ.
 // Mỗi câu về hành vi của app phải đúng với code; chi tiết dữ liệu, ngắt kết nối và xoá tài khoản nằm ở
 // /privacy, không chép lại ở đây. Sửa nội dung thì sửa cả ngày hiệu lực.
-import Link from "next/link";
 import { APP_NAME } from "@/core/app";
-import { ContactLink, List, Section } from "./legal-parts";
+import { ContactLink, InternalLink, List, Section } from "./legal-parts";
 
 const EFFECTIVE_DATE = "2026-12-16";
 const EFFECTIVE_DATE_LABEL = "16/12/2026";
-
-function PrivacyLink({ children }: { children: string }) {
-  return (
-    <Link href="/privacy" className="font-medium text-brand-ink underline">
-      {children}
-    </Link>
-  );
-}
 
 function EnglishSummary() {
   return (
@@ -25,7 +16,7 @@ function EnglishSummary() {
         {APP_NAME} is a personal, free service for managing tasks, Google Drive documents and Google Calendar. You sign
         in with a Google account, are responsible for how you use the app, and must not use it unlawfully, access other
         people&apos;s data without permission, or disrupt the service. Your data remains yours; see the{" "}
-        <PrivacyLink>Privacy Policy (in Vietnamese, with an English summary)</PrivacyLink>. The service relies on Google,
+        <InternalLink href="/privacy">Privacy Policy (in Vietnamese, with an English summary)</InternalLink>. The service relies on Google,
         Vercel and Neon. We may stop providing it, or suspend the access of an account that breaks these terms. It is
         provided &quot;as is&quot;, without warranties, and our liability is limited to the extent permitted by law;
         rights that cannot be excluded by law are not affected. Vietnamese law applies. Contact: <ContactLink />.
@@ -46,7 +37,7 @@ function UsageSections() {
       <Section title="2. Tài khoản Google">
         <p>
           Bạn đăng nhập bằng tài khoản Google của mình. Một số tính năng cần bạn cấp thêm quyền Google Drive hoặc
-          Google Calendar; app dùng các quyền đó thế nào được nêu ở <PrivacyLink>Chính sách bảo mật</PrivacyLink>. Bạn
+          Google Calendar; app dùng các quyền đó thế nào được nêu ở <InternalLink href="/privacy">Chính sách bảo mật</InternalLink>. Bạn
           tự giữ an toàn cho tài khoản Google của mình.
         </p>
       </Section>
@@ -70,7 +61,7 @@ function DataSections() {
         <p>
           Dữ liệu bạn tạo trong app vẫn thuộc về bạn. File trên Drive và sự kiện trên lịch nằm trong tài khoản Google
           của bạn. App lưu gì, dùng để làm gì và bạn kiểm soát ra sao được nêu ở{" "}
-          <PrivacyLink>Chính sách bảo mật</PrivacyLink>.
+          <InternalLink href="/privacy">Chính sách bảo mật</InternalLink>.
         </p>
       </Section>
       <Section title="5. Dịch vụ của bên thứ ba">
@@ -84,7 +75,7 @@ function DataSections() {
         <p>
           Bạn có thể ngừng dùng app bất cứ lúc nào. Ngắt kết nối Google không xoá tài khoản {APP_NAME}. App chưa có nút
           tự xoá tài khoản; bạn gửi yêu cầu xoá qua email. Cách ngắt kết nối, cách gửi yêu cầu và phần dữ liệu được xoá
-          hoặc còn lại được nêu ở <PrivacyLink>Chính sách bảo mật</PrivacyLink>.
+          hoặc còn lại được nêu ở <InternalLink href="/privacy">Chính sách bảo mật</InternalLink>.
         </p>
       </Section>
     </>

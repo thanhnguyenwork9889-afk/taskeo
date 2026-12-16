@@ -9,4 +9,9 @@ describe("trang /login", () => {
     expect(LOGIN_SOURCE).toContain('href="/privacy"');
     expect(LOGIN_SOURCE).toContain("Chính sách bảo mật");
   });
+
+  it("có liên kết tới điều khoản sử dụng", () => {
+    expect(LOGIN_SOURCE).toContain('href="/terms"');
+    expect(LOGIN_SOURCE).toContain("Điều khoản sử dụng");
+  });
 });

@@ -3,7 +3,7 @@
 // Mỗi câu ở đây mô tả hành vi thật của code. Đổi scope (core/google/scopes.ts), dữ liệu lưu
 // (prisma/schema.prisma), cách ngắt kết nối hay dịch vụ bên thứ ba thì phải sửa trang và ngày hiệu lực.
 import { APP_NAME } from "@/core/app";
-import { ContactLink, ExternalLink, List, Section } from "./legal-parts";
+import { ContactLink, ExternalLink, InternalLink, List, Section } from "./legal-parts";
 
 const EFFECTIVE_DATE = "2026-12-12";
 const EFFECTIVE_DATE_LABEL = "12/12/2026";
@@ -232,6 +232,9 @@ export function PrivacyPolicy() {
           <p>
             Câu hỏi về dữ liệu của bạn: <ContactLink />. Khi chính sách thay đổi, trang này được cập nhật kèm ngày hiệu
             lực mới.
+          </p>
+          <p>
+            Xem thêm <InternalLink href="/terms">Điều khoản sử dụng</InternalLink>.
           </p>
         </Section>
       </article>
