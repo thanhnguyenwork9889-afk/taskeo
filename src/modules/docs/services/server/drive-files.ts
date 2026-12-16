@@ -107,20 +107,22 @@ async function planDriveQuery(userId: string, params: ListFilesParams): Promise<
 }
 
 /** Một `q` cho mỗi khối DRIVE_PARENTS_PER_QUERY thư mục; không có thư mục → không `q` nào. */
-function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): string[] {
+export function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): string[] {
   return chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY).map((parentIds) =>
     buildDriveFilesQuery({ kind, parentIds }),
   );
 }
 
-/** Không gian + dự án của user (thư mục để lọc kết quả không lọc và để bỏ gắn). */
-function loadAllFolders(userId: string) {
+/** Không gian + dự án của user (thư mục để lọc kết quả không lọc, để bỏ gắn và để đếm file). */
+export function loadAllFolders(userId: string) {
   return prisma.space.findMany({
     where: { userId },
     take: MAX_SPACES,
     select: { ...projectSelect, projects: scopedProjects(userId) },
   });
 }
+
+export type FolderSpaceRows = Awaited<ReturnType<typeof loadAllFolders>>;
 
 /**
  * Đặt `targetMissing` cho lối tắt có file đích `missing` (T035). Chỉ kiểm các file thật sự trả về;

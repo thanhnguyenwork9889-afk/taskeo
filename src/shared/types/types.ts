@@ -146,6 +146,21 @@ export interface ListFilesResponse {
   files: DriveFileItem[];
 }
 
+/** Số file của một không gian / dự án; `capped: true` khi còn trang chưa đọc (số thật ≥ `count`). */
+export interface DriveFileCount {
+  count: number;
+  capped: boolean;
+}
+
+/**
+ * Phần `data` của `GET /api/files/counts`. Số của không gian gồm cả file trong dự án của nó. Không
+ * gian không đếm được (quá trần truy vấn) vắng mặt trong `spaces` và dự án của nó vắng trong `projects`.
+ */
+export interface DriveFileCounts {
+  spaces: Record<string, DriveFileCount>;
+  projects: Record<string, DriveFileCount>;
+}
+
 /** Phần `data` của `POST /api/files`. */
 export interface CreateFileResponse {
   file: DriveFileItem;
