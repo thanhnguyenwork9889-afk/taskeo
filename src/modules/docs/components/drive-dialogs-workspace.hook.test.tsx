@@ -2,13 +2,20 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Suspense, useState, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_PROJECT, API_SPACE, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
+import { API_PROJECT, API_SPACE, apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
+import { emitPickerResult, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
+import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
+import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "../services/attach-doc-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell } from "@/test/render";
 import { DriveAttachDocDialog } from "./attach-doc-dialog";
 import { DriveCreateDocDialog } from "./create-doc-dialog";
 
 vi.mock("next/navigation", () => nextNavigationMock());
+vi.mock("../services/google-picker", async (importActual) => {
+  const { fakeGooglePickerModule } = await import("@/test/fake-picker");
+  return fakeGooglePickerModule(await importActual());
+});
 
 // Hai hộp thoại Drive ở chế độ configured lấy không gian / dự án từ `useWorkspace()`, không gọi riêng API.
 
@@ -111,5 +118,183 @@ describe("hộp thoại tạo tài liệu — gửi", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tạo mới" }));
 
     await waitFor(() => expect(api.calls("POST", "/api/files")).toEqual([{ name: "Kế hoạch", kind: "doc", spaceId: "s2", projectId: "p2" }]));
+  });
+});
+
+const SPACE_GONE = /Không gian đã chọn không còn tồn tại/;
+const PROJECT_GONE = /Dự án đã chọn không còn tồn tại/;
+const REFRESH_FAILED = /Không làm mới được danh sách không gian \/ dự án/;
+
+type Rendered = Awaited<ReturnType<typeof renderSuspendedInShell>>;
+
+/** Tải lại không gian + dự án như một lần làm mới nền. */
+async function reload({ queryClient }: Rendered) {
+  await act(async () => {
+    for (const queryKey of [WORKSPACE_QUERY_KEYS.spaces, WORKSPACE_QUERY_KEYS.projects]) await queryClient.invalidateQueries({ queryKey });
+  });
+}
+
+describe.each(DIALOGS)("hộp thoại %s — danh sách đổi khi đang mở", (_name, dialog) => {
+  it("dự án chọn sẵn bị xoá → ô dự án về '', báo một dòng", async () => {
+    const api = twoSpaces();
+    const view = await renderSuspendedInShell(dialog({ spaceId: "s2", projectId: "p2" }), CONFIGURED);
+    await screen.findByRole("combobox", { name: "Dự án" });
+    expect(screen.queryByText(PROJECT_GONE)).toBeNull();
+
+    api.db.projects = [API_PROJECT];
+    await reload(view);
+
+    await waitFor(() => expect(screen.getByText(PROJECT_GONE)).toBeTruthy());
+    expect(select("Dự án").value).toBe("");
+    expect(select("Không gian").value).toBe("s2");
+  });
+
+  it("dự án người dùng tự chọn bị xoá → báo; chọn lại thì hết báo", async () => {
+    const api = twoSpaces();
+    api.db.projects = [API_PROJECT, SECOND_PROJECT, { ...API_PROJECT, id: "p3", name: "Khác" }];
+    const view = await renderSuspendedInShell(dialog({ spaceId: "s1" }), CONFIGURED);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Dự án" }), { target: { value: "p3" } });
+
+    api.db.projects = [API_PROJECT, SECOND_PROJECT];
+    await reload(view);
+
+    await waitFor(() => expect(screen.getByText(PROJECT_GONE)).toBeTruthy());
+    fireEvent.change(select("Dự án"), { target: { value: "p1" } });
+    expect(screen.queryByText(PROJECT_GONE)).toBeNull();
+  });
+
+  it("không gian đang chọn bị xoá → chuyển sang không gian còn lại, dự án về '', báo một dòng", async () => {
+    const api = twoSpaces();
+    const view = await renderSuspendedInShell(dialog({ spaceId: "s2", projectId: "p2" }), CONFIGURED);
+    await screen.findByRole("combobox", { name: "Dự án" });
+
+    api.db.spaces = [API_SPACE];
+    api.db.projects = [API_PROJECT];
+    await reload(view);
+
+    await waitFor(() => expect(screen.getByText(SPACE_GONE)).toBeTruthy());
+    expect(select("Không gian").value).toBe("s1");
+    expect(select("Dự án").value).toBe("");
+    expect(screen.queryByText(PROJECT_GONE)).toBeNull();
+  });
+
+  it("mở khi dữ liệu đã cũ → dự án tạo ở nơi khác hiện ra (/api/projects được tải lại)", async () => {
+    const api = fakeWorkspaceApi();
+    api.db.projects = [API_PROJECT];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return open ? <Suspense fallback={null}>{dialog({})}</Suspense> : <button onClick={() => setOpen(true)}>Mở</button>;
+    }
+    await renderSuspendedInShell(<Opener />, CONFIGURED);
+    const opener = await screen.findByRole("button", { name: "Mở" });
+    api.db.projects = [API_PROJECT, { ...API_PROJECT, id: "p3", name: "Mới" }];
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    await act(async () => {
+      fireEvent.click(opener);
+    });
+
+    await waitFor(() => expect(optionNames("Dự án")).toEqual(["Không gắn dự án", "Ra mắt", "Mới"]));
+  });
+
+  it("tải lại lỗi → báo kèm nút Thử lại, vẫn dùng danh sách cũ; thử lại được thì hết báo", async () => {
+    const api = fakeWorkspaceApi();
+    const serve = api.fetchMock.getMockImplementation()!;
+    let failing = false;
+    api.fetchMock.mockImplementation(async (input, init) =>
+      failing && String(input) === "/api/spaces" ? apiError("Không có quyền", 403) : serve(input, init),
+    );
+    const view = await renderSuspendedInShell(dialog({}), CONFIGURED);
+    await screen.findByRole("combobox", { name: "Không gian" });
+    expect(screen.queryByText(REFRESH_FAILED)).toBeNull();
+
+    failing = true;
+    await reload(view);
+    await waitFor(() => expect(screen.getByText(REFRESH_FAILED)).toBeTruthy());
+    expect(optionNames("Không gian")).toEqual(["Marketing"]);
+
+    failing = false;
+    api.db.spaces = [API_SPACE, SECOND_SPACE];
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(screen.queryByText(REFRESH_FAILED)).toBeNull());
+    expect(optionNames("Không gian")).toEqual(["Marketing", "Sales"]);
+  });
+});
+
+/** `/api/files` hoặc `/api/files/attach` trả 404; token Picker hợp lệ. */
+function goneTargetApi() {
+  resetFakePicker();
+  vi.stubGlobal("google", { picker: {} });
+  vi.stubGlobal("open", vi.fn(() => null));
+  return fakeWorkspaceApi((url) => {
+    if (url.startsWith(PICKER_TOKEN_PATH)) return json(PICKER_TOKEN_BODY);
+    if (url === "/api/files" || url === ATTACH_FILE_PATH) return apiError("không còn", 404);
+    return undefined;
+  });
+}
+
+const PICKED = { type: "picked", id: "drivefile_0001", name: "Kế hoạch", kind: "doc" } as const;
+
+async function submitCreate() {
+  fireEvent.change(await screen.findByRole("textbox", { name: "Tên" }), { target: { value: "Kế hoạch" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tạo mới" }));
+}
+
+async function openAttachPicker() {
+  fireEvent.click(await screen.findByRole("button", { name: "Chọn từ Google Drive" }));
+  await screen.findByRole("button", { name: "Đang chọn file trên Google Drive…" });
+}
+
+const listCalls = (api: ReturnType<typeof fakeWorkspaceApi>) =>
+  ["/api/spaces", "/api/projects"].map((path) => urls(api).filter((url) => url === path).length);
+
+describe("gửi nhận 404", () => {
+  it("tạo tài liệu → tải lại không gian + dự án", async () => {
+    const api = goneTargetApi();
+    await renderSuspendedInShell(<DriveCreateDocDialog request={{ kind: "doc" }} onClose={vi.fn()} />, CONFIGURED);
+    await submitCreate();
+
+    await waitFor(() => expect(listCalls(api)).toEqual([2, 2]));
+  });
+
+  it("gắn file → tải lại không gian + dự án", async () => {
+    const api = goneTargetApi();
+    await renderSuspendedInShell(<DriveAttachDocDialog request={{ kind: "attach" }} onClose={vi.fn()} />, CONFIGURED);
+    await openAttachPicker();
+    await act(async () => emitPickerResult(PICKED));
+
+    await waitFor(() => expect(listCalls(api)).toEqual([2, 2]));
+  });
+});
+
+describe("mọi không gian bị xoá khi đang thao tác", () => {
+  it("gắn file: Picker đang mở → form không bị gỡ, lỗi hiện, Hủy đóng được", async () => {
+    const api = goneTargetApi();
+    const onClose = vi.fn();
+    const view = await renderSuspendedInShell(<DriveAttachDocDialog request={{ kind: "attach" }} onClose={onClose} />, CONFIGURED);
+    await openAttachPicker();
+
+    api.db.spaces = [];
+    api.db.projects = [];
+    await reload(view);
+    await waitFor(() => expect(screen.getByText(SPACE_GONE)).toBeTruthy());
+    await act(async () => emitPickerResult(PICKED));
+
+    expect(await screen.findByText(/Không gian hoặc dự án đã chọn không còn tồn tại/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("tạo tài liệu: đã gửi → lỗi 404 vẫn hiện sau khi danh sách rỗng", async () => {
+    const api = goneTargetApi();
+    await renderSuspendedInShell(<DriveCreateDocDialog request={{ kind: "doc" }} onClose={vi.fn()} />, CONFIGURED);
+    await screen.findByRole("textbox", { name: "Tên" });
+    api.db.spaces = [];
+    api.db.projects = [];
+    await submitCreate();
+
+    await waitFor(() => expect(screen.getByText(SPACE_GONE)).toBeTruthy());
+    expect(screen.getByText(/Không gian hoặc dự án đã chọn không còn tồn tại/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Tạo mới" }).disabled).toBe(true);
   });
 });

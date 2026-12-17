@@ -7,6 +7,7 @@ import {
   createDocErrorMessage,
   initialProjectId,
   initialSpaceId,
+  resolvePlacement,
 } from "./create-doc-state";
 
 describe("createDocDialogState", () => {
@@ -89,5 +90,43 @@ describe("createDocErrorMessage", () => {
     expect(createDocErrorMessage(new CreateDocRequestError("x", 500))).toBe(generic);
     expect(createDocErrorMessage(null)).toBe(generic);
     expect(generic).not.toContain("Failed to fetch");
+  });
+});
+
+describe("resolvePlacement", () => {
+  const spaces = [
+    { id: "s1", name: "A", description: "" },
+    { id: "s2", name: "B", description: "" },
+  ];
+  const projects = [
+    { id: "p1", name: "P1", description: "", spaceId: "s1" },
+    { id: "p2", name: "P2", description: "", spaceId: "s2" },
+  ];
+  const base = { spaces, projects, wantedSpaceId: "s2", wantedProjectId: "p2" };
+
+  it("lựa chọn còn trong danh sách → giữ, không mất gì", () => {
+    expect(resolvePlacement(base)).toEqual({ spaceId: "s2", projectId: "p2", projects: [projects[1]], lost: null });
+  });
+
+  it("không gian không còn → không gian đầu, dự án về ''", () => {
+    expect(resolvePlacement({ ...base, spaces: [spaces[0]] })).toEqual({ spaceId: "s1", projectId: "", projects: [projects[0]], lost: "space" });
+    expect(resolvePlacement({ ...base, spaces: [] })).toEqual({ spaceId: "", projectId: "", projects: [], lost: "space" });
+  });
+
+  it("dự án không còn / thuộc không gian khác → ''", () => {
+    expect(resolvePlacement({ ...base, projects: [projects[0]] })).toMatchObject({ projectId: "", lost: "project" });
+    expect(resolvePlacement({ ...base, wantedProjectId: "p1" })).toMatchObject({ projectId: "", lost: "project" });
+  });
+
+  it("không yêu cầu gì (rỗng / khoảng trắng) → mặc định, không báo mất", () => {
+    for (const empty of ["", "  "]) {
+      expect(resolvePlacement({ ...base, wantedSpaceId: empty, wantedProjectId: empty })).toMatchObject({ spaceId: "s1", projectId: "", lost: null });
+    }
+  });
+
+  it("không sửa input", () => {
+    const input = Object.freeze({ ...base, spaces: Object.freeze([...spaces]), projects: Object.freeze([...projects]) });
+    resolvePlacement(input);
+    expect(input).toEqual(base);
   });
 });

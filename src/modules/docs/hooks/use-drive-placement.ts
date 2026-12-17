@@ -1,40 +1,38 @@
 "use client";
 
 import { useState } from "react";
-import type { Project } from "@/shared/types/types";
-import type { NamedOption } from "../services/create-doc-api";
-import { initialProjectId, initialSpaceId } from "../services/create-doc-state";
+import type { NamedOption, Project } from "@/shared/types/types";
+import { initialSpaceId, resolvePlacement } from "../services/create-doc-state";
 
 // Chọn không gian / dự án đích trong Drive cho hộp thoại tạo tài liệu (T017) và gắn file (T018).
-// Logic chọn sẵn nằm ở `create-doc-state.ts` (hàm thuần, có test); hook này chỉ giữ state.
+// Logic chọn nằm ở `create-doc-state.ts` (hàm thuần, có test); hook này chỉ giữ điều người dùng muốn.
 
 export interface DrivePlacementRequest {
-  /** ID không gian khi mở hộp thoại; không có trong danh sách (vừa bị xoá) → không gian đầu. */
+  /** ID không gian khi mở hộp thoại; không còn trong danh sách → không gian đầu, kèm thông báo. */
   spaceId?: string;
   /** ID dự án khi mở hộp thoại (vd. mở từ trang dự án). */
   projectId?: string;
 }
 
 /**
- * State chọn chỗ đặt file. Dự án: `projectChoice === null` = người dùng chưa chọn → dùng `initialProjectId`;
- * đổi không gian → reset về "Không gắn dự án".
+ * State chỉ giữ lựa chọn **mong muốn**; lựa chọn hợp lệ suy lúc render (`resolvePlacement`) vì danh sách
+ * có thể đổi khi đang mở. `projectChoice === null` = người dùng chưa chọn → theo dự án được yêu cầu;
+ * đổi không gian → "Không gắn dự án".
  */
 export function useDrivePlacement(request: DrivePlacementRequest, spaces: readonly NamedOption[], allProjects: readonly Project[]) {
-  const [spaceId, setSpaceId] = useState(() => initialSpaceId(request.spaceId, spaces));
+  const [wantedSpaceId, setSpaceId] = useState(() => request.spaceId?.trim() || initialSpaceId(undefined, spaces));
   const [projectChoice, setProjectChoice] = useState<string | null>(null);
-  const projects = allProjects.filter((project) => project.spaceId === spaceId);
+  const resolved = resolvePlacement({
+    spaces,
+    projects: allProjects,
+    wantedSpaceId,
+    wantedProjectId: projectChoice ?? request.projectId ?? "",
+  });
   const changeSpace = (id: string) => {
     setSpaceId(id);
     setProjectChoice("");
   };
-  return {
-    spaceId,
-    /** `""` = không gắn dự án. */
-    projectId: projectChoice ?? initialProjectId(request.projectId, projects),
-    projects,
-    changeSpace,
-    setProjectId: setProjectChoice,
-  };
+  return { ...resolved, changeSpace, setProjectId: setProjectChoice };
 }
 
 export type DrivePlacement = ReturnType<typeof useDrivePlacement>;

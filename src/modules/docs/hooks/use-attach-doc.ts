@@ -5,6 +5,7 @@ import { ATTACHED_LABEL } from "@/shared/constants/labels";
 import { buildAttachFileBody, postAttachFile } from "../services/attach-doc-api";
 import { attachErrorMessage, type AttachPhase } from "../services/attach-doc-state";
 import { invalidateDriveFileLists } from "../services/invalidate-drive-files";
+import { invalidatePlacementOnMissing } from "../services/placement-lists";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { useDrivePicker } from "./use-drive-picker";
 
@@ -41,7 +42,11 @@ export function useAttachDoc({ onDone }: UseAttachDocOptions): AttachDoc {
   const choose = (target: AttachTarget) => {
     picker.choose(
       async (picked) => {
-        const file = await postAttachFile(buildAttachFileBody({ driveFileId: picked.id, ...target }));
+        const body = buildAttachFileBody({ driveFileId: picked.id, ...target });
+        const file = await postAttachFile(body).catch((error: unknown) => {
+          invalidatePlacementOnMissing(queryClient, error);
+          throw error;
+        });
         // Lối tắt đã tạo: làm mới danh sách kể cả khi hộp thoại đã bị gỡ.
         void invalidateDriveFileLists(queryClient);
         return file;

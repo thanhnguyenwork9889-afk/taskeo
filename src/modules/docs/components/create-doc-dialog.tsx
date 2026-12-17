@@ -3,14 +3,14 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "@/shared/components/ui/modal";
-import type { DocKind, Project } from "@/shared/types/types";
+import type { DocKind, NamedOption, Project } from "@/shared/types/types";
 import { SPACE_NAME_MAX } from "@/shared/schemas/validation";
 import { control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
-import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues, type NamedOption } from "../services/create-doc-api";
+import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues } from "../services/create-doc-api";
 import { createDocDialogState, type CreateDocDialogState } from "../services/create-doc-state";
 import { DocKindField } from "./doc-kind-field";
 import { DriveConnectPrompt } from "@/modules/auth";
-import { DrivePlacementFields, placementStatusClass } from "./drive-placement-fields";
+import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useCreateDocSubmit, type CreatedFile, type CreateFileMutation } from "../hooks/use-create-doc-submit";
 import { useDrivePlacement } from "../hooks/use-drive-placement";
@@ -31,11 +31,13 @@ interface DriveCreateDocDialogProps {
 
 export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogProps) {
   const { driveConnected } = useViewer();
-  const { spaces, projects } = usePlacementData({ enabled: driveConnected });
+  const { spaces, projects, refresh } = usePlacementData({ enabled: driveConnected });
   // Bọc lại: TanStack truyền context làm tham số thứ hai, không được lọt vào `options` của `postDriveFile`.
   const mutation = useMutation({ mutationFn: (body: CreateFileBody) => postDriveFile(body) });
   const state = createDocDialogState({ driveConnected, spaceCount: spaces.length });
   const busy = mutation.isPending;
+  // Đã gửi thì giữ form dù danh sách thành rỗng, để lỗi / kết quả không biến mất theo form.
+  const view = state === "no_spaces" && !mutation.isIdle ? "ready" : state;
   // Modal / Hủy: không đóng khi đang gửi. Sau khi tạo xong dùng `onClose` gốc.
   const close = () => {
     if (!busy) onClose();
@@ -43,10 +45,11 @@ export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogP
 
   return (
     <Modal title={TITLE} onClose={close} dismissible={!busy}>
-      {state === "ready" ? (
+      {view !== "connect" && refresh.failed && <PlacementRefreshError {...refresh} />}
+      {view === "ready" ? (
         <CreateDocForm request={request} spaces={spaces} projects={projects} mutation={mutation} onCancel={close} onDone={onClose} />
       ) : (
-        <DialogStatus state={state} onClose={close} />
+        <DialogStatus state={view} onClose={close} />
       )}
     </Modal>
   );
@@ -109,7 +112,7 @@ function CreateDocForm({ request, spaces, projects, mutation, onCancel, onDone }
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const body = buildCreateFileBody(values);
-    if (!body.name || busy) return;
+    if (!body.name || !body.spaceId || busy) return;
     // Gọi đồng bộ trong sự kiện: `submit` mở tab chờ trước mọi `await`.
     void submit(body);
   };
@@ -126,7 +129,7 @@ function CreateDocForm({ request, spaces, projects, mutation, onCancel, onDone }
           {error}
         </p>
       )}
-      <FormActions busy={busy} onCancel={onCancel} />
+      <FormActions busy={busy} blocked={!values.spaceId} onCancel={onCancel} />
     </form>
   );
 }
@@ -157,16 +160,18 @@ function NameField({ value, onChange, disabled }: TextFieldProps) {
 
 interface FormActionsProps {
   busy: boolean;
+  /** Không còn không gian nào để đặt file. */
+  blocked: boolean;
   onCancel: () => void;
 }
 
-function FormActions({ busy, onCancel }: FormActionsProps) {
+function FormActions({ busy, blocked, onCancel }: FormActionsProps) {
   return (
     <div className="flex justify-end gap-3">
       <button type="button" onClick={onCancel} disabled={busy} className={cancelClass}>
         Hủy
       </button>
-      <button type="submit" disabled={busy} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>
+      <button type="submit" disabled={busy || blocked} className={cx(primaryButton, "disabled:opacity-60", busy ? "disabled:cursor-wait" : "disabled:cursor-not-allowed")}>
         {busy ? "Đang tạo…" : "Tạo mới"}
       </button>
     </div>

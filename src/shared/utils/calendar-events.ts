@@ -55,7 +55,7 @@ export const DEFAULT_EVENT_COLOR = "#7960CE";
 /**
  * 11 `colorId` sự kiện chuẩn của Google → hex. Màu là **xấp xỉ** bảng chuẩn: khớp tuyệt đối
  * thì phải gọi `colors.get` (thêm một request Google mỗi lần tải thẻ, thêm một điểm lỗi),
- * trong khi màu chỉ dùng làm viền trái — đã quyết định để sau.
+ * trong khi màu chỉ dùng làm viền trái — quyết định không làm (2026-12-17).
  */
 export const EVENT_COLOR_BY_ID: Record<string, string> = {
   "1": "#7986CB", // Lavender

@@ -214,3 +214,10 @@ export interface RangeEventsResponse {
    */
   truncated: boolean;
 }
+
+/** Một lựa chọn `{ id, name }` kèm mô tả: ô chọn không gian / dự án và hộp thoại tìm kiếm. */
+export interface NamedOption {
+  id: string;
+  name: string;
+  description: string;
+}

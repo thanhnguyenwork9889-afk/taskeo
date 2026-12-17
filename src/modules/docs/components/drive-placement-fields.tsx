@@ -1,7 +1,8 @@
 "use client";
 
+import { RotateCw } from "lucide-react";
 import { cx, field } from "@/shared/components/ui/styles";
-import type { NamedOption } from "../services/create-doc-api";
+import type { NamedOption } from "@/shared/types/types";
 import type { DrivePlacement } from "../hooks/use-drive-placement";
 
 // Ô chọn không gian / dự án dùng chung cho hộp thoại tạo tài liệu (T017) và gắn file từ Drive (T018).
@@ -28,6 +29,7 @@ export function DrivePlacementFields({ spaces, placement, disabled }: DrivePlace
     <>
       <SpaceSelect spaces={spaces} value={placement.spaceId} onChange={placement.changeSpace} disabled={disabled} />
       <ProjectSelect projects={placement.projects} value={placement.projectId} onChange={placement.setProjectId} disabled={disabled} />
+      {placement.lost && <LostNotice lost={placement.lost} moved={placement.spaceId !== ""} />}
     </>
   );
 }
@@ -68,5 +70,36 @@ function ProjectSelect({ projects, value, onChange, disabled }: ProjectSelectPro
         ))}
       </select>
     </label>
+  );
+}
+
+const noticeClass = "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900";
+
+function LostNotice({ lost, moved }: { lost: "space" | "project"; moved: boolean }) {
+  const space = moved
+    ? "Không gian đã chọn không còn tồn tại. Đã chuyển sang không gian khác, hãy kiểm tra trước khi tiếp tục."
+    : "Không gian đã chọn không còn tồn tại.";
+  return (
+    <p role="status" className={noticeClass}>
+      {lost === "space" ? space : "Dự án đã chọn không còn tồn tại. Ô Dự án đang để “Không gắn dự án”, hãy kiểm tra trước khi tiếp tục."}
+    </p>
+  );
+}
+
+interface RefreshErrorProps {
+  retrying: boolean;
+  retry: () => void;
+}
+
+/** Tải lại không gian / dự án lỗi: vẫn dùng được danh sách cũ, kèm nút thử lại. */
+export function PlacementRefreshError({ retrying, retry }: RefreshErrorProps) {
+  return (
+    <div role="alert" className={cx(noticeClass, "mb-5 flex items-center justify-between gap-3")}>
+      <span>Không làm mới được danh sách không gian / dự án. Đang hiện danh sách cũ.</span>
+      <button type="button" onClick={retry} disabled={retrying} className="inline-flex shrink-0 items-center gap-1 font-medium underline disabled:cursor-wait disabled:opacity-60">
+        <RotateCw className={cx("h-4 w-4", retrying && "animate-spin")} aria-hidden />
+        {retrying ? "Đang thử lại…" : "Thử lại"}
+      </button>
+    </div>
   );
 }

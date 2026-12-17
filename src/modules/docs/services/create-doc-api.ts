@@ -24,19 +24,6 @@ export const CREATE_FILE_CLIENT_TIMEOUT_MS = 60_000;
 /** `code` của `CreateDocRequestError` khi hết hạn chờ ở client (kèm `status` 0). */
 export const CREATE_DOC_TIMEOUT_CODE = "timeout";
 
-/**
- * Một lựa chọn trong ô không gian / dự án, kèm mô tả.
- *
- * `description` ở đây vì hộp thoại tìm kiếm (T023) tìm cả theo mô tả không gian / dự án và dùng parser
- * `namedOptionsFromBody` cho `GET /api/spaces` + `GET /api/projects`. Ô chọn của hộp thoại tạo tài liệu
- * bỏ qua trường này.
- */
-export interface NamedOption {
-  id: string;
-  name: string;
-  description: string;
-}
-
 export interface CreateFileFormValues {
   name: string;
   kind: DocKind;
@@ -51,32 +38,6 @@ export interface CreateFileBody {
   kind: DocKind;
   spaceId: string;
   projectId?: string;
-}
-
-/** Một hàng `{ id, name }` → lựa chọn; thiếu `id` / `name` hoặc sai kiểu → `null`. */
-function toNamedOption(item: unknown): NamedOption | null {
-  if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string") return null;
-  const description = typeof item.description === "string" ? item.description : "";
-  return { id: item.id, name: item.name, description };
-}
-
-/**
- * `{ data: [{ id, name, description?, ... }] }` → `NamedOption[]`; sai hình dạng → `null`.
- *
- * Đường **đọc**, nên không chặt hơn DB: `name` chỉ cần là chuỗi (không `trim` / `min` / `max`), và
- * `description` thiếu hoặc sai kiểu chỉ thành `""` chứ không làm cả phản hồi sai hình dạng — một
- * hàng lạ không được giết cả hộp thoại (bài học T022). Nơi gọi: `search-api.ts`.
- */
-export function namedOptionsFromBody(body: unknown): NamedOption[] | null {
-  if (!isRecord(body) || !Array.isArray(body.data)) return null;
-  const items: unknown[] = body.data;
-  const options: NamedOption[] = [];
-  for (const item of items) {
-    const option = toNamedOption(item);
-    if (option === null) return null;
-    options.push(option);
-  }
-  return options;
 }
 
 /** `url` là chuỗi nhưng không phải Drive → `null` (bản sao); giá trị khác giữ nguyên để `isDriveFileItem` kiểm. */

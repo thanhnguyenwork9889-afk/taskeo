@@ -12,14 +12,13 @@ import {
   type AttachDialogState,
   type AttachPhase,
 } from "../services/attach-doc-state";
-import type { NamedOption } from "../services/create-doc-api";
 import { DriveConnectPrompt } from "@/modules/auth";
-import { DrivePlacementFields, placementStatusClass } from "./drive-placement-fields";
+import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useAttachDoc, type AttachTarget } from "../hooks/use-attach-doc";
 import { useDrivePlacement } from "../hooks/use-drive-placement";
 import { usePlacementData } from "../hooks/use-placement-data";
-import type { Project } from "@/shared/types/types";
+import type { NamedOption, Project } from "@/shared/types/types";
 
 // Hộp thoại "Gắn file từ Drive" (T018, chế độ configured): chọn không gian / dự án từ workspace, mở Google Picker,
 // tạo lối tắt Drive tới file đã chọn. Component gọi `useViewer()` → phải nằm trong <Suspense>.
@@ -36,10 +35,12 @@ interface DriveAttachDocDialogProps {
 
 export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogProps) {
   const { driveConnected } = useViewer();
-  const { spaces, projects } = usePlacementData({ enabled: driveConnected });
+  const { spaces, projects, refresh } = usePlacementData({ enabled: driveConnected });
   const state = attachDialogState({ driveConnected, spaceCount: spaces.length });
   const { phase, error, choose, cancel } = useAttachDoc({ onDone: onClose });
   const dismissible = canDismissAttach(phase);
+  // Đang chọn / gửi hoặc còn lỗi thì giữ form dù danh sách thành rỗng: lỗi phải hiện, Hủy phải dùng được.
+  const view = state === "no_spaces" && (phase !== "idle" || error !== null) ? "ready" : state;
   // Picker đang mở (iframe đè lên Modal) / đang gửi → không cho Esc / bấm ngoài / Hủy đóng hộp thoại.
   // Đang nạp script / lấy token → đóng được: hủy lượt trước rồi đóng.
   const close = () => {
@@ -50,10 +51,11 @@ export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogP
 
   return (
     <Modal title={TITLE} onClose={close} dismissible={dismissible}>
-      {state === "ready" ? (
+      {view !== "connect" && refresh.failed && <PlacementRefreshError {...refresh} />}
+      {view === "ready" ? (
         <AttachForm request={request} spaces={spaces} projects={projects} phase={phase} error={error} onChoose={choose} onCancel={close} />
       ) : (
-        <DialogStatus state={state} onClose={close} />
+        <DialogStatus state={view} onClose={close} />
       )}
     </Modal>
   );
