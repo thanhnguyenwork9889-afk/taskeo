@@ -145,6 +145,10 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-17), gồm ngoạ
 |---|---|---|---|---|---|---|
 | P1 | `ce1a70d` | timeouts.test.ts | ✅ | ✅ | ✅ | ✅ |
 | P2 | `c335dd9` | deadline / after-response / drive-errors; đột biến 15 chỗ, thêm 1 ca cho chỗ còn xanh và 1 ca "lý do đến trước thắng" (đỏ khi phá) | ✅ | ✅ | ✅ 5691 | ✅ |
+| P3 | `96e1fa5` | 11 ca server + `drive-files.deadline.test.ts`; đột biến đỏ | ✅ | ✅ | ✅ 5779 | ✅ |
+| P4a | `309baa3` | 14 ca route đọc; đột biến đỏ | ✅ | ✅ | ✅ 5779 | ✅ |
+| P4b | `357f70f` | `google-write-routes.test.ts` 26 ca; đột biến đỏ | ✅ | ✅ | ✅ 5779 | ✅ |
+| P5 | `4316e9b` | `api-envelope.test.ts` 26 ca; sửa 10 ca đòi đúng object signal | ✅ | ✅ | ✅ 5779 | ✅ |
 
 ## 4. Review code
 
