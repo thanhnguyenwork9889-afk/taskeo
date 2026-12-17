@@ -331,7 +331,7 @@ describe("đầu vào không hợp lệ không bao giờ ném", () => {
  * `process.env.TZ` giữa phiên (Node 24 nhận ngay, có `expect` khẳng định việc đổi có tác dụng
  * — nếu một runtime nào đó cache ICU thì test này đỏ chứ không âm thầm xanh vô nghĩa) rồi chạy
  * lại cùng một bộ dữ liệu: UTC, UTC+14 (Pacific/Kiritimati) và hai múi giờ nhảy DST đúng
- * 00:00 (Asia/Beirut 29/03, America/Santiago 06/09) — chính các ca mà số học ngày đi qua giờ
+ * 00:00 (Asia/Beirut 31/03/2024, America/Santiago 08/09/2024) — chính các ca mà số học ngày đi qua giờ
  * địa phương (`addDays` của `shared/utils/dates.ts`) phải tự xử lý.
  */
 describe("không phụ thuộc TZ của máy chạy test", () => {
@@ -343,12 +343,21 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
   });
 
   const dstProbes = [
-    ["2026-03-28", 1, "2026-03-29"],
-    ["2026-03-29", 1, "2026-03-30"],
-    ["2026-09-05", 1, "2026-09-06"],
-    ["2026-09-06", 1, "2026-09-07"],
-    ["2026-10-24", 1, "2026-10-25"],
+    ["2024-03-30", 1, "2024-03-31"],
+    ["2024-03-31", 1, "2024-04-01"],
+    ["2024-09-07", 1, "2024-09-08"],
+    ["2024-09-08", 1, "2024-09-09"],
+    ["2024-10-26", 1, "2024-10-27"],
   ] as const;
+
+  // Giữ độ phủ: nếu các ngày dò không còn là ngày nhảy giờ thì ca này đỏ, không âm thầm xanh.
+  it.each([
+    ["Asia/Beirut", 2024, 2, 31],
+    ["America/Santiago", 2024, 8, 8],
+  ] as const)("%s nhảy giờ đúng 00:00 ở ngày dò", (timeZone, year, month, day) => {
+    process.env.TZ = timeZone;
+    expect(new Date(year, month, day).getHours()).toBe(1);
+  });
 
   for (const timeZone of ["UTC", "Pacific/Kiritimati", "Asia/Beirut", "America/Santiago"]) {
     it(`cho cùng kết quả với TZ=${timeZone}`, () => {

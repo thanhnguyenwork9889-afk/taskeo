@@ -271,7 +271,7 @@ Ghi chú dưới đây viết khi các phần này còn chung một thư mục, 
 - **`test/render.tsx`** — (T024) renderInShell: QueryClientProvider ngoài → UIContext trong → Suspense, đúng thứ tự AppShell; đặt được isDemo / driveConnected; trả spy notify / openCreate / openSearch / router
 - **`test/next-navigation.ts`** — (T024) factory mock `next/navigation` (useRouter() thật **ném** nếu không có AppRouterContext); `vi.mock` phải khai ở **từng file test**, không ở setupFiles
 - **`test/jsdom-env.test.tsx`** — (T024) test khói của project `jsdom`: chạy đúng môi trường, matcher jest-dom, cleanup(), stub `scrollIntoView` / `fetch`
-- **`test/time-zone-pin.test.ts`**, **`test/time-zone-pin.dom.test.tsx`** — (T064) giữ việc `vitest.config.mts` ghim `TZ=Asia/Ho_Chi_Minh` ở cả hai project (xem [07](07-workflow.md#hai-tầng-test-từ-t024))
+- **`test/time-zone-pin.test.ts`**, **`test/time-zone-pin.dom.test.tsx`** — (T064) giữ việc `vitest.config.mts` ghim `TZ=Asia/Tokyo` ở cả hai project (xem [07](07-workflow.md#hai-tầng-test-từ-t024))
 - **`test/server-only-stub.ts`** — Có **từ trước T024**: stub rỗng mà `vitest.config.mts` alias gói `server-only` về, để test node import được file trong `server/`
 
 ### scripts
