@@ -1,6 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_FALLBACK_MESSAGE, API_MALFORMED_MESSAGE, ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { API_FALLBACK_MESSAGE, API_MALFORMED_MESSAGE, ApiEnvelopeError, isApiTimeoutError, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
+import {
+  API_READ_TIMEOUT_MESSAGE,
+  API_READ_TIMEOUT_MS,
+  API_WRITE_TIMEOUT_MESSAGE,
+  WORKSPACE_WRITE_TIMEOUT_MS,
+} from "@/shared/constants/timeouts";
 import { ACTIVITY_LIST_MAX, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
   createProjectRequest,
@@ -321,6 +327,79 @@ describe("sendWorkspaceRequest", () => {
     await expect(sendWorkspaceRequest(setTaskStatusRequest("t1", "DONE"), taskReadSchema)).rejects.toBeInstanceOf(
       ApiEnvelopeError,
     );
+  });
+});
+
+describe("hạn chờ (T066)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Ghi lại kết cục của `promise` để biết nó đã xong chưa sau mỗi lần đẩy đồng hồ. */
+  function track(promise: Promise<unknown>) {
+    const outcome: { error?: unknown } = {};
+    promise.catch((error: unknown) => {
+      outcome.error = error;
+    });
+    return outcome;
+  }
+
+  async function expectTimeoutAt(promise: Promise<unknown>, ms: number, message: string) {
+    const outcome = track(promise);
+    await vi.advanceTimersByTimeAsync(ms - 1);
+    expect(outcome.error).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(outcome.error).toMatchObject({ message, status: 0, code: "timeout" });
+    expect(isApiTimeoutError(outcome.error)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  }
+
+  it.each([
+    ["spaces", fetchWorkspaceSpaces],
+    ["projects", fetchWorkspaceProjects],
+    ["tasks", fetchWorkspaceTasks],
+    ["activities", fetchWorkspaceActivities],
+  ])("GET %s treo → quá hạn đọc mặc định", async (_name, fetcher) => {
+    stubHangingFetch();
+    await expectTimeoutAt(fetcher(), API_READ_TIMEOUT_MS, API_READ_TIMEOUT_MESSAGE);
+  });
+
+  it("ghi có schema treo → quá hạn ghi của workspace, câu 'có thể đã được lưu'", async () => {
+    stubHangingFetch();
+    await expectTimeoutAt(
+      sendWorkspaceRequest(setTaskStatusRequest("t1", "DONE"), taskReadSchema),
+      WORKSPACE_WRITE_TIMEOUT_MS,
+      API_WRITE_TIMEOUT_MESSAGE,
+    );
+  });
+
+  it("ghi không schema (DELETE 204) treo → cùng hạn và câu", async () => {
+    stubHangingFetch();
+    await expectTimeoutAt(sendWorkspaceRequest(deleteSpaceRequest("s1")), WORKSPACE_WRITE_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE);
+  });
+
+  it("DELETE trả lỗi nhưng body treo → vẫn kết thúc bằng lỗi quá hạn", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => ({
+        ok: false,
+        status: 409,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+          }),
+      })),
+    );
+    await expectTimeoutAt(sendWorkspaceRequest(deleteProjectRequest("p1")), WORKSPACE_WRITE_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE);
+  });
+
+  it("DELETE xong đúng hạn → không để lại hẹn giờ", async () => {
+    mockFetch(new Response(null, { status: 204 }));
+    await sendWorkspaceRequest(deleteSpaceRequest("s1"));
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
