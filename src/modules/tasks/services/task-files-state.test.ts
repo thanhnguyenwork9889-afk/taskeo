@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs/services/create-doc-api";
+import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import { PickerLoadError } from "@/modules/docs/services/google-picker";
 import {
   ALREADY_ATTACHED_CODE,
@@ -147,9 +147,9 @@ describe("taskFileErrorMessage", () => {
     ["503", err(503), { op: "attach" }],
     ["503 Picker chưa cấu hình", err(503, PICKER_NOT_CONFIGURED_CODE), { op: "attach" }],
     ["401 hết phiên", err(401), { op: "attach" }],
-    ["quá hạn", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" }],
-    ["quá hạn khi bỏ gắn", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" }],
-    ["quá hạn khi tải", err(0, CREATE_DOC_TIMEOUT_CODE), { op: "load" }],
+    ["quá hạn", err(0, API_TIMEOUT_CODE), { op: "attach" }],
+    ["quá hạn khi bỏ gắn", err(0, API_TIMEOUT_CODE), { op: "detach" }],
+    ["quá hạn khi tải", err(0, API_TIMEOUT_CODE), { op: "load" }],
     ["Picker không tải được", new PickerLoadError(), { op: "attach" }],
     ["lỗi khác khi tải", new TypeError("Failed to fetch"), { op: "load" }],
     ["lỗi khác khi gắn", new TypeError("Failed to fetch"), { op: "attach" }],
@@ -202,14 +202,13 @@ describe("taskFileErrorMessage", () => {
 
   it("502 và quá hạn khi gắn nhắc file có thể đã gắn", () => {
     expect(taskFileErrorMessage(err(502), { op: "attach" })).toMatch(/có thể đã được gắn/);
-    expect(taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" })).toMatch(/có thể đã được gắn/);
+    expect(taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "attach" })).toMatch(/có thể đã được gắn/);
   });
 
-  it("quá hạn khi bỏ gắn: không nói có thể đã gắn, nhắc tải lại danh sách (review R3)", () => {
-    const message = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" });
+  it("quá hạn khi bỏ gắn: không nói có thể đã gắn, nói danh sách đang được tải lại (T066)", () => {
+    const message = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "detach" });
     expect(message).not.toMatch(/đã được gắn/);
-    expect(message).toMatch(/Bỏ gắn/);
-    expect(message).toMatch(/tải lại/);
+    expect(message).toMatch(/có thể đã được bỏ gắn/);
   });
 
   it("409 không có code → câu chung của thao tác", () => {
@@ -223,17 +222,17 @@ describe("taskFileErrorMessage", () => {
   });
 
   it("quá hạn khi tải danh sách (T042): câu riêng, không nói gắn / bỏ gắn", () => {
-    expect(taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "load" })).toBe(
+    expect(taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "load" })).toBe(
       "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.",
     );
   });
 
   it("quá hạn khi gắn / bỏ gắn giữ câu cũ, khác câu quá hạn khi tải (T042)", () => {
-    const loadTimeout = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "load" });
-    const attachTimeout = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "attach" });
-    const detachTimeout = taskFileErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE), { op: "detach" });
+    const loadTimeout = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "load" });
+    const attachTimeout = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "attach" });
+    const detachTimeout = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "detach" });
     expect(attachTimeout).toBe("Gắn file quá lâu. File có thể đã được gắn — hãy xem lại danh sách tài liệu liên kết trước khi thử lại.");
-    expect(detachTimeout).toBe("Bỏ gắn file quá lâu. Hãy tải lại danh sách tài liệu liên kết để kiểm tra.");
+    expect(detachTimeout).toBe("Bỏ gắn file quá lâu. File có thể đã được bỏ gắn — danh sách đang được tải lại.");
     expect(attachTimeout).not.toBe(loadTimeout);
     expect(detachTimeout).not.toBe(loadTimeout);
   });

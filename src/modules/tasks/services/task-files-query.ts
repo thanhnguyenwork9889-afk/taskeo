@@ -1,5 +1,4 @@
-import { ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs";
+import { shouldRetryApiQuery } from "@/core/http/api-envelope";
 import type { TaskFileItem } from "@/shared/types/types";
 import { fetchTaskFiles } from "./task-files-api";
 
@@ -14,21 +13,11 @@ export function taskFilesQueryKey(taskId: string) {
   return [TASK_FILES_QUERY_KEY_PREFIX, taskId] as const;
 }
 
-/**
- * `retry` của query danh sách file (T042 · P6). Quá hạn phía client (`ApiEnvelopeError` status 0, code
- * `CREATE_DOC_TIMEOUT_CODE`) không thử lại: `fetchTaskFiles` đã chờ đủ hạn, thử lại chỉ nhân đôi thời gian chờ
- * trước khi hiện khối lỗi. Lỗi khác theo `shouldRetryApiQuery` (4xx không thử lại, 5xx / lỗi mạng tối đa 1 lần).
- */
-export function shouldRetryTaskFilesQuery(failureCount: number, error: unknown): boolean {
-  if (error instanceof ApiEnvelopeError && error.status === 0 && error.code === CREATE_DOC_TIMEOUT_CODE) return false;
-  return shouldRetryApiQuery(failureCount, error);
-}
-
 /** `GET /api/tasks/[id]/files`; quá hạn phía client và 4xx không thử lại, 5xx / lỗi mạng thử lại tối đa 1 lần. */
 export function taskFilesQueryOptions(taskId: string) {
   return {
     queryKey: taskFilesQueryKey(taskId),
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<TaskFileItem[]> => fetchTaskFiles(taskId, signal),
-    retry: shouldRetryTaskFilesQuery,
+    retry: shouldRetryApiQuery,
   };
 }

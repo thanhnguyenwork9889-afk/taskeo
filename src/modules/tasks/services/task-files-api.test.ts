@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs/services/create-doc-api";
+import {
+  API_READ_TIMEOUT_MS,
+  API_TIMEOUT_CODE,
+  API_WRITE_TIMEOUT_MS,
+  GOOGLE_ROUTE_CLIENT_TIMEOUT_MS,
+} from "@/shared/constants/timeouts";
 import { ALREADY_ATTACHED_CODE } from "@/shared/utils/drive-files";
 import { TOO_MANY_FILES_CODE } from "@/modules/tasks/services/task-files";
 import type { TaskFileItem } from "@/shared/types/types";
 import {
-  TASK_FILE_CLIENT_TIMEOUT_MS,
-  TASK_FILE_DETACH_TIMEOUT_MS,
-  TASK_FILES_LOAD_TIMEOUT_MS,
   deleteTaskFile,
   fetchTaskFiles,
   isTaskFileItem,
@@ -60,7 +62,37 @@ async function rejection(promise: Promise<unknown>): Promise<ApiEnvelopeError> {
   throw new Error("expected rejection");
 }
 
+/** fetch giả trả header ngay nhưng đọc body treo cho tới khi signal huỷ. */
+function stubHangingBody(status: number) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<FetchFn>(async (_input, init) => {
+      const json = () =>
+        new Promise<never>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+        });
+      return { ok: status < 400, status, json } as unknown as Response;
+    }),
+  );
+}
+
+/** Lời gọi còn chờ ở `ms - 1`, kết thúc bằng lỗi quá hạn ở đúng `ms`; hẹn giờ được dọn. */
+async function expectTimeoutAt(call: () => Promise<unknown>, ms: number) {
+  vi.useFakeTimers();
+  let settled = false;
+  const failed = rejection(call().finally(() => (settled = true)));
+  await vi.advanceTimersByTimeAsync(ms - 1);
+  expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(settled).toBe(true);
+  const error = await failed;
+  expect(error.status).toBe(0);
+  expect(error.code).toBe(API_TIMEOUT_CODE);
+  expect(vi.getTimerCount()).toBe(0);
+}
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -142,58 +174,34 @@ describe("fetchTaskFiles", () => {
   });
 });
 
-describe("fetchTaskFiles hạn chờ (T042)", () => {
-  it("hạn mặc định 10 s", () => {
-    expect(TASK_FILES_LOAD_TIMEOUT_MS).toBe(10_000);
-  });
-
-  it("fetch treo quá hạn → ApiEnvelopeError status 0, code timeout", async () => {
+describe("fetchTaskFiles hạn chờ (T066)", () => {
+  it("fetch treo → quá hạn đúng API_READ_TIMEOUT_MS", async () => {
     stubHangingFetch();
-    const error = await rejection(fetchTaskFiles("t1", undefined, { timeoutMs: 10 }));
-    expect(error.status).toBe(0);
-    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
+    await expectTimeoutAt(() => fetchTaskFiles("t1"), API_READ_TIMEOUT_MS);
   });
 
-  it("signal ngoài đã huỷ → ném lại lỗi abort, không đổi thành timeout", async () => {
-    const abortError = new DOMException("Đã huỷ", "AbortError");
-    // Hạn chờ đã hết sẵn (không phụ thuộc thứ tự timer thật): cả signal ngoài lẫn hạn chờ đều đã abort.
-    const timeoutSpy = vi
-      .spyOn(AbortSignal, "timeout")
-      .mockImplementation(() => AbortSignal.abort(new DOMException("t", "TimeoutError")));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<FetchFn>(async () => Promise.reject(abortError)),
-    );
-    const controller = new AbortController();
-    controller.abort();
-
-    try {
-      const result = fetchTaskFiles("t1", controller.signal, { timeoutMs: 1 });
-
-      await expect(result).rejects.toBe(abortError);
-      await expect(result).rejects.not.toBeInstanceOf(ApiEnvelopeError);
-      expect(timeoutSpy).toHaveBeenCalledWith(1);
-    } finally {
-      timeoutSpy.mockRestore();
-    }
+  it("đọc body treo → cũng quá hạn", async () => {
+    stubHangingBody(200);
+    await expectTimeoutAt(() => fetchTaskFiles("t1"), API_READ_TIMEOUT_MS);
   });
 
-  it("init.signal truyền cho fetch huỷ khi controller ngoài huỷ", async () => {
+  it("signal của query huỷ → fetch bị huỷ, ném lại lỗi abort gốc", async () => {
     const fake = stubHangingFetch();
     const controller = new AbortController();
+    const reason = new DOMException("Đã huỷ", "AbortError");
 
-    const result = fetchTaskFiles("t1", controller.signal, { timeoutMs: 60_000 });
+    const result = fetchTaskFiles("t1", controller.signal);
     const passed = fake.mock.calls[0][1]?.signal;
     expect(passed?.aborted).toBe(false);
-    controller.abort();
+    controller.abort(reason);
 
     expect(passed?.aborted).toBe(true);
-    await expect(result).rejects.not.toBeInstanceOf(ApiEnvelopeError);
+    await expect(result).rejects.toBe(reason);
   });
 
   it("lỗi mạng khác không bị đổi thành timeout", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(fetchTaskFiles("t1", undefined, { timeoutMs: 1_000 })).rejects.toBeInstanceOf(TypeError);
+    await expect(fetchTaskFiles("t1")).rejects.toBeInstanceOf(TypeError);
   });
 });
 
@@ -230,20 +238,14 @@ describe("postTaskFile", () => {
     expect(error.code).toBe(code);
   });
 
-  it("hạn mặc định 45 s", () => {
-    expect(TASK_FILE_CLIENT_TIMEOUT_MS).toBe(45_000);
-  });
-
-  it("fetch treo quá hạn → ApiEnvelopeError status 0, code timeout", async () => {
+  it("fetch treo → quá hạn đúng hạn của route trong bảng", async () => {
     stubHangingFetch();
-    const error = await rejection(postTaskFile("t1", "f1", { timeoutMs: 10 }));
-    expect(error.status).toBe(0);
-    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
+    await expectTimeoutAt(() => postTaskFile("t1", "f1"), GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/tasks/[id]/files"]);
   });
 
   it("lỗi mạng khác không bị đổi thành timeout", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(postTaskFile("t1", "f1", { timeoutMs: 1_000 })).rejects.toBeInstanceOf(TypeError);
+    await expect(postTaskFile("t1", "f1")).rejects.toBeInstanceOf(TypeError);
   });
 });
 
@@ -260,20 +262,19 @@ describe("deleteTaskFile", () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("hạn mặc định 15 s", () => {
-    expect(TASK_FILE_DETACH_TIMEOUT_MS).toBe(15_000);
+  it("fetch treo → quá hạn đúng API_WRITE_TIMEOUT_MS (review R3)", async () => {
+    stubHangingFetch();
+    await expectTimeoutAt(() => deleteTaskFile("t1", "f1"), API_WRITE_TIMEOUT_MS);
   });
 
-  it("fetch treo quá hạn → ApiEnvelopeError status 0, code timeout (review R3)", async () => {
-    stubHangingFetch();
-    const error = await rejection(deleteTaskFile("t1", "f1", { timeoutMs: 10 }));
-    expect(error.status).toBe(0);
-    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
+  it("phản hồi lỗi mà đọc body treo → cũng quá hạn", async () => {
+    stubHangingBody(500);
+    await expectTimeoutAt(() => deleteTaskFile("t1", "f1"), API_WRITE_TIMEOUT_MS);
   });
 
   it("lỗi mạng khác không bị đổi thành timeout", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(deleteTaskFile("t1", "f1", { timeoutMs: 1_000 })).rejects.toBeInstanceOf(TypeError);
+    await expect(deleteTaskFile("t1", "f1")).rejects.toBeInstanceOf(TypeError);
   });
 
   it("404 → ApiEnvelopeError giữ status, message, code", async () => {

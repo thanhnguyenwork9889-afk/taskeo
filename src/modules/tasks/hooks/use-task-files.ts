@@ -53,9 +53,11 @@ function settleWithin(promise: Promise<unknown>, ms: number): Promise<void> {
 function useRefreshTaskFiles(taskId: string, waitMs: number): () => Promise<void> {
   const queryClient = useQueryClient();
   const invalidate = (queryKey: QueryKey) => Promise.resolve().then(() => queryClient.invalidateQueries({ queryKey }));
+  // Huỷ GET đang chạy trước: khi query chưa có dữ liệu, `invalidateQueries` dùng lại GET gửi trước lượt ghi.
+  const reload = (queryKey: QueryKey) => queryClient.cancelQueries({ queryKey }).then(() => invalidate(queryKey));
   return () => {
     for (const queryKey of workspaceKeysToInvalidate("task-files")) void invalidate(queryKey).catch(() => undefined);
-    return settleWithin(invalidate(taskFilesQueryKey(taskId)), waitMs);
+    return settleWithin(reload(taskFilesQueryKey(taskId)), waitMs);
   };
 }
 

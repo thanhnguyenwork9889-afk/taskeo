@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE } from "@/modules/docs/services/create-doc-api";
+import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import type { TaskFileItem } from "@/shared/types/types";
 import { fetchTaskFiles } from "./task-files-api";
-import { shouldRetryTaskFilesQuery, taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";
+import { taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";
 
 vi.mock("./task-files-api", () => ({ fetchTaskFiles: vi.fn() }));
 
@@ -25,33 +25,16 @@ describe("taskFilesQueryOptions", () => {
     expect(fetchTaskFiles).toHaveBeenCalledWith("t1", signal);
   });
 
-  it("khoá theo id công việc, retry riêng của query file", () => {
+  it("khoá theo id công việc, retry chung của API", () => {
     const options = taskFilesQueryOptions("t1");
     expect(options.queryKey).toEqual(taskFilesQueryKey("t1"));
-    expect(options.retry).toBe(shouldRetryTaskFilesQuery);
+    expect(options.retry).toBe(shouldRetryApiQuery);
   });
 });
 
-describe("shouldRetryTaskFilesQuery", () => {
-  it("quá hạn phía client (status 0 + CREATE_DOC_TIMEOUT_CODE) → không thử lại", () => {
-    const timeout = new ApiEnvelopeError("quá lâu", 0, CREATE_DOC_TIMEOUT_CODE);
-    expect(shouldRetryTaskFilesQuery(0, timeout)).toBe(false);
-  });
-
-  it.each([
-    ["lỗi mạng (TypeError)", new TypeError("Failed to fetch")],
-    ["status 0 không có code quá hạn", new ApiEnvelopeError("mạng", 0)],
-    ["5xx", new ApiEnvelopeError("lỗi máy chủ", 500)],
-    ["401", new ApiEnvelopeError("chưa đăng nhập", 401, "UNAUTHORIZED")],
-  ])("%s → giống hệt shouldRetryApiQuery", (_name, error) => {
-    for (const failureCount of [0, 1]) {
-      expect(shouldRetryTaskFilesQuery(failureCount, error)).toBe(shouldRetryApiQuery(failureCount, error));
-    }
-  });
-
-  it("đúng giá trị mong đợi: 5xx thử lại 1 lần, 401 không thử lại", () => {
-    expect(shouldRetryTaskFilesQuery(0, new ApiEnvelopeError("x", 500))).toBe(true);
-    expect(shouldRetryTaskFilesQuery(1, new ApiEnvelopeError("x", 500))).toBe(false);
-    expect(shouldRetryTaskFilesQuery(0, new ApiEnvelopeError("x", 401))).toBe(false);
+describe("retry của query danh sách file", () => {
+  it("quá hạn phía client → không thử lại", () => {
+    const timeout = new ApiEnvelopeError("quá lâu", 0, API_TIMEOUT_CODE);
+    expect(taskFilesQueryOptions("t1").retry(0, timeout)).toBe(false);
   });
 });

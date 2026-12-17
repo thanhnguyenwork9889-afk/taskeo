@@ -1,5 +1,5 @@
-import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE, PickerLoadError } from "@/modules/docs";
+import { ApiEnvelopeError, isApiTimeoutError } from "@/core/http/api-envelope";
+import { PickerLoadError } from "@/modules/docs";
 
 import {
   ALREADY_ATTACHED_CODE,
@@ -111,7 +111,7 @@ const MESSAGES = {
   detachNotFound: "File này đã được bỏ gắn hoặc không còn trong công việc. Danh sách sẽ được làm mới.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được gắn — ${RECHECK_HINT}.`,
   timeout: `Gắn file quá lâu. File có thể đã được gắn — ${RECHECK_HINT}.`,
-  detachTimeout: "Bỏ gắn file quá lâu. Hãy tải lại danh sách tài liệu liên kết để kiểm tra.",
+  detachTimeout: "Bỏ gắn file quá lâu. File có thể đã được bỏ gắn — danh sách đang được tải lại.",
   loadTimeout: "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.",
   unavailable: "Máy chủ chưa sẵn sàng. Thử lại sau giây lát.",
   pickerNotConfigured: "Google Picker chưa được cấu hình trên máy chủ. Hãy báo quản trị viên đặt khoá API và app ID.",
@@ -150,14 +150,10 @@ function notFoundMessage(code: string | undefined, op: TaskFileOp): string {
   return code === INVALID_TARGET_CODE ? MESSAGES.invalidTarget : MESSAGES.taskNotFound;
 }
 
-function isClientTimeout({ status, code }: ApiEnvelopeError): boolean {
-  return status === 0 && code === CREATE_DOC_TIMEOUT_CODE;
-}
-
 /**
  * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn. Quá hạn chờ phía client
- * có câu riêng cho từng thao tác: tải danh sách (thử lại sau), gắn (có thể đã gắn), bỏ gắn (tải lại để kiểm
- * tra). Status 0 không có code quá hạn (lỗi mạng) → câu chung.
+ * có câu riêng cho từng thao tác: tải danh sách (thử lại sau), gắn (có thể đã gắn), bỏ gắn (có thể đã bỏ
+ * gắn). Status 0 không có code quá hạn (lỗi mạng) → câu chung.
  */
 function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
   const { status, code } = error;
@@ -167,7 +163,7 @@ function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFile
   if (status === 401) return MESSAGES.unauthorized;
   if (status === 429) return MESSAGES.rateLimited;
   if (status === 503) return code === PICKER_NOT_CONFIGURED_CODE ? MESSAGES.pickerNotConfigured : MESSAGES.unavailable;
-  if (isClientTimeout(error)) return TIMEOUT_MESSAGES[op];
+  if (isApiTimeoutError(error)) return TIMEOUT_MESSAGES[op];
   return op === "attach" && status === 502 ? MESSAGES.drive : null;
 }
 

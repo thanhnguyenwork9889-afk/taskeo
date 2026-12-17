@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import type { PickedFile } from "@/modules/docs/hooks/use-drive-picker";
+import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS, API_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import type { Task, TaskFileItem } from "@/shared/types/types";
 import {
   callsTo,
@@ -120,6 +121,23 @@ function setupPicker() {
   const hook = renderHook(() => usePickTaskFile(TASK, { onAttached }), { wrapper: shell.wrapper });
   return { ...shell, ...hook, invalidate, onAttached };
 }
+
+/** fetch giả treo tới khi signal abort (như trình duyệt). */
+const hang: FetchHandler = (_url, init) =>
+  new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+  });
+
+/** Cho hẹn giờ đúng `ms` chạy ngay (không dùng fake timers, docs/07); `afterEach` gỡ. */
+function expireAtOnce(ms: number) {
+  const original = globalThis.setTimeout;
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, delay?: number) =>
+    original(run, delay === ms ? 0 : delay)) as typeof setTimeout);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 beforeEach(() => {
   resetFakePicker();
@@ -347,6 +365,50 @@ describe("useTaskFiles", () => {
 
     expect(result.current.pending).toBe(false);
     expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(0);
+  });
+});
+
+describe("useTaskFiles quá hạn (T066)", () => {
+  const ATTACH_TIMEOUT =
+    "Gắn file quá lâu. File có thể đã được gắn — hãy xem lại danh sách tài liệu liên kết trước khi thử lại.";
+  const DETACH_TIMEOUT = "Bỏ gắn file quá lâu. File có thể đã được bỏ gắn — danh sách đang được tải lại.";
+
+  it.each([
+    ["attach", GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/tasks/[id]/files"], [], [FILE], ATTACH_TIMEOUT],
+    ["detach", API_WRITE_TIMEOUT_MS, [FILE], [], DETACH_TIMEOUT],
+  ] as const)("%s quá hạn → báo đúng câu và danh sách được tải lại", async (op, ms, before, after, message) => {
+    let gets = 0;
+    const get: FetchHandler = () => jsonResponse({ data: { files: (gets += 1) === 1 ? before : after } });
+    taskFilesRoutes({ get, post: hang, del: hang });
+    const { result, notify } = setupFiles();
+    await waitFor(() => expect(result.current.query.data).toEqual(before));
+    expireAtOnce(ms);
+
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await (op === "attach" ? result.current.attach(FILE.driveFileId, FILE.name) : result.current.detach(FILE));
+    });
+
+    expect(ok).toBe(false);
+    expect(notify).toHaveBeenCalledWith(message);
+    expect(gets).toBe(2);
+    await waitFor(() => expect(result.current.query.data).toEqual(after));
+  });
+
+  it("GET đầu chưa về mà gắn quá hạn → bỏ GET cũ, tải lại danh sách mới", async () => {
+    let gets = 0;
+    const get: FetchHandler = (url, init) => ((gets += 1) === 1 ? hang(url, init) : jsonResponse({ data: { files: [FILE] } }));
+    taskFilesRoutes({ get, post: hang });
+    const { result } = setupFiles();
+    await waitFor(() => expect(gets).toBe(1));
+    expireAtOnce(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/tasks/[id]/files"]);
+
+    await act(async () => {
+      await result.current.attach(FILE.driveFileId, FILE.name);
+    });
+
+    expect(gets).toBe(2);
+    await waitFor(() => expect(result.current.query.data).toEqual([FILE]));
   });
 });
 
