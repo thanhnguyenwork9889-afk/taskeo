@@ -11,8 +11,10 @@ import {
   isDriveFileUnavailable,
   isDriveRateLimitReason,
   isInvalidGrantError,
+  isRequestAbortedError,
   isSilentDriveError,
 } from "./drive-errors";
+import { RequestAbortedError } from "./deadline";
 import { GoogleScopeMissingError } from "./granted-scopes";
 import { GOOGLE_SCOPES } from "./scopes";
 
@@ -519,4 +521,33 @@ describe("token không giải mã được (TokenDecryptError)", () => {
     expect(unknown).toEqual({ error: "TypeError" });
     expect(google).toEqual({ error: "GaxiosError", status: 500 });
   });
+});
+
+describe("request bị bỏ (RequestAbortedError)", () => {
+  it("lỗi thật → aborted, khác timeout", () => {
+    expect(classifyDriveError(new RequestAbortedError())).toEqual({ kind: "aborted", name: "RequestAbortedError" });
+    expect(isRequestAbortedError(new RequestAbortedError())).toBe(true);
+    expect(driveErrorLogFields(new RequestAbortedError())).toEqual({ error: "RequestAbortedError" });
+  });
+
+  it("GaxiosError bọc lỗi (code chép từ cause) → aborted, không lộ config", () => {
+    const info = classifyDriveError(gaxiosLike({ symbol: true, code: new RequestAbortedError().code }));
+    expect(info).toEqual({ kind: "aborted", name: "RequestAbortedError" });
+    expectNoSecrets(info);
+  });
+
+  it("không silent (không bao giờ thành not_connected) và không phải revoked / google", () => {
+    const error = new RequestAbortedError();
+    expect(isSilentDriveError(classifyDriveError(error).kind)).toBe(false);
+    expect(isInvalidGrantError(error)).toBe(false);
+    expect(isDriveFileUnavailable(error)).toBe(false);
+    expect(driveErrorReason(error)).toBeUndefined();
+  });
+
+  it.each([null, undefined, "RequestAbortedError", new DOMException("x", "AbortError"), new Error("x")])(
+    "lỗi khác %# → false",
+    (value) => {
+      expect(isRequestAbortedError(value)).toBe(false);
+    },
+  );
 });

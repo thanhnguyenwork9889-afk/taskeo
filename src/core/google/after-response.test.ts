@@ -9,6 +9,7 @@ vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("../monitoring/report-server-error", () => ({ reportServerError: mocks.report }));
 
 import { keepAliveAfterResponse } from "./after-response";
+import { remainingGoogleDeadlineMs, runWithDeadline, withGoogleDeadline } from "./deadline";
 
 const CONTEXT = "Việc nền thất bại";
 const OUTSIDE_SCOPE = "`after` was called outside a request scope. Read more: https://nextjs.org/docs/messages/x";
@@ -88,6 +89,31 @@ describe("keepAliveAfterResponse", () => {
       expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, CONTEXT);
     } finally {
       process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("task chạy ngoài ngữ cảnh hạn của request: không bị hạn hay signal của request cắt", async () => {
+    vi.useFakeTimers();
+    try {
+      const request = new AbortController();
+      let remaining: number | undefined = -1;
+      let outcome: unknown;
+
+      const returned = withGoogleDeadline(100, request.signal, () =>
+        keepAliveAfterResponse(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          remaining = remainingGoogleDeadlineMs();
+          outcome = await runWithDeadline(async () => "dọn xong", 1_000, "hết hạn");
+        }, CONTEXT),
+      );
+      request.abort();
+      await vi.advanceTimersByTimeAsync(500);
+      await returned;
+
+      expect(remaining).toBeUndefined();
+      expect(outcome).toEqual({ ok: true, value: "dọn xong" });
+    } finally {
+      vi.useRealTimers();
     }
   });
 

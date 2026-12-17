@@ -93,6 +93,9 @@ function isApiUnauthorizedError(error: unknown, tokenUrl: string): boolean {
  * OAuth2 client của Google theo user, chỉ dùng phía server.
  *
  * - googleapis tự refresh access token khi hết hạn; sự kiện "tokens" lưu token mới vào DB.
+ * - Request refresh token **không nhận** `AbortSignal` của lời gọi (google-auth-library), nên hạn
+ *   tổng và `request.signal` (`deadline.ts`) không huỷ được nó: nơi gọi trả về ngay, request refresh
+ *   có thể còn chạy nền, chỉ bị `GOOGLE_HTTP_TIMEOUT_MS` chặn ở từng lần thử.
  * - Response interceptor (`rejected`), luôn ném lại **lỗi gốc**:
  *   - `invalid_grant` (cả lúc refresh, vì request refresh cũng đi qua `client.transporter`): bắt
  *     đầu xoá token (một lần cho mỗi client, qua `clearRevokedGoogleTokens`) nhưng **không chờ**

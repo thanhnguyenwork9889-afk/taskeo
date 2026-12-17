@@ -8,6 +8,9 @@ import "server-only";
  *   `TOKEN_ENCRYPTION_KEY` bị đổi, hoặc dữ liệu hỏng). **Không** silent, **không** coi là
  *   `not_connected` và không xoá token (đặt nhầm khoá sẽ ngắt Google của mọi người dùng); route trả
  *   lỗi như `unknown`, log có thêm `kind` + `hint`.
+ * - `aborted`: request bị client bỏ (`RequestAbortedError` của `deadline.ts`). Không phải quá hạn,
+ *   không phải lỗi của Google, **không** coi là `not_connected` (không nằm trong `isSilentDriveError`
+ *   vì các service đổi nhóm đó thành `not_connected`).
  * - `timeout`, `google` (lỗi gaxios khác), `unknown`.
  */
 export type DriveErrorKind =
@@ -16,6 +19,7 @@ export type DriveErrorKind =
   | "revoked"
   | "decrypt_failed"
   | "timeout"
+  | "aborted"
   | "google"
   | "unknown";
 
@@ -28,6 +32,8 @@ export interface DriveErrorInfo {
 /** Symbol gaxios 8 gắn lên mọi GaxiosError: `Symbol.for(\`${pkg.name}-gaxios-error\`)`. */
 const GAXIOS_ERROR_SYMBOL = Symbol.for("gaxios-gaxios-error");
 const TIMEOUT_NAMES = new Set(["TimeoutError", "AbortError"]);
+/** `name` và `code` của `RequestAbortedError`; nhận theo chuỗi như các lớp lỗi khác ở đây. */
+const REQUEST_ABORTED = "RequestAbortedError";
 /** Mã lỗi OAuth (RFC 6749 §5.2) Google trả khi refresh token bị thu hồi / hết hạn. */
 const INVALID_GRANT = "invalid_grant";
 
@@ -68,6 +74,7 @@ function classify(error: unknown): DriveErrorInfo {
   if (name === "TokenDecryptError") return { kind: "decrypt_failed", name };
 
   const code = readString(error, "code");
+  if (name === REQUEST_ABORTED || code === REQUEST_ABORTED) return { kind: "aborted", name: REQUEST_ABORTED };
   if (name && TIMEOUT_NAMES.has(name)) return { kind: "timeout", name };
   if (code && TIMEOUT_NAMES.has(code)) return { kind: "timeout", name: code };
 
@@ -129,6 +136,11 @@ export function driveErrorLogFields(error: unknown): DriveErrorLogFields {
  */
 export function isInvalidGrantError(error: unknown): boolean {
   return classifyDriveError(error).kind === "revoked";
+}
+
+/** Lỗi do client bỏ request (kể cả khi GaxiosError bọc lại). Hàm thuần, không bao giờ ném. */
+export function isRequestAbortedError(error: unknown): boolean {
+  return classifyDriveError(error).kind === "aborted";
 }
 
 /**
