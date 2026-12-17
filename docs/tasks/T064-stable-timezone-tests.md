@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T064-stable-timezone-tests` |
 | Tạo từ | `develop` @ `4b1a149` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T98** "Ổn định test múi giờ: ghim TZ trong vitest.config.ts, đổi mốc tzdata tương lai sang mốc lịch sử" (ghi chú: từ T37, T41).
@@ -71,7 +71,11 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-17) 
 | P3 | `1af238d` | `time-zone.test.ts`: mốc DST sang 2024, thêm khẳng định canh; phá tạm nguồn đỏ 5 / 7 / 22 ca | ✅ | ✅ \* | ✅ 212 / 5613 | ✅ |
 | P4 | `8ce09f5` | `calendar-events.test.ts`, `dates.test.ts`: ca NY sang 2024; mốc trước 10/03 đỏ 3 ca, phá `startOfLocalDayIso` đỏ 7 ca | ✅ | ✅ \* | ✅ 212 / 5613 | ✅ |
 | P5 | `312cdb1` | `calendar/events/route.test.ts`: tuần DST 2024-03-04..10; phá tạm `rangeInTimeZone` (cộng độ dài cố định) → đỏ `05:00Z` thay vì `04:00Z` | ✅ | ✅ \* | ✅ 212 / 5613 | ✅ |
+| P6 | `4c31944` | — (`docs/07`, `docs/04`) | — | — | — | — |
+| P7 | — | `npm test` 212 / 5613 xanh với `TZ` ngoài shell = UTC, America/Los_Angeles, Pacific/Kiritimati; quét mốc từ 2026 | ✅ | ✅ \* | ✅ | ✅ |
 
 Ghi chú cho P2 / P7: theo agent làm P1, Git Bash không truyền `TZ=Asia/Ho_Chi_Minh` sang node (`process.env.TZ` thành `undefined`); đặt `$env:TZ` bằng PowerShell khi nghiệm thu.
 
 \* `npm run lint` nguyên bản đỏ / hết bộ nhớ vì eslint quét worktree sót `.claude/worktrees/vigilant-gagarin-44ba95` (ngoài nhánh này); `npx eslint . --ignore-pattern ".claude/worktrees/**"` thoát 0. `process.versions.tz` = 2025b.
+
+Quét mốc từ 2026 (P7): các ngày còn lại cạnh zone có DST chỉ là sự kiện cả ngày / ngày lịch (`calendar-events.test.ts`), kỳ vọng tính lúc chạy (`calendar/today/route.test.ts`, `it.each` ở `dates.test.ts`), query key, hoặc đổi ngày với offset âm bất kỳ (`task-record`, `project-record`); không còn kỳ vọng theo luật DST 2026+.
