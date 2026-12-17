@@ -11,14 +11,38 @@ Nguồn: không có dòng trong sheet (người dùng yêu cầu trong chat).
 
 ## 1. Docs – yêu cầu
 
-**Mục tiêu:** không chừa việc để sau; mọi việc phải giải quyết hết trong một task của sheet.
+**Mục tiêu:** không chừa việc để sau; mọi việc phải giải quyết hết trong một task. Áp dụng ngay cho việc dở của T064.
 
-**Phạm vi:** `.claude/rules/no-deferred-work.md` (mới), `.claude/skills/task/SKILL.md`, `docs/07-workflow.md`, `docs/tasks/_template.md`.
+**Phạm vi:**
+- Luật `.claude/rules/no-deferred-work.md`; đồng bộ skill `/task`, `docs/07`, mẫu nhiệm vụ, mẫu PR.
+- Việc dở của T064: eslint bỏ qua `.claude/worktrees/`; mốc dò DST 2026 → 2024 ở `calendar-window.test.ts`; ca `Antarctica/Troll`; ghim TZ `Asia/Tokyo` thay `Asia/Ho_Chi_Minh`.
+- Phát hiện review: câu sai ở `docs/03`, dòng lỗi thời ở `docs/tasks/README.md`.
 
 **Ngoài phạm vi:** file nhiệm vụ đã `done` và ghi chú cũ trong sheet (hồ sơ lịch sử).
 
 **Tiêu chí nghiệm thu:**
 - [x] Luật nằm trong `.claude/rules/`.
-- [x] Skill, `docs/07` và mẫu nhiệm vụ không còn chỗ nào cho phép hoãn phát hiện.
+- [x] Skill, `docs/07`, mẫu nhiệm vụ và mẫu PR không còn chỗ nào cho phép hoãn phát hiện.
+- [x] `npm run lint` nguyên bản xanh.
+- [x] `typecheck`, `test`, `build` xanh; `test` xanh cả khi shell đặt `TZ=UTC`.
 
-Chỉ đổi tài liệu, người dùng giao trực tiếp nên không lập kế hoạch phần và không chạy reviewer; 4 lệnh không chạy.
+## 2. Kế hoạch từng phần
+
+Người dùng giao trực tiếp trong chat ("Dọn hết rồi push", 2026-12-17) nên không lập kế hoạch riêng.
+
+## 3. Thực hiện + kiểm thử
+
+Commit `2922483` (luật), `e673193` (việc dở T064). Test canh TZ đỏ trước khi đổi sang `Asia/Tokyo`.
+
+## 4–6. Review
+
+- Vòng 1 (`layer-reviewer`, `typescript-reviewer`): 1 HIGH (mẫu PR), 3 MEDIUM (file nhiệm vụ, "chưa kiểm" ở lượt B, mẫu nhiệm vụ), vài LOW → sửa ở `882a8c0`.
+- Vòng 2 (trên diff sửa): chỉ LOW (ca canh DST, cách ghi "sai" trong skill, chú thích backlog và chú thích ca test) → sửa hết ở commit kế tiếp, kiểm bằng 4 lệnh.
+
+## 7. Final
+
+**Tóm tắt:** thêm luật không chừa việc để sau và đồng bộ quy trình; dọn bốn việc dở của T064.
+
+**Còn việc dở:** chờ người dùng quyết các ghi chú "để sau" có từ trước trong `docs/02` và `docs/06`.
+
+**Pull Request:** điền khi mở PR

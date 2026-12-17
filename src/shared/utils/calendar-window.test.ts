@@ -331,7 +331,7 @@ describe("đầu vào không hợp lệ không bao giờ ném", () => {
  * `process.env.TZ` giữa phiên (Node 24 nhận ngay, có `expect` khẳng định việc đổi có tác dụng
  * — nếu một runtime nào đó cache ICU thì test này đỏ chứ không âm thầm xanh vô nghĩa) rồi chạy
  * lại cùng một bộ dữ liệu: UTC, UTC+14 (Pacific/Kiritimati) và hai múi giờ nhảy DST đúng
- * 00:00 (Asia/Beirut 31/03/2024, America/Santiago 08/09/2024) — chính các ca mà số học ngày đi qua giờ
+ * 00:00 (Asia/Beirut 31/03/2024, America/Santiago 08/09/2024; thêm ngày Beirut lùi giờ 26/10/2024) — chính các ca mà số học ngày đi qua giờ
  * địa phương (`addDays` của `shared/utils/dates.ts`) phải tự xử lý.
  */
 describe("không phụ thuộc TZ của máy chạy test", () => {
@@ -344,9 +344,9 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
 
   // Ngày nhảy giờ đem đi dò, kèm ngày trước / sau viết tay (không tính bằng chính hàm đang test).
   const DST_DAYS = [
-    { zone: "Asia/Beirut", prev: "2024-03-30", day: "2024-03-31", next: "2024-04-01", hours: 23 },
-    { zone: "America/Santiago", prev: "2024-09-07", day: "2024-09-08", next: "2024-09-09", hours: 23 },
-    { zone: "Asia/Beirut", prev: "2024-10-25", day: "2024-10-26", next: "2024-10-27", hours: 25 },
+    { zone: "Asia/Beirut", prev: "2024-03-30", day: "2024-03-31", next: "2024-04-01", hours: 23, startsAt: 1 },
+    { zone: "America/Santiago", prev: "2024-09-07", day: "2024-09-08", next: "2024-09-09", hours: 23, startsAt: 1 },
+    { zone: "Asia/Beirut", prev: "2024-10-25", day: "2024-10-26", next: "2024-10-27", hours: 25, startsAt: 0 },
   ] as const;
   const dstProbes = DST_DAYS.flatMap(({ prev, day, next }) => [
     [prev, 1, day] as const,
@@ -354,12 +354,14 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
   ]);
 
   // Giữ độ phủ: ngày dò không còn là ngày nhảy giờ thì ca này đỏ, không âm thầm xanh.
-  it.each(DST_DAYS)("$zone: $day dài $hours giờ", ({ zone, day, next, hours }) => {
+  it.each(DST_DAYS)("$zone: $day dài $hours giờ", ({ zone, day, next, hours, startsAt }) => {
     process.env.TZ = zone;
     const midnight = (date: string) => {
       const [year, month, dayOfMonth] = date.split("-").map(Number);
       return new Date(year, month - 1, dayOfMonth).getTime();
     };
+    // Nhảy tới đúng 00:00: nửa đêm không tồn tại, ngày bắt đầu lúc 01:00.
+    expect(new Date(midnight(day)).getHours()).toBe(startsAt);
     expect((midnight(next) - midnight(day)) / 3_600_000).toBe(hours);
   });
 

@@ -86,7 +86,7 @@ Chạy song song trên `git diff develop...HEAD`:
 - `typescript-reviewer` (khi có file `.ts` / `.tsx` đổi)
 - `security-reviewer` khi diff đụng auth, token, `src/core/google`, `src/core/crypto.ts`, `src/app/api`, Prisma, hay xử lý input người dùng
 
-Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). Tự kiểm tra lại phát hiện nào nghi ngờ bằng cách đọc code; phát hiện sai thì ghi "bỏ qua: không tái hiện được" ở bước 5. Commit `docs(T<số>): code review findings`. *Trạng thái* = `5-fix`.
+Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). Tự kiểm tra lại phát hiện nào nghi ngờ bằng cách đọc code; phát hiện sai thì ghi "sai: <bằng chứng>" ở bước 5. Commit `docs(T<số>): code review findings`. *Trạng thái* = `5-fix`.
 
 ## Bước 5 · Fix bug
 
