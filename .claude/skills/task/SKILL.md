@@ -90,7 +90,7 @@ Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). T�
 
 ## Bước 5 · Fix bug
 
-- Sửa mọi CRITICAL và HIGH; MEDIUM sửa nếu nhỏ và trong phạm vi; LOW ghi lại để sau.
+- Sửa **mọi** phát hiện (CRITICAL, HIGH, MEDIUM, LOW) theo `.claude/rules/no-deferred-work.md`; chỉ bỏ phát hiện sai, ghi bằng chứng. Không chừa việc để sau.
 - Giao sửa cho agent phụ trách vùng file đó, kèm mã phát hiện và mô tả. Rồi `verifier`.
 - Ghi bảng mục 5. Commit `fix(T<số>): address review findings`. *Trạng thái* = `6-rereview`.
 - Không có gì cần sửa → ghi "Không có phát hiện cần sửa" và sang bước 7.
@@ -99,7 +99,7 @@ Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). T�
 
 Chạy lại đúng các reviewer ở bước 4 trên diff của bước 5 (`git diff <commit trước bước 5>..HEAD`). Ghi vào mục 6.
 
-- Còn CRITICAL / HIGH → quay lại bước 5. Tối đa **2 vòng**; quá thì dừng, báo người dùng những gì còn lại và hỏi hướng xử lý.
+- Còn phát hiện chưa sửa (mọi mức) → quay lại bước 5. Tối đa **2 vòng**; quá thì dừng, báo người dùng những gì còn lại và hỏi hướng xử lý.
 - Sạch → *Trạng thái* = `7-final`.
 
 ## Bước 7 · Final (qua Pull Request)
@@ -199,7 +199,7 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    - `-d` từ chối dù bước 2 đã xác nhận → báo, hỏi người dùng trước khi `-D`.
    - Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
 6. **Cập nhật sheet nhiệm vụ** (khi dòng *Nguồn* của file nhiệm vụ trỏ tới sheet):
-   - *Trạng thái* = `Xong`; *Ghi chú* viết lại theo mẫu `Task T<số> trong code, đã merge vào develop qua PR #N (<hash merge 7 ký tự>). <đã làm gì>. <đã kiểm gì>. Để sau: …`.
+   - *Trạng thái* = `Xong`; *Ghi chú* viết lại theo mẫu `Task T<số> trong code, đã merge vào develop qua PR #N (<hash merge 7 ký tự>). <đã làm gì>. <đã kiểm gì>.` (không có phần "Để sau").
    - Tiêu chí "chờ PR": đối chiếu lại (sau merge, trên production) nếu làm được ngay; kết quả — hoặc "chưa kiểm" — ghi vào *Ghi chú* và báo cáo cuối lượt.
    - Không sửa file nhiệm vụ hay README ở lượt này (hash merge và link PR còn thiếu chỉ ghi vào sheet); kết quả nêu trong báo cáo cuối lượt.
    - Sửa không được (không có docs connector, `update` bị từ chối, không tìm thấy dòng) → đưa người dùng nội dung ô D và I để tự dán; chưa đưa nội dung đó thì chưa coi nhiệm vụ là xong.
