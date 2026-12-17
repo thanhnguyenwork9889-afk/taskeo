@@ -51,6 +51,8 @@ Khi nhiệm vụ đổi kiến trúc, API, biến môi trường hay scope Googl
 
 Quy tắc viết test:
 
+- **Múi giờ được ghim** (từ T064): `vitest.config.mts` đặt `TZ=Asia/Ho_Chi_Minh` cho cả hai project, đè cả `TZ` của shell. Test cần múi giờ khác thì tự đổi `process.env.TZ` rồi khôi phục. Vì mọi máy chạy ở +07, code chỉ đúng ở +07 sẽ không bị lộ: logic phụ thuộc múi giờ phải có ca chạy ở múi giờ khác.
+- **Kỳ vọng theo luật DST dùng mốc đã qua** (hiện dùng 2024). Luật giờ của mốc tương lai, hoặc vừa qua, còn có thể đổi ở bản tzdata sau và làm test đỏ dù code đúng.
 - **Tách được thành hàm thuần thì vẫn tách**, và test nó ở `.test.ts`. Tầng `jsdom` không làm việc đó
   thừa — nó chỉ phủ phần **không** tách ra được.
 - `.test.tsx` **phải** nằm trong `src/`. Đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ
