@@ -5,8 +5,9 @@
 // Mọi phép tính ngày đi qua `addIsoDays` / `isoDaysBetween` của `calendar-window.ts` (nền
 // `Date.UTC`), nên kết quả không phụ thuộc `TZ` của máy chạy. Ở đây không có số học ngày riêng.
 
+import { dayEventRank, eventOnDay } from "@/shared/utils/calendar-events";
 import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/calendar-window";
-import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
+import type { CalendarDayEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
 
 /** Số sự kiện tối đa một ô hiển thị; phần còn lại chỉ đếm vào `hiddenCount` (`+N`). */
 export const CELL_EVENT_LIMIT = 3;
@@ -19,13 +20,16 @@ export interface CalendarCell {
   isToday: boolean;
 }
 
+/** Bản sao của sự kiện nhìn từ ngày của ô (`eventOnDay`). */
+export type CalendarCellEvent = CalendarRangeEvent & CalendarDayEvent;
+
 /** Sự kiện của một ô sau khi cắt theo hạn hiển thị. */
 export interface CalendarDayEvents {
-  events: CalendarRangeEvent[];
+  events: CalendarCellEvent[];
   hiddenCount: number;
 }
 
-const NO_EVENTS: CalendarRangeEvent[] = [];
+const NO_EVENTS: CalendarCellEvent[] = [];
 Object.freeze(NO_EVENTS);
 
 /**
@@ -75,13 +79,19 @@ function compareText(a: string, b: string): number {
 }
 
 /**
- * Thứ tự hiển thị trong một ô: sự kiện cả ngày lên trước, rồi `start` tăng dần, rồi `title`,
- * rồi `id`. Bốn khoá nên là **thứ tự toàn phần**: cùng tập sự kiện luôn ra cùng dãy, kể cả khi
+ * Thứ tự hiển thị trong một ô: sự kiện cả ngày (gồm ngày giữa của sự kiện nhiều ngày), rồi sự
+ * kiện kết thúc trong ngày (mốc của nó là đầu ngày), rồi sự kiện có giờ theo `start`; hoà thì
+ * `title`, rồi `id`. Đây là **thứ tự toàn phần**: cùng tập sự kiện luôn ra cùng dãy, kể cả khi
  * đầu vào đảo thứ tự.
  */
-function compareCellEvents(a: CalendarRangeEvent, b: CalendarRangeEvent): number {
-  const allDayFirst = Number(b.allDay === true) - Number(a.allDay === true);
-  return allDayFirst || compareText(a.start, b.start) || compareText(a.title, b.title) || compareText(a.id, b.id);
+function compareCellEvents(a: CalendarCellEvent, b: CalendarCellEvent): number {
+  const startOnDay = (event: CalendarCellEvent) => (event.endsToday === true ? "" : event.start);
+  return (
+    dayEventRank(a) - dayEventRank(b) ||
+    compareText(startOnDay(a), startOnDay(b)) ||
+    compareText(a.title, b.title) ||
+    compareText(a.id, b.id)
+  );
 }
 
 /**
@@ -112,16 +122,17 @@ function collectByDay(
   events: readonly CalendarRangeEvent[],
   dates: readonly ISODate[],
   windowFrom: ISODate,
-): Map<ISODate, CalendarRangeEvent[]> {
-  const buckets = new Map<ISODate, CalendarRangeEvent[]>();
+): Map<ISODate, CalendarCellEvent[]> {
+  const buckets = new Map<ISODate, CalendarCellEvent[]>();
   for (const event of events) {
     const span = spanInWindow(event, windowFrom, dates.length);
     if (span === null) continue;
     for (let offset = span.from; offset <= span.to; offset += 1) {
       const date = dates[offset] ?? windowFrom;
+      const onDay = eventOnDay(event, date);
       const bucket = buckets.get(date);
-      if (bucket === undefined) buckets.set(date, [event]);
-      else bucket.push(event);
+      if (bucket === undefined) buckets.set(date, [onDay]);
+      else bucket.push(onDay);
     }
   }
   return buckets;
@@ -139,13 +150,8 @@ function collectByDay(
  * Map **chỉ có key cho ngày có sự kiện**: ngày trống không có key, nơi vẽ dùng
  * `?? EMPTY_DAY_EVENTS`. Không sửa `events` và không sửa phần tử nào của nó.
  *
- * **Hạn chế đã biết (để sau, ngoài phạm vi T021):** mọi ô nhận đúng cùng một object sự kiện,
- * nên ô không biết mình là ngày đầu / ngày giữa / ngày cuối của sự kiện. Với sự kiện **có giờ**
- * kéo dài nhiều ngày, ô giữa và ô cuối vẫn mang `start` là giờ bắt đầu của **ngày đầu** (một
- * sự kiện 22:00 → hết tuần hiện "22:00" ở mọi ô) và `compareCellEvents` cũng xếp theo chuỗi đó,
- * nên nó rơi xuống dưới các sự kiện buổi sáng của những ngày sau. Sửa đúng cần một kiểu riêng
- * cho "sự kiện trong một ô" (vị trí trong khoảng + nhãn theo vị trí), kéo theo `event-chip.tsx`
- * và thứ tự trong ô — chưa làm ở nhiệm vụ này.
+ * Sự kiện có giờ kéo nhiều ngày vào mỗi ô bằng một bản sao theo `eventOnDay` (giờ bắt đầu /
+ * "Cả ngày" / "đến HH:mm").
  */
 export function eventsByDay(
   events: readonly CalendarRangeEvent[],

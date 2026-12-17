@@ -307,3 +307,41 @@ describe("eventsByDay", () => {
     }
   });
 });
+
+describe("eventsByDay · sự kiện có giờ kéo nhiều ngày", () => {
+  const long = Object.freeze(
+    makeEvent({ id: "long", date: "2026-12-01", endDate: "2026-12-03", start: "22:00", end: "09:00" }),
+  );
+  const morning = (date: ISODate) => makeEvent({ id: `m-${date}`, date, start: "08:00" });
+  const allDayEvent = makeEvent({
+    id: "off",
+    date: "2026-12-03",
+    start: "Cả ngày",
+    end: "",
+    title: "Nghỉ",
+    allDay: true,
+  });
+
+  it("mỗi ô mang nhãn theo vị trí, không sửa object gốc", () => {
+    const byDay = eventsByDay([long], WEEK);
+    const cell = (date: ISODate) => byDay.get(date)?.events[0];
+    expect(cell("2026-12-01")).toMatchObject({ start: "22:00" });
+    expect(cell("2026-12-02")).toMatchObject({ allDay: true, start: "Cả ngày" });
+    expect(cell("2026-12-03")).toMatchObject({ endsToday: true, end: "09:00" });
+    expect(long.start).toBe("22:00");
+  });
+
+  it("ô ngày giữa xếp như cả ngày; ô ngày cuối sau cả ngày và trước giờ khác", () => {
+    const early = makeEvent({ id: "zero", date: "2026-12-03", start: "00:00", title: "A" });
+    const byDay = eventsByDay([morning("2026-12-02"), long, early, allDayEvent], WEEK);
+    expect(idsOf(byDay, "2026-12-02")).toEqual(["long", "m-2026-12-02"]);
+    expect(idsOf(byDay, "2026-12-03")).toEqual(["off", "long", "zero"]);
+  });
+
+  it("bắt đầu trước cửa sổ lưới: ô đầu cửa sổ là ngày giữa, không hiện giờ bắt đầu", () => {
+    const before = makeEvent({ id: "b", date: "2026-11-28", endDate: "2026-12-01", start: "22:00", end: "09:00" });
+    const byDay = eventsByDay([before], WEEK);
+    expect(byDay.get("2026-11-30")?.events[0]).toMatchObject({ allDay: true });
+    expect(byDay.get("2026-12-01")?.events[0]).toMatchObject({ endsToday: true });
+  });
+});

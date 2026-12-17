@@ -17,7 +17,8 @@ import {
   toRangeCalendarEvents,
   toTodayCalendarEvents,
 } from "@/shared/utils/calendar-events";
-import type { CalendarEvent, CalendarRangeEvent } from "@/shared/types/types";
+import { dayInTimeZone } from "@/shared/utils/time-zone";
+import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
 
 import { runWithDeadline } from "@/core/google/deadline";
 // `classifyDriveError` / `driveErrorLogFields` / `isSilentDriveError` phân loại lỗi gaxios và lỗi
@@ -99,7 +100,7 @@ export type CalendarEventsOutcome<T extends CalendarEvent, Extra extends object 
   | { status: "error" };
 
 /** Kết quả của `getTodayCalendarEvents` (thẻ "Lịch làm việc hôm nay"): luôn một trang. */
-export type TodayEventsResult = CalendarEventsOutcome<CalendarEvent>;
+export type TodayEventsResult = CalendarEventsOutcome<CalendarDayEvent>;
 
 /**
  * Kết quả của `getCalendarEventsInRange` (lưới tuần / tháng). `truncated: true` khi đã đọc đủ
@@ -117,18 +118,22 @@ interface CalendarReadSpec<T extends CalendarEvent> {
   /** Số lần gọi `events.list` tối đa (≥ 1). `1` = chỉ trang đầu, không bao giờ gửi `pageToken`. */
   maxPages: number;
   /** Chạy **một lần** trên `items` đã gộp của mọi trang (sắp xếp / cắt toàn cục). */
-  toEvents(raw: readonly unknown[], timeZone: string): T[];
+  toEvents(raw: readonly unknown[], window: CalendarWindow): T[];
   /** Dòng log duy nhất khi thất bại (chỉ kèm `userId` + tên lỗi đã phân loại + mã HTTP). */
   logMessage: string;
   /** `message` của `TimeoutError` khi quá hạn tổng. */
   timeoutMessage: string;
 }
 
-const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
+const TODAY_SPEC: CalendarReadSpec<CalendarDayEvent> = {
   maxResults: TODAY_EVENTS_LIMIT,
   // Thẻ chỉ hiện tối đa `TODAY_EVENTS_LIMIT` dòng: một trang là đủ.
   maxPages: 1,
-  toEvents: (raw, timeZone) => toTodayCalendarEvents(raw, { timeZone }),
+  toEvents: (raw, { timeZone, timeMin }) => {
+    // Ngày của cửa sổ: để sự kiện kéo nhiều ngày hiện đúng nhãn của hôm nay.
+    const day: ISODate | undefined = dayInTimeZone(timeMin, timeZone) ?? undefined;
+    return toTodayCalendarEvents(raw, { timeZone, day });
+  },
   logMessage: "[google/calendar] Không lấy được sự kiện hôm nay",
   timeoutMessage: "Quá hạn lấy sự kiện hôm nay từ Google Calendar",
 };
@@ -136,7 +141,7 @@ const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
 const RANGE_SPEC: CalendarReadSpec<CalendarRangeEvent> = {
   maxResults: RANGE_EVENTS_PAGE_SIZE,
   maxPages: RANGE_EVENTS_MAX_PAGES,
-  toEvents: (raw, timeZone) => toRangeCalendarEvents(raw, { timeZone }),
+  toEvents: (raw, { timeZone }) => toRangeCalendarEvents(raw, { timeZone }),
   logMessage: "[google/calendar] Không lấy được sự kiện trong khoảng",
   timeoutMessage: "Quá hạn lấy sự kiện trong khoảng từ Google Calendar",
 };
@@ -213,7 +218,7 @@ async function readCalendarEvents<T extends CalendarEvent>(
         sentTokens.add(next);
         pageToken = next;
       }
-      return { events: spec.toEvents(items, window.timeZone), truncated };
+      return { events: spec.toEvents(items, window), truncated };
     },
     deps.totalTimeoutMs ?? CALENDAR_TOTAL_TIMEOUT_MS,
     spec.timeoutMessage,
