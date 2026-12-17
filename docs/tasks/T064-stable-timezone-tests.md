@@ -61,3 +61,14 @@ Rủi ro / phụ thuộc:
 - Dữ liệu ICU theo bản Node: ghi `process.versions.tz` (máy này: `2025b`).
 
 Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-17) · ☐ bỏ qua (`--yes`)
+
+## 3. Thực hiện + kiểm thử
+
+| Phần | Commit | Test thêm | typecheck | lint | test | build |
+|---|---|---|---|---|---|---|
+| P1 | `bf76ab7` | `src/test/time-zone-pin.test.ts`, `time-zone-pin.dom.test.tsx` | ✅ | — | đỏ trước P2: 2/2 với `TZ=UTC` và khi không đặt `TZ` | — |
+| P2 | `bf76ab7` | (dùng test của P1; xanh với `TZ=UTC`, gỡ dòng ghim thì đỏ lại) | ✅ | ✅ \* | ✅ 212 file / 5613 test (chạy thêm với `TZ` = UTC, America/Los_Angeles) | ✅ |
+
+Ghi chú cho P2 / P7: theo agent làm P1, Git Bash không truyền `TZ=Asia/Ho_Chi_Minh` sang node (`process.env.TZ` thành `undefined`); đặt `$env:TZ` bằng PowerShell khi nghiệm thu.
+
+\* `npm run lint` nguyên bản đỏ / hết bộ nhớ vì eslint quét worktree sót `.claude/worktrees/vigilant-gagarin-44ba95` (ngoài nhánh này); `npx eslint . --ignore-pattern ".claude/worktrees/**"` thoát 0. `process.versions.tz` = 2025b.
