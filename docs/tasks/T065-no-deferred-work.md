@@ -16,6 +16,7 @@ Nguồn: không có dòng trong sheet (người dùng yêu cầu trong chat).
 **Phạm vi:**
 - Luật `.claude/rules/no-deferred-work.md`; đồng bộ skill `/task`, `docs/07`, mẫu nhiệm vụ, mẫu PR.
 - Việc dở của T064: eslint bỏ qua `.claude/worktrees/`; mốc dò DST 2026 → 2024 ở `calendar-window.test.ts`; ca `Antarctica/Troll`; ghim TZ `Asia/Tokyo` thay `Asia/Ho_Chi_Minh`.
+- Ghi chú hoãn cũ trong `docs/` (người dùng duyệt 2026-12-17): hộp thoại tạo / gắn tài liệu lấy không gian, dự án từ `useWorkspace()`; màu sự kiện xấp xỉ ghi là **không làm**; hai mục T73 trỏ về dòng T73; ghi chú thông báo sai tài khoản đã cũ, sửa câu.
 - Phát hiện review: câu sai ở `docs/03`, dòng lỗi thời ở `docs/tasks/README.md`.
 
 **Ngoài phạm vi:** file nhiệm vụ đã `done` và ghi chú cũ trong sheet (hồ sơ lịch sử).
@@ -34,15 +35,19 @@ Người dùng giao trực tiếp trong chat ("Dọn hết rồi push", 2026-12-
 
 Commit `2922483` (luật), `e673193` (việc dở T064). Test canh TZ đỏ trước khi đổi sang `Asia/Tokyo`.
 
+Commit `9943635`, `909948e`, `2cabd96` (hộp thoại). Kiểm tay ở configured 2026-12-17: mở "Tạo tài liệu" và "Gắn file từ Drive", không gian / dự án hiện đúng, console sạch, không còn request riêng; không tạo / gắn file nào.
+
 ## 4–6. Review
 
 - Vòng 1 (`layer-reviewer`, `typescript-reviewer`): 1 HIGH (mẫu PR), 3 MEDIUM (file nhiệm vụ, "chưa kiểm" ở lượt B, mẫu nhiệm vụ), vài LOW → sửa ở `882a8c0`.
 - Vòng 2 (trên diff sửa): chỉ LOW (ca canh DST, cách ghi "sai" trong skill, chú thích backlog và chú thích ca test) → sửa hết ở commit kế tiếp, kiểm bằng 4 lệnh.
+- Phần hộp thoại: vòng 1 (1 HIGH lựa chọn biến mất, 2 MEDIUM, LOW) → `909948e`; vòng 2 (1 MEDIUM, 5 LOW) → `2cabd96`; vòng cuối sạch.
+- Kết quả cuối: `typecheck`, `lint`, `build` xanh; `npm test` 214 file / 5642 test.
 
 ## 7. Final
 
 **Tóm tắt:** thêm luật không chừa việc để sau và đồng bộ quy trình; dọn bốn việc dở của T064.
 
-**Còn việc dở:** chờ người dùng quyết các ghi chú "để sau" có từ trước trong `docs/02` và `docs/06`.
+**Còn việc dở:** chờ người dùng quyết ghi chú hoãn ở `src/modules/calendar/services/calendar-grid.ts` (sự kiện có giờ kéo nhiều ngày hiện giờ bắt đầu của ngày đầu ở mọi ô).
 
 **Pull Request:** điền khi mở PR
