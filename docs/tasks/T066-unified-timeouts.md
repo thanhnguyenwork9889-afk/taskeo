@@ -149,6 +149,10 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-17), gồm ngoạ
 | P4a | `309baa3` | 14 ca route đọc; đột biến đỏ | ✅ | ✅ | ✅ 5779 | ✅ |
 | P4b | `357f70f` | `google-write-routes.test.ts` 26 ca; đột biến đỏ | ✅ | ✅ | ✅ 5779 | ✅ |
 | P5 | `4316e9b` | `api-envelope.test.ts` 26 ca; sửa 10 ca đòi đúng object signal | ✅ | ✅ | ✅ 5779 | ✅ |
+| P6a | `26f1834` | `client-timeouts.test.ts` + ca hook / state; đột biến 19 chỗ đỏ | ✅ | ✅ | ✅ 5842 | ✅ |
+| P6b | `7ec7b60` | quá hạn / abort từng lời gọi, tải lại danh sách; đột biến 10 chỗ đỏ (thêm `use-task-files.ts`: huỷ GET đang chạy trước khi tải lại) | ✅ | ✅ | ✅ 5842 | ✅ |
+| P7 | `477300f` | treo / abort / predicate / khối lỗi; `calendar-view.test.tsx`; đột biến 6 chỗ đỏ | ✅ | ✅ | ✅ 5842 | ✅ |
+| P8 | `de8dd2d` | `workspace-provider-timeout.hook.test.tsx`, `action-error.test.ts` (quá hạn giữ lỗi trong hộp thoại); đột biến đỏ | ✅ | ✅ | ✅ 5842 | ✅ |
 
 ## 4. Review code
 
