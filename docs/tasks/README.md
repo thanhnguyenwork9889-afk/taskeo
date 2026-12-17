@@ -70,7 +70,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T063 | [Bỏ hỗ trợ Vercel Preview](T063-drop-vercel-preview.md) | `chore/T063-drop-vercel-preview` | done | |
 | T064 | [Ổn định test múi giờ: ghim TZ, mốc tzdata lịch sử (dòng T98)](T064-stable-timezone-tests.md) | `test/T064-stable-timezone-tests` | done | |
 | T065 | [Luật không chừa việc để sau, dọn việc dở của T064](T065-no-deferred-work.md) | `docs/T065-no-deferred-work` | done | |
-| T066 | [Hạn chờ (timeout) thống nhất (dòng T80)](T066-unified-timeouts.md) | `fix/T066-unified-timeouts` | 2-plan | |
+| T066 | [Hạn chờ (timeout) thống nhất (dòng T80)](T066-unified-timeouts.md) | `fix/T066-unified-timeouts` | 3-build | |
 
 ## Việc chờ làm (backlog)
 

@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T066-unified-timeouts` |
 | Tạo từ | `develop` @ `12b7f00` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T80** "Hạn chờ (timeout) thống nhất: hạn tổng phía server, fetch phía client, request ghi; truyền request.signal xuống lời gọi Google" (gộp ghi chú T32, T38, T41, T59).
@@ -135,9 +135,9 @@ Rủi ro / phụ thuộc:
   vô hại. Không cần `maxDuration`.
 - Test đang ghim 60 / 45 / 15 / 10 s (T017, T018, T042) phải sửa trong P6a / P6b.
 - **Ngoại lệ tiêu chí "khối lỗi + Thử lại":** badge đếm tài liệu (`scoped-doc-count.tsx`) giữ "–" khi lỗi, chỉ tắt tự thử lại —
-  chờ người dùng duyệt cùng kế hoạch.
+  người dùng duyệt 2026-12-17.
 
-Duyệt kế hoạch: ☐ chờ
+Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-17), gồm ngoại lệ badge đếm tài liệu giữ "–"
 
 ## 3. Thực hiện + kiểm thử
 
