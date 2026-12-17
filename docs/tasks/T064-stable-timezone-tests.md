@@ -68,6 +68,9 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-17) 
 |---|---|---|---|---|---|---|
 | P1 | `bf76ab7` | `src/test/time-zone-pin.test.ts`, `time-zone-pin.dom.test.tsx` | ✅ | — | đỏ trước P2: 2/2 với `TZ=UTC` và khi không đặt `TZ` | — |
 | P2 | `bf76ab7` | (dùng test của P1; xanh với `TZ=UTC`, gỡ dòng ghim thì đỏ lại) | ✅ | ✅ \* | ✅ 212 file / 5613 test (chạy thêm với `TZ` = UTC, America/Los_Angeles) | ✅ |
+| P3 | `1af238d` | `time-zone.test.ts`: mốc DST sang 2024, thêm khẳng định canh; phá tạm nguồn đỏ 5 / 7 / 22 ca | ✅ | ✅ \* | ✅ 212 / 5613 | ✅ |
+| P4 | `8ce09f5` | `calendar-events.test.ts`, `dates.test.ts`: ca NY sang 2024; mốc trước 10/03 đỏ 3 ca, phá `startOfLocalDayIso` đỏ 7 ca | ✅ | ✅ \* | ✅ 212 / 5613 | ✅ |
+| P5 | `312cdb1` | `calendar/events/route.test.ts`: tuần DST 2024-03-04..10; phá tạm `rangeInTimeZone` (cộng độ dài cố định) → đỏ `05:00Z` thay vì `04:00Z` | ✅ | ✅ \* | ✅ 212 / 5613 | ✅ |
 
 Ghi chú cho P2 / P7: theo agent làm P1, Git Bash không truyền `TZ=Asia/Ho_Chi_Minh` sang node (`process.env.TZ` thành `undefined`); đặt `$env:TZ` bằng PowerShell khi nghiệm thu.
 
