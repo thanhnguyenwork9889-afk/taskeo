@@ -53,7 +53,7 @@ Reviewer đã chạy:
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa / sai: bằng chứng / bỏ theo người dùng (ngày): lý do | |
 
 Kết quả 4 lệnh sau khi sửa:
 

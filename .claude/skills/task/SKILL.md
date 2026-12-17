@@ -200,7 +200,7 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    - Nhánh trên GitHub: `git ls-remote --exit-code --heads origin "refs/heads/<nhánh>"` exit 0 → hỏi rồi `git push origin --delete <nhánh>`. File `docs/tasks/T<số>-*.md` giữ lại.
 6. **Cập nhật sheet nhiệm vụ** (khi dòng *Nguồn* của file nhiệm vụ trỏ tới sheet):
    - *Trạng thái* = `Xong`; *Ghi chú* viết lại theo mẫu `Task T<số> trong code, đã merge vào develop qua PR #N (<hash merge 7 ký tự>). <đã làm gì>. <đã kiểm gì>.` (không có phần "Để sau").
-   - Tiêu chí "chờ PR": đối chiếu lại (sau merge, trên production) nếu làm được ngay; kết quả — hoặc "chưa kiểm" — ghi vào *Ghi chú* và báo cáo cuối lượt.
+   - Tiêu chí "chờ PR": đối chiếu lại (sau merge, trên production) nếu làm được ngay; kết quả ghi vào *Ghi chú* và báo cáo cuối lượt. Chưa kiểm được → dừng và hỏi người dùng, chưa chuyển `Xong` (`.claude/rules/no-deferred-work.md`).
    - Không sửa file nhiệm vụ hay README ở lượt này (hash merge và link PR còn thiếu chỉ ghi vào sheet); kết quả nêu trong báo cáo cuối lượt.
    - Sửa không được (không có docs connector, `update` bị từ chối, không tìm thấy dòng) → đưa người dùng nội dung ô D và I để tự dán; chưa đưa nội dung đó thì chưa coi nhiệm vụ là xong.
    - Không có dòng trong sheet → bỏ qua, nói rõ trong báo cáo. Dòng khác chỉ sửa khi người dùng yêu cầu (nêu ra nếu thấy ghi chú đã cũ).

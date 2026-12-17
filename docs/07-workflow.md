@@ -26,7 +26,7 @@ develop         nhánh tích hợp. Nhiệm vụ xong thì vào đây qua Pull R
 | 2 | **Kế hoạch từng phần** | `planner` | Danh sách phần P1…Pn: file, agent, test cần viết | **Người dùng duyệt kế hoạch** (bỏ qua bằng `--yes`) |
 | 3 | **Thực hiện + kiểm thử** | `feature-builder` / `api-builder` / `google-integrator`, rồi `verifier` | Mỗi phần: commit, test đã thêm, kết quả 4 lệnh | 4 lệnh xanh sau mỗi phần |
 | 4 | **Review code** | `layer-reviewer` + `typescript-reviewer` (+ `security-reviewer` nếu đụng auth, token, API, DB) | Bảng phát hiện: mức, file:dòng, vấn đề | — |
-| 5 | **Fix bug** | agent viết code của phần đó, rồi `verifier` | Phát hiện nào đã sửa, commit nào, cái nào bỏ qua và lý do | Hết mọi phát hiện (kể cả MEDIUM / LOW), 4 lệnh xanh |
+| 5 | **Fix bug** | agent viết code của phần đó, rồi `verifier` | Phát hiện nào đã sửa, commit nào; cái nào sai (bằng chứng) hoặc bỏ theo người dùng | Hết mọi phát hiện (kể cả MEDIUM / LOW), 4 lệnh xanh |
 | 6 | **Review lại** | các reviewer ở bước 4, chỉ trên diff sửa | Kết quả vòng review lại | Không còn phát hiện nào. Tối đa 2 vòng 5↔6, quá thì dừng hỏi người dùng |
 | 7 | **Final** (qua PR) | Claude mở PR, **người dùng** bấm Merge | Tóm tắt, tiêu chí nghiệm thu đã đạt, tài liệu đã cập nhật, link PR | Lượt A: 4 lệnh xanh, push + mở PR vào `develop`. Lượt B (sau khi người dùng merge): xác nhận merge, kéo `develop`, xoá nhánh, cập nhật sheet nhiệm vụ (xem dưới) |
 

@@ -69,13 +69,15 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T062 | [Theo dõi lỗi server và client bằng Sentry (dòng T65)](T062-sentry-error-monitoring.md) | `feat/T062-sentry-error-monitoring` | done | [PR #32](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/32) |
 | T063 | [Bỏ hỗ trợ Vercel Preview](T063-drop-vercel-preview.md) | `chore/T063-drop-vercel-preview` | done | |
 | T064 | [Ổn định test múi giờ: ghim TZ, mốc tzdata lịch sử (dòng T98)](T064-stable-timezone-tests.md) | `test/T064-stable-timezone-tests` | done | |
-| T065 | [Luật không chừa việc để sau](T065-no-deferred-work.md) | `docs/T065-no-deferred-work` | 7-final | |
+| T065 | [Luật không chừa việc để sau, dọn việc dở của T064](T065-no-deferred-work.md) | `docs/T065-no-deferred-work` | 7-final | |
 
 ## Việc chờ làm (backlog)
 
 Chưa có mã, nhánh hay file. Khi bắt đầu, chạy `/task new <mô tả>` để cấp mã theo bảng trên; thứ tự dưới đây là thứ tự đề xuất. Cập nhật lần cuối: 2026-11-23, theo code ở `develop` @ `2f46b34`.
 
 ### Hiện trạng (2026-11-23)
+
+> Ghi chép tại ngày đó, không còn cập nhật; việc đang theo dõi nằm ở sheet nhiệm vụ.
 
 - Giai đoạn 1 đã có khung: Auth.js + Google, adapter Prisma, mã hoá token, `proxy.ts`, ba chế độ chạy. Chưa chạy thử với Google thật và chưa có migration (`prisma/` chỉ có `schema.prisma`).
 - Dữ liệu vẫn là chế độ demo: `src/modules/workspace/store/workspace-store.ts` lưu localStorage; mọi trang vẽ hoàn toàn ở trình duyệt.
@@ -99,7 +101,6 @@ Chưa có mã, nhánh hay file. Khi bắt đầu, chạy `/task new <mô tả>` 
 
 ### Việc cần người dùng tự làm (không phải nhiệm vụ code)
 
-- Bật branch protection cho `main` trên GitHub (T000 · việc để sau).
 - Quyết định với nhánh local `master` (đang ở `b4e7a34`, lệch `origin/main`): xoá hay đồng bộ.
 - Nhánh `feat/app-shell-scaffold` ở local đi trước remote 1 commit (`0d93f3a`, đã có trong `develop`): push hoặc bỏ.
 - Trước giai đoạn 3–4: đối chiếu phân loại scope trên Google Cloud Console ([02](../02-google-cloud.md)).

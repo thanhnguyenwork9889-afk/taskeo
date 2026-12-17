@@ -342,21 +342,25 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
     else process.env.TZ = originalTimeZone;
   });
 
-  const dstProbes = [
-    ["2024-03-30", 1, "2024-03-31"],
-    ["2024-03-31", 1, "2024-04-01"],
-    ["2024-09-07", 1, "2024-09-08"],
-    ["2024-09-08", 1, "2024-09-09"],
-    ["2024-10-26", 1, "2024-10-27"],
+  // Ngày nhảy giờ đem đi dò, kèm ngày trước / sau viết tay (không tính bằng chính hàm đang test).
+  const DST_DAYS = [
+    { zone: "Asia/Beirut", prev: "2024-03-30", day: "2024-03-31", next: "2024-04-01", hours: 23 },
+    { zone: "America/Santiago", prev: "2024-09-07", day: "2024-09-08", next: "2024-09-09", hours: 23 },
+    { zone: "Asia/Beirut", prev: "2024-10-25", day: "2024-10-26", next: "2024-10-27", hours: 25 },
   ] as const;
+  const dstProbes = DST_DAYS.flatMap(({ prev, day, next }) => [
+    [prev, 1, day] as const,
+    [day, 1, next] as const,
+  ]);
 
-  // Giữ độ phủ: nếu các ngày dò không còn là ngày nhảy giờ thì ca này đỏ, không âm thầm xanh.
-  it.each([
-    ["Asia/Beirut", 2024, 2, 31],
-    ["America/Santiago", 2024, 8, 8],
-  ] as const)("%s nhảy giờ đúng 00:00 ở ngày dò", (timeZone, year, month, day) => {
-    process.env.TZ = timeZone;
-    expect(new Date(year, month, day).getHours()).toBe(1);
+  // Giữ độ phủ: ngày dò không còn là ngày nhảy giờ thì ca này đỏ, không âm thầm xanh.
+  it.each(DST_DAYS)("$zone: $day dài $hours giờ", ({ zone, day, next, hours }) => {
+    process.env.TZ = zone;
+    const midnight = (date: string) => {
+      const [year, month, dayOfMonth] = date.split("-").map(Number);
+      return new Date(year, month - 1, dayOfMonth).getTime();
+    };
+    expect((midnight(next) - midnight(day)) / 3_600_000).toBe(hours);
   });
 
   for (const timeZone of ["UTC", "Pacific/Kiritimati", "Asia/Beirut", "America/Santiago"]) {
