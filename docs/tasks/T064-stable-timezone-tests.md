@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T064-stable-timezone-tests` |
 | Tạo từ | `develop` @ `4b1a149` |
-| Trạng thái | 2-plan |
+| Trạng thái | 3-build |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T98** "Ổn định test múi giờ: ghim TZ trong vitest.config.ts, đổi mốc tzdata tương lai sang mốc lịch sử" (ghi chú: từ T37, T41).
@@ -60,4 +60,4 @@ Rủi ro / phụ thuộc:
 - Phá tạm `src/**` để chứng minh đỏ phải hoàn nguyên, `git diff` của file chạy rỗng trước khi commit.
 - Dữ liệu ICU theo bản Node: ghi `process.versions.tz` (máy này: `2025b`).
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-17) · ☐ bỏ qua (`--yes`)
