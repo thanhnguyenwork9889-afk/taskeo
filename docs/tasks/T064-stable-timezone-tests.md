@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T064-stable-timezone-tests` |
 | Tạo từ | `develop` @ `4b1a149` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T98** "Ổn định test múi giờ: ghim TZ trong vitest.config.ts, đổi mốc tzdata tương lai sang mốc lịch sử" (ghi chú: từ T37, T41).
@@ -79,3 +79,15 @@ Ghi chú cho P2 / P7: theo agent làm P1, Git Bash không truyền `TZ=Asia/Ho_C
 \* `npm run lint` nguyên bản đỏ / hết bộ nhớ vì eslint quét worktree sót `.claude/worktrees/vigilant-gagarin-44ba95` (ngoài nhánh này); `npx eslint . --ignore-pattern ".claude/worktrees/**"` thoát 0. `process.versions.tz` = 2025b.
 
 Quét mốc từ 2026 (P7): các ngày còn lại cạnh zone có DST chỉ là sự kiện cả ngày / ngày lịch (`calendar-events.test.ts`), kỳ vọng tính lúc chạy (`calendar/today/route.test.ts`, `it.each` ở `dates.test.ts`), query key, hoặc đổi ngày với offset âm bất kỳ (`task-record`, `project-record`); không còn kỳ vọng theo luật DST 2026+.
+
+## 4. Review code
+
+Reviewer đã chạy (trên `git diff origin/develop...HEAD`): `layer-reviewer`, `typescript-reviewer`. `security-reviewer` không chạy: thay đổi dưới `src/app/api` chỉ là đổi ngày trong một file test.
+
+Kết quả: không có CRITICAL / HIGH / MEDIUM. Ba LOW sau khi gộp trùng:
+
+| # | Mức | File:dòng | Vấn đề | Reviewer |
+|---|---|---|---|---|
+| R1 | LOW | `src/shared/utils/dates.test.ts:97` | Sau khi ghim +07, `it.each` ngày 2026-03-08 / 11-01 không còn đi qua ngày DST; ca New York (dòng 123) chỉ phủ chiều nhảy tới nên chiều lùi giờ của `startOfLocalDayIso` không còn test nào | layer, typescript |
+| R2 | LOW | `vitest.config.mts:11` | Giá trị ghim trùng `DEFAULT_TIME_ZONE`: code dùng nhầm giờ máy thay cho múi giờ mặc định / client vẫn xanh | typescript |
+| R3 | LOW | `src/shared/utils/calendar-window.test.ts` (`dstProbes`) | Mốc 2026: không đỏ khi tzdata đổi luật, nhưng có thể âm thầm mất độ phủ DST (ngoài tiêu chí T064) | typescript |
