@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MESSAGE, API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import type { Activity, Task } from "@/shared/types/types";
 import { activitySchema, taskReadSchema } from "@/shared/schemas/validation";
 
@@ -71,14 +73,20 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
   }
 }
 
-/** Gọi một route trả `{ data: T[] }`. Mã không OK, JSON hỏng hoặc sai hình dạng → `ActivityCardRequestError`. */
+/**
+ * Gọi một route trả `{ data: T[] }`. Mã không OK, JSON hỏng hoặc sai hình dạng → `ActivityCardRequestError`;
+ * quá hạn chờ → lỗi `isApiTimeoutError` (xem `withRequestTimeout`).
+ */
 async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortSignal): Promise<T[]> {
-  const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
-  const body = await readBody(response, signal);
-  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
-  const items = body.ok ? listFromBody(body.value, schema) : null;
-  if (!items) throw new ActivityCardRequestError(MALFORMED_MESSAGE, response.status);
-  return items;
+  const send = async (requestSignal: AbortSignal): Promise<T[]> => {
+    const response = await fetch(url, { signal: requestSignal, headers: { Accept: "application/json" } });
+    const body = await readBody(response, signal);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+    const items = body.ok ? listFromBody(body.value, schema) : null;
+    if (!items) throw new ActivityCardRequestError(MALFORMED_MESSAGE, response.status);
+    return items;
+  };
+  return withRequestTimeout(send, { timeoutMs: API_READ_TIMEOUT_MS, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
 // `taskReadSchema` (schema **đọc**, `shared/schemas/validation.ts`): nới `title` về `z.string()` vì cột
@@ -101,9 +109,10 @@ export async function fetchActivities(params: ActivitiesParams, signal?: AbortSi
 
 /**
  * Predicate `retry` của TanStack Query: server đã trả lời (`ActivityCardRequestError`, mọi mã) → không
- * thử lại, vì 401 / 4xx thử lại cũng vậy và 5xx đã là lỗi của server; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * thử lại, vì 401 / 4xx thử lại cũng vậy và 5xx đã là lỗi của server; quá hạn chờ cũng không; chỉ lỗi mạng
+ * mới thử lại, tối đa 1 lần.
  */
 export function shouldRetryActivityCard(failureCount: number, error: unknown): boolean {
-  if (error instanceof ActivityCardRequestError) return false;
+  if (error instanceof ActivityCardRequestError || isApiTimeoutError(error)) return false;
   return failureCount < MAX_NETWORK_RETRIES;
 }

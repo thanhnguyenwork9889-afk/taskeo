@@ -10,6 +10,9 @@ import {
   shouldRetryActivityCard,
   TASKS_PATH,
 } from "./activity-card-api";
+import { API_READ_TIMEOUT_MESSAGE, API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
+import { isApiTimeoutError } from "@/core/http/api-envelope";
+import { activityCardErrorInfo, activityCardViewState } from "./activity-card-state";
 
 const TASK: Task = {
   id: "t1",
@@ -137,7 +140,7 @@ describe("fetchTasks", () => {
     await expect(fetchTasks(controller.signal)).resolves.toEqual([TASK, DONE_TASK]);
     expect(fake).toHaveBeenCalledWith(
       "/api/tasks",
-      expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
+      expect.objectContaining({ signal: expect.any(AbortSignal), headers: { Accept: "application/json" } }),
     );
   });
 
@@ -256,7 +259,7 @@ describe("fetchActivities", () => {
     await expect(fetchActivities({ limit: 200 }, controller.signal)).resolves.toEqual([ACTIVITY, ACTIVITY_NO_ENTITY]);
     expect(fake).toHaveBeenCalledWith(
       "/api/activities?limit=200",
-      expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
+      expect.objectContaining({ signal: expect.any(AbortSignal), headers: { Accept: "application/json" } }),
     );
   });
 
@@ -341,5 +344,86 @@ describe("shouldRetryActivityCard", () => {
     expect(shouldRetryActivityCard(0, error)).toBe(true);
     expect(shouldRetryActivityCard(1, error)).toBe(false);
     expect(shouldRetryActivityCard(2, error)).toBe(false);
+  });
+});
+
+/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
+function hangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
+describe("fetchTasks · hạn chờ (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("request treo → lỗi quá hạn đúng hạn, không sớm hơn", async () => {
+    vi.useFakeTimers();
+    hangingFetch();
+    let settled: unknown;
+    void fetchTasks().catch((reason: unknown) => {
+      settled = reason;
+    });
+    await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isApiTimeoutError(settled)).toBe(true);
+    expect((settled as Error).message).toBe(API_READ_TIMEOUT_MESSAGE);
+    expect(shouldRetryActivityCard(0, settled)).toBe(false);
+    const info = activityCardErrorInfo(settled);
+    expect(info.canRetry).toBe(true);
+    expect(info.message).not.toContain("định dạng");
+    const failed = { status: "error", error: settled, hasData: false } as const;
+    expect(activityCardViewState({ isDemo: false, tasks: failed, activities: failed })).toBe("error");
+  });
+
+  it("signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
+    hangingFetch();
+    const controller = new AbortController();
+    const result = fetchTasks(controller.signal).catch((reason: unknown) => reason);
+    controller.abort();
+    const error = await result;
+    expect(error).toBe(controller.signal.reason);
+    expect(isApiTimeoutError(error)).toBe(false);
+  });
+});
+
+const run = (signal?: AbortSignal) => fetchActivities({ limit: 200 }, signal);
+
+describe("fetchActivities · hạn chờ (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("request treo → lỗi quá hạn đúng hạn, không sớm hơn", async () => {
+    vi.useFakeTimers();
+    hangingFetch();
+    let settled: unknown;
+    void run().catch((reason: unknown) => {
+      settled = reason;
+    });
+    await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isApiTimeoutError(settled)).toBe(true);
+    expect((settled as Error).message).toBe(API_READ_TIMEOUT_MESSAGE);
+
+  });
+
+  it("signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
+    hangingFetch();
+    const controller = new AbortController();
+    const result = run(controller.signal).catch((reason: unknown) => reason);
+    controller.abort();
+    const error = await result;
+    expect(error).toBe(controller.signal.reason);
+    expect(isApiTimeoutError(error)).toBe(false);
   });
 });

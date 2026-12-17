@@ -3,6 +3,7 @@ import { isDriveFileItem } from "@/shared/utils/drive-files";
 import type { DriveFileItem, Task } from "@/shared/types/types";
 import { taskSchema } from "@/shared/schemas/validation";
 import { isRecord, requestJson } from "@/core/http/api-envelope";
+import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { withSafeUrl } from "@/modules/docs";
 import type { NamedOption } from "@/shared/types/types";
 import { namedOptionsFromBody } from "./named-options";
@@ -85,5 +86,6 @@ function searchFilesUrl(): string {
 
 /** File Drive mới sửa gần nhất (`GET /api/files?limit=100`); chỉ gọi khi user đã kết nối Drive. */
 export function fetchSearchFiles(signal?: AbortSignal): Promise<DriveFileItem[]> {
-  return requestJson(searchFilesUrl(), { signal }, filesFromBody);
+  const timeoutMs = GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/files"];
+  return requestJson(searchFilesUrl(), { signal }, filesFromBody, { timeoutMs });
 }

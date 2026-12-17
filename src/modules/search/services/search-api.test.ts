@@ -8,6 +8,8 @@ import {
   fetchSearchSpaces,
   fetchSearchTasks,
 } from "./search-api";
+import { isApiTimeoutError, shouldRetryApiQuery } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MS, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
 // Hàng dữ liệu như từng route thật trả (`data` của /api/tasks, /api/spaces, /api/projects là mảng
 // trực tiếp; /api/files bọc trong `{ files }`).
@@ -316,5 +318,50 @@ describe("lỗi từ máy chủ", () => {
       }),
     );
     await expect(fetchSearchTasks(controller.signal)).rejects.toBe(reason);
+  });
+});
+
+/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
+function hangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
+describe("tìm kiếm · hạn chờ (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["công việc", fetchSearchTasks, API_READ_TIMEOUT_MS],
+    ["không gian", fetchSearchSpaces, API_READ_TIMEOUT_MS],
+    ["dự án", fetchSearchProjects, API_READ_TIMEOUT_MS],
+    ["tài liệu", fetchSearchFiles, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/files"]],
+  ])("%s treo → quá hạn đúng hạn, không thử lại", async (_label, run, timeoutMs) => {
+    vi.useFakeTimers();
+    hangingFetch();
+    let settled: unknown;
+    void run().catch((reason: unknown) => {
+      settled = reason;
+    });
+    await vi.advanceTimersByTimeAsync(timeoutMs - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isApiTimeoutError(settled)).toBe(true);
+    expect(shouldRetryApiQuery(0, settled)).toBe(false);
+  });
+
+  it("file: signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
+    hangingFetch();
+    const controller = new AbortController();
+    const result = fetchSearchFiles(controller.signal).catch((reason: unknown) => reason);
+    controller.abort();
+    expect(await result).toBe(controller.signal.reason);
   });
 });

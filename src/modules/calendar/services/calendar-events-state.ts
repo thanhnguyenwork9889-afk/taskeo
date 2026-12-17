@@ -61,7 +61,7 @@ const SESSION_EXPIRED_MESSAGE = "Phiên đăng nhập đã hết hạn, hãy t�
 const CLIENT_ERROR_MESSAGE = "Yêu cầu không hợp lệ. Hãy tải lại trang.";
 const TRANSIENT_MESSAGE = "Có thể Google đang bận hoặc mạng chập chờn. Hãy thử lại sau giây lát.";
 
-/** Câu giải thích cho khối lỗi: 401 → hết phiên; 4xx khác → thông điệp API; còn lại → thử lại. */
+/** Câu giải thích cho khối lỗi: 401 → hết phiên; 4xx khác → thông điệp API; còn lại (gồm quá hạn chờ) → thử lại. */
 export function calendarErrorInfo(error: unknown): CalendarErrorInfo {
   const clientError = error instanceof CalendarEventsRequestError && error.status >= 400 && error.status < 500;
   if (!clientError) return { message: TRANSIENT_MESSAGE, canRetry: true };

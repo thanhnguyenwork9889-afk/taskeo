@@ -1,6 +1,7 @@
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { normalizeSearchText, SEARCH_GROUP_ORDER, type SearchGroupId } from "@/shared/utils/search";
-import { ApiEnvelopeError } from "@/core/http/api-envelope";
+import { ApiEnvelopeError, isApiTimeoutError } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MESSAGE } from "@/shared/constants/timeouts";
 
 // Chọn trạng thái cho hộp thoại tìm kiếm Ctrl+K (T023). Toàn bộ là hàm thuần: không React, không
 // I/O, không đọc đồng hồ — hook P8 chỉ việc gom `useQuery` lại rồi hỏi mấy hàm dưới đây.
@@ -129,10 +130,12 @@ export interface SearchErrorInfo {
 const SESSION_EXPIRED_MESSAGE = "Phiên đăng nhập đã hết hạn, hãy tải lại trang để đăng nhập lại.";
 const CLIENT_ERROR_MESSAGE = "Yêu cầu không hợp lệ. Hãy tải lại trang.";
 const TRANSIENT_MESSAGE = "Có thể máy chủ đang bận hoặc mạng chập chờn. Hãy thử lại sau giây lát.";
+const TIMEOUT_MESSAGE = `${API_READ_TIMEOUT_MESSAGE}. Hãy thử lại sau giây lát.`;
 const MALFORMED_RESPONSE_MESSAGE = "Dữ liệu trả về không đúng định dạng. Hãy thử lại hoặc tải lại trang.";
 
 /**
- * Câu giải thích cho khối lỗi, xét theo thứ tự: lỗi lạ / lỗi mạng → phản hồi **2xx nhưng sai hình
+ * Câu giải thích cho khối lỗi, xét theo thứ tự: quá hạn chờ (`status` 0, nên phải xét trước nhánh
+ * sai hình dạng) → lỗi lạ / lỗi mạng → phản hồi **2xx nhưng sai hình
  * dạng** (`status < 400`, do `requestJson` ném) → 401 hết phiên → 4xx khác dùng thông điệp của API
  * (rỗng thì câu mặc định) → còn lại (5xx) là tạm thời.
  *
@@ -140,6 +143,7 @@ const MALFORMED_RESPONSE_MESSAGE = "Dữ liệu trả về không đúng định
  * status 200) và thử lại thường có ích.
  */
 export function searchErrorInfo(error: unknown): SearchErrorInfo {
+  if (isApiTimeoutError(error)) return { message: TIMEOUT_MESSAGE, canRetry: true };
   if (!(error instanceof ApiEnvelopeError)) return { message: TRANSIENT_MESSAGE, canRetry: true };
   if (error.status < 400) return { message: MALFORMED_RESPONSE_MESSAGE, canRetry: true };
   if (error.status === 401) return { message: SESSION_EXPIRED_MESSAGE, canRetry: false };
