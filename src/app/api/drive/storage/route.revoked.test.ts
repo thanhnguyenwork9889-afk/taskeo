@@ -51,7 +51,7 @@ beforeEach(() => {
 describe("GET /api/drive/storage — token Google bị thu hồi (hàm server thật)", () => {
   it("Google 400 invalid_grant → 403 drive_not_connected, không 502, không console.error", async () => {
     mocks.aboutGet.mockRejectedValue(REVOKED());
-    const response = await GET();
+    const response = await GET(new Request("https://taskeo.test/api/drive/storage"));
 
     expect(mocks.aboutGet).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(403);
@@ -64,7 +64,7 @@ describe("GET /api/drive/storage — token Google bị thu hồi (hàm server th
 
   it("đối chứng: Google 500 → 502 và có log lỗi", async () => {
     mocks.aboutGet.mockRejectedValue(gaxiosError(500, { error: { code: 500, message: "backendError" } }));
-    const response = await GET();
+    const response = await GET(new Request("https://taskeo.test/api/drive/storage"));
 
     expect(response.status).toBe(502);
     const json = await response.json();
