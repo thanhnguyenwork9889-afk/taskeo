@@ -110,6 +110,7 @@ describe("fetchTodayEvents", () => {
     ["title là null", { data: { events: [{ ...EVENT, title: null }] }, error: null }],
     ["subtitle là số", { data: { events: [{ ...EVENT, subtitle: 0 }] }, error: null }],
     ["allDay là chuỗi", { data: { events: [{ ...ALL_DAY, allDay: "true" }] }, error: null }],
+    ["endsToday là chuỗi", { data: { events: [{ ...EVENT, endsToday: "true" }] }, error: null }],
     ["allDay là số", { data: { events: [{ ...ALL_DAY, allDay: 1 }] }, error: null }],
     ["một phần tử trong nhiều phần tử bị sai", { data: { events: [EVENT, { id: "e3" }] }, error: null }],
     ["color là hex ngoài bảng màu", { data: { events: [{ ...EVENT, color: "#123456" }] }, error: null }],

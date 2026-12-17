@@ -226,6 +226,15 @@ describe("dayRangeInTimeZone", () => {
     expect(windowHours(winter)).toBe(24.5);
   });
 
+  it("Antarctica/Troll nhảy 2 giờ: ngày 22 h và 26 h", () => {
+    const spring = dayRangeInTimeZone(new Date("2024-03-31T12:00:00.000Z"), "Antarctica/Troll");
+    expect(spring).toEqual({ timeMin: "2024-03-31T00:00:00Z", timeMax: "2024-03-31T22:00:00Z" });
+    expect(windowHours(spring)).toBe(22);
+    const autumn = dayRangeInTimeZone(new Date("2024-10-27T12:00:00.000Z"), "Antarctica/Troll");
+    expect(autumn).toEqual({ timeMin: "2024-10-26T22:00:00Z", timeMax: "2024-10-28T00:00:00Z" });
+    expect(windowHours(autumn)).toBe(26);
+  });
+
   it("biến thể hoa thường của cùng một múi giờ cho cùng cửa sổ", () => {
     const now = new Date("2026-11-30T17:30:00.000Z");
     const expected = dayRangeInTimeZone(now, "Asia/Ho_Chi_Minh");

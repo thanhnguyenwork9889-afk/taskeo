@@ -12,7 +12,7 @@ import { PickerLoadError } from "./google-picker";
 export type AttachDialogState = CreateDocDialogState;
 export type AttachDialogStateInput = CreateDocDialogStateInput;
 
-/** Cùng luật với hộp thoại tạo tài liệu: chưa kết nối → `connect`, còn lại theo query không gian. */
+/** Cùng luật với hộp thoại tạo tài liệu: chưa kết nối → `connect`, còn lại theo số không gian. */
 export function attachDialogState(input: AttachDialogStateInput): AttachDialogState {
   return createDocDialogState(input);
 }

@@ -79,6 +79,15 @@ export interface CalendarEvent {
 }
 
 /**
+ * Sự kiện nhìn từ **một ngày** (một ô lưới, thẻ "hôm nay"): bản sao do `eventOnDay` tạo, không
+ * phải object sự kiện dùng chung. Ngày giữa của sự kiện nhiều ngày thì mang `allDay: true`.
+ */
+export interface CalendarDayEvent extends CalendarEvent {
+  /** `true` ở ngày cuối của sự kiện có giờ kéo nhiều ngày: hiện giờ kết thúc ("đến HH:mm"). */
+  endsToday?: boolean;
+}
+
+/**
  * Sự kiện kèm khoảng ngày nó phủ, cho lưới tuần / tháng (T021). `endDate` **inclusive**: sự
  * kiện cả ngày 3 ngày có `endDate` là ngày cuối thật, không phải mốc exclusive của Google.
  * Kế thừa `CalendarEvent` nên thẻ Tổng quan, `SAMPLE_EVENTS` và `TodayEventsResponse` không đổi.
@@ -86,6 +95,8 @@ export interface CalendarEvent {
 export interface CalendarRangeEvent extends CalendarEvent {
   date: ISODate;
   endDate: ISODate;
+  /** Sự kiện nhiều ngày kết thúc đúng lúc ngày sau `endDate` bắt đầu: `endDate` được phủ trọn. */
+  endsAtMidnight?: boolean;
 }
 
 export interface WorkspaceState {
@@ -202,7 +213,7 @@ export interface DriveStorageResponse {
 
 /** Phần `data` của `GET /api/calendar/today`: sự kiện hôm nay của lịch `primary`. */
 export interface TodayEventsResponse {
-  events: CalendarEvent[];
+  events: CalendarDayEvent[];
 }
 
 /** Phần `data` của `GET /api/calendar/events`: sự kiện lịch `primary` trong một khoảng ngày. */
@@ -213,4 +224,11 @@ export interface RangeEventsResponse {
    * (giữ các sự kiện sớm nhất); `false` khi `events` là đủ cả cửa sổ.
    */
   truncated: boolean;
+}
+
+/** Một lựa chọn `{ id, name }` kèm mô tả: ô chọn không gian / dự án và hộp thoại tìm kiếm. */
+export interface NamedOption {
+  id: string;
+  name: string;
+  description: string;
 }

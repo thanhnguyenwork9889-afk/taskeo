@@ -256,6 +256,17 @@ describe("getTodayCalendarEvents", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
+  it("sự kiện bắt đầu từ hôm trước và còn sang hôm sau → Cả ngày theo ngày của cửa sổ", async () => {
+    const { calendar, list } = fakeCalendar();
+    const long = { id: "long", start: { dateTime: "2026-11-30T15:00:00Z" }, end: { dateTime: "2026-12-02T02:00:00Z" } };
+    list.mockResolvedValue({ data: { items: [long] } });
+    const { deps } = fakeDeps(calendar);
+
+    const result = await getTodayCalendarEvents(USER, WINDOW, deps);
+
+    expect(result).toMatchObject({ status: "ok", events: [{ id: "long", start: "Cả ngày", end: "", allDay: true }] });
+  });
+
   it.each([
     ["items vắng", {}],
     ["items null", { items: null }],

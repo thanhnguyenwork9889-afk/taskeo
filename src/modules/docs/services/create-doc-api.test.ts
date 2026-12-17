@@ -6,12 +6,9 @@ import {
   CREATE_FILE_CLIENT_TIMEOUT_MS,
   CreateDocRequestError,
   buildCreateFileBody,
-  fetchApiProjects,
-  fetchApiSpaces,
   fileFromBody,
   postDriveFile,
   requestJson,
-  shouldRetryCreateDocQuery,
 } from "./create-doc-api";
 
 const FILE: DriveFileItem = {
@@ -78,70 +75,6 @@ describe("buildCreateFileBody", () => {
 
   it("tên chỉ khoảng trắng → chuỗi rỗng (server trả 400)", () => {
     expect(buildCreateFileBody({ name: "   ", kind: "slide", spaceId: "s1", projectId: "" }).name).toBe("");
-  });
-});
-
-describe("fetchApiSpaces", () => {
-  it("trả {id,name,description} từ data: Space[]", async () => {
-    const fake = stubFetch(
-      jsonResponse({
-        data: [{ id: "s1", name: "Marketing", description: "Nhóm marketing", color: "#000", driveFolderId: null }],
-        error: null,
-      }),
-    );
-    await expect(fetchApiSpaces()).resolves.toEqual([{ id: "s1", name: "Marketing", description: "Nhóm marketing" }]);
-    expect(fake.mock.calls[0][0]).toBe("/api/spaces");
-  });
-
-  // `description` có mặt vì hộp thoại tìm kiếm (T023) tìm cả theo mô tả và dùng lại đúng parser
-  // này; một hàng thiếu / sai kiểu mô tả **không** được làm cả phản hồi thành sai hình dạng.
-  it("description thiếu / null / sai kiểu → chuỗi rỗng, phản hồi vẫn hợp lệ", async () => {
-    stubFetch(
-      jsonResponse({
-        data: [
-          { id: "s1", name: "A" },
-          { id: "s2", name: "B", description: null },
-          { id: "s3", name: "C", description: 7 },
-        ],
-        error: null,
-      }),
-    );
-    await expect(fetchApiSpaces()).resolves.toEqual([
-      { id: "s1", name: "A", description: "" },
-      { id: "s2", name: "B", description: "" },
-      { id: "s3", name: "C", description: "" },
-    ]);
-  });
-
-  it("401 → lỗi kèm status và message từ envelope", async () => {
-    stubFetch(jsonResponse({ data: null, error: { message: "Hết phiên" } }, 401));
-    const error = await rejection(fetchApiSpaces());
-    expect(error.status).toBe(401);
-    expect(error.message).toBe("Hết phiên");
-  });
-
-  it("JSON hỏng / sai hình dạng → lỗi", async () => {
-    stubFetch(new Response("{not json", { status: 200 }));
-    expect((await rejection(fetchApiSpaces())).status).toBe(200);
-    stubFetch(jsonResponse({ data: [{ id: 1, name: "x" }], error: null }));
-    await rejection(fetchApiSpaces());
-    stubFetch(jsonResponse({ data: { spaces: [] }, error: null }));
-    await rejection(fetchApiSpaces());
-  });
-});
-
-describe("fetchApiProjects", () => {
-  it("encode spaceId và trả {id,name,description}", async () => {
-    const fake = stubFetch(jsonResponse({ data: [{ id: "p1", spaceId: "s/1", name: "Ra mắt" }], error: null }));
-    await expect(fetchApiProjects("s/1")).resolves.toEqual([{ id: "p1", name: "Ra mắt", description: "" }]);
-    expect(fake.mock.calls[0][0]).toBe("/api/spaces/s%2F1/projects");
-  });
-
-  it("404 → lỗi 404; sai hình dạng → lỗi", async () => {
-    stubFetch(jsonResponse({ data: null, error: { message: "Không tìm thấy" } }, 404));
-    expect((await rejection(fetchApiProjects("s1"))).status).toBe(404);
-    stubFetch(jsonResponse({ data: [null], error: null }));
-    await rejection(fetchApiProjects("s1"));
   });
 });
 
@@ -221,16 +154,6 @@ describe("postDriveFile timeout", () => {
   it("lỗi mạng khác không bị đổi thành timeout", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
     await expect(postDriveFile(body, { timeoutMs: 1_000 })).rejects.toBeInstanceOf(TypeError);
-  });
-});
-
-describe("shouldRetryCreateDocQuery", () => {
-  it("4xx không thử lại; 5xx / lỗi mạng thử lại 1 lần", () => {
-    expect(shouldRetryCreateDocQuery(0, new CreateDocRequestError("x", 401))).toBe(false);
-    expect(shouldRetryCreateDocQuery(0, new CreateDocRequestError("x", 404))).toBe(false);
-    expect(shouldRetryCreateDocQuery(0, new CreateDocRequestError("x", 502))).toBe(true);
-    expect(shouldRetryCreateDocQuery(0, new TypeError("network"))).toBe(true);
-    expect(shouldRetryCreateDocQuery(1, new TypeError("network"))).toBe(false);
   });
 });
 

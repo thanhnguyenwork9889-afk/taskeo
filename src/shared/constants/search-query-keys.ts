@@ -7,7 +7,7 @@ export const SEARCH_QUERY_KEY_PREFIX = ["search"] as const;
 /** `GET /api/tasks` cho hộp thoại tìm kiếm (thẻ Hoạt động có khoá `["api-tasks"]` riêng). */
 export const SEARCH_TASKS_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "tasks"] as const;
 
-/** `GET /api/spaces` cho hộp thoại tìm kiếm (hộp thoại tạo tài liệu có `["api-spaces"]` riêng). */
+/** `GET /api/spaces` cho hộp thoại tìm kiếm (workspace có `["workspace","spaces"]` riêng). */
 export const SEARCH_SPACES_QUERY_KEY = [...SEARCH_QUERY_KEY_PREFIX, "spaces"] as const;
 
 /** `GET /api/projects` cho hộp thoại tìm kiếm (toàn bộ dự án, mọi không gian). */

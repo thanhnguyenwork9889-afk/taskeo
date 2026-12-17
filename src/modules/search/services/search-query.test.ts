@@ -1,7 +1,7 @@
 import { hashKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shouldRetryApiQuery } from "@/core/http/api-envelope";
-import { API_SPACES_QUERY_KEY, API_TASKS_QUERY_KEY, apiProjectsQueryKey, driveFilesQueryKey } from "@/shared/constants/query-keys";
+import { API_TASKS_QUERY_KEY, WORKSPACE_QUERY_KEYS, driveFilesQueryKey } from "@/shared/constants/query-keys";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,
@@ -56,8 +56,8 @@ const QUERY_CASES: [keyof SearchQueryGates, OptionsFactory, string, unknown, rea
  */
 const FOREIGN_KEYS: [string, readonly unknown[]][] = [
   ["thẻ Hoạt động — GET /api/tasks", [...API_TASKS_QUERY_KEY]],
-  ["hộp thoại tạo tài liệu — GET /api/spaces", [...API_SPACES_QUERY_KEY]],
-  ["dự án của một không gian — GET /api/spaces/[id]/projects", apiProjectsQueryKey("s1")],
+  ["workspace — GET /api/spaces", [...WORKSPACE_QUERY_KEYS.spaces]],
+  ["workspace — GET /api/projects", [...WORKSPACE_QUERY_KEYS.projects]],
   ["trang /docs — GET /api/files?limit=100", driveFilesQueryKey({ kind: undefined, limit: 100 })],
   ["thẻ Tài liệu gần đây — GET /api/files?limit=20", driveFilesQueryKey({ limit: 20 })],
 ];

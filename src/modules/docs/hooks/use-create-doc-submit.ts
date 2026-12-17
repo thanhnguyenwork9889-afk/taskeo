@@ -7,6 +7,7 @@ import type { CreateFileBody } from "../services/create-doc-api";
 import { createDocErrorMessage } from "../services/create-doc-state";
 import { invalidateDriveFileLists } from "../services/invalidate-drive-files";
 import { closePendingTab, finishPendingTab, openPendingTab } from "../services/pending-tab";
+import { invalidatePlacementOnMissing } from "../services/placement-lists";
 import { useUI } from "@/shared/components/layout/ui-context";
 
 // Luồng gửi của hộp thoại tạo tài liệu (T017): mở tab chờ, gọi API, chuyển tab / báo đã tạo / báo lỗi.
@@ -40,6 +41,7 @@ export function useCreateDocSubmit({ mutation, onDone }: UseCreateDocSubmitOptio
       file = await mutation.mutateAsync(body);
     } catch (caught) {
       closePendingTab(tab);
+      invalidatePlacementOnMissing(queryClient, caught);
       setError(createDocErrorMessage(caught));
       return;
     }

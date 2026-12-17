@@ -6,9 +6,10 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 // Ghim múi giờ cho cả bộ test (T064) để kết quả không phụ thuộc máy chạy. Gán ở tiến trình chính,
-// trước khi vitest tạo worker, nên cả hai project đều nhận; nó đè luôn `TZ` đặt ở shell. Test cần
+// trước khi vitest tạo worker, nên cả hai project đều nhận; nó đè luôn `TZ` đặt ở shell. Chọn +09,
+// **khác** `DEFAULT_TIME_ZONE` của app, để code dùng nhầm giờ máy thay cho múi giờ mặc định bị lộ. Test cần
 // múi giờ khác thì tự đổi `process.env.TZ` rồi khôi phục. `src/test/time-zone-pin*` giữ dòng này.
-process.env.TZ = "Asia/Ho_Chi_Minh";
+process.env.TZ = "Asia/Tokyo";
 
 export default defineConfig({
   resolve: {

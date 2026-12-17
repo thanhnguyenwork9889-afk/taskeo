@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 import { normalizeTimeZone } from "@/shared/utils/time-zone";
 
 describe("múi giờ của bộ test (node)", () => {
-  it("chạy theo Asia/Ho_Chi_Minh, không theo múi giờ của máy", () => {
-    expect(process.env.TZ).toBe("Asia/Ho_Chi_Minh");
-    // ICU trả bí danh `Asia/Saigon` nên so qua tên đã chuẩn hoá, không so chuỗi.
+  it("chạy theo Asia/Tokyo, không theo múi giờ của máy", () => {
+    expect(process.env.TZ).toBe("Asia/Tokyo");
+    // So qua tên đã chuẩn hoá vì ICU có thể trả bí danh.
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
-      normalizeTimeZone("Asia/Ho_Chi_Minh"),
+      normalizeTimeZone("Asia/Tokyo"),
     );
-    expect(new Date(Date.UTC(2024, 0, 15)).getTimezoneOffset()).toBe(-420);
+    expect(new Date(Date.UTC(2024, 0, 15)).getTimezoneOffset()).toBe(-540);
   });
 });

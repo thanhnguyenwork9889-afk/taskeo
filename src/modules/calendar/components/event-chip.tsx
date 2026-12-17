@@ -11,37 +11,27 @@
 // Chip **không bấm được**: mở sự kiện trên Google Calendar ngoài phạm vi T021, nên nó là `div`
 // chứ không phải `button` rỗng chức năng (đừng cho vào thứ tự tab một thứ không làm gì).
 
-import { ALL_DAY_LABEL } from "@/shared/utils/calendar-events";
-import type { CalendarRangeEvent } from "@/shared/types/types";
+import { eventTimeLabel } from "@/shared/utils/calendar-events";
+import type { CalendarCellEvent } from "../services/calendar-grid";
 
 interface EventChipProps {
-  event: CalendarRangeEvent;
-}
-
-/**
- * Nhãn giờ của chip: sự kiện cả ngày in nhãn "Cả ngày" (`start` của nó đã là nhãn, nhưng dữ
- * liệu mẫu / sự kiện thiếu mốc có thể rỗng nên có đường lùi), sự kiện có giờ in giờ bắt đầu.
- * Giờ kết thúc không in: ô lưới chỉ có một dòng.
- */
-function chipTime(event: CalendarRangeEvent): string {
-  if (event.allDay === true) return event.start || ALL_DAY_LABEL;
-  return event.start;
+  event: CalendarCellEvent;
 }
 
 /** Nội dung `title` để hover đọc được phần đã bị `truncate`: giờ · tiêu đề · địa điểm. */
-function chipTooltip(event: CalendarRangeEvent): string {
-  return [chipTime(event), event.title, event.subtitle].filter((part) => part !== "").join(" · ");
+function chipTooltip(event: CalendarCellEvent): string {
+  return [eventTimeLabel(event), event.title, event.subtitle].filter((part) => part !== "").join(" · ");
 }
 
 /**
- * Chip một dòng: vạch màu trái theo `event.color`, nền cùng màu pha rất nhạt, giờ bắt đầu
- * (hoặc "Cả ngày") rồi tiêu đề, cắt bằng `truncate`. Toàn bộ nội dung đầy đủ nằm ở `title`.
+ * Chip một dòng: vạch màu trái theo `event.color`, nền cùng màu pha rất nhạt, nhãn giờ
+ * (`eventTimeLabel`) rồi tiêu đề, cắt bằng `truncate`. Toàn bộ nội dung đầy đủ nằm ở `title`.
  *
  * Màu đi qua `style` chứ không qua class: `event.color` là giá trị dữ liệu (bảng
  * `EVENT_COLORS`), Tailwind không sinh được class cho nó lúc build.
  */
 export function EventChip({ event }: EventChipProps) {
-  const time = chipTime(event);
+  const time = eventTimeLabel(event);
   return (
     <div
       title={chipTooltip(event)}

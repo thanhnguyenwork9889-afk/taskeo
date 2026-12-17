@@ -7,20 +7,17 @@ import {
   createDocErrorMessage,
   initialProjectId,
   initialSpaceId,
-  requestedProjectWait,
-  type RequestedProjectWaitInput,
+  resolvePlacement,
 } from "./create-doc-state";
 
 describe("createDocDialogState", () => {
   it.each([
-    [false, "success", 3, "connect"],
-    [false, "pending", 0, "connect"],
-    [true, "pending", 0, "loading"],
-    [true, "error", 0, "error"],
-    [true, "success", 0, "no_spaces"],
-    [true, "success", 2, "ready"],
-  ] as const)("driveConnected=%s, %s, %i không gian → %s", (driveConnected, spacesStatus, spaceCount, expected) => {
-    expect(createDocDialogState({ driveConnected, spacesStatus, spaceCount })).toBe(expected);
+    [false, 3, "connect"],
+    [false, 0, "connect"],
+    [true, 0, "no_spaces"],
+    [true, 2, "ready"],
+  ] as const)("driveConnected=%s, %i không gian → %s", (driveConnected, spaceCount, expected) => {
+    expect(createDocDialogState({ driveConnected, spaceCount })).toBe(expected);
   });
 });
 
@@ -96,44 +93,40 @@ describe("createDocErrorMessage", () => {
   });
 });
 
-describe("requestedProjectWait", () => {
-  const base: RequestedProjectWaitInput = {
-    requestedProjectId: "p1",
-    projectChoice: null,
-    inStartSpace: true,
-    projectsStatus: "pending",
-  };
+describe("resolvePlacement", () => {
+  const spaces = [
+    { id: "s1", name: "A", description: "" },
+    { id: "s2", name: "B", description: "" },
+  ];
+  const projects = [
+    { id: "p1", name: "P1", description: "", spaceId: "s1" },
+    { id: "p2", name: "P2", description: "", spaceId: "s2" },
+  ];
+  const base = { spaces, projects, wantedSpaceId: "s2", wantedProjectId: "p2" };
 
-  it("mở từ dự án, chưa chọn, ở không gian ban đầu, đang tải → loading", () => {
-    expect(requestedProjectWait(base)).toBe("loading");
+  it("lựa chọn còn trong danh sách → giữ, không mất gì", () => {
+    expect(resolvePlacement(base)).toEqual({ spaceId: "s2", projectId: "p2", projects: [projects[1]], lost: null });
   });
 
-  it("tải dự án lỗi → error (vẫn chặn gửi)", () => {
-    expect(requestedProjectWait({ ...base, projectsStatus: "error" })).toBe("error");
+  it("không gian không còn → không gian đầu, dự án về ''", () => {
+    expect(resolvePlacement({ ...base, spaces: [spaces[0]] })).toEqual({ spaceId: "s1", projectId: "", projects: [projects[0]], lost: "space" });
+    expect(resolvePlacement({ ...base, spaces: [] })).toEqual({ spaceId: "", projectId: "", projects: [], lost: "space" });
   });
 
-  it("tải xong → không chờ", () => {
-    expect(requestedProjectWait({ ...base, projectsStatus: "success" })).toBeNull();
+  it("dự án không còn / thuộc không gian khác → ''", () => {
+    expect(resolvePlacement({ ...base, projects: [projects[0]] })).toMatchObject({ projectId: "", lost: "project" });
+    expect(resolvePlacement({ ...base, wantedProjectId: "p1" })).toMatchObject({ projectId: "", lost: "project" });
   });
 
-  it("người dùng đã tự chọn (kể cả không gắn dự án) → không chờ", () => {
-    expect(requestedProjectWait({ ...base, projectChoice: "" })).toBeNull();
-    expect(requestedProjectWait({ ...base, projectChoice: "p2", projectsStatus: "error" })).toBeNull();
-  });
-
-  it("đã đổi sang không gian khác → không chờ", () => {
-    expect(requestedProjectWait({ ...base, inStartSpace: false })).toBeNull();
-  });
-
-  it("không yêu cầu dự án / rỗng / khoảng trắng → không chờ", () => {
-    expect(requestedProjectWait({ ...base, requestedProjectId: undefined })).toBeNull();
-    expect(requestedProjectWait({ ...base, requestedProjectId: "" })).toBeNull();
-    expect(requestedProjectWait({ ...base, requestedProjectId: "   ", projectsStatus: "error" })).toBeNull();
+  it("không yêu cầu gì (rỗng / khoảng trắng) → mặc định, không báo mất", () => {
+    for (const empty of ["", "  "]) {
+      expect(resolvePlacement({ ...base, wantedSpaceId: empty, wantedProjectId: empty })).toMatchObject({ spaceId: "s1", projectId: "", lost: null });
+    }
   });
 
   it("không sửa input", () => {
-    const input = Object.freeze({ ...base });
-    requestedProjectWait(input);
+    const input = Object.freeze({ ...base, spaces: Object.freeze([...spaces]), projects: Object.freeze([...projects]) });
+    resolvePlacement(input);
     expect(input).toEqual(base);
   });
 });

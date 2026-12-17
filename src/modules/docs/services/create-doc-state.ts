@@ -1,26 +1,24 @@
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, type NamedOption } from "./create-doc-api";
+import type { NamedOption } from "@/shared/types/types";
+import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
 
 // Logic thuần cho hộp thoại tạo tài liệu ở chế độ configured (T017). Tách khỏi component để test không cần jsdom.
 
-export type CreateDocDialogState = "connect" | "loading" | "error" | "no_spaces" | "ready";
+export type CreateDocDialogState = "connect" | "no_spaces" | "ready";
 
 export interface CreateDocDialogStateInput {
   driveConnected: boolean;
-  spacesStatus: "pending" | "error" | "success";
   spaceCount: number;
 }
 
-/** Chưa kết nối Drive → mời kết nối (không tải gì); còn lại theo trạng thái query không gian. */
-export function createDocDialogState({ driveConnected, spacesStatus, spaceCount }: CreateDocDialogStateInput): CreateDocDialogState {
+/** Chưa kết nối Drive → mời kết nối; còn lại theo số không gian trong workspace. */
+export function createDocDialogState({ driveConnected, spaceCount }: CreateDocDialogStateInput): CreateDocDialogState {
   if (!driveConnected) return "connect";
-  if (spacesStatus === "pending") return "loading";
-  if (spacesStatus === "error") return "error";
   return spaceCount > 0 ? "ready" : "no_spaces";
 }
 
 /**
- * Không gian chọn sẵn: ID yêu cầu có trong danh sách API → giữ; không (không gian vừa bị xoá, hoặc
+ * Không gian chọn sẵn: ID yêu cầu có trong danh sách → giữ; không (không gian vừa bị xoá, hoặc
  * không yêu cầu) → không gian đầu tiên; danh sách rỗng → `""`.
  */
 export function initialSpaceId(requested: string | undefined, spaces: readonly NamedOption[]): string {
@@ -33,27 +31,28 @@ export function initialProjectId(requested: string | undefined, projects: readon
   return projects.find((project) => project.id === requested)?.id ?? "";
 }
 
-export interface RequestedProjectWaitInput {
-  /** Dự án được yêu cầu khi mở hộp thoại (vd. mở từ trang dự án). */
-  requestedProjectId: string | undefined;
-  /** `null` = người dùng chưa tự chọn trong ô dự án. */
-  projectChoice: string | null;
-  /** Vẫn ở không gian chọn sẵn lúc mở. */
-  inStartSpace: boolean;
-  projectsStatus: "pending" | "error" | "success";
+/** Lựa chọn bị mất (bị xoá ở tab / máy khác): phải báo cho người dùng, không đổi âm thầm. */
+export type LostPlacement = "space" | "project" | null;
+
+export interface ResolvePlacementInput<P> {
+  spaces: readonly NamedOption[];
+  projects: readonly P[];
+  /** Không gian người dùng / nơi mở hộp thoại muốn; rỗng = không yêu cầu. */
+  wantedSpaceId: string;
+  /** `""` = không gắn dự án. */
+  wantedProjectId: string;
 }
 
-/**
- * Có đang chờ dự án được yêu cầu không: mở kèm dự án, người dùng chưa tự chọn, vẫn ở không gian ban đầu và
- * danh sách dự án đang tải (`loading`) hoặc tải lỗi (`error`). Khác `null` → chặn gửi để file không lặng lẽ
- * rơi vào thư mục không gian.
- */
-export function requestedProjectWait(input: RequestedProjectWaitInput): "loading" | "error" | null {
-  const { requestedProjectId, projectChoice, inStartSpace, projectsStatus } = input;
-  if (!requestedProjectId?.trim() || projectChoice !== null || !inStartSpace) return null;
-  if (projectsStatus === "pending") return "loading";
-  if (projectsStatus === "error") return "error";
-  return null;
+/** Lựa chọn hợp lệ theo danh sách hiện có: còn thì giữ; không gian mất → không gian đầu; dự án mất → `""`. */
+export function resolvePlacement<P extends NamedOption & { spaceId: string }>(input: ResolvePlacementInput<P>) {
+  const { spaces, projects, wantedSpaceId, wantedProjectId } = input;
+  const spaceId = initialSpaceId(wantedSpaceId, spaces);
+  const inSpace = projects.filter((project) => project.spaceId === spaceId);
+  const projectId = initialProjectId(wantedProjectId, inSpace);
+  let lost: LostPlacement = null;
+  if (wantedSpaceId.trim() && spaceId !== wantedSpaceId) lost = "space";
+  else if (wantedProjectId.trim() && !projectId) lost = "project";
+  return { spaceId, projectId, projects: inSpace, lost };
 }
 
 const RECENT_HINT = "hãy xem Tài liệu gần đây trước khi thử lại";

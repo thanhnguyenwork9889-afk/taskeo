@@ -73,6 +73,7 @@ function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {
   if (!texts.every((field) => typeof field === "string")) return false;
   if (!isEventColor(value.color)) return false;
   if (!isIsoDate(value.date) || !isIsoDate(value.endDate)) return false;
+  if (value.endsAtMidnight !== undefined && typeof value.endsAtMidnight !== "boolean") return false;
   return value.allDay === undefined || typeof value.allDay === "boolean";
 }
 
