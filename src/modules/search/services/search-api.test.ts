@@ -69,6 +69,18 @@ function stubFetch(response: Response) {
   return fake;
 }
 
+/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
+function stubHangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -94,16 +106,25 @@ const URL_CASES: [string, Fetcher, string, unknown][] = [
 ];
 
 describe("đường gọi của bốn nguồn tìm kiếm", () => {
-  // Một vòng lặp phủ cả bốn hàm: URL, `Accept: application/json`, `signal` được truyền, và
+  // Một vòng lặp phủ cả bốn hàm: URL, `Accept: application/json`, và
   // danh sách rỗng → `[]` (không ném). Thêm nguồn thứ năm mà quên dòng ở đây là thiếu phủ.
-  it.each(URL_CASES)("%s gọi đúng URL kèm Accept / signal, data rỗng → []", async (_name, fetcher, url, body) => {
+  it.each(URL_CASES)("%s gọi đúng URL kèm Accept, data rỗng → []", async (_name, fetcher, url, body) => {
     const fake = stubFetch(jsonResponse(body));
-    const controller = new AbortController();
-    await expect(fetcher(controller.signal)).resolves.toEqual([]);
+    await expect(fetcher()).resolves.toEqual([]);
     const [calledUrl, init] = fake.mock.calls[0];
     expect(calledUrl).toBe(url);
     expect(init?.headers).toMatchObject({ Accept: "application/json" });
-    expect(init?.signal).toBe(controller.signal);
+  });
+
+  it.each(URL_CASES)("%s: huỷ signal ngoài → fetch bị huỷ, ném lại lỗi abort gốc", async (_name, fetcher) => {
+    const fake = stubHangingFetch();
+    const controller = new AbortController();
+    const result = fetcher(controller.signal);
+    const passed = fake.mock.calls[0][1]?.signal;
+    expect(passed?.aborted).toBe(false);
+    controller.abort();
+    expect(passed?.aborted).toBe(true);
+    await expect(result).rejects.toBe(controller.signal.reason);
   });
 
   it("trần số file của hộp thoại là 100 (bằng FILE_LIST_MAX của route)", () => {
