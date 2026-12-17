@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T064-stable-timezone-tests` |
 | Tạo từ | `develop` @ `4b1a149` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T98** "Ổn định test múi giờ: ghim TZ trong vitest.config.ts, đổi mốc tzdata tương lai sang mốc lịch sử" (ghi chú: từ T37, T41).
@@ -24,11 +24,11 @@ Nguồn: sheet nhiệm vụ, dòng **T98** "Ổn định test múi giờ: ghim T
 - Các test tự đổi `process.env.TZ` để chứng minh độc lập múi giờ: giữ nguyên.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] `vitest.config.mts` ghim `TZ=Asia/Ho_Chi_Minh`; một test ở mỗi project (`node`, `jsdom`) khẳng định múi giờ runtime đúng giá trị đó, và đỏ khi gỡ dòng ghim trên máy chạy múi giờ khác.
-- [ ] `npm test` xanh khi đặt `TZ` ngoài shell là `UTC`, `America/Los_Angeles`, `Pacific/Kiritimati`.
-- [ ] Không còn ca test nào kỳ vọng kết quả theo luật DST của một ngày từ 2026 trở đi.
-- [ ] Mỗi ca được dời vẫn kiểm đúng tính chất cũ (ngày 23 h / 25 h / 23,5 h / 24,5 h, nửa đêm không tồn tại, nửa đêm lặp hai lần, lệch 45 phút); không bỏ ca nào.
-- [ ] `typecheck`, `lint`, `test`, `build` xanh.
+- [x] `vitest.config.mts` ghim `TZ=Asia/Ho_Chi_Minh`; một test ở mỗi project (`node`, `jsdom`) khẳng định múi giờ runtime đúng giá trị đó, và đỏ khi gỡ dòng ghim trên máy chạy múi giờ khác.
+- [x] `npm test` xanh khi đặt `TZ` ngoài shell là `UTC`, `America/Los_Angeles`, `Pacific/Kiritimati`.
+- [x] Không còn ca test nào kỳ vọng kết quả theo luật DST của một ngày từ 2026 trở đi.
+- [x] Mỗi ca được dời vẫn kiểm đúng tính chất cũ (ngày 23 h / 25 h / 23,5 h / 24,5 h, nửa đêm không tồn tại, nửa đêm lặp hai lần, lệch 45 phút); không bỏ ca nào.
+- [x] `typecheck`, `lint`, `test`, `build` xanh.
 
 **Tài liệu bị ảnh hưởng:** 04 kiến trúc (chỉ khi mục về hai tầng test cần nhắc `TZ` ghim) · `docs/07-workflow.md` mục *Hai tầng test*.
 
@@ -101,3 +101,26 @@ Kết quả: không có CRITICAL / HIGH / MEDIUM. Ba LOW sau khi gộp trùng:
 | R3 | bỏ qua: ngoài tiêu chí của T064, test không đỏ khi tzdata đổi | — |
 
 Sau khi sửa: `dates.test.ts` 23/23, `typecheck` và eslint file này thoát 0; đủ 4 lệnh chạy lại ở bước 7.
+
+## 6. Review lại
+
+Vòng 1 (`git diff 6d5256c..HEAD`): `layer-reviewer` và `typescript-reviewer` đều sạch, không còn phát hiện.
+
+## 7. Final
+
+**Tóm tắt:** `vitest.config.mts` ghim `TZ=Asia/Ho_Chi_Minh` cho cả hai project, có test canh ở `src/test/`. Các kỳ vọng theo luật DST của mốc 2026 trở đi chuyển sang mốc 2024 đã qua; thêm khẳng định canh cho nửa đêm không tồn tại / lặp và ca New York ngày lùi giờ. Code chạy không đổi.
+
+**Tiêu chí nghiệm thu:** 5/5 đạt (mục 1). Riêng `lint`: `npm run lint` nguyên bản ở máy này đỏ / hết bộ nhớ vì quét worktree sót `.claude/worktrees/`; bỏ qua thư mục đó thì thoát 0.
+
+Kiểm lần cuối: typecheck, eslint (bỏ worktree), build xanh; `npm test` 212 file / 5614 test, chạy thêm với `TZ` = UTC, America/Los_Angeles, Pacific/Kiritimati đều xanh.
+
+**Tài liệu đã cập nhật:** `docs/07-workflow.md` (mục Hai tầng test), `docs/04-architecture.md` (mục test).
+
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+
+**Sheet nhiệm vụ:** dòng T98 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
+
+**Việc để sau:**
+- R3: mốc 2026 ở `dstProbes` (`calendar-window.test.ts`) có thể mất độ phủ DST nếu tzdata đổi luật.
+- Ca nhảy 2 giờ `Antarctica/Troll` (từ T020).
+- `eslint.config.mjs` chưa bỏ qua `.claude/worktrees/`.
