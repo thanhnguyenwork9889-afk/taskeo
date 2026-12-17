@@ -26,6 +26,7 @@ import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-messa
 import type { Task } from "@/shared/types/types";
 import type { UpdateTaskInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { remainingGoogleDeadlineMs } from "@/core/google/deadline";
 import type {
   TaskCalendarEventChangeResult,
   UpsertTaskCalendarEventResult,
@@ -434,8 +435,9 @@ async function deleteEventQuietly(
 
 /**
  * Xoá các sự kiện theo lô `CALENDAR_BULK_DELETE_CONCURRENCY`, tuần tự giữa các lô. Trước mỗi lô tính phần
- * ngân sách `CALENDAR_BULK_DELETE_BUDGET_MS` còn lại: dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → dừng, phần còn
- * lại tính là `skipped`; không thì hạn mỗi lời gọi trong lô = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại).
+ * còn lại = min(phần còn của `CALENDAR_BULK_DELETE_BUDGET_MS`, phần còn của hạn tổng request nếu có —
+ * `remainingGoogleDeadlineMs`): dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → dừng, phần còn lại tính là `skipped`
+ * (không phải `failed`); không thì hạn mỗi lời gọi trong lô = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại).
  */
 export async function deleteEventsInChunks(
   userId: string,
@@ -446,7 +448,8 @@ export async function deleteEventsInChunks(
   const startedAt = now();
   let failed = 0;
   for (let start = 0; start < eventIds.length; start += CALENDAR_BULK_DELETE_CONCURRENCY) {
-    const remainingMs = CALENDAR_BULK_DELETE_BUDGET_MS - (now() - startedAt);
+    const budgetMs = CALENDAR_BULK_DELETE_BUDGET_MS - (now() - startedAt);
+    const remainingMs = Math.min(budgetMs, remainingGoogleDeadlineMs() ?? budgetMs);
     if (remainingMs < CALENDAR_BULK_DELETE_MIN_CALL_MS) return { failed, skipped: eventIds.length - start };
     const timeoutMs = Math.min(CALENDAR_SYNC_TIMEOUT_MS, remainingMs);
     const chunk = eventIds.slice(start, start + CALENDAR_BULK_DELETE_CONCURRENCY);

@@ -8,6 +8,7 @@ import {
   type RawDriveFile,
 } from "@/shared/utils/drive-files";
 import { FILE_LIST_MAX } from "@/shared/schemas/validation";
+import { runWithDeadline, withGoogleDeadline } from "@/core/google/deadline";
 
 const db = vi.hoisted(() => ({
   space: { findMany: vi.fn(), findFirst: vi.fn() },
@@ -1251,5 +1252,40 @@ describe("unlinkFile (T035)", () => {
 
     await expect(unlinkFile(USER, FILE_ID)).resolves.toEqual({ ok: true });
     expect(unlinkDriveShortcut).toHaveBeenCalledWith(USER, { fileId: FILE_ID, allowedParentIds: expect.any(Set) });
+  });
+});
+
+describe("createFile · bước thư mục vượt hạn tổng (T066)", () => {
+  it("drive_error đúng 25 s, không gọi createDriveFile", async () => {
+    vi.useFakeTimers();
+    space.findFirst.mockResolvedValue({ id: "s1", name: "S", driveFolderId: null });
+    project.findFirst.mockResolvedValue({ id: "p1", name: "P", driveFolderId: null });
+    const createDriveFile = vi.fn();
+    /** Ba bước Google treo, mỗi bước hạn 10 s, như `ensure*` khi phải tạo bù. */
+    const ensureProjectFolderId = async () => {
+      for (let step = 0; step < 3; step += 1) {
+        await runWithDeadline(() => new Promise<never>(() => {}), 10_000, "hết hạn");
+      }
+      return null;
+    };
+    const deps: CreateFileDeps = {
+      hasDriveScope: async () => true,
+      ensureSpaceFolderId: vi.fn(),
+      ensureProjectFolderId,
+      createDriveFile,
+    };
+    const settled = vi.fn();
+
+    const pending = withGoogleDeadline(25_000, undefined, () =>
+      createFile(USER, { name: "A", kind: "doc", spaceId: "s1", projectId: "p1" }, deps),
+    ).then(settled);
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(settled).toHaveBeenCalledWith({ ok: false, reason: "drive_error" });
+    expect(createDriveFile).not.toHaveBeenCalled();
+    await pending;
+    vi.useRealTimers();
   });
 });

@@ -36,6 +36,7 @@ import {
   type TaskCalendarDeps,
 } from "./task-calendar";
 import { deleteSpaceWithCalendarEvents } from "@/modules/spaces/services/server/space-calendar";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const ID = "t1";
@@ -1286,5 +1287,42 @@ describe("deps mặc định (module Google nạp động)", () => {
 
     expect(google.deleteTaskCalendarEvent.mock.calls[0]).toEqual([USER, OLD_EVENT, google.defaultDeps]);
     expect(google.deleteTaskCalendarEvent.mock.calls[0][2]).not.toHaveProperty("totalTimeoutMs");
+  });
+});
+
+describe("xoá không gian trong hạn tổng của request (T066)", () => {
+  const SPACE = "sp1";
+
+  /** 12 sự kiện; mỗi lời gọi xoá tốn `costMs` thật (fake timers), đồng hồ ngân sách đi theo. */
+  async function run(totalMs: number, costMs: number) {
+    vi.useFakeTimers();
+    const deps = makeDeps();
+    deps.deleteEvent.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve({ kind: "ok" }), costMs)),
+    );
+    task.findMany.mockResolvedValue(
+      Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, calendarEventId: `event${i}` })),
+    );
+    deleteSpace.mockResolvedValue(true);
+
+    const pending = withGoogleDeadline(totalMs, undefined, () => deleteSpaceWithCalendarEvents(USER, SPACE, deps));
+    await vi.advanceTimersByTimeAsync(totalMs);
+    await expect(pending).resolves.toBe(true);
+    vi.useRealTimers();
+    return deps.deleteEvent.mock.calls.map((call) => call[2]);
+  }
+
+  it("còn 3 s → hạn mỗi lời gọi 3 s; lô không kịp tính là skipped, không phải failed", async () => {
+    const timeouts = await run(3_000, 2_500);
+
+    expect(timeouts).toEqual(Array(5).fill(3_000));
+    expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ failed: 0, skipped: 7 });
+  });
+
+  it("hạn tổng còn dưới mức tối thiểu → không gọi Google, tất cả skipped", async () => {
+    const timeouts = await run(CALENDAR_BULK_DELETE_MIN_CALL_MS - 1, 0);
+
+    expect(timeouts).toEqual([]);
+    expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ failed: 0, skipped: 12 });
   });
 });

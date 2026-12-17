@@ -277,10 +277,11 @@ function targetIndex(target: CreateTarget, folderId: string) {
  * khi thư mục cha còn trong thùng rác nằm ở gốc "Drive của tôi" (ngoài "Taskeo"), file mới tạo vào
  * đó cũng vậy. Không ghi Activity.
  *
- * Không có hạn tổng ở server: mỗi lệnh gọi Google ≤ 10 s, nên ca xấu nhất ≈ 50 s (kiểm thư mục không
- * gian + tạo bù nó + kiểm thư mục dự án + tạo bù nó + tạo file; khôi phục từ thùng rác thêm một lệnh ở
- * bước kiểm). Client hết hạn trước khi bước cuối xong, hoặc file đã tạo nhưng không ánh xạ được
- * (`drive_error`), có thể để lại file mồ côi trên Drive; người dùng thử lại sẽ tạo bản trùng.
+ * Phần Google chịu hạn tổng của route (`GOOGLE_ROUTE_DEADLINE_MS["POST /api/files"]`, qua
+ * `withGoogleDeadline`): mỗi bước (kiểm thư mục không gian, tạo bù nó, kiểm thư mục dự án, tạo bù nó,
+ * tạo file) còn hạn riêng ≤ 10 s nhưng cộng lại không vượt hạn tổng; hết hạn thì không lời gọi Google
+ * mới nào bắt đầu → `drive_error`. Lời gọi tạo đang bay lúc hết hạn vẫn có thể xong phía Google, hoặc
+ * file đã tạo nhưng không ánh xạ được (`drive_error`): để lại file mồ côi, thử lại sẽ tạo bản trùng.
  */
 export async function createFile(
   userId: string,
