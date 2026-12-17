@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T064-stable-timezone-tests` |
 | Tạo từ | `develop` @ `4b1a149` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T98** "Ổn định test múi giờ: ghim TZ trong vitest.config.ts, đổi mốc tzdata tương lai sang mốc lịch sử" (ghi chú: từ T37, T41).
@@ -91,3 +91,13 @@ Kết quả: không có CRITICAL / HIGH / MEDIUM. Ba LOW sau khi gộp trùng:
 | R1 | LOW | `src/shared/utils/dates.test.ts:97` | Sau khi ghim +07, `it.each` ngày 2026-03-08 / 11-01 không còn đi qua ngày DST; ca New York (dòng 123) chỉ phủ chiều nhảy tới nên chiều lùi giờ của `startOfLocalDayIso` không còn test nào | layer, typescript |
 | R2 | LOW | `vitest.config.mts:11` | Giá trị ghim trùng `DEFAULT_TIME_ZONE`: code dùng nhầm giờ máy thay cho múi giờ mặc định / client vẫn xanh | typescript |
 | R3 | LOW | `src/shared/utils/calendar-window.test.ts` (`dstProbes`) | Mốc 2026: không đỏ khi tzdata đổi luật, nhưng có thể âm thầm mất độ phủ DST (ngoài tiêu chí T064) | typescript |
+
+## 5. Fix bug
+
+| Phát hiện | Xử lý | Commit |
+|---|---|---|
+| R1 | đã sửa: thêm ca New York ngày lùi giờ (2024-11-03 / 11-04); phá tạm `startOfLocalDayIso` (offset cố định −04) → đỏ, đã hoàn nguyên | `399ecea` |
+| R2 | bỏ qua: đánh đổi của việc ghim TZ, đã ghi trong kế hoạch được duyệt và `docs/07` | — |
+| R3 | bỏ qua: ngoài tiêu chí của T064, test không đỏ khi tzdata đổi | — |
+
+Sau khi sửa: `dates.test.ts` 23/23, `typecheck` và eslint file này thoát 0; đủ 4 lệnh chạy lại ở bước 7.
