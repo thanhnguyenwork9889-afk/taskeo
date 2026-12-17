@@ -29,7 +29,7 @@ export function DrivePlacementFields({ spaces, placement, disabled }: DrivePlace
     <>
       <SpaceSelect spaces={spaces} value={placement.spaceId} onChange={placement.changeSpace} disabled={disabled} />
       <ProjectSelect projects={placement.projects} value={placement.projectId} onChange={placement.setProjectId} disabled={disabled} />
-      {placement.lost && <LostNotice lost={placement.lost} moved={placement.spaceId !== ""} />}
+      <LostNotice placement={placement} disabled={disabled} />
     </>
   );
 }
@@ -75,15 +75,30 @@ function ProjectSelect({ projects, value, onChange, disabled }: ProjectSelectPro
 
 const noticeClass = "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900";
 
-function LostNotice({ lost, moved }: { lost: "space" | "project"; moved: boolean }) {
-  const space = moved
-    ? "Không gian đã chọn không còn tồn tại. Đã chuyển sang không gian khác, hãy kiểm tra trước khi tiếp tục."
-    : "Không gian đã chọn không còn tồn tại.";
+/** Vùng `role="status"` luôn có mặt để trình đọc màn hình đọc được nội dung mới; rỗng thì không chiếm chỗ. */
+function LostNotice({ placement, disabled }: { placement: DrivePlacement; disabled: boolean }) {
+  const { lost, spaceId, acceptFallback } = placement;
+  const moved = spaceId !== "";
   return (
-    <p role="status" className={noticeClass}>
-      {lost === "space" ? space : "Dự án đã chọn không còn tồn tại. Ô Dự án đang để “Không gắn dự án”, hãy kiểm tra trước khi tiếp tục."}
-    </p>
+    <div role="status" className="empty:!m-0">
+      {lost && (
+        <div className={cx(noticeClass, "flex items-center justify-between gap-3")}>
+          <span>{lostMessage(lost, moved)}</span>
+          {moved && (
+            <button type="button" onClick={acceptFallback} disabled={disabled} className="shrink-0 font-medium underline disabled:opacity-60">
+              Đã hiểu
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
+}
+
+function lostMessage(lost: "space" | "project", moved: boolean): string {
+  if (lost === "project") return "Dự án đã chọn không còn tồn tại. Ô Dự án đang để “Không gắn dự án”, hãy kiểm tra trước khi tiếp tục.";
+  const gone = "Không gian đã chọn không còn tồn tại.";
+  return moved ? `${gone} Đã chuyển sang không gian khác, hãy kiểm tra trước khi tiếp tục.` : gone;
 }
 
 interface RefreshErrorProps {

@@ -32,7 +32,20 @@ export function useDrivePlacement(request: DrivePlacementRequest, spaces: readon
     setSpaceId(id);
     setProjectChoice("");
   };
-  return { ...resolved, changeSpace, setProjectId: setProjectChoice };
+  // Đã chọn dự án (hoặc bấm "Đã hiểu") = chấp nhận không gian đang hiện: chốt lại để báo đúng về sau.
+  const setProjectId = (id: string) => {
+    setSpaceId(resolved.spaceId);
+    setProjectChoice(id);
+  };
+  const acceptFallback = () => setProjectId(resolved.projectId);
+  return { ...resolved, changeSpace, setProjectId, acceptFallback };
+}
+
+/** Form đã hiện thì giữ lại: danh sách thành rỗng không được gỡ form (mất tên đã gõ, lỗi, Hủy). */
+export function useKeepForm(ready: boolean): boolean {
+  const [shown, setShown] = useState(ready);
+  if (ready && !shown) setShown(true);
+  return shown || ready;
 }
 
 export type DrivePlacement = ReturnType<typeof useDrivePlacement>;

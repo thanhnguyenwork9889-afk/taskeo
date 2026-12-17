@@ -16,7 +16,7 @@ import { DriveConnectPrompt } from "@/modules/auth";
 import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useAttachDoc, type AttachTarget } from "../hooks/use-attach-doc";
-import { useDrivePlacement } from "../hooks/use-drive-placement";
+import { useDrivePlacement, useKeepForm } from "../hooks/use-drive-placement";
 import { usePlacementData } from "../hooks/use-placement-data";
 import type { NamedOption, Project } from "@/shared/types/types";
 
@@ -39,8 +39,8 @@ export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogP
   const state = attachDialogState({ driveConnected, spaceCount: spaces.length });
   const { phase, error, choose, cancel } = useAttachDoc({ onDone: onClose });
   const dismissible = canDismissAttach(phase);
-  // Đang chọn / gửi hoặc còn lỗi thì giữ form dù danh sách thành rỗng: lỗi phải hiện, Hủy phải dùng được.
-  const view = state === "no_spaces" && (phase !== "idle" || error !== null) ? "ready" : state;
+  const formShown = useKeepForm(state === "ready");
+  const view = state === "no_spaces" && formShown ? "ready" : state;
   // Picker đang mở (iframe đè lên Modal) / đang gửi → không cho Esc / bấm ngoài / Hủy đóng hộp thoại.
   // Đang nạp script / lấy token → đóng được: hủy lượt trước rồi đóng.
   const close = () => {

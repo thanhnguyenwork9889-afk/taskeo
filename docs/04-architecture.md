@@ -259,6 +259,7 @@ Ghi chú dưới đây viết khi các phần này còn chung một thư mục, 
 
 ### modules/search
 
+- **`modules/search/services/named-options.ts`** — Parser namedOptionsFromBody cho GET /api/spaces + /api/projects của hộp thoại tìm kiếm (T065): { data: [{ id, name, description? }] } → NamedOption[] (kiểu ở shared/types), sai hình dạng → null; description thiếu / sai kiểu → ""
 - **`modules/search/services/search-entries.ts`** — Dữ liệu nghiệp vụ → SearchEntry + đích nhảy tới (T023): TASK_QUERY_PARAM (nguồn duy nhất, modules/tasks/services/task-param.ts nhập lại), href encode id, searchEntriesFromWorkspace / searchEntriesFromApi. File chỉ mở được khi url là liên kết Drive https hợp lệ (isDriveUrl của validation.ts), ngược lại target "none" kèm lý do đọc được để hộp thoại notify. Kiểu SearchNamedRecord khai theo **cấu trúc** ở đây vì NamedOption thuộc modules/docs và phần thuần này không phụ thuộc module đó
 
 ### modules/legal

@@ -13,7 +13,7 @@ import { DriveConnectPrompt } from "@/modules/auth";
 import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useCreateDocSubmit, type CreatedFile, type CreateFileMutation } from "../hooks/use-create-doc-submit";
-import { useDrivePlacement } from "../hooks/use-drive-placement";
+import { useDrivePlacement, useKeepForm } from "../hooks/use-drive-placement";
 import { usePlacementData } from "../hooks/use-placement-data";
 
 // Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive (T017, chế độ configured). Không gian / dự án
@@ -36,8 +36,8 @@ export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogP
   const mutation = useMutation({ mutationFn: (body: CreateFileBody) => postDriveFile(body) });
   const state = createDocDialogState({ driveConnected, spaceCount: spaces.length });
   const busy = mutation.isPending;
-  // Đã gửi thì giữ form dù danh sách thành rỗng, để lỗi / kết quả không biến mất theo form.
-  const view = state === "no_spaces" && !mutation.isIdle ? "ready" : state;
+  const formShown = useKeepForm(state === "ready");
+  const view = state === "no_spaces" && formShown ? "ready" : state;
   // Modal / Hủy: không đóng khi đang gửi. Sau khi tạo xong dùng `onClose` gốc.
   const close = () => {
     if (!busy) onClose();
