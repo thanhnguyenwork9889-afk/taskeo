@@ -29,8 +29,8 @@ import {
 // mà `GET /api/tasks` có thể trả tới 2000 công việc.
 //
 // **Khoá riêng, không chia cache với ai.** Bản đầu của T023 dùng chung `API_TASKS_QUERY_KEY`,
-// `API_SPACES_QUERY_KEY` và `driveFilesQueryKey({ limit: 100 })` với thẻ Hoạt động / hộp thoại tạo
-// tài liệu / trang `/docs` để mỗi route chỉ chạy một lần; review bắt đúng lỗi: TanStack giữ **một**
+// khoá không gian của hộp thoại tạo tài liệu (đã bỏ) và `driveFilesQueryKey({ limit: 100 })` với thẻ
+// Hoạt động / hộp thoại tạo tài liệu / trang `/docs` để mỗi route chỉ chạy một lần; review bắt đúng lỗi: TanStack giữ **một**
 // bản options cho mỗi khoá, nên hai observer khác `queryFn`, khác `retry` và khác **lớp lỗi** thì
 // fetcher nào chạy là không xác định và object `error` chảy sang cả hai bên — mọi nhánh `instanceof`
 // ở cả hai phía bắt chéo thành `false` (mất xử lý 401, mất nhánh 403 `drive_not_connected`).

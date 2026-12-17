@@ -19,14 +19,12 @@ import { PickerLoadError } from "./google-picker";
 
 describe("attachDialogState", () => {
   it.each([
-    [false, "success", 3, "connect"],
-    [false, "pending", 0, "connect"],
-    [true, "pending", 0, "loading"],
-    [true, "error", 0, "error"],
-    [true, "success", 0, "no_spaces"],
-    [true, "success", 2, "ready"],
-  ] as const)("driveConnected=%s, %s, %i không gian → %s", (driveConnected, spacesStatus, spaceCount, expected) => {
-    expect(attachDialogState({ driveConnected, spacesStatus, spaceCount })).toBe(expected);
+    [false, 3, "connect"],
+    [false, 0, "connect"],
+    [true, 0, "no_spaces"],
+    [true, 2, "ready"],
+  ] as const)("driveConnected=%s, %i không gian → %s", (driveConnected, spaceCount, expected) => {
+    expect(attachDialogState({ driveConnected, spaceCount })).toBe(expected);
   });
 });
 

@@ -3,24 +3,21 @@ import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError, type NamedOption } from
 
 // Logic thuần cho hộp thoại tạo tài liệu ở chế độ configured (T017). Tách khỏi component để test không cần jsdom.
 
-export type CreateDocDialogState = "connect" | "loading" | "error" | "no_spaces" | "ready";
+export type CreateDocDialogState = "connect" | "no_spaces" | "ready";
 
 export interface CreateDocDialogStateInput {
   driveConnected: boolean;
-  spacesStatus: "pending" | "error" | "success";
   spaceCount: number;
 }
 
-/** Chưa kết nối Drive → mời kết nối (không tải gì); còn lại theo trạng thái query không gian. */
-export function createDocDialogState({ driveConnected, spacesStatus, spaceCount }: CreateDocDialogStateInput): CreateDocDialogState {
+/** Chưa kết nối Drive → mời kết nối; còn lại theo số không gian trong workspace. */
+export function createDocDialogState({ driveConnected, spaceCount }: CreateDocDialogStateInput): CreateDocDialogState {
   if (!driveConnected) return "connect";
-  if (spacesStatus === "pending") return "loading";
-  if (spacesStatus === "error") return "error";
   return spaceCount > 0 ? "ready" : "no_spaces";
 }
 
 /**
- * Không gian chọn sẵn: ID yêu cầu có trong danh sách API → giữ; không (không gian vừa bị xoá, hoặc
+ * Không gian chọn sẵn: ID yêu cầu có trong danh sách → giữ; không (không gian vừa bị xoá, hoặc
  * không yêu cầu) → không gian đầu tiên; danh sách rỗng → `""`.
  */
 export function initialSpaceId(requested: string | undefined, spaces: readonly NamedOption[]): string {
@@ -31,29 +28,6 @@ export function initialSpaceId(requested: string | undefined, spaces: readonly N
 /** Dự án chọn sẵn: có trong danh sách → giữ, không → `""` (không gắn dự án). */
 export function initialProjectId(requested: string | undefined, projects: readonly NamedOption[]): string {
   return projects.find((project) => project.id === requested)?.id ?? "";
-}
-
-export interface RequestedProjectWaitInput {
-  /** Dự án được yêu cầu khi mở hộp thoại (vd. mở từ trang dự án). */
-  requestedProjectId: string | undefined;
-  /** `null` = người dùng chưa tự chọn trong ô dự án. */
-  projectChoice: string | null;
-  /** Vẫn ở không gian chọn sẵn lúc mở. */
-  inStartSpace: boolean;
-  projectsStatus: "pending" | "error" | "success";
-}
-
-/**
- * Có đang chờ dự án được yêu cầu không: mở kèm dự án, người dùng chưa tự chọn, vẫn ở không gian ban đầu và
- * danh sách dự án đang tải (`loading`) hoặc tải lỗi (`error`). Khác `null` → chặn gửi để file không lặng lẽ
- * rơi vào thư mục không gian.
- */
-export function requestedProjectWait(input: RequestedProjectWaitInput): "loading" | "error" | null {
-  const { requestedProjectId, projectChoice, inStartSpace, projectsStatus } = input;
-  if (!requestedProjectId?.trim() || projectChoice !== null || !inStartSpace) return null;
-  if (projectsStatus === "pending") return "loading";
-  if (projectsStatus === "error") return "error";
-  return null;
 }
 
 const RECENT_HINT = "hãy xem Tài liệu gần đây trước khi thử lại";

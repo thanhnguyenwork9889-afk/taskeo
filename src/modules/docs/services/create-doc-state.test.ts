@@ -7,20 +7,16 @@ import {
   createDocErrorMessage,
   initialProjectId,
   initialSpaceId,
-  requestedProjectWait,
-  type RequestedProjectWaitInput,
 } from "./create-doc-state";
 
 describe("createDocDialogState", () => {
   it.each([
-    [false, "success", 3, "connect"],
-    [false, "pending", 0, "connect"],
-    [true, "pending", 0, "loading"],
-    [true, "error", 0, "error"],
-    [true, "success", 0, "no_spaces"],
-    [true, "success", 2, "ready"],
-  ] as const)("driveConnected=%s, %s, %i không gian → %s", (driveConnected, spacesStatus, spaceCount, expected) => {
-    expect(createDocDialogState({ driveConnected, spacesStatus, spaceCount })).toBe(expected);
+    [false, 3, "connect"],
+    [false, 0, "connect"],
+    [true, 0, "no_spaces"],
+    [true, 2, "ready"],
+  ] as const)("driveConnected=%s, %i không gian → %s", (driveConnected, spaceCount, expected) => {
+    expect(createDocDialogState({ driveConnected, spaceCount })).toBe(expected);
   });
 });
 
@@ -93,47 +89,5 @@ describe("createDocErrorMessage", () => {
     expect(createDocErrorMessage(new CreateDocRequestError("x", 500))).toBe(generic);
     expect(createDocErrorMessage(null)).toBe(generic);
     expect(generic).not.toContain("Failed to fetch");
-  });
-});
-
-describe("requestedProjectWait", () => {
-  const base: RequestedProjectWaitInput = {
-    requestedProjectId: "p1",
-    projectChoice: null,
-    inStartSpace: true,
-    projectsStatus: "pending",
-  };
-
-  it("mở từ dự án, chưa chọn, ở không gian ban đầu, đang tải → loading", () => {
-    expect(requestedProjectWait(base)).toBe("loading");
-  });
-
-  it("tải dự án lỗi → error (vẫn chặn gửi)", () => {
-    expect(requestedProjectWait({ ...base, projectsStatus: "error" })).toBe("error");
-  });
-
-  it("tải xong → không chờ", () => {
-    expect(requestedProjectWait({ ...base, projectsStatus: "success" })).toBeNull();
-  });
-
-  it("người dùng đã tự chọn (kể cả không gắn dự án) → không chờ", () => {
-    expect(requestedProjectWait({ ...base, projectChoice: "" })).toBeNull();
-    expect(requestedProjectWait({ ...base, projectChoice: "p2", projectsStatus: "error" })).toBeNull();
-  });
-
-  it("đã đổi sang không gian khác → không chờ", () => {
-    expect(requestedProjectWait({ ...base, inStartSpace: false })).toBeNull();
-  });
-
-  it("không yêu cầu dự án / rỗng / khoảng trắng → không chờ", () => {
-    expect(requestedProjectWait({ ...base, requestedProjectId: undefined })).toBeNull();
-    expect(requestedProjectWait({ ...base, requestedProjectId: "" })).toBeNull();
-    expect(requestedProjectWait({ ...base, requestedProjectId: "   ", projectsStatus: "error" })).toBeNull();
-  });
-
-  it("không sửa input", () => {
-    const input = Object.freeze({ ...base });
-    requestedProjectWait(input);
-    expect(input).toEqual(base);
   });
 });
