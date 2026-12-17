@@ -33,11 +33,16 @@ describe("driveStorageQueryOptions", () => {
   });
 
   it("queryFn gọi /api/drive/storage với signal của TanStack", async () => {
-    const fake = vi.fn(async () => new Response(JSON.stringify({ data: { storage: STORAGE }, error: null }), { status: 200 }));
+    const fake = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ data: { storage: STORAGE }, error: null }), { status: 200 }));
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = driveStorageQueryOptions({ isDemo: false, driveConnected: true });
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual(STORAGE);
-    expect(fake).toHaveBeenCalledWith(DRIVE_STORAGE_PATH, expect.objectContaining({ signal: controller.signal }));
+    expect(fake).toHaveBeenCalledWith(DRIVE_STORAGE_PATH, expect.anything());
+    // Signal gửi đi gộp thêm hạn chờ, nên kiểm quan hệ abort thay vì đúng object.
+    const sent = fake.mock.calls[0][1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 });

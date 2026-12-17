@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import {
   callsTo,
   deferred,
@@ -65,6 +66,17 @@ async function openPicker(result: ReturnType<typeof setup>["result"]) {
   act(() => result.current.choose(TARGET));
   await waitFor(() => expect(result.current.phase).toBe("picking"));
 }
+
+/** Phản hồi không bao giờ đến; chỉ kết thúc khi signal abort (như trình duyệt). */
+function hang(init?: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   resetFakePicker();
@@ -156,6 +168,39 @@ describe("useAttachDoc", () => {
     expect(onDone).not.toHaveBeenCalled();
     await openPicker(result);
     expect(callsTo(fetchSpy, PICKER_TOKEN_PATH)).toHaveLength(2);
+  });
+
+  it("gắn quá hạn → câu 'có thể đã được gắn' và làm mới mọi danh sách file", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubRoutes({
+      [PICKER_TOKEN_PATH]: () => jsonResponse(PICKER_TOKEN_BODY),
+      [ATTACH_FILE_PATH]: (_url, init) => hang(init),
+    });
+    const { result, queryClient, onDone } = setup();
+
+    await openPicker(result);
+    act(() => emitPickerResult(PICKED));
+    await act(() => vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/files/attach"]));
+
+    expect(result.current.error).toContain("có thể đã được gắn");
+    expect(result.current.phase).toBe("idle");
+    expect(onDone).not.toHaveBeenCalled();
+    for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
+    for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
+  });
+
+  it("lấy token quá hạn → nói chưa gắn gì, không làm mới danh sách, không mở Picker", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubRoutes({ [PICKER_TOKEN_PATH]: (_url, init) => hang(init) });
+    const { result, invalidate } = setup();
+
+    act(() => result.current.choose(TARGET));
+    await act(() => vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/drive/picker-token"]));
+
+    expect(result.current.error).toContain("Chưa có tài liệu nào được gắn");
+    expect(result.current.phase).toBe("idle");
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(fakePicker.onResult).toBeNull();
   });
 
   it("cancel() lúc đang nạp → về idle, token đến sau bị bỏ, không mở Picker", async () => {

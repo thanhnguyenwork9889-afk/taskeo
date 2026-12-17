@@ -1,4 +1,6 @@
 import type { DriveStorage } from "@/shared/types/types";
+import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
 // Gọi `GET /api/drive/storage` từ trình duyệt (T016). Code client không import
 // `server/` hay phần server của `core/`, nên đây là bản gọn theo khuôn `modules/docs/services/drive-files-api.ts`.
@@ -63,21 +65,28 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
   }
 }
 
-/** Tải dung lượng Drive qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `DriveStorageRequestError`. */
-export async function fetchDriveStorage(signal?: AbortSignal): Promise<DriveStorage> {
-  const response = await fetch(DRIVE_STORAGE_PATH, { signal, headers: { Accept: "application/json" } });
-  const body = await readBody(response, signal);
-  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
-  const storage = body.ok ? storageFromBody(body.value) : null;
-  if (!storage) throw new DriveStorageRequestError(MALFORMED_MESSAGE, response.status);
-  return storage;
+/**
+ * Tải dung lượng Drive qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `DriveStorageRequestError`;
+ * quá hạn chờ → `ApiEnvelopeError` (`isApiTimeoutError`).
+ */
+export function fetchDriveStorage(signal?: AbortSignal): Promise<DriveStorage> {
+  const send = async (combined: AbortSignal) => {
+    const response = await fetch(DRIVE_STORAGE_PATH, { signal: combined, headers: { Accept: "application/json" } });
+    const body = await readBody(response, signal);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+    const storage = body.ok ? storageFromBody(body.value) : null;
+    if (!storage) throw new DriveStorageRequestError(MALFORMED_MESSAGE, response.status);
+    return storage;
+  };
+  const timeoutMs = GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/drive/storage"];
+  return withRequestTimeout(send, { timeoutMs, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
 /**
  * Predicate `retry` của TanStack Query: server đã trả lời (`DriveStorageRequestError`, mọi mã) → không thử lại,
- * vì server đã có hạn chờ Drive riêng; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * vì server đã có hạn chờ Drive riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
  */
 export function shouldRetryDriveStorage(failureCount: number, error: unknown): boolean {
-  if (error instanceof DriveStorageRequestError) return false;
+  if (error instanceof DriveStorageRequestError || isApiTimeoutError(error)) return false;
   return failureCount < MAX_NETWORK_RETRIES;
 }

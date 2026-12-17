@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { hashKey, type InvalidateOptions, type InvalidateQueryFilters, type QueryKey } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
 import { SEARCH_FILES_QUERY_KEY } from "@/modules/search/services/search-query";
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
@@ -47,6 +48,25 @@ describe("useUnlinkDriveFile (T037)", () => {
 
     for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
     for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
+  });
+
+  it("quá hạn → báo có thể đã bỏ gắn và làm mới mọi danh sách file", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { result, queryClient, notify } = setup(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+        }),
+    );
+
+    act(() => result.current.unlink(FILE));
+    await act(() => vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["DELETE /api/files/[id]"]));
+
+    await waitFor(() => expect(result.current.pendingIds).toEqual([]));
+    expect(notify).toHaveBeenCalledWith(UNLINK_ERROR_MESSAGES.timeout);
+    for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
+    for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
+    vi.useRealTimers();
   });
 
   it("lỗi 401 (không thuộc danh sách làm mới) → không invalidate gì", async () => {

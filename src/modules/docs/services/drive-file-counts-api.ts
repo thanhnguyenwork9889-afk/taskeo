@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { isRecord, requestJson, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
+import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import type { DriveFileCount, DriveFileCounts } from "@/shared/types/types";
 
 // Số file Drive của mọi không gian / dự án qua MỘT request `GET /api/files/counts` (T117). Dùng cho
@@ -40,7 +41,9 @@ function countsFromBody(body: unknown): DriveFileCounts | null {
 
 /** Tải số file của mọi không gian / dự án. Lỗi → `ApiEnvelopeError` (status + `code`, ví dụ 403 `drive_not_connected`). */
 export function fetchDriveFileCounts(signal?: AbortSignal): Promise<DriveFileCounts> {
-  return requestJson(DRIVE_FILE_COUNTS_PATH, { signal }, countsFromBody);
+  return requestJson(DRIVE_FILE_COUNTS_PATH, { signal }, countsFromBody, {
+    timeoutMs: GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/files/counts"],
+  });
 }
 
 /** Options của query số đếm; dùng chung cho mọi nơi hiện số để cùng một cache / một request. */

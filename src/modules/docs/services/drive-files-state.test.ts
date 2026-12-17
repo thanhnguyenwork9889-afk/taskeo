@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import { ApiRequestError } from "./drive-files-api";
 import { driveFilesErrorInfo, driveFilesViewState, driveFileSubtitle, type DriveFilesStateInput } from "./drive-files-state";
 
@@ -66,5 +67,15 @@ describe("driveFileSubtitle", () => {
   });
   it("bỏ tên rỗng", () => {
     expect(driveFileSubtitle({ projectName: "", spaceName: "" })).toBe("");
+  });
+});
+
+describe("danh sách file quá hạn (T066)", () => {
+  const timeout = new ApiEnvelopeError("x", 0, "timeout");
+
+  it("chưa có dữ liệu → khối lỗi, có Thử lại", () => {
+    const input = { isDemo: false, driveConnected: true, status: "error" as const, error: timeout, hasData: false, count: 0 };
+    expect(driveFilesViewState(input)).toBe("error");
+    expect(driveFilesErrorInfo(timeout).canRetry).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { isApiTimeoutError } from "@/core/http/api-envelope";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ApiRequestError } from "./drive-files-api";
 import { SESSION_EXPIRED_MESSAGE } from "./drive-files-state";
@@ -9,14 +10,17 @@ export const UNLINK_ERROR_MESSAGES = {
   notConnected: "Bạn chưa kết nối Google Drive",
   notFound: "File này đã được bỏ gắn trước đó",
   unauthorized: SESSION_EXPIRED_MESSAGE,
+  timeout: "File có thể đã được bỏ gắn — máy chủ phản hồi quá lâu, danh sách đang được tải lại.",
   generic: "Không bỏ gắn được file, vui lòng thử lại sau",
 } as const;
 
 /**
  * Câu toast khi bỏ gắn lỗi: 403 `drive_not_connected` → chưa kết nối; 404 → đã gỡ rồi; 401 → hết phiên;
- * còn lại (502, 503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ thuật của server.
+ * quá hạn chờ → có thể đã bỏ gắn; còn lại (502, 503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ thuật
+ * của server.
  */
 export function unlinkErrorMessage(error: unknown): string {
+  if (isApiTimeoutError(error)) return UNLINK_ERROR_MESSAGES.timeout;
   if (!(error instanceof ApiRequestError)) return UNLINK_ERROR_MESSAGES.generic;
   if (error.status === 403 && error.code === DRIVE_NOT_CONNECTED_CODE) return UNLINK_ERROR_MESSAGES.notConnected;
   if (error.status === 404) return UNLINK_ERROR_MESSAGES.notFound;
@@ -24,7 +28,7 @@ export function unlinkErrorMessage(error: unknown): string {
   return UNLINK_ERROR_MESSAGES.generic;
 }
 
-/** 404: lối tắt không còn (đã gỡ ở nơi khác) → vẫn làm mới danh sách để dòng cũ biến mất. */
+/** 404 (lối tắt đã gỡ ở nơi khác) hoặc quá hạn chờ (server có thể đã gỡ) → vẫn làm mới danh sách. */
 export function unlinkErrorRefreshesList(error: unknown): boolean {
-  return error instanceof ApiRequestError && error.status === 404;
+  return isApiTimeoutError(error) || (error instanceof ApiRequestError && error.status === 404);
 }

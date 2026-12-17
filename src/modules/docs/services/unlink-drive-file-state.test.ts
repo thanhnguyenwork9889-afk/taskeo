@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ApiEnvelopeError } from "@/core/http/api-envelope";
+import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ApiRequestError } from "./drive-files-api";
 import { UNLINK_ERROR_MESSAGES, unlinkErrorMessage, unlinkErrorRefreshesList } from "./unlink-drive-file-state";
@@ -50,5 +52,19 @@ describe("unlinkErrorRefreshesList", () => {
     ["null", null],
   ])("%s → không làm mới", (_label, error) => {
     expect(unlinkErrorRefreshesList(error)).toBe(false);
+  });
+});
+
+describe("bỏ gắn quá hạn (T066)", () => {
+  const timeout = new ApiEnvelopeError("x", 0, API_TIMEOUT_CODE);
+
+  it("câu nói file có thể đã được bỏ gắn và danh sách đang tải lại", () => {
+    expect(unlinkErrorMessage(timeout)).toBe(
+      "File có thể đã được bỏ gắn — máy chủ phản hồi quá lâu, danh sách đang được tải lại.",
+    );
+  });
+
+  it("làm mới danh sách", () => {
+    expect(unlinkErrorRefreshesList(timeout)).toBe(true);
   });
 });

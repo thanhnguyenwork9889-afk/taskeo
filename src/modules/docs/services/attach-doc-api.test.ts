@@ -2,15 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
 import type { DriveFileItem, PickerTokenResponse } from "@/shared/types/types";
 import {
-  ATTACH_FILE_CLIENT_TIMEOUT_MS,
   ATTACH_FILE_PATH,
-  PICKER_TOKEN_CLIENT_TIMEOUT_MS,
   PICKER_TOKEN_PATH,
   buildAttachFileBody,
   fetchPickerToken,
   postAttachFile,
 } from "./attach-doc-api";
-import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
+import { CreateDocRequestError } from "./create-doc-api";
 
 const TOKEN: PickerTokenResponse = {
   accessToken: "ya29.token",
@@ -72,7 +70,6 @@ async function rejection(promise: Promise<unknown>): Promise<CreateDocRequestErr
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 describe("fetchPickerToken", () => {
@@ -133,33 +130,10 @@ describe("fetchPickerToken", () => {
     await rejection(fetchPickerToken());
   });
 
-  it("mặc định hạn chờ 15 s", async () => {
-    const spy = vi.spyOn(AbortSignal, "timeout");
-    stubFetch(jsonResponse({ data: TOKEN }));
-    await fetchPickerToken();
-    expect(PICKER_TOKEN_CLIENT_TIMEOUT_MS).toBe(15_000);
-    expect(spy).toHaveBeenCalledWith(15_000);
-  });
-
-  it("mạng treo quá hạn → status 0, code timeout", async () => {
-    stubHangingFetch();
-    const error = await rejection(fetchPickerToken(undefined, { timeoutMs: 5 }));
-    expect(error.status).toBe(0);
-    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
-  });
-
-  it("có signal ngoài, mạng treo quá hạn → vẫn code timeout", async () => {
-    stubHangingFetch();
-    const controller = new AbortController();
-    const error = await rejection(fetchPickerToken(controller.signal, { timeoutMs: 5 }));
-    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
-    expect(controller.signal.aborted).toBe(false);
-  });
-
   it("signal ngoài abort → ném lại AbortError, không đổi thành timeout", async () => {
     stubHangingFetch();
     const controller = new AbortController();
-    const pending = fetchPickerToken(controller.signal, { timeoutMs: 60_000 });
+    const pending = fetchPickerToken(controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     await expect(pending).rejects.not.toBeInstanceOf(CreateDocRequestError);
@@ -167,14 +141,14 @@ describe("fetchPickerToken", () => {
 
   it("signal ngoài đã abort từ trước → AbortError", async () => {
     stubHangingFetch();
-    await expect(fetchPickerToken(AbortSignal.abort(), { timeoutMs: 60_000 })).rejects.toMatchObject({ name: "AbortError" });
+    await expect(fetchPickerToken(AbortSignal.abort())).rejects.toMatchObject({ name: "AbortError" });
   });
 
   it("không có AbortSignal.any → tự gộp signal, vẫn abort được", async () => {
-    vi.stubGlobal("AbortSignal", Object.assign(Object.create(AbortSignal), { any: undefined, timeout: AbortSignal.timeout }));
+    vi.stubGlobal("AbortSignal", Object.assign(Object.create(AbortSignal), { any: undefined }));
     stubHangingFetch();
     const controller = new AbortController();
-    const pending = fetchPickerToken(controller.signal, { timeoutMs: 60_000 });
+    const pending = fetchPickerToken(controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
@@ -211,22 +185,6 @@ describe("postAttachFile", () => {
   it("201 nhưng file sai hình dạng → lỗi", async () => {
     stubFetch(jsonResponse({ data: { file: { ...FILE, shortcut: undefined } } }, 201));
     await rejection(postAttachFile(body));
-  });
-
-  it("hết hạn chờ → status 0, code timeout", async () => {
-    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort(new DOMException("t", "TimeoutError")));
-    stubFetch(() => Promise.reject(new DOMException("t", "TimeoutError")));
-    const error = await rejection(postAttachFile(body, { timeoutMs: 10 }));
-    expect(error.status).toBe(0);
-    expect(error.code).toBe(CREATE_DOC_TIMEOUT_CODE);
-  });
-
-  it("mặc định hạn chờ 60 s", async () => {
-    const spy = vi.spyOn(AbortSignal, "timeout");
-    stubFetch(jsonResponse({ data: { file: FILE } }, 201));
-    await postAttachFile(body);
-    expect(ATTACH_FILE_CLIENT_TIMEOUT_MS).toBe(60_000);
-    expect(spy).toHaveBeenCalledWith(60_000);
   });
 
   it("lỗi mạng khác → ném lại nguyên lỗi", async () => {

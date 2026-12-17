@@ -59,13 +59,21 @@ describe("DriveStorageRequestError", () => {
 
 describe("fetchDriveStorage", () => {
   it("200 → trả storage, gọi đúng URL, Accept JSON và truyền signal", async () => {
-    const fake = stubFetch(jsonResponse({ data: { storage: STORAGE }, error: null }));
+    const fake = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+      jsonResponse({ data: { storage: STORAGE }, error: null }),
+    );
+    vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     await expect(fetchDriveStorage(controller.signal)).resolves.toEqual(STORAGE);
     expect(fake).toHaveBeenCalledWith(
       "/api/drive/storage",
-      expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
+      expect.objectContaining({ headers: { Accept: "application/json" } }),
     );
+    // Signal gửi đi gộp thêm hạn chờ, nên kiểm quan hệ abort thay vì đúng object.
+    const sent = fake.mock.calls[0][1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 
   it("200 với limit null (không giới hạn) → hợp lệ", async () => {
