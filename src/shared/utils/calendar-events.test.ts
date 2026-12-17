@@ -19,7 +19,10 @@ import {
 const VN = "Asia/Ho_Chi_Minh";
 const NY = "America/New_York";
 
-/** 2026-03-10T02:00:00Z = 09:00 ở Việt Nam (UTC+7) và 22:00 ngày 09/03 ở New York (EDT, UTC-4). */
+/**
+ * 2026-03-10T02:00:00Z = 09:00 ở Việt Nam (UTC+7). Ca có kỳ vọng giờ New York tự ghi đè `start` / `end`
+ * sang mốc 2024 đã qua, để không phụ thuộc luật DST mà tzdata còn có thể đổi.
+ */
 function timed(overrides: Record<string, unknown> = {}) {
   return {
     id: "ev-1",
@@ -83,8 +86,10 @@ describe("toTodayCalendarEvents · sự kiện có giờ", () => {
   });
 
   it("cùng dữ liệu ở hai múi giờ cho hai giờ khác nhau", () => {
-    const [vn] = toTodayCalendarEvents([timed()], { timeZone: VN });
-    const [ny] = toTodayCalendarEvents([timed()], { timeZone: NY });
+    // 2024-03-12: New York đã sang giờ mùa hè (EDT, UTC-4) → 22:00 ngày 11/03.
+    const raw = timed({ start: { dateTime: "2024-03-12T02:00:00Z" }, end: { dateTime: "2024-03-12T03:30:00Z" } });
+    const [vn] = toTodayCalendarEvents([raw], { timeZone: VN });
+    const [ny] = toTodayCalendarEvents([raw], { timeZone: NY });
     expect([vn.start, vn.end]).toEqual(["09:00", "10:30"]);
     expect([ny.start, ny.end]).toEqual(["22:00", "23:30"]);
   });
@@ -498,11 +503,11 @@ describe("toRangeCalendarEvents · sự kiện có giờ", () => {
   });
 
   it("cùng một mốc UTC cho hai ngày khác nhau ở hai múi giờ", () => {
-    const raw = timed({ start: { dateTime: "2026-03-10T17:30:00Z" }, end: { dateTime: "2026-03-10T18:30:00Z" } });
+    const raw = timed({ start: { dateTime: "2024-03-12T17:30:00Z" }, end: { dateTime: "2024-03-12T18:30:00Z" } });
     const [vn] = toRangeCalendarEvents([raw], { timeZone: VN });
     const [ny] = toRangeCalendarEvents([raw], { timeZone: NY });
-    expect([vn.date, vn.start]).toEqual(["2026-03-11", "00:30"]);
-    expect([ny.date, ny.start]).toEqual(["2026-03-10", "13:30"]);
+    expect([vn.date, vn.start]).toEqual(["2024-03-13", "00:30"]);
+    expect([ny.date, ny.start]).toEqual(["2024-03-12", "13:30"]);
   });
 });
 

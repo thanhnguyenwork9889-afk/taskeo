@@ -122,9 +122,17 @@ describe("startOfLocalDayIso (T039)", () => {
 
   it("uses the machine time zone: America/New_York on the DST switch day", () => {
     process.env.TZ = "America/New_York";
-    expect(new Date(2026, 2, 8).getTimezoneOffset()).toBe(300);
-    // 2026-03-08 đổi sang giờ mùa hè lúc 02:00; nửa đêm vẫn là EST (UTC-5).
-    expect(startOfLocalDayIso("2026-03-08")).toBe("2026-03-08T05:00:00.000Z");
-    expect(startOfLocalDayIso("2026-03-09")).toBe("2026-03-09T04:00:00.000Z");
+    expect(new Date(2024, 2, 10).getTimezoneOffset()).toBe(300);
+    // 2024-03-10 đổi sang giờ mùa hè lúc 02:00; nửa đêm vẫn là EST (UTC-5).
+    expect(startOfLocalDayIso("2024-03-10")).toBe("2024-03-10T05:00:00.000Z");
+    expect(startOfLocalDayIso("2024-03-11")).toBe("2024-03-11T04:00:00.000Z");
+  });
+
+  it("uses the machine time zone: America/New_York on the DST fall-back day", () => {
+    process.env.TZ = "America/New_York";
+    expect(new Date(2024, 10, 3).getTimezoneOffset()).toBe(240);
+    // 2024-11-03 quay về giờ chuẩn lúc 02:00; nửa đêm vẫn là EDT (UTC-4).
+    expect(startOfLocalDayIso("2024-11-03")).toBe("2024-11-03T04:00:00.000Z");
+    expect(startOfLocalDayIso("2024-11-04")).toBe("2024-11-04T05:00:00.000Z");
   });
 });
