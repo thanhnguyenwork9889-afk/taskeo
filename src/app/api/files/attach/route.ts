@@ -2,6 +2,8 @@ import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } 
 import type { AttachFileResponse } from "@/shared/types/types";
 import { attachFileInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   failWithCode,
@@ -13,6 +15,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // code Google phía server.
 
@@ -48,7 +51,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!parsed.success) return validationError(parsed.error);
 
     const { attachFile } = await import("@/modules/docs/server");
-    const result = await attachFile(viewer.userId, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["POST /api/files/attach"], undefined, () =>
+      attachFile(viewer.userId, parsed.data),
+    );
     if (result.ok) {
       const data: AttachFileResponse = { file: result.file };
       return ok(data, 201);

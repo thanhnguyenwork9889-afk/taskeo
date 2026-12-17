@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { updateProjectInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   handleUnexpected,
@@ -12,6 +14,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface ProjectRouteContext {
@@ -66,7 +69,9 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext): 
     if (!parsed.success) return validationError(parsed.error);
 
     const { updateProject } = await import("@/modules/projects/server");
-    const result = await updateProject(viewer.userId, id, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/projects/[id]"], undefined, () =>
+      updateProject(viewer.userId, id, parsed.data),
+    );
     if (result.ok) return ok(result.project);
     return result.reason === "conflict" ? fail(409, CONFLICT_MESSAGE) : notFound();
   } catch (error) {
@@ -78,7 +83,10 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext): 
  * DELETE /api/projects/[id] → 204 (body rỗng) | 404. Công việc của dự án giữ lại với `projectId = null`.
  *
  * Tác dụng phụ (`configured`, best-effort): thư mục Drive của dự án được giữ lại, đổi tên thành
- * "… (đã xoá khỏi Taskeo)" (chờ tối đa ~10 s). Drive lỗi không đổi mã trạng thái.
+ * "… (đã xoá khỏi Taskeo)". Drive lỗi không đổi mã trạng thái.
+ *
+ * Không bọc `withGoogleDeadline`: việc dọn Drive chạy sau response (`keepAliveAfterResponse` trong
+ * `deleteProject`), ngoài hạn tổng của request; mỗi bước Drive vẫn có hạn riêng.
  */
 export async function DELETE(_request: Request, { params }: ProjectRouteContext): Promise<Response> {
   try {

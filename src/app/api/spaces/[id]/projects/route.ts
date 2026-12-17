@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { createProjectInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   handleUnexpected,
@@ -12,6 +14,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
 // Thư mục động bắt buộc tên `[id]` (trùng route không gian), nên `params.id` ở đây là id KHÔNG GIAN.
 
@@ -64,7 +67,9 @@ export async function POST(request: Request, { params }: SpaceProjectsRouteConte
     if (!parsed.success) return validationError(parsed.error);
 
     const { createProject, MAX_PROJECTS_PER_SPACE } = await import("@/modules/projects/server");
-    const result = await createProject(viewer.userId, spaceId, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["POST /api/spaces/[id]/projects"], undefined, () =>
+      createProject(viewer.userId, spaceId, parsed.data),
+    );
     if (result.ok) return ok(result.project, 201);
 
     switch (result.reason) {
