@@ -61,15 +61,37 @@ export function dayEventRank(event: CalendarDayEvent): number {
   return event.endsToday === true ? 1 : 2;
 }
 
+/** So hai chuỗi theo code point: tất định ở mọi máy, khác `localeCompare` (phụ thuộc ICU). */
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Khoá giờ trong nhóm: cả ngày không xét giờ, "đến HH:mm" xét giờ kết thúc, còn lại giờ bắt đầu. */
+function dayEventTime(event: CalendarDayEvent): string {
+  if (event.allDay === true) return "";
+  return event.endsToday === true ? event.end : event.start;
+}
+
+/** Thứ tự trong một ngày, dùng chung cho lưới Lịch và thẻ Tổng quan: nhóm, giờ, tiêu đề, id. */
+export function compareDayEvents(a: CalendarDayEvent, b: CalendarDayEvent): number {
+  return (
+    dayEventRank(a) - dayEventRank(b) ||
+    compareText(dayEventTime(a), dayEventTime(b)) ||
+    compareText(a.title, b.title) ||
+    compareText(a.id, b.id)
+  );
+}
+
 /**
  * Sự kiện nhìn từ ngày `day`. Chỉ sự kiện **có giờ kéo nhiều ngày** bị đổi (bản sao mới): ngày
- * đầu giữ nguyên, ngày giữa thành "Cả ngày", ngày cuối mang `endsToday` (hoặc "Cả ngày" nếu
+ * đầu chỉ còn giờ bắt đầu (`end` rỗng), ngày giữa thành "Cả ngày", ngày cuối mang `endsToday` (hoặc "Cả ngày" nếu
  * sự kiện kết thúc đúng nửa đêm cuối ngày đó). Mọi trường hợp khác trả lại chính `event`.
  */
 export function eventOnDay<T extends CalendarRangeEvent>(event: T, day: ISODate): T & CalendarDayEvent {
   const offset = isoDaysBetween(event.date, day);
   const length = isoDaysBetween(event.date, event.endDate);
-  if (event.allDay === true || length <= 0 || offset <= 0) return event;
+  if (event.allDay === true || length <= 0 || offset < 0) return event;
+  if (offset === 0) return { ...event, end: "" };
   if (offset >= length && event.endsAtMidnight !== true) return { ...event, endsToday: true };
   return { ...event, start: ALL_DAY_LABEL, end: "", allDay: true };
 }
@@ -208,6 +230,17 @@ function resolveLimit(requested: number | undefined, fallback: number): number {
   return requested !== undefined && Number.isInteger(requested) ? requested : fallback;
 }
 
+/** Thứ tự mặc định: nhóm, rồi mốc bắt đầu thật. */
+function compareSortable(a: SortableEvent, b: SortableEvent): number {
+  return a.group - b.group || a.value - b.value;
+}
+
+/** Thứ tự của thẻ theo ngày: nhóm "Cả ngày" / "đến HH:mm" xếp như lưới, sự kiện có giờ theo mốc thật. */
+function compareDaySortable(a: SortableEvent, b: SortableEvent): number {
+  if (a.group !== b.group || a.group === 2) return compareSortable(a, b);
+  return compareDayEvents(a.event, b.event);
+}
+
 /**
  * Khung dùng chung của hai hàm xuất: guard từng phần tử → `toEvent` → xếp theo nhóm rồi theo
  * mốc bắt đầu thật → cắt còn `limit`. `limit` 0 hoặc âm → mảng rỗng. `raw` là dữ liệu từ mạng
@@ -217,6 +250,7 @@ function toSortedEvents<T extends CalendarEvent>(
   raw: readonly unknown[],
   limit: number,
   toEvent: (event: RawCalendarEvent) => SortableEvent<T> | null,
+  compare: (a: SortableEvent, b: SortableEvent) => number = compareSortable,
 ): T[] {
   if (limit <= 0) return [];
   return raw
@@ -224,7 +258,7 @@ function toSortedEvents<T extends CalendarEvent>(
     .filter((event): event is RawCalendarEvent => event !== null)
     .map(toEvent)
     .filter((sortable): sortable is SortableEvent<T> => sortable !== null)
-    .sort((a, b) => a.group - b.group || a.value - b.value)
+    .sort(compare)
     .slice(0, limit)
     .map((sortable) => sortable.event);
 }
@@ -241,8 +275,11 @@ export function toTodayCalendarEvents(
   options: { timeZone: string; limit?: number; day?: ISODate },
 ): CalendarDayEvent[] {
   const { timeZone, day } = options;
-  return toSortedEvents(raw, resolveLimit(options.limit, TODAY_EVENTS_LIMIT), (event) =>
-    day === undefined ? toSortable(event, timeZone) : toDaySortable(event, timeZone, day),
+  return toSortedEvents(
+    raw,
+    resolveLimit(options.limit, TODAY_EVENTS_LIMIT),
+    (event) => (day === undefined ? toSortable(event, timeZone) : toDaySortable(event, timeZone, day)),
+    day === undefined ? compareSortable : compareDaySortable,
   );
 }
 

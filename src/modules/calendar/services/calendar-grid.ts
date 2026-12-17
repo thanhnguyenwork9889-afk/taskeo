@@ -5,7 +5,7 @@
 // Mọi phép tính ngày đi qua `addIsoDays` / `isoDaysBetween` của `calendar-window.ts` (nền
 // `Date.UTC`), nên kết quả không phụ thuộc `TZ` của máy chạy. Ở đây không có số học ngày riêng.
 
-import { dayEventRank, eventOnDay } from "@/shared/utils/calendar-events";
+import { compareDayEvents, eventOnDay } from "@/shared/utils/calendar-events";
 import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/calendar-window";
 import type { CalendarDayEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
 
@@ -73,27 +73,6 @@ export function calendarCells(window: CalendarWindowRange, today: ISODate): Cale
   }));
 }
 
-/** So hai chuỗi theo code point: tất định ở mọi máy, khác `localeCompare` (phụ thuộc ICU). */
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * Thứ tự hiển thị trong một ô: sự kiện cả ngày (gồm ngày giữa của sự kiện nhiều ngày), rồi sự
- * kiện kết thúc trong ngày (mốc của nó là đầu ngày), rồi sự kiện có giờ theo `start`; hoà thì
- * `title`, rồi `id`. Đây là **thứ tự toàn phần**: cùng tập sự kiện luôn ra cùng dãy, kể cả khi
- * đầu vào đảo thứ tự.
- */
-function compareCellEvents(a: CalendarCellEvent, b: CalendarCellEvent): number {
-  const startOnDay = (event: CalendarCellEvent) => (event.endsToday === true ? "" : event.start);
-  return (
-    dayEventRank(a) - dayEventRank(b) ||
-    compareText(startOnDay(a), startOnDay(b)) ||
-    compareText(a.title, b.title) ||
-    compareText(a.id, b.id)
-  );
-}
-
 /**
  * Khoảng offset (tính từ `windowFrom`) mà sự kiện phủ, đã cắt vào cửa sổ `days` ngày; `null`
  * khi sự kiện nằm hoàn toàn ngoài cửa sổ. Cắt trước khi lặp nên chi phí theo số ngày **giao
@@ -139,7 +118,7 @@ function collectByDay(
 }
 
 /**
- * Sự kiện của từng ngày trong cửa sổ, đã xếp theo `compareCellEvents` và cắt còn
+ * Sự kiện của từng ngày trong cửa sổ, đã xếp theo `compareDayEvents` và cắt còn
  * `limit ?? CELL_EVENT_LIMIT` sự kiện (`limit` không phải số nguyên → `CELL_EVENT_LIMIT`;
  * `limit` ≤ 0 → mọi ô rỗng và `hiddenCount` là tổng sự kiện của ô).
  *
@@ -163,7 +142,7 @@ export function eventsByDay(
   const byDay = new Map<ISODate, CalendarDayEvents>();
   for (const [date, bucket] of collectByDay(events, dates, window.from)) {
     // `bucket` là mảng của riêng hàm này nên xếp tại chỗ không chạm mảng đầu vào.
-    bucket.sort(compareCellEvents);
+    bucket.sort(compareDayEvents);
     const shown = bucket.slice(0, max);
     byDay.set(date, { events: shown, hiddenCount: bucket.length - shown.length });
   }

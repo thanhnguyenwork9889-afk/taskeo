@@ -345,3 +345,12 @@ describe("eventsByDay · sự kiện có giờ kéo nhiều ngày", () => {
     expect(byDay.get("2026-12-01")?.events[0]).toMatchObject({ endsToday: true });
   });
 });
+
+describe("eventsByDay · nhóm đến HH:mm", () => {
+  it("xếp theo giờ kết thúc tăng dần rồi tiêu đề", () => {
+    const ending = (id: string, title: string, end: string) =>
+      makeEvent({ id, title, end, start: "22:00", date: "2026-12-01", endDate: "2026-12-02" });
+    const byDay = eventsByDay([ending("late", "A", "12:00"), ending("b", "B", "09:00"), ending("a", "A", "09:00")], WEEK);
+    expect(idsOf(byDay, "2026-12-02")).toEqual(["a", "b", "late"]);
+  });
+});

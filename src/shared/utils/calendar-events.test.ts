@@ -705,7 +705,46 @@ describe("toTodayCalendarEvents · sự kiện kéo nhiều ngày", () => {
       subtitle: "",
       color: DEFAULT_EVENT_COLOR,
       start: "22:00",
-      end: "09:00",
+      end: "",
     });
+  });
+
+  it("ngày đầu bỏ giờ kết thúc (kể cả 00:00 → 00:00), sự kiện một ngày giữ hai giờ", () => {
+    const fromMidnight = { ...LONG_TIMED, id: "nửa đêm", start: { dateTime: "2026-03-09T17:00:00Z" } };
+    const events = toTodayCalendarEvents([fromMidnight, timed()], { timeZone: VN, day: "2026-03-10" });
+    expect(events.map((event) => [event.start, event.end])).toEqual([
+      ["00:00", ""],
+      ["09:00", "10:30"],
+    ]);
+  });
+
+  it("nhóm đến HH:mm xếp theo giờ kết thúc rồi tiêu đề", () => {
+    const ending = (id: string, summary: string, endAt: string, startAt = "2026-03-09T15:00:00Z") => ({
+      id,
+      summary,
+      start: { dateTime: startAt },
+      end: { dateTime: endAt },
+    });
+    const events = toTodayCalendarEvents(
+      [
+        ending("muộn", "A", "2026-03-11T05:00:00Z"),
+        ending("sớm-b", "B", "2026-03-11T02:00:00Z"),
+        ending("sớm-a", "A", "2026-03-11T02:00:00Z", "2026-03-10T15:00:00Z"),
+      ],
+      { timeZone: VN, day: "2026-03-11" },
+    );
+    expect(events.map((event) => event.id)).toEqual(["sớm-a", "sớm-b", "muộn"]);
+  });
+
+  it("nhóm Cả ngày (gồm ngày giữa) xếp theo tiêu đề", () => {
+    const events = toTodayCalendarEvents(
+      [
+        allDay({ id: "nghỉ", summary: "C", start: { date: "2026-03-09" }, end: { date: "2026-03-12" } }),
+        { ...LONG_TIMED, id: "giữa-b", summary: "B" },
+        allDay({ id: "lễ", summary: "A", start: { date: "2026-03-11" }, end: { date: "2026-03-12" } }),
+      ],
+      { timeZone: VN, day: "2026-03-11" },
+    );
+    expect(events.map((event) => event.id)).toEqual(["lễ", "giữa-b", "nghỉ"]);
   });
 });
