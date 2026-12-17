@@ -143,6 +143,8 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-17), gồm ngoạ
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
+| P1 | `ce1a70d` | timeouts.test.ts | ✅ | ✅ | ✅ | ✅ |
+| P2 | `c335dd9` | deadline / after-response / drive-errors; đột biến 15 chỗ, thêm 1 ca cho chỗ còn xanh và 1 ca "lý do đến trước thắng" (đỏ khi phá) | ✅ | ✅ | ✅ 5691 | ✅ |
 
 ## 4. Review code
 
