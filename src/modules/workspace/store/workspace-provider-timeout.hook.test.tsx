@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
 import { API_READ_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import { ApiWorkspaceProvider } from "./workspace-api-provider";
+import { ApiWorkspaceProvider, WORKSPACE_WRITE_RECHECK_DELAY_MS } from "./workspace-api-provider";
 import type { WorkspaceActionResult, WorkspaceActions } from "./workspace-context";
 import { useWorkspace, useWorkspaceActions } from "./workspace-store";
 
@@ -81,7 +81,7 @@ async function setup() {
   const captured: { actions?: WorkspaceActions } = {};
   const onError = vi.fn<(message: string) => void>();
   const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={client}>
       <ApiWorkspaceProvider fallback={<p>Đang tải</p>} renderError={() => <p>lỗi tải</p>} onError={onError} onUnauthorized={vi.fn()}>
         <Probe onActions={(actions) => Object.assign(captured, { actions })} />
@@ -94,7 +94,7 @@ async function setup() {
     if (!captured.actions) throw new Error("Probe chưa render");
     return captured.actions;
   };
-  return { ...server, actions, onError, client };
+  return { ...server, actions, onError, client, unmount };
 }
 
 /** Gọi thao tác ghi; `outcome.result` có giá trị khi thao tác đã xong. */
@@ -182,6 +182,54 @@ describe("ApiWorkspaceProvider: ghi quá hạn", () => {
     await advance(1);
     expect(outcome.result).toEqual(TIMED_OUT);
     await advance(WORKSPACE_WRITE_TIMEOUT_MS);
-    expect(count("GET", LIST_URL.spaces)).toBe(2);
+    // Lượt tải lại đầu + một lượt kiểm lại sau hạn hoãn, không hơn.
+    expect(count("GET", LIST_URL.spaces)).toBe(3);
+  });
+
+  it("tải lại lần hai đúng một lần sau hạn hoãn (server có thể commit muộn)", async () => {
+    const { actions, count } = await setup();
+    await start(() => actions().createTask({ title: "Mới", spaceId: "s1" }));
+    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+    expect(count("GET", LIST_URL.tasks)).toBe(2);
+
+    await advance(WORKSPACE_WRITE_RECHECK_DELAY_MS - 1);
+    expect(count("GET", LIST_URL.tasks)).toBe(2);
+    await advance(1);
+    expect(count("GET", LIST_URL.tasks)).toBe(3);
+    await advance(WORKSPACE_WRITE_RECHECK_DELAY_MS * 3);
+    expect(count("GET", LIST_URL.tasks)).toBe(3);
+  });
+
+  it("unmount trước hạn hoãn → huỷ hẹn giờ, không invalidate thêm", async () => {
+    const { actions, client, unmount } = await setup();
+    await start(() => actions().createTask({ title: "Mới", spaceId: "s1" }));
+    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    unmount();
+    await advance(WORKSPACE_WRITE_RECHECK_DELAY_MS);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("unmount khi lần ghi còn đang chờ → quá hạn sau đó không hẹn tải lại", async () => {
+    const { actions, client, unmount } = await setup();
+    await start(() => actions().createTask({ title: "Mới", spaceId: "s1" }));
+    unmount();
+    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    await advance(WORKSPACE_WRITE_RECHECK_DELAY_MS);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("đến hạn hoãn mà còn lần ghi khác đang bay → không tải lại đè bản lạc quan", async () => {
+    const { actions, count } = await setup();
+    await start(() => actions().createTask({ title: "Mới", spaceId: "s1" }));
+    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+    await advance(1);
+    await start(() => actions().updateTask("t1", { priority: "HIGH" }, "Đổi ưu tiên"));
+
+    await advance(WORKSPACE_WRITE_RECHECK_DELAY_MS);
+    expect(count("GET", LIST_URL.tasks)).toBe(2);
   });
 });

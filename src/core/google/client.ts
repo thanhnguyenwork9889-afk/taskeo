@@ -39,6 +39,19 @@ async function persistTokens(providerAccountId: string, tokens: Auth.Credentials
   });
 }
 
+/** `persistTokens` không bao giờ ném: log chỉ có `userId` và tên lỗi. */
+async function saveRefreshedTokens(userId: string, providerAccountId: string, tokens: Auth.Credentials): Promise<void> {
+  try {
+    await persistTokens(providerAccountId, tokens);
+  } catch (error: unknown) {
+    // Chỉ log error.name: message của Prisma / gaxios có thể chứa dữ liệu nhạy cảm.
+    console.error("Không lưu được token Google đã refresh", {
+      userId,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
+
 /**
  * Google trả `400 invalid_grant` (người dùng gỡ quyền, đổi mật khẩu, token hết hạn): xoá token
  * trong dòng Account để lần sau người dùng thấy lời mời kết nối thay vì lỗi lặp lại.
@@ -92,7 +105,9 @@ function isApiUnauthorizedError(error: unknown, tokenUrl: string): boolean {
 /**
  * OAuth2 client của Google theo user, chỉ dùng phía server.
  *
- * - googleapis tự refresh access token khi hết hạn; sự kiện "tokens" lưu token mới vào DB.
+ * - googleapis tự refresh access token khi hết hạn; sự kiện "tokens" lưu token mới vào DB. Việc ghi
+ *   không chặn lời gọi API, và được đăng ký với `after()` (`keepAliveAfterResponse`) để không bị cắt
+ *   khi response đã trả về.
  * - Request refresh token **không nhận** `AbortSignal` của lời gọi (google-auth-library), nên hạn
  *   tổng và `request.signal` (`deadline.ts`) không huỷ được nó: nơi gọi trả về ngay, request refresh
  *   có thể còn chạy nền, chỉ bị `GOOGLE_HTTP_TIMEOUT_MS` chặn ở từng lần thử.
@@ -128,13 +143,11 @@ export async function getGoogleAuth(userId: string) {
   });
 
   client.on("tokens", (tokens) => {
-    persistTokens(account.providerAccountId, tokens).catch((error: unknown) => {
-      // Chỉ log error.name: message của Prisma / gaxios có thể chứa dữ liệu nhạy cảm.
-      console.error("Không lưu được token Google đã refresh", {
-        userId,
-        error: error instanceof Error ? error.name : "unknown",
-      });
-    });
+    // Context dạng `[a][b]` qua được bộ lọc Sentry (`sentry-event-filter.ts`) mà không cần thêm vào danh sách.
+    void keepAliveAfterResponse(
+      () => saveRefreshedTokens(userId, account.providerAccountId, tokens),
+      "[google][tokens]",
+    );
   });
 
   // google-auth-library 11.3.4 / gaxios 8.3.3: không truyền `transporter` nên AuthClient tạo

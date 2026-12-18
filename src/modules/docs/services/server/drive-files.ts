@@ -14,6 +14,7 @@ import {
 import type { DocKind, DriveFileItem } from "@/shared/types/types";
 import { FILE_LIST_MAX, type AttachFileInput, type CreateFileInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { remainingGoogleDeadlineMs } from "@/core/google/deadline";
 import { ensureProjectFolderId, ensureSpaceFolderId } from "@/core/google/drive-folder-sync";
 import { driveErrorLogFields } from "@/core/google/drive-errors";
 import { createDriveFile, listDriveFiles } from "./google-drive-files";
@@ -224,6 +225,9 @@ const defaultCreateDeps: CreateFileDeps = { ...defaultFolderDeps, createDriveFil
 
 const FILES_LOG = { prefix: "[files]" } as const;
 
+/** Hạn tổng còn dưới mức này thì không bắt đầu `files.create`: Google dễ tạo xong sau khi ta đã trả 502. */
+export const MIN_CREATE_FILE_BUDGET_MS = 3000;
+
 type FolderRow = { id: string; name: string; driveFolderId: string | null };
 
 interface CreateTarget {
@@ -280,7 +284,8 @@ function targetIndex(target: CreateTarget, folderId: string) {
  * Phần Google chịu hạn tổng của route (`GOOGLE_ROUTE_DEADLINE_MS["POST /api/files"]`, qua
  * `withGoogleDeadline`): mỗi bước (kiểm thư mục không gian, tạo bù nó, kiểm thư mục dự án, tạo bù nó,
  * tạo file) còn hạn riêng ≤ 10 s nhưng cộng lại không vượt hạn tổng; hết hạn thì không lời gọi Google
- * mới nào bắt đầu → `drive_error`. Lời gọi tạo đang bay lúc hết hạn vẫn có thể xong phía Google, hoặc
+ * mới nào bắt đầu → `drive_error`. Còn dưới `MIN_CREATE_FILE_BUDGET_MS` thì không gọi tạo file
+ * → `drive_error`. Lời gọi tạo đang bay lúc hết hạn vẫn có thể xong phía Google, hoặc
  * file đã tạo nhưng không ánh xạ được (`drive_error`): để lại file mồ côi, thử lại sẽ tạo bản trùng.
  */
 export async function createFile(
@@ -293,6 +298,16 @@ export async function createFile(
 
   const folder = await resolveTargetFolder(userId, target, deps);
   if (!folder.ok) return folder;
+
+  const remainingMs = remainingGoogleDeadlineMs();
+  if (remainingMs !== undefined && remainingMs < MIN_CREATE_FILE_BUDGET_MS) {
+    console.warn(`${FILES_LOG.prefix} Không còn đủ thời gian để tạo file`, {
+      userId,
+      spaceId: target.space.id,
+      projectId: target.project?.id ?? null,
+    });
+    return { ok: false, reason: "drive_error" };
+  }
 
   const result = await deps.createDriveFile(userId, {
     name: toDriveFileName(input.name),

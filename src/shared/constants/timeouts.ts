@@ -19,7 +19,7 @@ export const API_WRITE_TIMEOUT_MESSAGE =
 
 /** Hạn tổng phía server cho phần gọi Google của mỗi route. Khoá: `"<METHOD> <đường dẫn route>"`. */
 export const GOOGLE_ROUTE_DEADLINE_MS = {
-  "GET /api/files": 15_000,
+  "GET /api/files": 18_000,
   "POST /api/files": 25_000,
   "POST /api/files/attach": 25_000,
   "DELETE /api/files/[id]": 10_000,
@@ -45,7 +45,7 @@ export type GoogleRouteKey = keyof typeof GOOGLE_ROUTE_DEADLINE_MS;
 
 /** Hạn chờ phía client của cùng các route trên. */
 export const GOOGLE_ROUTE_CLIENT_TIMEOUT_MS = {
-  "GET /api/files": 25_000,
+  "GET /api/files": 28_000,
   "POST /api/files": 40_000,
   "POST /api/files/attach": 40_000,
   "DELETE /api/files/[id]": 20_000,

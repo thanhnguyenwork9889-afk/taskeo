@@ -17,6 +17,10 @@ import "server-only";
 // `CALENDAR_BULK_DELETE_BUDGET_MS`: mỗi lời gọi chỉ được chờ tối đa phần ngân sách còn lại, nên phần
 // gọi Google không bao giờ vượt ngân sách.
 //
+// Hạn tổng của route chỉ bọc lời gọi Google (`inGooglePhase`), để DB chậm không ăn vào thời gian dọn sự
+// kiện. Xoá bù khi bật lịch chạy NGOÀI hạn tổng (`CALENDAR_SYNC_TIMEOUT_MS`): upsert có thể đã dùng hết
+// hạn, mà bỏ xoá bù thì sự kiện mồ côi.
+//
 // Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
 // kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
 import { activityRows, type NewActivityRow } from "@/shared/utils/activity-record";
@@ -26,7 +30,12 @@ import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-messa
 import type { Task } from "@/shared/types/types";
 import type { UpdateTaskInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
-import { remainingGoogleDeadlineMs } from "@/core/google/deadline";
+import {
+  outsideGoogleDeadline,
+  remainingGoogleDeadlineMs,
+  withoutGoogleDeadline,
+  type GooglePhase,
+} from "@/core/google/deadline";
 import type {
   TaskCalendarEventChangeResult,
   UpsertTaskCalendarEventResult,
@@ -196,19 +205,22 @@ async function deleteEventBestEffort(
   }
 }
 
-/** Xoá sự kiện (hạn `CALENDAR_SYNC_TIMEOUT_MS`, không ném) rồi bỏ `calendarEventId` có điều kiện. */
-async function deleteEventAndClearId(
+/**
+ * Xoá bù sự kiện vừa ghi khi bật lịch: ngoài hạn tổng của request, hạn `CALENDAR_SYNC_TIMEOUT_MS`, không
+ * ném. Không xoá được → log sự kiện có thể mồ côi.
+ */
+async function deleteCompensatingEvent(
   userId: string,
-  id: string,
+  taskId: string,
   eventId: string,
-  op: CalendarOp,
   deps: TaskCalendarDeps,
 ): Promise<void> {
-  const result = await deleteEventBestEffort(userId, id, op, () =>
-    deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS),
+  const result = await deleteEventBestEffort(userId, taskId, "enable", () =>
+    outsideGoogleDeadline(() => deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS)),
   );
-  if (result?.kind === "not_connected" || result?.kind === "error") logEventMaybeOrphaned(userId, id, op, result.kind);
-  await clearEventIdIfUnchanged(userId, id, eventId);
+  if (result?.kind === "not_connected" || result?.kind === "error") {
+    logEventMaybeOrphaned(userId, taskId, "enable", result.kind);
+  }
 }
 
 /**
@@ -227,11 +239,12 @@ async function resolveLostWrite(
     select: { calendarEventId: true, dueDate: true },
   });
   if (stored?.calendarEventId !== eventId) {
-    await deleteEventBestEffort(userId, id, "enable", () => deps.deleteEvent(userId, eventId));
+    await deleteCompensatingEvent(userId, id, eventId, deps);
     return null;
   }
   if (stored.dueDate !== null) return null;
-  await deleteEventAndClearId(userId, id, eventId, "enable", deps);
+  await deleteCompensatingEvent(userId, id, eventId, deps);
+  await clearEventIdIfUnchanged(userId, id, eventId);
   return "no_due_date";
 }
 
@@ -296,7 +309,7 @@ export async function enableTaskCalendar(
     count = await writeEnabledEventId(userId, id, source.calendarEventId, eventId);
   } catch (error) {
     if (eventId !== source.calendarEventId) {
-      await deleteEventBestEffort(userId, id, "enable", () => deps.deleteEvent(userId, eventId));
+      await deleteCompensatingEvent(userId, id, eventId, deps);
     }
     throw error;
   }
@@ -343,7 +356,12 @@ async function rereadAfterClear(userId: string, task: Task): Promise<Task> {
   return (await getTask(userId, task.id)) ?? { ...task, addToCalendar: false };
 }
 
-async function syncStoredEvent(userId: string, task: Task, deps: TaskCalendarDeps): Promise<Task> {
+async function syncStoredEvent(
+  userId: string,
+  task: Task,
+  deps: TaskCalendarDeps,
+  inGooglePhase: GooglePhase,
+): Promise<Task> {
   const source = await prisma.task.findFirst({ where: { id: task.id, userId }, select: calendarSourceSelect });
   if (!source) return task;
   const eventId = source.calendarEventId;
@@ -352,7 +370,7 @@ async function syncStoredEvent(userId: string, task: Task, deps: TaskCalendarDep
   const dueDate = dueDateFromDb(source.dueDate);
   if (dueDate === null) {
     // Quyết định đã chốt: xoá lỗi vẫn bỏ id (không để công việc "bật lịch" mà không có hạn chót).
-    const result = await deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS);
+    const result = await inGooglePhase(() => deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS));
     if (result.kind === "not_connected" || result.kind === "error") {
       logEventMaybeOrphaned(userId, task.id, "sync", result.kind);
     }
@@ -361,7 +379,7 @@ async function syncStoredEvent(userId: string, task: Task, deps: TaskCalendarDep
   }
 
   const body = buildTaskCalendarEvent({ id: source.id, title: source.title, dueDate });
-  const result = await deps.patchEvent(userId, eventId, body, CALENDAR_SYNC_TIMEOUT_MS);
+  const result = await inGooglePhase(() => deps.patchEvent(userId, eventId, body, CALENDAR_SYNC_TIMEOUT_MS));
   if (result.kind === "not_connected" || result.kind === "error") logEventMaybeStale(userId, task.id, "sync");
   if (result.kind !== "gone") return task;
   await clearEventIdIfUnchanged(userId, task.id, eventId);
@@ -378,11 +396,12 @@ export async function syncTaskCalendarAfterUpdate(
   task: Task,
   input: UpdateTaskInput,
   deps: TaskCalendarDeps = defaultDeps,
+  inGooglePhase: GooglePhase = withoutGoogleDeadline,
 ): Promise<Task> {
   if (!task.addToCalendar) return task;
   if (input.title === undefined && input.dueDate === undefined) return task;
   try {
-    return await syncStoredEvent(userId, task, deps);
+    return await syncStoredEvent(userId, task, deps, inGooglePhase);
   } catch (error) {
     logFailure("Không đồng bộ được sự kiện hạn chót", userId, task.id, "sync", error);
     return task;
@@ -398,6 +417,7 @@ export async function deleteTaskWithCalendarEvent(
   userId: string,
   id: string,
   deps: TaskCalendarDeps = defaultDeps,
+  inGooglePhase: GooglePhase = withoutGoogleDeadline,
 ): Promise<boolean> {
   const stored = await readStoredEventId(userId, id);
   const deleted = await deleteTask(userId, id);
@@ -405,7 +425,7 @@ export async function deleteTaskWithCalendarEvent(
   if (!deleted || eventId === null) return deleted;
 
   const result = await deleteEventBestEffort(userId, id, "delete", () =>
-    deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS),
+    inGooglePhase(() => deps.deleteEvent(userId, eventId, CALENDAR_SYNC_TIMEOUT_MS)),
   );
   if (result?.kind === "not_connected" || result?.kind === "error") {
     logEventMaybeOrphaned(userId, id, "delete", result.kind);

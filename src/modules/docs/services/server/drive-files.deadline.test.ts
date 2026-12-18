@@ -67,4 +67,21 @@ describe("createFile trong hạn tổng của request", () => {
     await expect(pending).resolves.toEqual({ result: { ok: false, reason: "drive_error" }, elapsedMs: 15_000 });
     expect(mocks.files.create).not.toHaveBeenCalled();
   });
+
+  it("còn dưới 3 s sau khi kiểm thư mục → drive_error ngay, không gọi tạo file (R4)", async () => {
+    // Hai bước kiểm hết 20 s, còn 2 999 ms.
+    const pending = start(22_999);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await expect(pending).resolves.toEqual({ result: { ok: false, reason: "drive_error" }, elapsedMs: 20_000 });
+    expect(mocks.files.create).not.toHaveBeenCalled();
+  });
+
+  it("còn đúng 3 s → vẫn gọi tạo file (R4)", async () => {
+    const pending = start(23_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await expect(pending).resolves.toEqual({ result: { ok: false, reason: "drive_error" }, elapsedMs: 23_000 });
+    expect(mocks.files.create).toHaveBeenCalledTimes(1);
+  });
 });

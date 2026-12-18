@@ -12,7 +12,7 @@ import { ATTACHED_LABEL, DETACHED_LABEL } from "@/shared/constants/labels";
 import type { Task, TaskFileItem } from "@/shared/types/types";
 import { deleteTaskFile, postTaskFile } from "../services/task-files-api";
 import { taskFilesQueryKey, taskFilesQueryOptions } from "../services/task-files-query";
-import { taskFileErrorMessage, type TaskFileOp } from "../services/task-files-state";
+import { taskFileErrorMessage, taskFileOpenErrorMessage, type TaskFileOp } from "../services/task-files-state";
 
 // Hook gắn / bỏ gắn file Drive của công việc ở chế độ configured (T033 · P6). Chỉ gọi khi đã đăng nhập
 // (`TaskFilesSection` chỉ render ở configured); demo lưu qua `updateTask({ linkedFileIds })`.
@@ -150,7 +150,13 @@ export function usePickTaskFile(
   const { notify } = useUI();
   const refresh = useRefreshTaskFiles(task.id, refreshWaitMs);
   const errorMessage = useTaskFileError();
-  const picker = useDrivePicker({ errorMessage: (error, name) => errorMessage(error, "attach", name) });
+  const picker = useDrivePicker({
+    errorMessage: (error, name) => {
+      // `name` thiếu = lỗi mở Picker: chưa gửi gắn. `errorMessage` vẫn chạy để 403 gọi `router.refresh()`.
+      const message = errorMessage(error, "attach", name);
+      return name === undefined ? taskFileOpenErrorMessage(error) : message;
+    },
+  });
 
   const pick = () => {
     picker.choose(

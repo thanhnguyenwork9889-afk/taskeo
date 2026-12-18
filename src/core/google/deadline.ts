@@ -55,6 +55,17 @@ export function withGoogleDeadline<T>(totalMs: number, signal: AbortSignal | und
   );
 }
 
+/** Bọc đúng phần gọi Google của một service; route ghi truyền vào để đồng hồ hạn tổng không tính thời gian DB trước đó. */
+export type GooglePhase = <T>(run: () => Promise<T>) => Promise<T>;
+
+/** `GooglePhase` mặc định của service: không đặt hạn tổng. */
+export const withoutGoogleDeadline: GooglePhase = (run) => run();
+
+/** `GooglePhase` của route ghi: hạn tổng `totalMs` tính từ lúc phần Google bắt đầu, không theo `request.signal`. */
+export function googlePhase(totalMs: number): GooglePhase {
+  return (run) => withGoogleDeadline(totalMs, undefined, run);
+}
+
 /** Phần còn lại (ms, không âm) của hạn tổng; `undefined` khi không ở trong `withGoogleDeadline`. */
 export function remainingGoogleDeadlineMs(): number | undefined {
   const current = requestDeadline.getStore();

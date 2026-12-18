@@ -376,7 +376,7 @@ describe("GET /api/files — hạn Google", () => {
   it("hạn tổng 15 s cho mọi bước Google: treo thì 502, bước sau không chạy", async () => {
     const probe = googleProbe(runWithDeadline, [takes(3_000), hangs, answers]);
     useProbe(probe);
-    await expectRouteDeadline(probe, 15_000, () => GET(getRequest()));
+    await expectRouteDeadline(probe, 18_000, () => GET(getRequest()));
   });
 
   it("client bỏ request: signal của lời gọi Google bị abort, bước sau không chạy", async () => {

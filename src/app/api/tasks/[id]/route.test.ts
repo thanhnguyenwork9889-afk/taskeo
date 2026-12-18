@@ -326,7 +326,7 @@ describe("DELETE /api/tasks/[id]", () => {
     const response = await DELETE(deleteRequest(), context(id));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.deleteTaskWithCalendarEvent).toHaveBeenCalledWith("user_1", id);
+    expect(mocks.deleteTaskWithCalendarEvent).toHaveBeenCalledWith("user_1", id, undefined, expect.any(Function));
   });
 
   it("trả 204 với body rỗng", async () => {
@@ -334,7 +334,7 @@ describe("DELETE /api/tasks/[id]", () => {
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(mocks.deleteTaskWithCalendarEvent).toHaveBeenCalledWith("user_1", "tk_1");
+    expect(mocks.deleteTaskWithCalendarEvent).toHaveBeenCalledWith("user_1", "tk_1", undefined, expect.any(Function));
     expect(mocks.deleteTask).not.toHaveBeenCalled();
   });
 

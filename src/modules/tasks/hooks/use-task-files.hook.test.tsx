@@ -518,6 +518,41 @@ describe("usePickTaskFile", () => {
     expect(mockRouter().refresh).toHaveBeenCalledTimes(1);
   });
 
+  const OPEN_FAILED =
+    "Không mở được Google Drive vì phản hồi quá lâu hoặc đang lỗi. Chưa có file nào được gắn — hãy thử lại.";
+
+  it("lấy token quá hạn → chưa có file nào được gắn, 0 POST (T066)", async () => {
+    const fetchSpy = stubRoutes({ [PICKER_TOKEN_PATH]: hang });
+    const { result } = setupPicker();
+    expireAtOnce(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/drive/picker-token"]);
+
+    act(() => result.current.pick());
+    await waitFor(() => expect(result.current.phase).toBe("idle"));
+
+    expect(result.current.error).toBe(OPEN_FAILED);
+    expect(postsTo(fetchSpy)).toHaveLength(0);
+  });
+
+  it("lấy token 502 → chưa có file nào được gắn, 0 POST (T066)", async () => {
+    const fetchSpy = stubRoutes({ [PICKER_TOKEN_PATH]: () => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502) });
+    const { result } = setupPicker();
+
+    act(() => result.current.pick());
+    await waitFor(() => expect(result.current.error).toBe(OPEN_FAILED));
+
+    expect(postsTo(fetchSpy)).toHaveLength(0);
+  });
+
+  it("POST 502 sau khi chọn file → vẫn báo file có thể đã được gắn (T066)", async () => {
+    taskFilesRoutes({ post: () => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502) });
+    const { result } = setupPicker();
+
+    await openPicker(result);
+    act(() => emitPickerResult(PICKED));
+
+    await waitFor(() => expect(result.current.error).toMatch(/có thể đã được gắn/));
+  });
+
   it("unmount lúc đang gắn → vẫn invalidate, không báo", async () => {
     const post = deferred<Response>();
     taskFilesRoutes({ post: () => post.promise });

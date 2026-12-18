@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { updateProjectInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
-import { withGoogleDeadline } from "@/core/google/deadline";
+import { googlePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
@@ -69,8 +69,11 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext): 
     if (!parsed.success) return validationError(parsed.error);
 
     const { updateProject } = await import("@/modules/projects/server");
-    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/projects/[id]"], undefined, () =>
-      updateProject(viewer.userId, id, parsed.data),
+    const result = await updateProject(
+      viewer.userId,
+      id,
+      parsed.data,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/projects/[id]"]),
     );
     if (result.ok) return ok(result.project);
     return result.reason === "conflict" ? fail(409, CONFLICT_MESSAGE) : notFound();

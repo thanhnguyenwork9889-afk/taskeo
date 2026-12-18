@@ -180,7 +180,7 @@ describe("PATCH /api/projects/[id]", () => {
     const response = await PATCH(patchJson({ name: "A" }), context("pr_other"));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.updateProject).toHaveBeenCalledWith("user_1", "pr_other", { name: "A" });
+    expect(mocks.updateProject).toHaveBeenCalledWith("user_1", "pr_other", { name: "A" }, expect.any(Function));
   });
 
   it("trả 409 khi đổi tên trùng trong không gian", async () => {
@@ -196,7 +196,7 @@ describe("PATCH /api/projects/[id]", () => {
     const response = await PATCH(patchJson({ name: "  Mới  ", dueDate: null }), context());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: updated, error: null });
-    expect(mocks.updateProject).toHaveBeenCalledWith("user_1", "pr_1", { name: "Mới", dueDate: null });
+    expect(mocks.updateProject).toHaveBeenCalledWith("user_1", "pr_1", { name: "Mới", dueDate: null }, expect.any(Function));
   });
 
   it("trả 500 thông báo chung khi DB lỗi, không lộ message", async () => {

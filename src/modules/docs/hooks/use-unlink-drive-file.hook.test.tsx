@@ -69,6 +69,17 @@ describe("useUnlinkDriveFile (T037)", () => {
     vi.useRealTimers();
   });
 
+  it("502 → báo có thể đã bỏ gắn và làm mới mọi danh sách file (T066)", async () => {
+    const { result, queryClient, notify } = setup(() => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502));
+
+    act(() => result.current.unlink(FILE));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(UNLINK_ERROR_MESSAGES.timeout));
+    await waitFor(() => expect(result.current.pendingIds).toEqual([]));
+
+    for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
+    for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
+  });
+
   it("lỗi 401 (không thuộc danh sách làm mới) → không invalidate gì", async () => {
     const { result, queryClient, notify } = setup(() => errorResponse(401, "unauthorized"));
 

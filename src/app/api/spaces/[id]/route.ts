@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { updateSpaceInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
-import { withGoogleDeadline } from "@/core/google/deadline";
+import { googlePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
@@ -65,8 +65,11 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
     if (!parsed.success) return validationError(parsed.error);
 
     const { updateSpace } = await import("@/modules/spaces/server");
-    const space = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/spaces/[id]"], undefined, () =>
-      updateSpace(viewer.userId, id, parsed.data),
+    const space = await updateSpace(
+      viewer.userId,
+      id,
+      parsed.data,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/spaces/[id]"]),
     );
     return space ? ok(space) : notFound();
   } catch (error) {
@@ -89,8 +92,11 @@ export async function DELETE(_request: Request, { params }: SpaceRouteContext): 
     if (!isValidRouteId(id)) return notFound();
 
     const { deleteSpaceWithCalendarEvents } = await import("@/modules/spaces/server");
-    const deleted = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/spaces/[id]"], undefined, () =>
-      deleteSpaceWithCalendarEvents(viewer.userId, id),
+    const deleted = await deleteSpaceWithCalendarEvents(
+      viewer.userId,
+      id,
+      undefined,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/spaces/[id]"]),
     );
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

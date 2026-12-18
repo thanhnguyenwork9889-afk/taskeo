@@ -14,13 +14,18 @@ export const UNLINK_ERROR_MESSAGES = {
   generic: "Không bỏ gắn được file, vui lòng thử lại sau",
 } as const;
 
+/** Quá hạn chờ hoặc 502 (gồm server hết hạn tổng): lối tắt vẫn có thể đã được gỡ (như `isOutcomeUnknown`). */
+function isUnlinkOutcomeUnknown(error: unknown): boolean {
+  return isApiTimeoutError(error) || (error instanceof ApiRequestError && error.status === 502);
+}
+
 /**
  * Câu toast khi bỏ gắn lỗi: 403 `drive_not_connected` → chưa kết nối; 404 → đã gỡ rồi; 401 → hết phiên;
- * quá hạn chờ → có thể đã bỏ gắn; còn lại (502, 503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ thuật
- * của server.
+ * quá hạn chờ hoặc 502 → có thể đã bỏ gắn; còn lại (503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ
+ * thuật của server.
  */
 export function unlinkErrorMessage(error: unknown): string {
-  if (isApiTimeoutError(error)) return UNLINK_ERROR_MESSAGES.timeout;
+  if (isUnlinkOutcomeUnknown(error)) return UNLINK_ERROR_MESSAGES.timeout;
   if (!(error instanceof ApiRequestError)) return UNLINK_ERROR_MESSAGES.generic;
   if (error.status === 403 && error.code === DRIVE_NOT_CONNECTED_CODE) return UNLINK_ERROR_MESSAGES.notConnected;
   if (error.status === 404) return UNLINK_ERROR_MESSAGES.notFound;
@@ -28,7 +33,7 @@ export function unlinkErrorMessage(error: unknown): string {
   return UNLINK_ERROR_MESSAGES.generic;
 }
 
-/** 404 (lối tắt đã gỡ ở nơi khác) hoặc quá hạn chờ (server có thể đã gỡ) → vẫn làm mới danh sách. */
+/** 404 (lối tắt đã gỡ ở nơi khác) hoặc kết quả chưa rõ (server có thể đã gỡ) → vẫn làm mới danh sách. */
 export function unlinkErrorRefreshesList(error: unknown): boolean {
-  return isApiTimeoutError(error) || (error instanceof ApiRequestError && error.status === 404);
+  return isUnlinkOutcomeUnknown(error) || (error instanceof ApiRequestError && error.status === 404);
 }

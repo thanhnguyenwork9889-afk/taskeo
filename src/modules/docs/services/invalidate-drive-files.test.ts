@@ -1,4 +1,4 @@
-import { hashKey, QueryClient, type QueryKey } from "@tanstack/react-query";
+import { hashKey, QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { invalidateDriveFileLists } from "./invalidate-drive-files";
 import { DRIVE_FILES_QUERY_KEY, driveFilesQueryKey } from "@/shared/constants/query-keys";
@@ -62,6 +62,24 @@ describe("invalidateDriveFileLists (T037)", () => {
     await invalidateDriveFileLists(client);
     for (const key of REFRESHED) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     for (const key of UNTOUCHED) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  });
+
+  it.each(REFRESHED)("GET gửi trước lượt ghi còn đang chạy (%j) → huỷ và tải lại, không dùng lại (T066)", async (...key) => {
+    const client = new QueryClient();
+    const releases: ((files: string[]) => void)[] = [];
+    const queryFn = () => new Promise<string[]>((resolve) => releases.push(resolve));
+    const observer = new QueryObserver(client, { queryKey: key, queryFn });
+    const unsubscribe = observer.subscribe(() => undefined);
+    expect(releases).toHaveLength(1);
+
+    const pending = invalidateDriveFileLists(client);
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    releases[0]?.(["cũ"]);
+    releases[1]?.(["mới"]);
+    await pending;
+
+    expect(client.getQueryData(key)).toEqual(["mới"]);
+    unsubscribe();
   });
 
   it.each([

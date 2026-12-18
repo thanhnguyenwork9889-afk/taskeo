@@ -25,7 +25,6 @@ describe("unlinkErrorMessage", () => {
     ["403 không có code", new ApiRequestError("x", 403)],
     ["403 code khác", new ApiRequestError("x", 403, "forbidden")],
     ["400", new ApiRequestError("x", 400)],
-    ["502", new ApiRequestError("Google lỗi", 502, "drive_error")],
     ["503", new ApiRequestError("x", 503)],
     ["lỗi mạng", new TypeError("Failed to fetch")],
     ["không phải Error", "boom"],
@@ -35,7 +34,7 @@ describe("unlinkErrorMessage", () => {
   });
 
   it("không dùng thông điệp kỹ thuật của server", () => {
-    expect(unlinkErrorMessage(new ApiRequestError("Google lỗi chi tiết", 502))).not.toContain("Google lỗi chi tiết");
+    expect(unlinkErrorMessage(new ApiRequestError("Google lỗi chi tiết", 500))).not.toContain("Google lỗi chi tiết");
   });
 });
 
@@ -47,7 +46,6 @@ describe("unlinkErrorRefreshesList", () => {
   it.each([
     ["401", new ApiRequestError("x", 401)],
     ["403 drive_not_connected", notConnected],
-    ["502", new ApiRequestError("x", 502)],
     ["lỗi mạng", new TypeError("Failed to fetch")],
     ["null", null],
   ])("%s → không làm mới", (_label, error) => {
@@ -66,5 +64,17 @@ describe("bỏ gắn quá hạn (T066)", () => {
 
   it("làm mới danh sách", () => {
     expect(unlinkErrorRefreshesList(timeout)).toBe(true);
+  });
+});
+
+describe("bỏ gắn nhận 502: kết quả chưa rõ (T066)", () => {
+  const badGateway = new ApiRequestError("Google lỗi chi tiết", 502, "drive_error");
+
+  it("câu nói file có thể đã được bỏ gắn, không lộ thông điệp server", () => {
+    expect(unlinkErrorMessage(badGateway)).toBe(UNLINK_ERROR_MESSAGES.timeout);
+  });
+
+  it("làm mới danh sách", () => {
+    expect(unlinkErrorRefreshesList(badGateway)).toBe(true);
   });
 });

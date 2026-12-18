@@ -39,7 +39,7 @@ describe("hằng số hạn chờ", () => {
 describe("bảng hạn theo route gọi Google", () => {
   it("hạn tổng phía server đúng bảng", () => {
     expect(GOOGLE_ROUTE_DEADLINE_MS).toEqual({
-      "GET /api/files": 15_000,
+      "GET /api/files": 18_000,
       "POST /api/files": 25_000,
       "POST /api/files/attach": 25_000,
       "DELETE /api/files/[id]": 10_000,
@@ -63,7 +63,7 @@ describe("bảng hạn theo route gọi Google", () => {
 
   it("hạn phía client đúng bảng", () => {
     expect(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS).toEqual({
-      "GET /api/files": 25_000,
+      "GET /api/files": 28_000,
       "POST /api/files": 40_000,
       "POST /api/files/attach": 40_000,
       "DELETE /api/files/[id]": 20_000,

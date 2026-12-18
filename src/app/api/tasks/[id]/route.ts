@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { updateTaskInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
-import { withGoogleDeadline } from "@/core/google/deadline";
+import { googlePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
@@ -75,8 +75,12 @@ export async function PATCH(request: Request, { params }: TaskRouteContext): Pro
     const result = await updateTask(viewer.userId, id, parsed.data);
     if (result.ok) {
       const { syncTaskCalendarAfterUpdate } = await import("@/modules/tasks/server");
-      const task = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/tasks/[id]"], undefined, () =>
-        syncTaskCalendarAfterUpdate(viewer.userId, result.task, parsed.data),
+      const task = await syncTaskCalendarAfterUpdate(
+        viewer.userId,
+        result.task,
+        parsed.data,
+        undefined,
+        googlePhase(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/tasks/[id]"]),
       );
       return ok(task);
     }
@@ -110,8 +114,11 @@ export async function DELETE(_request: Request, { params }: TaskRouteContext): P
     if (!isValidRouteId(id)) return notFound();
 
     const { deleteTaskWithCalendarEvent } = await import("@/modules/tasks/server");
-    const deleted = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/tasks/[id]"], undefined, () =>
-      deleteTaskWithCalendarEvent(viewer.userId, id),
+    const deleted = await deleteTaskWithCalendarEvent(
+      viewer.userId,
+      id,
+      undefined,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/tasks/[id]"]),
     );
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {

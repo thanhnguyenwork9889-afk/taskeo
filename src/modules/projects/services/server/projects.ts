@@ -6,6 +6,7 @@ import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas/va
 import { prisma } from "@/core/db";
 import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
 import { keepAliveAfterResponse } from "@/core/google/after-response";
+import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
 import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
 import { moveDriveFolderFiles } from "@/core/google/drive-folder-move";
 import { provisionProjectFolder } from "@/core/google/drive-provision";
@@ -244,6 +245,7 @@ export async function updateProject(
   userId: string,
   id: string,
   input: UpdateProjectInput,
+  inGooglePhase: GooglePhase = withoutGoogleDeadline,
 ): Promise<UpdateProjectResult> {
   const current = await prisma.project.findFirst({
     where: { id, userId },
@@ -269,7 +271,8 @@ export async function updateProject(
   if (!updated) return { ok: false, reason: "not_found" };
   const project = projectFromRecord(updated);
   if (input.name !== undefined && input.name !== current.name && updated.driveFolderId) {
-    await renameDriveFolder(userId, { folderId: updated.driveFolderId, name: project.name, kind: "project" });
+    const folder = { folderId: updated.driveFolderId, name: project.name, kind: "project" } as const;
+    await inGooglePhase(() => renameDriveFolder(userId, folder));
   }
   return { ok: true, project };
 }
