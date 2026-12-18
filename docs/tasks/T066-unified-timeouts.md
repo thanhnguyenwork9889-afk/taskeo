@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T066-unified-timeouts` |
 | Tạo từ | `develop` @ `12b7f00` |
-| Trạng thái | 5-fix |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T80** "Hạn chờ (timeout) thống nhất: hạn tổng phía server, fetch phía client, request ghi; truyền request.signal xuống lời gọi Google" (gộp ghi chú T32, T38, T41, T59).
@@ -88,7 +88,7 @@ server huỷ luôn lời gọi Google đang chạy.
 
 | Route | Server | Client | Ghi chú |
 |---|---|---|---|
-| GET /api/files | 15 s | 25 s | list 10 s + kiểm đích 5 s; cả tìm kiếm Ctrl+K |
+| GET /api/files | 18 s | 28 s | list 10 s + kiểm đích 5 s + chỗ cho DB (R9, trước là 15 / 25); cả tìm kiếm Ctrl+K |
 | POST /api/files | 25 s | 40 s (cũ 60) | ca xấu cũ ≈ 50 s |
 | POST /api/files/attach | 25 s | 40 s (cũ 60) | |
 | DELETE /api/files/[id] | 10 s | 20 s | |
@@ -179,8 +179,20 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
+| R1 | đã sửa: hạn chỉ bắt đầu ở phần Google (`googlePhase`); thêm `PATCH` công việc / không gian / dự án cùng lỗi | `7c3fbda` |
+| R2 | đã sửa: `taskFileOpenErrorMessage` | `7c3fbda` |
+| R3 | đã sửa: xoá bù chạy ngoài hạn tổng, có log "may be orphaned" | `7c3fbda` |
+| R4 | đã sửa: dưới 3 s không gọi `files.create` | `7c3fbda` |
+| R5 | đã sửa: lưu token qua `keepAliveAfterResponse` | `7c3fbda` |
+| R6 | phần tải lại: đã sửa (tải lại lần hai sau 10 s). Phần thứ tự ghi khi DB rất chậm: **chờ người dùng quyết** | `7c3fbda` |
+| R7 | đã sửa: bỏ gắn nhận 502 thì tải lại | `7c3fbda` |
+| R8 | đã sửa: huỷ GET đang chạy trước khi invalidate | `7c3fbda` |
+| R9 | đã sửa: 18 s / 28 s | `7c3fbda` |
+| R10 | đã sửa (04) | `7c3fbda` |
+| R11 | đã sửa (06) | `7c3fbda` |
+| R12 | đã sửa: chuyển sang mục `modules/workspace` | `7c3fbda` |
 
-Kết quả 4 lệnh sau khi sửa:
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5871/5871 · build ✅.
 
 ## 6. Review lại
 
