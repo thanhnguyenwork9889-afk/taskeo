@@ -14,6 +14,7 @@ import {
   type PickerTokenDeps,
 } from "./picker-token";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";
@@ -336,5 +337,28 @@ describe("getPickerAccessToken", () => {
       expect(result).toEqual({ status: "not_connected" });
       expect(errorSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("request bị client bỏ (T066)", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("getPickerAccessToken: abort → error, không log", async () => {
+    const { deps, getAccessToken } = fakeDeps();
+    getAccessToken.mockReturnValue(new Promise<never>(() => {}));
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => getPickerAccessToken(USER, deps));
+    await vi.waitFor(() => expect(getAccessToken).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

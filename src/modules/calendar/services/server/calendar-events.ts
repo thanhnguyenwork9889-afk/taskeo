@@ -23,7 +23,7 @@ import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } fro
 import { runWithDeadline } from "@/core/google/deadline";
 // `classifyDriveError` / `driveErrorLogFields` / `isSilentDriveError` phân loại lỗi gaxios và lỗi
 // của `./client` nói chung (không riêng Drive), nên dùng lại nguyên vẹn cho Calendar.
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import { hasGoogleScope } from "@/core/google/granted-scopes";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
@@ -165,7 +165,7 @@ interface CalendarReadValue<T extends CalendarEvent> {
  * cả lần đọc thất bại: không trả nửa chừng.
  *
  * `null` từ `work` nghĩa là chưa có scope — phân biệt được với "có scope, lịch trống" (`[]`).
- * Không bao giờ ném.
+ * Client bỏ request → `error`, không log. Không bao giờ ném.
  */
 async function readCalendarEvents<T extends CalendarEvent>(
   userId: string,
@@ -228,7 +228,7 @@ async function readCalendarEvents<T extends CalendarEvent>(
     return outcome.value === null ? { status: "not_connected" } : { status: "ok", ...outcome.value };
   }
   if (isSilentDriveError(classifyDriveError(outcome.error).kind)) return { status: "not_connected" };
-  console.error(spec.logMessage, { userId, ...driveErrorLogFields(outcome.error) });
+  if (!isRequestAbortedError(outcome.error)) console.error(spec.logMessage, { userId, ...driveErrorLogFields(outcome.error) });
   return { status: "error" };
 }
 

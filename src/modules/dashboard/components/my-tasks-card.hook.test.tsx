@@ -1,7 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { toISODate } from "@/shared/utils/dates";
+import { expireAtOnce, hangUntilAbort } from "@/test/expire-at-once";
 import { RENDER_NOW, renderInShell } from "@/test/render";
 import { MyTasksCard } from "./my-tasks-card";
 
@@ -32,7 +34,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** GET 4 route workspace; POST /api/tasks trả `postResponse()` (có thể treo bằng promise). */
-function fakeServer(postResponse: () => Promise<Response>) {
+function fakeServer(postResponse: (init: RequestInit) => Promise<Response>) {
   const tasks: unknown[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -41,7 +43,7 @@ function fakeServer(postResponse: () => Promise<Response>) {
     if (method === "GET" && url === "/api/tasks") return json({ data: tasks, error: null });
     if (method === "GET") return json({ data: [], error: null });
     if (method === "POST" && url === "/api/tasks") {
-      const response = await postResponse();
+      const response = await postResponse(init);
       if (response.ok) tasks.push(CREATED);
       return response;
     }
@@ -54,6 +56,10 @@ function fakeServer(postResponse: () => Promise<Response>) {
 }
 
 const INPUT_LABEL = "Thêm nhanh công việc mới, nhấn Enter để lưu";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("MyTasksCard · thêm nhanh ở configured", () => {
   it("POST /api/tasks đúng body; ô nhập chỉ xoá sau khi server trả thành công, không gửi hai lần", async () => {
@@ -85,5 +91,53 @@ describe("MyTasksCard · thêm nhanh ở configured", () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Trùng công việc"));
     expect(input).toHaveValue("Gọi khách hàng");
+  });
+
+  it("POST 403 → chỉ toast, không có dòng lỗi tại chỗ", async () => {
+    fakeServer(async () => json({ data: null, error: { message: "Không có quyền" } }, 403));
+    const { notify } = renderInShell(<MyTasksCard />, { isDemo: false, workspace: "api" });
+
+    const input = await screen.findByLabelText(INPUT_LABEL);
+    await userEvent.type(input, "Gọi khách hàng{Enter}");
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("POST quá hạn → dòng lỗi 'có thể đã được lưu' gắn với ô nhập, giữ chữ, tới khi người dùng sửa ô", async () => {
+    fakeServer(hangUntilAbort);
+    renderInShell(<MyTasksCard />, { isDemo: false, workspace: "api" });
+    const input = await screen.findByLabelText(INPUT_LABEL);
+    expireAtOnce(WORKSPACE_WRITE_TIMEOUT_MS);
+
+    await userEvent.type(input, "Gọi khách hàng{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(API_WRITE_TIMEOUT_MESSAGE);
+    expect(input).toHaveValue("Gọi khách hàng");
+    expect(input).toHaveAccessibleDescription(API_WRITE_TIMEOUT_MESSAGE);
+
+    await userEvent.type(input, "!");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(input).not.toHaveAccessibleDescription();
+    expect(input).toHaveValue("Gọi khách hàng!");
+  });
+
+  it("gửi lại sau quá hạn → dòng lỗi mất khi đang gửi, thành công thì xoá ô nhập", async () => {
+    let attempts = 0;
+    let resolvePost: (response: Response) => void = () => {};
+    fakeServer((init) => ((attempts += 1) === 1 ? hangUntilAbort(init) : new Promise((resolve) => (resolvePost = resolve))));
+    renderInShell(<MyTasksCard />, { isDemo: false, workspace: "api" });
+    const input = await screen.findByLabelText(INPUT_LABEL);
+    expireAtOnce(WORKSPACE_WRITE_TIMEOUT_MS);
+    await userEvent.type(input, "Gọi khách hàng{Enter}");
+    await screen.findByRole("alert");
+    vi.restoreAllMocks();
+
+    await userEvent.type(input, "{Enter}");
+
+    await waitFor(() => expect(attempts).toBe(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    resolvePost(json({ data: CREATED, error: null }, 201));
+    await waitFor(() => expect(input).toHaveValue(""));
   });
 });

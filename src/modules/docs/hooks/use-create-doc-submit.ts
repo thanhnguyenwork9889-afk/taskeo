@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import type { DriveFileItem } from "@/shared/types/types";
 import type { CreateFileBody } from "../services/create-doc-api";
-import { createDocErrorMessage } from "../services/create-doc-state";
+import { createDocErrorMessage, isOutcomeUnknown } from "../services/create-doc-state";
 import { invalidateDriveFileLists } from "../services/invalidate-drive-files";
 import { closePendingTab, finishPendingTab, openPendingTab } from "../services/pending-tab";
 import { invalidatePlacementOnMissing } from "../services/placement-lists";
@@ -42,6 +42,7 @@ export function useCreateDocSubmit({ mutation, onDone }: UseCreateDocSubmitOptio
     } catch (caught) {
       closePendingTab(tab);
       invalidatePlacementOnMissing(queryClient, caught);
+      if (isOutcomeUnknown(caught)) void invalidateDriveFileLists(queryClient);
       setError(createDocErrorMessage(caught));
       return;
     }

@@ -9,7 +9,7 @@ import {
 import type { DriveFileCount, DriveFileCounts } from "@/shared/types/types";
 import { mapWithConcurrency } from "@/shared/utils/concurrency";
 import { runWithDeadline } from "@/core/google/deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { DRIVE_LIST_FIELDS } from "./google-drive-files";
 import { loadAllFolders, parentBlocks, type FolderSpaceRows, type ParentBlock } from "./drive-files";
@@ -159,7 +159,7 @@ async function countBlocks(drive: Drive, blocks: readonly QueryBlock[], signal: 
  * `COUNT_MAX_QUERIES` khối, mỗi khối tối đa `COUNT_MAX_PAGES` trang; không gian không nằm trọn
  * trong phần đã truy vấn thành công (vượt số khối, hoặc khối của nó lỗi riêng lẻ) bị bỏ khỏi kết
  * quả, còn trang chưa đọc → `capped: true`. Chỉ khi mọi khối lỗi (hoặc chưa kết nối / thu hồi /
- * quá hạn tổng) mới trả lỗi.
+ * quá hạn tổng) mới trả lỗi. Client bỏ request → `drive_error`, không log.
  *
  * Không có thư mục nào → không gọi Google. Lỗi phân loại như `listDriveFiles`; không bao giờ ném
  * (ngoài lỗi Prisma, do route xử lý).
@@ -190,7 +190,7 @@ export async function countDriveFiles(
       if (isSilentDriveError(classifyDriveError(outcome.error).kind)) {
         return { ok: false, reason: "drive_not_connected" };
       }
-      console.error(LOG_MESSAGE, { userId, ...driveErrorLogFields(outcome.error) });
+      if (!isRequestAbortedError(outcome.error)) console.error(LOG_MESSAGE, { userId, ...driveErrorLogFields(outcome.error) });
       return { ok: false, reason: "drive_error" };
     }
     if (outcome.value === null) return { ok: false, reason: "drive_not_connected" };

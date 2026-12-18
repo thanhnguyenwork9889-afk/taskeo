@@ -21,6 +21,15 @@ const serverCalendarEventsModule = vi.hoisted(() => () => {
 vi.mock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
 
 import { GET } from "./route";
+import {
+  expectRouteAbort,
+  expectRouteDeadline,
+  answers,
+  googleProbe,
+  hangs,
+  takes,
+} from "@/test/read-route-google-probe";
+import { runWithDeadline } from "@/core/google/deadline";
 
 const EVENTS: CalendarEvent[] = [
   { id: "ev_all_day", start: "Cả ngày", end: "", title: "Nghỉ lễ", subtitle: "", color: "#7960CE", allDay: true },
@@ -217,5 +226,23 @@ describe("GET /api/calendar/today — tham số tz", () => {
     const response = await GET(request("?limit=5&tz=UTC"));
     expect(response.status).toBe(200);
     expect(mocks.getTodayCalendarEvents).toHaveBeenCalledWith("user_1", expectedWindow("UTC"));
+  });
+});
+
+describe("GET /api/calendar/today — hạn Google", () => {
+  function useProbe(probe: ReturnType<typeof googleProbe>): void {
+    mocks.getTodayCalendarEvents.mockImplementation(async () => ((await probe.run()) ? { status: "ok", events: EVENTS } : { status: "error" }));
+  }
+
+  it("hạn tổng 10 s cho mọi bước Google: treo thì 502, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [takes(3_000), hangs, answers]);
+    useProbe(probe);
+    await expectRouteDeadline(probe, 10_000, () => GET(request()));
+  });
+
+  it("client bỏ request: signal của lời gọi Google bị abort, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [hangs, answers]);
+    useProbe(probe);
+    await expectRouteAbort(probe, (signal) => GET(new Request(request(), { signal })));
   });
 });

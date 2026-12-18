@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { CalendarDays, Plus } from "lucide-react";
 import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { OverdueBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { isOverdue, relativeDayLabel } from "@/shared/utils/dates";
 import type { Task, TaskStatus } from "@/shared/types/types";
-import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
+import { useQuickAdd, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
 const TABS: { label: string; status: TaskStatus | null }[] = [
@@ -29,8 +29,9 @@ export function MyTasksCard() {
   const { tasks, spaces, projects } = useWorkspace();
   const { query, today } = useUI();
   const [tab, setTab] = useState<TaskStatus | null>(null);
-  const [quickTitle, setQuickTitle] = useState("");
-  const [adding, setAdding] = useState(false);
+  const quickAdd = useQuickAdd<"quick">();
+  const errorId = useId();
+  const quickError = quickAdd.error("quick");
   const actions = useWorkspaceActions();
 
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? "Không gắn dự án";
@@ -39,16 +40,12 @@ export function MyTasksCard() {
     .sort(byUrgency)
     .slice(0, MAX_VISIBLE);
 
-  // Chờ kết quả: chỉ xoá ô nhập khi tạo thành công (lỗi đã được provider báo qua `notify`).
   const addQuick = async (event: FormEvent) => {
     event.preventDefault();
-    if (adding || !quickTitle.trim()) return;
-    setAdding(true);
-    const result = await actions.createTask({ title: quickTitle, spaceId: spaces[0]?.id ?? null, dueDate: today });
-    setAdding(false);
-    if (!result.ok) return;
-    setQuickTitle("");
-    setTab(null);
+    const added = await quickAdd.submit("quick", (title) =>
+      actions.createTask({ title, spaceId: spaces[0]?.id ?? null, dueDate: today }),
+    );
+    if (added) setTab(null);
   };
 
   return (
@@ -96,17 +93,23 @@ export function MyTasksCard() {
         ))}
         {!visible.length && <li className="p-8 text-center text-sm text-muted">Không có công việc phù hợp.</li>}
       </ul>
-      <form onSubmit={(event) => void addQuick(event)} aria-busy={adding} className="flex items-center gap-2 px-5 py-2">
+      <form onSubmit={(event) => void addQuick(event)} aria-busy={quickAdd.adding !== null} className="flex items-center gap-2 px-5 py-2">
         <Plus className="h-4 w-4 shrink-0 text-brand" aria-hidden />
         <input
           aria-label="Thêm nhanh công việc mới, nhấn Enter để lưu"
-          value={quickTitle}
-          readOnly={adding}
-          onChange={(event) => setQuickTitle(event.target.value)}
+          aria-describedby={quickError ? errorId : undefined}
+          value={quickAdd.draft("quick")}
+          readOnly={quickAdd.adding !== null}
+          onChange={(event) => quickAdd.edit("quick", event.target.value)}
           placeholder="Thêm nhanh công việc mới..."
           className="min-h-11 w-full min-w-0 rounded text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand"
         />
       </form>
+      {quickError && (
+        <p id={errorId} role="alert" className="px-5 pb-3 text-sm text-red-700">
+          {quickError}
+        </p>
+      )}
     </section>
   );
 }

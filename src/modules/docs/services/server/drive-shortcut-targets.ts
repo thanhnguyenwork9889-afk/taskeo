@@ -5,7 +5,7 @@ import "server-only";
 import { DRIVE_TARGET_STATE_FIELDS } from "@/shared/utils/drive-files";
 
 import { runWithDeadline } from "@/core/google/deadline";
-import { classifyDriveError, isDriveFileUnavailable, isSilentDriveError } from "@/core/google/drive-errors";
+import { classifyDriveError, isDriveFileUnavailable, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import type { DriveFilesClient } from "@/core/google/drive-folders";
 import { defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { logFields } from "./drive-target";
@@ -37,7 +37,8 @@ export type ShortcutTargetState = "ok" | "missing" | "unknown";
  * trường an toàn của lỗi đầu tiên (không token / URL / tên file / id). Riêng khi có đích trả 403
  * (vẫn `missing`), log thêm đúng một dòng `{ userId, forbidden: n }` (chỉ số lượng): sai appId Google
  * Picker / OAuth client làm mọi đích 403, dòng này giúp phân biệt với file bị xoá thật (404 /
- * thùng rác không log). Không bao giờ ném.
+ * thùng rác không log). Client bỏ request → id chưa xong là `unknown`, không log vì việc bỏ.
+ * Không bao giờ ném.
  */
 export async function checkShortcutTargets(
   userId: string,
@@ -85,9 +86,12 @@ export async function checkShortcutTargets(
     "Quá hạn kiểm file đích của lối tắt",
   );
 
-  if (!outcome.ok && !isSilentDriveError(classifyDriveError(outcome.error).kind) && !hasError) {
-    firstError = outcome.error;
-    hasError = true;
+  // Client bỏ request không phải lỗi; lỗi thật xảy ra trước đó vẫn được log.
+  if (!outcome.ok && !hasError && !isRequestAbortedError(outcome.error)) {
+    if (!isSilentDriveError(classifyDriveError(outcome.error).kind)) {
+      firstError = outcome.error;
+      hasError = true;
+    }
   }
   if (forbidden > 0) console.error(FORBIDDEN_LOG_MESSAGE, { userId, forbidden });
   if (hasError) {

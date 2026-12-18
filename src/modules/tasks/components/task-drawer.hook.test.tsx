@@ -10,7 +10,7 @@ import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { TaskDrawer } from "./task-drawer";
-import { TASK_FILES_LOAD_TIMEOUT_MS } from "@/modules/tasks/services/task-files-api";
+import { API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { TaskKanban } from "./task-kanban";
 
 // Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.
@@ -444,11 +444,10 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
   });
 
   it("GET file của công việc treo → quá hạn hiện khối lỗi + Thử lại, không kẹt khung chờ (T042 · P4)", async () => {
-    // Chỉ hạn của GET danh sách hết ngay; mọi `AbortSignal.timeout` khác giữ bản gốc.
-    const original = AbortSignal.timeout.bind(AbortSignal);
-    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
-      ms === TASK_FILES_LOAD_TIMEOUT_MS ? AbortSignal.abort(new DOMException("t", "TimeoutError")) : original(ms),
-    );
+    // Chỉ hẹn giờ của hạn đọc chạy ngay; mọi `setTimeout` khác giữ nguyên độ trễ.
+    const original = globalThis.setTimeout;
+    const timeoutSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
+      original(run, ms === API_READ_TIMEOUT_MS ? 0 : ms)) as typeof setTimeout);
     try {
       const server = fakeServer(() => undefined);
       // GET danh sách treo tới khi signal abort rồi reject bằng lý do của signal; request khác qua server giả.

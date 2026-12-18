@@ -3,6 +3,8 @@ import { readPickerConfig } from "@/core/env";
 import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
 import type { PickerTokenResponse } from "@/shared/types/types";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import { fail, failWithCode, handleUnexpected, ok, tooManyRequests, unauthorized, unavailable } from "@/core/http/api-response";
 import { createSlidingWindowLimiter } from "@/core/http/rate-limit";
 import {
@@ -34,7 +36,7 @@ function noStore(response: Response): Response {
   return response;
 }
 
-async function handle(): Promise<Response> {
+async function handle(signal: AbortSignal): Promise<Response> {
   try {
     const viewer = await getApiUserId();
     if (!viewer.ok) return viewer.status === 401 ? unauthorized() : unavailable();
@@ -48,7 +50,9 @@ async function handle(): Promise<Response> {
     }
 
     const { getPickerAccessToken } = await import("@/modules/docs/server");
-    const result = await getPickerAccessToken(viewer.userId);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["GET /api/drive/picker-token"], signal, () =>
+      getPickerAccessToken(viewer.userId),
+    );
 
     switch (result.status) {
       case "ok":
@@ -77,9 +81,10 @@ async function handle(): Promise<Response> {
  * | 502 lấy / refresh token lỗi hoặc quá hạn
  * | 503 demo | 503 error.code = "picker_not_configured" (thiếu biến Picker).
  * Mọi phản hồi có `Cache-Control: no-store`.
+ * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
  */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
-  return noStore(await handle());
+  return noStore(await handle(request.signal));
 }

@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell } from "@/test/render";
 import { CalendarView } from "./calendar-view";
+import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
@@ -69,5 +70,29 @@ describe("CalendarView · ghi chú lịch bị cắt (T038)", () => {
     expect(await screen.findByText("Dữ liệu mẫu · Chưa kết nối Google Calendar")).toBeInTheDocument();
     expect(screen.queryByText(CALENDAR_TRUNCATED_NOTE)).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("CalendarView · đọc lịch quá hạn (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("request treo → khối lỗi có \"Thử lại\", fetch gọi đúng 1 lần", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await renderSuspendedInShell(<CalendarView />, CONNECTED);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await act(() => vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/calendar/events"]));
+    expect(await screen.findByRole("button", { name: "Thử lại" })).toBeEnabled();
+    // Quá `retryDelay` mặc định (1 s): predicate cho thử lại thì đã có request thứ hai.
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,6 +4,8 @@ import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/sh
 import type { TodayEventsResponse } from "@/shared/types/types";
 import { queryToObject } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
 // `@/modules/calendar/services/server/calendar-events` được import động: chế độ demo (503) và người chưa đăng nhập
@@ -36,6 +38,7 @@ function timeZoneFromQuery(url: string): string {
  *   → 00:00 hôm sau theo `tz`; tz thiếu / không dùng được / gửi lặp → `DEFAULT_TIME_ZONE`, vẫn 200)
  * | 401 | 403 error.code = "calendar_not_connected"
  * | 502 Google lỗi / quá hạn | 503. Không bao giờ 400.
+ * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
  */
 export async function GET(request: Request): Promise<Response> {
   // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
@@ -48,7 +51,9 @@ export async function GET(request: Request): Promise<Response> {
     const { timeMin, timeMax } = dayRangeInTimeZone(new Date(), timeZone);
 
     const { getTodayCalendarEvents } = await import("@/modules/calendar/server");
-    const result = await getTodayCalendarEvents(viewer.userId, { timeZone, timeMin, timeMax });
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["GET /api/calendar/today"], request.signal, () =>
+      getTodayCalendarEvents(viewer.userId, { timeZone, timeMin, timeMax }),
+    );
 
     switch (result.status) {
       case "ok":

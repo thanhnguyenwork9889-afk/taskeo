@@ -114,7 +114,7 @@ describe("calendarEventsQueryOptions", () => {
   });
 
   it("queryFn gọi /api/calendar/events với from, to, tz và signal của TanStack", async () => {
-    const fake = vi.fn(
+    const fake = vi.fn<typeof fetch>(
       async () => new Response(JSON.stringify({ data: { events: [EVENT] }, error: null }), { status: 200 }),
     );
     vi.stubGlobal("fetch", fake);
@@ -123,8 +123,12 @@ describe("calendarEventsQueryOptions", () => {
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual({ events: [EVENT], truncated: false });
     expect(fake).toHaveBeenCalledWith(
       "/api/calendar/events?from=2026-11-30&to=2026-12-06&tz=Asia%2FHo_Chi_Minh",
-      expect.objectContaining({ signal: controller.signal }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    const sent = fake.mock.calls[0]?.[1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 
   it("queryFn đưa truncated của server xuống", async () => {

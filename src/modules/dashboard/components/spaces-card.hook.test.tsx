@@ -19,6 +19,9 @@ afterEach(() => {
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
 const COUNTS_PATH = "/api/files/counts";
+// Lần chờ đầu gồm cả tải workspace, `useViewer` treo rồi mới tới request số đếm; máy tải nặng từng vượt
+// 1 s mặc định của `waitFor` (cả test ~2,9 s). Vẫn dưới hạn 5 s của một test.
+const FIRST_LOAD = { timeout: 4_000 };
 
 const countsResponse = (spaces: Record<string, { count: number; capped: boolean }>) =>
   jsonResponse({ data: { spaces, projects: {} }, error: null });
@@ -32,7 +35,7 @@ describe("SpacesCard · số tài liệu (configured)", () => {
     const api = fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 3, capped: false } }) : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
-    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · 3 tài liệu"));
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · 3 tài liệu"), FIRST_LOAD);
     expect(countCalls(api)).toEqual([COUNTS_PATH]);
   });
 
@@ -49,7 +52,7 @@ describe("SpacesCard · số tài liệu (configured)", () => {
     ];
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
-    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("3 tài liệu"));
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("3 tài liệu"), FIRST_LOAD);
     expect(spaceCard(/Kinh doanh/)).toHaveTextContent("7 tài liệu");
     expect(spaceCard(/Nhân sự/)).toHaveTextContent("0 tài liệu");
     expect(countCalls(api)).toEqual([COUNTS_PATH]);
@@ -59,21 +62,21 @@ describe("SpacesCard · số tài liệu (configured)", () => {
     fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 100, capped: true } }) : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
-    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("100+ tài liệu"));
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("100+ tài liệu"), FIRST_LOAD);
   });
 
   it("không gian thiếu khỏi counts (vượt trần) → '–'", async () => {
     fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({}) : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
-    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · – tài liệu"));
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · – tài liệu"), FIRST_LOAD);
   });
 
   it("API lỗi 401 → '–' chứ không phải 0", async () => {
     fakeWorkspaceApi((url) => (url === COUNTS_PATH ? errorResponse(401, "unauthorized") : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
-    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · – tài liệu"));
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 dự án · 0 công việc · – tài liệu"), FIRST_LOAD);
   });
 
   it("đang tải → '–', rồi mới ra số", async () => {
@@ -84,7 +87,7 @@ describe("SpacesCard · số tài liệu (configured)", () => {
     fakeWorkspaceApi((url) => (url === COUNTS_PATH ? gate.then(() => countsResponse({ s1: { count: 1, capped: false } })) : undefined));
     await renderSuspendedInShell(<SpacesCard />, CONFIGURED);
 
-    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("– tài liệu"));
+    await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("– tài liệu"), FIRST_LOAD);
     release();
     await waitFor(() => expect(spaceCard(/Marketing/)).toHaveTextContent("1 tài liệu"));
   });

@@ -21,6 +21,7 @@ import {
 } from "./drive-shortcut-targets";
 import type { DriveProvisionDeps } from "@/core/google/drive-provision";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";
@@ -480,5 +481,20 @@ describe("checkShortcutTargets — quá hạn", () => {
 
     await expect(run).resolves.toEqual(new Map([["a", "unknown"], ["b", "unknown"]]));
     expectSafeSingleLog({ userId: USER, error: "TimeoutError", unknown: 2 });
+  });
+});
+
+describe("request bị client bỏ (T066)", () => {
+  it("checkShortcutTargets: abort → mọi id unknown, không log", async () => {
+    const { drive, get } = fakeDrive(() => new Promise<never>(() => {}));
+    const { deps } = fakeDeps(drive);
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => checkShortcutTargets(USER, ["a"], deps));
+    await vi.waitFor(() => expect(get).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual(new Map([["a", "unknown"]]));
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

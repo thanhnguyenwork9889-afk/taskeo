@@ -5,8 +5,10 @@ import {
   isRecord,
   requestJson,
   shouldRetryApiQuery,
+  withRequestTimeout,
 } from "@/core/http/api-envelope";
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
+import { API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import type { Activity, Project, Space, Task } from "@/shared/types/types";
 import { ACTIVITY_LIST_MAX, activitySchema, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import type { WorkspaceRequest } from "../services/workspace-sync";
@@ -120,14 +122,20 @@ async function errorFromResponse(response: Response): Promise<ApiEnvelopeError> 
  * - Không `schema` (DELETE → 204 body rỗng): chỉ cần mã OK, không đọc body. `requestJson` không dùng
  *   được ở đây vì body rỗng bị coi là JSON hỏng → malformed.
  * Mã không OK → `ApiEnvelopeError` mang `error.message` của API (409 trùng tên, 400…).
+ * Cả hai nhánh có hạn `WORKSPACE_WRITE_TIMEOUT_MS`; quá hạn → câu "có thể đã được lưu" (T066).
  */
 export function sendWorkspaceRequest(request: WorkspaceRequest): Promise<void>;
 export function sendWorkspaceRequest<T>(request: WorkspaceRequest, schema: z.ZodType<T>): Promise<T>;
 export async function sendWorkspaceRequest<T>(request: WorkspaceRequest, schema?: z.ZodType<T>): Promise<T | void> {
   const init = requestInit(request);
-  if (schema) return requestJson(request.url, init, dataParser(schema));
-  const response = await fetch(request.url, { ...init, headers: { Accept: "application/json", ...init.headers } });
-  if (!response.ok) throw await errorFromResponse(response);
+  const timeoutMs = WORKSPACE_WRITE_TIMEOUT_MS;
+  if (schema) return requestJson(request.url, init, dataParser(schema), { timeoutMs });
+  const send = async (signal: AbortSignal): Promise<void> => {
+    const headers = { Accept: "application/json", ...init.headers };
+    const response = await fetch(request.url, { ...init, headers, signal });
+    if (!response.ok) throw await errorFromResponse(response);
+  };
+  return withRequestTimeout(send, { timeoutMs, message: API_WRITE_TIMEOUT_MESSAGE });
 }
 
 /**

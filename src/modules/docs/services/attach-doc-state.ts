@@ -4,7 +4,7 @@ import {
   PICKER_NOT_CONFIGURED_CODE,
 } from "@/shared/utils/drive-files";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
-import { createDocDialogState, type CreateDocDialogState, type CreateDocDialogStateInput } from "./create-doc-state";
+import { createDocDialogState, isOutcomeUnknown, type CreateDocDialogState, type CreateDocDialogStateInput } from "./create-doc-state";
 import { PickerLoadError } from "./google-picker";
 
 // Logic thuần cho hộp thoại "Gắn file từ Drive" ở chế độ configured (T018). Tách khỏi component để test không cần jsdom.
@@ -32,6 +32,8 @@ const MESSAGES = {
   unavailable: "Máy chủ chưa sẵn sàng để gắn file từ Google Drive. Thử lại sau.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. Tài liệu có thể đã được gắn — ${RECENT_HINT}.`,
   timeout: `Gắn tài liệu quá lâu. Tài liệu có thể đã được gắn — ${RECENT_HINT}.`,
+  openFailed:
+    "Không mở được Google Drive vì phản hồi quá lâu hoặc đang lỗi. Chưa có tài liệu nào được gắn — hãy thử lại.",
   scriptLoadFailed:
     "Không tải được Google Picker. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo cho trang này rồi thử lại.",
   unauthorized: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
@@ -62,6 +64,11 @@ export function attachErrorMessage(error: unknown, fileName?: string): string {
   if (error instanceof PickerLoadError) return MESSAGES.scriptLoadFailed;
   if (error instanceof CreateDocRequestError) return requestErrorMessage(error, fileName);
   return MESSAGES.generic;
+}
+
+/** Lỗi trước khi gửi gắn (lấy token / nạp Picker): quá hạn hay 502 thì chắc chắn chưa gắn gì. */
+export function attachOpenErrorMessage(error: unknown): string {
+  return isOutcomeUnknown(error) ? MESSAGES.openFailed : attachErrorMessage(error);
 }
 
 /**

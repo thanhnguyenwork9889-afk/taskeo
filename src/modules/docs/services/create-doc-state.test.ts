@@ -3,6 +3,7 @@ import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { CreateDocRequestError } from "./create-doc-api";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError as RequestError } from "./create-doc-api";
 import {
+  isOutcomeUnknown,
   createDocDialogState,
   createDocErrorMessage,
   initialProjectId,
@@ -128,5 +129,17 @@ describe("resolvePlacement", () => {
     const input = Object.freeze({ ...base, spaces: Object.freeze([...spaces]), projects: Object.freeze([...projects]) });
     resolvePlacement(input);
     expect(input).toEqual(base);
+  });
+});
+
+describe("isOutcomeUnknown (T066)", () => {
+  it.each([
+    ["quá hạn phía client", new RequestError("x", 0, CREATE_DOC_TIMEOUT_CODE), true],
+    ["502 (gồm server hết hạn tổng)", new RequestError("x", 502), true],
+    ["401", new RequestError("x", 401), false],
+    ["404", new RequestError("x", 404), false],
+    ["lỗi mạng", new TypeError("Failed to fetch"), false],
+  ])("%s → %s", (_label, error, expected) => {
+    expect(isOutcomeUnknown(error)).toBe(expected);
   });
 });

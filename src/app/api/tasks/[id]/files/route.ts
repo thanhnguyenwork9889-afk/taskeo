@@ -4,6 +4,8 @@ import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task
 import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types/types";
 import { attachTaskFileInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   failWithCode,
@@ -16,6 +18,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/tasks/services/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // code Google phía server.
 
@@ -88,7 +91,9 @@ export async function POST(request: Request, { params }: TaskFilesRouteContext):
     if (!parsed.success) return validationError(parsed.error);
 
     const { attachTaskFile } = await import("@/modules/tasks/server");
-    const result = await attachTaskFile(viewer.userId, id, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["POST /api/tasks/[id]/files"], undefined, () =>
+      attachTaskFile(viewer.userId, id, parsed.data),
+    );
     if (result.ok) {
       const data: AttachTaskFileResponse = { file: result.file };
       return ok(data, 201);

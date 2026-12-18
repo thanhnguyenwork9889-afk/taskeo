@@ -61,10 +61,18 @@ describe("driveFilesUrl", () => {
 
 describe("fetchDriveFiles", () => {
   it("200 → trả danh sách file, gọi đúng URL và truyền signal", async () => {
-    const fake = stubFetch(jsonResponse({ data: { files: [FILE] }, error: null }));
+    const fake = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+      jsonResponse({ data: { files: [FILE] }, error: null }),
+    );
+    vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     await expect(fetchDriveFiles({ spaceId: "s1", limit: 4 }, controller.signal)).resolves.toEqual([FILE]);
-    expect(fake).toHaveBeenCalledWith("/api/files?spaceId=s1&limit=4", expect.objectContaining({ signal: controller.signal }));
+    expect(fake).toHaveBeenCalledWith("/api/files?spaceId=s1&limit=4", expect.anything());
+    // Signal gửi đi gộp thêm hạn chờ, nên kiểm quan hệ abort thay vì đúng object.
+    const sent = fake.mock.calls[0][1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 
   it("giữ lối tắt (shortcut: true)", async () => {

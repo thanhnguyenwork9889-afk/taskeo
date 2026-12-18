@@ -9,6 +9,9 @@ import {
   shouldRetryTodayCalendar,
   todayCalendarUrl,
 } from "./today-calendar-api";
+import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
+import { isApiTimeoutError } from "@/core/http/api-envelope";
+import { todayCalendarErrorInfo, todayCalendarViewState } from "./today-calendar-state";
 
 const EVENT: CalendarEvent = {
   id: "e1",
@@ -86,7 +89,7 @@ describe("fetchTodayEvents", () => {
     await expect(fetchTodayEvents({ tz: "UTC" }, controller.signal)).resolves.toEqual([EVENT, ALL_DAY]);
     expect(fake).toHaveBeenCalledWith(
       "/api/calendar/today?tz=UTC",
-      expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
+      expect.objectContaining({ signal: expect.any(AbortSignal), headers: { Accept: "application/json" } }),
     );
   });
 
@@ -222,5 +225,53 @@ describe("shouldRetryTodayCalendar", () => {
     const error = new TypeError("Failed to fetch");
     expect(shouldRetryTodayCalendar(0, error)).toBe(true);
     expect(shouldRetryTodayCalendar(1, error)).toBe(false);
+  });
+});
+
+/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
+function hangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
+const run = (signal?: AbortSignal) => fetchTodayEvents({ tz: "UTC" }, signal);
+
+describe("fetchTodayEvents · hạn chờ (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("request treo → lỗi quá hạn đúng hạn, không sớm hơn", async () => {
+    vi.useFakeTimers();
+    hangingFetch();
+    let settled: unknown;
+    void run().catch((reason: unknown) => {
+      settled = reason;
+    });
+    await vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/calendar/today"] - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isApiTimeoutError(settled)).toBe(true);
+    expect((settled as Error).message).toBe(API_READ_TIMEOUT_MESSAGE);
+    expect(shouldRetryTodayCalendar(0, settled)).toBe(false);
+    expect(todayCalendarErrorInfo(settled).canRetry).toBe(true);
+    const input = { isDemo: false, calendarConnected: true, status: "error", error: settled, hasData: false, count: 0 } as const;
+    expect(todayCalendarViewState(input)).toBe("error");
+  });
+
+  it("signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
+    hangingFetch();
+    const controller = new AbortController();
+    const result = run(controller.signal).catch((reason: unknown) => reason);
+    controller.abort();
+    const error = await result;
+    expect(error).toBe(controller.signal.reason);
+    expect(isApiTimeoutError(error)).toBe(false);
   });
 });

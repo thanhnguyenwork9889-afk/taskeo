@@ -1,3 +1,4 @@
+import { isApiTimeoutError } from "@/core/http/api-envelope";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import type { NamedOption } from "@/shared/types/types";
 import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
@@ -65,6 +66,14 @@ const MESSAGES = {
   unauthorized: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
   generic: "Không tạo được tài liệu. Kiểm tra kết nối mạng rồi thử lại.",
 } as const;
+
+/**
+ * Lỗi của lượt tạo / gắn mà file vẫn có thể đã được lưu (quá hạn chờ, hoặc 502 — gồm server hết hạn tổng):
+ * câu báo nói "có thể đã…" nên nơi gọi phải làm mới danh sách file.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  return isApiTimeoutError(error) || (error instanceof CreateDocRequestError && error.status === 502);
+}
 
 /** Câu thông báo tiếng Việt cho lỗi khi tạo tài liệu; không lộ message kỹ thuật. */
 export function createDocErrorMessage(error: unknown): string {

@@ -4,6 +4,7 @@ import { spaceFromRecord } from "../space-record";
 import type { Space } from "@/shared/types/types";
 import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
 import { provisionSpaceFolder } from "@/core/google/drive-provision";
 // Như trên: drive-folder-lifecycle chỉ `import type` googleapis và dùng `defaultDeps` của drive-provision.
@@ -114,14 +115,20 @@ export async function createSpace(userId: string, input: CreateSpaceInput): Prom
  * `driveFolderId` thì đổi tên thư mục Drive theo (best-effort, `renameDriveFolder` không ném; lỗi Drive
  * không đổi kết quả). Không có `name` → không đọc trước, không gọi Drive.
  */
-export async function updateSpace(userId: string, id: string, input: UpdateSpaceInput): Promise<Space | null> {
+export async function updateSpace(
+  userId: string,
+  id: string,
+  input: UpdateSpaceInput,
+  inGooglePhase: GooglePhase = withoutGoogleDeadline,
+): Promise<Space | null> {
   const old =
     input.name !== undefined ? await prisma.space.findFirst({ where: { id, userId }, select: { name: true } }) : null;
   const { count } = await prisma.space.updateMany({ where: { id, userId }, data: pickSpaceFields(input) });
   if (count === 0) return null;
   const space = await getSpace(userId, id);
   if (old && space && space.driveFolderId && space.name !== old.name) {
-    await renameDriveFolder(userId, { folderId: space.driveFolderId, name: space.name, kind: "space" });
+    const folder = { folderId: space.driveFolderId, name: space.name, kind: "space" } as const;
+    await inGooglePhase(() => renameDriveFolder(userId, folder));
   }
   return space;
 }
@@ -139,7 +146,11 @@ function isRecordNotFound(error: unknown): boolean {
  * (`detachDriveFolder`, best-effort, không ném). Thư mục con của các dự án vẫn nằm nguyên trong thư mục
  * không gian được giữ lại.
  */
-export async function deleteSpace(userId: string, id: string): Promise<boolean> {
+export async function deleteSpace(
+  userId: string,
+  id: string,
+  inGooglePhase: GooglePhase = withoutGoogleDeadline,
+): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null };
   try {
     deleted = await prisma.space.delete({ where: { id, userId }, select: { name: true, driveFolderId: true } });
@@ -148,7 +159,8 @@ export async function deleteSpace(userId: string, id: string): Promise<boolean> 
     throw error;
   }
   if (deleted.driveFolderId) {
-    await detachDriveFolder(userId, { folderId: deleted.driveFolderId, name: deleted.name, kind: "space" });
+    const folder = { folderId: deleted.driveFolderId, name: deleted.name, kind: "space" } as const;
+    await inGooglePhase(() => detachDriveFolder(userId, folder));
   }
   return true;
 }

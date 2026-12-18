@@ -18,6 +18,7 @@ import type { DocKind } from "@/shared/types/types";
 import { DRIVE_LIST_FIELDS, createDriveFile, listDriveFiles } from "./google-drive-files";
 import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";
@@ -587,5 +588,21 @@ describe("createDriveFile với defaultDeps", () => {
     expect(mocks.hasGoogleScope).toHaveBeenCalledWith(USER, GOOGLE_SCOPES.drive);
     expect(mocks.getGoogleAuth).not.toHaveBeenCalled();
     expect(mocks.googleDrive).not.toHaveBeenCalled();
+  });
+});
+
+describe("request bị client bỏ (T066)", () => {
+  it("listDriveFiles: abort → error, không log", async () => {
+    const { drive, list } = fakeDrive();
+    list.mockReturnValue(new Promise<never>(() => {}));
+    const { deps } = fakeDeps(drive);
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => listDriveFiles(USER, [Q1], 20, deps));
+    await vi.waitFor(() => expect(list).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

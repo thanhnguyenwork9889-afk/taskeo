@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { withRequestTimeout } from "@/core/http/api-envelope";
+import { WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { createEntityWriteQueue, createInFlightWrites } from "./in-flight-writes";
 
 const TASKS = ["workspace", "tasks"] as const;
@@ -87,6 +89,36 @@ describe("createEntityWriteQueue", () => {
     first.reject(new Error("409"));
     await expect(a).rejects.toThrow("409");
     await expect(b).resolves.toBe("b");
+  });
+
+  it("releases the queue when the previous write times out", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = createEntityWriteQueue();
+      const started: string[] = [];
+      const hung = queue.run("task:t1", () =>
+        withRequestTimeout(
+          (signal) =>
+            new Promise<string>((_resolve, reject) => {
+              signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+            }),
+          { timeoutMs: WORKSPACE_WRITE_TIMEOUT_MS, message: "quá hạn" },
+        ),
+      );
+      const outcome = expect(hung).rejects.toThrow("quá hạn");
+      const next = queue.run("task:t1", async () => {
+        started.push("next");
+        return "next";
+      });
+      await vi.advanceTimersByTimeAsync(WORKSPACE_WRITE_TIMEOUT_MS - 1);
+      expect(started).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      await outcome;
+      await expect(next).resolves.toBe("next");
+      expect(queue.size()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("runs different keys in parallel", async () => {

@@ -1,3 +1,5 @@
+import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { isEventColor } from "@/shared/utils/calendar-events";
 import type { CalendarDayEvent } from "@/shared/types/types";
 
@@ -77,21 +79,31 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
   }
 }
 
-/** Tải sự kiện hôm nay qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `CalendarRequestError`. */
+/**
+ * Tải sự kiện hôm nay qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `CalendarRequestError`;
+ * quá hạn chờ → lỗi `isApiTimeoutError` (xem `withRequestTimeout`).
+ */
 export async function fetchTodayEvents(params: TodayCalendarParams, signal?: AbortSignal): Promise<CalendarDayEvent[]> {
-  const response = await fetch(todayCalendarUrl(params), { signal, headers: { Accept: "application/json" } });
-  const body = await readBody(response, signal);
-  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
-  const events = body.ok ? eventsFromBody(body.value) : null;
-  if (!events) throw new CalendarRequestError(MALFORMED_MESSAGE, response.status);
-  return events;
+  const send = async (requestSignal: AbortSignal): Promise<CalendarDayEvent[]> => {
+    const response = await fetch(todayCalendarUrl(params), { signal: requestSignal, headers: { Accept: "application/json" } });
+    const body = await readBody(response, signal);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+    const events = body.ok ? eventsFromBody(body.value) : null;
+    if (!events) throw new CalendarRequestError(MALFORMED_MESSAGE, response.status);
+    return events;
+  };
+  return withRequestTimeout(send, {
+    timeoutMs: GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/calendar/today"],
+    message: API_READ_TIMEOUT_MESSAGE,
+    signal,
+  });
 }
 
 /**
  * Predicate `retry` của TanStack Query: server đã trả lời (`CalendarRequestError`, mọi mã) → không thử lại,
- * vì server đã có hạn chờ Google riêng; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * vì server đã có hạn chờ Google riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
  */
 export function shouldRetryTodayCalendar(failureCount: number, error: unknown): boolean {
-  if (error instanceof CalendarRequestError) return false;
+  if (error instanceof CalendarRequestError || isApiTimeoutError(error)) return false;
   return failureCount < MAX_NETWORK_RETRIES;
 }

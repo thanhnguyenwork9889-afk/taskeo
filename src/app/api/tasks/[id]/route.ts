@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { updateTaskInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { googlePhase } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   handleUnexpected,
@@ -12,6 +14,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/tasks/services/server/tasks` và `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) không khởi tạo
 // Prisma và không nạp code Google phía server.
 
@@ -51,7 +54,7 @@ export async function GET(_request: Request, { params }: TaskRouteContext): Prom
  * → 200 { data: Task, error: null } | 400 dự án không có / của người khác | 404
  *
  * Công việc đang bật lịch mà đổi `title` / `dueDate`: sau khi DB ghi xong, đồng bộ sự kiện Google
- * Calendar (best-effort, `await` ngay trong route, có thể chậm tới 10 s); `dueDate: null` → xoá sự
+ * Calendar (best-effort, `await` ngay trong route, tối đa 5 s theo hạn tổng của route); `dueDate: null` → xoá sự
  * kiện, `addToCalendar: false`. Google lỗi không làm PATCH thất bại. `data` là công việc sau đồng bộ.
  */
 export async function PATCH(request: Request, { params }: TaskRouteContext): Promise<Response> {
@@ -72,7 +75,14 @@ export async function PATCH(request: Request, { params }: TaskRouteContext): Pro
     const result = await updateTask(viewer.userId, id, parsed.data);
     if (result.ok) {
       const { syncTaskCalendarAfterUpdate } = await import("@/modules/tasks/server");
-      return ok(await syncTaskCalendarAfterUpdate(viewer.userId, result.task, parsed.data));
+      const task = await syncTaskCalendarAfterUpdate(
+        viewer.userId,
+        result.task,
+        parsed.data,
+        undefined,
+        googlePhase(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/tasks/[id]"]),
+      );
+      return ok(task);
     }
     switch (result.reason) {
       case "not_found":
@@ -104,7 +114,12 @@ export async function DELETE(_request: Request, { params }: TaskRouteContext): P
     if (!isValidRouteId(id)) return notFound();
 
     const { deleteTaskWithCalendarEvent } = await import("@/modules/tasks/server");
-    const deleted = await deleteTaskWithCalendarEvent(viewer.userId, id);
+    const deleted = await deleteTaskWithCalendarEvent(
+      viewer.userId,
+      id,
+      undefined,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/tasks/[id]"]),
+    );
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {
     return handleUnexpected(error, "DELETE /api/tasks/[id]");

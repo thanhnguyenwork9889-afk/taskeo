@@ -29,6 +29,7 @@ import {
   type TodayEventsWindow,
 } from "./calendar-events";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";
@@ -980,5 +981,34 @@ describe("defaultDeps", () => {
     expect(mocks.googleCalendar).toHaveBeenCalledWith(
       expect.objectContaining({ version: "v3", auth: { kind: "oauth2" }, retry: false }),
     );
+  });
+});
+
+describe("request bị client bỏ (T066)", () => {
+  it("getTodayCalendarEvents: abort → error, không log", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockReturnValue(neverResolves());
+    const { deps } = fakeDeps(calendar);
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => getTodayCalendarEvents(USER, WINDOW, deps));
+    await vi.waitFor(() => expect(list).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+  it("getCalendarEventsInRange: abort → error, không log", async () => {
+    const { calendar, list } = fakeCalendar();
+    list.mockReturnValue(neverResolves());
+    const { deps } = fakeDeps(calendar);
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => getCalendarEventsInRange(USER, RANGE_WINDOW, deps));
+    await vi.waitFor(() => expect(list).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

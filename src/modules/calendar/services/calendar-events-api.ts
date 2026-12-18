@@ -1,3 +1,5 @@
+import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { isEventColor } from "@/shared/utils/calendar-events";
 import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 import { projectDueDateSchema } from "@/shared/schemas/validation";
@@ -129,25 +131,33 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
 
 /**
  * Tải sự kiện trong một cửa sổ ngày qua API, kèm cờ `truncated`. Mã không OK, JSON hỏng hoặc sai
- * hình dạng → `CalendarEventsRequestError`.
+ * hình dạng → `CalendarEventsRequestError`; quá hạn chờ → lỗi `isApiTimeoutError` (xem `withRequestTimeout`).
  */
 export async function fetchCalendarEvents(
   params: CalendarEventsParams,
   signal?: AbortSignal,
 ): Promise<CalendarEventsPage> {
-  const response = await fetch(calendarEventsUrl(params), { signal, headers: { Accept: "application/json" } });
-  const body = await readBody(response, signal);
-  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
-  const page = body.ok ? pageFromBody(body.value) : null;
-  if (!page) throw new CalendarEventsRequestError(MALFORMED_MESSAGE, response.status);
-  return page;
+  const send = async (requestSignal: AbortSignal): Promise<CalendarEventsPage> => {
+    const response = await fetch(calendarEventsUrl(params), { signal: requestSignal, headers: { Accept: "application/json" } });
+    const body = await readBody(response, signal);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+    const page = body.ok ? pageFromBody(body.value) : null;
+    if (!page) throw new CalendarEventsRequestError(MALFORMED_MESSAGE, response.status);
+    return page;
+  };
+  return withRequestTimeout(send, {
+    timeoutMs: GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/calendar/events"],
+    message: API_READ_TIMEOUT_MESSAGE,
+    signal,
+  });
 }
 
 /**
  * Predicate `retry` của TanStack Query: server đã trả lời (`CalendarEventsRequestError`, mọi mã) →
- * không thử lại, vì server đã có hạn chờ Google riêng; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * không thử lại, vì server đã có hạn chờ Google riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới
+ * thử lại, tối đa 1 lần.
  */
 export function shouldRetryCalendarEvents(failureCount: number, error: unknown): boolean {
-  if (error instanceof CalendarEventsRequestError) return false;
+  if (error instanceof CalendarEventsRequestError || isApiTimeoutError(error)) return false;
   return failureCount < MAX_NETWORK_RETRIES;
 }

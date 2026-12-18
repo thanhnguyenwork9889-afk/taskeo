@@ -8,6 +8,8 @@ import {
   queryToObject,
 } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   duplicateQueryKeyMessage,
   fail,
@@ -36,6 +38,7 @@ const DRIVE_CREATE_ERROR_MESSAGE =
  * | 400 query sai / key lặp / spaceId + projectId cùng lúc | 401
  * | 403 error.code = "drive_not_connected" | 404 không gian / dự án không thuộc user
  * | 502 Google lỗi / quá hạn | 503.
+ * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
  */
 export async function GET(request: Request): Promise<Response> {
   // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
@@ -51,7 +54,9 @@ export async function GET(request: Request): Promise<Response> {
     if (!parsed.success) return validationError(parsed.error);
 
     const { listFiles } = await import("@/modules/docs/server");
-    const result = await listFiles(viewer.userId, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["GET /api/files"], request.signal, () =>
+      listFiles(viewer.userId, parsed.data),
+    );
     if (result.ok) return ok({ files: result.files });
 
     switch (result.reason) {
@@ -74,6 +79,7 @@ export async function GET(request: Request): Promise<Response> {
  * | 400 JSON hỏng / body sai / khoá lạ | 401
  * | 403 error.code = "drive_not_connected" | 404 không gian / dự án không thuộc user (hoặc dự án khác không gian)
  * | 502 Google lỗi / quá hạn / không tạo bù được thư mục | 503.
+ * Phần gọi Google có hạn tổng; request ghi **không** bị huỷ theo `request.signal`.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -87,7 +93,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!parsed.success) return validationError(parsed.error);
 
     const { createFile } = await import("@/modules/docs/server");
-    const result = await createFile(viewer.userId, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["POST /api/files"], undefined, () =>
+      createFile(viewer.userId, parsed.data),
+    );
     if (result.ok) {
       const data: CreateFileResponse = { file: result.file };
       return ok(data, 201);

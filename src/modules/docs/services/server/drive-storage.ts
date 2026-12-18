@@ -7,7 +7,7 @@ import { parseStorageQuota } from "../drive-storage";
 import type { DriveStorage } from "@/shared/types/types";
 
 import { runWithDeadline } from "@/core/google/deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 
 /** Chỉ xin `storageQuota` của `about.get`. */
@@ -36,6 +36,7 @@ class MalformedStorageQuotaError extends Error {
  * - `storageQuota` thiếu / sai (xem `parseStorageQuota`) → `error`, log `MalformedStorageQuotaError`.
  * - Lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân
  *   loại và mã HTTP (không bao giờ `message` / `config` / URL / token).
+ * - Client bỏ request → `error`, không log.
  *
  * Không bao giờ ném. Hết hạn thì request đang bay bị huỷ; kết quả muộn bị bỏ qua.
  */
@@ -62,6 +63,6 @@ export async function getDriveStorageQuota(
     return outcome.value === null ? { status: "not_connected" } : { status: "ok", storage: outcome.value };
   }
   if (isSilentDriveError(classifyDriveError(outcome.error).kind)) return { status: "not_connected" };
-  console.error(LOG_MESSAGE, { userId, ...driveErrorLogFields(outcome.error) });
+  if (!isRequestAbortedError(outcome.error)) console.error(LOG_MESSAGE, { userId, ...driveErrorLogFields(outcome.error) });
   return { status: "error" };
 }

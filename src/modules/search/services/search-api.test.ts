@@ -8,6 +8,8 @@ import {
   fetchSearchSpaces,
   fetchSearchTasks,
 } from "./search-api";
+import { isApiTimeoutError, shouldRetryApiQuery } from "@/core/http/api-envelope";
+import { API_READ_TIMEOUT_MS, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
 // Hàng dữ liệu như từng route thật trả (`data` của /api/tasks, /api/spaces, /api/projects là mảng
 // trực tiếp; /api/files bọc trong `{ files }`).
@@ -69,6 +71,18 @@ function stubFetch(response: Response) {
   return fake;
 }
 
+/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
+function stubHangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -94,16 +108,25 @@ const URL_CASES: [string, Fetcher, string, unknown][] = [
 ];
 
 describe("đường gọi của bốn nguồn tìm kiếm", () => {
-  // Một vòng lặp phủ cả bốn hàm: URL, `Accept: application/json`, `signal` được truyền, và
+  // Một vòng lặp phủ cả bốn hàm: URL, `Accept: application/json`, và
   // danh sách rỗng → `[]` (không ném). Thêm nguồn thứ năm mà quên dòng ở đây là thiếu phủ.
-  it.each(URL_CASES)("%s gọi đúng URL kèm Accept / signal, data rỗng → []", async (_name, fetcher, url, body) => {
+  it.each(URL_CASES)("%s gọi đúng URL kèm Accept, data rỗng → []", async (_name, fetcher, url, body) => {
     const fake = stubFetch(jsonResponse(body));
-    const controller = new AbortController();
-    await expect(fetcher(controller.signal)).resolves.toEqual([]);
+    await expect(fetcher()).resolves.toEqual([]);
     const [calledUrl, init] = fake.mock.calls[0];
     expect(calledUrl).toBe(url);
     expect(init?.headers).toMatchObject({ Accept: "application/json" });
-    expect(init?.signal).toBe(controller.signal);
+  });
+
+  it.each(URL_CASES)("%s: huỷ signal ngoài → fetch bị huỷ, ném lại lỗi abort gốc", async (_name, fetcher) => {
+    const fake = stubHangingFetch();
+    const controller = new AbortController();
+    const result = fetcher(controller.signal);
+    const passed = fake.mock.calls[0][1]?.signal;
+    expect(passed?.aborted).toBe(false);
+    controller.abort();
+    expect(passed?.aborted).toBe(true);
+    await expect(result).rejects.toBe(controller.signal.reason);
   });
 
   it("trần số file của hộp thoại là 100 (bằng FILE_LIST_MAX của route)", () => {
@@ -295,5 +318,50 @@ describe("lỗi từ máy chủ", () => {
       }),
     );
     await expect(fetchSearchTasks(controller.signal)).rejects.toBe(reason);
+  });
+});
+
+/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
+function hangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
+describe("tìm kiếm · hạn chờ (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["công việc", fetchSearchTasks, API_READ_TIMEOUT_MS],
+    ["không gian", fetchSearchSpaces, API_READ_TIMEOUT_MS],
+    ["dự án", fetchSearchProjects, API_READ_TIMEOUT_MS],
+    ["tài liệu", fetchSearchFiles, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/files"]],
+  ])("%s treo → quá hạn đúng hạn, không thử lại", async (_label, run, timeoutMs) => {
+    vi.useFakeTimers();
+    hangingFetch();
+    let settled: unknown;
+    void run().catch((reason: unknown) => {
+      settled = reason;
+    });
+    await vi.advanceTimersByTimeAsync(timeoutMs - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isApiTimeoutError(settled)).toBe(true);
+    expect(shouldRetryApiQuery(0, settled)).toBe(false);
+  });
+
+  it("file: signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
+    hangingFetch();
+    const controller = new AbortController();
+    const result = fetchSearchFiles(controller.signal).catch((reason: unknown) => reason);
+    controller.abort();
+    expect(await result).toBe(controller.signal.reason);
   });
 });

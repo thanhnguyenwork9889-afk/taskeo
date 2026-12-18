@@ -84,6 +84,18 @@ function stubFetch(body: unknown) {
   return fake;
 }
 
+/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
+function stubHangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -170,14 +182,23 @@ describe("tuỳ chọn chung của bốn nguồn", () => {
     expect(options.retry).toBe(shouldRetryApiQuery);
   });
 
-  it.each(QUERY_CASES)("%s: queryFn gọi đúng URL và truyền signal của TanStack", async (_key, factory, url, body) => {
+  it.each(QUERY_CASES)("%s: queryFn gọi đúng URL", async (_key, factory, url, body) => {
     const fake = stubFetch(body);
-    const controller = new AbortController();
     const { queryFn } = factory({ enabled: true });
-    await expect(queryFn({ signal: controller.signal })).resolves.toEqual([]);
-    const [calledUrl, init] = fake.mock.calls[0] as unknown as [string, RequestInit];
+    await expect(queryFn({ signal: new AbortController().signal })).resolves.toEqual([]);
+    const [calledUrl] = fake.mock.calls[0] as unknown as [string];
     expect(calledUrl).toBe(url);
-    expect(init.signal).toBe(controller.signal);
+  });
+
+  it.each(QUERY_CASES)("%s: TanStack huỷ signal → fetch bị huỷ, ném lại lỗi abort gốc", async (_key, factory) => {
+    const fake = stubHangingFetch();
+    const controller = new AbortController();
+    const result = factory({ enabled: true }).queryFn({ signal: controller.signal });
+    const passed = fake.mock.calls[0][1]?.signal;
+    expect(passed?.aborted).toBe(false);
+    controller.abort();
+    expect(passed?.aborted).toBe(true);
+    await expect(result).rejects.toBe(controller.signal.reason);
   });
 });
 
