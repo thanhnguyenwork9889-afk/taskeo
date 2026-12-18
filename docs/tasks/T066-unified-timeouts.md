@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T066-unified-timeouts` |
 | Tạo từ | `develop` @ `12b7f00` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T80** "Hạn chờ (timeout) thống nhất: hạn tổng phía server, fetch phía client, request ghi; truyền request.signal xuống lời gọi Google" (gộp ghi chú T32, T38, T41, T59).
@@ -36,19 +36,21 @@ server huỷ luôn lời gọi Google đang chạy.
 - Request **ghi** không bị huỷ theo `request.signal`: huỷ giữa chừng có thể để Drive / Lịch lệch với DB. Chúng chỉ chịu hạn
   tổng phía server.
 - Rate limit, cache (dòng sheet T73).
+- Thứ tự ghi khi DB rất chậm: bỏ theo người dùng (2026-12-18): chỉ xảy ra khi DB treo quá 30 s; chặn được thì phải đặt
+  `statement_timeout` trên Neon, ảnh hưởng mọi truy vấn kể cả migration.
 - Hạn chờ của Auth.js, Sentry, Picker script (đã có hoặc do thư viện quản).
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Mọi `fetch` từ client tới `/api/*` có hạn chờ; có test chứng minh request treo kết thúc bằng lỗi quá hạn cho từng lớp gọi.
-- [ ] Signal của TanStack Query vẫn huỷ được request (lỗi abort gốc, không biến thành lỗi quá hạn).
-- [ ] Request đọc quá hạn không được tự thử lại; giao diện hiện lỗi + "Thử lại".
-- [ ] Request ghi quá hạn hiện câu "có thể đã được lưu", tải lại dữ liệu từ server và write tiếp theo của cùng thực thể chạy được.
-- [ ] Mỗi API route gọi Google có hạn tổng; một request nhiều bước Google không vượt hạn đó (có test).
-- [ ] Route GET có gọi Google: abort `request.signal` thì signal của lời gọi Google bị abort và không có lời gọi mới.
-- [ ] Route ghi: abort `request.signal` không huỷ lời gọi Google (có test).
-- [ ] Có test kiểm hạn phía client lớn hơn hạn tổng phía server của route tương ứng.
-- [ ] Tạo / gắn / bỏ gắn file quá hạn thì danh sách file được tải lại; Ctrl+K báo quá hạn đúng câu, không báo "sai định dạng".
-- [ ] `typecheck`, `lint`, `test`, `build` xanh.
+- [x] Mọi `fetch` từ client tới `/api/*` có hạn chờ; có test chứng minh request treo kết thúc bằng lỗi quá hạn cho từng lớp gọi.
+- [x] Signal của TanStack Query vẫn huỷ được request (lỗi abort gốc, không biến thành lỗi quá hạn).
+- [x] Request đọc quá hạn không được tự thử lại; giao diện hiện lỗi + "Thử lại".
+- [x] Request ghi quá hạn hiện câu "có thể đã được lưu", tải lại dữ liệu từ server và write tiếp theo của cùng thực thể chạy được.
+- [x] Mỗi API route gọi Google có hạn tổng; một request nhiều bước Google không vượt hạn đó (có test).
+- [x] Route GET có gọi Google: abort `request.signal` thì signal của lời gọi Google bị abort và không có lời gọi mới.
+- [x] Route ghi: abort `request.signal` không huỷ lời gọi Google (có test).
+- [x] Có test kiểm hạn phía client lớn hơn hạn tổng phía server của route tương ứng.
+- [x] Tạo / gắn / bỏ gắn file quá hạn thì danh sách file được tải lại; Ctrl+K báo quá hạn đúng câu, không báo "sai định dạng".
+- [x] `typecheck`, `lint`, `test`, `build` xanh.
 
 **Tài liệu bị ảnh hưởng:** 02 Google · 04 kiến trúc · 06 API
 
@@ -188,7 +190,7 @@ Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewe
 | R3 | đã sửa: xoá bù chạy ngoài hạn tổng, có log "may be orphaned" | `7c3fbda` |
 | R4 | đã sửa: dưới 3 s không gọi `files.create` | `7c3fbda` |
 | R5 | đã sửa: lưu token qua `keepAliveAfterResponse` | `7c3fbda` |
-| R6 | phần tải lại: đã sửa (tải lại lần hai sau 10 s). Phần thứ tự ghi khi DB rất chậm: **chờ người dùng quyết** | `7c3fbda` |
+| R6 | phần tải lại: đã sửa (tải lại lần hai sau 10 s). Phần thứ tự ghi khi DB rất chậm: bỏ theo người dùng (2026-12-18): giới hạn chỉ lộ khi DB treo quá 30 s | `7c3fbda` |
 | R7 | đã sửa: bỏ gắn nhận 502 thì tải lại | `7c3fbda` |
 | R8 | đã sửa: huỷ GET đang chạy trước khi invalidate | `7c3fbda` |
 | R9 | đã sửa: 18 s / 28 s | `7c3fbda` |
@@ -206,18 +208,22 @@ Vòng 1 (`typescript-reviewer`, `layer-reviewer` trên diff sửa): không CRITI
 - LOW: bỏ gắn nhận 502 báo sai nguyên nhân → câu riêng.
 - MEDIUM: mục 2 của file này lệch code; LOW: `docs/06-api.md` nói sai điểm bắt đầu hạn; mục 7 ghi "không còn việc dở"; thiếu test `taskFileOpenErrorMessage`.
 
-Vòng 2 (`typescript-reviewer` trên diff vòng 1): code sạch; 1 LOW về tài liệu (con số tệ nhất của `PUT …/calendar` là 14 s, không phải 19 s) đã sửa. Còn lại duy nhất phần thứ tự ghi của R6, chờ người dùng quyết.
+Vòng 2 (`typescript-reviewer` trên diff vòng 1): code sạch; 1 LOW về tài liệu (con số tệ nhất của `PUT …/calendar` là 14 s, không phải 19 s) đã sửa. Phần thứ tự ghi của R6: người dùng chấp nhận giới hạn (2026-12-18).
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** mọi `fetch` từ trình duyệt tới `/api/*` có hạn chờ (đọc 15 s, ghi 20–30 s, route gọi Google 20–40 s). Request
+đọc quá hạn hiện lỗi + "Thử lại", không tự thử lại; request ghi quá hạn báo "có thể đã…" và tải lại dữ liệu. Server có hạn
+tổng cho phần gọi Google (5–25 s); chỉ route GET huỷ lời gọi Google theo `request.signal`. Sửa kèm: Ctrl+K không còn báo
+quá hạn thành "sai định dạng", lỗi mở Picker không còn nói file "có thể đã được gắn", token refresh được lưu cả sau response.
+Review ba reviewer + hai vòng review lại; 5878 test. Chưa xem giao diện trên trình duyệt (kiểm bằng test tự động).
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt cả (đánh dấu ở mục 1); ngoại lệ đã duyệt: badge đếm tài liệu giữ "–", không có nút thử lại.
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 02 Google, 04 kiến trúc, 06 API.
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** điền khi mở PR · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
 
 **Sheet nhiệm vụ:** dòng T80 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
-**Còn việc dở:** phần thứ tự ghi của R6 (ghi cũ có thể đè ghi mới khi DB rất chậm) đang chờ người dùng quyết.
+**Còn việc dở:** không (luật `.claude/rules/no-deferred-work.md`); thứ tự ghi khi DB rất chậm: bỏ theo người dùng (2026-12-18).

@@ -104,6 +104,7 @@ Giới hạn đã biết:
 - Request refresh token (google-auth-library), kể cả `getAccessToken()` của picker-token, không nhận signal: route trả ngay, request refresh có thể còn chạy nền (10 s mỗi lần thử).
 - Việc trong `after()` chạy **ngoài** hạn tổng (`keepAliveAfterResponse` gọi `outsideGoogleDeadline`), ví dụ dọn thư mục Drive khi xoá dự án và lưu token vừa refresh. Khi bật lịch, lời gọi xoá bù và lời gọi patch bù (tên / hạn chót đổi trong lúc gọi Google) cũng chạy ngoài hạn tổng, với hạn riêng 4 s: `PUT /api/tasks/[id]/calendar` chờ Google tệ nhất 10 + 4 = 14 s (chưa kể DB; 10 s là hạn riêng của lượt upsert, nằm trong hạn tổng 15 s của route), dưới hạn client 30 s.
 - Request ghi bị cắt ở hạn tổng (hoặc client quá hạn) vẫn có thể hoàn tất phía Google / server. Vì vậy `createFile` và `attachDriveShortcut` không gọi `files.create` khi hạn tổng còn dưới 3 s (`MIN_CREATE_FILE_BUDGET_MS`).
+- **Thứ tự ghi khi DB rất chậm:** Prisma không có hạn, nên một lệnh ghi treo quá 30 s có thể commit **sau** lệnh ghi kế tiếp của cùng thực thể và đè giá trị mới. Chấp nhận (người dùng, 2026-12-18); không đặt `statement_timeout` trên Neon.
 
 **Client — mọi `fetch` tới `/api/*` có hạn chờ** (`core/http/api-envelope.ts`):
 
