@@ -1385,3 +1385,28 @@ describe("xoá bù khi bật lịch (R3)", () => {
     expect(warnSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, taskId: ID, op: "enable", reason: kind });
   });
 });
+
+describe("patch bù R8 khi bật lịch chạy ngoài hạn tổng (T066)", () => {
+  it("hạn tổng đã hết → vẫn patch tên mới", async () => {
+    const deps = makeDeps();
+    const reread = makeTask({ title: "Tên mới", addToCalendar: true });
+    task.findFirst.mockResolvedValue(row());
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(reread);
+    const outcomes: boolean[] = [];
+    // Như lời gọi Google thật: đi qua `runWithDeadline`, hạn tổng đã hết thì không gọi gì.
+    deps.patchEvent.mockImplementation(async () => {
+      const outcome = await runWithDeadline(async () => true, SYNC_TIMEOUT, "quá hạn");
+      outcomes.push(outcome.ok);
+      return { kind: outcome.ok ? "ok" : "error" };
+    });
+
+    const result = await withGoogleDeadline(0, undefined, () => enableTaskCalendar(USER, ID, deps));
+
+    expect(result).toEqual({ ok: true, task: reread });
+    expect(outcomes).toEqual([true]);
+    expect(deps.patchEvent).toHaveBeenCalledWith(USER, NEW_EVENT, expectedBody("Tên mới"), SYNC_TIMEOUT);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+});

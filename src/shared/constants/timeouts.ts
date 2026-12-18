@@ -17,6 +17,12 @@ export const API_READ_TIMEOUT_MESSAGE = "Máy chủ phản hồi quá lâu";
 export const API_WRITE_TIMEOUT_MESSAGE =
   "Máy chủ phản hồi quá lâu. Thay đổi có thể đã được lưu — dữ liệu đang được tải lại từ máy chủ.";
 
+/**
+ * Hạn tổng còn dưới mức này thì không bắt đầu `files.create` (tạo file, gắn lối tắt): Google dễ tạo xong
+ * sau khi ta đã trả 502.
+ */
+export const MIN_CREATE_FILE_BUDGET_MS = 3000;
+
 /** Hạn tổng phía server cho phần gọi Google của mỗi route. Khoá: `"<METHOD> <đường dẫn route>"`. */
 export const GOOGLE_ROUTE_DEADLINE_MS = {
   "GET /api/files": 18_000,

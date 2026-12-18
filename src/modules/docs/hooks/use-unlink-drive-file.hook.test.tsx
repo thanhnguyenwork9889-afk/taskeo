@@ -73,7 +73,7 @@ describe("useUnlinkDriveFile (T037)", () => {
     const { result, queryClient, notify } = setup(() => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502));
 
     act(() => result.current.unlink(FILE));
-    await waitFor(() => expect(notify).toHaveBeenCalledWith(UNLINK_ERROR_MESSAGES.timeout));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(UNLINK_ERROR_MESSAGES.upstream));
     await waitFor(() => expect(result.current.pendingIds).toEqual([]));
 
     for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);

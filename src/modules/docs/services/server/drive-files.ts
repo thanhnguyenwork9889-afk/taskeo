@@ -14,6 +14,7 @@ import {
 import type { DocKind, DriveFileItem } from "@/shared/types/types";
 import { FILE_LIST_MAX, type AttachFileInput, type CreateFileInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { MIN_CREATE_FILE_BUDGET_MS } from "@/shared/constants/timeouts";
 import { remainingGoogleDeadlineMs } from "@/core/google/deadline";
 import { ensureProjectFolderId, ensureSpaceFolderId } from "@/core/google/drive-folder-sync";
 import { driveErrorLogFields } from "@/core/google/drive-errors";
@@ -224,9 +225,6 @@ const defaultFolderDeps: TargetFolderDeps = {
 const defaultCreateDeps: CreateFileDeps = { ...defaultFolderDeps, createDriveFile };
 
 const FILES_LOG = { prefix: "[files]" } as const;
-
-/** Hạn tổng còn dưới mức này thì không bắt đầu `files.create`: Google dễ tạo xong sau khi ta đã trả 502. */
-export const MIN_CREATE_FILE_BUDGET_MS = 3000;
 
 type FolderRow = { id: string; name: string; driveFolderId: string | null };
 

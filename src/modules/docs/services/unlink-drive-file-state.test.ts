@@ -70,8 +70,10 @@ describe("bỏ gắn quá hạn (T066)", () => {
 describe("bỏ gắn nhận 502: kết quả chưa rõ (T066)", () => {
   const badGateway = new ApiRequestError("Google lỗi chi tiết", 502, "drive_error");
 
-  it("câu nói file có thể đã được bỏ gắn, không lộ thông điệp server", () => {
-    expect(unlinkErrorMessage(badGateway)).toBe(UNLINK_ERROR_MESSAGES.timeout);
+  it("câu riêng: Drive lỗi / chậm, file có thể đã được bỏ gắn, không lộ thông điệp server", () => {
+    expect(unlinkErrorMessage(badGateway)).toBe(
+      "Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được bỏ gắn — danh sách đang được tải lại.",
+    );
   });
 
   it("làm mới danh sách", () => {

@@ -17,9 +17,9 @@ import "server-only";
 // `CALENDAR_BULK_DELETE_BUDGET_MS`: mỗi lời gọi chỉ được chờ tối đa phần ngân sách còn lại, nên phần
 // gọi Google không bao giờ vượt ngân sách.
 //
-// Hạn tổng của route chỉ bọc lời gọi Google (`inGooglePhase`), để DB chậm không ăn vào thời gian dọn sự
-// kiện. Xoá bù khi bật lịch chạy NGOÀI hạn tổng (`CALENDAR_SYNC_TIMEOUT_MS`): upsert có thể đã dùng hết
-// hạn, mà bỏ xoá bù thì sự kiện mồ côi.
+// Đồng bộ sau PATCH / xoá công việc: hạn tổng của route chỉ bọc lời gọi Google (`inGooglePhase`), để DB
+// chậm không ăn vào thời gian dọn sự kiện. Bật lịch: xoá bù và patch bù (R8) chạy NGOÀI hạn tổng
+// (`CALENDAR_SYNC_TIMEOUT_MS`): upsert có thể đã dùng hết hạn, mà bỏ thì sự kiện mồ côi / lệch.
 //
 // Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
 // kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
@@ -251,7 +251,7 @@ async function resolveLostWrite(
 /**
  * Sau khi ghi id thành công (R8): body gửi Google dựng từ tên / hạn chót đọc TRƯỚC lời gọi Google; PATCH
  * đồng thời lúc đó bỏ qua đồng bộ (id còn null). Tên / hạn chót đọc lại khác → patch thêm một lần
- * (best-effort, không ném). Hạn chót đọc lại là null → không làm gì: PATCH đó chạy sau lần ghi id nên
+ * (best-effort, không ném, ngoài hạn tổng của request). Hạn chót đọc lại là null → không làm gì: PATCH đó chạy sau lần ghi id nên
  * tự đồng bộ. Sự kiện mất (`gone`) → bỏ id có điều kiện, trả task đọc lại.
  * Khe còn lại (chấp nhận): một PATCH khác ghi + đồng bộ giữa lúc đọc lại và lúc patch này tới Google →
  * patch này mang giá trị cũ hơn, sự kiện lệch tới lần sửa sau.
@@ -267,7 +267,9 @@ async function patchIfChangedSince(
   if (task.title === sent.title && task.dueDate === sent.dueDate) return task;
 
   const body = buildTaskCalendarEvent({ id: task.id, title: task.title, dueDate: task.dueDate });
-  const result = await deps.patchEvent(userId, eventId, body, CALENDAR_SYNC_TIMEOUT_MS).catch((error: unknown) => {
+  const result = await outsideGoogleDeadline(() =>
+    deps.patchEvent(userId, eventId, body, CALENDAR_SYNC_TIMEOUT_MS),
+  ).catch((error: unknown) => {
     logFailure("Không đồng bộ được sự kiện hạn chót", userId, task.id, "enable", error);
     return null;
   });

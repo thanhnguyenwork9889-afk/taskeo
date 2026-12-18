@@ -17,6 +17,7 @@ import {
   linkableDriveFiles,
   taskFileAttachState,
   taskFileErrorMessage,
+  taskFileOpenErrorMessage,
   taskFilesListState,
   type TaskFileAttachInput,
   type TaskFileErrorContext,
@@ -241,5 +242,19 @@ describe("taskFileErrorMessage", () => {
     expect(taskFileErrorMessage(err(0), { op: "load" })).toBe(
       "Không tải được tài liệu liên kết. Kiểm tra kết nối mạng rồi thử lại.",
     );
+  });
+});
+
+describe("taskFileOpenErrorMessage", () => {
+  it.each([
+    ["quá hạn", new ApiEnvelopeError("x", 0, API_TIMEOUT_CODE)],
+    ["502", new ApiEnvelopeError("x", 502)],
+  ])("%s trước khi gửi: nói rõ chưa gắn gì", (_, error) => {
+    expect(taskFileOpenErrorMessage(error)).toContain("Chưa có file nào được gắn");
+  });
+
+  it("lỗi khác: dùng câu của thao tác gắn", () => {
+    const error = new ApiEnvelopeError("x", 500);
+    expect(taskFileOpenErrorMessage(error)).toBe(taskFileErrorMessage(error, { op: "attach" }));
   });
 });

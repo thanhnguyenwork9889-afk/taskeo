@@ -11,21 +11,28 @@ export const UNLINK_ERROR_MESSAGES = {
   notFound: "File này đã được bỏ gắn trước đó",
   unauthorized: SESSION_EXPIRED_MESSAGE,
   timeout: "File có thể đã được bỏ gắn — máy chủ phản hồi quá lâu, danh sách đang được tải lại.",
+  upstream: "Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được bỏ gắn — danh sách đang được tải lại.",
   generic: "Không bỏ gắn được file, vui lòng thử lại sau",
 } as const;
 
-/** Quá hạn chờ hoặc 502 (gồm server hết hạn tổng): lối tắt vẫn có thể đã được gỡ (như `isOutcomeUnknown`). */
+/** 502: Google lỗi hoặc server hết hạn tổng. */
+function isBadGateway(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status === 502;
+}
+
+/** Quá hạn chờ hoặc 502: lối tắt vẫn có thể đã được gỡ (như `isOutcomeUnknown`). */
 function isUnlinkOutcomeUnknown(error: unknown): boolean {
-  return isApiTimeoutError(error) || (error instanceof ApiRequestError && error.status === 502);
+  return isApiTimeoutError(error) || isBadGateway(error);
 }
 
 /**
  * Câu toast khi bỏ gắn lỗi: 403 `drive_not_connected` → chưa kết nối; 404 → đã gỡ rồi; 401 → hết phiên;
- * quá hạn chờ hoặc 502 → có thể đã bỏ gắn; còn lại (503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ
+ * quá hạn chờ → có thể đã bỏ gắn (máy chủ chậm); 502 → có thể đã bỏ gắn (Drive lỗi / chậm); còn lại (503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ
  * thuật của server.
  */
 export function unlinkErrorMessage(error: unknown): string {
-  if (isUnlinkOutcomeUnknown(error)) return UNLINK_ERROR_MESSAGES.timeout;
+  if (isApiTimeoutError(error)) return UNLINK_ERROR_MESSAGES.timeout;
+  if (isBadGateway(error)) return UNLINK_ERROR_MESSAGES.upstream;
   if (!(error instanceof ApiRequestError)) return UNLINK_ERROR_MESSAGES.generic;
   if (error.status === 403 && error.code === DRIVE_NOT_CONNECTED_CODE) return UNLINK_ERROR_MESSAGES.notConnected;
   if (error.status === 404) return UNLINK_ERROR_MESSAGES.notFound;
