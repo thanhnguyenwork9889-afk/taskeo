@@ -102,8 +102,8 @@ Giới hạn đã biết:
 
 - Prisma không huỷ được: thời gian DB giữa các bước trong hạn tổng vẫn trừ vào đồng hồ, truy vấn treo không bị cắt; lúc đó chỉ phía client báo quá hạn.
 - Request refresh token (google-auth-library), kể cả `getAccessToken()` của picker-token, không nhận signal: route trả ngay, request refresh có thể còn chạy nền (10 s mỗi lần thử).
-- Việc trong `after()` chạy **ngoài** hạn tổng (`keepAliveAfterResponse` gọi `outsideGoogleDeadline`), ví dụ dọn thư mục Drive khi xoá dự án và lưu token vừa refresh. Lời gọi xoá bù sự kiện lịch cũng chạy ngoài hạn tổng, với hạn riêng 4 s.
-- Request ghi bị cắt ở hạn tổng (hoặc client quá hạn) vẫn có thể hoàn tất phía Google / server. Vì vậy `createFile` không gọi `files.create` khi hạn tổng còn dưới 3 s.
+- Việc trong `after()` chạy **ngoài** hạn tổng (`keepAliveAfterResponse` gọi `outsideGoogleDeadline`), ví dụ dọn thư mục Drive khi xoá dự án và lưu token vừa refresh. Khi bật lịch, lời gọi xoá bù và lời gọi patch bù (tên / hạn chót đổi trong lúc gọi Google) cũng chạy ngoài hạn tổng, với hạn riêng 4 s: `PUT /api/tasks/[id]/calendar` chờ Google tệ nhất 15 + 4 = 19 s (chưa kể DB), dưới hạn client 30 s.
+- Request ghi bị cắt ở hạn tổng (hoặc client quá hạn) vẫn có thể hoàn tất phía Google / server. Vì vậy `createFile` và `attachDriveShortcut` không gọi `files.create` khi hạn tổng còn dưới 3 s (`MIN_CREATE_FILE_BUDGET_MS`).
 
 **Client — mọi `fetch` tới `/api/*` có hạn chờ** (`core/http/api-envelope.ts`):
 

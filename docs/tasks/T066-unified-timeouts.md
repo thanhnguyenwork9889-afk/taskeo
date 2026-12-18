@@ -63,6 +63,9 @@ server huỷ luôn lời gọi Google đang chạy.
   đã abort thì trả `{ ok: false }` mà không gọi `work`; signal cha abort → `controller.abort(RequestAbortedError)`. Ngoài
   `withGoogleDeadline` giữ hành vi cũ.
 - Route GET truyền `request.signal`; route ghi truyền `undefined`.
+- Cập nhật sau review: `PATCH` / `DELETE` công việc và không gian, `PATCH` dự án không bọc cả service mà truyền `googlePhase`
+  (hạn chỉ tính quanh phần Google, sau phần DB). Lời gọi xoá bù và đồng bộ lại sự kiện lịch chạy ngoài hạn tổng (4 s). Tạo /
+  gắn file không gọi `files.create` khi còn dưới 3 s (gắn file tính cả hạn riêng 10 s của bước gắn). Workspace tải lại lần hai sau 10 s khi ghi quá hạn (`delayed-runs.ts`).
 - Chọn ALS để không phải luồn `signal` qua khoảng 15 service và các object `deps`. `deadline.ts` chỉ import `server-only` và
   `node:async_hooks` nên route import tĩnh được, chế độ demo không khởi tạo Prisma.
 
@@ -126,7 +129,8 @@ server huỷ luôn lời gọi Google đang chạy.
 Thứ tự: (P1, P2) → (P3, P4a, P4b, P5) → (P6a, P6b, P7, P8) → P9. P3 / P4 cần P2; P4 / P5 cần P1; P6–P8 cần P5.
 
 Rủi ro / phụ thuộc:
-- **Prisma không huỷ được.** Hạn tổng chỉ chặn phần Google (thời gian DB vẫn trừ vào đồng hồ). DB treo thì client báo quá hạn.
+- **Prisma không huỷ được.** Hạn tổng chỉ chặn phần Google (thời gian DB giữa các bước trong hạn vẫn trừ vào đồng hồ; các route
+  dùng `googlePhase` không tính phần DB trước đó). DB treo thì client báo quá hạn.
 - **Refresh token không nhận signal** (google-auth-library), kể cả `getAccessToken()` của picker-token: route trả ngay, request
   refresh có thể còn chạy nền (10 s mỗi lần thử). Tiêu chí abort của picker-token chỉ kiểm được ở mức signal của `runWithDeadline`.
 - **`after()` kế thừa ngữ cảnh ALS** → P2 bắt buộc thoát ngữ cảnh, có test.
@@ -196,6 +200,12 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5871/5
 
 ## 6. Review lại
 
+Vòng 1 (`typescript-reviewer`, `layer-reviewer` trên diff sửa): không CRITICAL / HIGH. Đã sửa hết ở `819e087`:
+- LOW: `PUT …/calendar` để DB chậm ăn mất patch bù → chạy ngoài hạn tổng (4 s).
+- LOW: gắn file không có ngưỡng 3 s trước `files.create` (cả hạn tổng và hạn riêng của bước gắn).
+- LOW: bỏ gắn nhận 502 báo sai nguyên nhân → câu riêng.
+- MEDIUM: mục 2 của file này lệch code; LOW: `docs/06-api.md` nói sai điểm bắt đầu hạn; mục 7 ghi "không còn việc dở"; thiếu test `taskFileOpenErrorMessage`.
+
 ## 7. Final
 
 **Tóm tắt:**
@@ -208,4 +218,4 @@ Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5871/5
 
 **Sheet nhiệm vụ:** dòng T80 sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo)
 
-**Còn việc dở:** không (luật `.claude/rules/no-deferred-work.md`).
+**Còn việc dở:** phần thứ tự ghi của R6 (ghi cũ có thể đè ghi mới khi DB rất chậm) đang chờ người dùng quyết.

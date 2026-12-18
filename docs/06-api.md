@@ -97,7 +97,8 @@ Cơ chế ở [04](04-architecture.md#hạn-chờ-timeout-t066). "Server" là h�
 | `DELETE /api/tasks/[id]/files/[driveFileId]` | — | 20 s |
 
 - Hết hạn tổng: lời gọi đang chạy bị abort, không lời gọi Google mới nào bắt đầu; route trả kết quả như khi Google quá hạn (502 với thao tác chính; bước best-effort thì bỏ qua và vẫn thành công). Request ghi có thể vẫn hoàn tất phía Google.
-- Hạn tổng tính từ đầu phần gọi Google. Với `PATCH` / `DELETE /api/tasks/[id]`, `PATCH` / `DELETE /api/spaces/[id]` và `PATCH /api/projects/[id]` hạn chỉ bắt đầu sau phần DB (`googlePhase`), để DB chậm không làm mất bước dọn Lịch / Drive; xoá không gian có hai chặng (gỡ thư mục, xoá sự kiện), tổng phần Google vẫn tối đa 18 s. Lời gọi xoá bù khi bật lịch thất bại chạy ngoài hạn tổng (4 s).
+- Hạn tổng tính từ lúc vào service (gồm cả thời gian DB trong đó). Riêng `PATCH` / `DELETE /api/tasks/[id]`, `PATCH` / `DELETE /api/spaces/[id]` và `PATCH /api/projects/[id]` hạn chỉ bắt đầu sau phần DB (`googlePhase`), để DB chậm không làm mất bước dọn Lịch / Drive; xoá không gian có hai chặng (gỡ thư mục, xoá sự kiện), tổng phần Google vẫn tối đa 18 s. Khi bật lịch, lời gọi xoá bù và patch bù chạy ngoài hạn tổng (4 s), nên `PUT /api/tasks/[id]/calendar` chờ Google tệ nhất 15 + 4 = 19 s (chưa kể DB).
+- Tạo / gắn file: hạn tổng còn dưới 3 s thì không gọi `files.create` (tạo file và tạo lối tắt), trả 502.
 - `request.signal`: chỉ route **GET** truyền xuống lời gọi Google; route ghi không bị huỷ khi client bỏ request.
 - Client quá hạn không phải phản hồi của server: lỗi có `status` 0, `code: "timeout"`, không tự thử lại. Đọc: "Máy chủ phản hồi quá lâu" (một số màn hình dùng câu riêng) + "Thử lại". Ghi: báo thay đổi có thể đã được lưu rồi tải lại dữ liệu.
 
