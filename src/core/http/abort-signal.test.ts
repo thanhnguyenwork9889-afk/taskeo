@@ -1,15 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isTimeoutSignal, withEitherSignal } from "./abort-signal";
+import { withEitherSignal } from "./abort-signal";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-/** Chờ `signal` abort (hẹn giờ thật của `AbortSignal.timeout`). */
-function waitForAbort(signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
-  return new Promise((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
-}
 
 /**
  * Thay `AbortSignal` toàn cục bằng object kế thừa static, không có `any`. Stub không gọi được như hàm/constructor
@@ -105,31 +99,5 @@ describe("withEitherSignal (không có AbortSignal.any) — gỡ listener khi ru
     ).rejects.toBe(error);
     b.abort("muộn");
     expect(combined?.aborted).toBe(false);
-  });
-});
-
-describe("isTimeoutSignal", () => {
-  it("AbortSignal.timeout hết hạn → true", async () => {
-    const signal = AbortSignal.timeout(1);
-    await waitForAbort(signal);
-    expect(isTimeoutSignal(signal)).toBe(true);
-  });
-
-  it("controller.abort() thường → false", () => {
-    const controller = new AbortController();
-    controller.abort();
-    expect(isTimeoutSignal(controller.signal)).toBe(false);
-  });
-
-  it("chưa abort → false", () => {
-    expect(isTimeoutSignal(new AbortController().signal)).toBe(false);
-  });
-
-  it("lý do không phải object (chuỗi 'TimeoutError') → false", () => {
-    expect(isTimeoutSignal(AbortSignal.abort("TimeoutError"))).toBe(false);
-  });
-
-  it("lý do là object có name TimeoutError (khác realm) → true", () => {
-    expect(isTimeoutSignal(AbortSignal.abort({ name: "TimeoutError" }))).toBe(true);
   });
 });

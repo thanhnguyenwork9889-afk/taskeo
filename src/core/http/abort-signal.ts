@@ -1,4 +1,4 @@
-// Helper gộp / nhận diện AbortSignal dùng chung cho các hàm gọi API có hạn chờ phía client (T042).
+// Helper gộp AbortSignal dùng chung cho các hàm gọi API có hạn chờ phía client (T042).
 
 /**
  * Chạy `run` với một signal abort khi `a` hoặc `b` abort (giữ lý do của signal abort trước; signal đã abort sẵn →
@@ -27,14 +27,4 @@ export async function withEitherSignal<T>(
   } finally {
     cleanup.abort();
   }
-}
-
-/**
- * `signal` đã abort vì hết hạn (`AbortSignal.timeout`). So `reason.name` thay vì `instanceof DOMException`
- * để không lệch realm (jsdom).
- */
-export function isTimeoutSignal(signal: AbortSignal): boolean {
-  if (!signal.aborted) return false;
-  const reason: unknown = signal.reason;
-  return typeof reason === "object" && reason !== null && "name" in reason && reason.name === "TimeoutError";
 }

@@ -1,8 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import type { Project } from "@/shared/types/types";
 import { useWorkspace } from "@/modules/workspace/store/workspace-store";
+import { expireAtOnce, hangUntilAbort } from "@/test/expire-at-once";
 import { renderInShell } from "@/test/render";
 import { ProjectTasks } from "./project-tasks";
 
@@ -32,7 +34,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-function fakeServer(writeStatus: number) {
+function fakeServer(writeStatus: number | "hang") {
   const tasks: (typeof TASK)[] = [TASK];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -41,6 +43,7 @@ function fakeServer(writeStatus: number) {
     if (method === "GET" && url === "/api/projects") return json({ data: [PROJECT], error: null });
     if (method === "GET" && url === "/api/tasks") return json({ data: tasks, error: null });
     if (method === "GET") return json({ data: [], error: null });
+    if (writeStatus === "hang") return hangUntilAbort(init);
     if (writeStatus >= 400) return json({ data: null, error: { message: "Không có quyền" } }, writeStatus);
     const body = JSON.parse(String(init.body)) as Partial<typeof TASK>;
     const saved = method === "POST" ? { ...TASK, ...body, id: "t-new" } : { ...tasks[0], ...body };
@@ -58,6 +61,10 @@ function Harness() {
   const { tasks } = useWorkspace();
   return <ProjectTasks project={PROJECT} tasks={tasks.filter((t) => t.projectId === PROJECT.id)} />;
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("ProjectTasks · configured", () => {
   it("thêm vào nhóm Đang làm gửi POST { title, spaceId, projectId, status }, rồi xoá ô nhập", async () => {
@@ -90,5 +97,35 @@ describe("ProjectTasks · configured", () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
     expect(input).toHaveValue("Việc mới");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("POST quá hạn → dòng lỗi ở đúng nhóm, còn sau khi thu gọn, mất khi sửa đúng ô đó", async () => {
+    fakeServer("hang");
+    renderInShell(<Harness />, { isDemo: false, workspace: "api" });
+    const input = await screen.findByLabelText("Thêm nhanh công việc đang tiến hành");
+    const other = screen.getByLabelText("Thêm nhanh công việc chưa bắt đầu");
+    expireAtOnce(WORKSPACE_WRITE_TIMEOUT_MS);
+
+    await userEvent.type(input, "Đặt lịch họp báo{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(API_WRITE_TIMEOUT_MESSAGE);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(input).toHaveAccessibleDescription(API_WRITE_TIMEOUT_MESSAGE);
+    expect(other).not.toHaveAccessibleDescription();
+    expect(input).toHaveValue("Đặt lịch họp báo");
+
+    await userEvent.type(other, "Việc khác");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    const header = screen.getByRole("button", { name: /Đang tiến hành/i });
+    await userEvent.click(header);
+    await userEvent.click(header);
+    const reopened = screen.getByLabelText("Thêm nhanh công việc đang tiến hành");
+    expect(reopened).toHaveValue("Đặt lịch họp báo");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    await userEvent.type(reopened, "!");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

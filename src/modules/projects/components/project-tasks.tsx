@@ -1,34 +1,30 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { ChevronDown, ListChecks, Plus } from "lucide-react";
 import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { TaskListRow } from "@/modules/tasks";
 import { StatusBadge } from "@/shared/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import type { Project, Task, TaskStatus } from "@/shared/types/types";
-import { useWorkspaceActions } from "@/modules/workspace";
+import { useQuickAdd, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
 export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task[] }) {
   const { query } = useUI();
   const [collapsed, setCollapsed] = useState<TaskStatus[]>([]);
-  const [drafts, setDrafts] = useState<Partial<Record<TaskStatus, string>>>({});
-  const [adding, setAdding] = useState<TaskStatus | null>(null);
+  const quickAdd = useQuickAdd<TaskStatus>();
+  const errorId = useId();
   const actions = useWorkspaceActions();
 
   const toggle = (status: TaskStatus) =>
     setCollapsed((current) => (current.includes(status) ? current.filter((s) => s !== status) : [...current, status]));
 
-  // Chờ kết quả: chỉ xoá ô nhập khi tạo thành công (lỗi đã được provider báo qua `notify`).
-  const add = async (event: FormEvent, status: TaskStatus) => {
+  const add = (event: FormEvent, status: TaskStatus) => {
     event.preventDefault();
-    const title = drafts[status]?.trim();
-    if (adding || !title) return;
-    setAdding(status);
-    const result = await actions.createTask({ title, spaceId: project.spaceId, projectId: project.id, status });
-    setAdding(null);
-    if (result.ok) setDrafts((current) => ({ ...current, [status]: "" }));
+    void quickAdd.submit(status, (title) =>
+      actions.createTask({ title, spaceId: project.spaceId, projectId: project.id, status }),
+    );
   };
 
   return (
@@ -43,6 +39,7 @@ export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task
       {TASK_STATUSES.map((status) => {
         const group = tasks.filter((t) => t.status === status && matchesQuery(query, t.title));
         const open = !collapsed.includes(status);
+        const error = quickAdd.error(status);
         return (
           <div key={status} className="border-b border-[#EDE9F3] last:border-0">
             <button
@@ -62,17 +59,23 @@ export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task
                     <TaskListRow key={task.id} task={task} editableStatus />
                   ))}
                 </ul>
-                <form onSubmit={(event) => void add(event, status)} aria-busy={adding === status} className="flex items-center gap-2 px-6 py-1">
+                <form onSubmit={(event) => add(event, status)} aria-busy={quickAdd.adding === status} className="flex items-center gap-2 px-6 py-1">
                   <Plus className="h-4 w-4 shrink-0 text-brand" aria-hidden />
                   <input
                     aria-label={`Thêm nhanh công việc ${STATUS_LABEL[status].toLowerCase()}`}
-                    value={drafts[status] ?? ""}
-                    readOnly={adding === status}
-                    onChange={(event) => setDrafts((current) => ({ ...current, [status]: event.target.value }))}
+                    aria-describedby={error ? `${errorId}-${status}` : undefined}
+                    value={quickAdd.draft(status)}
+                    readOnly={quickAdd.adding === status}
+                    onChange={(event) => quickAdd.edit(status, event.target.value)}
                     placeholder="Thêm công việc mới... nhấn Enter"
                     className="min-h-11 w-full min-w-0 rounded bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   />
                 </form>
+                {error && (
+                  <p id={`${errorId}-${status}`} role="alert" className="px-6 pb-3 text-sm text-red-700">
+                    {error}
+                  </p>
+                )}
               </>
             )}
           </div>

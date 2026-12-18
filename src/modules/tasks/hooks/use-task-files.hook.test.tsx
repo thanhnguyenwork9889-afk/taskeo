@@ -17,6 +17,7 @@ import {
   stubRoutes,
   type FetchHandler,
 } from "@/test/fake-picker";
+import { expireAtOnce } from "@/test/expire-at-once";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { usePickTaskFile, useTaskFiles } from "./use-task-files";
 
@@ -129,12 +130,6 @@ const hang: FetchHandler = (_url, init) =>
   });
 
 /** Cho hẹn giờ đúng `ms` chạy ngay (không dùng fake timers, docs/07); `afterEach` gỡ. */
-function expireAtOnce(ms: number) {
-  const original = globalThis.setTimeout;
-  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, delay?: number) =>
-    original(run, delay === ms ? 0 : delay)) as typeof setTimeout);
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
 });
