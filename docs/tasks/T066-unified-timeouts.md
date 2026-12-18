@@ -206,6 +206,8 @@ Vòng 1 (`typescript-reviewer`, `layer-reviewer` trên diff sửa): không CRITI
 - LOW: bỏ gắn nhận 502 báo sai nguyên nhân → câu riêng.
 - MEDIUM: mục 2 của file này lệch code; LOW: `docs/06-api.md` nói sai điểm bắt đầu hạn; mục 7 ghi "không còn việc dở"; thiếu test `taskFileOpenErrorMessage`.
 
+Vòng 2 (`typescript-reviewer` trên diff vòng 1): code sạch; 1 LOW về tài liệu (con số tệ nhất của `PUT …/calendar` là 14 s, không phải 19 s) đã sửa. Còn lại duy nhất phần thứ tự ghi của R6, chờ người dùng quyết.
+
 ## 7. Final
 
 **Tóm tắt:**
