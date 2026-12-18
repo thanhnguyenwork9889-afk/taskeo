@@ -50,7 +50,7 @@ server huỷ luôn lời gọi Google đang chạy.
 - [ ] Tạo / gắn / bỏ gắn file quá hạn thì danh sách file được tải lại; Ctrl+K báo quá hạn đúng câu, không báo "sai định dạng".
 - [ ] `typecheck`, `lint`, `test`, `build` xanh.
 
-**Tài liệu bị ảnh hưởng:** 04 kiến trúc · 06 API
+**Tài liệu bị ảnh hưởng:** 02 Google · 04 kiến trúc · 06 API
 
 ## 2. Kế hoạch từng phần
 
