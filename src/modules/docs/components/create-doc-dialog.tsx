@@ -3,21 +3,21 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "@/shared/components/ui/modal";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind, NamedOption, Project } from "@/shared/types/types";
 import { SPACE_NAME_MAX } from "@/shared/schemas/validation";
 import { control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
-import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues, type NamedOption } from "../services/create-doc-api";
+import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues } from "../services/create-doc-api";
 import { createDocDialogState, type CreateDocDialogState } from "../services/create-doc-state";
 import { DocKindField } from "./doc-kind-field";
 import { DriveConnectPrompt } from "@/modules/auth";
-import { DrivePlacementFields, LoadingSkeleton, SpacesError, placementStatusClass } from "./drive-placement-fields";
+import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
-import { useApiSpaces } from "../hooks/use-create-doc-data";
 import { useCreateDocSubmit, type CreatedFile, type CreateFileMutation } from "../hooks/use-create-doc-submit";
-import { useDrivePlacement } from "../hooks/use-drive-placement";
+import { useDrivePlacement, useKeepForm } from "../hooks/use-drive-placement";
+import { usePlacementData } from "../hooks/use-placement-data";
 
 // Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive (T017, chế độ configured). Không gian / dự án
-// lấy từ API (`use-create-doc-data.ts`). Component gọi `useViewer()` → phải nằm trong <Suspense>.
+// lấy từ workspace (`use-placement-data.ts`). Component gọi `useViewer()` → phải nằm trong <Suspense>.
 
 type DocRequest = Extract<CreateRequest, { kind: "doc" }>;
 
@@ -31,12 +31,13 @@ interface DriveCreateDocDialogProps {
 
 export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogProps) {
   const { driveConnected } = useViewer();
-  const spacesQuery = useApiSpaces({ enabled: driveConnected });
+  const { spaces, projects, refresh } = usePlacementData({ enabled: driveConnected });
   // Bọc lại: TanStack truyền context làm tham số thứ hai, không được lọt vào `options` của `postDriveFile`.
   const mutation = useMutation({ mutationFn: (body: CreateFileBody) => postDriveFile(body) });
-  const spaces = spacesQuery.data ?? [];
-  const state = createDocDialogState({ driveConnected, spacesStatus: spacesQuery.status, spaceCount: spaces.length });
+  const state = createDocDialogState({ driveConnected, spaceCount: spaces.length });
   const busy = mutation.isPending;
+  const formShown = useKeepForm(state === "ready");
+  const view = state === "no_spaces" && formShown ? "ready" : state;
   // Modal / Hủy: không đóng khi đang gửi. Sau khi tạo xong dùng `onClose` gốc.
   const close = () => {
     if (!busy) onClose();
@@ -44,10 +45,11 @@ export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogP
 
   return (
     <Modal title={TITLE} onClose={close} dismissible={!busy}>
-      {state === "ready" ? (
-        <CreateDocForm request={request} spaces={spaces} mutation={mutation} onCancel={close} onDone={onClose} />
+      {view !== "connect" && refresh.failed && <PlacementRefreshError {...refresh} />}
+      {view === "ready" ? (
+        <CreateDocForm request={request} spaces={spaces} projects={projects} mutation={mutation} onCancel={close} onDone={onClose} />
       ) : (
-        <DialogStatus state={state} retrying={spacesQuery.isFetching} onRetry={() => void spacesQuery.refetch()} onClose={close} />
+        <DialogStatus state={view} onClose={close} />
       )}
     </Modal>
   );
@@ -55,13 +57,11 @@ export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogP
 
 interface DialogStatusProps {
   state: Exclude<CreateDocDialogState, "ready">;
-  retrying: boolean;
-  onRetry: () => void;
   onClose: () => void;
 }
 
-/** Các trạng thái trước khi có form: mời kết nối Drive, đang tải, lỗi tải không gian, chưa có không gian. */
-function DialogStatus({ state, retrying, onRetry, onClose }: DialogStatusProps) {
+/** Các trạng thái trước khi có form: mời kết nối Drive, chưa có không gian. */
+function DialogStatus({ state, onClose }: DialogStatusProps) {
   if (state === "connect") {
     return (
       <DriveConnectPrompt
@@ -70,8 +70,6 @@ function DialogStatus({ state, retrying, onRetry, onClose }: DialogStatusProps) 
       />
     );
   }
-  if (state === "loading") return <LoadingSkeleton />;
-  if (state === "error") return <SpacesError retrying={retrying} onRetry={onRetry} />;
   return (
     <div className={placementStatusClass}>
       <p className="text-sm font-medium">Bạn chưa có không gian nào</p>
@@ -86,17 +84,18 @@ function DialogStatus({ state, retrying, onRetry, onClose }: DialogStatusProps) 
 }
 
 /** State của form: tên, loại, và chỗ đặt (không gian / dự án) từ `useDrivePlacement`. */
-function useDocForm(request: DocRequest, spaces: NamedOption[]) {
+function useDocForm(request: DocRequest, spaces: readonly NamedOption[], projects: readonly Project[]) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<DocKind>(request.docKind ?? "doc");
-  const placement = useDrivePlacement(request, spaces);
+  const placement = useDrivePlacement(request, spaces, projects);
   const values: CreateFileFormValues = { name, kind, spaceId: placement.spaceId, projectId: placement.projectId };
   return { values, placement, setName, setKind };
 }
 
 interface CreateDocFormProps {
   request: DocRequest;
-  spaces: NamedOption[];
+  spaces: readonly NamedOption[];
+  projects: readonly Project[];
   mutation: CreateFileMutation;
   /** Hủy: bản có kiểm `busy`. */
   onCancel: () => void;
@@ -104,17 +103,16 @@ interface CreateDocFormProps {
   onDone: () => void;
 }
 
-function CreateDocForm({ request, spaces, mutation, onCancel, onDone }: CreateDocFormProps) {
-  const form = useDocForm(request, spaces);
+function CreateDocForm({ request, spaces, projects, mutation, onCancel, onDone }: CreateDocFormProps) {
+  const form = useDocForm(request, spaces, projects);
   const { values } = form;
-  const { projectWait } = form.placement;
   const { submit, error, created } = useCreateDocSubmit({ mutation, onDone });
   const busy = mutation.isPending;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const body = buildCreateFileBody(values);
-    if (!body.name || busy || projectWait) return;
+    if (!body.name || !body.spaceId || busy) return;
     // Gọi đồng bộ trong sự kiện: `submit` mở tab chờ trước mọi `await`.
     void submit(body);
   };
@@ -131,7 +129,7 @@ function CreateDocForm({ request, spaces, mutation, onCancel, onDone }: CreateDo
           {error}
         </p>
       )}
-      <FormActions busy={busy} blocked={projectWait !== null} onCancel={onCancel} />
+      <FormActions busy={busy} blocked={!values.spaceId} onCancel={onCancel} />
     </form>
   );
 }
@@ -162,7 +160,7 @@ function NameField({ value, onChange, disabled }: TextFieldProps) {
 
 interface FormActionsProps {
   busy: boolean;
-  /** Đang chờ / lỗi tải dự án được yêu cầu: không cho gửi. */
+  /** Không còn không gian nào để đặt file. */
   blocked: boolean;
   onCancel: () => void;
 }

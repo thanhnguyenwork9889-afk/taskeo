@@ -21,6 +21,15 @@ const serverCalendarEventsModule = vi.hoisted(() => () => {
 vi.mock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
 
 import { GET } from "./route";
+import {
+  expectRouteAbort,
+  expectRouteDeadline,
+  answers,
+  googleProbe,
+  hangs,
+  takes,
+} from "@/test/read-route-google-probe";
+import { runWithDeadline } from "@/core/google/deadline";
 
 const EVENTS: CalendarRangeEvent[] = [
   {
@@ -50,9 +59,9 @@ const EVENTS: CalendarRangeEvent[] = [
 const MONTH_FROM = "2026-10-26";
 const MONTH_TO = "2026-12-06";
 
-/** Tuần 02/03 → 08/03/2026 ở New York **vắt qua mốc giờ mùa hè** (08/03): hai đầu lệch offset khác nhau. */
-const DST_WEEK_FROM = "2026-03-02";
-const DST_WEEK_TO = "2026-03-08";
+/** Tuần 04/03 → 10/03/2024 ở New York **vắt qua mốc giờ mùa hè** (10/03): hai đầu lệch offset khác nhau. */
+const DST_WEEK_FROM = "2024-03-04";
+const DST_WEEK_TO = "2024-03-10";
 const DST_WEEK_ZONE = "America/New_York";
 
 /**
@@ -184,11 +193,11 @@ describe("GET /api/calendar/events — kết quả", () => {
   it("cửa sổ tuần ở múi giờ khác vắt qua mốc giờ mùa hè: hai đầu lệch offset khác nhau", async () => {
     const response = await GET(request(rangeQuery(DST_WEEK_FROM, DST_WEEK_TO, DST_WEEK_ZONE)));
     expect(response.status).toBe(200);
-    // 00:00 02/03 còn là EST (-05) → 05:00Z; 00:00 09/03 đã là EDT (-04) → 04:00Z.
+    // 00:00 04/03 còn là EST (-05) → 05:00Z; 00:00 11/03 đã là EDT (-04) → 04:00Z.
     expect(mocks.getCalendarEventsInRange).toHaveBeenCalledWith("user_1", {
       timeZone: DST_WEEK_ZONE,
-      timeMin: "2026-03-02T05:00:00Z",
-      timeMax: "2026-03-09T04:00:00Z",
+      timeMin: "2024-03-04T05:00:00Z",
+      timeMax: "2024-03-11T04:00:00Z",
     });
   });
 
@@ -391,5 +400,23 @@ describe("GET /api/calendar/events — tham số tz", () => {
   it("key lạ gửi lặp không làm 400 (chỉ from / to bị chặn)", async () => {
     const response = await GET(request(`?view=week&view=month&from=${MONTH_FROM}&to=${MONTH_TO}`));
     expect(response.status).toBe(200);
+  });
+});
+
+describe("GET /api/calendar/events — hạn Google", () => {
+  function useProbe(probe: ReturnType<typeof googleProbe>): void {
+    mocks.getCalendarEventsInRange.mockImplementation(async () => ((await probe.run()) ? { status: "ok", events: EVENTS, truncated: false } : { status: "error" }));
+  }
+
+  it("hạn tổng 10 s cho mọi bước Google: treo thì 502, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [takes(3_000), hangs, answers]);
+    useProbe(probe);
+    await expectRouteDeadline(probe, 10_000, () => GET(request(rangeQuery(MONTH_FROM, MONTH_TO))));
+  });
+
+  it("client bỏ request: signal của lời gọi Google bị abort, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [hangs, answers]);
+    useProbe(probe);
+    await expectRouteAbort(probe, (signal) => GET(new Request(request(rangeQuery(MONTH_FROM, MONTH_TO)), { signal })));
   });
 });

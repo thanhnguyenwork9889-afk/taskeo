@@ -1,6 +1,12 @@
 import { isDriveFileItem } from "@/shared/utils/drive-files";
 import type { DocKind, DriveFileItem, UnlinkFileResponse } from "@/shared/types/types";
 import { isDriveUrl } from "@/shared/schemas/validation";
+import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
+import {
+  API_READ_TIMEOUT_MESSAGE,
+  API_WRITE_TIMEOUT_MESSAGE,
+  GOOGLE_ROUTE_CLIENT_TIMEOUT_MS,
+} from "@/shared/constants/timeouts";
 
 // Gọi `GET /api/files` (T015) và `DELETE /api/files/[id]` (T035) từ trình duyệt. Không import code server: dạng phản hồi
 // `{ data, error }` được kiểm lại ở đây.
@@ -81,14 +87,21 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
   }
 }
 
-/** Tải file Drive qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `ApiRequestError`. */
-export async function fetchDriveFiles(params: DriveFilesParams, signal?: AbortSignal): Promise<DriveFileItem[]> {
-  const response = await fetch(driveFilesUrl(params), { signal, headers: { Accept: "application/json" } });
-  const body = await readBody(response, signal);
-  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
-  const files = body.ok ? filesFromBody(body.value) : null;
-  if (!files) throw new ApiRequestError(MALFORMED_MESSAGE, response.status);
-  return files;
+/**
+ * Tải file Drive qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `ApiRequestError`; quá hạn chờ →
+ * `ApiEnvelopeError` (`isApiTimeoutError`).
+ */
+export function fetchDriveFiles(params: DriveFilesParams, signal?: AbortSignal): Promise<DriveFileItem[]> {
+  const send = async (combined: AbortSignal) => {
+    const response = await fetch(driveFilesUrl(params), { signal: combined, headers: { Accept: "application/json" } });
+    const body = await readBody(response, signal);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+    const files = body.ok ? filesFromBody(body.value) : null;
+    if (!files) throw new ApiRequestError(MALFORMED_MESSAGE, response.status);
+    return files;
+  };
+  const timeoutMs = GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/files"];
+  return withRequestTimeout(send, { timeoutMs, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
 /** `{ data: { id } }` (id không rỗng) → `{ id }`; sai hình dạng → `null`. */
@@ -100,25 +113,31 @@ function unlinkFromBody(body: unknown): UnlinkFileResponse | null {
 
 /**
  * Bỏ gắn một lối tắt khỏi thư mục không gian / dự án (`DELETE /api/files/[id]`, T035).
- * Mã không OK (kèm `code`, ví dụ 403 `drive_not_connected`), JSON hỏng hoặc sai hình dạng → `ApiRequestError`.
+ * Mã không OK (kèm `code`, ví dụ 403 `drive_not_connected`), JSON hỏng hoặc sai hình dạng → `ApiRequestError`;
+ * quá hạn chờ → `ApiEnvelopeError` (lối tắt có thể đã được gỡ).
  */
-export async function unlinkDriveFile(id: string): Promise<UnlinkFileResponse> {
-  const response = await fetch(`${FILES_PATH}/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-    headers: { Accept: "application/json" },
-  });
-  const body = await readBody(response);
-  if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status, UNLINK_FALLBACK_MESSAGE);
-  const data = body.ok ? unlinkFromBody(body.value) : null;
-  if (!data) throw new ApiRequestError(UNLINK_MALFORMED_MESSAGE, response.status);
-  return data;
+export function unlinkDriveFile(id: string): Promise<UnlinkFileResponse> {
+  const send = async (signal: AbortSignal) => {
+    const response = await fetch(`${FILES_PATH}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+      signal,
+    });
+    const body = await readBody(response);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status, UNLINK_FALLBACK_MESSAGE);
+    const data = body.ok ? unlinkFromBody(body.value) : null;
+    if (!data) throw new ApiRequestError(UNLINK_MALFORMED_MESSAGE, response.status);
+    return data;
+  };
+  const timeoutMs = GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["DELETE /api/files/[id]"];
+  return withRequestTimeout(send, { timeoutMs, message: API_WRITE_TIMEOUT_MESSAGE });
 }
 
 /**
  * Predicate `retry` của TanStack Query: server đã trả lời (`ApiRequestError`, mọi mã) → không thử lại,
- * vì server đã có hạn chờ Drive riêng; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * vì server đã có hạn chờ Drive riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
  */
 export function shouldRetryDriveFiles(failureCount: number, error: unknown): boolean {
-  if (error instanceof ApiRequestError) return false;
+  if (error instanceof ApiRequestError || isApiTimeoutError(error)) return false;
   return failureCount < MAX_NETWORK_RETRIES;
 }

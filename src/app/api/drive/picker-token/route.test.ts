@@ -18,11 +18,24 @@ const serverPickerTokenModule = vi.hoisted(() => () => {
 vi.mock("@/modules/docs/services/server/picker-token", serverPickerTokenModule);
 
 import { GET } from "./route";
+import {
+  expectRouteAbort,
+  expectRouteDeadline,
+  answers,
+  googleProbe,
+  hangs,
+  takes,
+} from "@/test/read-route-google-probe";
+import { runWithDeadline } from "@/core/google/deadline";
 
 const TOKEN = "ya29.picker-secret-token";
 const EXPIRES_AT = "2026-11-27T10:00:00.000Z";
 const DEVELOPER_KEY = "AIza-test-key";
 const APP_ID = "123456789012";
+
+function request(signal?: AbortSignal): Request {
+  return new Request("https://taskeo.test/api/drive/picker-token", { signal });
+}
 
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
@@ -60,14 +73,14 @@ afterEach(() => {
 
 describe("GET /api/drive/picker-token — phiên", () => {
   it("chờ connection() trước khi đọc phiên", async () => {
-    await GET();
+    await GET(request());
     expect(mocks.connection).toHaveBeenCalledTimes(1);
   });
 
   it("trả 401 no-store khi chưa đăng nhập, không import và không lấy token", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 401 });
     const { GET: freshGet } = await freshRoute();
-    const response = await freshGet();
+    const response = await freshGet(request());
     expect(response.status).toBe(401);
     expectNoStore(response);
     expect((await response.json()).data).toBeNull();
@@ -78,7 +91,7 @@ describe("GET /api/drive/picker-token — phiên", () => {
   it("trả 503 no-store ở chế độ demo và không import @/modules/docs/services/server/picker-token", async () => {
     mocks.getApiUserId.mockResolvedValue({ ok: false, status: 503 });
     const { GET: freshGet } = await freshRoute();
-    const response = await freshGet();
+    const response = await freshGet(request());
     expect(response.status).toBe(503);
     expectNoStore(response);
     const json = await response.json();
@@ -97,7 +110,7 @@ describe("GET /api/drive/picker-token — cấu hình Picker", () => {
   ])("trả 503 picker_not_configured khi %s, không import và không lấy token", async (_label, key, value) => {
     vi.stubEnv(key, value);
     const { GET: freshGet } = await freshRoute();
-    const response = await freshGet();
+    const response = await freshGet(request());
     expect(response.status).toBe(503);
     expectNoStore(response);
     const json = await response.json();
@@ -111,7 +124,7 @@ describe("GET /api/drive/picker-token — cấu hình Picker", () => {
 
 describe("GET /api/drive/picker-token — kết quả", () => {
   it("trả 200 { data: { accessToken, expiresAt, developerKey, appId }, error: null } no-store", async () => {
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(200);
     expectNoStore(response);
     expect(await response.json()).toEqual({
@@ -124,14 +137,14 @@ describe("GET /api/drive/picker-token — kết quả", () => {
 
   it("giữ expiresAt = null khi Google không báo hạn", async () => {
     mocks.getPickerAccessToken.mockResolvedValue({ status: "ok", accessToken: TOKEN, expiresAt: null });
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(200);
     expect((await response.json()).data.expiresAt).toBeNull();
   });
 
   it("trả 403 drive_not_connected no-store, body không có token", async () => {
     mocks.getPickerAccessToken.mockResolvedValue({ status: "not_connected" });
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(403);
     expectNoStore(response);
     const json = await response.json();
@@ -144,7 +157,7 @@ describe("GET /api/drive/picker-token — kết quả", () => {
 
   it("trả 502 no-store khi lấy token lỗi / quá hạn", async () => {
     mocks.getPickerAccessToken.mockResolvedValue({ status: "error" });
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(502);
     expectNoStore(response);
     expect(await response.json()).toEqual({
@@ -155,7 +168,7 @@ describe("GET /api/drive/picker-token — kết quả", () => {
 
   it("trả 500 no-store thông báo chung khi hàm server ném, không lộ message / token", async () => {
     mocks.getPickerAccessToken.mockRejectedValue(new Error("boom"));
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(500);
     expectNoStore(response);
     const json = await response.json();
@@ -168,9 +181,27 @@ describe("GET /api/drive/picker-token — kết quả", () => {
 
   it("trả 500 no-store khi getApiUserId ném, không lấy token", async () => {
     mocks.getApiUserId.mockRejectedValue(new Error("db down"));
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(500);
     expectNoStore(response);
     expect(mocks.getPickerAccessToken).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/drive/picker-token — hạn Google", () => {
+  function useProbe(probe: ReturnType<typeof googleProbe>): void {
+    mocks.getPickerAccessToken.mockImplementation(async () => ((await probe.run()) ? { status: "ok", accessToken: TOKEN, expiresAt: EXPIRES_AT } : { status: "error" }));
+  }
+
+  it("hạn tổng 10 s cho mọi bước Google: treo thì 502, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [takes(3_000), hangs, answers]);
+    useProbe(probe);
+    await expectRouteDeadline(probe, 10_000, () => GET(request()));
+  });
+
+  it("client bỏ request: signal của lời gọi Google bị abort, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [hangs, answers]);
+    useProbe(probe);
+    await expectRouteAbort(probe, (signal) => GET(request(signal)));
   });
 });

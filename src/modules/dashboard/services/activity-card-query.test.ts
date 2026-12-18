@@ -87,12 +87,16 @@ describe("tasksQueryOptions", () => {
   });
 
   it("queryFn gọi /api/tasks và truyền signal của TanStack", async () => {
-    const fake = vi.fn(async () => okResponse());
+    const fake = vi.fn<typeof fetch>(async () => okResponse());
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = tasksQueryOptions(TASKS_BASE);
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual([]);
-    expect(fake).toHaveBeenCalledWith("/api/tasks", expect.objectContaining({ signal: controller.signal }));
+    expect(fake).toHaveBeenCalledWith("/api/tasks", expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    const sent = fake.mock.calls[0]?.[1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 });
 
@@ -139,15 +143,19 @@ describe("activitiesQueryOptions", () => {
   });
 
   it("queryFn gọi /api/activities?limit=200&from=… và truyền signal của TanStack", async () => {
-    const fake = vi.fn(async () => okResponse());
+    const fake = vi.fn<typeof fetch>(async () => okResponse());
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = activitiesQueryOptions(ACTIVITIES_BASE);
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual([]);
     expect(fake).toHaveBeenCalledWith(
       `/api/activities?limit=200&from=${FROM_ENCODED}`,
-      expect.objectContaining({ signal: controller.signal }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    const sent = fake.mock.calls[0]?.[1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 
   it("queryFn dùng đúng limit được truyền vào", async () => {

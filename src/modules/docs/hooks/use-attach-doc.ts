@@ -3,8 +3,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ATTACHED_LABEL } from "@/shared/constants/labels";
 import { buildAttachFileBody, postAttachFile } from "../services/attach-doc-api";
-import { attachErrorMessage, type AttachPhase } from "../services/attach-doc-state";
+import { attachErrorMessage, attachOpenErrorMessage, type AttachPhase } from "../services/attach-doc-state";
 import { invalidateDriveFileLists } from "../services/invalidate-drive-files";
+import { isOutcomeUnknown } from "../services/create-doc-state";
+import { invalidatePlacementOnMissing } from "../services/placement-lists";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { useDrivePicker } from "./use-drive-picker";
 
@@ -36,12 +38,21 @@ export interface AttachDoc {
 export function useAttachDoc({ onDone }: UseAttachDocOptions): AttachDoc {
   const { notify } = useUI();
   const queryClient = useQueryClient();
-  const picker = useDrivePicker({ errorMessage: attachErrorMessage });
+  // Không có tên file = lỗi trước khi gửi gắn.
+  const picker = useDrivePicker({
+    errorMessage: (error, fileName) =>
+      fileName === undefined ? attachOpenErrorMessage(error) : attachErrorMessage(error, fileName),
+  });
 
   const choose = (target: AttachTarget) => {
     picker.choose(
       async (picked) => {
-        const file = await postAttachFile(buildAttachFileBody({ driveFileId: picked.id, ...target }));
+        const body = buildAttachFileBody({ driveFileId: picked.id, ...target });
+        const file = await postAttachFile(body).catch((error: unknown) => {
+          invalidatePlacementOnMissing(queryClient, error);
+          if (isOutcomeUnknown(error)) void invalidateDriveFileLists(queryClient);
+          throw error;
+        });
         // Lối tắt đã tạo: làm mới danh sách kể cả khi hộp thoại đã bị gỡ.
         void invalidateDriveFileLists(queryClient);
         return file;

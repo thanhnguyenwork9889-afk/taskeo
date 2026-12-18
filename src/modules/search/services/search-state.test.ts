@@ -12,6 +12,7 @@ import {
   type SearchQueryState,
   type SearchQueryStates,
 } from "./search-state";
+import { API_READ_TIMEOUT_MESSAGE, API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 
 const SUCCESS: SearchQueryState = { enabled: true, status: "success", error: null, hasData: true };
 const PENDING: SearchQueryState = { enabled: true, status: "pending", error: null, hasData: false };
@@ -275,5 +276,12 @@ describe("moveSelection", () => {
     expect(moveSelection(1, 3, Number.NaN)).toBe(1);
     expect(moveSelection(1, Number.NaN, 1)).toBe(-1);
     expect(moveSelection(1, Number.POSITIVE_INFINITY, 1)).toBe(-1);
+  });
+});
+
+describe("searchErrorInfo · quá hạn (T066)", () => {
+  it("quá hạn → nói máy chủ phản hồi quá lâu, thử lại được, không báo sai định dạng", () => {
+    const info = searchErrorInfo(new ApiEnvelopeError(API_READ_TIMEOUT_MESSAGE, 0, API_TIMEOUT_CODE));
+    expect(info).toEqual({ message: "Máy chủ phản hồi quá lâu. Hãy thử lại sau giây lát.", canRetry: true });
   });
 });

@@ -10,6 +10,8 @@ import {
   RANGE_EVENTS_PAGE_SIZE,
   TODAY_EVENTS_LIMIT,
   UNTITLED_EVENT_TITLE,
+  eventOnDay,
+  eventTimeLabel,
   isEventColor,
   toRangeCalendarEvents,
   toTodayCalendarEvents,
@@ -19,7 +21,10 @@ import {
 const VN = "Asia/Ho_Chi_Minh";
 const NY = "America/New_York";
 
-/** 2026-03-10T02:00:00Z = 09:00 ở Việt Nam (UTC+7) và 22:00 ngày 09/03 ở New York (EDT, UTC-4). */
+/**
+ * 2026-03-10T02:00:00Z = 09:00 ở Việt Nam (UTC+7). Ca có kỳ vọng giờ New York tự ghi đè `start` / `end`
+ * sang mốc 2024 đã qua, để không phụ thuộc luật DST mà tzdata còn có thể đổi.
+ */
 function timed(overrides: Record<string, unknown> = {}) {
   return {
     id: "ev-1",
@@ -83,8 +88,10 @@ describe("toTodayCalendarEvents · sự kiện có giờ", () => {
   });
 
   it("cùng dữ liệu ở hai múi giờ cho hai giờ khác nhau", () => {
-    const [vn] = toTodayCalendarEvents([timed()], { timeZone: VN });
-    const [ny] = toTodayCalendarEvents([timed()], { timeZone: NY });
+    // 2024-03-12: New York đã sang giờ mùa hè (EDT, UTC-4) → 22:00 ngày 11/03.
+    const raw = timed({ start: { dateTime: "2024-03-12T02:00:00Z" }, end: { dateTime: "2024-03-12T03:30:00Z" } });
+    const [vn] = toTodayCalendarEvents([raw], { timeZone: VN });
+    const [ny] = toTodayCalendarEvents([raw], { timeZone: NY });
     expect([vn.start, vn.end]).toEqual(["09:00", "10:30"]);
     expect([ny.start, ny.end]).toEqual(["22:00", "23:30"]);
   });
@@ -498,11 +505,11 @@ describe("toRangeCalendarEvents · sự kiện có giờ", () => {
   });
 
   it("cùng một mốc UTC cho hai ngày khác nhau ở hai múi giờ", () => {
-    const raw = timed({ start: { dateTime: "2026-03-10T17:30:00Z" }, end: { dateTime: "2026-03-10T18:30:00Z" } });
+    const raw = timed({ start: { dateTime: "2024-03-12T17:30:00Z" }, end: { dateTime: "2024-03-12T18:30:00Z" } });
     const [vn] = toRangeCalendarEvents([raw], { timeZone: VN });
     const [ny] = toRangeCalendarEvents([raw], { timeZone: NY });
-    expect([vn.date, vn.start]).toEqual(["2026-03-11", "00:30"]);
-    expect([ny.date, ny.start]).toEqual(["2026-03-10", "13:30"]);
+    expect([vn.date, vn.start]).toEqual(["2024-03-13", "00:30"]);
+    expect([ny.date, ny.start]).toEqual(["2024-03-12", "13:30"]);
   });
 });
 
@@ -605,5 +612,139 @@ describe("toRangeCalendarEvents · thứ tự và limit", () => {
       );
     }
     expect(toRangeCalendarEvents(many(RANGE_EVENTS_LIMIT + 3), { timeZone: VN })).toHaveLength(RANGE_EVENTS_LIMIT);
+  });
+});
+
+/** Sự kiện có giờ 22:00 ngày 10/03 → 09:00 ngày 12/03 (giờ Việt Nam). */
+const LONG_TIMED = {
+  id: "long",
+  summary: "Triển khai",
+  start: { dateTime: "2026-03-10T15:00:00Z" },
+  end: { dateTime: "2026-03-12T02:00:00Z" },
+};
+
+function rangeOf(raw: unknown) {
+  return toRangeCalendarEvents([raw], { timeZone: VN })[0];
+}
+
+describe("eventOnDay + eventTimeLabel", () => {
+  const event = rangeOf(LONG_TIMED);
+  const labelOn = (day: string) => eventTimeLabel(eventOnDay(event, day));
+
+  it("ngày đầu giờ bắt đầu, ngày giữa Cả ngày, ngày cuối đến HH:mm", () => {
+    expect([labelOn("2026-03-10"), labelOn("2026-03-11"), labelOn("2026-03-12")]).toEqual([
+      "22:00",
+      "Cả ngày",
+      "đến 09:00",
+    ]);
+    expect(eventOnDay(event, "2026-03-11").allDay).toBe(true);
+    expect(eventOnDay(event, "2026-03-12").endsToday).toBe(true);
+  });
+
+  it("không mutate sự kiện dùng chung", () => {
+    const frozen = Object.freeze({ ...event });
+    expect(eventOnDay(frozen, "2026-03-11")).not.toBe(frozen);
+    expect(eventOnDay(frozen, "2026-03-12")).not.toBe(frozen);
+    expect(frozen).toEqual(event);
+  });
+
+  it("dài đúng 2 ngày: không có ngày giữa", () => {
+    const two = rangeOf({ ...LONG_TIMED, end: { dateTime: "2026-03-11T02:00:00Z" } });
+    expect(["2026-03-10", "2026-03-11"].map((day) => eventTimeLabel(eventOnDay(two, day)))).toEqual([
+      "22:00",
+      "đến 09:00",
+    ]);
+  });
+
+  it("kết thúc đúng 00:00: ngày cuối thực phủ trọn nên là Cả ngày", () => {
+    // 22:00 ngày 10 → 00:00 ngày 12: ngày cuối là 11.
+    const midnight = rangeOf({ ...LONG_TIMED, end: { dateTime: "2026-03-11T17:00:00Z" } });
+    expect(midnight.endDate).toBe("2026-03-11");
+    expect(eventTimeLabel(eventOnDay(midnight, "2026-03-11"))).toBe("Cả ngày");
+  });
+
+  it("22:00 → 00:00 vẫn là sự kiện một ngày", () => {
+    const single = rangeOf({ ...LONG_TIMED, end: { dateTime: "2026-03-10T17:00:00Z" } });
+    expect(eventOnDay(single, "2026-03-10")).toBe(single);
+    expect(eventTimeLabel(single)).toBe("22:00");
+  });
+
+  it("sự kiện một ngày và cả ngày giữ nguyên", () => {
+    const single = rangeOf(timed());
+    const days = rangeOf(allDay({ end: { date: "2026-03-13" } }));
+    expect(eventOnDay(single, "2026-03-10")).toBe(single);
+    expect(eventOnDay(days, "2026-03-12")).toBe(days);
+  });
+
+  it("sự kiện cả ngày thiếu nhãn vẫn đọc là Cả ngày", () => {
+    expect(eventTimeLabel({ ...rangeOf(allDay()), start: "" })).toBe(ALL_DAY_LABEL);
+  });
+});
+
+describe("toTodayCalendarEvents · sự kiện kéo nhiều ngày", () => {
+  const raw = [
+    timed({ id: "sáng", start: { dateTime: "2026-03-11T01:00:00Z" }, end: { dateTime: "2026-03-11T02:00:00Z" } }),
+    { ...LONG_TIMED, id: "cuối", end: { dateTime: "2026-03-11T02:00:00Z" } },
+    { ...LONG_TIMED, id: "giữa" },
+  ];
+
+  it("theo ngày đang xem: Cả ngày, rồi đến HH:mm, rồi sự kiện có giờ", () => {
+    const events = toTodayCalendarEvents(raw, { timeZone: VN, day: "2026-03-11" });
+    expect(events.map((event) => [event.id, eventTimeLabel(event)])).toEqual([
+      ["giữa", "Cả ngày"],
+      ["cuối", "đến 09:00"],
+      ["sáng", "08:00"],
+    ]);
+  });
+
+  it("không mang khoảng ngày ra ngoài và ngày đầu vẫn hiện giờ bắt đầu", () => {
+    const [event] = toTodayCalendarEvents([LONG_TIMED], { timeZone: VN, day: "2026-03-10" });
+    expect(event).toEqual({
+      id: "long",
+      title: "Triển khai",
+      subtitle: "",
+      color: DEFAULT_EVENT_COLOR,
+      start: "22:00",
+      end: "",
+    });
+  });
+
+  it("ngày đầu bỏ giờ kết thúc (kể cả 00:00 → 00:00), sự kiện một ngày giữ hai giờ", () => {
+    const fromMidnight = { ...LONG_TIMED, id: "nửa đêm", start: { dateTime: "2026-03-09T17:00:00Z" } };
+    const events = toTodayCalendarEvents([fromMidnight, timed()], { timeZone: VN, day: "2026-03-10" });
+    expect(events.map((event) => [event.start, event.end])).toEqual([
+      ["00:00", ""],
+      ["09:00", "10:30"],
+    ]);
+  });
+
+  it("nhóm đến HH:mm xếp theo giờ kết thúc rồi tiêu đề", () => {
+    const ending = (id: string, summary: string, endAt: string, startAt = "2026-03-09T15:00:00Z") => ({
+      id,
+      summary,
+      start: { dateTime: startAt },
+      end: { dateTime: endAt },
+    });
+    const events = toTodayCalendarEvents(
+      [
+        ending("muộn", "A", "2026-03-11T05:00:00Z"),
+        ending("sớm-b", "B", "2026-03-11T02:00:00Z"),
+        ending("sớm-a", "A", "2026-03-11T02:00:00Z", "2026-03-10T15:00:00Z"),
+      ],
+      { timeZone: VN, day: "2026-03-11" },
+    );
+    expect(events.map((event) => event.id)).toEqual(["sớm-a", "sớm-b", "muộn"]);
+  });
+
+  it("nhóm Cả ngày (gồm ngày giữa) xếp theo tiêu đề", () => {
+    const events = toTodayCalendarEvents(
+      [
+        allDay({ id: "nghỉ", summary: "C", start: { date: "2026-03-09" }, end: { date: "2026-03-12" } }),
+        { ...LONG_TIMED, id: "giữa-b", summary: "B" },
+        allDay({ id: "lễ", summary: "A", start: { date: "2026-03-11" }, end: { date: "2026-03-12" } }),
+      ],
+      { timeZone: VN, day: "2026-03-11" },
+    );
+    expect(events.map((event) => event.id)).toEqual(["lễ", "giữa-b", "nghỉ"]);
   });
 });

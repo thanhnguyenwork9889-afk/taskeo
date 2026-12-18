@@ -56,6 +56,23 @@ describe("useCreateDocSubmit (T037)", () => {
     for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
   });
 
+  it.each([
+    ["quá hạn", 0, "timeout", "Tạo tài liệu quá lâu."],
+    ["502", 502, "drive_error", "Google Drive đang lỗi hoặc phản hồi chậm."],
+  ])("tạo %s → câu 'có thể đã được tạo' và làm mới mọi danh sách file", async (_label, status, code, start) => {
+    const { result, queryClient, tab } = setup(async () => {
+      throw new CreateDocRequestError("x", status, code);
+    });
+
+    await act(() => result.current.submit(BODY));
+
+    expect(result.current.error?.startsWith(start)).toBe(true);
+    expect(result.current.error).toContain("có thể đã được tạo");
+    expect(tab.close).toHaveBeenCalled();
+    for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
+    for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
+  });
+
   it("tạo lỗi 401 → câu hết phiên, đóng tab chờ, không invalidate gì", async () => {
     const { result, queryClient, tab } = setup(async () => {
       throw new CreateDocRequestError("unauthorized", 401, "unauthorized");

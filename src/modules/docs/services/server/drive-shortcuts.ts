@@ -12,13 +12,15 @@ import {
   pickRawDriveFile,
   type RawDriveFile,
 } from "@/shared/utils/drive-files";
+import { MIN_CREATE_FILE_BUDGET_MS } from "@/shared/constants/timeouts";
 
-import { runWithDeadline } from "@/core/google/deadline";
+import { remainingGoogleDeadlineMs, runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, isDriveFileUnavailable, isSilentDriveError } from "@/core/google/drive-errors";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { checkTarget, logFields } from "./drive-target";
 
 const LOG_MESSAGE = "[google/drive] Không gắn được lối tắt Drive";
+const NO_BUDGET_LOG_MESSAGE = "[google/drive] Không còn đủ thời gian để gắn lối tắt";
 const UNLINK_LOG_MESSAGE = "[google/drive] Không bỏ gắn được lối tắt Drive";
 
 /** Trường xin khi tìm lối tắt có sẵn: cần `parents` để lọc theo thư mục trong code. */
@@ -60,6 +62,7 @@ export class DriveShortcutMissingIdError extends Error {
  * 4. Đích đã nằm trong thư mục, hoặc đã có lối tắt tới nó trong thư mục → `already_attached`
  *    (tìm lối tắt theo `targetId` rồi lọc `parents` trong code, tối đa `SHORTCUT_LOOKUP_PAGE_SIZE`).
  * 5. Tạo lối tắt (gắn `appProperties.taskeoTargetKind` để lọc theo loại); thiếu `id` → `error`.
+ *    Hạn của bước gắn (10 s) hoặc hạn tổng của request còn dưới `MIN_CREATE_FILE_BUDGET_MS` → `error`, không gọi tạo.
  *
  * Lỗi khác hoặc quá hạn → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại, mã HTTP,
  * `reason` nếu thuộc danh sách cố định, `step` (`get` / `lookup` / `create`) nếu lỗi ở bước gọi Drive (không token / URL / header / message / tên file). Không bao giờ ném. Kiểm-rồi-tạo không nguyên tử: hai
@@ -72,6 +75,8 @@ export async function attachDriveShortcut(
 ): Promise<DriveShortcutResult> {
   // Bước Drive đang chạy khi lỗi: ghi vào log để biết 400 / 403 đến từ get, lookup hay create.
   let step: "get" | "lookup" | "create" | undefined;
+  const attachTimeoutMs = deps.totalTimeoutMs ?? DRIVE_TOTAL_TIMEOUT_MS;
+  const startedAt = performance.now();
   const outcome = await runWithDeadline(
     async (signal): Promise<DriveShortcutResult> => {
       if (!(await deps.hasDriveScope(userId))) return { status: "not_connected" };
@@ -100,6 +105,13 @@ export async function attachDriveShortcut(
       if (inParent) return { status: "already_attached" };
       signal.throwIfAborted();
 
+      const stepRemainingMs = attachTimeoutMs - (performance.now() - startedAt);
+      const remainingMs = Math.min(stepRemainingMs, remainingGoogleDeadlineMs() ?? Number.POSITIVE_INFINITY);
+      if (remainingMs < MIN_CREATE_FILE_BUDGET_MS) {
+        console.warn(NO_BUDGET_LOG_MESSAGE, { userId });
+        return { status: "error" };
+      }
+
       step = "create";
       const res = await drive.files.create(
         {
@@ -117,7 +129,7 @@ export async function attachDriveShortcut(
       if (!res.data.id) throw new DriveShortcutMissingIdError();
       return { status: "ok", file: pickRawDriveFile(res.data) };
     },
-    deps.totalTimeoutMs ?? DRIVE_TOTAL_TIMEOUT_MS,
+    attachTimeoutMs,
     "Quá hạn gắn lối tắt Drive",
   );
 

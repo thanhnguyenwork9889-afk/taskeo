@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({ space: { findMany: vi.fn() } }));
 vi.mock("@/core/db", () => ({ prisma: db }));
 
 import { countDriveFiles, COUNT_MAX_PAGES, COUNT_MAX_QUERIES } from "./drive-file-counts";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const DOC = DOC_KIND_MIME.doc;
@@ -304,5 +305,20 @@ describe("countDriveFiles — lỗi", () => {
     expect(await countDriveFiles(USER, makeDeps(fake.drive))).toEqual({ ok: false, reason: "drive_error" });
     expect(console.error).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret-token");
+  });
+});
+
+describe("request bị client bỏ (T066)", () => {
+  it("countDriveFiles: abort → drive_error, không log", async () => {
+    const fake = makeDrive(() => [[]]);
+    fake.list.mockReturnValue(new Promise<never>(() => {}));
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => countDriveFiles(USER, makeDeps(fake.drive)));
+    await vi.waitFor(() => expect(fake.list).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual({ ok: false, reason: "drive_error" });
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

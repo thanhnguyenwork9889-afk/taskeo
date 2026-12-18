@@ -116,71 +116,83 @@ describe("dayRangeInTimeZone", () => {
 
   it("cắt ngày theo America/New_York (ngày thường)", () => {
     // 03:00Z ngày 20/01 vẫn là 22:00 ngày 19/01 ở New York (EST, UTC-5).
-    const range = dayRangeInTimeZone(new Date("2026-01-20T03:00:00.000Z"), "America/New_York");
-    expect(range).toEqual({ timeMin: "2026-01-19T05:00:00Z", timeMax: "2026-01-20T05:00:00Z" });
+    const range = dayRangeInTimeZone(new Date("2024-01-20T03:00:00.000Z"), "America/New_York");
+    expect(range).toEqual({ timeMin: "2024-01-19T05:00:00Z", timeMax: "2024-01-20T05:00:00Z" });
     expect(windowHours(range)).toBe(24);
   });
 
   it("ngày chuyển sang giờ mùa hè chỉ dài 23 h", () => {
-    const range = dayRangeInTimeZone(new Date("2026-03-08T12:00:00.000Z"), "America/New_York");
-    expect(range).toEqual({ timeMin: "2026-03-08T05:00:00Z", timeMax: "2026-03-09T04:00:00Z" });
+    const range = dayRangeInTimeZone(new Date("2024-03-10T12:00:00.000Z"), "America/New_York");
+    expect(range).toEqual({ timeMin: "2024-03-10T05:00:00Z", timeMax: "2024-03-11T04:00:00Z" });
     expect(windowHours(range)).toBe(23);
   });
 
   it("ngày quay lại giờ mùa đông dài 25 h", () => {
-    const range = dayRangeInTimeZone(new Date("2026-11-01T12:00:00.000Z"), "America/New_York");
-    expect(range).toEqual({ timeMin: "2026-11-01T04:00:00Z", timeMax: "2026-11-02T05:00:00Z" });
+    const range = dayRangeInTimeZone(new Date("2024-11-03T12:00:00.000Z"), "America/New_York");
+    expect(range).toEqual({ timeMin: "2024-11-03T04:00:00Z", timeMax: "2024-11-04T05:00:00Z" });
     expect(windowHours(range)).toBe(25);
   });
 
   // Ba ca khó: múi giờ chuyển DST đúng lúc nửa đêm, và múi giờ lệch 30 / 45 phút.
   // America/New_York chuyển lúc 02:00 nên nửa đêm vẫn bình thường, không khoá được các ca này.
 
-  it("nửa đêm không tồn tại (Asia/Beirut 29/03): ngày bắt đầu lúc 01:00 địa phương", () => {
-    // 00:00 → 01:00 lúc 2026-03-28T22:00Z, nên 00:00 ngày 29/03 không hề xảy ra.
-    const range = dayRangeInTimeZone(new Date("2026-03-29T10:00:00.000Z"), "Asia/Beirut");
-    expect(range).toEqual({ timeMin: "2026-03-28T22:00:00Z", timeMax: "2026-03-29T21:00:00Z" });
+  it("nửa đêm không tồn tại (Asia/Beirut 31/03/2024): ngày bắt đầu lúc 01:00 địa phương", () => {
+    // 00:00 → 01:00 lúc 2024-03-30T22:00Z, nên 00:00 ngày 31/03 không hề xảy ra.
+    const range = dayRangeInTimeZone(new Date("2024-03-31T10:00:00.000Z"), "Asia/Beirut");
+    expect(range).toEqual({ timeMin: "2024-03-30T22:00:00Z", timeMax: "2024-03-31T21:00:00Z" });
     expect(windowHours(range)).toBe(23);
+    // Canh: đầu ngày là mốc nhảy giờ, tức 00:00 đúng là không tồn tại.
+    expect(formatTimeInZone(range.timeMin, "Asia/Beirut")).toBe("01:00");
     // now đúng mốc đầu ngày (= mốc nhảy giờ) vẫn ra cùng cửa sổ.
-    expect(dayRangeInTimeZone(new Date("2026-03-28T22:00:00.000Z"), "Asia/Beirut")).toEqual(range);
+    expect(dayRangeInTimeZone(new Date("2024-03-30T22:00:00.000Z"), "Asia/Beirut")).toEqual(range);
   });
 
-  it("nửa đêm không tồn tại (Africa/Cairo 24/04): ngày bắt đầu lúc 01:00 địa phương", () => {
-    const range = dayRangeInTimeZone(new Date("2026-04-24T10:00:00.000Z"), "Africa/Cairo");
-    expect(range).toEqual({ timeMin: "2026-04-23T22:00:00Z", timeMax: "2026-04-24T21:00:00Z" });
+  it("nửa đêm không tồn tại (Africa/Cairo 26/04/2024): ngày bắt đầu lúc 01:00 địa phương", () => {
+    const range = dayRangeInTimeZone(new Date("2024-04-26T10:00:00.000Z"), "Africa/Cairo");
+    expect(range).toEqual({ timeMin: "2024-04-25T22:00:00Z", timeMax: "2024-04-26T21:00:00Z" });
     expect(windowHours(range)).toBe(23);
+    // Canh: đầu ngày là mốc nhảy giờ, tức 00:00 đúng là không tồn tại.
+    expect(formatTimeInZone(range.timeMin, "Africa/Cairo")).toBe("01:00");
   });
 
   it("nửa đêm không tồn tại: ngày hôm trước vẫn kết thúc đúng mốc nhảy giờ", () => {
-    // Một phần nghìn giây trước mốc nhảy vẫn là 23:59:59.999 ngày 28/03.
-    const range = dayRangeInTimeZone(new Date("2026-03-28T21:59:59.999Z"), "Asia/Beirut");
-    expect(range).toEqual({ timeMin: "2026-03-27T22:00:00Z", timeMax: "2026-03-28T22:00:00Z" });
+    // Một phần nghìn giây trước mốc nhảy vẫn là 23:59:59.999 ngày 30/03.
+    const range = dayRangeInTimeZone(new Date("2024-03-30T21:59:59.999Z"), "Asia/Beirut");
+    expect(range).toEqual({ timeMin: "2024-03-29T22:00:00Z", timeMax: "2024-03-30T22:00:00Z" });
     expect(windowHours(range)).toBe(24);
   });
 
-  it("nửa đêm lặp hai lần (America/Havana 01/11): lấy mốc sớm nhất", () => {
-    // 01:00 → 00:00 lúc 2026-11-01T05:00Z, nên 00:00 ngày 01/11 xảy ra hai lần (04:00Z và 05:00Z).
-    const range = dayRangeInTimeZone(new Date("2026-11-01T17:00:00.000Z"), "America/Havana");
-    expect(range).toEqual({ timeMin: "2026-11-01T04:00:00Z", timeMax: "2026-11-02T05:00:00Z" });
+  it("nửa đêm lặp hai lần (America/Havana 03/11/2024): lấy mốc sớm nhất", () => {
+    // 01:00 → 00:00 lúc 2024-11-03T05:00Z, nên 00:00 ngày 03/11 xảy ra hai lần (04:00Z và 05:00Z).
+    const range = dayRangeInTimeZone(new Date("2024-11-03T17:00:00.000Z"), "America/Havana");
+    expect(range).toEqual({ timeMin: "2024-11-03T04:00:00Z", timeMax: "2024-11-04T05:00:00Z" });
+    expect(windowHours(range)).toBe(25);
+    // Canh: một giờ sau vẫn là 00:00, tức nửa đêm đúng là lặp hai lần.
+    expect(formatTimeInZone(range.timeMin, "America/Havana")).toBe("00:00");
+    const repeated = new Date(Date.parse(range.timeMin) + HOUR).toISOString();
+    expect(formatTimeInZone(repeated, "America/Havana")).toBe("00:00");
+  });
+
+  it("nửa đêm lặp hai lần (Atlantic/Azores 27/10/2024): lấy mốc sớm nhất", () => {
+    const range = dayRangeInTimeZone(new Date("2024-10-27T13:00:00.000Z"), "Atlantic/Azores");
+    expect(range).toEqual({ timeMin: "2024-10-27T00:00:00Z", timeMax: "2024-10-28T01:00:00Z" });
+    expect(windowHours(range)).toBe(25);
+    // Canh: một giờ sau vẫn là 00:00, tức nửa đêm đúng là lặp hai lần.
+    expect(formatTimeInZone(range.timeMin, "Atlantic/Azores")).toBe("00:00");
+    const repeated = new Date(Date.parse(range.timeMin) + HOUR).toISOString();
+    expect(formatTimeInZone(repeated, "Atlantic/Azores")).toBe("00:00");
+  });
+
+  it("lùi giờ đúng 24:00 (Asia/Beirut 26/10/2024): ngày dài 25 h", () => {
+    // 2024-10-26T21:00Z: 23:59 → 23:00 cùng ngày, hai mốc nửa đêm vẫn bình thường.
+    const range = dayRangeInTimeZone(new Date("2024-10-26T09:00:00.000Z"), "Asia/Beirut");
+    expect(range).toEqual({ timeMin: "2024-10-25T21:00:00Z", timeMax: "2024-10-26T22:00:00Z" });
     expect(windowHours(range)).toBe(25);
   });
 
-  it("nửa đêm lặp hai lần (Atlantic/Azores 25/10): lấy mốc sớm nhất", () => {
-    const range = dayRangeInTimeZone(new Date("2026-10-25T13:00:00.000Z"), "Atlantic/Azores");
-    expect(range).toEqual({ timeMin: "2026-10-25T00:00:00Z", timeMax: "2026-10-26T01:00:00Z" });
-    expect(windowHours(range)).toBe(25);
-  });
-
-  it("lùi giờ đúng 24:00 (Asia/Beirut 24/10): ngày dài 25 h", () => {
-    // 2026-10-24T21:00Z: 23:59 → 23:00 cùng ngày, hai mốc nửa đêm vẫn bình thường.
-    const range = dayRangeInTimeZone(new Date("2026-10-24T09:00:00.000Z"), "Asia/Beirut");
-    expect(range).toEqual({ timeMin: "2026-10-23T21:00:00Z", timeMax: "2026-10-24T22:00:00Z" });
-    expect(windowHours(range)).toBe(25);
-  });
-
-  it("lùi giờ đúng 24:00 (America/Santiago 04/04): ngày dài 25 h", () => {
-    const range = dayRangeInTimeZone(new Date("2026-04-04T15:00:00.000Z"), "America/Santiago");
-    expect(range).toEqual({ timeMin: "2026-04-04T03:00:00Z", timeMax: "2026-04-05T04:00:00Z" });
+  it("lùi giờ đúng 24:00 (America/Santiago 06/04/2024): ngày dài 25 h", () => {
+    const range = dayRangeInTimeZone(new Date("2024-04-06T15:00:00.000Z"), "America/Santiago");
+    expect(range).toEqual({ timeMin: "2024-04-06T03:00:00Z", timeMax: "2024-04-07T04:00:00Z" });
     expect(windowHours(range)).toBe(25);
   });
 
@@ -197,21 +209,30 @@ describe("dayRangeInTimeZone", () => {
   });
 
   it("Pacific/Chatham (+12:45 / +13:45) hai ngày chuyển giờ", () => {
-    const summer = dayRangeInTimeZone(new Date("2026-09-26T23:15:00.000Z"), "Pacific/Chatham");
-    expect(summer).toEqual({ timeMin: "2026-09-26T11:15:00Z", timeMax: "2026-09-27T10:15:00Z" });
+    const summer = dayRangeInTimeZone(new Date("2024-09-28T23:15:00.000Z"), "Pacific/Chatham");
+    expect(summer).toEqual({ timeMin: "2024-09-28T11:15:00Z", timeMax: "2024-09-29T10:15:00Z" });
     expect(windowHours(summer)).toBe(23);
-    const winter = dayRangeInTimeZone(new Date("2026-04-04T23:15:00.000Z"), "Pacific/Chatham");
-    expect(winter).toEqual({ timeMin: "2026-04-04T10:15:00Z", timeMax: "2026-04-05T11:15:00Z" });
+    const winter = dayRangeInTimeZone(new Date("2024-04-06T23:15:00.000Z"), "Pacific/Chatham");
+    expect(winter).toEqual({ timeMin: "2024-04-06T10:15:00Z", timeMax: "2024-04-07T11:15:00Z" });
     expect(windowHours(winter)).toBe(25);
   });
 
   it("Australia/Lord_Howe nhảy 30 phút: ngày 23,5 h và 24,5 h", () => {
-    const summer = dayRangeInTimeZone(new Date("2026-10-04T01:00:00.000Z"), "Australia/Lord_Howe");
-    expect(summer).toEqual({ timeMin: "2026-10-03T13:30:00Z", timeMax: "2026-10-04T13:00:00Z" });
+    const summer = dayRangeInTimeZone(new Date("2024-10-06T01:00:00.000Z"), "Australia/Lord_Howe");
+    expect(summer).toEqual({ timeMin: "2024-10-05T13:30:00Z", timeMax: "2024-10-06T13:00:00Z" });
     expect(windowHours(summer)).toBe(23.5);
-    const winter = dayRangeInTimeZone(new Date("2026-04-05T01:00:00.000Z"), "Australia/Lord_Howe");
-    expect(winter).toEqual({ timeMin: "2026-04-04T13:00:00Z", timeMax: "2026-04-05T13:30:00Z" });
+    const winter = dayRangeInTimeZone(new Date("2024-04-07T01:00:00.000Z"), "Australia/Lord_Howe");
+    expect(winter).toEqual({ timeMin: "2024-04-06T13:00:00Z", timeMax: "2024-04-07T13:30:00Z" });
     expect(windowHours(winter)).toBe(24.5);
+  });
+
+  it("Antarctica/Troll nhảy 2 giờ: ngày 22 h và 26 h", () => {
+    const spring = dayRangeInTimeZone(new Date("2024-03-31T12:00:00.000Z"), "Antarctica/Troll");
+    expect(spring).toEqual({ timeMin: "2024-03-31T00:00:00Z", timeMax: "2024-03-31T22:00:00Z" });
+    expect(windowHours(spring)).toBe(22);
+    const autumn = dayRangeInTimeZone(new Date("2024-10-27T12:00:00.000Z"), "Antarctica/Troll");
+    expect(autumn).toEqual({ timeMin: "2024-10-26T22:00:00Z", timeMax: "2024-10-28T00:00:00Z" });
+    expect(windowHours(autumn)).toBe(26);
   });
 
   it("biến thể hoa thường của cùng một múi giờ cho cùng cửa sổ", () => {
@@ -267,7 +288,7 @@ describe("formatTimeInZone", () => {
   });
 
   it("cùng một mốc ra giờ khác nhau ở hai múi giờ", () => {
-    const iso = "2026-11-30T10:30:00.000Z";
+    const iso = "2024-11-30T10:30:00.000Z";
     expect(formatTimeInZone(iso, "UTC")).toBe("10:30");
     expect(formatTimeInZone(iso, "Asia/Ho_Chi_Minh")).toBe("17:30");
     expect(formatTimeInZone(iso, "America/New_York")).toBe("05:30");
@@ -284,7 +305,7 @@ describe("formatTimeInZone", () => {
   });
 
   it("biến thể hoa thường của cùng một múi giờ cho cùng giờ", () => {
-    const iso = "2026-11-30T10:30:00.000Z";
+    const iso = "2024-11-30T10:30:00.000Z";
     expect(formatTimeInZone(iso, "asia/ho_chi_minh")).toBe("17:30");
     expect(formatTimeInZone(iso, "ASIA/HO_CHI_MINH")).toBe("17:30");
     expect(formatTimeInZone(iso, "us/pacific")).toBe("02:30");
@@ -292,9 +313,9 @@ describe("formatTimeInZone", () => {
 
   it("múi giờ lệch 45 phút và ngày nhảy giờ lúc nửa đêm", () => {
     expect(formatTimeInZone("2026-05-05T06:15:00.000Z", "Asia/Kathmandu")).toBe("12:00");
-    // Mốc đầu ngày 29/03 ở Beirut là 01:00 vì 00:00 không tồn tại.
-    expect(formatTimeInZone("2026-03-28T22:00:00.000Z", "Asia/Beirut")).toBe("01:00");
-    expect(formatTimeInZone("2026-03-28T21:59:00.000Z", "Asia/Beirut")).toBe("23:59");
+    // Mốc đầu ngày 31/03/2024 ở Beirut là 01:00 vì 00:00 không tồn tại.
+    expect(formatTimeInZone("2024-03-30T22:00:00.000Z", "Asia/Beirut")).toBe("01:00");
+    expect(formatTimeInZone("2024-03-30T21:59:00.000Z", "Asia/Beirut")).toBe("23:59");
   });
 });
 

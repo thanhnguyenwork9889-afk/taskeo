@@ -8,6 +8,9 @@ import {
   fetchCalendarEvents,
   shouldRetryCalendarEvents,
 } from "./calendar-events-api";
+import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
+import { isApiTimeoutError } from "@/core/http/api-envelope";
+import { calendarErrorInfo, calendarViewState } from "./calendar-events-state";
 
 const WINDOW = { from: "2026-11-30", to: "2026-12-06", tz: "Asia/Ho_Chi_Minh" } as const;
 
@@ -106,7 +109,7 @@ describe("fetchCalendarEvents", () => {
     await expect(fetchCalendarEvents(WINDOW, controller.signal)).resolves.toEqual({ events: [EVENT, ALL_DAY], truncated: false });
     expect(fake).toHaveBeenCalledWith(
       "/api/calendar/events?from=2026-11-30&to=2026-12-06&tz=Asia%2FHo_Chi_Minh",
-      expect.objectContaining({ signal: controller.signal, headers: { Accept: "application/json" } }),
+      expect.objectContaining({ signal: expect.any(AbortSignal), headers: { Accept: "application/json" } }),
     );
   });
 
@@ -189,6 +192,7 @@ describe("fetchCalendarEvents", () => {
     ["title là null", { data: { events: [{ ...EVENT, title: null }] }, error: null }],
     ["subtitle là số", { data: { events: [{ ...EVENT, subtitle: 0 }] }, error: null }],
     ["allDay là chuỗi", { data: { events: [{ ...ALL_DAY, allDay: "true" }] }, error: null }],
+    ["endsAtMidnight là chuỗi", { data: { events: [{ ...ALL_DAY, endsAtMidnight: "true" }] }, error: null }],
     ["allDay là số", { data: { events: [{ ...ALL_DAY, allDay: 1 }] }, error: null }],
     ["allDay là null", { data: { events: [{ ...ALL_DAY, allDay: null }] }, error: null }],
     ["một phần tử trong nhiều phần tử bị sai", { data: { events: [EVENT, { id: "e3" }] }, error: null }],
@@ -310,5 +314,53 @@ describe("shouldRetryCalendarEvents", () => {
   it("lỗi không phải Error cũng chỉ thử lại 1 lần", () => {
     expect(shouldRetryCalendarEvents(0, "sập mạng")).toBe(true);
     expect(shouldRetryCalendarEvents(1, "sập mạng")).toBe(false);
+  });
+});
+
+/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
+function hangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
+const run = (signal?: AbortSignal) => fetchCalendarEvents(WINDOW, signal);
+
+describe("fetchCalendarEvents · hạn chờ (T066)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("request treo → lỗi quá hạn đúng hạn, không sớm hơn", async () => {
+    vi.useFakeTimers();
+    hangingFetch();
+    let settled: unknown;
+    void run().catch((reason: unknown) => {
+      settled = reason;
+    });
+    await vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/calendar/events"] - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isApiTimeoutError(settled)).toBe(true);
+    expect((settled as Error).message).toBe(API_READ_TIMEOUT_MESSAGE);
+    expect(shouldRetryCalendarEvents(0, settled)).toBe(false);
+    expect(calendarErrorInfo(settled).canRetry).toBe(true);
+    const input = { isDemo: false, calendarConnected: true, status: "error", error: settled, hasData: false, count: 0 } as const;
+    expect(calendarViewState(input)).toBe("error");
+  });
+
+  it("signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
+    hangingFetch();
+    const controller = new AbortController();
+    const result = run(controller.signal).catch((reason: unknown) => reason);
+    controller.abort();
+    const error = await result;
+    expect(error).toBe(controller.signal.reason);
+    expect(isApiTimeoutError(error)).toBe(false);
   });
 });

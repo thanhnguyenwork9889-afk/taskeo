@@ -21,6 +21,15 @@ const serverDriveFilesModule = vi.hoisted(() => () => {
 vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
 
 import { GET, POST } from "./route";
+import {
+  expectRouteAbort,
+  expectRouteDeadline,
+  answers,
+  googleProbe,
+  hangs,
+  takes,
+} from "@/test/read-route-google-probe";
+import { runWithDeadline } from "@/core/google/deadline";
 
 const FILE: DriveFileItem = {
   id: "file_1",
@@ -356,5 +365,46 @@ describe("POST /api/files — kết quả", () => {
     expect(text).not.toContain("secret");
     expect(JSON.parse(text).data).toBeNull();
     expect(console.error).toHaveBeenCalledWith("POST /api/files", expect.anything());
+  });
+});
+
+describe("GET /api/files — hạn Google", () => {
+  function useProbe(probe: ReturnType<typeof googleProbe>): void {
+    mocks.listFiles.mockImplementation(async () => ((await probe.run()) ? { ok: true, files: [] } : { ok: false, reason: "drive_error" }));
+  }
+
+  it("hạn tổng 15 s cho mọi bước Google: treo thì 502, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [takes(3_000), hangs, answers]);
+    useProbe(probe);
+    await expectRouteDeadline(probe, 18_000, () => GET(getRequest()));
+  });
+
+  it("client bỏ request: signal của lời gọi Google bị abort, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [hangs, answers]);
+    useProbe(probe);
+    await expectRouteAbort(probe, (signal) => GET(new Request(URL_BASE, { signal })));
+  });
+});
+
+describe("POST /api/files — hạn Google", () => {
+  function useProbe(probe: ReturnType<typeof googleProbe>): void {
+    mocks.createFile.mockImplementation(async () =>
+      (await probe.run()) ? { ok: true, file: FILE } : { ok: false, reason: "drive_error" },
+    );
+  }
+
+  it("hạn tổng 25 s cho mọi bước Google: treo thì 502, bước sau không chạy", async () => {
+    const probe = googleProbe(runWithDeadline, [takes(3_000), hangs, answers]);
+    useProbe(probe);
+    await expectRouteDeadline(probe, 25_000, () => POST(postRequest(VALID_BODY)));
+  });
+
+  it("client bỏ request ghi: không huỷ lời gọi Google, mọi bước vẫn chạy", async () => {
+    const client = new AbortController();
+    const probe = googleProbe(runWithDeadline, [async () => client.abort(), answers]);
+    useProbe(probe);
+    const response = await POST(new Request(postRequest(VALID_BODY), { signal: client.signal }));
+    expect(response.status).toBe(201);
+    expect(probe.signals.map((signal) => signal.aborted)).toEqual([false, false]);
   });
 });

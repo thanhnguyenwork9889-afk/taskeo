@@ -17,12 +17,13 @@ import {
   toRangeCalendarEvents,
   toTodayCalendarEvents,
 } from "@/shared/utils/calendar-events";
-import type { CalendarEvent, CalendarRangeEvent } from "@/shared/types/types";
+import { dayInTimeZone } from "@/shared/utils/time-zone";
+import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
 
 import { runWithDeadline } from "@/core/google/deadline";
 // `classifyDriveError` / `driveErrorLogFields` / `isSilentDriveError` phân loại lỗi gaxios và lỗi
 // của `./client` nói chung (không riêng Drive), nên dùng lại nguyên vẹn cho Calendar.
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import { hasGoogleScope } from "@/core/google/granted-scopes";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
@@ -99,7 +100,7 @@ export type CalendarEventsOutcome<T extends CalendarEvent, Extra extends object 
   | { status: "error" };
 
 /** Kết quả của `getTodayCalendarEvents` (thẻ "Lịch làm việc hôm nay"): luôn một trang. */
-export type TodayEventsResult = CalendarEventsOutcome<CalendarEvent>;
+export type TodayEventsResult = CalendarEventsOutcome<CalendarDayEvent>;
 
 /**
  * Kết quả của `getCalendarEventsInRange` (lưới tuần / tháng). `truncated: true` khi đã đọc đủ
@@ -117,18 +118,22 @@ interface CalendarReadSpec<T extends CalendarEvent> {
   /** Số lần gọi `events.list` tối đa (≥ 1). `1` = chỉ trang đầu, không bao giờ gửi `pageToken`. */
   maxPages: number;
   /** Chạy **một lần** trên `items` đã gộp của mọi trang (sắp xếp / cắt toàn cục). */
-  toEvents(raw: readonly unknown[], timeZone: string): T[];
+  toEvents(raw: readonly unknown[], window: CalendarWindow): T[];
   /** Dòng log duy nhất khi thất bại (chỉ kèm `userId` + tên lỗi đã phân loại + mã HTTP). */
   logMessage: string;
   /** `message` của `TimeoutError` khi quá hạn tổng. */
   timeoutMessage: string;
 }
 
-const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
+const TODAY_SPEC: CalendarReadSpec<CalendarDayEvent> = {
   maxResults: TODAY_EVENTS_LIMIT,
   // Thẻ chỉ hiện tối đa `TODAY_EVENTS_LIMIT` dòng: một trang là đủ.
   maxPages: 1,
-  toEvents: (raw, timeZone) => toTodayCalendarEvents(raw, { timeZone }),
+  toEvents: (raw, { timeZone, timeMin }) => {
+    // Ngày của cửa sổ: để sự kiện kéo nhiều ngày hiện đúng nhãn của hôm nay.
+    const day: ISODate | undefined = dayInTimeZone(timeMin, timeZone) ?? undefined;
+    return toTodayCalendarEvents(raw, { timeZone, day });
+  },
   logMessage: "[google/calendar] Không lấy được sự kiện hôm nay",
   timeoutMessage: "Quá hạn lấy sự kiện hôm nay từ Google Calendar",
 };
@@ -136,7 +141,7 @@ const TODAY_SPEC: CalendarReadSpec<CalendarEvent> = {
 const RANGE_SPEC: CalendarReadSpec<CalendarRangeEvent> = {
   maxResults: RANGE_EVENTS_PAGE_SIZE,
   maxPages: RANGE_EVENTS_MAX_PAGES,
-  toEvents: (raw, timeZone) => toRangeCalendarEvents(raw, { timeZone }),
+  toEvents: (raw, { timeZone }) => toRangeCalendarEvents(raw, { timeZone }),
   logMessage: "[google/calendar] Không lấy được sự kiện trong khoảng",
   timeoutMessage: "Quá hạn lấy sự kiện trong khoảng từ Google Calendar",
 };
@@ -160,7 +165,7 @@ interface CalendarReadValue<T extends CalendarEvent> {
  * cả lần đọc thất bại: không trả nửa chừng.
  *
  * `null` từ `work` nghĩa là chưa có scope — phân biệt được với "có scope, lịch trống" (`[]`).
- * Không bao giờ ném.
+ * Client bỏ request → `error`, không log. Không bao giờ ném.
  */
 async function readCalendarEvents<T extends CalendarEvent>(
   userId: string,
@@ -213,7 +218,7 @@ async function readCalendarEvents<T extends CalendarEvent>(
         sentTokens.add(next);
         pageToken = next;
       }
-      return { events: spec.toEvents(items, window.timeZone), truncated };
+      return { events: spec.toEvents(items, window), truncated };
     },
     deps.totalTimeoutMs ?? CALENDAR_TOTAL_TIMEOUT_MS,
     spec.timeoutMessage,
@@ -223,7 +228,7 @@ async function readCalendarEvents<T extends CalendarEvent>(
     return outcome.value === null ? { status: "not_connected" } : { status: "ok", ...outcome.value };
   }
   if (isSilentDriveError(classifyDriveError(outcome.error).kind)) return { status: "not_connected" };
-  console.error(spec.logMessage, { userId, ...driveErrorLogFields(outcome.error) });
+  if (!isRequestAbortedError(outcome.error)) console.error(spec.logMessage, { userId, ...driveErrorLogFields(outcome.error) });
   return { status: "error" };
 }
 

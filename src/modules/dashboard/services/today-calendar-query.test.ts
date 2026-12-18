@@ -85,14 +85,18 @@ describe("todayCalendarQueryOptions", () => {
   });
 
   it("queryFn gọi /api/calendar/today với tz và signal của TanStack", async () => {
-    const fake = vi.fn(async () => new Response(JSON.stringify({ data: { events: [EVENT] }, error: null }), { status: 200 }));
+    const fake = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: { events: [EVENT] }, error: null }), { status: 200 }));
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = todayCalendarQueryOptions(BASE);
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual([EVENT]);
     expect(fake).toHaveBeenCalledWith(
       "/api/calendar/today?tz=Asia%2FHo_Chi_Minh",
-      expect.objectContaining({ signal: controller.signal }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    const sent = fake.mock.calls[0]?.[1]?.signal;
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 });

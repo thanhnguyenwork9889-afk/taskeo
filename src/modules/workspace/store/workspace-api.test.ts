@@ -1,6 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_FALLBACK_MESSAGE, API_MALFORMED_MESSAGE, ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { API_FALLBACK_MESSAGE, API_MALFORMED_MESSAGE, ApiEnvelopeError, isApiTimeoutError, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
+import {
+  API_READ_TIMEOUT_MESSAGE,
+  API_READ_TIMEOUT_MS,
+  API_WRITE_TIMEOUT_MESSAGE,
+  WORKSPACE_WRITE_TIMEOUT_MS,
+} from "@/shared/constants/timeouts";
 import { ACTIVITY_LIST_MAX, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
   createProjectRequest,
@@ -71,6 +77,18 @@ function callOf(fetchMock: ReturnType<typeof mockFetch>, index = 0): { url: stri
   return { url: String(url), init: init ?? {} };
 }
 
+/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
+function stubHangingFetch() {
+  const fake = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      }),
+  );
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -104,11 +122,15 @@ describe("fetcher bốn danh sách", () => {
     expect(callOf(fetchMock).url).toBe(`/api/activities?limit=${ACTIVITY_LIST_MAX}`);
   });
 
-  it("truyền signal xuống fetch", async () => {
-    const fetchMock = mockFetch(jsonResponse({ data: [], error: null }));
+  it("huỷ signal ngoài → fetch bị huỷ, ném lại lỗi abort gốc", async () => {
+    const fake = stubHangingFetch();
     const controller = new AbortController();
-    await fetchWorkspaceTasks(controller.signal);
-    expect(callOf(fetchMock).init.signal).toBe(controller.signal);
+    const result = fetchWorkspaceTasks(controller.signal);
+    const passed = fake.mock.calls[0][1]?.signal;
+    expect(passed?.aborted).toBe(false);
+    controller.abort();
+    expect(passed?.aborted).toBe(true);
+    await expect(result).rejects.toBe(controller.signal.reason);
   });
 
   it("tên dài / có khoảng trắng hai đầu vẫn đọc được, không bị trim (schema đọc)", async () => {
@@ -164,12 +186,11 @@ describe("workspaceQueryOptions", () => {
     expect(WORKSPACE_STALE_TIME_MS).toBe(60_000);
   });
 
-  it("queryFn gọi đúng route và chuyển signal", async () => {
+  it("queryFn gọi đúng route", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse({ data: [], error: null }));
     vi.stubGlobal("fetch", fetchMock);
-    const signal = new AbortController().signal;
     for (const option of workspaceQueryOptions()) {
-      await option.queryFn({ signal });
+      await option.queryFn({ signal: new AbortController().signal });
     }
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "/api/spaces",
@@ -177,7 +198,17 @@ describe("workspaceQueryOptions", () => {
       "/api/tasks",
       `/api/activities?limit=${ACTIVITY_LIST_MAX}`,
     ]);
-    expect(fetchMock.mock.calls.every(([, init]) => init?.signal === signal)).toBe(true);
+  });
+
+  it("TanStack huỷ signal → fetch của cả bốn query bị huỷ, ném lại lỗi abort gốc", async () => {
+    const fake = stubHangingFetch();
+    const controller = new AbortController();
+    const results = workspaceQueryOptions().map((option) => option.queryFn({ signal: controller.signal }));
+    const passed = fake.mock.calls.map(([, init]) => init?.signal);
+    expect(passed.map((signal) => signal?.aborted)).toEqual([false, false, false, false]);
+    controller.abort();
+    expect(passed.map((signal) => signal?.aborted)).toEqual([true, true, true, true]);
+    for (const result of results) await expect(result).rejects.toBe(controller.signal.reason);
   });
 });
 
@@ -296,6 +327,79 @@ describe("sendWorkspaceRequest", () => {
     await expect(sendWorkspaceRequest(setTaskStatusRequest("t1", "DONE"), taskReadSchema)).rejects.toBeInstanceOf(
       ApiEnvelopeError,
     );
+  });
+});
+
+describe("hạn chờ (T066)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Ghi lại kết cục của `promise` để biết nó đã xong chưa sau mỗi lần đẩy đồng hồ. */
+  function track(promise: Promise<unknown>) {
+    const outcome: { error?: unknown } = {};
+    promise.catch((error: unknown) => {
+      outcome.error = error;
+    });
+    return outcome;
+  }
+
+  async function expectTimeoutAt(promise: Promise<unknown>, ms: number, message: string) {
+    const outcome = track(promise);
+    await vi.advanceTimersByTimeAsync(ms - 1);
+    expect(outcome.error).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(outcome.error).toMatchObject({ message, status: 0, code: "timeout" });
+    expect(isApiTimeoutError(outcome.error)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  }
+
+  it.each([
+    ["spaces", fetchWorkspaceSpaces],
+    ["projects", fetchWorkspaceProjects],
+    ["tasks", fetchWorkspaceTasks],
+    ["activities", fetchWorkspaceActivities],
+  ])("GET %s treo → quá hạn đọc mặc định", async (_name, fetcher) => {
+    stubHangingFetch();
+    await expectTimeoutAt(fetcher(), API_READ_TIMEOUT_MS, API_READ_TIMEOUT_MESSAGE);
+  });
+
+  it("ghi có schema treo → quá hạn ghi của workspace, câu 'có thể đã được lưu'", async () => {
+    stubHangingFetch();
+    await expectTimeoutAt(
+      sendWorkspaceRequest(setTaskStatusRequest("t1", "DONE"), taskReadSchema),
+      WORKSPACE_WRITE_TIMEOUT_MS,
+      API_WRITE_TIMEOUT_MESSAGE,
+    );
+  });
+
+  it("ghi không schema (DELETE 204) treo → cùng hạn và câu", async () => {
+    stubHangingFetch();
+    await expectTimeoutAt(sendWorkspaceRequest(deleteSpaceRequest("s1")), WORKSPACE_WRITE_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE);
+  });
+
+  it("DELETE trả lỗi nhưng body treo → vẫn kết thúc bằng lỗi quá hạn", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => ({
+        ok: false,
+        status: 409,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+          }),
+      })),
+    );
+    await expectTimeoutAt(sendWorkspaceRequest(deleteProjectRequest("p1")), WORKSPACE_WRITE_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE);
+  });
+
+  it("DELETE xong đúng hạn → không để lại hẹn giờ", async () => {
+    mockFetch(new Response(null, { status: 204 }));
+    await sendWorkspaceRequest(deleteSpaceRequest("s1"));
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

@@ -1,8 +1,11 @@
 import { connection } from "next/server";
 import { createSpaceInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import { fail, handleUnexpected, ok, readJson, unauthorized, unavailable, validationError } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/spaces/services/server/spaces` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 /** GET /api/spaces → 200 { data: Space[], error: null } */
@@ -37,7 +40,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!parsed.success) return validationError(parsed.error);
 
     const { createSpace, MAX_SPACES } = await import("@/modules/spaces/server");
-    const result = await createSpace(viewer.userId, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["POST /api/spaces"], undefined, () =>
+      createSpace(viewer.userId, parsed.data),
+    );
     if (!result.ok) return fail(409, `Đã đạt giới hạn ${MAX_SPACES} không gian`);
     return ok(result.space, 201);
   } catch (error) {

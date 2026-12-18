@@ -2,6 +2,7 @@
 
 import { useQueries, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { isApiTimeoutError } from "@/core/http/api-envelope";
 import { WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
 import type { Project, Space, Task } from "@/shared/types/types";
 import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
@@ -23,6 +24,7 @@ import {
   updateTaskRequest,
   type WorkspaceRequest,
 } from "../services/workspace-sync";
+import { createDelayedRuns, type DelayedRuns } from "./delayed-runs";
 import { createEntityWriteQueue, createInFlightWrites, type EntityWriteQueue, type InFlightWrites } from "./in-flight-writes";
 import {
   isUnauthorized,
@@ -47,7 +49,8 @@ import {
 // (`workspaceKeysToInvalidate`). Mọi thao tác **sửa** (đổi trạng thái, tick xong, sửa công việc / dự
 // án / không gian) là lạc quan (`cancelQueries` rồi `setQueryData` theo đúng body gửi đi) — trừ bật /
 // tắt lịch (`setTaskCalendar`, T030) chờ server vì phụ thuộc Google; lỗi không
-// tự hoàn tác mà invalidate để khớp lại server. Invalidate của một key hoãn tới khi lần ghi cuối
+// tự hoàn tác mà invalidate để khớp lại server (quá hạn chờ thì invalidate thêm một lần sau
+// `WORKSPACE_WRITE_RECHECK_DELAY_MS`). Invalidate của một key hoãn tới khi lần ghi cuối
 // đụng key đó kết thúc (`in-flight-writes.ts`); PATCH / DELETE cùng một thực thể gửi tuần tự (R18). Thao tác tạo chờ server (id do server sinh) và trả
 // bản ghi để nơi gọi điều hướng. Lỗi trả `status` / `code` của API (`WorkspaceActionFailure`).
 //
@@ -83,6 +86,9 @@ interface Callbacks {
 
 const W = WORKSPACE_QUERY_KEYS;
 
+/** Ghi quá hạn: server có thể commit sau lượt tải lại đầu → tải lại thêm một lần sau khoảng này. */
+export const WORKSPACE_WRITE_RECHECK_DELAY_MS = 10_000;
+
 type Entity = { id: string };
 
 interface RunOptions {
@@ -101,6 +107,7 @@ interface RunOptions {
 interface WriteState {
   writes: InFlightWrites;
   queue: EntityWriteQueue;
+  rechecks: DelayedRuns;
 }
 
 /** Hàm dùng chung của các nhóm thao tác ghi configured. */
@@ -140,13 +147,19 @@ async function applyOptimistic(client: QueryClient, { key, update }: NonNullable
  * hoãn. Nếu nó bắt đầu sau `cancelQueries` mà trước khi server lưu xong lần ghi, cache tạm hiện giá
  * trị cũ rồi lần invalidate cuối kéo về giá trị đúng (nháy ngắn, không mất dữ liệu).
  */
-function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, queue }: WriteState): ApiWriter {
+function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, queue, rechecks }: WriteState): ApiWriter {
   const settle = (keys: QueryKey[]) =>
     Promise.all(writes.end(keys).map((queryKey) => client.invalidateQueries({ queryKey })));
+  // Qua `writes` như một lượt ghi: khoá còn lần ghi khác đang bay thì để lần đó invalidate (R14).
+  const recheck = (keys: QueryKey[]) => {
+    writes.begin(keys);
+    void settle(keys);
+  };
 
   async function run<T>(kind: WorkspaceWriteKind, send: () => Promise<T>, options: RunOptions = {}) {
     const keys = workspaceKeysToInvalidate(kind);
     const { optimistic, appendTo, serialKey } = options;
+    let timedOut = false;
     // `begin` và bước lạc quan nằm trong `try`; `settle` (end + invalidate) chạy đúng một lần ở `finally` (R19).
     try {
       writes.begin(keys);
@@ -164,11 +177,14 @@ function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, qu
       return actionOk(data);
     } catch (error) {
       const message = workspaceErrorMessage(error);
+      timedOut = isApiTimeoutError(error);
       if (isUnauthorized(error)) callbacks.onUnauthorized();
       else callbacks.onError(message);
       return actionFailure<T>(message, workspaceErrorDetails(error));
     } finally {
       await settle(keys);
+      // Hẹn sau lượt tải lại đầu: nổ giữa chừng sẽ huỷ GET đó và kéo dài thời gian chờ của thao tác.
+      if (timedOut) rechecks.schedule(() => recheck(keys), WORKSPACE_WRITE_RECHECK_DELAY_MS);
     }
   }
 
@@ -291,7 +307,12 @@ export function ApiWorkspaceProvider({ children, fallback, renderError, onError,
 
   // Bộ đếm ghi đang bay + hàng đợi theo thực thể sống cùng provider: đổi callback dựng lại `actions`
   // nhưng không mất trạng thái ghi.
-  const [writes] = useState<WriteState>(() => ({ writes: createInFlightWrites(), queue: createEntityWriteQueue() }));
+  const [writes] = useState<WriteState>(() => ({
+    writes: createInFlightWrites(),
+    queue: createEntityWriteQueue(),
+    rechecks: createDelayedRuns(),
+  }));
+  useEffect(() => writes.rechecks.activate(), [writes]);
   const actions = useMemo(
     () => createApiWorkspaceActions(client, { onError, onUnauthorized }, writes),
     [client, onError, onUnauthorized, writes],

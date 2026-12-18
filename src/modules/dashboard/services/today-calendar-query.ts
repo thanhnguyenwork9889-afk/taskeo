@@ -1,4 +1,4 @@
-import type { CalendarEvent, ISODate } from "@/shared/types/types";
+import type { CalendarDayEvent, ISODate } from "@/shared/types/types";
 import { fetchTodayEvents, shouldRetryTodayCalendar } from "./today-calendar-api";
 
 // Tuỳ chọn TanStack Query cho thẻ "Lịch làm việc hôm nay" (T020). Tách khỏi hook để test được
@@ -30,7 +30,7 @@ export interface TodayCalendarQueryInput {
 export function todayCalendarQueryOptions({ isDemo, calendarConnected, timeZone, today }: TodayCalendarQueryInput) {
   return {
     queryKey: calendarTodayQueryKey({ tz: timeZone, today }),
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<CalendarEvent[]> =>
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<CalendarDayEvent[]> =>
       fetchTodayEvents({ tz: timeZone }, signal),
     retry: shouldRetryTodayCalendar,
     staleTime: TODAY_CALENDAR_STALE_TIME_MS,

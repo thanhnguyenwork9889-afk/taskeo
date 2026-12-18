@@ -315,6 +315,56 @@ describe("sự kiện tokens", () => {
     expect(logSpy).not.toHaveBeenCalled();
   });
 
+  it("after() nhận đúng một promise, chỉ xong khi việc ghi token đã xong", async () => {
+    let release: (value: { count: number }) => void = () => undefined;
+    db.account.updateMany.mockReturnValue(
+      new Promise<{ count: number }>((resolve) => {
+        release = resolve;
+      }),
+    );
+    await getGoogleAuth(USER);
+
+    tokensHandler()({ access_token: "ya29.new-access", expiry_date: 1_900_000_000_000 });
+
+    expect(nextServer.after).toHaveBeenCalledTimes(1);
+    const registered: unknown = nextServer.after.mock.calls[0]?.[0];
+    expect(registered).toBeInstanceOf(Promise);
+    let settled = false;
+    void (registered as Promise<void>).then(() => {
+      settled = true;
+    });
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+
+    release({ count: 1 });
+    await expect(registered).resolves.toBeUndefined();
+  });
+
+  it("mỗi lần refresh đăng ký một việc ghi riêng với after()", async () => {
+    await getGoogleAuth(USER);
+
+    tokensHandler()({ access_token: "ya29.first" });
+    tokensHandler()({ access_token: "ya29.second" });
+
+    expect(nextServer.after).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(2));
+  });
+
+  it("after() ném (ngoài request scope): vẫn ghi token, không log", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    onTestFinished(() => errorSpy.mockRestore());
+    nextServer.after.mockImplementation(() => {
+      throw new Error("`after` was called outside a request scope.");
+    });
+    await getGoogleAuth(USER);
+
+    expect(() => tokensHandler()({ access_token: "ya29.new-access" })).not.toThrow();
+
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
   it("lỗi DB: log userId + error.name, không có message, không chứa token gốc lẫn token đã mã hoá", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     onTestFinished(() => errorSpy.mockRestore());

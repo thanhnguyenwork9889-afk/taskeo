@@ -1,6 +1,6 @@
-import type { CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
+import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
 import { dayInTimeZone, formatTimeInZone, startOfDayInTimeZone } from "@/shared/utils/time-zone";
-import { addIsoDays } from "@/shared/utils/calendar-window";
+import { addIsoDays, isoDaysBetween } from "@/shared/utils/calendar-window";
 
 // Hàm thuần cho thẻ "Lịch làm việc hôm nay" (T020): đổi sự kiện thô của Google Calendar
 // (`events.list` lịch `primary`) thành `CalendarEvent` mà giao diện đang vẽ. Dùng chung cho
@@ -46,6 +46,56 @@ export const CALENDAR_EVENT_FIELDS =
 /** Nhãn cột giờ của sự kiện cả ngày. */
 export const ALL_DAY_LABEL = "Cả ngày";
 
+/** Chữ đứng trước giờ kết thúc ở ngày cuối của sự kiện có giờ kéo nhiều ngày. */
+const ENDS_AT_PREFIX = "đến";
+
+/** Nhãn giờ của một sự kiện trong một ngày (dùng cho chip của lưới Lịch và thẻ Tổng quan). */
+export function eventTimeLabel(event: CalendarDayEvent): string {
+  if (event.allDay === true) return event.start || ALL_DAY_LABEL;
+  return event.endsToday === true ? `${ENDS_AT_PREFIX} ${event.end}` : event.start;
+}
+
+/** Nhóm thứ tự trong một ngày: cả ngày, rồi sự kiện kết thúc trong ngày, rồi sự kiện có giờ. */
+export function dayEventRank(event: CalendarDayEvent): number {
+  if (event.allDay === true) return 0;
+  return event.endsToday === true ? 1 : 2;
+}
+
+/** So hai chuỗi theo code point: tất định ở mọi máy, khác `localeCompare` (phụ thuộc ICU). */
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Khoá giờ trong nhóm: cả ngày không xét giờ, "đến HH:mm" xét giờ kết thúc, còn lại giờ bắt đầu. */
+function dayEventTime(event: CalendarDayEvent): string {
+  if (event.allDay === true) return "";
+  return event.endsToday === true ? event.end : event.start;
+}
+
+/** Thứ tự trong một ngày, dùng chung cho lưới Lịch và thẻ Tổng quan: nhóm, giờ, tiêu đề, id. */
+export function compareDayEvents(a: CalendarDayEvent, b: CalendarDayEvent): number {
+  return (
+    dayEventRank(a) - dayEventRank(b) ||
+    compareText(dayEventTime(a), dayEventTime(b)) ||
+    compareText(a.title, b.title) ||
+    compareText(a.id, b.id)
+  );
+}
+
+/**
+ * Sự kiện nhìn từ ngày `day`. Chỉ sự kiện **có giờ kéo nhiều ngày** bị đổi (bản sao mới): ngày
+ * đầu chỉ còn giờ bắt đầu (`end` rỗng), ngày giữa thành "Cả ngày", ngày cuối mang `endsToday` (hoặc "Cả ngày" nếu
+ * sự kiện kết thúc đúng nửa đêm cuối ngày đó). Mọi trường hợp khác trả lại chính `event`.
+ */
+export function eventOnDay<T extends CalendarRangeEvent>(event: T, day: ISODate): T & CalendarDayEvent {
+  const offset = isoDaysBetween(event.date, day);
+  const length = isoDaysBetween(event.date, event.endDate);
+  if (event.allDay === true || length <= 0 || offset < 0) return event;
+  if (offset === 0) return { ...event, end: "" };
+  if (offset >= length && event.endsAtMidnight !== true) return { ...event, endsToday: true };
+  return { ...event, start: ALL_DAY_LABEL, end: "", allDay: true };
+}
+
 /** Tiêu đề hiển thị khi sự kiện không có `summary`. */
 export const UNTITLED_EVENT_TITLE = "Sự kiện không có tiêu đề";
 
@@ -55,7 +105,7 @@ export const DEFAULT_EVENT_COLOR = "#7960CE";
 /**
  * 11 `colorId` sự kiện chuẩn của Google → hex. Màu là **xấp xỉ** bảng chuẩn: khớp tuyệt đối
  * thì phải gọi `colors.get` (thêm một request Google mỗi lần tải thẻ, thêm một điểm lỗi),
- * trong khi màu chỉ dùng làm viền trái — đã quyết định để sau.
+ * trong khi màu chỉ dùng làm viền trái — quyết định không làm (2026-12-17).
  */
 export const EVENT_COLOR_BY_ID: Record<string, string> = {
   "1": "#7986CB", // Lavender
@@ -150,7 +200,7 @@ function startValue(iso: string): number {
 
 interface SortableEvent<T extends CalendarEvent = CalendarEvent> {
   event: T;
-  /** Sự kiện cả ngày lên trước (thẻ chỉ hiện một ngày nên không so giữa hai nhóm). */
+  /** Nhóm thứ tự (`dayEventRank`): sự kiện cả ngày lên trước. */
   group: number;
   value: number;
 }
@@ -172,12 +222,23 @@ function toSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent | nu
   if (!start) return null;
   const endAt = raw.end?.dateTime;
   const end = endAt ? formatTimeInZone(endAt, timeZone) : "";
-  return { event: { ...base, start, end }, group: 1, value: startValue(startAt) };
+  return { event: { ...base, start, end }, group: 2, value: startValue(startAt) };
 }
 
 /** `limit` vắng hoặc không phải số nguyên (NaN, ∞, 2.5) → `fallback`. */
 function resolveLimit(requested: number | undefined, fallback: number): number {
   return requested !== undefined && Number.isInteger(requested) ? requested : fallback;
+}
+
+/** Thứ tự mặc định: nhóm, rồi mốc bắt đầu thật. */
+function compareSortable(a: SortableEvent, b: SortableEvent): number {
+  return a.group - b.group || a.value - b.value;
+}
+
+/** Thứ tự của thẻ theo ngày: nhóm "Cả ngày" / "đến HH:mm" xếp như lưới, sự kiện có giờ theo mốc thật. */
+function compareDaySortable(a: SortableEvent, b: SortableEvent): number {
+  if (a.group !== b.group || a.group === 2) return compareSortable(a, b);
+  return compareDayEvents(a.event, b.event);
 }
 
 /**
@@ -189,6 +250,7 @@ function toSortedEvents<T extends CalendarEvent>(
   raw: readonly unknown[],
   limit: number,
   toEvent: (event: RawCalendarEvent) => SortableEvent<T> | null,
+  compare: (a: SortableEvent, b: SortableEvent) => number = compareSortable,
 ): T[] {
   if (limit <= 0) return [];
   return raw
@@ -196,23 +258,28 @@ function toSortedEvents<T extends CalendarEvent>(
     .filter((event): event is RawCalendarEvent => event !== null)
     .map(toEvent)
     .filter((sortable): sortable is SortableEvent<T> => sortable !== null)
-    .sort((a, b) => a.group - b.group || a.value - b.value)
+    .sort(compare)
     .slice(0, limit)
     .map((sortable) => sortable.event);
 }
 
 /**
  * Sự kiện thô của Google → danh sách thẻ vẽ được: xếp theo mốc bắt đầu thật (sự kiện cả ngày
- * lên trước), rồi cắt còn `limit`. `limit` vắng hoặc không phải số nguyên (NaN, ∞, 2.5) →
+ * lên trước), rồi cắt còn `limit`. Có `day` (ngày thẻ đang hiện) thì sự kiện kéo nhiều ngày
+ * được đổi theo `eventOnDay`. `limit` vắng hoặc không phải số nguyên (NaN, ∞, 2.5) →
  * `TODAY_EVENTS_LIMIT`; `limit` 0 hoặc âm → mảng rỗng. `raw` là dữ liệu từ mạng nên tự thu hẹp
  * kiểu bằng guard: phần tử lạ chỉ bị bỏ, không ném. Không sửa `raw`.
  */
 export function toTodayCalendarEvents(
   raw: readonly unknown[],
-  options: { timeZone: string; limit?: number },
-): CalendarEvent[] {
-  return toSortedEvents(raw, resolveLimit(options.limit, TODAY_EVENTS_LIMIT), (event) =>
-    toSortable(event, options.timeZone),
+  options: { timeZone: string; limit?: number; day?: ISODate },
+): CalendarDayEvent[] {
+  const { timeZone, day } = options;
+  return toSortedEvents(
+    raw,
+    resolveLimit(options.limit, TODAY_EVENTS_LIMIT),
+    (event) => (day === undefined ? toSortable(event, timeZone) : toDaySortable(event, timeZone, day)),
+    day === undefined ? compareSortable : compareDaySortable,
   );
 }
 
@@ -225,7 +292,7 @@ function isoDay(value: string): ISODate | null {
 }
 
 /** Khoảng ngày inclusive một sự kiện phủ; `null` khi không ra được ngày bắt đầu. */
-type DayRange = { date: ISODate; endDate: ISODate } | null;
+type DayRange = { date: ISODate; endDate: ISODate; endsAtMidnight?: boolean } | null;
 
 /** `endDate` không bao giờ trước `date`: lịch lệch của Google chỉ thu về đúng một ngày. */
 function dayRange(date: ISODate, endDate: ISODate | null): DayRange {
@@ -277,14 +344,37 @@ function timedRange(raw: RawCalendarEvent, timeZone: string): DayRange {
   const endAt = raw.end?.dateTime ?? "";
   const endDay = endAt ? dayInTimeZone(endAt, timeZone) : null;
   if (endDay === null) return dayRange(date, null);
-  return dayRange(date, endsWhenDayBegins(endAt, endDay, timeZone) ? addIsoDays(endDay, -1) : endDay);
+  if (!endsWhenDayBegins(endAt, endDay, timeZone)) return dayRange(date, endDay);
+  const lastDay = addIsoDays(endDay, -1);
+  return lastDay > date ? { date, endDate: lastDay, endsAtMidnight: true } : dayRange(date, lastDay);
+}
+
+/** Khoảng ngày của một sự kiện, có giờ hay cả ngày. */
+function eventRange(raw: RawCalendarEvent, timeZone: string): DayRange {
+  return raw.start?.dateTime ? timedRange(raw, timeZone) : allDayRange(raw);
+}
+
+/** `toSortable` rồi đổi theo ngày `day`; khoảng ngày chỉ dùng để tính, không đi ra ngoài. */
+function toDaySortable(raw: RawCalendarEvent, timeZone: string, day: ISODate): SortableEvent<CalendarDayEvent> | null {
+  const sortable = toSortable(raw, timeZone);
+  const range = sortable === null ? null : eventRange(raw, timeZone);
+  if (sortable === null || range === null) return sortable;
+  const { start, end, allDay, endsToday } = eventOnDay({ ...sortable.event, ...range }, day);
+  const event: CalendarDayEvent = {
+    ...sortable.event,
+    start,
+    end,
+    ...(allDay === true && { allDay }),
+    ...(endsToday === true && { endsToday }),
+  };
+  return { ...sortable, event, group: dayEventRank(event) };
 }
 
 /** `null` khi `toSortable` bỏ sự kiện, hoặc khi không ra được ngày bắt đầu của khoảng. */
 function toRangeSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent<CalendarRangeEvent> | null {
   const sortable = toSortable(raw, timeZone);
   if (sortable === null) return null;
-  const range = raw.start?.dateTime ? timedRange(raw, timeZone) : allDayRange(raw);
+  const range = eventRange(raw, timeZone);
   if (range === null) return null;
   return { ...sortable, event: { ...sortable.event, ...range } };
 }

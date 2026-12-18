@@ -1,4 +1,4 @@
-import type { DriveFileItem, Task } from "@/shared/types/types";
+import type { NamedOption, DriveFileItem, Task } from "@/shared/types/types";
 import {
   SEARCH_FILES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,
@@ -7,7 +7,6 @@ import {
   SEARCH_TASKS_QUERY_KEY,
 } from "@/shared/constants/search-query-keys";
 import { shouldRetryApiQuery } from "@/core/http/api-envelope";
-import type { NamedOption } from "@/modules/docs";
 import {
   fetchSearchFiles,
   fetchSearchProjects,
@@ -28,9 +27,8 @@ import {
 // (`shared/utils/search.ts`). Khoá mang từ khoá thì mỗi ký tự gõ là một khoá mới, tức một request mới,
 // mà `GET /api/tasks` có thể trả tới 2000 công việc.
 //
-// **Khoá riêng, không chia cache với ai.** Bản đầu của T023 dùng chung `API_TASKS_QUERY_KEY`,
-// `API_SPACES_QUERY_KEY` và `driveFilesQueryKey({ limit: 100 })` với thẻ Hoạt động / hộp thoại tạo
-// tài liệu / trang `/docs` để mỗi route chỉ chạy một lần; review bắt đúng lỗi: TanStack giữ **một**
+// **Khoá riêng, không chia cache với ai.** Bản đầu của T023 dùng chung khoá với thẻ Hoạt động, trang
+// `/docs` và một hộp thoại khác để mỗi route chỉ chạy một lần; review bắt đúng lỗi: TanStack giữ **một**
 // bản options cho mỗi khoá, nên hai observer khác `queryFn`, khác `retry` và khác **lớp lỗi** thì
 // fetcher nào chạy là không xác định và object `error` chảy sang cả hai bên — mọi nhánh `instanceof`
 // ở cả hai phía bắt chéo thành `false` (mất xử lý 401, mất nhánh 403 `drive_not_connected`).

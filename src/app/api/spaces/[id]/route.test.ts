@@ -179,7 +179,7 @@ describe("PATCH /api/spaces/[id]", () => {
     const response = await PATCH(patchJson({ name: "A" }), context("sp_other"));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.updateSpace).toHaveBeenCalledWith("user_1", "sp_other", { name: "A" });
+    expect(mocks.updateSpace).toHaveBeenCalledWith("user_1", "sp_other", { name: "A" }, expect.any(Function));
   });
 
   it("trả 200 và chỉ truyền các trường gửi lên", async () => {
@@ -188,7 +188,7 @@ describe("PATCH /api/spaces/[id]", () => {
     const response = await PATCH(patchJson({ name: "  Mới  ", icon: "book" }), context());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: updated, error: null });
-    expect(mocks.updateSpace).toHaveBeenCalledWith("user_1", "sp_1", { name: "Mới", icon: "book" });
+    expect(mocks.updateSpace).toHaveBeenCalledWith("user_1", "sp_1", { name: "Mới", icon: "book" }, expect.any(Function));
   });
 
   it("trả 500 thông báo chung khi DB lỗi, không lộ message", async () => {
@@ -205,7 +205,7 @@ describe("DELETE /api/spaces/[id]", () => {
     const response = await DELETE(deleteRequest(), context("sp_other"));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_other");
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_other", undefined, expect.any(Function));
   });
 
   it("trả 204 với body rỗng", async () => {
@@ -213,7 +213,7 @@ describe("DELETE /api/spaces/[id]", () => {
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_1");
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_1", undefined, expect.any(Function));
   });
 
   it("xoá qua deleteSpaceWithCalendarEvents (kèm sự kiện lịch), không gọi deleteSpace trực tiếp", async () => {

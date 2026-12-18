@@ -7,6 +7,7 @@ import {
   PICKER_NOT_CONFIGURED_CODE,
 } from "@/shared/utils/drive-files";
 import {
+  attachOpenErrorMessage,
   attachButtonLabel,
   attachDialogState,
   attachErrorMessage,
@@ -19,14 +20,12 @@ import { PickerLoadError } from "./google-picker";
 
 describe("attachDialogState", () => {
   it.each([
-    [false, "success", 3, "connect"],
-    [false, "pending", 0, "connect"],
-    [true, "pending", 0, "loading"],
-    [true, "error", 0, "error"],
-    [true, "success", 0, "no_spaces"],
-    [true, "success", 2, "ready"],
-  ] as const)("driveConnected=%s, %s, %i không gian → %s", (driveConnected, spacesStatus, spaceCount, expected) => {
-    expect(attachDialogState({ driveConnected, spacesStatus, spaceCount })).toBe(expected);
+    [false, 3, "connect"],
+    [false, 0, "connect"],
+    [true, 0, "no_spaces"],
+    [true, 2, "ready"],
+  ] as const)("driveConnected=%s, %i không gian → %s", (driveConnected, spaceCount, expected) => {
+    expect(attachDialogState({ driveConnected, spaceCount })).toBe(expected);
   });
 });
 
@@ -145,5 +144,21 @@ describe("attachButtonLabel", () => {
     ["attaching", "Đang gắn…"],
   ] as const)("%s → %s", (phase, expected) => {
     expect(attachButtonLabel(phase)).toBe(expected);
+  });
+});
+
+describe("attachOpenErrorMessage — lỗi trước khi gửi gắn (T066)", () => {
+  it.each([
+    ["quá hạn", new CreateDocRequestError("x", 0, CREATE_DOC_TIMEOUT_CODE)],
+    ["502", new CreateDocRequestError("x", 502)],
+  ])("%s → không nói tài liệu có thể đã được gắn", (_label, error) => {
+    expect(attachOpenErrorMessage(error)).toBe(
+      "Không mở được Google Drive vì phản hồi quá lâu hoặc đang lỗi. Chưa có tài liệu nào được gắn — hãy thử lại.",
+    );
+  });
+
+  it("lỗi khác giữ câu của attachErrorMessage", () => {
+    const error = new CreateDocRequestError("x", 401);
+    expect(attachOpenErrorMessage(error)).toBe(attachErrorMessage(error));
   });
 });

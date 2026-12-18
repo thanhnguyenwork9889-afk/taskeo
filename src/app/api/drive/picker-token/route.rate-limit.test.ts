@@ -16,7 +16,8 @@ const LIMIT = 10;
 
 async function loadGet(): Promise<() => Promise<Response>> {
   vi.resetModules();
-  return (await import("./route")).GET;
+  const { GET } = await import("./route");
+  return () => GET(new Request("https://taskeo.test/api/drive/picker-token"));
 }
 
 beforeEach(() => {

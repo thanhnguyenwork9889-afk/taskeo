@@ -1,5 +1,5 @@
-import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { CREATE_DOC_TIMEOUT_CODE, PickerLoadError } from "@/modules/docs";
+import { ApiEnvelopeError, isApiTimeoutError } from "@/core/http/api-envelope";
+import { PickerLoadError } from "@/modules/docs";
 
 import {
   ALREADY_ATTACHED_CODE,
@@ -111,9 +111,10 @@ const MESSAGES = {
   detachNotFound: "File này đã được bỏ gắn hoặc không còn trong công việc. Danh sách sẽ được làm mới.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được gắn — ${RECHECK_HINT}.`,
   timeout: `Gắn file quá lâu. File có thể đã được gắn — ${RECHECK_HINT}.`,
-  detachTimeout: "Bỏ gắn file quá lâu. Hãy tải lại danh sách tài liệu liên kết để kiểm tra.",
+  detachTimeout: "Bỏ gắn file quá lâu. File có thể đã được bỏ gắn — danh sách đang được tải lại.",
   loadTimeout: "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.",
   unavailable: "Máy chủ chưa sẵn sàng. Thử lại sau giây lát.",
+  openFailed: "Không mở được Google Drive vì phản hồi quá lâu hoặc đang lỗi. Chưa có file nào được gắn — hãy thử lại.",
   pickerNotConfigured: "Google Picker chưa được cấu hình trên máy chủ. Hãy báo quản trị viên đặt khoá API và app ID.",
   scriptLoadFailed:
     "Không tải được Google Picker. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo cho trang này rồi thử lại.",
@@ -150,14 +151,10 @@ function notFoundMessage(code: string | undefined, op: TaskFileOp): string {
   return code === INVALID_TARGET_CODE ? MESSAGES.invalidTarget : MESSAGES.taskNotFound;
 }
 
-function isClientTimeout({ status, code }: ApiEnvelopeError): boolean {
-  return status === 0 && code === CREATE_DOC_TIMEOUT_CODE;
-}
-
 /**
  * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn. Quá hạn chờ phía client
- * có câu riêng cho từng thao tác: tải danh sách (thử lại sau), gắn (có thể đã gắn), bỏ gắn (tải lại để kiểm
- * tra). Status 0 không có code quá hạn (lỗi mạng) → câu chung.
+ * có câu riêng cho từng thao tác: tải danh sách (thử lại sau), gắn (có thể đã gắn), bỏ gắn (có thể đã bỏ
+ * gắn). Status 0 không có code quá hạn (lỗi mạng) → câu chung.
  */
 function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
   const { status, code } = error;
@@ -167,7 +164,7 @@ function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFile
   if (status === 401) return MESSAGES.unauthorized;
   if (status === 429) return MESSAGES.rateLimited;
   if (status === 503) return code === PICKER_NOT_CONFIGURED_CODE ? MESSAGES.pickerNotConfigured : MESSAGES.unavailable;
-  if (isClientTimeout(error)) return TIMEOUT_MESSAGES[op];
+  if (isApiTimeoutError(error)) return TIMEOUT_MESSAGES[op];
   return op === "attach" && status === 502 ? MESSAGES.drive : null;
 }
 
@@ -179,4 +176,13 @@ export function taskFileErrorMessage(error: unknown, context: TaskFileErrorConte
   if (error instanceof PickerLoadError) return MESSAGES.scriptLoadFailed;
   const message = error instanceof ApiEnvelopeError ? requestErrorMessage(error, context) : null;
   return message ?? GENERIC_MESSAGES[context.op];
+}
+
+/**
+ * Lỗi mở Picker (lấy token / nạp script), trước khi gửi gắn: quá hạn hay 502 thì chắc chắn chưa gắn gì; lỗi
+ * khác dùng câu của thao tác gắn.
+ */
+export function taskFileOpenErrorMessage(error: unknown): string {
+  const failed = isApiTimeoutError(error) || (error instanceof ApiEnvelopeError && error.status === 502);
+  return failed ? MESSAGES.openFailed : taskFileErrorMessage(error, { op: "attach" });
 }

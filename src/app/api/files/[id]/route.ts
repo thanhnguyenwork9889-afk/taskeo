@@ -2,8 +2,11 @@ import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import type { UnlinkFileResponse } from "@/shared/types/types";
 import { driveFileIdSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // code Google phía server. Đoạn tĩnh `files/attach` (chỉ POST) được Next.js ưu tiên hơn `[id]`.
 
@@ -35,7 +38,9 @@ export async function DELETE(_request: Request, { params }: FileRouteContext): P
     if (!parsed.success) return fail(400, INVALID_ID_MESSAGE);
 
     const { unlinkFile } = await import("@/modules/docs/server");
-    const result = await unlinkFile(viewer.userId, parsed.data);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/files/[id]"], undefined, () =>
+      unlinkFile(viewer.userId, parsed.data),
+    );
     if (result.ok) return ok({ id: parsed.data } satisfies UnlinkFileResponse);
 
     switch (result.reason) {

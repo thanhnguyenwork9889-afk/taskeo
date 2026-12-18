@@ -19,7 +19,7 @@
 ## Trước khi merge
 
 - [ ] Đạt tiêu chí nghiệm thu trong file nhiệm vụ (cái chỉ kiểm được sau merge / trên production đã ghi rõ)
-- [ ] Đã review (bước 4–6), hết CRITICAL / HIGH
+- [ ] Đã review (bước 4–6), hết mọi phát hiện (kể cả MEDIUM / LOW)
 - [ ] Tự đọc tab *Files changed*: không còn code chết, `console.log`, TODO vô chủ
 - [ ] Không có secret, token trong diff; biến bí mật không ra client
 - [ ] API mới: gọi `auth()`, lọc theo `userId`, validate input bằng Zod

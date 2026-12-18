@@ -90,7 +90,7 @@ afterEach(() => {
 describe("GET /api/drive/picker-token — token Google bị thu hồi (hàm server thật)", () => {
   it("refresh bị từ chối 400 invalid_grant → 403 drive_not_connected, không lộ token, không log", async () => {
     mocks.getGoogleAuth.mockResolvedValue(fakeAuth(revokedError()));
-    const response = await GET();
+    const response = await GET(new Request("https://taskeo.test/api/drive/picker-token"));
 
     expect(response.status).toBe(403);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -105,7 +105,7 @@ describe("GET /api/drive/picker-token — token Google bị thu hồi (hàm serv
 
   it("đối chứng: token sống (refresh được) → 200 với token mới và Cache-Control no-store", async () => {
     mocks.getGoogleAuth.mockResolvedValue(fakeAuth({ token: LIVE_TOKEN }));
-    const response = await GET();
+    const response = await GET(new Request("https://taskeo.test/api/drive/picker-token"));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");

@@ -12,15 +12,15 @@ import {
   type AttachDialogState,
   type AttachPhase,
 } from "../services/attach-doc-state";
-import type { NamedOption } from "../services/create-doc-api";
 import { DriveConnectPrompt } from "@/modules/auth";
-import { DrivePlacementFields, LoadingSkeleton, SpacesError, placementStatusClass } from "./drive-placement-fields";
+import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useAttachDoc, type AttachTarget } from "../hooks/use-attach-doc";
-import { useApiSpaces } from "../hooks/use-create-doc-data";
-import { useDrivePlacement } from "../hooks/use-drive-placement";
+import { useDrivePlacement, useKeepForm } from "../hooks/use-drive-placement";
+import { usePlacementData } from "../hooks/use-placement-data";
+import type { NamedOption, Project } from "@/shared/types/types";
 
-// Hộp thoại "Gắn file từ Drive" (T018, chế độ configured): chọn không gian / dự án từ API, mở Google Picker,
+// Hộp thoại "Gắn file từ Drive" (T018, chế độ configured): chọn không gian / dự án từ workspace, mở Google Picker,
 // tạo lối tắt Drive tới file đã chọn. Component gọi `useViewer()` → phải nằm trong <Suspense>.
 
 type AttachRequest = Extract<CreateRequest, { kind: "attach" }>;
@@ -35,11 +35,12 @@ interface DriveAttachDocDialogProps {
 
 export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogProps) {
   const { driveConnected } = useViewer();
-  const spacesQuery = useApiSpaces({ enabled: driveConnected });
-  const spaces = spacesQuery.data ?? [];
-  const state = attachDialogState({ driveConnected, spacesStatus: spacesQuery.status, spaceCount: spaces.length });
+  const { spaces, projects, refresh } = usePlacementData({ enabled: driveConnected });
+  const state = attachDialogState({ driveConnected, spaceCount: spaces.length });
   const { phase, error, choose, cancel } = useAttachDoc({ onDone: onClose });
   const dismissible = canDismissAttach(phase);
+  const formShown = useKeepForm(state === "ready");
+  const view = state === "no_spaces" && formShown ? "ready" : state;
   // Picker đang mở (iframe đè lên Modal) / đang gửi → không cho Esc / bấm ngoài / Hủy đóng hộp thoại.
   // Đang nạp script / lấy token → đóng được: hủy lượt trước rồi đóng.
   const close = () => {
@@ -50,10 +51,11 @@ export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogP
 
   return (
     <Modal title={TITLE} onClose={close} dismissible={dismissible}>
-      {state === "ready" ? (
-        <AttachForm request={request} spaces={spaces} phase={phase} error={error} onChoose={choose} onCancel={close} />
+      {view !== "connect" && refresh.failed && <PlacementRefreshError {...refresh} />}
+      {view === "ready" ? (
+        <AttachForm request={request} spaces={spaces} projects={projects} phase={phase} error={error} onChoose={choose} onCancel={close} />
       ) : (
-        <DialogStatus state={state} retrying={spacesQuery.isFetching} onRetry={() => void spacesQuery.refetch()} onClose={close} />
+        <DialogStatus state={view} onClose={close} />
       )}
     </Modal>
   );
@@ -61,13 +63,11 @@ export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogP
 
 interface DialogStatusProps {
   state: Exclude<AttachDialogState, "ready">;
-  retrying: boolean;
-  onRetry: () => void;
   onClose: () => void;
 }
 
-/** Trước khi có form: mời kết nối Drive (không gọi API), đang tải, lỗi tải không gian, chưa có không gian. */
-function DialogStatus({ state, retrying, onRetry, onClose }: DialogStatusProps) {
+/** Trước khi có form: mời kết nối Drive (không tải lại dữ liệu), chưa có không gian. */
+function DialogStatus({ state, onClose }: DialogStatusProps) {
   if (state === "connect") {
     return (
       <DriveConnectPrompt
@@ -76,8 +76,6 @@ function DialogStatus({ state, retrying, onRetry, onClose }: DialogStatusProps) 
       />
     );
   }
-  if (state === "loading") return <LoadingSkeleton />;
-  if (state === "error") return <SpacesError retrying={retrying} onRetry={onRetry} />;
   return (
     <div className={placementStatusClass}>
       <p className="text-sm font-medium">Bạn chưa có không gian nào</p>
@@ -93,7 +91,8 @@ function DialogStatus({ state, retrying, onRetry, onClose }: DialogStatusProps) 
 
 interface AttachFormProps {
   request: AttachRequest;
-  spaces: NamedOption[];
+  spaces: readonly NamedOption[];
+  projects: readonly Project[];
   phase: AttachPhase;
   error: string | null;
   onChoose: (target: AttachTarget) => void;
@@ -101,10 +100,10 @@ interface AttachFormProps {
   onCancel: () => void;
 }
 
-function AttachForm({ request, spaces, phase, error, onChoose, onCancel }: AttachFormProps) {
-  const placement = useDrivePlacement(request, spaces);
+function AttachForm({ request, spaces, projects, phase, error, onChoose, onCancel }: AttachFormProps) {
+  const placement = useDrivePlacement(request, spaces, projects);
   const busy = isAttachBusy(phase);
-  const blocked = placement.projectWait !== null || !placement.spaceId;
+  const blocked = !placement.spaceId;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -131,7 +130,7 @@ function AttachForm({ request, spaces, phase, error, onChoose, onCancel }: Attac
 
 interface FormActionsProps {
   phase: AttachPhase;
-  /** Chưa có không gian / đang chờ / lỗi tải dự án được yêu cầu: không cho mở Picker. */
+  /** Chưa có không gian: không cho mở Picker. */
   blocked: boolean;
   onCancel: () => void;
 }

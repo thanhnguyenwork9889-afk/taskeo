@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   failWithCode,
@@ -37,8 +39,9 @@ const DRIVE_ERROR_MESSAGE = "Không tải được tài liệu từ Google Drive
  * | 429 error.code = "rate_limited" + Retry-After: quá 30 lần / 60 giây mỗi người dùng (đếm sau
  *   xác thực, trước khi truy vấn); không đặt Cache-Control như GET /api/files
  * | 502 mọi khối Google lỗi / quá hạn | 503.
+ * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
  */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
@@ -49,7 +52,9 @@ export async function GET(): Promise<Response> {
     if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds);
 
     const { countDriveFiles } = await import("@/modules/docs/server");
-    const result = await countDriveFiles(viewer.userId);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["GET /api/files/counts"], request.signal, () =>
+      countDriveFiles(viewer.userId),
+    );
     if (result.ok) return ok(result.counts);
 
     switch (result.reason) {

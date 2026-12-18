@@ -36,6 +36,7 @@ import {
   type TaskCalendarDeps,
 } from "./task-calendar";
 import { deleteSpaceWithCalendarEvents } from "@/modules/spaces/services/server/space-calendar";
+import { runWithDeadline, withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const ID = "t1";
@@ -224,7 +225,7 @@ describe("enableTaskCalendar", () => {
 
     expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: winner });
 
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
     expect(deps.deleteEvent.mock.invocationCallOrder[0]).toBeLessThan(getTask.mock.invocationCallOrder[0]);
   });
 
@@ -251,7 +252,7 @@ describe("enableTaskCalendar", () => {
     getTask.mockResolvedValue(makeTask());
 
     expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: true, task: makeTask() });
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
   });
 
   it("count 0 và công việc đã bị xoá → xoá sự kiện vừa tạo, not_found", async () => {
@@ -263,7 +264,7 @@ describe("enableTaskCalendar", () => {
     getTask.mockResolvedValue(null);
 
     expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
   });
 
   it("count 0 vì hạn chót bị xoá đồng thời → xoá sự kiện vừa tạo, no_due_date (không ok với addToCalendar false)", async () => {
@@ -276,7 +277,7 @@ describe("enableTaskCalendar", () => {
 
     expect(await enableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "no_due_date" });
 
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
     expect(deps.deleteEvent.mock.invocationCallOrder[0]).toBeLessThan(getTask.mock.invocationCallOrder[0]);
   });
 
@@ -292,7 +293,7 @@ describe("enableTaskCalendar", () => {
     expect(deps.patchEvent).not.toHaveBeenCalled();
   });
 
-  it("dùng hạn mặc định: upsert và xoá bù không nhận timeout", async () => {
+  it("upsert dùng hạn mặc định, xoá bù dùng hạn đồng bộ", async () => {
     const deps = makeDeps();
     task.findFirst.mockResolvedValueOnce(row()).mockResolvedValueOnce({ calendarEventId: "winnerevent" });
     deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
@@ -303,7 +304,7 @@ describe("enableTaskCalendar", () => {
     await enableTaskCalendar(USER, ID, deps);
 
     expect(deps.upsertEvent.mock.calls[0]).toEqual([USER, null, expectedBody()]);
-    expect(deps.deleteEvent.mock.calls[0]).toEqual([USER, NEW_EVENT]);
+    expect(deps.deleteEvent.mock.calls[0]).toEqual([USER, NEW_EVENT, SYNC_TIMEOUT]);
   });
 
   describe("N2: thua đua vì hạn chót bị xoá đồng thời mà DB vẫn trỏ đúng sự kiện vừa ghi", () => {
@@ -575,7 +576,7 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
     await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
 
     expect(deps.deleteEvent).toHaveBeenCalledTimes(1);
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
     expect(getTask).not.toHaveBeenCalled();
   });
 
@@ -588,7 +589,7 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
 
     await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
 
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0][1]).toEqual({ userId: USER, taskId: ID, op: "enable", error: "Error" });
   });
@@ -616,7 +617,7 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
 
     expect(deps.upsertEvent).toHaveBeenCalledWith(USER, OLD_EVENT, expectedBody());
     expect(deps.deleteEvent).toHaveBeenCalledTimes(1);
-    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
     expect(getTask).not.toHaveBeenCalled();
   });
 });
@@ -1069,7 +1070,7 @@ describe("deleteSpaceWithCalendarEvents", () => {
       select: { id: true, calendarEventId: true },
       take: 2000,
     });
-    expect(deleteSpace).toHaveBeenCalledWith(USER, SPACE);
+    expect(deleteSpace).toHaveBeenCalledWith(USER, SPACE, expect.any(Function));
     expect(task.findMany.mock.invocationCallOrder[0]).toBeLessThan(deleteSpace.mock.invocationCallOrder[0]);
     expect(deleteSpace.mock.invocationCallOrder[0]).toBeLessThan(deps.deleteEvent.mock.invocationCallOrder[0]);
     expect(deps.deleteEvent.mock.calls).toEqual([
@@ -1286,5 +1287,126 @@ describe("deps mặc định (module Google nạp động)", () => {
 
     expect(google.deleteTaskCalendarEvent.mock.calls[0]).toEqual([USER, OLD_EVENT, google.defaultDeps]);
     expect(google.deleteTaskCalendarEvent.mock.calls[0][2]).not.toHaveProperty("totalTimeoutMs");
+  });
+});
+
+describe("xoá không gian trong hạn tổng của request (T066)", () => {
+  const SPACE = "sp1";
+
+  /** 12 sự kiện; mỗi lời gọi xoá tốn `costMs` thật (fake timers), đồng hồ ngân sách đi theo. */
+  async function run(totalMs: number, costMs: number) {
+    vi.useFakeTimers();
+    const deps = makeDeps();
+    deps.deleteEvent.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve({ kind: "ok" }), costMs)),
+    );
+    task.findMany.mockResolvedValue(
+      Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, calendarEventId: `event${i}` })),
+    );
+    deleteSpace.mockResolvedValue(true);
+
+    const pending = withGoogleDeadline(totalMs, undefined, () => deleteSpaceWithCalendarEvents(USER, SPACE, deps));
+    await vi.advanceTimersByTimeAsync(totalMs);
+    await expect(pending).resolves.toBe(true);
+    vi.useRealTimers();
+    return deps.deleteEvent.mock.calls.map((call) => call[2]);
+  }
+
+  it("còn 3 s → hạn mỗi lời gọi 3 s; lô không kịp tính là skipped, không phải failed", async () => {
+    const timeouts = await run(3_000, 2_500);
+
+    expect(timeouts).toEqual(Array(5).fill(3_000));
+    expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ failed: 0, skipped: 7 });
+  });
+
+  it("hạn tổng còn dưới mức tối thiểu → không gọi Google, tất cả skipped", async () => {
+    const timeouts = await run(CALENDAR_BULK_DELETE_MIN_CALL_MS - 1, 0);
+
+    expect(timeouts).toEqual([]);
+    expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ failed: 0, skipped: 12 });
+  });
+});
+
+describe("xoá bù khi bật lịch (R3)", () => {
+  /** Giả lời gọi Google thật: đi qua `runWithDeadline`, nên hạn tổng đã hết thì không gọi gì. */
+  function hangUpsertThenCheckDelete(deps: ReturnType<typeof makeDeps>, outcomes: boolean[]) {
+    deps.deleteEvent.mockImplementation(async () => {
+      const outcome = await runWithDeadline(async () => true, SYNC_TIMEOUT, "quá hạn");
+      outcomes.push(outcome.ok);
+      return { kind: outcome.ok ? "ok" : "error" };
+    });
+  }
+
+  async function runExpired(run: () => Promise<unknown>): Promise<void> {
+    await withGoogleDeadline(0, undefined, run);
+  }
+
+  it.each([
+    ["transaction ném", () => db.$transaction.mockRejectedValueOnce(new Error("db"))],
+    [
+      "thua đua, DB trỏ id khác",
+      () => {
+        task.updateMany.mockResolvedValue({ count: 0 });
+        task.findFirst.mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+      },
+    ],
+    [
+      "hạn chót bị xoá đồng thời",
+      () => {
+        task.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValue({ count: 1 });
+        task.findFirst.mockResolvedValue(row({ calendarEventId: NEW_EVENT, dueDate: null }));
+      },
+    ],
+  ])("%s, hạn tổng đã hết → xoá bù vẫn chạy", async (_name, arrange) => {
+    const deps = makeDeps();
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    const outcomes: boolean[] = [];
+    hangUpsertThenCheckDelete(deps, outcomes);
+    task.findFirst.mockResolvedValueOnce(row());
+    arrange();
+    getTask.mockResolvedValue(makeTask());
+
+    await runExpired(() => enableTaskCalendar(USER, ID, deps).catch(() => undefined));
+
+    expect(outcomes).toEqual([true]);
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
+  });
+
+  it.each(["not_connected", "error"] as const)("xoá bù trả %s → log sự kiện có thể mồ côi", async (kind) => {
+    const deps = makeDeps();
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    deps.deleteEvent.mockResolvedValue({ kind });
+    task.findFirst.mockResolvedValueOnce(row()).mockResolvedValue(row({ calendarEventId: OLD_EVENT }));
+    task.updateMany.mockResolvedValue({ count: 0 });
+    getTask.mockResolvedValue(makeTask());
+
+    await enableTaskCalendar(USER, ID, deps);
+
+    expect(warnSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, taskId: ID, op: "enable", reason: kind });
+  });
+});
+
+describe("patch bù R8 khi bật lịch chạy ngoài hạn tổng (T066)", () => {
+  it("hạn tổng đã hết → vẫn patch tên mới", async () => {
+    const deps = makeDeps();
+    const reread = makeTask({ title: "Tên mới", addToCalendar: true });
+    task.findFirst.mockResolvedValue(row());
+    deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(reread);
+    const outcomes: boolean[] = [];
+    // Như lời gọi Google thật: đi qua `runWithDeadline`, hạn tổng đã hết thì không gọi gì.
+    deps.patchEvent.mockImplementation(async () => {
+      const outcome = await runWithDeadline(async () => true, SYNC_TIMEOUT, "quá hạn");
+      outcomes.push(outcome.ok);
+      return { kind: outcome.ok ? "ok" : "error" };
+    });
+
+    const result = await withGoogleDeadline(0, undefined, () => enableTaskCalendar(USER, ID, deps));
+
+    expect(result).toEqual({ ok: true, task: reread });
+    expect(outcomes).toEqual([true]);
+    expect(deps.patchEvent).toHaveBeenCalledWith(USER, NEW_EVENT, expectedBody("Tên mới"), SYNC_TIMEOUT);
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 });

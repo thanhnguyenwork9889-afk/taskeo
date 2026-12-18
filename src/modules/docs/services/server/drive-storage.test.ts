@@ -16,6 +16,7 @@ import { TokenDecryptError } from "@/core/crypto";
 import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { DRIVE_STORAGE_FIELDS, getDriveStorageQuota } from "./drive-storage";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
 const SECRET_TOKEN = "ya29.SECRET-ACCESS-TOKEN";
@@ -310,5 +311,21 @@ describe("getDriveStorageQuota với defaultDeps", () => {
       kind: "decrypt_failed",
       hint: "Không giải mã được token Google — kiểm tra TOKEN_ENCRYPTION_KEY",
     });
+  });
+});
+
+describe("request bị client bỏ (T066)", () => {
+  it("getDriveStorageQuota: abort → error, không log", async () => {
+    const { drive, get } = fakeDrive();
+    get.mockReturnValue(new Promise<never>(() => {}));
+    const { deps } = fakeDeps(drive);
+    const request = new AbortController();
+
+    const pending = withGoogleDeadline(60_000, request.signal, () => getDriveStorageQuota(USER, deps));
+    await vi.waitFor(() => expect(get).toHaveBeenCalled());
+    request.abort();
+
+    await expect(pending).resolves.toEqual({ status: "error" });
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

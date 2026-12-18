@@ -24,6 +24,7 @@ import type { DocKind } from "@/shared/types/types";
 
 import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { attachDriveShortcut } from "./drive-shortcuts";
+import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
 
 const USER = "user-1";
@@ -460,5 +461,45 @@ describe("attachDriveShortcut — lỗi khác", () => {
 
     await expect(pending).resolves.toEqual({ status: "error" });
     expectSafeSingleLog({ userId: USER, error: "TimeoutError", step: "get" });
+  });
+});
+
+describe("attachDriveShortcut khi hạn tổng sắp hết (T066)", () => {
+  async function attachWithBudget(totalMs: number) {
+    vi.useFakeTimers();
+    const fake = fakeDrive();
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await withGoogleDeadline(totalMs, undefined, () =>
+      attachDriveShortcut(USER, input, fakeDeps(fake.drive).deps),
+    );
+    return { ...fake, result, warnSpy };
+  }
+
+  it("còn dưới 3 s → error, không gọi files.create", async () => {
+    const { result, create, warnSpy } = await attachWithBudget(2_999);
+
+    expect(result).toEqual({ status: "error" });
+    expect(create).not.toHaveBeenCalled();
+    expect(warnSpy.mock.calls).toEqual([["[google/drive] Không còn đủ thời gian để gắn lối tắt", { userId: USER }]]);
+  });
+
+  it("còn đúng 3 s → vẫn gọi files.create", async () => {
+    const { result, create } = await attachWithBudget(3_000);
+
+    expect(result.status).toBe("ok");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("hạn riêng của bước gắn còn dưới 3 s (get + lookup chậm) → không gọi files.create", async () => {
+    vi.useFakeTimers();
+    const { drive, create, list } = fakeDrive();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    list.mockImplementation(async () => {
+      await vi.advanceTimersByTimeAsync(DRIVE_TOTAL_TIMEOUT_MS - 2_999);
+      return { data: { files: [] } };
+    });
+
+    await expect(attachDriveShortcut(USER, input, fakeDeps(drive).deps)).resolves.toEqual({ status: "error" });
+    expect(create).not.toHaveBeenCalled();
   });
 });

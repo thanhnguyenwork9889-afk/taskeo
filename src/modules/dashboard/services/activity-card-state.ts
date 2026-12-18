@@ -65,7 +65,7 @@ const MALFORMED_RESPONSE_MESSAGE = "Dữ liệu trả về không đúng định
 /**
  * Câu giải thích cho khối lỗi, xét theo thứ tự: phản hồi **thành công nhưng sai hình dạng**
  * (`ActivityCardRequestError` với `status < 400`, do `fetchList` ném) → 401 hết phiên →
- * 4xx khác dùng thông điệp của API → còn lại (5xx, lỗi mạng, lỗi lạ) là tạm thời.
+ * 4xx khác dùng thông điệp của API → còn lại (5xx, lỗi mạng, quá hạn chờ, lỗi lạ) là tạm thời.
  * Sai hình dạng vẫn `canRetry: true`: mạng đứt giữa lúc đọc body cũng rơi vào nhánh này
  * (JSON hỏng, status 200) và thử lại thường có ích.
  */

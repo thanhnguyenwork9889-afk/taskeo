@@ -53,7 +53,7 @@ Reviewer đã chạy:
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / bỏ qua: lý do | |
+| R1 | đã sửa / sai: bằng chứng / bỏ theo người dùng (ngày): lý do | |
 
 Kết quả 4 lệnh sau khi sửa:
 
@@ -73,5 +73,4 @@ Vòng 1:
 
 **Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
 
-**Việc để sau:**
--
+**Còn việc dở:** không (luật `.claude/rules/no-deferred-work.md`; việc người dùng cho bỏ ghi "bỏ theo người dùng (ngày): lý do").

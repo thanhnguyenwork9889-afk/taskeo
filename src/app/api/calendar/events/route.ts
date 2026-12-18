@@ -8,6 +8,8 @@ import {
   queryToObject,
 } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   duplicateQueryKeyMessage,
   fail,
@@ -63,6 +65,7 @@ function timeZoneFromQuery(params: URLSearchParams): string {
  * | 401 | 403 error.code = "calendar_not_connected"
  * | 502 Google lỗi / quá hạn | 503.
  * `tz` thiếu / không dùng được / gửi lặp → `DEFAULT_TIME_ZONE`, vẫn 200: `tz` không bao giờ 400.
+ * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
  */
 export async function GET(request: Request): Promise<Response> {
   // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
@@ -82,7 +85,9 @@ export async function GET(request: Request): Promise<Response> {
     const { timeMin, timeMax } = rangeInTimeZone(parsed.data.from, parsed.data.to, timeZone);
 
     const { getCalendarEventsInRange } = await import("@/modules/calendar/server");
-    const result = await getCalendarEventsInRange(viewer.userId, { timeZone, timeMin, timeMax });
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["GET /api/calendar/events"], request.signal, () =>
+      getCalendarEventsInRange(viewer.userId, { timeZone, timeMin, timeMax }),
+    );
 
     switch (result.status) {
       case "ok":

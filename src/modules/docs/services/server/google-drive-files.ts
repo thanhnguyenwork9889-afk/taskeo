@@ -12,7 +12,7 @@ import {
 import type { DocKind } from "@/shared/types/types";
 
 import { runWithDeadline } from "@/core/google/deadline";
-import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
+import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
 
 /**
@@ -43,6 +43,7 @@ export type DriveListResult =
  * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
  * - Lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân
  *   loại và mã HTTP (không bao giờ `message` / `config` / URL / token).
+ * - Client bỏ request (`request.signal` qua `withGoogleDeadline`) → `error`, không log.
  *
  * Không bao giờ ném. Hết hạn (hoặc một `q` lỗi) thì các request còn đang bay bị huỷ; kết quả
  * muộn bị bỏ qua.
@@ -79,7 +80,7 @@ export async function listDriveFiles(
     return outcome.value === null ? { status: "not_connected" } : { status: "ok", files: outcome.value };
   }
   if (isSilentDriveError(classifyDriveError(outcome.error).kind)) return { status: "not_connected" };
-  console.error(LOG_MESSAGE, { userId, ...driveErrorLogFields(outcome.error) });
+  if (!isRequestAbortedError(outcome.error)) console.error(LOG_MESSAGE, { userId, ...driveErrorLogFields(outcome.error) });
   return { status: "error" };
 }
 

@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { updateSpaceInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
+import { googlePhase } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   handleUnexpected,
@@ -12,6 +14,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/spaces/services/server/spaces` và `@/modules/spaces/services/server/space-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 interface SpaceRouteContext {
@@ -62,7 +65,12 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
     if (!parsed.success) return validationError(parsed.error);
 
     const { updateSpace } = await import("@/modules/spaces/server");
-    const space = await updateSpace(viewer.userId, id, parsed.data);
+    const space = await updateSpace(
+      viewer.userId,
+      id,
+      parsed.data,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["PATCH /api/spaces/[id]"]),
+    );
     return space ? ok(space) : notFound();
   } catch (error) {
     return handleUnexpected(error, "PATCH /api/spaces/[id]");
@@ -84,7 +92,12 @@ export async function DELETE(_request: Request, { params }: SpaceRouteContext): 
     if (!isValidRouteId(id)) return notFound();
 
     const { deleteSpaceWithCalendarEvents } = await import("@/modules/spaces/server");
-    const deleted = await deleteSpaceWithCalendarEvents(viewer.userId, id);
+    const deleted = await deleteSpaceWithCalendarEvents(
+      viewer.userId,
+      id,
+      undefined,
+      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/spaces/[id]"]),
+    );
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {
     return handleUnexpected(error, "DELETE /api/spaces/[id]");

@@ -4,21 +4,22 @@ import { Suspense } from "react";
 import { CalendarDays } from "lucide-react";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
-import { ALL_DAY_LABEL } from "@/shared/utils/calendar-events";
+import { eventTimeLabel } from "@/shared/utils/calendar-events";
 import { formatLongToday } from "@/shared/utils/dates";
 import { SAMPLE_EVENTS } from "@/modules/workspace";
-import type { CalendarEvent } from "@/shared/types/types";
+import type { CalendarDayEvent } from "@/shared/types/types";
 import { card, cx } from "@/shared/components/ui/styles";
 import { CalendarConnectPrompt, TodayCalendarError, TodayCalendarSkeleton } from "./today-calendar-states";
 import { useTodayCalendar } from "../hooks/use-today-calendar";
 
 /**
- * Cột giờ: chỉ sự kiện `allDay` in nhãn "Cả ngày". Sự kiện có giờ luôn in giờ bắt đầu,
+ * Cột giờ: sự kiện cả ngày và ngày cuối của sự kiện nhiều ngày in một nhãn (`eventTimeLabel`:
+ * "Cả ngày" / "đến HH:mm"). Sự kiện có giờ còn lại in giờ bắt đầu,
  * còn dòng giờ kết thúc chỉ hiện khi Google trả `end` (thiếu `end` là ca hợp lệ).
  */
-function EventTime({ event }: { event: CalendarEvent }) {
-  if (event.allDay) {
-    return <div className="w-11 shrink-0 pt-2 text-xs font-medium leading-5">{event.start || ALL_DAY_LABEL}</div>;
+function EventTime({ event }: { event: CalendarDayEvent }) {
+  if (event.allDay || event.endsToday) {
+    return <div className="w-11 shrink-0 pt-2 text-xs font-medium leading-5">{eventTimeLabel(event)}</div>;
   }
   return (
     <div className="w-11 shrink-0 pt-2 text-sm font-medium">
@@ -28,7 +29,7 @@ function EventTime({ event }: { event: CalendarEvent }) {
   );
 }
 
-export function EventList({ events }: { events: CalendarEvent[] }) {
+export function EventList({ events }: { events: CalendarDayEvent[] }) {
   if (!events.length) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">

@@ -1,5 +1,7 @@
 import { CALENDAR_EVENTS_NOT_CONNECTED_CODE, NO_DUE_DATE_CODE } from "@/shared/constants/task-codes";
 import { getApiUserId } from "@/core/auth/session";
+import { withGoogleDeadline } from "@/core/google/deadline";
+import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import {
   fail,
   failWithCode,
@@ -10,6 +12,7 @@ import {
   unavailable,
 } from "@/core/http/api-response";
 
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
 // `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) và người chưa đăng nhập (401) không
 // khởi tạo Prisma và không nạp code Google phía server. Hai handler không đọc body.
 //
@@ -51,7 +54,9 @@ export async function PUT(_request: Request, { params }: TaskCalendarRouteContex
     if (!isValidRouteId(id)) return notFound();
 
     const { enableTaskCalendar } = await import("@/modules/tasks/server");
-    const result = await enableTaskCalendar(viewer.userId, id);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["PUT /api/tasks/[id]/calendar"], undefined, () =>
+      enableTaskCalendar(viewer.userId, id),
+    );
     if (result.ok) return ok(result.task);
 
     switch (result.reason) {
@@ -90,7 +95,9 @@ export async function DELETE(_request: Request, { params }: TaskCalendarRouteCon
     if (!isValidRouteId(id)) return notFound();
 
     const { disableTaskCalendar } = await import("@/modules/tasks/server");
-    const result = await disableTaskCalendar(viewer.userId, id);
+    const result = await withGoogleDeadline(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/tasks/[id]/calendar"], undefined, () =>
+      disableTaskCalendar(viewer.userId, id),
+    );
     if (result.ok) return ok(result.task);
 
     switch (result.reason) {

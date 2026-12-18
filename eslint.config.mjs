@@ -137,6 +137,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Worktree của phiên Claude khác nằm trong repo (kèm .next và node_modules riêng): không phải code của cây này.
+    ".claude/worktrees/**",
   ]),
 ]);
 
