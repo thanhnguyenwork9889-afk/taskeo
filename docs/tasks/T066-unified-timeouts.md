@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T066-unified-timeouts` |
 | Tạo từ | `develop` @ `12b7f00` |
-| Trạng thái | 4-review |
+| Trạng thái | 5-fix |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T80** "Hạn chờ (timeout) thống nhất: hạn tổng phía server, fetch phía client, request ghi; truyền request.signal xuống lời gọi Google" (gộp ghi chú T32, T38, T41, T59).
@@ -158,10 +158,22 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-17), gồm ngoạ
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: `layer-reviewer`, `typescript-reviewer`, `security-reviewer`
 
 | # | Mức | File:dòng | Vấn đề | Reviewer |
 |---|---|---|---|---|
+| R1 | HIGH | `api/tasks/[id]/route.ts:113`, `api/spaces/[id]/route.ts:92` | Hạn tổng tính cả thời gian DB trước khi gọi Google: DB chậm thì sự kiện lịch không được xoá và mồ côi vĩnh viễn | TypeScript, bảo mật, layer |
+| R2 | MEDIUM | `modules/tasks/hooks/use-task-files.ts:153` | Lỗi mở Picker (token quá hạn / 502) báo "file có thể đã được gắn" dù chưa gửi gì | TypeScript, layer |
+| R3 | LOW | `tasks/services/server/task-calendar.ts:230,299` | Xoá bù sau khi bật lịch có thể không còn thời gian và không log | bảo mật, TypeScript |
+| R4 | LOW | `docs/services/server/drive-files.ts:297` | `files.create` có thể bắt đầu khi gần hết hạn, Google tạo xong nhưng trả 502 | bảo mật |
+| R5 | LOW | `core/google/client.ts:131` | Lưu token sau refresh không được giữ sống sau response | bảo mật |
+| R6 | LOW | `workspace/store/workspace-api-provider.tsx:144` | Ghi quá hạn: tải lại có thể chạy trước khi server commit; ghi cũ có thể đè ghi mới khi DB rất chậm | TypeScript, bảo mật |
+| R7 | LOW | `docs/services/unlink-drive-file-state.ts:32` | Bỏ gắn nhận 502 (kết quả chưa rõ) không tải lại danh sách | layer |
+| R8 | LOW | `docs/services/invalidate-drive-files.ts:9` | Tải lại sau tạo / gắn quá hạn có thể dùng lại GET gửi trước khi ghi | TypeScript |
+| R9 | LOW | `shared/constants/timeouts.ts:22` | `GET /api/files`: 15 s vừa đúng list 10 s + kiểm đích 5 s, không còn chỗ cho DB | TypeScript |
+| R10 | LOW | `docs/04-architecture.md:228` | Còn ghi "api-envelope không import gì" | layer |
+| R11 | LOW | `docs/06-api.md:25` | `PUT …/calendar` còn ghi "quá 10 s" | layer |
+| R12 | LOW | `docs/04-architecture.md:270` | Ghi chú `useQuickAdd` nằm trong mục `modules/docs` | layer |
 
 ## 5. Fix bug
 
