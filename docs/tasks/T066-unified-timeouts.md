@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `fix/T066-unified-timeouts` |
 | Tạo từ | `develop` @ `12b7f00` |
-| Trạng thái | 3-build |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-17 |
 
 Nguồn: sheet nhiệm vụ, dòng **T80** "Hạn chờ (timeout) thống nhất: hạn tổng phía server, fetch phía client, request ghi; truyền request.signal xuống lời gọi Google" (gộp ghi chú T32, T38, T41, T59).
@@ -121,6 +121,7 @@ server huỷ luôn lời gọi Google đang chạy.
 | P7 | Calendar, dashboard, search dùng helper + predicate; `searchErrorInfo` thêm nhánh quá hạn (hiện báo nhầm "sai định dạng") | `src/modules/calendar/services/{calendar-events-api,calendar-events-state}.ts`, `dashboard/services/{today-calendar-api,activity-card-api}.ts`, `search/services/{search-api,search-state}.ts` (+ test) | `feature-builder` | treo / abort; predicate false; khối lỗi có "Thử lại"; `.test.tsx` lưới lịch: fetch gọi 1 lần (TC1–3) |
 | P8 | Workspace: GET mặc định 15 s; `sendWorkspaceRequest` (cả nhánh 204) hạn 30 s + câu ghi | `src/modules/workspace/store/workspace-api.ts` (+ test), `workspace-api-provider.test.tsx`, `in-flight-writes.test.ts`; provider chỉ khi cần | `api-builder` | PATCH treo 30 s → toast "có thể đã được lưu", invalidate, PATCH sau cùng id được gửi (TC4) |
 | P9 | Tài liệu (hai helper, ALS, bảng hạn, giới hạn Prisma / refresh / `after()`, ngoại lệ badge) + 4 lệnh | `docs/04-architecture.md`, `docs/06-api.md`, file này | tự làm | TC9 |
+| P10 | Việc còn lại: ô "Thêm nhanh" giữ dòng lỗi (role="alert") khi ghi quá hạn (`useQuickAdd` dùng chung); xoá `isTimeoutSignal` không còn nơi gọi; nới `waitFor` lần đầu của test thẻ không gian | `src/modules/workspace/hooks/use-quick-add.ts`, `my-tasks-card.tsx`, `project-tasks.tsx`, `abort-signal.ts`, `spaces-card.hook.test.tsx`, `src/test/expire-at-once.ts` | tự làm | quá hạn → dòng lỗi giữ tới khi sửa ô; 403 không hiện |
 
 Thứ tự: (P1, P2) → (P3, P4a, P4b, P5) → (P6a, P6b, P7, P8) → P9. P3 / P4 cần P2; P4 / P5 cần P1; P6–P8 cần P5.
 
@@ -153,6 +154,7 @@ Duyệt kế hoạch: ☑ người dùng đã duyệt (2026-12-17), gồm ngoạ
 | P6b | `7ec7b60` | quá hạn / abort từng lời gọi, tải lại danh sách; đột biến 10 chỗ đỏ (thêm `use-task-files.ts`: huỷ GET đang chạy trước khi tải lại) | ✅ | ✅ | ✅ 5842 | ✅ |
 | P7 | `477300f` | treo / abort / predicate / khối lỗi; `calendar-view.test.tsx`; đột biến 6 chỗ đỏ | ✅ | ✅ | ✅ 5842 | ✅ |
 | P8 | `de8dd2d` | `workspace-provider-timeout.hook.test.tsx`, `action-error.test.ts` (quá hạn giữ lỗi trong hộp thoại); đột biến đỏ | ✅ | ✅ | ✅ 5842 | ✅ |
+| P10 | `4138695` | 4 ca quick-add (3 đỏ trước khi sửa; đột biến 4 chỗ đỏ). `spaces-card`: 15 lần chạy riêng xanh (~380 ms); chèn trễ 2 s vào số đếm → đỏ với 1 s mặc định, xanh với 4 s (chỉ chậm, không phải race) | ✅ | ✅ | ✅ 5841 | ✅ |
 
 ## 4. Review code
 
