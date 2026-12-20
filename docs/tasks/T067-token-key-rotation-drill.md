@@ -60,8 +60,8 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-20, 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P0–P3, P5, P6 | — (vận hành) | — | — | — | — | — |
-| P4 (sửa script) | `a46a946` | 2 test đối chiếu `Prisma.dmmf` (đỏ trước khi sửa) | xanh | xanh | 5880 | xanh |
-| P7 (docs) | `27adac0` | — | — | — | — | — |
+| P4 (sửa script) | `ea6f99f` | 2 test đối chiếu `Prisma.dmmf` (đỏ trước khi sửa) | xanh | xanh | 5880 | xanh |
+| P7 (docs) | `ad6b112` | — | — | — | — | — |
 
 Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
 - `<host dev>` trong `.env.local` khớp compute của branch `dev` trên Neon console.
@@ -77,7 +77,7 @@ Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
 
 ## 4. Review code
 
-Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (`git diff origin/develop...HEAD` tại `27adac0`). Không có CRITICAL / HIGH.
+Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (`git diff origin/develop...HEAD` tại `ad6b112`). Không có CRITICAL / HIGH.
 
 | # | Mức | File | Vấn đề | Reviewer |
 |---|---|---|---|---|
@@ -96,12 +96,14 @@ Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (`g
 |---|---|---|
 | R1 | chờ người dùng chép khoá rồi xoá file | |
 | R2 | 403 đã giải thích (thiếu scope); thử qua app chờ người dùng đăng nhập | |
-| R3–R7 | đã sửa | commit "address review findings" |
+| R3–R7 | đã sửa | `32aac29` |
 | R8 | đánh dấu sau khi R2 xong | |
+
+Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5881 · build ✅.
 
 ## 6. Review lại
 
-Vòng 1: chờ.
+Vòng 1 (layer + quy ước + TypeScript trên diff bước 5): không có CRITICAL / HIGH / MEDIUM; 2 LOW, đã sửa: tên host dev còn trong lịch sử commit chưa push → viết lại 4 commit của nhiệm vụ để bỏ; thiếu dòng kết quả 4 lệnh và hash ở mục 5.
 
 ## 7. Final
 
