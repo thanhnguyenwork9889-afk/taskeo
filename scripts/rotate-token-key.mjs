@@ -21,7 +21,7 @@
 // chạy chỉ in tên lỗi và mã.
 
 import { PrismaClient } from "@prisma/client";
-import { errorLabel, formatSummary, rotateAccounts, rotationExitCode, validateRotationEnv } from "../src/core/ops/token-key-rotation.mts";
+import { errorLabel, formatSummary, rotateAccountTable, rotationExitCode, validateRotationEnv } from "../src/core/ops/token-key-rotation.mts";
 
 async function main() {
   let settings;
@@ -40,17 +40,7 @@ async function main() {
   let prisma;
   try {
     prisma = new PrismaClient();
-    const rows = await prisma.account.findMany({
-      select: { id: true, access_token: true, refresh_token: true, id_token: true },
-    });
-    const summary = await rotateAccounts(
-      rows,
-      { current, previous },
-      {
-        apply,
-        updateRow: async (where, data) => (await prisma.account.updateMany({ where, data })).count,
-      },
-    );
+    const summary = await rotateAccountTable(prisma.account, { current, previous }, { apply });
     console.log(formatSummary(summary, { apply }));
     process.exitCode = rotationExitCode(summary);
   } finally {

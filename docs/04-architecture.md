@@ -163,7 +163,7 @@ Giới hạn đã biết:
 - **`core/db.ts`** — Prisma client
 - **`core/crypto.ts`** — Mã hoá token Google (AES-256-GCM): đọc TOKEN_ENCRYPTION_KEY, giải mã thử thêm TOKEN_ENCRYPTION_KEY_PREVIOUS (T047)
 - **`core/token-cipher.mts`** — Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng
-- **`core/ops/token-key-rotation.mts`** — Logic thuần của scripts/rotate-token-key.mjs (phân loại khoá, kế hoạch ghi có điều kiện)
+- **`core/ops/token-key-rotation.mts`** — Logic thuần của scripts/rotate-token-key.mjs (phân loại khoá, kế hoạch ghi có điều kiện theo khoá chính ghép; đọc / ghi qua bảng Account truyền vào, chỉ `import type` Prisma)
 - **`core/ops/migration-safety.mts`** — Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
 - **`core/ops/vercel-build-plan.mts`** — Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)
 - **`core/http/api-response.ts`** — Phản hồi API dạng { data, error }, đọc JSON, lỗi 400/401/503/500, isValidRouteId (1–64 ký tự, không NUL), duplicateQueryKeyMessage

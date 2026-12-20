@@ -1,13 +1,15 @@
 // Logic thuần của script đổi khoá token (T047): kiểm tra môi trường, phân loại từng giá trị,
-// lập kế hoạch mã hoá lại và tóm tắt kết quả. Phần I/O (argv, Prisma, in ra) nằm ở
-// `scripts/rotate-token-key.mjs`; file này không chạm DB nên test được bằng writer giả.
+// lập kế hoạch mã hoá lại và tóm tắt kết quả. Phần I/O (argv, tạo PrismaClient, in ra) nằm ở
+// `scripts/rotate-token-key.mjs`; file này chỉ chạm DB qua `AccountTable` truyền vào nên test được
+// bằng bảng giả. Mọi tên cột gửi cho Prisma khai ở đây, vì `tsc` không kiểm file `.mjs`.
 //
 // Ràng buộc giống `token-cipher.mts`: script Node import thẳng file này (type stripping, Node 24),
 // nên đuôi `.mts`, chỉ import `./token-cipher.mts` và `node:*`, không `server-only`, không `@/`,
-// không Prisma, không đọc process.env (env truyền vào qua tham số), chỉ dùng cú pháp TS xoá được.
+// Prisma chỉ được `import type` (bị xoá lúc chạy), không đọc process.env (env truyền vào qua tham số), chỉ dùng cú pháp TS xoá được.
 //
 // An toàn: không hàm nào trả hay ném message chứa token, khoá, ciphertext hay DATABASE_URL đầy đủ;
 // chỉ có số đếm và `host` của database.
+import type { Account, Prisma } from "@prisma/client";
 import { decryptWithKey, encryptWithKey, parseKey } from "../token-cipher.mts";
 
 export const TOKEN_COLUMNS = ["access_token", "refresh_token", "id_token"] as const;
@@ -18,11 +20,21 @@ const CIPHER_KINDS: readonly CipherKind[] = ["empty", "current", "previous", "un
 
 export type RotationKeys = { current: Buffer; previous: Buffer };
 
-export type AccountRow = { id: string } & Record<TokenColumn, string | null>;
+/** Cột đọc từ bảng Account: khoá chính ghép (model không có `id`) và ba cột token. */
+export const ACCOUNT_SELECT = {
+  provider: true,
+  providerAccountId: true,
+  access_token: true,
+  refresh_token: true,
+  id_token: true,
+} as const satisfies Prisma.AccountSelect;
+
+export type AccountKey = Pick<Account, "provider" | "providerAccountId">;
+export type AccountRow = Pick<Account, keyof typeof ACCOUNT_SELECT>;
 
 export type RowPlan = {
-  id: string;
-  /** Ciphertext cũ của các cột sẽ đổi (điều kiện cho UPDATE có điều kiện, chưa gồm `id`). */
+  key: AccountKey;
+  /** Ciphertext cũ của các cột sẽ đổi (điều kiện cho UPDATE có điều kiện, chưa gồm khoá chính). */
   where: Partial<Record<TokenColumn, string>>;
   /** Ciphertext mới (khoá hiện tại) cho các cột đó. */
   data: Partial<Record<TokenColumn, string>>;
@@ -44,10 +56,15 @@ export type RotationSummary = {
   remainingPrevious: number;
 };
 
-export type UpdateRow = (
-  where: { id: string } & Partial<Record<TokenColumn, string>>,
-  data: Partial<Record<TokenColumn, string>>,
-) => Promise<number>;
+type UpdateWhere = AccountKey & Partial<Record<TokenColumn, string>>;
+
+export type UpdateRow = (where: UpdateWhere, data: Partial<Record<TokenColumn, string>>) => Promise<number>;
+
+/** Phần của `prisma.account` mà script dùng. */
+export type AccountTable = {
+  findMany: (args: { select: typeof ACCOUNT_SELECT }) => Promise<AccountRow[]>;
+  updateMany: (args: { where: UpdateWhere; data: Partial<Record<TokenColumn, string>> }) => Promise<{ count: number }>;
+};
 
 const HOSTNAME_PATTERN = /^[a-z0-9.-]+$/;
 
@@ -159,7 +176,8 @@ export function planRow(
     data[column] = encryptWithKey(plain, keys.current);
   }
   if (Object.keys(data).length === 0) return { kinds, plan: null };
-  return { kinds, plan: { id: row.id, where, data } };
+  const key = { provider: row.provider, providerAccountId: row.providerAccountId };
+  return { kinds, plan: { key, where, data } };
 }
 
 function emptyCounts(): Record<TokenColumn, Record<CipherKind, number>> {
@@ -176,7 +194,7 @@ export function errorLabel(error: unknown): string {
 }
 
 /**
- * Duyệt từng dòng; khi `apply` thì gọi `updateRow({ id, ...ciphertextCũ }, dữLiệuMới)` và nhận số
+ * Duyệt từng dòng; khi `apply` thì gọi `updateRow({ ...khoáChính, ...ciphertextCũ }, dữLiệuMới)` và nhận số
  * dòng bị ảnh hưởng (như `updateMany().count`). Dry-run không gọi `updateRow`. Lỗi của một dòng
  * được đếm vào `failed` rồi tiếp tục dòng khác.
  */
@@ -204,7 +222,7 @@ export async function rotateAccounts(
     rowsToRotate += 1;
     if (!options.apply) continue;
     try {
-      const affected = await options.updateRow({ id: plan.id, ...plan.where }, plan.data);
+      const affected = await options.updateRow({ ...plan.key, ...plan.where }, plan.data);
       if (affected > 0) {
         written += 1;
         previousWritten += Object.keys(plan.data).length;
@@ -228,6 +246,19 @@ export async function rotateAccounts(
     errorLabels,
     remainingPrevious: previousTotal - previousWritten,
   };
+}
+
+/** Đọc bảng Account rồi chạy `rotateAccounts`, ghi bằng `updateMany` có điều kiện. */
+export async function rotateAccountTable(
+  table: AccountTable,
+  keys: RotationKeys,
+  options: { apply: boolean },
+): Promise<RotationSummary> {
+  const rows = await table.findMany({ select: ACCOUNT_SELECT });
+  return rotateAccounts(rows, keys, {
+    apply: options.apply,
+    updateRow: async (where, data) => (await table.updateMany({ where, data })).count,
+  });
 }
 
 function undecryptableTotal(summary: RotationSummary): number {

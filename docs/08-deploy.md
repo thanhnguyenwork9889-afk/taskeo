@@ -178,9 +178,16 @@ Production (người dùng tự làm; Claude không nhập secret). Khoá luôn 
 
 Dev (khoá trong `.env.local`, Neon `dev`):
 
+- **Trước khi bắt đầu:** tắt mọi `next dev` (kể cả ở worktree khác): server đang chạy giữ biến cũ. Cửa sổ PowerShell chạy lệnh không được còn `DATABASE_URL`, `TOKEN_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY_PREVIOUS` (ví dụ sót lại từ lần chạy production ở bước 4): biến có sẵn **đè lên** `--env-file` và `.env.local`, script và app dùng nhầm mà không báo. Kiểm:
+  ```powershell
+  Get-ChildItem Env:DATABASE_URL, Env:TOKEN_ENCRYPTION_KEY* -ErrorAction SilentlyContinue | Select-Object Name
+  ```
+  Không in tên nào là được.
+- Worktree khác có `.env.local` riêng cùng trỏ Neon `dev`: đổi `TOKEN_ENCRYPTION_KEY` ở đó luôn, nếu không nó ghi token bằng khoá cũ và không đọc được token mới.
 - Bước 2 làm trong `.env.local`: thêm dòng `TOKEN_ENCRYPTION_KEY_PREVIOUS` (khoá cũ), sửa `TOKEN_ENCRYPTION_KEY`.
 - Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs`, rồi thêm `--apply --expect-host=<host>` (host Neon `dev`, ở dòng `Database:`).
 - Bước 6: xoá `TOKEN_ENCRYPTION_KEY_PREVIOUS` khỏi `.env.local`.
+- Chỗ nào ở trên ghi **Redeploy** thì trên dev là khởi động lại `next dev`.
 
 ### Ca sự cố
 

@@ -1,15 +1,19 @@
 import { randomBytes } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { decryptWithKey, encryptWithKey } from "@/core/token-cipher.mts";
 import {
+  ACCOUNT_SELECT,
   classify,
   formatSummary,
   planRow,
   rotateAccounts,
+  rotateAccountTable,
   rotationExitCode,
   validateRotationEnv,
   type AccountRow,
+  type AccountTable,
   type RotationKeys,
   type UpdateRow,
 } from "./token-key-rotation.mts";
@@ -25,7 +29,14 @@ const encCurrent = (plain: string) => encryptWithKey(plain, currentKey);
 const encPrevious = (plain: string) => encryptWithKey(plain, previousKey);
 
 function row(overrides: Partial<AccountRow> = {}): AccountRow {
-  return { id: "acc1", access_token: null, refresh_token: null, id_token: null, ...overrides };
+  return {
+    provider: "google",
+    providerAccountId: "acc1",
+    access_token: null,
+    refresh_token: null,
+    id_token: null,
+    ...overrides,
+  };
 }
 
 describe("classify", () => {
@@ -60,7 +71,7 @@ describe("planRow", () => {
     expect(plan).not.toBeNull();
     expect(Object.keys(plan!.data)).toEqual(["refresh_token"]);
     expect(plan!.where).toEqual({ refresh_token: oldRefresh });
-    expect(plan!.id).toBe("acc1");
+    expect(plan!.key).toEqual({ provider: "google", providerAccountId: "acc1" });
     expect(decryptWithKey(plan!.data.refresh_token!, currentKey)).toBe("refresh-plain");
     expect(kinds).toEqual({ access_token: "current", refresh_token: "previous", id_token: "undecryptable" });
   });
@@ -87,7 +98,9 @@ describe("planRow", () => {
 /** "DB" giả có trạng thái: UPDATE có điều kiện trên mảng rows. */
 function fakeDb(store: AccountRow[]): UpdateRow {
   return async (where, data) => {
-    const target = store.find((r) => r.id === where.id);
+    const target = store.find(
+      (r) => r.provider === where.provider && r.providerAccountId === where.providerAccountId,
+    );
     if (!target) return 0;
     for (const column of ["access_token", "refresh_token", "id_token"] as const) {
       const expected = where[column];
@@ -100,9 +113,9 @@ function fakeDb(store: AccountRow[]): UpdateRow {
 
 describe("rotateAccounts", () => {
   const rows = (): AccountRow[] => [
-    row({ id: "a", access_token: encPrevious("a1"), refresh_token: encPrevious("a2"), id_token: encCurrent("a3") }),
-    row({ id: "b", access_token: encCurrent("b1"), refresh_token: null }),
-    row({ id: "c", refresh_token: encryptWithKey("c", thirdKey) }),
+    row({ providerAccountId: "a", access_token: encPrevious("a1"), refresh_token: encPrevious("a2"), id_token: encCurrent("a3") }),
+    row({ providerAccountId: "b", access_token: encCurrent("b1"), refresh_token: null }),
+    row({ providerAccountId: "c", refresh_token: encryptWithKey("c", thirdKey) }),
   ];
 
   it("dry-run never calls updateRow but reports the work", async () => {
@@ -128,7 +141,7 @@ describe("rotateAccounts", () => {
 
     expect(updateRow).toHaveBeenCalledTimes(1);
     const [where, data] = updateRow.mock.calls[0]!;
-    expect(where).toEqual({ id: "a", access_token: input[0]!.access_token, refresh_token: input[0]!.refresh_token });
+    expect(where).toEqual({ provider: "google", providerAccountId: "a", access_token: input[0]!.access_token, refresh_token: input[0]!.refresh_token });
     expect(decryptWithKey(data.access_token!, currentKey)).toBe("a1");
     expect(decryptWithKey(data.refresh_token!, currentKey)).toBe("a2");
     expect(summary.written).toBe(1);
@@ -164,22 +177,22 @@ describe("rotateAccounts (edge cases)", () => {
     const oldAccess = encPrevious("a");
     const newRefresh = encCurrent("r");
     const updateRow = vi.fn<UpdateRow>(async () => 1);
-    const store = [row({ id: "m", access_token: oldAccess, refresh_token: newRefresh, id_token: "garbage" })];
+    const store = [row({ providerAccountId: "m", access_token: oldAccess, refresh_token: newRefresh, id_token: "garbage" })];
     await rotateAccounts(store, keys, { apply: true, updateRow });
     const [where, data] = updateRow.mock.calls[0]!;
-    expect(where).toEqual({ id: "m", access_token: oldAccess });
+    expect(where).toEqual({ provider: "google", providerAccountId: "m", access_token: oldAccess });
     expect(Object.keys(data)).toEqual(["access_token"]);
   });
 
   it("counts a throwing updateRow as failed, keeps going and never exposes the message", async () => {
     const store = [
-      row({ id: "a", access_token: encPrevious("1") }),
-      row({ id: "b", access_token: encPrevious("2") }),
-      row({ id: "c", access_token: encPrevious("3") }),
+      row({ providerAccountId: "a", access_token: encPrevious("1") }),
+      row({ providerAccountId: "b", access_token: encPrevious("2") }),
+      row({ providerAccountId: "c", access_token: encPrevious("3") }),
     ];
     const inner = fakeDb(store);
     const updateRow: UpdateRow = async (where, data) => {
-      if (where.id === "b") throw Object.assign(new Error("secret-url postgresql://u:pw@h/db"), { code: "P1001" });
+      if (where.providerAccountId === "b") throw Object.assign(new Error("secret-url postgresql://u:pw@h/db"), { code: "P1001" });
       return inner(where, data);
     };
     const summary = await rotateAccounts(store, keys, { apply: true, updateRow });
@@ -196,9 +209,9 @@ describe("rotateAccounts (edge cases)", () => {
   });
 
   it("partial write (one row count 0) leaves remainingPrevious and exit code 2", async () => {
-    const store = [row({ id: "a", access_token: encPrevious("1") }), row({ id: "b", access_token: encPrevious("2") })];
+    const store = [row({ providerAccountId: "a", access_token: encPrevious("1") }), row({ providerAccountId: "b", access_token: encPrevious("2") })];
     const inner = fakeDb(store);
-    const updateRow: UpdateRow = async (where, data) => (where.id === "b" ? 0 : inner(where, data));
+    const updateRow: UpdateRow = async (where, data) => (where.providerAccountId === "b" ? 0 : inner(where, data));
     const summary = await rotateAccounts(store, keys, { apply: true, updateRow });
     expect(summary.remainingPrevious).toBe(1);
     expect(summary.skippedConcurrent).toBe(1);
@@ -207,8 +220,8 @@ describe("rotateAccounts (edge cases)", () => {
 
   it("stateful fake DB: apply then rerun finds nothing and exits 0", async () => {
     const store = [
-      row({ id: "a", access_token: encPrevious("1"), refresh_token: encPrevious("2") }),
-      row({ id: "b", id_token: encPrevious("3") }),
+      row({ providerAccountId: "a", access_token: encPrevious("1"), refresh_token: encPrevious("2") }),
+      row({ providerAccountId: "b", id_token: encPrevious("3") }),
     ];
     const first = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
     expect(first.written).toBe(2);
@@ -220,7 +233,7 @@ describe("rotateAccounts (edge cases)", () => {
   });
 
   it("mistaken key (everything undecryptable): no 'can remove' sentence, exit code 2 in both modes", async () => {
-    const store = [row({ id: "a", access_token: encryptWithKey("x", thirdKey), refresh_token: encryptWithKey("y", thirdKey) })];
+    const store = [row({ providerAccountId: "a", access_token: encryptWithKey("x", thirdKey), refresh_token: encryptWithKey("y", thirdKey) })];
     for (const apply of [false, true]) {
       const summary = await rotateAccounts(store, keys, { apply, updateRow: fakeDb(store) });
       const text = formatSummary(summary, { apply });
@@ -241,6 +254,61 @@ describe("rotateAccounts (edge cases)", () => {
       updateRow: async () => 1,
     });
     expect(rotationExitCode(clean)).toBe(0);
+  });
+});
+
+// Lỗi T067: script select `id`, cột không có trên Account (PrismaClientValidationError khi chạy thật).
+// Đối chiếu mọi tên cột mà script gửi cho Prisma với DMMF sinh từ prisma/schema.prisma.
+describe("rotateAccountTable against the real Account model", () => {
+  it("the real prisma.account delegate satisfies AccountTable (checked by typecheck)", () => {
+    expectTypeOf<PrismaClient["account"]>().toExtend<AccountTable>();
+  });
+
+  const model = Prisma.dmmf.datamodel.models.find((m) => m.name === "Account")!;
+  const columns: string[] = model.fields.filter((f) => f.kind !== "object").map((f) => f.name);
+  const primaryKey = [...model.primaryKey!.fields];
+
+  function fakeTable(store: AccountRow[]) {
+    const update = fakeDb(store);
+    const findMany = vi.fn<AccountTable["findMany"]>(async () => store.map((r) => ({ ...r })));
+    const updateMany = vi.fn<AccountTable["updateMany"]>(async ({ where, data }) => ({
+      count: await update(where, data),
+    }));
+    return { findMany, updateMany };
+  }
+
+  const stored = (): AccountRow[] => [
+    row({ access_token: encPrevious("1"), refresh_token: encPrevious("2"), id_token: encPrevious("3") }),
+    row({ provider: "github", access_token: encPrevious("4") }),
+  ];
+
+  it("selects only real columns, including the whole primary key", async () => {
+    const table = fakeTable(stored());
+    await rotateAccountTable(table, keys, { apply: false });
+
+    expect(table.findMany).toHaveBeenCalledExactlyOnceWith({ select: ACCOUNT_SELECT });
+    const selected = Object.keys(ACCOUNT_SELECT);
+    expect(columns).toEqual(expect.arrayContaining(selected));
+    expect(selected).toEqual(expect.arrayContaining(primaryKey));
+    expect(table.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("updates by the primary key plus the old ciphertext, using only real columns", async () => {
+    const store = stored();
+    const before = store.map((r) => ({ ...r }));
+    const table = fakeTable(store);
+    const summary = await rotateAccountTable(table, keys, { apply: true });
+
+    expect(summary.written).toBe(2);
+    expect(table.updateMany).toHaveBeenCalledTimes(2);
+    for (const [index, [{ where, data }]] of table.updateMany.mock.calls.entries()) {
+      expect(Object.keys(where).sort()).toEqual([...primaryKey, ...Object.keys(data)].sort());
+      expect(columns).toEqual(expect.arrayContaining([...Object.keys(where), ...Object.keys(data)]));
+      for (const [column, value] of Object.entries(where)) {
+        expect(value).toBe(before[index]![column as keyof AccountRow]);
+      }
+    }
+    expect(decryptWithKey(store[1]!.access_token!, currentKey)).toBe("4");
   });
 });
 
@@ -369,7 +437,7 @@ describe("formatSummary", () => {
     const plainTokens = ["plain-access-token", "plain-refresh-token"];
     const oldAccess = encPrevious(plainTokens[0]!);
     const oldRefresh = encPrevious(plainTokens[1]!);
-    const input = [row({ id: "a", access_token: oldAccess, refresh_token: oldRefresh })];
+    const input = [row({ providerAccountId: "a", access_token: oldAccess, refresh_token: oldRefresh })];
     const summary = await rotateAccounts(input, keys, { apply: true, updateRow: async () => 1 });
 
     const text = formatSummary(summary, { apply: true });
