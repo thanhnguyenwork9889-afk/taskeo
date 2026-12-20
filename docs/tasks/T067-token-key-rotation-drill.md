@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T067-token-key-rotation-drill` |
 | Tạo từ | `develop` @ `4271a80` |
-| Trạng thái | 2-plan |
+| Trạng thái | 4-review |
 | Ngày tạo | 2026-12-20 |
 
 Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev".
@@ -15,7 +15,7 @@ Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTIO
 
 **Phạm vi:**
 - Đổi `TOKEN_ENCRYPTION_KEY` trong `.env.local`, mã hoá lại token trên Neon `dev`, bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS`.
-- Sửa mọi chỗ tài liệu / script lệch so với lúc chạy thật.
+- Sửa mọi chỗ tài liệu / script lệch so với lúc chạy thật. Chạy thật lộ lỗi: script chọn cột `id` không có trong bảng `Account` (khoá chính `provider` + `providerAccountId`) nên chưa từng chạy được → sửa trong task này.
 
 **Ngoài phạm vi:**
 - Đổi khoá production.
@@ -34,7 +34,7 @@ Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTIO
 
 ## 2. Kế hoạch từng phần
 
-Diễn tập vận hành, không đổi code chạy. Thời gian dự kiến 30–45 phút, trong đó người dùng thao tác khoảng 15–20 phút.
+Diễn tập vận hành; code chạy của app không đổi (chỉ script đổi khoá và logic của nó, sửa lỗi phát hiện ở P4). Thời gian dự kiến 30–45 phút, trong đó người dùng thao tác khoảng 15–20 phút.
 
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
@@ -53,13 +53,24 @@ Rủi ro / phụ thuộc:
 - Giữ khoá cũ trong trình quản lý mật khẩu: khôi phục điểm PITR / branch Neon `dev` trước P5 cần nó. Muốn quay lui sau P5: đặt lại khoá cũ vào `TOKEN_ENCRYPTION_KEY`, khoá mới vào `TOKEN_ENCRYPTION_KEY_PREVIOUS`, chạy lại script.
 - Không in khoá hay chuỗi kết nối; Claude không mở `.env.local`.
 
-Duyệt kế hoạch: ☑ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-20, giao Claude làm cả các bước của người dùng) · ☐ bỏ qua (`--yes`)
 
 ## 3. Thực hiện + kiểm thử
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| P0–P3, P5, P6 | — (vận hành) | — | — | — | — | — |
+| P4 (sửa script) | `a46a946` | 2 test đối chiếu `Prisma.dmmf` (đỏ trước khi sửa) | | | | |
+
+Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
+- Host `<host dev>` khớp compute của branch `dev` trên Neon console.
+- Khoá cũ / mới lưu ở `.env.keys-backup.local` (gitignore) để người dùng chép vào trình quản lý mật khẩu.
+- Trước đổi khoá (script chỉ đọc, gọi Google trực tiếp): 2 tài khoản, giải mã + refresh được; Drive 200, 200; Calendar 403, 200.
+- Dry-run đầu lỗi `PrismaClientValidationError` (lỗi cột `id`). Sau khi sửa: khoá cũ 6, không giải mã được 0, thoát mã 2.
+- `--apply`: ghi 2 dòng, thoát 0; dry-run lại: khoá mới 6, khoá cũ 0.
+- Bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS`, gọi lại Google chỉ bằng khoá mới: kết quả giống hệt trước.
+- Thời gian phần vận hành, kể cả sửa script: chưa tới 15 phút.
+- `DIRECT_URL` để trống script vẫn chạy.
 
 ## 4. Review code
 
