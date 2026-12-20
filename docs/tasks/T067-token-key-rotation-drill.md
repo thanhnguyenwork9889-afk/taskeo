@@ -23,10 +23,10 @@ Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTIO
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
 - [x] Host của `DATABASE_URL` được người dùng xác nhận là branch `dev` trên Neon trước khi ghi.
-- [ ] Khoá cũ và khoá mới đã được người dùng cất ở trình quản lý mật khẩu; không khoá nào xuất hiện trong chat, log hay git.
+- [x] Khoá cũ và khoá mới đã được người dùng cất ở trình quản lý mật khẩu; không khoá nào xuất hiện trong chat, log hay git.
 - [x] Dry-run đầu: số giá trị khoá cũ > 0, "không giải mã được" được ghi lại.
 - [x] `--apply --expect-host=…` chạy xong; dry-run sau đó còn 0 giá trị khoá cũ, thoát mã 0 (hoặc giải thích được từng giá trị còn lại).
-- [ ] Sau khi bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS` và khởi động lại dev server: Drive và Calendar chạy, không phải kết nối Google lại.
+- [ ] Sau khi bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS` và khởi động lại dev server: Drive và Calendar chạy, không phải kết nối Google lại. — Drive: đạt trong app và qua script. Calendar: đạt qua script (tài khoản có quyền lịch trả 200); chưa thử trong app, chờ người dùng quyết.
 - [x] File nhiệm vụ ghi thời gian chạy thật và mọi chỗ lệch.
 - [x] 4 lệnh (typecheck, lint, test, build) xanh.
 
@@ -73,7 +73,8 @@ Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
 - Thời gian phần vận hành, kể cả sửa script: chưa tới 15 phút.
 - `DIRECT_URL` để trống script vẫn chạy.
 - Calendar 403 ở một tài khoản: tài khoản đó chưa cấp scope Calendar (đọc cột `scope`), có từ trước.
-- Chưa thử qua giao diện app: trình duyệt tích hợp chưa đăng nhập Taskeo (chờ người dùng).
+- Người dùng đăng nhập ở trình duyệt tích hợp (sau khi đổi khoá): trang Kho lưu trữ hiện tài liệu thật, `/api/files`, `/api/files/counts`, `/api/drive/storage` đều 200. Lần đăng nhập này mới hơn việc đổi khoá, nên bằng chứng "không phải kết nối lại" là lần gọi Google bằng script trước đó. Tài khoản này chưa cấp quyền lịch nên thẻ Lịch hiện lời mời kết nối.
+- Người dùng xác nhận đã chép khoá (2026-12-20); `.env.keys-backup.local` đã xoá.
 
 ## 4. Review code
 
@@ -94,8 +95,8 @@ Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (`g
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | chờ người dùng chép khoá rồi xoá file | |
-| R2 | 403 đã giải thích (thiếu scope); thử qua app chờ người dùng đăng nhập | |
+| R1 | đã sửa: người dùng xác nhận đã chép khoá, file đã xoá | — |
+| R2 | 403 đã giải thích (thiếu scope); Drive đã thử qua app; Calendar trong app chờ người dùng quyết | |
 | R3–R7 | đã sửa | `32aac29` |
 | R8 | đánh dấu sau khi R2 xong | |
 
