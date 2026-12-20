@@ -35,7 +35,7 @@ Nguồn: sheet nhiệm vụ, dòng **T74**.
 - [x] Test cho logic của script (phân loại từng giá trị: khoá mới / khoá cũ / không giải mã được / rỗng; dữ liệu cần ghi): dry-run không ghi gì; `--apply` chỉ ghi giá trị dùng khoá cũ, với điều kiện ciphertext cũ; chạy lần hai không còn gì để ghi; thiếu một khoá hoặc hai khoá trùng nhau → dừng trước khi chạm DB.
 - [x] Script không in token, khoá, ciphertext hay chuỗi kết nối đầy đủ (đọc code + test đầu ra).
 - [x] `docs/08-deploy.md` có mục quy trình cất khoá + đổi khoá + ca mất khoá; `docs/01-environment.md` và các `.env*.example` có biến mới (để trống, ghi chú); `docs/02-google-cloud.md` trỏ "khôi phục khoá cũ" về mục đó; `docs/04-architecture.md` ghi script mới và hành vi khoá cũ của `crypto.ts`.
-- [ ] **chờ PR** — Kiểm tay trên dev (người dùng đặt biến): đổi khoá dev theo tài liệu, chạy script trên Neon `dev`, Drive / Calendar vẫn chạy mà không phải kết nối Google lại.
+- [x] Kiểm tay trên dev (người dùng đặt biến): đổi khoá dev theo tài liệu, chạy script trên Neon `dev`, Drive / Calendar vẫn chạy mà không phải kết nối Google lại. Đạt ở [T067](T067-token-key-rotation-drill.md) (2026-12-20); script phải sửa lỗi cột `id` mới chạy được. Không còn bước Environment Preview (đã bỏ ở T063).
 - [x] 4 lệnh (typecheck, lint, test, build) xanh.
 
 **Tài liệu bị ảnh hưởng:** 01 môi trường · 02 Google · 04 kiến trúc · 08 deploy
