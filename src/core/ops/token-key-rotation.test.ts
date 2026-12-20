@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { decryptWithKey, encryptWithKey } from "@/core/token-cipher.mts";
 import {
@@ -260,6 +260,10 @@ describe("rotateAccounts (edge cases)", () => {
 // Lỗi T067: script select `id`, cột không có trên Account (PrismaClientValidationError khi chạy thật).
 // Đối chiếu mọi tên cột mà script gửi cho Prisma với DMMF sinh từ prisma/schema.prisma.
 describe("rotateAccountTable against the real Account model", () => {
+  it("the real prisma.account delegate satisfies AccountTable (checked by typecheck)", () => {
+    expectTypeOf<PrismaClient["account"]>().toExtend<AccountTable>();
+  });
+
   const model = Prisma.dmmf.datamodel.models.find((m) => m.name === "Account")!;
   const columns: string[] = model.fields.filter((f) => f.kind !== "object").map((f) => f.name);
   const primaryKey = [...model.primaryKey!.fields];

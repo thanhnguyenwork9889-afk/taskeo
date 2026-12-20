@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T067-token-key-rotation-drill` |
 | Tạo từ | `develop` @ `4271a80` |
-| Trạng thái | 4-review |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-20 |
 
 Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev".
@@ -22,15 +22,15 @@ Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTIO
 - Siết mã hoá (base64, AAD, `hostaddr`, chia lô): dòng sheet T123.
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
-- [ ] Host của `DATABASE_URL` được người dùng xác nhận là branch `dev` trên Neon trước khi ghi.
+- [x] Host của `DATABASE_URL` được người dùng xác nhận là branch `dev` trên Neon trước khi ghi.
 - [ ] Khoá cũ và khoá mới đã được người dùng cất ở trình quản lý mật khẩu; không khoá nào xuất hiện trong chat, log hay git.
-- [ ] Dry-run đầu: số giá trị khoá cũ > 0, "không giải mã được" được ghi lại.
-- [ ] `--apply --expect-host=…` chạy xong; dry-run sau đó còn 0 giá trị khoá cũ, thoát mã 0 (hoặc giải thích được từng giá trị còn lại).
+- [x] Dry-run đầu: số giá trị khoá cũ > 0, "không giải mã được" được ghi lại.
+- [x] `--apply --expect-host=…` chạy xong; dry-run sau đó còn 0 giá trị khoá cũ, thoát mã 0 (hoặc giải thích được từng giá trị còn lại).
 - [ ] Sau khi bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS` và khởi động lại dev server: Drive và Calendar chạy, không phải kết nối Google lại.
-- [ ] File nhiệm vụ ghi thời gian chạy thật và mọi chỗ lệch.
-- [ ] 4 lệnh (typecheck, lint, test, build) xanh.
+- [x] File nhiệm vụ ghi thời gian chạy thật và mọi chỗ lệch.
+- [x] 4 lệnh (typecheck, lint, test, build) xanh.
 
-**Tài liệu bị ảnh hưởng:** 08 deploy (nếu chạy thật lộ chỗ lệch) · không tài liệu nào khác
+**Tài liệu bị ảnh hưởng:** 04 kiến trúc (mô tả module đổi khoá) · 08 deploy (biến thể Dev)
 
 ## 2. Kế hoạch từng phần
 
@@ -39,10 +39,10 @@ Diễn tập vận hành; code chạy của app không đổi (chỉ script đ�
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
 | P0 | Tắt mọi `next dev` (kể cả ở worktree khác); cửa sổ shell không còn sẵn `TOKEN_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY_PREVIOUS`, `DATABASE_URL` (biến có sẵn đè lên file env); bảng Account trên dev có ít nhất một tài khoản Google đã kết nối | — | Claude (kết nối Google: người dùng) | Không |
-| P1 | Xác nhận host `<host dev>` là branch `dev` trên Neon | — | người dùng | Không |
+| P1 | Xác nhận `<host dev>` là branch `dev` trên Neon | — | người dùng | Không |
 | P2 | Sinh khoá mới vào clipboard (docs 08 mục 8 bước 1), cất vào trình quản lý mật khẩu; mục khoá cũ đổi tên "· cũ" và đối chiếu vài ký tự cuối | — | người dùng | Không |
 | P3 | Thêm `TOKEN_ENCRYPTION_KEY_PREVIOUS` = khoá cũ, sửa `TOKEN_ENCRYPTION_KEY` = khoá mới; khởi động lại dev server; thử Drive / Calendar | `.env.local` | người dùng sửa; Claude chỉ kiểm tên biến và độ dài 32 byte | Không |
-| P4 | Dry-run `node --env-file=.env.local scripts/rotate-token-key.mjs`: "khoá cũ" > 0; "khoá cũ" = 0 mà "không giải mã được" > 0 → dừng (dán nhầm khoá) | — | Claude | Không |
+| P4 | Dry-run `node --env-file=.env.local scripts/rotate-token-key.mjs`: "khoá cũ" > 0; "khoá cũ" = 0 mà "không giải mã được" > 0 → dừng (dán nhầm khoá) | `scripts/rotate-token-key.mjs`, `src/core/ops/token-key-rotation.mts` + test (sửa lỗi cột `id` lộ ra khi chạy thử) | Claude (sửa: api-builder) | Đối chiếu cột và khoá chính với `Prisma.dmmf`; kiểu `prisma.account` khớp `AccountTable` |
 | P5 | `--apply --expect-host=<host>`, rồi dry-run lại: 0 khoá cũ, thoát mã 0 | — | Claude | Không |
 | P6 | Xoá `TOKEN_ENCRYPTION_KEY_PREVIOUS`, khởi động lại dev server, thử Drive / Calendar | `.env.local` | người dùng | Không |
 | P7 | Ghi thời gian chạy thật; sửa docs 08 mục 8 (biến thể Dev thiếu bước khởi động lại dev server; chưa cảnh báo biến sẵn trong shell đè file env; câu "redeploy" trên dev; kiểm PrismaClient có đòi `DIRECT_URL` không) | `docs/08-deploy.md` | tự làm | Không |
@@ -60,10 +60,11 @@ Duyệt kế hoạch: ☐ chờ · ☑ người dùng đã duyệt (2026-12-20, 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P0–P3, P5, P6 | — (vận hành) | — | — | — | — | — |
-| P4 (sửa script) | `a46a946` | 2 test đối chiếu `Prisma.dmmf` (đỏ trước khi sửa) | | | | |
+| P4 (sửa script) | `a46a946` | 2 test đối chiếu `Prisma.dmmf` (đỏ trước khi sửa) | xanh | xanh | 5880 | xanh |
+| P7 (docs) | `27adac0` | — | — | — | — | — |
 
 Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
-- Host `<host dev>` khớp compute của branch `dev` trên Neon console.
+- `<host dev>` trong `.env.local` khớp compute của branch `dev` trên Neon console.
 - Khoá cũ / mới lưu ở `.env.keys-backup.local` (gitignore) để người dùng chép vào trình quản lý mật khẩu.
 - Trước đổi khoá (script chỉ đọc, gọi Google trực tiếp): 2 tài khoản, giải mã + refresh được; Drive 200, 200; Calendar 403, 200.
 - Dry-run đầu lỗi `PrismaClientValidationError` (lỗi cột `id`). Sau khi sửa: khoá cũ 6, không giải mã được 0, thoát mã 2.
@@ -71,26 +72,36 @@ Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
 - Bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS`, gọi lại Google chỉ bằng khoá mới: kết quả giống hệt trước.
 - Thời gian phần vận hành, kể cả sửa script: chưa tới 15 phút.
 - `DIRECT_URL` để trống script vẫn chạy.
+- Calendar 403 ở một tài khoản: tài khoản đó chưa cấp scope Calendar (đọc cột `scope`), có từ trước.
+- Chưa thử qua giao diện app: trình duyệt tích hợp chưa đăng nhập Taskeo (chờ người dùng).
 
 ## 4. Review code
 
-Reviewer đã chạy:
+Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (`git diff origin/develop...HEAD` tại `27adac0`). Không có CRITICAL / HIGH.
 
-| # | Mức | File:dòng | Vấn đề | Reviewer |
+| # | Mức | File | Vấn đề | Reviewer |
 |---|---|---|---|---|
-| R1 | | | | |
+| R1 | MEDIUM | `.env.keys-backup.local` | Hai khoá dev còn ở dạng rõ trên máy; chưa vào trình quản lý mật khẩu | security, layer, typescript |
+| R2 | MEDIUM | file nhiệm vụ | Chưa thử Drive / Calendar qua app; 403 chưa giải thích | security, layer |
+| R3 | LOW | `docs/tasks/README.md` | Trạng thái lệch với file nhiệm vụ | cả ba |
+| R4 | LOW | file nhiệm vụ mục 1–3 | Bảng P4 trống, thiếu hàng P7, "tài liệu ảnh hưởng" và hàng P4 không khớp diff | security, layer |
+| R5 | LOW | `scripts/rotate-token-key.mjs` | Không gì kiểm `prisma.account` khớp `AccountTable` | typescript |
+| R6 | LOW | `docs/08-deploy.md` | Thiếu nhắc đổi khoá ở `.env.local` của worktree khác | security |
+| R7 | LOW | file nhiệm vụ | Ghi host Neon `dev` vào tài liệu commit | security |
+| R8 | LOW | `docs/tasks/T047-token-key-rotation.md` | Tiêu chí "kiểm tay trên dev" còn "chờ PR" | layer |
 
 ## 5. Fix bug
 
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
-| R1 | đã sửa / sai: bằng chứng / bỏ theo người dùng (ngày): lý do | |
-
-Kết quả 4 lệnh sau khi sửa:
+| R1 | chờ người dùng chép khoá rồi xoá file | |
+| R2 | 403 đã giải thích (thiếu scope); thử qua app chờ người dùng đăng nhập | |
+| R3–R7 | đã sửa | commit "address review findings" |
+| R8 | đánh dấu sau khi R2 xong | |
 
 ## 6. Review lại
 
-Vòng 1:
+Vòng 1: chờ.
 
 ## 7. Final
 

@@ -183,6 +183,7 @@ Dev (khoá trong `.env.local`, Neon `dev`):
   Get-ChildItem Env:DATABASE_URL, Env:TOKEN_ENCRYPTION_KEY* -ErrorAction SilentlyContinue | Select-Object Name
   ```
   Không in tên nào là được.
+- Worktree khác có `.env.local` riêng cùng trỏ Neon `dev`: đổi `TOKEN_ENCRYPTION_KEY` ở đó luôn, nếu không nó ghi token bằng khoá cũ và không đọc được token mới.
 - Bước 2 làm trong `.env.local`: thêm dòng `TOKEN_ENCRYPTION_KEY_PREVIOUS` (khoá cũ), sửa `TOKEN_ENCRYPTION_KEY`.
 - Bước 4–5: `node --env-file=.env.local scripts/rotate-token-key.mjs`, rồi thêm `--apply --expect-host=<host>` (host Neon `dev`, ở dòng `Database:`).
 - Bước 6: xoá `TOKEN_ENCRYPTION_KEY_PREVIOUS` khỏi `.env.local`.
