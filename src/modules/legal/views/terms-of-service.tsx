@@ -5,8 +5,8 @@
 import { APP_NAME } from "@/core/app";
 import { ContactLink, InternalLink, List, Section } from "./legal-parts";
 
-const EFFECTIVE_DATE = "2026-12-16";
-const EFFECTIVE_DATE_LABEL = "16/12/2026";
+const EFFECTIVE_DATE = "2026-12-21";
+const EFFECTIVE_DATE_LABEL = "21/12/2026";
 
 function EnglishSummary() {
   return (
@@ -17,7 +17,9 @@ function EnglishSummary() {
         in with a Google account, are responsible for how you use the app, and must not use it unlawfully, access other
         people&apos;s data without permission, or disrupt the service. Your data remains yours; see the{" "}
         <InternalLink href="/privacy">Privacy Policy (in Vietnamese, with an English summary)</InternalLink>. The service relies on Google,
-        Vercel and Neon. We may stop providing it, or suspend the access of an account that breaks these terms. It is
+        Vercel, Neon and Sentry (error monitoring). We may stop providing it, or suspend the access of an account that
+        breaks these terms or puts the service or other people at risk. These terms may change; the effective date above
+        is then updated. It is
         provided &quot;as is&quot;, without warranties, and our liability is limited to the extent permitted by law;
         rights that cannot be excluded by law are not affected. Vietnamese law applies. Contact: <ContactLink />.
       </p>
@@ -45,7 +47,7 @@ function UsageSections() {
         <p>Bạn chịu trách nhiệm về nội dung mình tạo, gắn vào app và về việc sử dụng app. Bạn không được:</p>
         <List>
           <li>Dùng app vào việc trái pháp luật.</li>
-          <li>Lưu hoặc chia sẻ qua app nội dung trái pháp luật hoặc xâm phạm quyền của người khác.</li>
+          <li>Lưu hoặc gắn vào app nội dung trái pháp luật hoặc xâm phạm quyền của người khác.</li>
           <li>Truy cập hoặc tìm cách truy cập dữ liệu, tài khoản, hệ thống mà bạn không được phép.</li>
           <li>Phát tán mã độc, phá hoại, làm gián đoạn hoặc cố ý làm quá tải dịch vụ.</li>
         </List>
@@ -66,7 +68,7 @@ function DataSections() {
       </Section>
       <Section title="5. Dịch vụ của bên thứ ba">
         <p>
-          {APP_NAME} dựa vào Google (đăng nhập, Drive, Calendar), Vercel (chạy ứng dụng) và Neon (cơ sở dữ liệu). Việc
+          {APP_NAME} dựa vào Google (đăng nhập, Drive, Calendar), Vercel (chạy ứng dụng), Neon (cơ sở dữ liệu) và Sentry (theo dõi lỗi). Việc
           bạn dùng dịch vụ Google còn theo điều khoản của Google. Khi các bên này gián đoạn hoặc thay đổi, một phần hay
           toàn bộ app có thể không hoạt động.
         </p>

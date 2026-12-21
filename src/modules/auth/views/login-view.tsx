@@ -42,11 +42,11 @@ export function LoginView() {
       </section>
       <p className="mt-8 text-center text-xs text-muted">
         Không gian cho những điều quan trọng. ·{" "}
-        <Link href="/privacy" className="font-medium text-brand-ink underline">
+        <Link href="/privacy" className="whitespace-nowrap font-medium text-brand-ink underline">
           Chính sách bảo mật
         </Link>{" "}
         ·{" "}
-        <Link href="/terms" className="font-medium text-brand-ink underline">
+        <Link href="/terms" className="whitespace-nowrap font-medium text-brand-ink underline">
           Điều khoản sử dụng
         </Link>
       </p>
