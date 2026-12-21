@@ -224,6 +224,9 @@ export function tintForColor(color: string): string {
  * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do
  * `title.template` của root layout thêm. `/docs` và `/calendar` tự dựng từ `?type=` / `?view=`.
  */
+/** Tên mục "không lọc theo loại" của trang /docs: nhãn ở sidebar và tiêu đề tab. */
+export const DOCS_LIBRARY_LABEL = "Kho lưu trữ";
+
 export const PAGE_TITLE = {
   overview: "Tổng quan",
   tasks: "Công việc",
