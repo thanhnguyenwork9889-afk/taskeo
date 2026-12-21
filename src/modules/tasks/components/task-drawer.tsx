@@ -47,6 +47,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
 
   const save = (changes: TaskChanges, message: string) => void actions.updateTask(task.id, changes, message);
   const saveAndCheck = async (changes: TaskChanges, message: string) => (await actions.updateTask(task.id, changes, message)).ok;
+  const saveTitle = (title: string) => saveAndCheck({ title }, taskUpdateMessage({ title }));
+  const saveDescription = (description: string) => saveAndCheck({ description }, taskUpdateMessage({ description }));
   const log = activities.filter((a) => a.entityId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
@@ -64,7 +66,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             key={`title-${task.id}`}
             defaultValue={task.title}
             maxLength={TASK_TITLE_MAX}
-            onBlur={(event) => void saveText(event.currentTarget, task.title, (title) => saveAndCheck({ title }, taskUpdateMessage({ title })), true)}
+            onBlur={(event) => void saveText(event.currentTarget, task.title, saveTitle, true)}
             className={cx(field, "mt-2 font-semibold text-ink")}
           />
         </label>
@@ -74,9 +76,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             key={`description-${task.id}`}
             defaultValue={task.description}
             maxLength={TASK_DESCRIPTION_MAX}
-            onBlur={(event) =>
-              void saveText(event.currentTarget, task.description, (description) => saveAndCheck({ description }, taskUpdateMessage({ description })), false)
-            }
+            onBlur={(event) => void saveText(event.currentTarget, task.description, saveDescription, false)}
             placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
             className={cx(field, "mt-2 min-h-24 py-3 font-normal leading-6")}
           />

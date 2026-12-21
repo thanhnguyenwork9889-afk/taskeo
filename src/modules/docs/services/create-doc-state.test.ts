@@ -1,7 +1,8 @@
+import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import { describe, expect, it } from "vitest";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { CreateDocRequestError } from "./create-doc-api";
-import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError as RequestError } from "./create-doc-api";
+import { CreateDocRequestError as RequestError } from "./create-doc-api";
 import {
   isOutcomeUnknown,
   createDocDialogState,
@@ -69,7 +70,7 @@ describe("createDocErrorMessage", () => {
   });
 
   it("hết thời gian chờ → có thể đã tạo, xem Tài liệu gần đây", () => {
-    const message = createDocErrorMessage(new RequestError("x", 0, CREATE_DOC_TIMEOUT_CODE));
+    const message = createDocErrorMessage(new RequestError("x", 0, API_TIMEOUT_CODE));
     expect(message).toBe("Tạo tài liệu quá lâu. Tài liệu có thể đã được tạo — hãy xem Tài liệu gần đây trước khi thử lại.");
   });
 
@@ -134,7 +135,7 @@ describe("resolvePlacement", () => {
 
 describe("isOutcomeUnknown (T066)", () => {
   it.each([
-    ["quá hạn phía client", new RequestError("x", 0, CREATE_DOC_TIMEOUT_CODE), true],
+    ["quá hạn phía client", new RequestError("x", 0, API_TIMEOUT_CODE), true],
     ["502 (gồm server hết hạn tổng)", new RequestError("x", 502), true],
     ["401", new RequestError("x", 401), false],
     ["404", new RequestError("x", 404), false],

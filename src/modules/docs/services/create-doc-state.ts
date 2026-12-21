@@ -1,7 +1,8 @@
+import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import { isApiTimeoutError } from "@/core/http/api-envelope";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import type { NamedOption } from "@/shared/types/types";
-import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
+import { CreateDocRequestError } from "./create-doc-api";
 
 // Logic thuần cho hộp thoại tạo tài liệu ở chế độ configured (T017). Tách khỏi component để test không cần jsdom.
 
@@ -79,7 +80,7 @@ export function isOutcomeUnknown(error: unknown): boolean {
 export function createDocErrorMessage(error: unknown): string {
   if (!(error instanceof CreateDocRequestError)) return MESSAGES.generic;
   if (error.status === 403 && error.code === DRIVE_NOT_CONNECTED_CODE) return MESSAGES.notConnected;
-  if (error.status === 0 && error.code === CREATE_DOC_TIMEOUT_CODE) return MESSAGES.timeout;
+  if (error.status === 0 && error.code === API_TIMEOUT_CODE) return MESSAGES.timeout;
   if (error.status === 502) return MESSAGES.drive;
   if (error.status === 404) return MESSAGES.notFound;
   if (error.status === 401) return MESSAGES.unauthorized;

@@ -76,6 +76,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 | T072 | [Ghi quyết định không dùng Prettier (dòng T101)](T072-no-prettier.md) | `docs/T072-no-prettier` | done | |
 =======
 | T075 | [Sửa nội dung /terms và nhãn link ở chân /login (dòng T131)](T075-terms-wording.md) | `fix/T075-terms-wording` | done | |
@@ -86,6 +87,9 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 =======
 | T077 | [Đổi tên drive-switch / drive-status theo phạm vi Google; gộp helper lỗi Prisma (dòng T99)](T077-google-naming.md) | `refactor/T077-google-naming` | done | |
 >>>>>>> refactor/T077-google-naming
+=======
+| T079 | [Dọn các mục LOW của review T033 (gắn file Drive vào công việc) (dòng T109)](T079-task-drawer-lows.md) | `fix/T079-task-drawer-lows` | done | |
+>>>>>>> fix/T079-task-drawer-lows
 
 ## Việc chờ làm (backlog)
 

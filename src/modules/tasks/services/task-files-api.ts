@@ -8,7 +8,7 @@ import {
   GOOGLE_ROUTE_CLIENT_TIMEOUT_MS,
 } from "@/shared/constants/timeouts";
 import type { TaskFileItem } from "@/shared/types/types";
-import { isDriveUrl } from "@/shared/schemas/validation";
+import { DRIVE_FILE_ID_PATTERN, isDriveUrl } from "@/shared/schemas/validation";
 
 // Gọi API file Drive gắn vào công việc (T028) cho drawer ở chế độ configured (T033):
 // `GET/POST /api/tasks/[id]/files`, `DELETE /api/tasks/[id]/files/[driveFileId]`.
@@ -25,13 +25,17 @@ function isFilled(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
-/** Kiểm hình dạng `TaskFileItem` nhận từ API. `url` phải null hoặc liên kết Drive HTTPS. */
+/**
+ * Kiểm hình dạng `TaskFileItem` nhận từ API. `driveFileId` phải khớp `DRIVE_FILE_ID_PATTERN` (phòng thủ nhiều
+ * lớp: id đi vào đường dẫn DELETE); `url` phải null hoặc liên kết Drive HTTPS.
+ */
 export function isTaskFileItem(value: unknown): value is TaskFileItem {
   if (!isRecord(value)) return false;
   const { driveFileId, name, kind, url, createdAt } = value;
   const kindOk = typeof kind === "string" && (DOC_KINDS as readonly string[]).includes(kind);
   const urlOk = url === null || (typeof url === "string" && isDriveUrl(url));
-  return isFilled(driveFileId) && typeof name === "string" && kindOk && urlOk && typeof createdAt === "string";
+  const idOk = typeof driveFileId === "string" && DRIVE_FILE_ID_PATTERN.test(driveFileId);
+  return idOk && typeof name === "string" && kindOk && urlOk && typeof createdAt === "string";
 }
 
 /** Một phần tử thô → `TaskFileItem` (url lạ → `null`); sai hình dạng → `null`. */

@@ -135,6 +135,19 @@ describe("linkableDriveFiles", () => {
 describe("taskFileErrorMessage", () => {
   const err = (status: number, code?: string) => new ApiEnvelopeError("Thông điệp kỹ thuật", status, code);
 
+  it("201 nhưng phản hồi sai hình dạng khi gắn → nói đã gắn, không báo \"không gắn được\" (T079 R7)", () => {
+    const malformed = err(201);
+    const message = taskFileErrorMessage(malformed, { op: "attach" });
+    expect(message).toMatch(/đã được gắn/);
+    expect(message).toMatch(/tải lại/);
+    expect(message).not.toMatch(/Không gắn được/);
+  });
+
+  it("2xx sai hình dạng ở thao tác khác vẫn dùng câu chung của thao tác", () => {
+    expect(taskFileErrorMessage(err(200), { op: "detach" })).toMatch(/Không bỏ gắn được/);
+    expect(taskFileErrorMessage(err(200), { op: "load" })).toMatch(/Không tải được/);
+  });
+
   const CASES: [string, unknown, TaskFileErrorContext][] = [
     ["409 đã gắn, có tên", err(409, ALREADY_ATTACHED_CODE), { op: "attach", fileName: "Kế hoạch" }],
     ["409 đã gắn, không tên", err(409, ALREADY_ATTACHED_CODE), { op: "attach" }],
