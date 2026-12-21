@@ -219,3 +219,17 @@ export function tintForColor(color: string): string {
   const match = SPACE_PALETTE.find((entry) => entry.color.toLowerCase() === color.toLowerCase());
   return (match ?? SPACE_PALETTE[0]).tint;
 }
+
+/**
+ * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do
+ * `title.template` của root layout thêm. `/docs` và `/calendar` tự dựng từ `?type=` / `?view=`.
+ */
+export const PAGE_TITLE = {
+  overview: "Tổng quan",
+  tasks: "Công việc",
+  spaces: "Không gian",
+  space: "Không gian",
+  project: "Dự án",
+  login: "Đăng nhập",
+  notFound: "Không tìm thấy trang",
+} as const;

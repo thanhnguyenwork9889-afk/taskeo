@@ -6,6 +6,7 @@ import {
   CALENDAR_TRUNCATED_NOTE,
   CALENDAR_VIEW_LABEL,
   CALENDAR_WEEKDAYS,
+  PAGE_TITLE,
   REVOKED_GRANT_MESSAGE,
   SEARCH_GROUP_LABEL,
   TARGET_MISSING_LABEL,
@@ -128,5 +129,14 @@ describe("câu báo quyền Google bị thu hồi (T060 · R13)", () => {
     expect(REVOKED_GRANT_MESSAGE.calendar).toContain("Google Calendar");
     expect(REVOKED_GRANT_MESSAGE.drive).toContain("kết nối lại");
     expect(REVOKED_GRANT_MESSAGE.calendar).toContain("kết nối lại");
+  });
+});
+
+describe("tiêu đề tab của các trang (T073)", () => {
+  it("mọi tiêu đề có nội dung và không trùng đuôi tên app", () => {
+    for (const title of Object.values(PAGE_TITLE)) {
+      expect(title.trim()).not.toBe("");
+      expect(title).not.toContain("Taskeo");
+    }
   });
 });
