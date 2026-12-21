@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getApiUserId: vi.fn(),
   listFiles: vi.fn(),
   createFile: vi.fn(),
+  syncTaskFileNames: vi.fn(),
   serverModuleLoaded: vi.fn(),
 }));
 
@@ -19,6 +20,8 @@ const serverDriveFilesModule = vi.hoisted(() => () => {
 });
 
 vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
+// Đồng bộ tên file đã gắn (T082) chạm DB: giả để không nạp Prisma thật.
+vi.mock("@/modules/tasks/server", () => ({ syncTaskFileNames: mocks.syncTaskFileNames }));
 
 import { GET, POST } from "./route";
 import {
@@ -66,6 +69,7 @@ beforeEach(() => {
   mocks.getApiUserId.mockResolvedValue({ ok: true, userId: "user_1" });
   mocks.listFiles.mockResolvedValue({ ok: true, files: [] });
   mocks.createFile.mockResolvedValue({ ok: true, file: FILE });
+  mocks.syncTaskFileNames.mockResolvedValue(0);
 });
 
 describe("GET /api/files — phiên", () => {
@@ -176,6 +180,34 @@ describe("GET /api/files — kết quả", () => {
       "spaceName",
       "url",
     ]);
+  });
+
+  it("đồng bộ tên file đã gắn theo danh sách vừa đọc, chỉ gửi file thật (không gửi lối tắt) và bỏ trường thừa (T082)", async () => {
+    const shortcut: DriveFileItem = { ...FILE, id: "shortcut_1", name: "Lối tắt", shortcut: true };
+    mocks.listFiles.mockResolvedValue({ ok: true, files: [FILE, shortcut] });
+    const response = await GET(getRequest());
+    expect(response.status).toBe(200);
+    expect(mocks.syncTaskFileNames).toHaveBeenCalledExactlyOnceWith("user_1", [{ id: "file_1", name: "Kế hoạch" }]);
+  });
+
+  it("không có file thật → không gọi đồng bộ; lỗi lúc đồng bộ chỉ ghi log, danh sách vẫn trả 200", async () => {
+    mocks.listFiles.mockResolvedValue({ ok: true, files: [{ ...FILE, shortcut: true }] });
+    expect((await GET(getRequest())).status).toBe(200);
+    expect(mocks.syncTaskFileNames).not.toHaveBeenCalled();
+
+    mocks.listFiles.mockResolvedValue({ ok: true, files: [FILE] });
+    mocks.syncTaskFileNames.mockRejectedValue(new Error("DB hỏng, tên bảng bí mật"));
+    const response = await GET(getRequest());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { files: [FILE] }, error: null });
+    expect(console.error).toHaveBeenCalled();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("bí mật");
+  });
+
+  it("lỗi Drive / không tìm thấy → không đồng bộ gì", async () => {
+    mocks.listFiles.mockResolvedValue({ ok: false, reason: "drive_error" });
+    await GET(getRequest());
+    expect(mocks.syncTaskFileNames).not.toHaveBeenCalled();
   });
 
   it("trả 404 'Không tìm thấy không gian' khi spaceId không thuộc user", async () => {

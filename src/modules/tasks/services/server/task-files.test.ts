@@ -5,6 +5,7 @@ import { MAX_FILES_PER_TASK } from "@/modules/tasks/services/task-files";
 const { db, tx } = vi.hoisted(() => ({
   db: {
     task: { findFirst: vi.fn() },
+    taskFile: { findMany: vi.fn(), updateMany: vi.fn() },
     // Không có taskFile / activity ở client gốc: ghi phải đi qua `tx` trong `$transaction`.
     $transaction: vi.fn(),
   },
@@ -20,7 +21,14 @@ vi.mock("@/core/db", () => ({ prisma: db }));
 // Không được nạp module Google thật trong test (defaultDeps chỉ import động).
 vi.mock("@/modules/docs/services/server/drive-target", () => ({ resolveDriveTarget: vi.fn() }));
 
-import { attachTaskFile, detachTaskFile, listTaskFiles, type TaskFilesDeps } from "./task-files";
+import {
+  attachTaskFile,
+  detachTaskFile,
+  listTaskFiles,
+  MAX_NAME_SYNC_FILES,
+  syncTaskFileNames,
+  type TaskFilesDeps,
+} from "./task-files";
 
 const USER = "user-1";
 const TASK = "task-1";
@@ -326,5 +334,72 @@ describe("detachTaskFile", () => {
     const boom = prismaError("P2003");
     tx.activity.createMany.mockRejectedValue(boom);
     await expect(detachTaskFile(USER, TASK, TARGET_ID)).rejects.toBe(boom);
+  });
+});
+
+describe("syncTaskFileNames (T082)", () => {
+  beforeEach(() => {
+    db.taskFile.findMany.mockReset();
+    db.taskFile.updateMany.mockReset();
+    db.$transaction.mockReset();
+    db.$transaction.mockImplementation(async (operations: Promise<unknown>[]) => Promise.all(operations));
+    db.taskFile.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("đọc theo id + task.userId, chỉ ghi dòng có tên khác, mỗi file một updateMany có điều kiện tên", async () => {
+    db.taskFile.findMany.mockResolvedValue([
+      { driveFileId: "file-a", name: "Tên cũ" },
+      { driveFileId: "file-a", name: "Tên cũ" },
+      { driveFileId: "file-b", name: "Giữ nguyên" },
+    ]);
+
+    const changed = await syncTaskFileNames(USER, [
+      { id: "file-a", name: "Tên mới" },
+      { id: "file-b", name: "Giữ nguyên" },
+      { id: "file-lạ", name: "Không có dòng nào" },
+    ]);
+
+    expect(db.taskFile.findMany).toHaveBeenCalledExactlyOnceWith({
+      where: { driveFileId: { in: ["file-a", "file-b", "file-lạ"] }, task: { userId: USER } },
+      select: { driveFileId: true, name: true },
+    });
+    expect(db.taskFile.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { driveFileId: "file-a", task: { userId: USER }, name: { not: "Tên mới" } },
+      data: { name: "Tên mới" },
+    });
+    expect(changed).toBe(1);
+  });
+
+  it("không có gì đổi → không mở transaction, không ghi", async () => {
+    db.taskFile.findMany.mockResolvedValue([{ driveFileId: "file-a", name: "Y hệt" }]);
+    expect(await syncTaskFileNames(USER, [{ id: "file-a", name: "Y hệt" }])).toBe(0);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.taskFile.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("danh sách rỗng, tên rỗng / chỉ khoảng trắng → không đụng DB; id lặp lấy tên đầu tiên", async () => {
+    expect(await syncTaskFileNames(USER, [])).toBe(0);
+    expect(await syncTaskFileNames(USER, [{ id: "file-a", name: "   " }])).toBe(0);
+    expect(db.taskFile.findMany).not.toHaveBeenCalled();
+
+    db.taskFile.findMany.mockResolvedValue([{ driveFileId: "file-a", name: "Cũ" }]);
+    await syncTaskFileNames(USER, [
+      { id: "file-a", name: "Đầu tiên" },
+      { id: "file-a", name: "Thứ hai" },
+    ]);
+    expect(db.taskFile.updateMany.mock.calls[0][0].data).toEqual({ name: "Đầu tiên" });
+  });
+
+  it("chỉ xét tối đa MAX_NAME_SYNC_FILES file", async () => {
+    db.taskFile.findMany.mockResolvedValue([]);
+    const many = Array.from({ length: MAX_NAME_SYNC_FILES + 20 }, (_, index) => ({ id: `file-${index}`, name: `Tên ${index}` }));
+    await syncTaskFileNames(USER, many);
+    expect(db.taskFile.findMany.mock.calls[0][0].where.driveFileId.in).toHaveLength(MAX_NAME_SYNC_FILES);
+  });
+
+  it("lỗi DB được ném lại (route bắt và chỉ ghi log)", async () => {
+    const error = prismaError("P1001");
+    db.taskFile.findMany.mockRejectedValue(error);
+    await expect(syncTaskFileNames(USER, [{ id: "file-a", name: "Tên" }])).rejects.toBe(error);
   });
 });
