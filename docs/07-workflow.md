@@ -152,6 +152,10 @@ Danh sách nhiệm vụ gốc của dự án (mã `T01`…`T75`, khác mã `T001
 - **Bước 7 lượt B, sau khi người dùng đã merge PR:** dòng đó chuyển sang `Xong`, cột *Ghi chú* tóm tắt: mã `T<số>`, số PR và hash merge commit, đã làm gì, đã kiểm gì. Mẫu ghi chú đầy đủ ở `.claude/skills/task/SKILL.md` (Bước 7, lượt B mục 6). Kết quả nêu trong báo cáo, không ghi thêm vào file nhiệm vụ.
 - Claude sửa sheet qua docs connector; chỉ sửa cột D *Trạng thái* và I *Ghi chú* của đúng dòng nhiệm vụ. Không sửa được → đưa người dùng nội dung hai ô để tự dán.
 
+## Định dạng code
+
+Quyết định (T072, dòng sheet T101): **không dùng Prettier**. Code hiện có hơn 1700 dòng dài hơn 120 ký tự (câu giải thích tiếng Việt trong chú thích, bảng test), nên chạy Prettier sẽ đổi hàng nghìn dòng ở mọi file và gây xung đột với các nhánh đang mở, mà không bắt thêm lỗi nào ESLint chưa bắt. Quy ước giữ nguyên: ESLint (`npm run lint`) kiểm cú pháp và ranh giới lớp; dấu nháy kép, dấu chấm phẩy, thụt hai dấu cách theo file xung quanh; chú thích viết tiếng Việt. Muốn đổi quyết định (ví dụ khi có nhiều người đóng góp) thì mở nhiệm vụ riêng: thêm `prettier`, `.prettierrc`, chạy một lần trên cả repo ở một PR chỉ chứa định dạng.
+
 ## Lệnh
 
 | Lệnh | Việc |
