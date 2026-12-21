@@ -794,13 +794,60 @@ describe("updateTask", () => {
       expect(tx.activity.createMany).not.toHaveBeenCalled();
     });
 
-    it("updateMany count 0 → not_found, không ghi activity, không getTask", async () => {
-      task.findFirst.mockResolvedValueOnce({ status: "TODO", completedAt: null });
+    it("updateMany count 0, status vẫn như cũ → not_found, không ghi activity, không getTask", async () => {
+      task.findFirst.mockResolvedValueOnce({ status: "TODO", completedAt: null }).mockResolvedValueOnce({ status: "TODO" });
       tx.task.updateMany.mockResolvedValue({ count: 0 });
 
       expect(await updateTask(USER, "t1", { status: "DONE" }, NOW)).toEqual({ ok: false, reason: "not_found" });
       expect(tx.activity.createMany).not.toHaveBeenCalled();
-      expect(task.findFirst).toHaveBeenCalledTimes(1);
+      expect(task.findFirst).toHaveBeenCalledTimes(2);
+    });
+
+    it("đổi status: updateMany có điều kiện status đã đọc (chặn hai PATCH cùng ghi task_done)", async () => {
+      arrangeUpdate({ status: "IN_PROGRESS", completedAt: null });
+
+      await updateTask(USER, "t1", { status: "DONE" }, NOW);
+
+      expect(tx.task.updateMany.mock.calls[0][0].where).toEqual({ id: "t1", userId: USER, status: "IN_PROGRESS" });
+    });
+
+    it("không đổi status: updateMany không thêm điều kiện status", async () => {
+      arrangeUpdate();
+
+      await updateTask(USER, "t1", { title: "Đã sửa" }, NOW);
+
+      expect(tx.task.updateMany.mock.calls[0][0].where).toEqual({ id: "t1", userId: USER });
+    });
+
+    it("status bị PATCH khác đổi giữa chừng (count 0) → đọc lại, tính lại; bên thua đã DONE nên không ghi task_done nữa", async () => {
+      task.findFirst
+        .mockResolvedValueOnce({ status: "TODO", completedAt: null }) // lần 1: đọc hiện trạng
+        .mockResolvedValueOnce({ status: "DONE" }) // sau count 0: status đã bị đổi
+        .mockResolvedValueOnce({ status: "DONE", completedAt: NOW }) // lần 2: đọc hiện trạng
+        .mockResolvedValueOnce(record({ status: "DONE" })); // getTask
+      tx.task.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      const result = await updateTask(USER, "t1", { status: "DONE" }, NOW);
+
+      expect(result.ok).toBe(true);
+      expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.activity.createMany).not.toHaveBeenCalled();
+    });
+
+    it("status bị đổi sang giá trị khác (count 0) → ghi lại với status mới đọc được", async () => {
+      task.findFirst
+        .mockResolvedValueOnce({ status: "TODO", completedAt: null })
+        .mockResolvedValueOnce({ status: "IN_PROGRESS" })
+        .mockResolvedValueOnce({ status: "IN_PROGRESS", completedAt: null })
+        .mockResolvedValueOnce(record({ status: "DONE" }));
+      tx.task.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+
+      const result = await updateTask(USER, "t1", { status: "DONE" }, NOW);
+
+      expect(result.ok).toBe(true);
+      expect(tx.task.updateMany).toHaveBeenCalledTimes(2);
+      expect(tx.task.updateMany.mock.calls[1][0].where).toEqual({ id: "t1", userId: USER, status: "IN_PROGRESS" });
+      expect(tx.activity.createMany).toHaveBeenCalledTimes(1);
     });
 
     it("P2003 từ updateMany → invalid_project, không ghi activity", async () => {

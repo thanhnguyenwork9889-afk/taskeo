@@ -40,6 +40,9 @@ const taskSelect = {
 /** Số công việc tối đa của một người dùng: `createTask` chặn ở đây, `listTasks` cắt ở đây. */
 export const MAX_TASKS_PER_USER = 2000;
 
+/** Số lần đọc lại + ghi lại khi status bị PATCH khác đổi giữa lúc đọc và lúc ghi. */
+const MAX_STATUS_RACE_RETRIES = 2;
+
 export type CreateTaskResult =
   | { ok: true; task: Task }
   | { ok: false; reason: "invalid_project" | "invalid_space" | "space_mismatch" | "limit" };
@@ -212,13 +215,19 @@ async function writeTaskUpdate(
   id: string,
   data: TaskUpdateData,
   activities: NewActivityRow[],
+  expectedStatus: TaskStatus,
 ): Promise<"ok" | "not_found" | "invalid_project"> {
   // Pha đang chạy khi lỗi ném ra. Không bắt lỗi rồi chạy tiếp trong callback: Postgres đã abort transaction.
   let step: "task" | "activity" = "task";
   try {
     // Trong callback chỉ gọi `tx.*`; count 0 → thoát trước khi ghi activity.
     const updated = await prisma.$transaction(async (tx) => {
-      const { count } = await tx.task.updateMany({ where: { id, userId }, data });
+      // Đổi status chỉ khi status vẫn như lúc đọc: hai PATCH đồng thời sang DONE không cùng ghi
+      // task_done (bên đến sau count 0, `updateTask` đọc lại rồi tính lại).
+      const { count } = await tx.task.updateMany({
+        where: { id, userId, ...(data.status !== undefined && { status: expectedStatus }) },
+        data,
+      });
       if (count === 0) return false;
       step = "activity";
       await tx.activity.createMany({ data: activities });
@@ -244,9 +253,10 @@ export async function updateTask(
   id: string,
   input: UpdateTaskInput,
   now: Date = new Date(),
+  attempt = 0,
 ): Promise<UpdateTaskResult> {
-  // Đọc status rồi ghi completedAt không atomic: hai PATCH đồng thời có thể tính completedAt
-  // từ cùng trạng thái cũ — chấp nhận (chỉ lệch mốc hoàn thành).
+  // Đọc status rồi ghi có điều kiện `status` (xem `writeTaskUpdate`): PATCH đổi status mà status đã bị
+  // PATCH khác đổi giữa chừng thì đọc lại và tính lại, tối đa `MAX_STATUS_RACE_RETRIES` lần.
   const current = await prisma.task.findFirst({ where: { id, userId }, select: { status: true, completedAt: true } });
   if (!current) return { ok: false, reason: "not_found" };
 
@@ -272,7 +282,18 @@ export async function updateTask(
   if (Object.keys(data).length > 0) {
     const types: ActivityType[] = ["task_updated", ...taskActivityTypes(current.status, data.status)];
     const message = taskUpdateMessage(messageChanges(input, data), { projectName });
-    const outcome = await writeTaskUpdate(userId, id, data, activityRows(userId, id, types, now, { task_updated: message }));
+    const outcome = await writeTaskUpdate(
+      userId,
+      id,
+      data,
+      activityRows(userId, id, types, now, { task_updated: message }),
+      current.status,
+    );
+    if (outcome === "not_found" && data.status !== undefined && attempt < MAX_STATUS_RACE_RETRIES) {
+      // count 0 có thể do status vừa bị PATCH khác đổi: đọc lại; còn đúng status cũ hoặc đã bị xoá → not_found.
+      const latest = await prisma.task.findFirst({ where: { id, userId }, select: { status: true } });
+      if (latest && latest.status !== current.status) return updateTask(userId, id, input, now, attempt + 1);
+    }
     if (outcome !== "ok") return { ok: false, reason: outcome };
   }
 
