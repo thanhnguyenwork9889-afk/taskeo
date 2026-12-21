@@ -20,8 +20,8 @@ describe("TermsOfService", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Điều khoản sử dụng");
     expect(text).toContain(APP_NAME);
-    expect(text).toContain("Ngày hiệu lực: 16/12/2026");
-    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-16");
+    expect(text).toContain("Ngày hiệu lực: 21/12/2026");
+    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-21");
   });
 
   it.each([
@@ -52,6 +52,9 @@ describe("TermsOfService", () => {
     "Google",
     "Vercel",
     "Neon",
+    "Sentry",
+    "other people at risk",
+    "terms may change",
   ])("nêu nội dung: %s", (phrase) => {
     expect(renderText().toLowerCase()).toContain(phrase.toLowerCase());
   });
