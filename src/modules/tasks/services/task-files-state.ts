@@ -91,6 +91,21 @@ export function linkableDriveFiles(driveFiles: readonly DriveFileItem[], attache
   });
 }
 
+/**
+ * Id file đích đã mất (thùng rác / bị xoá) suy từ danh sách file Drive của không gian: lối tắt mang
+ * `targetMissing` thì `driveTargetId` của nó là file đích (T083). Không gọi thêm Google, nên chỉ phát hiện
+ * được file đã gắn mà không gian còn giữ lối tắt tới nó trong danh sách vừa tải. Không sửa input.
+ */
+export function missingTargetIds(driveFiles: readonly DriveFileItem[]): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const file of driveFiles) {
+    if (file.targetMissing !== true) continue;
+    const targetId = driveTargetId(file);
+    if (targetId !== null) ids.add(targetId);
+  }
+  return ids;
+}
+
 export type TaskFileOp = "load" | "attach" | "detach";
 
 export interface TaskFileErrorContext {

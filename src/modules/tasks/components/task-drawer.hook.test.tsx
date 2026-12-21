@@ -399,6 +399,22 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(server.bodies("POST", TASK_FILES_URL)).toHaveLength(1);
   });
 
+  it("file đã gắn có lối tắt tới nó đã mất file gốc trong danh sách không gian → nhãn File gốc đã bị xoá, không còn liên kết (T083)", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.taskFiles = [LINKED, LINKED_NO_URL];
+    server.db.driveFiles = [
+      { ...driveFile("shortcut_0009", "Lối tắt tới file đã xoá"), shortcut: true, url: LINKED.url, targetMissing: true },
+    ];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByText(LINKED.name);
+    await screen.findByText("File gốc đã bị xoá");
+    expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
+    expect(screen.getAllByText("File gốc đã bị xoá")).toHaveLength(1);
+    // Vẫn bỏ gắn được để dọn.
+    expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeEnabled();
+  });
+
   it("lối tắt không suy được id đích vẫn có trong ô chọn; chọn thì POST bằng id của chính lối tắt (T079 R13)", async () => {
     const server = fakeServer(() => undefined);
     // Lối tắt có url hỏng nên `driveTargetId` trả null: UI không loại, quyết định thuộc về server.

@@ -172,7 +172,8 @@ async function markMissingTargets(
  * File Google Docs / Sheets / Slides trong thư mục Drive của user, mới sửa nhất trước, tối đa
  * `limit`. `projectId` → thư mục dự án; `spaceId` → thư mục không gian + thư mục các dự án của nó;
  * không lọc → mọi thư mục của user. Chưa có thư mục nào trong phạm vi → `[]`, không gọi Google.
- * Có phạm vi → lối tắt có file đích đã mất được đặt `targetMissing: true`; không lọc → không kiểm.
+ * Lối tắt có file đích đã mất được đặt `targetMissing: true` ở mọi cách lọc, kể cả không lọc (T083); số file
+ * cần kiểm bị chặn bởi `limit` và hạn kiểm riêng của `checkShortcutTargets`.
  * `deps` thiếu trường nào thì dùng mặc định trường đó.
  */
 export async function listFiles(
@@ -194,7 +195,6 @@ export async function listFiles(
     .map((file) => toDriveFileItem(file, plan.index))
     .filter((item): item is DriveFileItem => item !== null && (!params.kind || item.kind === params.kind));
   const files = mergeRecent([items], params.limit);
-  if (!params.spaceId && !params.projectId) return { ok: true, files };
   return { ok: true, files: await markMissingTargets(userId, files, deps) };
 }
 
