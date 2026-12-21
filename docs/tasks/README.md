@@ -78,6 +78,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T076 | [Ctrl+K: không báo rỗng khi refetch nền, dọn cache và xếp hạng đúng dấu (dòng T129)](T076-search-refetch.md) | `fix/T076-search-refetch` | done | |
 | T077 | [Đổi tên drive-switch / drive-status theo phạm vi Google; gộp helper lỗi Prisma (dòng T99)](T077-google-naming.md) | `refactor/T077-google-naming` | done | |
 | T079 | [Dọn các mục LOW của review T033 (gắn file Drive vào công việc) (dòng T109)](T079-task-drawer-lows.md) | `fix/T079-task-drawer-lows` | done | |
+| T080 | [Lỗi nhỏ UI: con trỏ Ctrl+K, khối dung lượng Drive (dòng T97)](T080-small-ui-bugs.md) | `fix/T080-small-ui-bugs` | done | |
 
 ## Việc chờ làm (backlog)
 

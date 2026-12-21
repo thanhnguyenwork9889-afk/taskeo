@@ -10,10 +10,10 @@ import { useDriveStorage } from "../hooks/use-drive-storage";
 const TITLE = "Dung lượng Google";
 
 /**
- * Khung cố định 58px cho mọi trạng thái (py-1 + 50px nội dung: tiêu đề 16 + dòng số 16 + thanh 6 + 2 khoảng 6),
+ * Khung tối thiểu 58px (`min-h`, nên chữ phóng to thì khung giãn thay vì cắt chữ) cho mọi trạng thái (py-1 + 50px nội dung: tiêu đề 16 + dòng số 16 + thanh 6 + 2 khoảng 6),
  * nên đổi loading → error / ready (có hay không thanh) không làm sidebar nhảy. Nút Thử lại 44px nằm gọn trong 50px.
  */
-const METER_BOX = "flex h-[58px] flex-col justify-center gap-1.5 px-2 py-1 text-xs text-[#737380]";
+const METER_BOX = "flex min-h-[58px] flex-col justify-center gap-1.5 px-2 py-1 text-xs text-[#737380]";
 const SKELETON = "animate-pulse rounded bg-[#E6E6EE]";
 
 /**
@@ -23,7 +23,7 @@ const SKELETON = "animate-pulse rounded bg-[#E6E6EE]";
  * thanh tiến độ nằm ngoài vùng đó để không bị đọc lại.
  */
 export function DriveStorageMeter() {
-  const { state, storage, retry, retrying } = useDriveStorage();
+  const { state, storage, retry, retrying, canRetry } = useDriveStorage();
   const detailsId = useId();
   if (state === "hidden") return null;
   const ready = state === "ready" && storage !== null ? storage : null;
@@ -35,7 +35,7 @@ export function DriveStorageMeter() {
           {storageStatusText({ state, storage, retrying })}
         </p>
         {state === "loading" && <div aria-hidden className={cx(SKELETON, "h-4 w-32")} />}
-        {state === "error" && <RetryButton retry={retry} retrying={retrying} />}
+        {state === "error" && canRetry && <RetryButton retry={retry} retrying={retrying} />}
       </div>
       <MeterTrack state={state} storage={ready} detailsId={detailsId} />
       {ready && (

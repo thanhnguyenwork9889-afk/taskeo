@@ -5,6 +5,7 @@ import {
   driveStorageViewState,
   storageBarClass,
   storageBarWidth,
+  storageCanRetry,
   storageStatusText,
   storageTooltip,
   type DriveStorageStateInput,
@@ -132,5 +133,20 @@ describe("storageStatusText", () => {
 
   it("ready nhưng thiếu dữ liệu → chuỗi rỗng", () => {
     expect(storageStatusText({ state: "ready", storage: null, retrying: false })).toBe("");
+  });
+});
+
+describe("storageCanRetry (T097)", () => {
+  it.each([401, 503])("%i → không hiện nút Thử lại", (status) => {
+    expect(storageCanRetry(new DriveStorageRequestError("x", status))).toBe(false);
+  });
+
+  it.each([429, 500, 502, 504, 200])("%i → có nút Thử lại", (status) => {
+    expect(storageCanRetry(new DriveStorageRequestError("x", status))).toBe(true);
+  });
+
+  it("lỗi mạng / lỗi lạ / không có lỗi → có nút Thử lại", () => {
+    expect(storageCanRetry(new TypeError("Failed to fetch"))).toBe(true);
+    expect(storageCanRetry(null)).toBe(true);
   });
 });
