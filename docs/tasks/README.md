@@ -72,6 +72,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T065 | [Luật không chừa việc để sau, dọn việc dở của T064](T065-no-deferred-work.md) | `docs/T065-no-deferred-work` | done | |
 | T066 | [Hạn chờ (timeout) thống nhất (dòng T80)](T066-unified-timeouts.md) | `fix/T066-unified-timeouts` | done | |
 | T067 | [Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev (dòng T122)](T067-token-key-rotation-drill.md) | `chore/T067-token-key-rotation-drill` | done | push thẳng (`43ec558`) |
+| T068 | [Quy trình /task theo cỡ nhiệm vụ](T068-tiered-task-workflow.md) | `chore/T068-tiered-task-workflow` | done | |
 
 ## Việc chờ làm (backlog)
 

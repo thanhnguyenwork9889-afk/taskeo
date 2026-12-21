@@ -26,6 +26,8 @@ Nguồn: sheet nhiệm vụ, dòng **T<xx>** "<tên dòng>" · hoặc: không c�
 
 ## 2. Kế hoạch từng phần
 
+Cỡ: nhỏ · chuẩn · lớn (lý do một dòng; xem `docs/07-workflow.md`, mục *Cỡ nhiệm vụ*)
+
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
 | P1 | | | | |
@@ -33,11 +35,11 @@ Nguồn: sheet nhiệm vụ, dòng **T<xx>** "<tên dòng>" · hoặc: không c�
 Rủi ro / phụ thuộc:
 -
 
-Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`)
+Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · ☐ bỏ qua (`--yes`) · ☐ không cần duyệt (cỡ nhỏ / chuẩn)
 
 ## 3. Thực hiện + kiểm thử
 
-| Phần | Commit | Test thêm | typecheck | lint | test | build |
+| Phần | Commit | Test thêm | typecheck | lint | test | build (chỉ phần cuối; phần trước ghi —) |
 |---|---|---|---|---|---|---|
 | P1 | | | | | | |
 

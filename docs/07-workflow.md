@@ -23,14 +23,26 @@ develop         nhánh tích hợp. Nhiệm vụ xong thì vào đây qua Pull R
 | # | Bước | Ai làm | Ghi vào file nhiệm vụ | Điều kiện qua bước |
 |---|---|---|---|---|
 | 1 | **Docs** – yêu cầu | Claude (+ người dùng) | Mục tiêu, phạm vi, ngoài phạm vi, tiêu chí nghiệm thu, tài liệu bị ảnh hưởng | Tiêu chí nghiệm thu kiểm tra được |
-| 2 | **Kế hoạch từng phần** | `planner` | Danh sách phần P1…Pn: file, agent, test cần viết | **Người dùng duyệt kế hoạch** (bỏ qua bằng `--yes`) |
-| 3 | **Thực hiện + kiểm thử** | `feature-builder` / `api-builder` / `google-integrator`, rồi `verifier` | Mỗi phần: commit, test đã thêm, kết quả 4 lệnh | 4 lệnh xanh sau mỗi phần |
+| 2 | **Kế hoạch từng phần** | `planner` (cỡ lớn); cỡ nhỏ / chuẩn Claude tự lập | Danh sách phần P1…Pn: file, agent, test cần viết | Cỡ lớn: **người dùng duyệt kế hoạch** (bỏ qua bằng `--yes`). Cỡ nhỏ / chuẩn: không chờ duyệt |
+| 3 | **Thực hiện + kiểm thử** | `feature-builder` / `api-builder` / `google-integrator` (cỡ nhỏ: Claude tự làm), rồi `verifier` | Mỗi phần: commit, test đã thêm, kết quả lệnh kiểm tra | 3 lệnh nhanh (typecheck, lint, test) xanh sau mỗi phần; xong phần cuối chạy đủ 4 lệnh một lần |
 | 4 | **Review code** | `layer-reviewer` + `typescript-reviewer` (+ `security-reviewer` nếu đụng auth, token, API, DB) | Bảng phát hiện: mức, file:dòng, vấn đề | — |
-| 5 | **Fix bug** | agent viết code của phần đó, rồi `verifier` | Phát hiện nào đã sửa, commit nào; cái nào sai (bằng chứng) hoặc bỏ theo người dùng | Hết mọi phát hiện (kể cả MEDIUM / LOW), 4 lệnh xanh |
-| 6 | **Review lại** | các reviewer ở bước 4, chỉ trên diff sửa | Kết quả vòng review lại | Không còn phát hiện nào. Tối đa 2 vòng 5↔6, quá thì dừng hỏi người dùng |
+| 5 | **Fix bug** | agent viết code của phần đó, rồi `verifier` | Phát hiện nào đã sửa, commit nào; cái nào sai (bằng chứng) hoặc bỏ theo người dùng | Hết mọi phát hiện (kể cả MEDIUM / LOW), 3 lệnh nhanh xanh |
+| 6 | **Review lại** | chỉ reviewer ở bước 4 có file trong diff sửa thuộc phạm vi của họ, chỉ trên diff sửa | Kết quả vòng review lại | Không còn phát hiện nào. Tối đa 2 vòng 5↔6, quá thì dừng hỏi người dùng |
 | 7 | **Final** (qua PR) | Claude mở PR, **người dùng** bấm Merge | Tóm tắt, tiêu chí nghiệm thu đã đạt, tài liệu đã cập nhật, link PR | Lượt A: 4 lệnh xanh, push + mở PR vào `develop`. Lượt B (sau khi người dùng merge): xác nhận merge, kéo `develop`, xoá nhánh, cập nhật sheet nhiệm vụ (xem dưới) |
 
 **Không chừa việc để sau** (từ T065): mọi phát hiện và việc phát sinh được giải quyết hết trong chính task đó; không làm được thì dừng và hỏi người dùng. Luật đầy đủ: [`.claude/rules/no-deferred-work.md`](../.claude/rules/no-deferred-work.md).
+
+## Cỡ nhiệm vụ
+
+Cuối bước 1 Claude xếp nhiệm vụ vào một cỡ và ghi một dòng ở đầu mục 2 của file nhiệm vụ; người dùng nói cỡ trong chat thì theo người dùng. Cỡ chỉ quyết định **ai làm và chờ gì**; mọi luật cứng (không đụng `main`, chỉ vào `develop` qua PR, hỏi trước mỗi lượt push) và luật không chừa việc để sau áp dụng cho cả ba cỡ.
+
+| Cỡ | Khi nào | Bước 2 | Bước 3 | Bước 4 |
+|---|---|---|---|---|
+| **Nhỏ** | Chỉ đổi `docs/`, `.claude/agents/`, `.claude/skills/`, `.claude/rules/`, hoặc code ≤ 3 file thuộc một phần; không vùng nhạy cảm, không migration. `.claude/hooks/` và `.claude/settings.json` (hook bảo vệ `main`, quyền) tính là cấu hình: không thuộc "chỉ tài liệu" | Claude tự ghi một phần, không chờ duyệt | Claude tự làm, không gọi agent viết code; diff không có file mã nguồn / cấu hình thì bỏ `verifier` | Có code: `layer-reviewer` + `typescript-reviewer`. Không có code: Claude tự đọc diff, rà tài liệu liên quan |
+| **Chuẩn** | Mọi nhiệm vụ không thuộc nhỏ hay lớn | Claude tự lập kế hoạch từ mục 1, không `planner`, không chờ duyệt | Agent theo vùng file, phần độc lập chạy song song | `layer-reviewer` + `typescript-reviewer` |
+| **Lớn** | Đụng vùng nhạy cảm (`src/core/auth`, `src/core/google`, `src/core/crypto.ts`, `src/proxy.ts`, `src/core/env.ts`, `src/app/api`, Prisma), có migration, đổi kiến trúc hoặc scope Google, hoặc yêu cầu mơ hồ đến mức đổi hướng | `planner`, chờ người dùng duyệt (bỏ qua bằng `--yes`) | như chuẩn | `layer-reviewer` + `typescript-reviewer` + `security-reviewer` |
+
+Ở mọi cỡ, `security-reviewer` vẫn chạy khi diff đụng auth, token, API, Prisma hay xử lý input người dùng. `verifier` có hai chế độ: **nhanh** (typecheck, lint, test) sau mỗi phần và mỗi lần sửa; **đủ** (thêm build) một lần khi xong phần cuối và ở bước 7 lượt A (bỏ qua nếu lần đủ gần nhất xanh và sau đó chỉ đổi `docs/` hoặc file nhiệm vụ).
 
 Mỗi bước kết thúc bằng một commit trên nhánh nhiệm vụ, ví dụ `docs(T003): spec and plan`, `feat(T003): P1 task API route`, `fix(T003): address review findings`.
 

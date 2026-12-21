@@ -16,7 +16,7 @@
 | `api-builder` | Giai đoạn 2: API route + Prisma + Zod, hàm truy vấn trong `modules/*/services/server/`, thay store bằng TanStack Query | Có | theo phiên |
 | `google-integrator` | Auth.js, scope theo giai đoạn, mã hoá token, Drive (GĐ 3), Calendar (GĐ 4) | Có | theo phiên |
 | `layer-reviewer` | Review diff theo quy ước riêng của repo (ranh giới lớp, server-only, chế độ demo, docs đi kèm) | Không | sonnet |
-| `verifier` | Chạy typecheck, lint, test, build và báo kết quả | Không | haiku |
+| `verifier` | Chạy typecheck, lint, test và báo kết quả; chế độ "đủ" (mặc định) chạy thêm build, chế độ "nhanh" bỏ build | Không | haiku |
 
 Ba agent viết code chia theo vùng file nên không giẫm lên nhau. Review chung về TypeScript và bảo mật vẫn dùng agent ECC toàn cục (`typescript-reviewer`, `security-reviewer`); `layer-reviewer` chỉ lo phần riêng của repo này.
 
@@ -25,7 +25,7 @@ Luồng thường dùng:
 ```
 feature-builder / api-builder / google-integrator   viết code + test
         ↓
-verifier                                            bốn lệnh kiểm tra
+verifier                                            "nhanh" (3 lệnh) mỗi phần, "đủ" (4 lệnh) một lần cuối
         ↓
 layer-reviewer  (+ security-reviewer nếu đụng auth, token, API route)
         ↓
