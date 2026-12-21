@@ -80,6 +80,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T079 | [Dọn các mục LOW của review T033 (gắn file Drive vào công việc) (dòng T109)](T079-task-drawer-lows.md) | `fix/T079-task-drawer-lows` | done | |
 | T080 | [Lỗi nhỏ UI: con trỏ Ctrl+K, khối dung lượng Drive (dòng T97)](T080-small-ui-bugs.md) | `fix/T080-small-ui-bugs` | done | |
 | T081 | [Dọn các mục LOW của review T048, T053; sửa docs gọi nhầm "Neon main" (dòng T132)](T081-csrf-lows.md) | `fix/T081-csrf-lows` | done | |
+| T082 | [Đồng bộ tên file đã gắn khi đổi tên trên Drive (dòng T85)](T082-taskfile-name-sync.md) | `feat/T082-taskfile-name-sync` | done | |
 
 ## Việc chờ làm (backlog)
 
