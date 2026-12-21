@@ -27,6 +27,8 @@ export interface SearchQueryState {
   error: unknown;
   /** Đã có dữ liệu (TanStack giữ `data` cũ khi refetch nền lỗi). */
   hasData: boolean;
+  /** Đang gọi API (kể cả refetch nền khi đã có `data`); vắng = `false`. */
+  fetching?: boolean;
 }
 
 /** Một trạng thái query cho mỗi nhóm kết quả; chế độ demo thì cả bốn đều `enabled: false`. */
@@ -47,12 +49,12 @@ function activeQueries(queries: SearchQueryStates): SearchQueryState[] {
 
 /**
  * Thứ tự ưu tiên: chưa gõ gì → mọi nguồn bật đều lỗi và không còn dữ liệu → có kết quả để hiện →
- * còn query đang tải → không có kết quả.
+ * còn query đang tải (lần đầu `pending` hoặc refetch nền `fetching`) → không có kết quả.
  *
  * `idle` thắng **tất cả**: chưa gõ gì thì không hiện khung chờ dù bốn query đang nạp nền.
  * `hasData` là **OR** (không phải AND như thẻ Hoạt động, xem ghi chú đầu file): một nguồn còn dữ
  * liệu là hộp thoại vẫn dùng được. Còn query đang tải mà chưa khớp gì thì nói "đang tải" chứ không
- * nói "không có kết quả" sớm — nguồn chưa về vẫn có thể khớp.
+ * nói "không có kết quả" sớm — nguồn chưa về vẫn có thể khớp. Refetch nền (T129) cũng tính là đang tải: dữ liệu mới về có thể khớp.
  */
 export function searchDialogState(input: SearchDialogStateInput): SearchDialogState {
   const { query, queries, resultCount } = input;
@@ -62,7 +64,7 @@ export function searchDialogState(input: SearchDialogStateInput): SearchDialogSt
   const allErrored = active.length > 0 && active.every((item) => item.status === "error");
   if (allErrored && !hasData) return "error";
   if (resultCount > 0) return "results";
-  if (active.some((item) => item.status === "pending")) return "loading";
+  if (active.some((item) => item.status === "pending" || item.fetching === true)) return "loading";
   return "empty";
 }
 
