@@ -119,7 +119,7 @@ function useSearchHotkey(openSearch: () => void) {
   // focus rơi về `<body>`.
   //
   // Hỏi DOM chứ không liệt kê state của từng hộp thoại: repo có 10 chỗ render `<Modal>`, trong đó
-  // sáu cái nằm ở các module khác và `drive-switch.tsx` với state cục bộ mà `AppShell` không thấy được
+  // sáu cái nằm ở các module khác và `google-switch.tsx` với state cục bộ mà `AppShell` không thấy được
   // (vòng review lại bắt đúng chỗ này — bản đầu chỉ biết hộp thoại tạo mới và chính nó).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

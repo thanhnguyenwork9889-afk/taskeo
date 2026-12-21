@@ -4,6 +4,7 @@ import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/shared/uti
 import type { Project, ProjectStatus } from "@/shared/types/types";
 import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { isRecordNotFound, isUniqueViolation } from "@/core/prisma-errors";
 import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
 import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
@@ -61,20 +62,6 @@ function pickProjectFields(input: UpdateProjectInput): ProjectFieldsData {
     ...(status !== undefined && { status }),
     ...(dueDate !== undefined && { dueDate: dueDateToDb(dueDate) }),
   };
-}
-
-function hasPrismaCode(error: unknown, code: string): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === code;
-}
-
-/** Lỗi vi phạm unique của Prisma (`P2002`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isUniqueViolation(error: unknown): boolean {
-  return hasPrismaCode(error, "P2002");
-}
-
-/** Prisma không tìm thấy bản ghi cần xoá / sửa (`P2025`), ví dụ `delete` với `where` không khớp. */
-function isRecordNotFound(error: unknown): boolean {
-  return hasPrismaCode(error, "P2025");
 }
 
 async function spaceBelongsToUser(userId: string, spaceId: string): Promise<boolean> {

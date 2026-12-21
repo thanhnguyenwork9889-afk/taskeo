@@ -4,6 +4,7 @@ import { spaceFromRecord } from "../space-record";
 import type { Space } from "@/shared/types/types";
 import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { isRecordNotFound } from "@/core/prisma-errors";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
 import { provisionSpaceFolder } from "@/core/google/drive-provision";
@@ -131,11 +132,6 @@ export async function updateSpace(
     await inGooglePhase(() => renameDriveFolder(userId, folder));
   }
   return space;
-}
-
-/** Không tìm thấy bản ghi để xoá (`P2025`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isRecordNotFound(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2025";
 }
 
 /**

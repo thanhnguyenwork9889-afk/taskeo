@@ -78,9 +78,9 @@ export async function connectGoogleDrive(formData: FormData) {
  * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
  * - Không có công tắc ngắt riêng cho Calendar (Google không thu hồi riêng một scope).
  *   `disconnectGoogleDrive` thu hồi **mọi** quyền Google của app, gồm cả Calendar. Công tắc ở
- *   sidebar (modules/auth/components/drive-switch.tsx) ở dạng "ngắt" khi đã cấp drive.file **hoặc**
+ *   sidebar (modules/auth/components/google-switch.tsx) ở dạng "ngắt" khi đã cấp drive.file **hoặc**
  *   calendar.readonly, nên người chỉ bật Calendar từ thẻ lịch vẫn rút lại được ngay trong app;
- *   nhãn và chữ hộp xác nhận theo đúng quyền đang có (drive-status.ts).
+ *   nhãn và chữ hộp xác nhận theo đúng quyền đang có (google-status.ts).
  */
 export async function connectGoogleCalendar(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead]);

@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarConnectButton, connectGoogleCalendarEvents } from "@/modules/auth";
-import { currentLocation } from "@/shared/utils/drive-status";
+import { currentLocation } from "@/shared/utils/google-status";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { control as controlClass, cx } from "@/shared/components/ui/styles";
 import { CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "../services/calendar-task-event";
