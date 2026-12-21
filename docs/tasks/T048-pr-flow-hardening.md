@@ -242,3 +242,5 @@ Kết luận vòng 2: không còn CRITICAL hoặc HIGH, đã hết 2 vòng theo 
 - LOW R8, R9, R14, R18–R22, R25, R27, R28 (mục 4, 6): thông báo ca hiếm, 07 chưa ghi R15/R16 và kiểm base khi PR đã merge, kiểm lại base sau khi đổi, tách "Đường squash" khỏi danh sách "xét lần lượt", dòng T046 trong README.
 - Cài `gh` + làm checklist GitHub ở 07 (người dùng).
 - T047 phải gộp `develop` mới (có T048) trước bước 7.
+
+> Các mục LOW còn lại ở trên (R8, R9, R14, R18–R22, R25, R27, R28) đã được xử lý ở T081.
