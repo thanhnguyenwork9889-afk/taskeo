@@ -57,6 +57,15 @@ export function storageTooltip(storage: DriveStorage): string {
   return `Trong Drive: ${formatBytes(storage.usageInDrive)} · Thùng rác: ${formatBytes(storage.usageInDriveTrash)}`;
 }
 
+/**
+ * Nút "Thử lại" có ích không: 401 (hết phiên, `SessionGuard` đã xử lý) và 503 (server chưa cấu hình / chưa sẵn
+ * sàng) thử lại ngay vẫn y như cũ nên không hiện nút. Lỗi khác (mạng, 5xx, sai hình dạng) thì hiện.
+ */
+export function storageCanRetry(error: unknown): boolean {
+  if (!(error instanceof DriveStorageRequestError)) return true;
+  return error.status !== 401 && error.status !== 503;
+}
+
 export interface DriveStorageStatusInput {
   state: DriveStorageViewState;
   storage: DriveStorage | null;

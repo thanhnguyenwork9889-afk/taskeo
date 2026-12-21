@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type KeyboardEvent } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -84,23 +84,43 @@ export interface SearchDialogProps {
  */
 export function SearchDialog({ open, onClose }: SearchDialogProps) {
   const [query, setQuery] = useState("");
+  // Vị trí con trỏ nằm ngoài boundary: ô nhập của fallback và ô nhập thật là hai node khác nhau, nên khi
+  // `<Suspense>` nhả, ô mới đọc lại vị trí này để con trỏ không nhảy về cuối chuỗi (T097).
+  const [caret] = useState<CaretStore>(createCaretStore);
   return (
     <Modal title="Tìm kiếm" size="lg" onClose={onClose}>
-      <Suspense fallback={<SearchLoadingBody query={query} onQueryChange={setQuery} />}>
-        <SearchDialogBranch open={open} query={query} onQueryChange={setQuery} onClose={onClose} />
+      <Suspense fallback={<SearchLoadingBody query={query} onQueryChange={setQuery} caret={caret} />}>
+        <SearchDialogBranch open={open} query={query} onQueryChange={setQuery} onClose={onClose} caret={caret} />
       </Suspense>
     </Modal>
   );
 }
 
+/** Nơi giữ vị trí con trỏ của ô nhập ngoài `<Suspense>`; đọc / ghi qua hàm để component con không sửa ref của cha. */
+interface CaretStore {
+  get: () => number | null;
+  set: (position: number | null) => void;
+}
+
+function createCaretStore(): CaretStore {
+  let position: number | null = null;
+  return {
+    get: () => position,
+    set: (next) => {
+      position = next;
+    },
+  };
+}
+
 /** Lúc `useViewer()` còn suspend: ô nhập thật (gõ được, chữ giữ nguyên) + khung chờ. */
-function SearchLoadingBody({ query, onQueryChange }: Omit<SearchBranchProps, "open" | "onClose">) {
+function SearchLoadingBody({ query, onQueryChange, caret }: Omit<SearchBranchProps, "open" | "onClose">) {
   return (
     <div className="space-y-3">
       <SearchInput
         query={query}
         onQueryChange={onQueryChange}
         onKeyDown={preventSubmit}
+        caret={caret}
         expanded={false}
         activeIndex={-1}
       />
@@ -125,6 +145,8 @@ interface SearchBranchProps {
   query: string;
   onQueryChange: (value: string) => void;
   onClose: () => void;
+  /** Vị trí con trỏ của ô nhập, giữ qua lần thay ô khi `<Suspense>` nhả. */
+  caret: CaretStore;
 }
 
 /** Chọn nguồn dữ liệu theo chế độ; `useViewer()` có thể suspend nên nằm trong <Suspense> ở trên. */
@@ -134,15 +156,15 @@ function SearchDialogBranch(props: SearchBranchProps) {
 }
 
 /** Chế độ demo: chỉ đọc store demo, không gọi `useQuery`, không gửi request nào. */
-function DemoSearchBody({ query, onQueryChange, onClose }: SearchBranchProps) {
+function DemoSearchBody({ query, onQueryChange, onClose, caret }: SearchBranchProps) {
   const data = useDemoSearchResults(query);
-  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} onClose={onClose} />;
+  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} onClose={onClose} caret={caret} />;
 }
 
 /** Chế độ configured: bốn query `/api/*` theo cổng `searchQueryGates`, lọc trong bộ nhớ. */
-function ApiSearchBody({ open, query, onQueryChange, onClose }: SearchBranchProps) {
+function ApiSearchBody({ open, query, onQueryChange, onClose, caret }: SearchBranchProps) {
   const data = useApiSearchResults(query, { open });
-  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} onClose={onClose} />;
+  return <SearchDialogBody query={query} onQueryChange={onQueryChange} data={data} onClose={onClose} caret={caret} />;
 }
 
 /**
@@ -199,7 +221,7 @@ function useOpenEntry(onClose: () => void) {
   };
 }
 
-function SearchDialogBody({ query, onQueryChange, data, onClose }: SearchDialogBodyProps) {
+function SearchDialogBody({ query, onQueryChange, data, onClose, caret }: SearchDialogBodyProps) {
   const { hits, state } = data;
   const { activeIndex, move, select } = useSelectedHit(hits);
   const openEntry = useOpenEntry(onClose);
@@ -225,6 +247,7 @@ function SearchDialogBody({ query, onQueryChange, data, onClose }: SearchDialogB
         query={query}
         onQueryChange={onQueryChange}
         onKeyDown={onKeyDown}
+        caret={caret}
         expanded={state === "results"}
         activeIndex={activeIndex}
       />
@@ -237,17 +260,27 @@ interface SearchInputProps {
   query: string;
   onQueryChange: (value: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** Giữ vị trí con trỏ qua lần thay ô nhập (fallback → thật). */
+  caret: CaretStore;
   /** Danh sách kết quả đang hiện hay không (`aria-expanded`). */
   expanded: boolean;
   activeIndex: number;
 }
 
-function SearchInput({ query, onQueryChange, onKeyDown, expanded, activeIndex }: SearchInputProps) {
+function SearchInput({ query, onQueryChange, onKeyDown, caret, expanded, activeIndex }: SearchInputProps) {
+  const input = useRef<HTMLInputElement>(null);
+  // Mount mà đã có vị trí con trỏ (ô vừa thay cho ô của fallback) → đặt lại đúng chỗ, trước khi vẽ.
+  useLayoutEffect(() => {
+    const element = input.current;
+    const position = caret.get();
+    if (element && position !== null) element.setSelectionRange(position, position);
+  }, [caret]);
   // Icon đặt **ngoài** ô nhập (như ô tìm kiếm ở topbar): không chồng class padding của `field`.
   return (
     <div className="flex items-center gap-3">
       <Search className="h-5 w-5 shrink-0 text-muted" aria-hidden />
       <input
+        ref={input}
         autoFocus
         type="text"
         role="combobox"
@@ -261,6 +294,9 @@ function SearchInput({ query, onQueryChange, onKeyDown, expanded, activeIndex }:
         aria-autocomplete="list"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
+        onSelect={(event) => {
+          caret.set(event.currentTarget.selectionStart);
+        }}
         onKeyDown={onKeyDown}
         placeholder="Tìm công việc, dự án, không gian, tài liệu..."
         className={field}
