@@ -2,7 +2,7 @@
 
 Checklist dựng production lần đầu (nhiệm vụ T003) và tắt Vercel Preview (T063, mục 7). Hai môi trường và biến của từng môi trường: [01-environment.md](01-environment.md#hai-môi-trường).
 
-Trong tài liệu này "Neon `main`" là branch production của Neon; tên thật trên console là `production` (xem [mục 9](#9-backup-và-khôi-phục-database-t055)).
+Trong tài liệu này "Neon `production`" là branch production của Neon, đúng tên trên console (trước T081 tài liệu gọi nhầm là "Neon `main`", dễ lẫn với nhánh Git `main`; xem [mục 9](#9-backup-và-khôi-phục-database-t055)).
 
 Production dùng **secret riêng**: không chép `AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`, OAuth client hay chuỗi database từ `.env.local` (development) sang.
 
@@ -48,8 +48,8 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 | Biến | Giá trị |
 |---|---|
 | `NEXT_PUBLIC_APP_ENV` | `production` |
-| `DATABASE_URL` | Neon `main` → Connect, bật *Connection pooling* (host có `-pooler`) |
-| `DIRECT_URL` | Neon `main` → Connect, tắt *Connection pooling* |
+| `DATABASE_URL` | Neon `production` → Connect, bật *Connection pooling* (host có `-pooler`) |
+| `DIRECT_URL` | Neon `production` → Connect, tắt *Connection pooling* |
 | `AUTH_SECRET` | secret mới thứ nhất |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | client `Taskeo` |
 | `TOKEN_ENCRYPTION_KEY` | secret mới thứ hai |
@@ -59,7 +59,7 @@ Không dùng `npx auth secret` ở đây: lệnh đó ghi vào `.env.local` củ
 - `TOKEN_ENCRYPTION_KEY` mất là không giải mã được token đã lưu: cất thêm một bản ở trình quản lý mật khẩu ([mục 8](#8-cất-giữ-và-đổi-token_encryption_key)).
 - Không dán giá trị thật vào `.env.production.example` (file được commit).
 
-## 5. Áp migration lên Neon `main`
+## 5. Áp migration lên Neon `production`
 
 **Tự động từ T049:** build Production chạy `prisma migrate deploy` trước `next build` ([03-database.md](03-database.md#migration-khi-deploy-production)). Log build có dòng `[taskeo build] VERCEL_ENV=production → …`, rồi phần của Prisma (`… migrations found`, `All migrations have been successfully applied` hoặc `No pending migrations to apply`). Migration bị chặn (quy tắc [thêm trước, xoá sau](03-database.md#thêm-trước-xoá-sau)) hoặc build không từ nhánh `main` → build đỏ trước khi chạm database, production giữ bản cũ: đọc log, sửa bằng PR mới. `migrate deploy` lỗi **giữa chừng** thì khác: xem *Migration lỗi* dưới.
 
@@ -72,10 +72,10 @@ Vercel chỉ deploy nhánh `main`; bản tạo tay (`vercel deploy`) chỉ `next
 
 Phần Prisma trong log build Production in host Neon và tên database (không có mật khẩu): giữ log build ở chế độ riêng tư (Vercel → Settings → Security, *Build Logs and Source Protection* bật).
 
-**Migration lỗi** (log có `migrate deploy` báo lỗi, các build sau báo `P3009` / *migrate found failed migrations*): Prisma đã ghi migration đó là *failed* và không áp gì thêm cho tới khi xử lý. Trong cửa sổ PowerShell như dưới (biến của Neon `main`):
+**Migration lỗi** (log có `migrate deploy` báo lỗi, các build sau báo `P3009` / *migrate found failed migrations*): Prisma đã ghi migration đó là *failed* và không áp gì thêm cho tới khi xử lý. Trong cửa sổ PowerShell như dưới (biến của Neon `production`):
 
 1. `npx prisma migrate status`: xem tên migration lỗi.
-2. Đọc lỗi trong log build, kiểm trên Neon `main` (SQL Editor) migration đã làm được tới đâu. File migration không tự `BEGIN` / `COMMIT` thì thường chưa đổi gì (lỗi giữa file làm cả file không có hiệu lực); file tự chia transaction (`BEGIN` … `COMMIT`, như khối tạo lại enum của Prisma) thì phần trước chỗ lỗi có thể đã áp — dọn tay phần đó hoặc áp nốt phần còn lại.
+2. Đọc lỗi trong log build, kiểm trên Neon `production` (SQL Editor) migration đã làm được tới đâu. File migration không tự `BEGIN` / `COMMIT` thì thường chưa đổi gì (lỗi giữa file làm cả file không có hiệu lực); file tự chia transaction (`BEGIN` … `COMMIT`, như khối tạo lại enum của Prisma) thì phần trước chỗ lỗi có thể đã áp — dọn tay phần đó hoặc áp nốt phần còn lại.
 3. Chọn một đường, tuỳ chỗ hỏng:
    - **Dữ liệu sai, SQL đúng** (vd. dòng trùng chặn unique index): sửa dữ liệu trên `main`, rồi `npx prisma migrate resolve --rolled-back <tên migration>`. Build sau áp lại đúng file đó.
    - **SQL sai, sửa tay được ngay:** áp SQL đã sửa trên `main` bằng tay (SQL Editor), rồi `npx prisma migrate resolve --applied <tên migration>`. Sau đó đưa repo về khớp với cái đã áp, theo một trong hai cách:
@@ -154,14 +154,14 @@ Production (người dùng tự làm; Claude không nhập secret). Khoá luôn 
 4. **Chạy script** trong một cửa sổ PowerShell mới (như mục 5), từ thư mục repo. `Read-Host -AsSecureString` không hiện chuỗi lên màn hình khi dán:
    ```powershell
    function Read-Secret($p) { [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host -AsSecureString $p))) }
-   $env:DATABASE_URL = Read-Secret "DATABASE_URL (Neon main)"
+   $env:DATABASE_URL = Read-Secret "DATABASE_URL (Neon production)"
    $env:TOKEN_ENCRYPTION_KEY = Read-Secret "Khoá MỚI"
    $env:TOKEN_ENCRYPTION_KEY_PREVIOUS = Read-Secret "Khoá CŨ"
    Set-Clipboard -Value $null
    node scripts/rotate-token-key.mjs
    ```
    Chuỗi kết nối dán nguyên như Neon đưa (mật khẩu đã mã hoá %); script từ chối chuỗi mà nó không đọc chắc được host. Bật *Clipboard history* của Windows (Win+V) thì xoá các mục khoá trong đó sau khi dán.
-   Dry-run in `Database: <host>` và số giá trị theo từng loại. Đối chiếu host là Neon `main` (host Neon có dạng `ep-…-pooler.<vùng>.aws.neon.tech`). Có giá trị "không giải mã được" → nhiều khả năng dán nhầm một trong hai khoá: dừng, kiểm lại khoá, đừng `--apply`. Rồi ghi, với host vừa đối chiếu (script dừng nếu host khác):
+   Dry-run in `Database: <host>` và số giá trị theo từng loại. Đối chiếu host là Neon `production` (host Neon có dạng `ep-…-pooler.<vùng>.aws.neon.tech`). Có giá trị "không giải mã được" → nhiều khả năng dán nhầm một trong hai khoá: dừng, kiểm lại khoá, đừng `--apply`. Rồi ghi, với host vừa đối chiếu (script dừng nếu host khác):
    ```powershell
    node scripts/rotate-token-key.mjs --apply --expect-host=<host ở dòng Database>
    ```
@@ -201,7 +201,7 @@ Neon không có "bản backup" tách rời trên gói Free: bảo vệ dữ li�
 
 **Số liệu của project này** (theo ảnh chụp trang Backup & Restore trên Neon console do người dùng gửi, 2026-12-15): gói **Free**, cửa sổ lịch sử **6 giờ**; *Create snapshot* có nút tạo tay, lịch tự động cần nâng gói. Hệ quả: lỗi dữ liệu phát hiện **sau hơn 6 giờ** thì không khôi phục theo thời điểm được; muốn giữ điểm lâu hơn thì tạo snapshot tay trước việc rủi ro (migration phá dữ liệu, release lớn). Số snapshot tối đa của gói Free chưa kiểm. Muốn kéo dài cửa sổ: *Configure* cạnh dòng "history window" (tuỳ gói) hoặc nâng gói.
 
-Tên branch: trong tài liệu "Neon `main`" là branch **production** của Neon, tên thật trên console là `production` (mặc định); `dev` là branch development.
+Tên branch: trong tài liệu "Neon `production`" là branch **production** của Neon, tên thật trên console là `production` (mặc định); `dev` là branch development.
 
 ### Ba cách xem / khôi phục
 

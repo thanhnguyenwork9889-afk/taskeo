@@ -173,3 +173,5 @@ Vòng 1 (`git diff 0270ba9..HEAD`, `layer-reviewer` + agent `general-purpose` đ
 - Kiểm tay trên Preview (AC7).
 - LOW còn lại: R8 tách test quét ra file riêng; R9 lookahead `login` của `matcher` khớp cả `/login-x` (có từ trước); R10 khẳng định `bodyUsed` ở ca 415 vắng header; RR3 comment `checkRequestOrigin`; RR4 route chỉ đọc dùng `export *` có thể giấu POST; RR6 test `Host` IPv6.
 - Rate limit, giới hạn kích thước body, security headers: T73.
+
+> Các mục LOW để sau ở trên (R8, R9, R10, RR3, RR4, RR6) đã được xử lý ở T081.

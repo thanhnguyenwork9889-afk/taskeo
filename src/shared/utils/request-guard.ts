@@ -96,6 +96,8 @@ export function appOriginFromRequest({
 /**
  * Luật nguồn gốc: có `Sec-Fetch-Site` thì chỉ `same-origin` được qua; không có thì `Origin` phải trùng
  * origin của app (scheme + host + port, `"null"` bị chặn); vắng cả hai (curl, script) → cho qua.
+ * `appOrigin` do `appOriginFromRequest` dựng từ `Host` / `X-Forwarded-Host` (không từ URL lắng nghe). Origin
+ * opaque (`"null"`, từ iframe sandbox / file://) không bao giờ khớp một origin có scheme nên luôn bị chặn.
  */
 export function checkRequestOrigin({
   secFetchSite,
