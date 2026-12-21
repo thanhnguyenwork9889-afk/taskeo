@@ -67,6 +67,6 @@ Vòng 1: sạch.
 
 ## 7. Final
 
-**Tóm tắt:** Nội dung /terms khớp code và /privacy; link chân /login giữ nguyên nhãn ở màn hẹp (chưa chụp ảnh 375px: dùng `whitespace-nowrap`, kiểm bằng build).
+**Tóm tắt:** Nội dung /terms khớp code và /privacy; link chân /login có `whitespace-nowrap` nên không ngắt giữa nhãn (chưa xem bằng mắt ở 375px).
 
 **Pull Request:** điền khi mở PR.
