@@ -74,6 +74,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T067 | [Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev (dòng T122)](T067-token-key-rotation-drill.md) | `chore/T067-token-key-rotation-drill` | done | push thẳng (`43ec558`) |
 | T068 | [Quy trình /task theo cỡ nhiệm vụ](T068-tiered-task-workflow.md) | `chore/T068-tiered-task-workflow` | done | |
 | T070 | [Chặn ghi trùng task_done khi hai PATCH đồng thời chuyển sang DONE (dòng T113)](T070-task-done-race.md) | `fix/T070-task-done-race` | done | |
+| T071 | [Dọn các mục LOW của review T040 (activity task_updated) (dòng T114)](T071-task-update-lows.md) | `fix/T071-task-update-lows` | done | |
 
 ## Việc chờ làm (backlog)
 

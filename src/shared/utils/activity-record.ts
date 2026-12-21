@@ -70,7 +70,8 @@ export function taskActivityTypes(previous: TaskStatus | null, next: TaskStatus 
 
 /**
  * Dựng các dòng activity (mỗi type một dòng, cùng `createdAt = now`, giữ thứ tự `types`) để ghi xuống DB.
- * `meta.message` = `messages[type]` nếu khác `undefined` (kể cả chuỗi rỗng), ngược lại câu mặc định theo type.
+ * `meta.message` = `messages[type]` nếu khác `undefined` (kể cả chuỗi rỗng), ngược lại câu mặc định theo type;
+ * cắt còn tối đa `ACTIVITY_MESSAGE_MAX` code point (tên dự án / file dài) ngay khi ghi, không chỉ khi đọc.
  * Không sửa `types` hay `messages`.
  */
 export function activityRows(
@@ -84,7 +85,7 @@ export function activityRows(
     userId,
     type,
     entityId,
-    meta: { message: messages[type] ?? ACTIVITY_MESSAGE[type] },
+    meta: { message: truncateCodePoints(messages[type] ?? ACTIVITY_MESSAGE[type], ACTIVITY_MESSAGE_MAX) },
     createdAt: now,
   }));
 }

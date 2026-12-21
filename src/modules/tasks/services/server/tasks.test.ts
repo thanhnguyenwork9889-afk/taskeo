@@ -516,7 +516,19 @@ describe("createTask", () => {
 });
 
 describe("updateTask", () => {
-  function arrangeUpdate(current: { status: string; completedAt: Date | null } = { status: "TODO", completedAt: null }): void {
+  /** Hiện trạng đọc trước khi sửa; mặc định khác giá trị các test gửi lên để trường nào cũng tính là "có đổi". */
+  const CURRENT_DEFAULTS = {
+    status: "TODO",
+    completedAt: null,
+    title: "Tên cũ",
+    description: "Mô tả cũ",
+    priority: "MEDIUM",
+    dueDate: new Date("2026-06-01T00:00:00.000Z"),
+    projectId: "p-hien-tai",
+  };
+
+  function arrangeUpdate(current: Record<string, unknown> = {}): void {
+    current = { ...CURRENT_DEFAULTS, ...current };
     task.findFirst.mockResolvedValueOnce(current).mockResolvedValueOnce(record({ title: "Đã sửa" }));
     tx.task.updateMany.mockResolvedValue({ count: 1 });
   }
@@ -532,7 +544,15 @@ describe("updateTask", () => {
 
     expect(task.findFirst.mock.calls[0][0]).toEqual({
       where: { id: "t1", userId: USER },
-      select: { status: true, completedAt: true },
+      select: {
+        status: true,
+        completedAt: true,
+        title: true,
+        description: true,
+        priority: true,
+        dueDate: true,
+        projectId: true,
+      },
     });
     expect(tx.task.updateMany).toHaveBeenCalledTimes(1);
     expect(tx.task.updateMany.mock.calls[0][0].where).toEqual({ id: "t1", userId: USER });
@@ -606,6 +626,48 @@ describe("updateTask", () => {
     expect(task.findFirst).toHaveBeenCalledTimes(2);
     expect(task.findFirst.mock.calls[1][0].where).toEqual({ id: "t1", userId: USER });
     expect(result.ok).toBe(true);
+  });
+
+  it("gửi lại đúng giá trị cũ của mọi trường → không updateMany, không ghi activity", async () => {
+    const same = {
+      status: "TODO",
+      completedAt: null,
+      title: "Việc",
+      description: null,
+      priority: "MEDIUM",
+      dueDate: new Date("2026-12-01T00:00:00.000Z"),
+      projectId: "p1",
+    };
+    arrangeUpdate(same);
+
+    const result = await updateTask(
+      USER,
+      "t1",
+      { title: "Việc", description: "", priority: "MEDIUM", dueDate: "2026-12-01", projectId: "p1", status: "TODO" },
+      NOW,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(tx.task.updateMany).not.toHaveBeenCalled();
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+    expect(project.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("chỉ trường khác giá trị cũ mới vào data và vào câu activity", async () => {
+    arrangeUpdate({ status: "TODO", completedAt: null, title: "Việc", description: null, priority: "MEDIUM", dueDate: null, projectId: null });
+
+    await updateTask(USER, "t1", { title: "Việc", priority: "HIGH" }, NOW);
+
+    expect(updateData()).toEqual({ priority: "HIGH" });
+    expect(tx.activity.createMany.mock.calls[0][0].data[0].meta.message).toBe("Đặt ưu tiên: Cao");
+  });
+
+  it("projectId: null khi đã không có dự án → không ghi gì", async () => {
+    arrangeUpdate({ status: "TODO", completedAt: null, title: "Việc", description: null, priority: "MEDIUM", dueDate: null, projectId: null });
+
+    await updateTask(USER, "t1", { projectId: null }, NOW);
+
+    expect(tx.task.updateMany).not.toHaveBeenCalled();
   });
 
   it("chỉ gửi status như cũ, đọc lại không thấy (bị xoá giữa chừng) → not_found", async () => {

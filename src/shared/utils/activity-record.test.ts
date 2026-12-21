@@ -147,6 +147,13 @@ describe("taskActivityTypes", () => {
 });
 
 describe("activityRows", () => {
+  it("cắt câu quá dài còn ACTIVITY_MESSAGE_MAX code point, không cắt đôi emoji", () => {
+    const long = `${"a".repeat(ACTIVITY_MESSAGE_MAX - 1)}😀😀`;
+    const [row] = activityRows("u_1", "t_1", ["task_updated"], NOW, { task_updated: long });
+    expect(Array.from(row.meta.message)).toHaveLength(ACTIVITY_MESSAGE_MAX);
+    expect(row.meta.message.endsWith("😀")).toBe(true);
+  });
+
   it("không có type → mảng rỗng", () => {
     expect(activityRows("u_1", "t_1", [], NOW)).toEqual([]);
   });
