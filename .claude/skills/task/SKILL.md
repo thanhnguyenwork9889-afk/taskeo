@@ -50,9 +50,11 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 
 Điền mục 1 của file nhiệm vụ từ yêu cầu của người dùng và code hiện có (đọc `docs/04-architecture.md` và các file liên quan). Tiêu chí nghiệm thu phải kiểm tra được. Nếu yêu cầu mơ hồ đến mức đổi hướng làm, hỏi người dùng **một** lần với các lựa chọn cụ thể.
 
+**Xếp cỡ** (nhỏ / chuẩn / lớn, bảng ở `docs/07-workflow.md` mục *Cỡ nhiệm vụ*) và ghi một dòng `Cỡ: … (lý do)` ở đầu mục 2. Người dùng nói cỡ trong chat thì theo. Cỡ quyết định bước 2–4 dưới đây; luật cứng và luật không chừa việc để sau áp dụng cho mọi cỡ.
+
 ## Bước 2 · Kế hoạch từng phần
 
-Giao cho agent `planner` (đưa nó mục 1 và các đường dẫn file liên quan), rồi ghi kết quả vào mục 2: mỗi phần P1…Pn đủ nhỏ để một agent làm trong một lượt, có file, agent phụ trách và test cần viết.
+**Cỡ lớn**: giao cho agent `planner` (đưa nó mục 1 và các đường dẫn file liên quan). **Cỡ nhỏ / chuẩn**: Claude tự lập kế hoạch từ mục 1, không gọi `planner`. Ghi kết quả vào mục 2: mỗi phần P1…Pn đủ nhỏ để một agent làm trong một lượt, có file, agent phụ trách và test cần viết (cỡ nhỏ: một phần là đủ).
 
 Chọn agent theo vùng file:
 
@@ -65,16 +67,16 @@ Chọn agent theo vùng file:
 
 Commit: `docs(T<số>): spec and plan`. Cập nhật *Trạng thái* = `3-build`.
 
-**Cổng duyệt:** nếu không có `--yes`, trình bày kế hoạch ngắn gọn và dừng lượt, chờ người dùng duyệt hoặc sửa. Ghi ngày duyệt vào mục 2 khi người dùng đồng ý.
+**Cổng duyệt:** chỉ **cỡ lớn** và không có `--yes`: trình bày kế hoạch ngắn gọn và dừng lượt, chờ người dùng duyệt hoặc sửa; ghi ngày duyệt vào mục 2 khi người dùng đồng ý. Cỡ nhỏ / chuẩn: tick "không cần duyệt" ở mục 2 và làm tiếp ngay. Đang làm mà thấy việc lớn hơn dự tính (đụng vùng nhạy cảm, cần migration) → nâng lên cỡ lớn, dừng và trình bày kế hoạch.
 
 ## Bước 3 · Thực hiện + kiểm thử
 
 Với từng phần, theo thứ tự (phần độc lập, khác file nhau có thể giao song song):
 
-1. Giao cho agent phụ trách: đưa mục 1, đúng dòng của phần đó trong mục 2, và nhắc viết test trước với hàm thuần. Agent không được commit.
-2. Xem diff agent tạo ra; giao `verifier` chạy 4 lệnh.
-3. Đỏ → giao lại cho agent đó kèm lỗi nguyên văn (tối đa 2 lần, quá thì dừng hỏi người dùng).
-4. Xanh → commit `<loại>(T<số>): P<n> <việc>`, điền một dòng ở mục 3.
+1. Giao cho agent phụ trách: đưa mục 1, đúng dòng của phần đó trong mục 2, và nhắc viết test trước với hàm thuần. Agent không được commit. **Cỡ nhỏ**: Claude tự làm, không gọi agent viết code.
+2. Xem diff; giao `verifier` chế độ **nhanh** (typecheck, lint, test). Phần cuối: chế độ **đủ** (thêm build). Diff chỉ có `docs/`, `.claude/agents|skills|rules` hoặc file nhiệm vụ, không có file mã nguồn hay cấu hình (`src/`, `prisma/`, `scripts/`, `package.json`, `*.config.*`, `.claude/hooks/`, `.claude/settings.json`) → bỏ `verifier`.
+3. Đỏ → giao lại cho agent đó (cỡ nhỏ: tự sửa) kèm lỗi nguyên văn (tối đa 2 lần, quá thì dừng hỏi người dùng).
+4. Xanh → commit `<loại>(T<số>): P<n> <việc>`, điền một dòng ở mục 3 (cột build chỉ điền ở phần cuối).
 
 Cập nhật *Trạng thái* = `4-review`, commit file nhiệm vụ.
 
@@ -82,7 +84,7 @@ Cập nhật *Trạng thái* = `4-review`, commit file nhiệm vụ.
 
 Chạy song song trên `git diff develop...HEAD`:
 
-- `layer-reviewer` (luôn luôn)
+- `layer-reviewer` (khi có file mã nguồn hay cấu hình đổi; diff chỉ có tài liệu thì Claude tự đọc diff, rà các tài liệu đánh số liên quan, ghi kết quả vào mục 4)
 - `typescript-reviewer` (khi có file `.ts` / `.tsx` đổi)
 - `security-reviewer` khi diff đụng auth, token, `src/core/google`, `src/core/crypto.ts`, `src/app/api`, Prisma, hay xử lý input người dùng
 
@@ -91,13 +93,13 @@ Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). T�
 ## Bước 5 · Fix bug
 
 - Sửa **mọi** phát hiện (CRITICAL, HIGH, MEDIUM, LOW) theo `.claude/rules/no-deferred-work.md`; chỉ bỏ phát hiện sai, ghi bằng chứng. Không chừa việc để sau.
-- Giao sửa cho agent phụ trách vùng file đó, kèm mã phát hiện và mô tả. Rồi `verifier`.
+- Giao sửa cho agent phụ trách vùng file đó (cỡ nhỏ: tự sửa), kèm mã phát hiện và mô tả. Rồi `verifier` chế độ **nhanh**.
 - Ghi bảng mục 5. Commit `fix(T<số>): address review findings`. *Trạng thái* = `6-rereview`.
 - Không có gì cần sửa → ghi "Không có phát hiện cần sửa" và sang bước 7.
 
 ## Bước 6 · Review lại
 
-Chạy lại đúng các reviewer ở bước 4 trên diff của bước 5 (`git diff <commit trước bước 5>..HEAD`). Ghi vào mục 6.
+Chạy lại các reviewer ở bước 4 **có file trong diff của bước 5 thuộc phạm vi của họ** (`git diff <commit trước bước 5>..HEAD`); reviewer không còn gì để xem thì bỏ. Ghi vào mục 6.
 
 - Còn phát hiện chưa sửa (mọi mức) → quay lại bước 5. Tối đa **2 vòng**; quá thì dừng, báo người dùng những gì còn lại và hỏi hướng xử lý.
 - Sạch → *Trạng thái* = `7-final`.
@@ -110,7 +112,7 @@ Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng
 
 ### Lượt A · trước PR
 
-1. `verifier` lần cuối; cả 4 lệnh phải xanh.
+1. `verifier` chế độ **đủ**; cả 4 lệnh phải xanh. Bỏ qua nếu lần chạy đủ gần nhất đã xanh và từ đó chỉ đổi `docs/` hoặc file nhiệm vụ.
 2. Đối chiếu từng tiêu chí nghiệm thu ở mục 1, đánh dấu cái đã đạt. Tiêu chí chỉ kiểm được sau merge / trên production → ghi "chờ PR" cạnh nó (lượt B đối chiếu lại). Cái nào chưa đạt mà không phải "chờ PR" → chưa mở PR; báo người dùng.
 3. Cập nhật tài liệu đánh số bị ảnh hưởng (01, 02, 03, 04, 06). Điền mục 7 (dòng *Pull Request*: "điền khi mở PR"), *Trạng thái* = `done` trong file nhiệm vụ và README. Commit `docs(T<số>): final summary`.
 4. Gộp `develop` mới nếu nó đã đi trước nhánh:
