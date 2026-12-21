@@ -74,10 +74,14 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T067 | [Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev (dòng T122)](T067-token-key-rotation-drill.md) | `chore/T067-token-key-rotation-drill` | done | push thẳng (`43ec558`) |
 | T068 | [Quy trình /task theo cỡ nhiệm vụ](T068-tiered-task-workflow.md) | `chore/T068-tiered-task-workflow` | done | |
 <<<<<<< HEAD
+<<<<<<< HEAD
 | T072 | [Ghi quyết định không dùng Prettier (dòng T101)](T072-no-prettier.md) | `docs/T072-no-prettier` | done | |
 =======
 | T075 | [Sửa nội dung /terms và nhãn link ở chân /login (dòng T131)](T075-terms-wording.md) | `fix/T075-terms-wording` | done | |
 >>>>>>> fix/T075-terms-wording
+=======
+| T076 | [Ctrl+K: không báo rỗng khi refetch nền, dọn cache và xếp hạng đúng dấu (dòng T129)](T076-search-refetch.md) | `fix/T076-search-refetch` | done | |
+>>>>>>> fix/T076-search-refetch
 
 ## Việc chờ làm (backlog)
 

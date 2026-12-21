@@ -5,6 +5,7 @@ import {
   flattenSearchHits,
   MATCH_CACHE_MAX_ENTRIES,
   MATCH_CACHE_MAX_FIELD_LENGTH,
+  matchCacheHas,
   matchCacheSize,
   matchesQuery,
   normalizeSearchText,
@@ -194,6 +195,26 @@ describe("matchesQuery · cache có trần", () => {
       expect(matchesQuery("lo trinh", field)).toBe(true);
       expect(matchesQuery("xyz", field)).toBe(false);
     }
+  });
+
+  it("cache là LRU: mục vừa dùng lại không bị đẩy trước mục cũ hơn (T129 M2)", () => {
+    const hot = "Mục được dùng đi dùng lại";
+    matchesQuery("x", hot);
+    for (let index = 0; index < MATCH_CACHE_MAX_ENTRIES * 2; index += 1) {
+      matchesQuery("x", `Mục lạnh số ${index}`);
+      matchesQuery("x", hot);
+    }
+    expect(matchCacheHas(hot)).toBe(true);
+    expect(matchCacheHas("Mục lạnh số 0")).toBe(false);
+  });
+
+  it("khoá cache đã trim: biến thể khoảng trắng dùng chung một mục (T129 L3)", () => {
+    const before = matchCacheSize();
+    matchesQuery("x", "  Trim chung khoá A  ");
+    matchesQuery("x", "Trim chung khoá A");
+    matchesQuery("x", "\tTrim chung khoá A\n");
+    expect(matchCacheSize() - before).toBeLessThanOrEqual(1);
+    expect(matchCacheHas("Trim chung khoá A")).toBe(true);
   });
 
   // Chỉ chứng minh trần số mục (size đúng bằng trần sau khi nạp gấp đôi), KHÔNG chứng minh thứ tự
@@ -494,5 +515,39 @@ describe("flattenSearchHits", () => {
   it("bỏ qua nhóm rỗng", () => {
     const hits = flattenSearchHits(searchEntries("họp", [entry({ id: "s1", title: "Họp", group: "space" })]));
     expect(hits.map((hit) => hit.id)).toEqual(["s1"]);
+  });
+});
+
+describe("bỏ dấu và xếp hạng đúng dấu (T129)", () => {
+  it("L4: dấu kết hợp ngoài U+0300–U+036F sau chữ Latin cũng bị bỏ", () => {
+    // U+1DC4 (Combining Macron-Acute) và U+20D0 (Combining Left Harpoon Above) sau chữ Latin.
+    expect(normalizeSearchText("a\u1dc4")).toBe("a");
+    expect(normalizeSearchText("e\u20d0")).toBe("e");
+    // Chữ không phải Latin giữ nguyên dấu (й không thành и; kết quả ở dạng NFD).
+    expect(normalizeSearchText("й")).toBe("й".normalize("NFD"));
+    expect(normalizeSearchText("й")).not.toBe("и");
+  });
+
+  it("R7: cùng mức khớp, khớp đúng dấu xếp trước khớp không dấu (dù tên dài hơn / sau theo chữ cái)", () => {
+    const entries = [
+      entry({ id: "a", title: "Hop đồng cũ" }),
+      entry({ id: "b", title: "Họp tuần" }),
+      entry({ id: "c", title: "Hợp tác" }),
+    ];
+
+    const typedAccent = searchEntries("họp", entries)[0].items.map((item) => item.id);
+    expect(typedAccent[0]).toBe("b");
+
+    const typedPlain = searchEntries("hop", entries)[0].items.map((item) => item.id);
+    expect(typedPlain[0]).toBe("a");
+    expect(typedPlain.sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("R7: mức khớp vẫn thắng độ khớp dấu (đầu tên không dấu trước giữa tên đúng dấu)", () => {
+    const entries = [
+      entry({ id: "mid", title: "Buổi họp" }),
+      entry({ id: "start", title: "Hop nhóm" }),
+    ];
+    expect(searchEntries("họp", entries)[0].items.map((item) => item.id)).toEqual(["start", "mid"]);
   });
 });
