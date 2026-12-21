@@ -73,6 +73,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T066 | [Hạn chờ (timeout) thống nhất (dòng T80)](T066-unified-timeouts.md) | `fix/T066-unified-timeouts` | done | |
 | T067 | [Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev (dòng T122)](T067-token-key-rotation-drill.md) | `chore/T067-token-key-rotation-drill` | done | push thẳng (`43ec558`) |
 | T068 | [Quy trình /task theo cỡ nhiệm vụ](T068-tiered-task-workflow.md) | `chore/T068-tiered-task-workflow` | done | |
+| T077 | [Đổi tên drive-switch / drive-status theo phạm vi Google; gộp helper lỗi Prisma (dòng T99)](T077-google-naming.md) | `refactor/T077-google-naming` | done | |
 
 ## Việc chờ làm (backlog)
 

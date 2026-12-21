@@ -9,6 +9,7 @@ import { taskUpdateMessage, type TaskUpdateMessageChanges } from "@/shared/utils
 import type { ActivityType, Priority, Task, TaskStatus } from "@/shared/types/types";
 import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { isForeignKeyViolation } from "@/core/prisma-errors";
 
 // Chỉ đọc các cột `TaskRecord` cần; không trả userId, order. Dùng cho MỌI đường đọc / trả công việc
 // (listTasks, getTask, create trong transaction, updateTask đọc lại qua getTask) để `linkedFileIds`
@@ -78,11 +79,6 @@ function pickTaskFields(input: UpdateTaskInput): TaskFieldsData {
     ...(priority !== undefined && { priority }),
     ...(dueDate !== undefined && { dueDate: dueDateToDb(dueDate) }),
   };
-}
-
-/** Lỗi khoá ngoại của Prisma (`P2003`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isForeignKeyViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2003";
 }
 
 /**

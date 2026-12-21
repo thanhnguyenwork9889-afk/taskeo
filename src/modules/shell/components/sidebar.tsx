@@ -8,9 +8,9 @@ import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { control, cx } from "@/shared/components/ui/styles";
-import { googleStatus } from "@/shared/utils/drive-status";
+import { googleStatus } from "@/shared/utils/google-status";
 import { DriveStorageMeter } from "@/modules/docs";
-import { DriveSwitch } from "@/modules/auth";
+import { GoogleSwitch } from "@/modules/auth";
 import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 
@@ -142,7 +142,7 @@ function SessionStatus() {
       </div>
       {/* key: đổi quyền thì dựng lại để hộp xác nhận cũ không còn mở (Calendar → cả hai cũng là đổi). */}
       {google !== "hidden" && (
-        <DriveSwitch
+        <GoogleSwitch
           key={`${viewer.driveConnected}-${viewer.calendarConnected}`}
           driveConnected={viewer.driveConnected}
           calendarConnected={viewer.calendarConnected}

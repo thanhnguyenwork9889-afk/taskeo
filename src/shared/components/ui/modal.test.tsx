@@ -130,7 +130,7 @@ describe("Modal · focus lúc mở", () => {
   });
 });
 
-/** Cách dùng thật của `initialFocusRef` (xem `drive-switch.tsx`): hộp xác nhận focus nút "Huỷ". */
+/** Cách dùng thật của `initialFocusRef` (xem `google-switch.tsx`): hộp xác nhận focus nút "Huỷ". */
 function CancelFocusHarness() {
   const [open, setOpen] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);

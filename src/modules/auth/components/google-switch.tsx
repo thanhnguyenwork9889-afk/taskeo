@@ -7,9 +7,9 @@ import { CalendarDays, HardDrive } from "lucide-react";
 import { connectGoogleDrive, disconnectGoogleDrive } from "../services/actions";
 import { Modal } from "@/shared/components/ui/modal";
 import { control, cx, dangerButton, secondaryButton } from "@/shared/components/ui/styles";
-import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "@/shared/utils/drive-status";
+import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "@/shared/utils/google-status";
 
-interface DriveSwitchProps {
+interface GoogleSwitchProps {
   driveConnected: boolean;
   calendarConnected: boolean;
 }
@@ -27,7 +27,7 @@ const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {
  * `disconnectGoogleDrive` (thu hồi **mọi** quyền Google), nên công tắc bật khi đã cấp Drive *hoặc* Calendar:
  * người chỉ bật Calendar cũng phải rút lại được ngay trong app. Cả hai quay lại trang hiện tại qua `redirectTo`.
  */
-export function DriveSwitch({ driveConnected, calendarConnected }: DriveSwitchProps) {
+export function GoogleSwitch({ driveConnected, calendarConnected }: GoogleSwitchProps) {
   const pathname = usePathname();
   const redirectTo = currentLocation(pathname, useSearchParams().toString());
   const [confirming, setConfirming] = useState(false);

@@ -6,6 +6,7 @@ import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/task-
 import type { TaskFileItem } from "@/shared/types/types";
 import type { AttachTaskFileInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { isForeignKeyViolation, isUniqueViolation } from "@/core/prisma-errors";
 import type { resolveDriveTarget } from "@/modules/docs/server";
 
 // File Drive gắn vào công việc (T028). Phạm vi nạp: module này chỉ được route `api/tasks/[id]/files*`
@@ -38,16 +39,6 @@ const defaultDeps: TaskFilesDeps = {
 };
 
 const fileRecordSelect = { driveFileId: true, name: true, mimeType: true, createdAt: true } as const;
-
-/** Lỗi vi phạm unique của Prisma (`P2002`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
-}
-
-/** Lỗi khoá ngoại của Prisma (`P2003`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isForeignKeyViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2003";
-}
 
 /**
  * File gắn vào công việc, mới gắn nhất trước (cùng thời điểm → theo `driveFileId`), tối đa

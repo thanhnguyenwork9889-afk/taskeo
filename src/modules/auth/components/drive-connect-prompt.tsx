@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { HardDrive } from "lucide-react";
 import { connectGoogleDrive } from "../services/actions";
 import { cx, primaryButton } from "@/shared/components/ui/styles";
-import { currentLocation } from "@/shared/utils/drive-status";
+import { currentLocation } from "@/shared/utils/google-status";
 
 // Lời mời kết nối Google Drive (T015, chuyển từ module docs ở T017 để hộp thoại tạo tài liệu dùng lại).
 
