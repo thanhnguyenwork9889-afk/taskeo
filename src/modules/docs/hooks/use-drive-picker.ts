@@ -3,7 +3,7 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { fetchPickerToken } from "../services/attach-doc-api";
-import { PICKER_INVALID_MESSAGE, type AttachPhase } from "../services/attach-doc-state";
+import { PICKER_INVALID_MESSAGE, type AttachPhase } from "../services/picker-state";
 import {
   buildPickerOptions,
   loadPickerScript,
@@ -131,6 +131,12 @@ function usePickerSession() {
 export interface UseDrivePickerOptions {
   /** Câu tiếng Việt cho lỗi lấy token / nạp Picker (`fileName` thiếu) và lỗi `submit` (`fileName` = file đã chọn). */
   errorMessage: (error: unknown, fileName?: string) => string;
+  /**
+   * Tác dụng phụ khi lượt lỗi (vd. `router.refresh()` khi quyền bị thu hồi); tách khỏi `errorMessage` để hàm tạo
+   * câu thuần. Lỗi lúc gửi file đã chọn chạy cả khi đã unmount (yêu cầu đã đi); lỗi lấy token / nạp Picker của
+   * lượt đã hủy thì bỏ qua.
+   */
+  onError?: (error: unknown, fileName?: string) => void;
 }
 
 /** Gửi file đã chọn; chạy trong pha `attaching`, ném lỗi → hiện `errorMessage(lỗi, picked.name)`. */
@@ -145,7 +151,7 @@ export interface DrivePicker {
   cancel: () => void;
 }
 
-export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePicker {
+export function useDrivePicker({ errorMessage, onError }: UseDrivePickerOptions): DrivePicker {
   const [phase, setPhase] = useState<DrivePickerPhase>("idle");
   const [error, setError] = useState<string | null>(null);
   const session = usePickerSession();
@@ -174,6 +180,7 @@ export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePi
       setPhase("idle");
       onSuccess(result, picked);
     } catch (caught) {
+      onError?.(caught, picked.name);
       stop(errorMessage(caught, picked.name));
     }
   };
@@ -200,7 +207,9 @@ export function useDrivePicker({ errorMessage }: UseDrivePickerOptions): DrivePi
       })
       .catch((caught: unknown) => {
         // Lượt đã bị hủy (abort / unmount): lỗi abort hay lỗi nạp script đến sau đều bỏ qua.
-        if (!signal.aborted && session.isMounted()) stop(errorMessage(caught));
+        if (signal.aborted || !session.isMounted()) return;
+        onError?.(caught);
+        stop(errorMessage(caught));
       });
   };
 

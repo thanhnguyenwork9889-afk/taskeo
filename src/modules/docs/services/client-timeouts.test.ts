@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError, isApiTimeoutError } from "@/core/http/api-envelope";
 import { API_TIMEOUT_CODE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { fetchPickerToken, postAttachFile } from "./attach-doc-api";
-import { CREATE_DOC_TIMEOUT_CODE, postDriveFile } from "./create-doc-api";
+import { postDriveFile } from "./create-doc-api";
 import { driveFileCountsQueryOptions, fetchDriveFileCounts } from "./drive-file-counts-api";
 import { fetchDriveFiles, shouldRetryDriveFiles, unlinkDriveFile } from "./drive-files-api";
 import { fetchDriveStorage, shouldRetryDriveStorage } from "./drive-storage-api";
@@ -101,7 +101,4 @@ describe("quá hạn không tự thử lại", () => {
     expect(counts(0, timeout)).toBe(false);
   });
 
-  it("CREATE_DOC_TIMEOUT_CODE cùng giá trị với mã quá hạn chung", () => {
-    expect(CREATE_DOC_TIMEOUT_CODE).toBe(API_TIMEOUT_CODE);
-  });
 });

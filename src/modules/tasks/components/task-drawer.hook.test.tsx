@@ -399,6 +399,18 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(server.bodies("POST", TASK_FILES_URL)).toHaveLength(1);
   });
 
+  it("lối tắt không suy được id đích vẫn có trong ô chọn; chọn thì POST bằng id của chính lối tắt (T079 R13)", async () => {
+    const server = fakeServer(() => undefined);
+    // Lối tắt có url hỏng nên `driveTargetId` trả null: UI không loại, quyết định thuộc về server.
+    server.db.driveFiles = [{ ...driveFile("shortcut_0007", "Lối tắt lạ"), shortcut: true, url: "https://example.invalid/x" }];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lối tắt lạ" });
+    await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "shortcut_0007");
+
+    await waitFor(() => expect(server.bodies("POST", TASK_FILES_URL)).toEqual([{ driveFileId: "shortcut_0007" }]));
+  });
+
   it("bấm X → đúng một DELETE /api/tasks/t1/files/<id file đích>, file biến khỏi danh sách", async () => {
     const server = fakeServer(() => undefined);
     server.db.taskFiles = [LINKED];

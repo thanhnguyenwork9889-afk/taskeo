@@ -19,7 +19,6 @@ export {
 const FILES_PATH = "/api/files";
 
 /** `code` của `CreateDocRequestError` khi hết hạn chờ ở client (kèm `status` 0). */
-export { API_TIMEOUT_CODE as CREATE_DOC_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 
 export interface CreateFileFormValues {
   name: string;
@@ -55,7 +54,7 @@ export function fileFromBody(body: unknown): DriveFileItem | null {
 
 /**
  * Tạo file Google trống trong thư mục Drive (`POST /api/files`, 201 `{ data: { file } }`). Quá hạn chờ
- * → `CreateDocRequestError` status 0, code `CREATE_DOC_TIMEOUT_CODE` (file có thể đã được tạo).
+ * → `CreateDocRequestError` status 0, code `API_TIMEOUT_CODE` (file có thể đã được tạo).
  */
 export function postDriveFile(body: CreateFileBody): Promise<DriveFileItem> {
   const init: RequestInit = {
