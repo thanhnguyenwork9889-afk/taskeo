@@ -100,6 +100,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T093 | [GitHub Actions: kiểm lint, test, build cho mọi PR (dòng T52)](T093-github-actions.md) | `ci/T093-github-actions` | done | |
 | T094 | [Thông báo hạn chót trong app (dòng T54)](T094-notifications.md) | `feat/T094-notifications` | done | |
 | T095 | [Giấy phép MIT, hướng dẫn tự host, chuẩn bị mở mã nguồn (dòng T56)](T095-license-selfhost.md) | `docs/T095-license-selfhost` | done | |
+| T096 | [Gmail: số thư chưa đọc và nút mở Gmail (dòng T55)](T096-gmail-unread.md) | `feat/T096-gmail-unread` | done | |
 
 ## Việc chờ làm (backlog)
 

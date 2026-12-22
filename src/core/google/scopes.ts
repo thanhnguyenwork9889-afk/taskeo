@@ -5,6 +5,10 @@ export const GOOGLE_SCOPES = {
   drive: "https://www.googleapis.com/auth/drive.file", // giai đoạn 3
   calendarRead: "https://www.googleapis.com/auth/calendar.readonly", // giai đoạn 4
   calendarEvents: "https://www.googleapis.com/auth/calendar.events", // giai đoạn 4, tuỳ chọn
+  // T096: chỉ để đọc số thư chưa đọc của INBOX (`users.labels.get`). Google xếp `gmail.labels` vào nhóm
+  // non-sensitive (không cần xác minh OAuth), khác `gmail.readonly` / `gmail.metadata` là restricted; scope này
+  // không cho đọc nội dung hay tiêu đề thư. Kiểm ngày 2026-12-22 ở developers.google.com/workspace/gmail/api/auth/scopes.
+  gmailLabels: "https://www.googleapis.com/auth/gmail.labels",
 } as const;
 
 /**

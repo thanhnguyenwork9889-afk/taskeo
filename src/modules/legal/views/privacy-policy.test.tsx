@@ -44,6 +44,9 @@ describe("PrivacyPolicy", () => {
     "xoá dữ liệu",
     "Limited Use",
     "English summary",
+    "4. Quyền Gmail",
+    "số thư chưa đọc",
+    "không đọc tiêu đề, người gửi hay nội dung",
   ])("có mục bắt buộc: %s", (phrase) => {
     expect(renderText()).toContain(phrase);
   });
@@ -56,9 +59,9 @@ describe("PrivacyPolicy", () => {
     expect(text).not.toContain("Error logs may include content you entered and account details");
   });
 
-  it("mục 5: nêu Sentry, bên thứ ba, nhận gì và không nhận gì", () => {
+  it("mục 6: nêu Sentry, bên thứ ba, nhận gì và không nhận gì", () => {
     render(<PrivacyPolicy />);
-    const section = screen.getByRole("heading", { name: "5. Log máy chủ và theo dõi lỗi" }).parentElement;
+    const section = screen.getByRole("heading", { name: "6. Log máy chủ và theo dõi lỗi" }).parentElement;
     const text = section?.textContent ?? "";
 
     expect(text).toContain("Sentry, dịch vụ theo dõi lỗi của bên thứ ba");
@@ -78,7 +81,7 @@ describe("PrivacyPolicy", () => {
     expect(text).toContain("đường dẫn của trang đang mở");
   });
 
-  it("mục 1, mục 8 và tóm tắt tiếng Anh có nhắc theo dõi lỗi", () => {
+  it("mục 1, mục 9 và tóm tắt tiếng Anh có nhắc theo dõi lỗi", () => {
     const text = renderText();
 
     expect(text).toContain("dùng Sentry để theo dõi lỗi");

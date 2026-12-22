@@ -146,9 +146,10 @@ function SessionStatus() {
       {/* key: đổi quyền thì dựng lại để hộp xác nhận cũ không còn mở (Calendar → cả hai cũng là đổi). */}
       {google !== "hidden" && (
         <GoogleSwitch
-          key={`${viewer.driveConnected}-${viewer.calendarConnected}`}
+          key={`${viewer.driveConnected}-${viewer.calendarConnected}-${viewer.gmailConnected}`}
           driveConnected={viewer.driveConnected}
           calendarConnected={viewer.calendarConnected}
+          gmailConnected={viewer.gmailConnected}
         />
       )}
       {/* Khối dung lượng gọi Drive API nên chỉ theo drive.file, không theo công tắc. */}

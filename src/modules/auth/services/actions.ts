@@ -89,6 +89,15 @@ export async function connectGoogleCalendar(formData: FormData) {
 }
 
 /**
+ * Xin thêm quyền Gmail (gmail.labels) để thẻ Gmail đọc **số thư chưa đọc** của hộp thư đến (T096).
+ * Cùng khuôn `connectGoogleCalendar` (incremental authorization, xem `requestGoogleScopes`). `gmail.labels`
+ * không cho đọc tiêu đề / nội dung thư. Thu hồi: `disconnectGoogleDrive` rút **mọi** quyền Google của app.
+ */
+export async function connectGoogleGmail(formData: FormData) {
+  await requestGoogleScopes(formData, [GOOGLE_SCOPES.gmailLabels]);
+}
+
+/**
  * Xin thêm quyền ghi lịch (calendar.events) để đẩy hạn chót công việc lên lịch `primary`
  * (incremental authorization, cùng khuôn `connectGoogleCalendar`, xem `requestGoogleScopes`).
  * - Xin **cả** calendar.readonly: nếu người dùng chưa từng bật đọc lịch thì sau lượt này thẻ lịch

@@ -1,3 +1,4 @@
+import { GmailCard } from "@/modules/gmail";
 import { ActivityCard } from "../components/activity-card";
 import { Hero } from "../components/hero";
 import { MyTasksCard } from "../components/my-tasks-card";
@@ -22,6 +23,7 @@ export function DashboardView() {
         <RecentDocsCard />
         <SpacesCard />
       </div>
+      <GmailCard />
     </div>
   );
 }
