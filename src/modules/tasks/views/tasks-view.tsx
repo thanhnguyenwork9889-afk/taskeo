@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
@@ -104,6 +104,25 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
     trigger.current = null;
     clearParam();
   };
+  // Công việc đang mở biến mất khỏi dữ liệu (vừa xoá): đóng ngăn. Chạy sau khi hàng đã rời DOM; chỉ
+  // lấy focus khi nó đã rơi về `<body>`, không giật khỏi chỗ người dùng đang đứng (T129 · lỗi 3).
+  const [goneId, setGoneId] = useState<string | null>(null);
+  if (selectedId !== null && !selected) {
+    setSelectedId(null);
+    setGoneId(selectedId);
+  }
+  // `<Activity>` (cacheComponents) chạy lại effect khi trang hiện lại: mỗi lần biến mất chỉ xử lý một lần.
+  const handledGoneId = useRef<string | null>(null);
+  const onSelectedGone = useEffectEvent((id: string) => {
+    if (handledGoneId.current === id) return;
+    handledGoneId.current = id;
+    trigger.current = null;
+    if (document.activeElement === document.body) heading.current?.focus();
+    clearParam();
+  });
+  useEffect(() => {
+    if (goneId !== null) onSelectedGone(goneId);
+  }, [goneId]);
   const create = () => openCreate({ kind: "task", spaceId: filters.spaceId || undefined, projectId: filters.projectId || undefined });
   const viewProps = { tasks: visible, spaces, projects, selectedId, onOpen: open, onCreate: create };
 
@@ -155,7 +174,7 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
 
       <div className={cx("grid items-start gap-5", selected && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0">{view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} />}</div>
-        {selected && <TaskDrawer task={selected} onClose={close} />}
+        {selected && <TaskDrawer key={selected.id} task={selected} onClose={close} />}
       </div>
     </div>
   );

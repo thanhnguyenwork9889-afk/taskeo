@@ -6,6 +6,7 @@ import {
   createTask,
   deleteProject,
   deleteSpace,
+  deleteTask,
   kindFromDriveUrl,
   projectDeletionImpact,
   projectNameExists,
@@ -322,6 +323,22 @@ describe("updateProject", () => {
   it("returns the same state for an unknown id", () => {
     const state = createSeedState(NOW);
     expect(updateProject(state, "pj-unknown", { name: "X" })).toBe(state);
+  });
+});
+
+describe("deleteTask", () => {
+  it("removes only that task and keeps the activity log", () => {
+    const before = createSeedState(NOW);
+    const [first] = before.tasks;
+    const after = deleteTask(before, first.id);
+    expect(after.tasks).toEqual(before.tasks.filter((t) => t.id !== first.id));
+    expect(after.activities).toBe(before.activities);
+    expect(before.tasks).toContain(first);
+  });
+
+  it("returns the same state for an unknown id", () => {
+    const before = createSeedState(NOW);
+    expect(deleteTask(before, "missing")).toBe(before);
   });
 });
 

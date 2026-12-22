@@ -90,6 +90,12 @@ export function updateTask(state: WorkspaceState, id: string, changes: TaskChang
   };
 }
 
+/** Bỏ một công việc; nhật ký giữ nguyên như server (T008). */
+export function deleteTask(state: WorkspaceState, id: string): WorkspaceState {
+  if (!state.tasks.some((t) => t.id === id)) return state;
+  return { ...state, tasks: state.tasks.filter((t) => t.id !== id) };
+}
+
 export function setTaskStatus(state: WorkspaceState, id: string, status: TaskStatus, now: Date): WorkspaceState {
   return updateTask(state, id, { status }, taskUpdateMessage({ status }), now);
 }

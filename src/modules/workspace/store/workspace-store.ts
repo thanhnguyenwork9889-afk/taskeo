@@ -12,6 +12,7 @@ import {
   createTask,
   deleteProject,
   deleteSpace,
+  deleteTask,
   setTaskStatus,
   toggleTaskDone,
   updateProject,
@@ -208,7 +209,7 @@ const demoProjectActions: Pick<WorkspaceActions, "createProject" | "updateProjec
   },
 };
 
-type DemoTaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "setTaskCalendar" | "createDemoFile";
+type DemoTaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "deleteTask" | "setTaskCalendar" | "createDemoFile";
 
 const demoTaskAndFileActions: Pick<WorkspaceActions, DemoTaskActionNames> = {
   async createTask(input) {
@@ -225,6 +226,10 @@ const demoTaskAndFileActions: Pick<WorkspaceActions, DemoTaskActionNames> = {
   },
   async toggleTaskDone(id) {
     return demoTaskResult(id, (s) => toggleTaskDone(s, id, new Date()));
+  },
+  async deleteTask(id) {
+    applyDemo((s) => deleteTask(s, id));
+    return ok(undefined);
   },
   // Demo không gọi Google: chỉ lưu cờ, không đòi hạn chót (khoá "chưa có hạn chót" chỉ ở configured).
   async setTaskCalendar(id, enabled) {
