@@ -17,7 +17,7 @@ Làm trên production https://taskeo-zeta.vercel.app, máy tính, đã đăng nh
 - [ ] B1. Tạo không gian `KT128 không gian`. Trên Drive có thư mục cùng tên trong thư mục Taskeo.
 - [ ] B2. Tạo dự án `KT128 dự án` trong đó. Trên Drive có thư mục con.
 - [ ] B3. Tạo công việc `KT128 việc`, hạn chót ngày mai. Chuông báo "Hạn ngày mai".
-- [ ] B4. Sửa tên, mô tả, ưu tiên, kéo sang "Đang làm" ở dạng bảng. Tải lại trang: thay đổi còn nguyên.
+- [ ] B4. Sửa tên, mô tả, ưu tiên, chuyển trạng thái sang "Đang tiến hành". Tải lại trang: thay đổi còn nguyên.
 - [ ] B5. Bật "Đẩy hạn chót lên Google Calendar". Google Calendar có sự kiện cả ngày; đổi hạn chót thì sự kiện đổi ngày.
 - [ ] B6. Tạo một Google Doc trong dự án. File mở được và nằm đúng thư mục.
 - [ ] B7. Đổi tên không gian. Thư mục Drive đổi tên theo.
@@ -29,7 +29,7 @@ Làm trên production https://taskeo-zeta.vercel.app, máy tính, đã đăng nh
 Dùng Chrome: DevTools (F12) → **Network** → ô throttling → *Add custom profile*: Latency `40000` ms. Chọn profile đó **sau khi** trang đã tải xong.
 
 - [ ] C1. Sửa tên một công việc `KT128`. Sau khoảng 30 giây hiện: "Máy chủ phản hồi quá lâu. Thay đổi có thể đã được lưu — dữ liệu đang được tải lại từ máy chủ."
-- [ ] C2. Bấm sang trang khác cần tải dữ liệu (vd. Lịch, đổi sang tháng khác). Sau một lúc hiện lỗi quá hạn chờ, có cách thử lại; trang không quay mãi.
+- [ ] C2. Bấm sang trang khác cần tải dữ liệu (vd. Lịch, đổi sang tháng khác). Sau một lúc hiện thông báo lỗi; khung chờ không quay mãi.
 - [ ] C3. Tắt throttling (chọn *No throttling*), tải lại: mọi thứ bình thường, không có bản ghi trùng.
 
 ## D. Lỗi phía server hiện trên Sentry
