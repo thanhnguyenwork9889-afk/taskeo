@@ -23,7 +23,8 @@ Nguồn: sheet nhiệm vụ, dòng **T126** "Dọn các mục LOW còn lại c�
 - docs/07: ngoại lệ 404 cho test mutation.
 
 **Ngoài phạm vi:**
-- R17 (T036: bớt kiểm scope Drive lặp 3–5 lần mỗi lần tạo / gắn file) và việc workspace tải 200 hoạt động không theo cửa sổ (T039): cả hai là đổi thiết kế, đã hỏi người dùng.
+- Bỏ theo người dùng (2026-12-22, người dùng giao quyền chọn hướng): **R17** (T036, kiểm scope Drive lặp 3–5 lần mỗi lần tạo / gắn file): giữ nguyên. Lý do: mỗi lần là một truy vấn có chỉ mục, tiết kiệm nhỏ so với 1–3 s gọi Google; cache theo request có nguy cơ giữ quyền cũ sau khi người dùng thu hồi, mà các service Drive cố ý tự kiểm scope để chạy độc lập.
+- Bỏ theo người dùng (2026-12-22): **workspace tải 200 hoạt động mới nhất** (T039): giữ nguyên, nhất quán với quyết định giữ lớp workspace ở T088. Giới hạn đã biết: nhật ký trong drawer của công việc rất cũ có thể thiếu nếu workspace có hơn 200 hoạt động mới hơn.
 
 **Tiêu chí nghiệm thu:**
 - [x] Mỗi mục trong ghi chú dòng T126 hoặc đã sửa kèm test, hoặc có bằng chứng là đã sửa từ trước / không áp dụng.
@@ -74,6 +75,6 @@ Vòng 1: sạch.
 
 ## 7. Final
 
-**Tóm tắt:** Dọn xong các mục LOW còn lại của review T011, T034–T039, T041, T044, T049, mỗi mục kèm test. Hai mục là thay đổi thiết kế (kiểm scope lặp, workspace tải 200 hoạt động) nên chờ quyết định của người dùng.
+**Tóm tắt:** Dọn xong các mục LOW còn lại của review T011, T034–T039, T041, T044, T049, mỗi mục kèm test. Hai mục là thay đổi thiết kế (kiểm scope lặp, workspace tải 200 hoạt động): bỏ theo người dùng (2026-12-22), lý do ở mục 1.
 
 **Pull Request:** điền khi mở PR.
