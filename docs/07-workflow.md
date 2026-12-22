@@ -103,6 +103,12 @@ khẳng định trên `fetch` **không** chặn được việc bỏ nhánh `isD
 `Modal` thiếu ô nhập `autoFocus` thì xanh ở **cả** bản đúng lẫn bản lỗi. Chọn đột biến cũng phải
 cẩn thận: đổi chỗ hai nguồn khác kiểu nhau thì `tsc` bắt trước, chứng minh bằng nó là tự lừa mình.
 
+## CI (GitHub Actions, T093)
+
+`.github/workflows/ci.yml` chạy ở mọi Pull Request vào `develop` / `main` và mỗi lần đẩy lên `develop`: `npm ci` → `typecheck` → `lint` → `db:check` → `test` → `build` (Node 24, cache npm, huỷ lượt cũ của cùng nhánh). Không dùng secret và không chạm database: build chạy ở chế độ demo (đã thử bằng cách bỏ `.env.local`). CI **không deploy**: Vercel tự deploy nhánh `main` (`vercel.json`), `develop` không có Preview.
+
+Việc người dùng làm một lần trên GitHub, sau khi workflow chạy xanh ít nhất một lần: *Settings → Rules → Rulesets* (hoặc *Branches*) của `develop` và `main`, thêm *Require status checks to pass* và chọn check `verify`. Dependabot / `npm audit` chưa có (dòng T68 đang tạm hoãn).
+
 ## Pull Request
 
 Từ T046 mọi nhiệm vụ vào `develop` qua Pull Request trên GitHub (repo của remote `origin`); release `develop` → `main` cũng vậy. Lý do: PR lưu lịch sử review, và sau này CI (dòng T52) chạy lại 4 lệnh trên máy sạch.
