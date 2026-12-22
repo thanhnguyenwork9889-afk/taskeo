@@ -1,4 +1,4 @@
-import { DOC_KIND_LABEL } from "@/shared/constants/labels";
+import { DOC_KIND_LABEL, DOCS_LIBRARY_LABEL } from "@/shared/constants/labels";
 import type { DocKind } from "@/shared/types/types";
 import { docKindSchema } from "@/shared/schemas/validation";
 
@@ -10,7 +10,7 @@ import { docKindSchema } from "@/shared/schemas/validation";
 // file không có JSX và không "use client".
 
 /** Tiêu đề khi không lọc theo loại (không có `?type=` hoặc `?type=` không hợp lệ). */
-export const DOCS_LIBRARY_TITLE = "Kho lưu trữ";
+export const DOCS_LIBRARY_TITLE = DOCS_LIBRARY_LABEL;
 
 /**
  * Giá trị `?type=` → loại tài liệu. Thiếu, rỗng, không thuộc 3 loại (phân biệt hoa thường),
