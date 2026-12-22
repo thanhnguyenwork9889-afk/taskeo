@@ -3,7 +3,7 @@
 import { useQueries, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isApiTimeoutError } from "@/core/http/api-envelope";
-import { WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
+import { CALENDAR_RANGE_QUERY_KEY, CALENDAR_TODAY_QUERY_KEY, WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
 import type { Project, Space, Task } from "@/shared/types/types";
 import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
@@ -16,6 +16,7 @@ import {
   createTaskRequest,
   deleteProjectRequest,
   deleteSpaceRequest,
+  deleteTaskRequest,
   nextToggleStatus,
   setTaskCalendarRequest,
   setTaskStatusRequest,
@@ -96,6 +97,8 @@ interface RunOptions {
   optimistic?: { key: QueryKey; update: (list: Entity[]) => Entity[] };
   /** Thao tác tạo: thêm bản ghi server trả về vào danh sách `key` (khi invalidate đang bị hoãn). */
   appendTo?: QueryKey;
+  /** Xoá thành công thì bỏ bản ghi `id` khỏi danh sách `key`. */
+  removeFrom?: { key: QueryKey; id: string };
   /**
    * PATCH / DELETE một thực thể có sẵn (R18): request gửi sau lần ghi trước của cùng khoá
    * (`task:<id>` / `project:<id>` / `space:<id>`). Thao tác tạo chưa có id nên không cần.
@@ -147,9 +150,18 @@ async function applyOptimistic(client: QueryClient, { key, update }: NonNullable
  * hoãn. Nếu nó bắt đầu sau `cancelQueries` mà trước khi server lưu xong lần ghi, cache tạm hiện giá
  * trị cũ rồi lần invalidate cuối kéo về giá trị đúng (nháy ngắn, không mất dữ liệu).
  */
+/** Tiền tố key được làm mới mà không chờ kết quả. */
+const BACKGROUND_RELOADS: ReadonlySet<unknown> = new Set([CALENDAR_TODAY_QUERY_KEY[0], CALENDAR_RANGE_QUERY_KEY[0]]);
+
 function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, queue, rechecks }: WriteState): ApiWriter {
   const settle = (keys: QueryKey[]) =>
-    Promise.all(writes.end(keys).map((queryKey) => client.invalidateQueries({ queryKey })));
+    Promise.all(
+      writes.end(keys).map((queryKey) => {
+        const reload = client.invalidateQueries({ queryKey });
+        // Lịch gọi Google, có thể chậm: làm mới nền, không giữ thao tác ghi chờ.
+        return BACKGROUND_RELOADS.has(queryKey[0]) ? undefined : reload;
+      }),
+    );
   // Qua `writes` như một lượt ghi: khoá còn lần ghi khác đang bay thì để lần đó invalidate (R14).
   const recheck = (keys: QueryKey[]) => {
     writes.begin(keys);
@@ -158,7 +170,7 @@ function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, qu
 
   async function run<T>(kind: WorkspaceWriteKind, send: () => Promise<T>, options: RunOptions = {}) {
     const keys = workspaceKeysToInvalidate(kind);
-    const { optimistic, appendTo, serialKey } = options;
+    const { optimistic, appendTo, removeFrom, serialKey } = options;
     let timedOut = false;
     // `begin` và bước lạc quan nằm trong `try`; `settle` (end + invalidate) chạy đúng một lần ở `finally` (R19).
     try {
@@ -174,6 +186,12 @@ function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, qu
       // Xếp hàng **đồng bộ** lúc gọi: thứ tự gửi = thứ tự gọi, không phụ thuộc thời gian `cancelQueries`.
       const data = await (serialKey ? queue.run(serialKey, sendWhenReady) : sendWhenReady());
       if (appendTo) client.setQueryData<Entity[]>(appendTo, (list) => upsert(list, data as Entity));
+      // Bỏ ngay: lượt invalidate bị hoãn khi còn lần ghi khác đang bay (R14).
+      if (removeFrom) {
+        // Huỷ GET đang bay trước, nếu không nó đưa bản ghi vừa xoá trở lại; `settle` tải lại sau.
+        await client.cancelQueries({ queryKey: removeFrom.key });
+        client.setQueryData<Entity[]>(removeFrom.key, (list) => list?.filter((item) => item.id !== removeFrom.id));
+      }
       return actionOk(data);
     } catch (error) {
       const message = workspaceErrorMessage(error);
@@ -235,7 +253,7 @@ function apiProjectActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "
   };
 }
 
-type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "setTaskCalendar";
+type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "deleteTask" | "setTaskCalendar";
 
 function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, TaskActionNames> {
   /** PATCH công việc lạc quan: cache đổi theo đúng `body` sẽ gửi (trạng thái → `completedAt`). */
@@ -270,6 +288,13 @@ function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, Task
       if (!task) return actionFailure(MSG.taskNotFound);
       return patchTask(id, setTaskStatusRequest(id, nextToggleStatus(task)));
     },
+    // Cùng hàng đợi với PATCH / PUT: DELETE gửi sau các lần ghi đã xếp trước đó.
+    async deleteTask(id) {
+      return run("task", () => sendWorkspaceRequest(deleteTaskRequest(id)), {
+        removeFrom: { key: W.tasks, id },
+        serialKey: `task:${id}`,
+      });
+    },
     // Không lạc quan: `addToCalendar` chỉ đổi khi server đã tạo / xoá sự kiện (lỗi 409 / 403 / 502
     // thì công tắc giữ nguyên). Cùng hàng đợi `task:<id>` với PATCH: PUT gửi sau khi hạn chót đã lưu.
     async setTaskCalendar(id, enabled) {
@@ -293,6 +318,20 @@ function createApiWorkspaceActions(client: QueryClient, callbacks: Callbacks, st
   };
 }
 
+/** Tải lại / đóng tab khi còn lần ghi chưa gửi xong thì lần đang xếp hàng mất im lặng → trình duyệt hỏi lại (T129 · lỗi 1). */
+function useUnloadGuard(writes: InFlightWrites) {
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (!writes.pending()) return;
+      event.preventDefault();
+      // Trình duyệt cũ chỉ đọc `returnValue`.
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [writes]);
+}
+
 export function ApiWorkspaceProvider({ children, fallback, renderError, onError, onUnauthorized }: ApiWorkspaceProviderProps) {
   const client = useQueryClient();
 
@@ -313,6 +352,7 @@ export function ApiWorkspaceProvider({ children, fallback, renderError, onError,
     rechecks: createDelayedRuns(),
   }));
   useEffect(() => writes.rechecks.activate(), [writes]);
+  useUnloadGuard(writes.writes);
   const actions = useMemo(
     () => createApiWorkspaceActions(client, { onError, onUnauthorized }, writes),
     [client, onError, onUnauthorized, writes],

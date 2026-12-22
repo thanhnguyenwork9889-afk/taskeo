@@ -13,6 +13,8 @@ export interface InFlightWrites {
   end(keys: readonly QueryKey[]): QueryKey[];
   /** Số lần ghi đang bay có đụng `key` (cho test / chẩn đoán). */
   count(key: QueryKey): number;
+  /** Còn lần ghi nào chưa gửi xong (đang bay hoặc đang xếp hàng) không. */
+  pending(): boolean;
 }
 
 const hashKey = (key: QueryKey): string => JSON.stringify(key);
@@ -42,6 +44,9 @@ export function createInFlightWrites(): InFlightWrites {
     },
     count(key) {
       return counts.get(hashKey(key)) ?? 0;
+    },
+    pending() {
+      return counts.size > 0;
     },
   };
 }
