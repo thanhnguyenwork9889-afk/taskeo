@@ -12,6 +12,7 @@ import { card, cx } from "@/shared/components/ui/styles";
 import { calendarPageTitle } from "../services/calendar-params";
 import { CalendarEmptyNote, CalendarGridSkeleton, CalendarPageConnectPrompt, CalendarRangeError } from "../components/calendar-states";
 import { CalendarToolbar } from "../components/calendar-toolbar";
+import { DayView } from "../components/day-view";
 import { MonthGrid } from "../components/month-grid";
 import { WeekGrid, type CalendarGridProps } from "../components/week-grid";
 import { useCalendarEvents, useCalendarWindow, type CalendarWindowParams } from "../hooks/use-calendar-events";
@@ -54,8 +55,9 @@ export function CalendarView() {
   );
 }
 
-/** Lưới của cách xem đang chọn; hai lưới nhận cùng props nên chỉ khác chiều cao ô và số hàng. */
+/** Lưới của cách xem đang chọn; ba cách xem nhận cùng props (ngày: một ô, tuần: 7, tháng: 42). */
 function CalendarGrid({ view, cells, byDay }: CalendarGridProps & Pick<CalendarWindowParams, "view">) {
+  if (view === "day") return <DayView cells={cells} byDay={byDay} />;
   if (view === "month") return <MonthGrid cells={cells} byDay={byDay} />;
   return <WeekGrid cells={cells} byDay={byDay} />;
 }

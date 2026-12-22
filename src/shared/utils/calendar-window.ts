@@ -36,8 +36,8 @@ const MONTH_WINDOW_DAYS = MONTH_GRID_ROWS * DAYS_PER_WEEK;
  */
 export const CALENDAR_RANGE_MAX_DAYS = MONTH_WINDOW_DAYS;
 
-/** Cách xem lịch: theo tuần hoặc theo tháng. */
-export type CalendarView = "week" | "month";
+/** Cách xem lịch: theo ngày, tuần hoặc tháng. */
+export type CalendarView = "day" | "week" | "month";
 
 /** Khoảng ngày đang xem; `from` và `to` **inclusive cả hai đầu**. */
 export interface CalendarWindowRange {
@@ -123,6 +123,7 @@ function startOfMonth(date: ISODate): ISODate {
 
 /**
  * Cửa sổ ngày để vẽ lịch quanh ngày neo `anchor`:
+ * - `day`: đúng một ngày (`from === to === anchor`; T087);
  * - `week`: 7 ngày, `from` là thứ Hai của tuần chứa `anchor`;
  * - `month`: **đúng 42 ngày** (6 hàng cố định), `from` là thứ Hai của tuần chứa ngày 1 của
  *   tháng chứa `anchor` — nên cửa sổ luôn phủ cả tháng và còn ngày tràn hai đầu.
@@ -134,6 +135,7 @@ function startOfMonth(date: ISODate): ISODate {
 export function calendarWindow(view: CalendarView, anchor: ISODate): CalendarWindowRange {
   const normalized = addIsoDays(anchor, 0);
   if (isoWeekday(normalized) === 0) return { view, anchor: normalized, from: normalized, to: normalized };
+  if (view === "day") return { view, anchor: normalized, from: normalized, to: normalized };
   const days = view === "month" ? MONTH_WINDOW_DAYS : DAYS_PER_WEEK;
   const from = startOfWeek(view === "month" ? startOfMonth(normalized) : normalized);
   return { view, anchor: normalized, from, to: addIsoDays(from, days - 1) };
@@ -155,7 +157,7 @@ function addIsoMonths(date: ISODate, months: number): ISODate {
 }
 
 /**
- * Cửa sổ liền trước (`-1`) hoặc liền sau (`1`): `week` dịch neo 7 ngày, `month` dịch neo một
+ * Cửa sổ liền trước (`-1`) hoặc liền sau (`1`): `day` dịch neo 1 ngày, `week` dịch neo 7 ngày, `month` dịch neo một
  * tháng có kẹp ngày cuối tháng. Luôn trả cửa sổ tính lại qua `calendarWindow`, không sửa
  * `window` đưa vào.
  */
@@ -163,7 +165,7 @@ export function shiftCalendarWindow(window: CalendarWindowRange, direction: 1 | 
   const anchor =
     window.view === "month"
       ? addIsoMonths(window.anchor, direction)
-      : addIsoDays(window.anchor, direction * DAYS_PER_WEEK);
+      : addIsoDays(window.anchor, direction * (window.view === "day" ? 1 : DAYS_PER_WEEK));
   return calendarWindow(window.view, anchor);
 }
 

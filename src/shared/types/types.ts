@@ -76,6 +76,8 @@ export interface CalendarEvent {
   color: string;
   /** `true` khi là sự kiện cả ngày (`start` là nhãn, `end` rỗng). Tuỳ chọn: dữ liệu mẫu không có. */
   allDay?: boolean;
+  /** Liên kết mở sự kiện trên Google Calendar (T087); chỉ có khi là URL https của Google Calendar. Dữ liệu mẫu không có. */
+  htmlLink?: string;
 }
 
 /**

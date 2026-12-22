@@ -1,6 +1,6 @@
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import { isEventColor } from "@/shared/utils/calendar-events";
+import { isEventColor, safeCalendarLink } from "@/shared/utils/calendar-events";
 import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
 import { projectDueDateSchema } from "@/shared/schemas/validation";
 
@@ -76,6 +76,8 @@ function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {
   if (!isEventColor(value.color)) return false;
   if (!isIsoDate(value.date) || !isIsoDate(value.endDate)) return false;
   if (value.endsAtMidnight !== undefined && typeof value.endsAtMidnight !== "boolean") return false;
+  // `htmlLink` đi thẳng vào `href`: phải là URL Google Calendar an toàn, không nhận chuỗi lạ (T087).
+  if (value.htmlLink !== undefined && (typeof value.htmlLink !== "string" || safeCalendarLink(value.htmlLink) === null)) return false;
   return value.allDay === undefined || typeof value.allDay === "boolean";
 }
 

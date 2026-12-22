@@ -13,6 +13,7 @@ import {
   eventOnDay,
   eventTimeLabel,
   isEventColor,
+  safeCalendarLink,
   toRangeCalendarEvents,
   toTodayCalendarEvents,
 } from "./calendar-events";
@@ -63,7 +64,7 @@ describe("hằng số dùng chung", () => {
 describe("CALENDAR_EVENT_FIELDS", () => {
   it("xin đúng các trường thẻ cần, không hơn", () => {
     expect(CALENDAR_EVENT_FIELDS).toBe(
-      "nextPageToken,timeZone,items(id,summary,location,status,colorId,start(dateTime,date),end(dateTime,date))",
+      "nextPageToken,timeZone,items(id,summary,location,status,colorId,htmlLink,start(dateTime,date),end(dateTime,date))",
     );
   });
 
@@ -748,3 +749,52 @@ describe("toTodayCalendarEvents · sự kiện kéo nhiều ngày", () => {
     expect(events.map((event) => event.id)).toEqual(["lễ", "giữa-b", "nghỉ"]);
   });
 });
+
+describe("htmlLink của sự kiện (T087)", () => {
+  const GOOD = "https://www.google.com/calendar/event?eid=abc123";
+
+  it.each([
+    [GOOD, GOOD],
+    ["  https://www.google.com/calendar/event?eid=abc123  ", GOOD],
+    ["https://calendar.google.com/calendar/u/0/r/eventedit/abc", "https://calendar.google.com/calendar/u/0/r/eventedit/abc"],
+    ["https://www.google.com/calendar", "https://www.google.com/calendar"],
+  ])("nhận %j", (value, expected) => {
+    expect(safeCalendarLink(value)).toBe(expected);
+  });
+
+  it.each([
+    ["javascript:alert(1)"],
+    ["http://www.google.com/calendar/event?eid=1"],
+    ["https://evil.example.com/calendar/event"],
+    ["https://www.google.com.evil.example/calendar/event"],
+    ["https://www.google.com/search?q=calendar"],
+    ["https://www.google.com/calendarx/event"],
+    ["https://user:pw@www.google.com/calendar/event"],
+    ["https://www.google.com:8443/calendar/event"],
+    ["//www.google.com/calendar/event"],
+    ["data:text/html,<script>"],
+    [""],
+    ["   "],
+    [null],
+    [undefined],
+    [42],
+    [{ href: GOOD }],
+  ])("từ chối %j", (value) => {
+    expect(safeCalendarLink(value)).toBeNull();
+  });
+
+  it("sự kiện có htmlLink hợp lệ mang theo link đã chuẩn hoá; link xấu hoặc vắng thì không có trường htmlLink", () => {
+    const withLink = toTodayCalendarEvents([timed({ htmlLink: GOOD })], { timeZone: VN });
+    expect(withLink[0]?.htmlLink).toBe(GOOD);
+    const bad = toTodayCalendarEvents([timed({ htmlLink: "javascript:alert(1)" })], { timeZone: VN });
+    expect(bad[0]).not.toHaveProperty("htmlLink");
+    const absent = toTodayCalendarEvents([timed()], { timeZone: VN });
+    expect(absent[0]).not.toHaveProperty("htmlLink");
+  });
+
+  it("sự kiện cho lưới tuần / tháng cũng mang htmlLink", () => {
+    const [event] = toRangeCalendarEvents([timed({ htmlLink: GOOD })], { timeZone: VN });
+    expect(event?.htmlLink).toBe(GOOD);
+  });
+});
+
