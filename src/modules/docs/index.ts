@@ -8,6 +8,7 @@ export { DriveStorageMeter } from "./components/drive-storage-meter";
 export { FileRow } from "./components/file-row";
 export { ScopedDocCount } from "./components/scoped-doc-count";
 export { ScopedDriveFiles } from "./components/scoped-drive-files";
+export { SCOPED_FILES_SKELETON_ROWS } from "./services/scoped-drive-files-state";
 export { useDriveFileList, useDriveFiles } from "./hooks/use-drive-files";
 export { useDrivePicker } from "./hooks/use-drive-picker";
 export type { DrivePickerPhase } from "./hooks/use-drive-picker";

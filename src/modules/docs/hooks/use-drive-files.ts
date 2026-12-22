@@ -34,7 +34,14 @@ export function useDriveFileList(params: DriveFilesParams, query: string) {
     hasData: result.data !== undefined,
     count: files.length,
   });
-  return { state, files, total: result.data?.length ?? 0, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
+  return {
+    state,
+    files,
+    total: result.data?.length ?? 0,
+    error: result.error,
+    retry: () => void result.refetch(),
+    retrying: result.isFetching,
+  };
 }
 
 /** Trang kế tiếp có thể còn khi trang vừa tải đầy `limit` file; con trỏ = `modifiedAt` của file cuối. */

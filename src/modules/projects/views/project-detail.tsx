@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { CalendarDays, FileText, FolderOpen, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { AttachDriveButton, DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
+import { AttachDriveButton, DriveFilesSkeleton, FileRow, SCOPED_FILES_SKELETON_ROWS, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
 import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
 import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
@@ -170,7 +170,7 @@ function ProjectDocsSection({ project, files }: ProjectDocsProps) {
           <ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={files.length} />
         </span>
       </div>
-      <Suspense fallback={<DriveFilesSkeleton rows={3} />}>
+      <Suspense fallback={<DriveFilesSkeleton rows={SCOPED_FILES_SKELETON_ROWS} />}>
         <ProjectDocsBranch project={project} files={files} />
       </Suspense>
     </section>
