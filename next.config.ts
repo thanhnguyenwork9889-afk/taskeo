@@ -1,4 +1,6 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { sentryBuildOptions } from "./src/core/monitoring/sentry-build-options";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -22,4 +24,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Source map lên Sentry + cắt bớt SDK (T097); không có `SENTRY_AUTH_TOKEN` thì không sinh source map.
+export default withSentryConfig(nextConfig, sentryBuildOptions(process.env));

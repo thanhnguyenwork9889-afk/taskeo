@@ -30,7 +30,8 @@ function EnglishSummary() {
         name and version of the Sentry SDK. The report is filtered to leave out error messages, emails, your name,
         tokens, headers, cookies and what you type.
         Browser reports go directly from your browser to Sentry, so Sentry sees the IP address and browser information
-        of that connection and may keep them. You can disconnect in the app or revoke access in your
+        of that connection and may keep them; from the IP address Sentry may derive an approximate location (city,
+        country) and store it with the report. You can disconnect in the app or revoke access in your
         Google Account, and request deletion of your data by email at <ContactLink />.
       </p>
       <p className="mt-2">
@@ -156,7 +157,8 @@ function ErrorReports() {
       <p>
         App lọc báo cáo trước khi gửi: nội dung báo cáo không có câu thông báo lỗi, email, tên của bạn, token, header,
         cookie hay nội dung bạn nhập. Báo cáo lỗi ở trình duyệt được gửi thẳng từ trình duyệt tới Sentry, nên Sentry
-        thấy địa chỉ IP và thông tin trình duyệt của kết nối đó, và có thể lưu lại theo chính sách của họ.
+        thấy địa chỉ IP và thông tin trình duyệt của kết nối đó, và có thể lưu lại theo chính sách của họ. Từ địa chỉ IP,
+        Sentry có thể suy ra vị trí gần đúng (thành phố, quốc gia) và ghi kèm báo cáo, kể cả khi đã tắt lưu địa chỉ IP.
       </p>
     </>
   );

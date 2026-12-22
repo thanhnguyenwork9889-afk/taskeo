@@ -261,6 +261,16 @@ Người dùng tự làm; app chạy bình thường khi chưa làm.
 5. Sentry → **Alerts**: bật email khi có lỗi mới. Bật *Spike Protection* (hoặc rate limit cho DSN): người ngoài không đăng nhập vẫn tạo được một số lỗi đăng nhập (`CallbackRouteError`, `InvalidCheck`) làm tốn quota. Hai loại này không bị lọc vì cũng báo lỗi cấu hình thật.
 6. Kiểm ở máy (đặt `NEXT_PUBLIC_SENTRY_DSN` trong `.env.local`, chạy `npm run build && npm start`): gây một lỗi thử ở server và một ở trình duyệt, mở sự kiện trên Sentry, xác nhận không có message, email, token hay nội dung đã nhập.
 
+### Source map (T097)
+
+Stack trên production đã bị nén; source map giúp Sentry chỉ đúng file và dòng.
+
+1. Sentry → **Settings → Auth Tokens** (token của tổ chức), tạo một token.
+2. Vercel → **Environment Variables**: thêm `SENTRY_AUTH_TOKEN` cho **Production**. Không dán token vào repo hay khung chat.
+3. Deploy lại. Build Production sinh source map, upload, rồi xoá `.map` khỏi bản deploy. Tổ chức / project mặc định là `no-company-e4` / `taskeo` (slug, không phải bí mật); đổi bằng `SENTRY_ORG` / `SENTRY_PROJECT`.
+4. Không có token thì không sinh source map. Upload lỗi chỉ in cảnh báo `[taskeo build] Không upload được source map…`, build không đỏ, nên **xem log build** để biết có lỗi không.
+5. Kiểm: mở một sự kiện mới trên Sentry, stack trỏ tới file trong `src/`. Bộ lọc `beforeSend` giữ `debug_meta` (chỉ `debug_id` và đường dẫn file đã có trong frame) để Sentry nối được source map.
+
 ## Về sau
 
 - Domain riêng + consent screen In production: T71.
