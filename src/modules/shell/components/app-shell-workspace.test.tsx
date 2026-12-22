@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { act, render, screen, waitFor, type RenderResult } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { dehydrate, QueryClient, type DehydratedState } from "@tanstack/react-query";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
 import type { WorkspaceState } from "@/shared/types/types";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { useWorkspace } from "@/modules/workspace/store/workspace-store";
@@ -108,12 +110,30 @@ function PageSegment() {
   );
 }
 
-async function renderShell(viewerPromise: Promise<ViewerInfo | null>, children: ReactNode = <PageSegment />): Promise<RenderResult> {
+async function renderShell(
+  viewerPromise: Promise<ViewerInfo | null>,
+  children: ReactNode = <PageSegment />,
+  workspaceStatePromise?: Promise<DehydratedState | null>,
+): Promise<RenderResult> {
   let result!: RenderResult;
   await act(async () => {
-    result = render(<AppShell viewerPromise={viewerPromise}>{children}</AppShell>);
+    result = render(
+      <AppShell viewerPromise={viewerPromise} workspaceStatePromise={workspaceStatePromise}>
+        {children}
+      </AppShell>,
+    );
   });
   return result;
+}
+
+/** Trạng thái mà `prefetchWorkspace` của server gửi xuống: bốn danh sách đã `dehydrate`. */
+function prefetchedState(spaces: unknown[] = [API_SPACE]): DehydratedState {
+  const client = new QueryClient();
+  client.setQueryData(WORKSPACE_QUERY_KEYS.spaces, spaces);
+  client.setQueryData(WORKSPACE_QUERY_KEYS.projects, []);
+  client.setQueryData(WORKSPACE_QUERY_KEYS.tasks, []);
+  client.setQueryData(WORKSPACE_QUERY_KEYS.activities, []);
+  return dehydrate(client);
 }
 
 beforeAll(() => {
@@ -188,6 +208,55 @@ describe("AppShell · configured", () => {
     await waitFor(() => expect(mockRouter().replace).toHaveBeenCalledWith("/login"));
     expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("AppShell · dữ liệu server tải trước (T089)", () => {
+  it("có trạng thái tải trước → trang có dữ liệu ngay, không request nào tới 4 route workspace", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(viewer(false)), <PageSegment />, Promise.resolve(prefetchedState()));
+
+    expect(await screen.findByText("Không gian từ API")).toBeInTheDocument();
+    expect(screen.queryByText(SKELETON_TEXT)).not.toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it("trạng thái tải trước thiếu một danh sách (server lỗi một query) → chỉ route đó được tải ở client", async () => {
+    const client = new QueryClient();
+    client.setQueryData(WORKSPACE_QUERY_KEYS.spaces, [API_SPACE]);
+    client.setQueryData(WORKSPACE_QUERY_KEYS.projects, []);
+    client.setQueryData(WORKSPACE_QUERY_KEYS.activities, []);
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(viewer(false)), <PageSegment />, Promise.resolve(dehydrate(client)));
+
+    expect(await screen.findByText("Không gian từ API")).toBeInTheDocument();
+    expect(workspaceCalls(fetchMock).map(([input]) => String(input).split("?")[0])).toEqual(["/api/tasks"]);
+  });
+
+  it("trạng thái null (demo / chưa đăng nhập / server lỗi) → client tải như trước", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(viewer(false)), <PageSegment />, Promise.resolve(null));
+
+    expect(await screen.findByText("Không gian từ API")).toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(4);
+  });
+
+  it("trạng thái tải trước chưa về (promise treo) → khung chờ, chưa fetch, slot trang vẫn có mặt", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(viewer(false)), <PageSegment />, new Promise<DehydratedState | null>(() => {}));
+
+    expect(screen.getByText(SKELETON_TEXT)).toBeInTheDocument();
+    expect(screen.getByTestId(SLOT_TEST_ID)).toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it("chế độ demo bỏ qua trạng thái tải trước (không mount provider API)", async () => {
+    const fetchMock = fakeFetch();
+    await renderShell(Promise.resolve(viewer(true)), <PageSegment />, Promise.resolve(prefetchedState()));
+
+    expect(await screen.findByText("Không gian demo")).toBeInTheDocument();
+    expect(screen.queryByText("Không gian từ API")).not.toBeInTheDocument();
+    expect(workspaceCalls(fetchMock)).toHaveLength(0);
   });
 });
 
