@@ -76,3 +76,5 @@ Chỉ làm được nếu lịch thật của bạn đã dày. Không nên nhậ
 | E1, E2 | Không tái hiện được: 13 tháng (06/2026 – 06/2027) đều 0 sự kiện ở lịch chính |
 | F1, F2 | F2 đạt: 17 hoạt động trong 7 ngày, thẻ không có dòng "200". F1 không tái hiện được |
 | G1, G2 | Đạt: hai thư mục Drive được giữ và đổi tên "(đã xoá khỏi Taskeo)"; sau đó đã vào thùng rác cùng Doc thử. Tìm "KT128" trên Drive và Calendar không còn gì; API trả 0 không gian / dự án / công việc KT128. Công việc, dự án, không gian thử đã xoá vĩnh viễn |
+
+Bỏ theo người dùng (23/12/2026): D1 (chưa có lỗi mới sau khi upload source map), E1 (lịch không đủ 250 sự kiện), F1 (chưa quá 200 hoạt động).
