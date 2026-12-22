@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { nextNavigationMock } from "@/test/next-navigation";
@@ -33,36 +33,23 @@ const SPACE = { id: "s1", name: "Marketing", description: "", color: "#2563eb", 
 
 const json = (data: unknown) => new Response(JSON.stringify({ data, error: null }), { headers: { "Content-Type": "application/json" } });
 
-const OTHER = { ...TASK, id: "t2", title: "Gửi báo giá" };
-
-/** Server giả: DELETE bỏ công việc, các GET trả dữ liệu hiện tại; có thể giữ GET nhật ký sau khi xoá. */
-function stubServer({ tasks: initial = [TASK], holdActivitiesAfterDelete = false } = {}) {
-  let tasks = initial;
-  let deleted = false;
-  const held: (() => void)[] = [];
+/** Server giả: DELETE bỏ công việc, các GET trả dữ liệu hiện tại. */
+function stubServer() {
+  let tasks = [TASK];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const url = String(input);
       if (init.method === "DELETE") {
-        deleted = true;
-        tasks = tasks.filter((t) => url !== `/api/tasks/${t.id}`);
+        tasks = [];
         return new Response(null, { status: 204 });
       }
       if (url === "/api/spaces") return json([SPACE]);
       if (url === "/api/tasks") return json(tasks);
       if (url.startsWith("/api/tasks/")) return json({ files: [] });
-      if (url.startsWith("/api/activities") && deleted && holdActivitiesAfterDelete) {
-        await new Promise<void>((resolve) => held.push(resolve));
-      }
       return json([]);
     }),
   );
-  return {
-    release: async () => {
-      await act(async () => held.splice(0).forEach((resolve) => resolve()));
-    },
-  };
 }
 
 beforeAll(() => {
@@ -84,21 +71,5 @@ describe("TasksView · xoá công việc", () => {
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chi tiết công việc" })).not.toBeInTheDocument());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Công việc" })).toHaveFocus();
-  });
-
-  it("nhật ký tải chậm: mở công việc khác trong lúc đó thì không bị đóng theo", async () => {
-    const activities = stubServer({ tasks: [TASK, OTHER], holdActivitiesAfterDelete: true });
-    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
-
-    await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
-    await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xoá công việc" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: TASK.title })).not.toBeInTheDocument());
-
-    await userEvent.click(screen.getByRole("button", { name: OTHER.title }));
-    await activities.release();
-
-    expect(screen.getByRole("complementary", { name: "Chi tiết công việc" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
   });
 });

@@ -97,8 +97,6 @@ interface RunOptions {
   optimistic?: { key: QueryKey; update: (list: Entity[]) => Entity[] };
   /** Thao tác tạo: thêm bản ghi server trả về vào danh sách `key` (khi invalidate đang bị hoãn). */
   appendTo?: QueryKey;
-  /** Xoá thành công thì bỏ bản ghi `id` khỏi danh sách `key`. */
-  removeFrom?: { key: QueryKey; id: string };
   /**
    * PATCH / DELETE một thực thể có sẵn (R18): request gửi sau lần ghi trước của cùng khoá
    * (`task:<id>` / `project:<id>` / `space:<id>`). Thao tác tạo chưa có id nên không cần.
@@ -161,7 +159,7 @@ function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, qu
 
   async function run<T>(kind: WorkspaceWriteKind, send: () => Promise<T>, options: RunOptions = {}) {
     const keys = workspaceKeysToInvalidate(kind);
-    const { optimistic, appendTo, removeFrom, serialKey } = options;
+    const { optimistic, appendTo, serialKey } = options;
     let timedOut = false;
     // `begin` và bước lạc quan nằm trong `try`; `settle` (end + invalidate) chạy đúng một lần ở `finally` (R19).
     try {
@@ -177,8 +175,6 @@ function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, qu
       // Xếp hàng **đồng bộ** lúc gọi: thứ tự gửi = thứ tự gọi, không phụ thuộc thời gian `cancelQueries`.
       const data = await (serialKey ? queue.run(serialKey, sendWhenReady) : sendWhenReady());
       if (appendTo) client.setQueryData<Entity[]>(appendTo, (list) => upsert(list, data as Entity));
-      // Bỏ ngay: lượt invalidate bị hoãn khi còn lần ghi khác đang bay (R14).
-      if (removeFrom) client.setQueryData<Entity[]>(removeFrom.key, (list) => list?.filter((item) => item.id !== removeFrom.id));
       return actionOk(data);
     } catch (error) {
       const message = workspaceErrorMessage(error);
@@ -277,10 +273,7 @@ function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, Task
     },
     // Cùng hàng đợi với PATCH / PUT: DELETE gửi sau các lần ghi đã xếp trước đó.
     async deleteTask(id) {
-      return run("task", () => sendWorkspaceRequest(deleteTaskRequest(id)), {
-        removeFrom: { key: W.tasks, id },
-        serialKey: `task:${id}`,
-      });
+      return run("task", () => sendWorkspaceRequest(deleteTaskRequest(id)), { serialKey: `task:${id}` });
     },
     // Không lạc quan: `addToCalendar` chỉ đổi khi server đã tạo / xoá sự kiện (lỗi 409 / 403 / 502
     // thì công tắc giữ nguyên). Cùng hàng đợi `task:<id>` với PATCH: PUT gửi sau khi hạn chót đã lưu.
@@ -328,10 +321,7 @@ export function ApiWorkspaceProvider({ children, fallback, renderError, onError,
   // Tải lại / đóng tab khi còn lần ghi chưa gửi xong thì lần đang xếp hàng mất im lặng → trình duyệt hỏi lại (T129 · F1).
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (!writes.writes.pending()) return;
-      event.preventDefault();
-      // Trình duyệt cũ chỉ đọc `returnValue`.
-      event.returnValue = true;
+      if (writes.writes.pending()) event.preventDefault();
     };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);

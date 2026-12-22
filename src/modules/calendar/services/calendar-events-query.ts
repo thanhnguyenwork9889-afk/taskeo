@@ -1,15 +1,16 @@
-import { CALENDAR_RANGE_QUERY_KEY } from "@/shared/constants/query-keys";
 import type { ISODate } from "@/shared/types/types";
 import { fetchCalendarEvents, shouldRetryCalendarEvents, type CalendarEventsPage } from "./calendar-events-api";
 
 // Tuỳ chọn TanStack Query cho lưới trang Lịch (T021). Tách khỏi hook để test được
 // "demo / chưa cấp quyền Calendar thì không gọi API" mà không cần React.
-// Tiền tố key ở `shared/constants/query-keys.ts`: lớp workspace cũng invalidate nó khi sự kiện hạn chót đổi.
+// Key nằm ngay đây (không ở `shared/constants/query-keys.ts`) vì chỉ trang Lịch dùng:
+// không có bên nào ngoài `modules/calendar` cần invalidate cửa sổ lịch.
 
 /** Sự kiện của một cửa sổ ít đổi trong một lượt xem; 5 phút để đổi cửa sổ qua lại không gọi lại API. */
 export const CALENDAR_RANGE_STALE_TIME_MS = 5 * 60_000;
 
-export { CALENDAR_RANGE_QUERY_KEY };
+/** Tiền tố key sự kiện theo cửa sổ ngày (`GET /api/calendar/events`). */
+export const CALENDAR_RANGE_QUERY_KEY = ["calendar-range"] as const;
 
 /** Phần hai của key: đúng ba thứ phân biệt một cửa sổ lịch với cửa sổ khác (quyết định D9). */
 export interface CalendarRangeKey {

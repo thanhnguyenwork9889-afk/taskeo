@@ -53,8 +53,6 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
     expect(Object.keys(queryKeys).sort()).toEqual([
       "API_ACTIVITIES_QUERY_KEY",
       "API_TASKS_QUERY_KEY",
-      "CALENDAR_RANGE_QUERY_KEY",
-      "CALENDAR_TODAY_QUERY_KEY",
       "DRIVE_FILES_QUERY_KEY",
       "WORKSPACE_QUERY_KEYS",
       "driveFileListKeys",
@@ -220,8 +218,6 @@ describe("workspaceKeysToInvalidate", () => {
       ["api-tasks"],
       ["api-activities"],
       ["search", "tasks"],
-      ["calendar-today"],
-      ["calendar-range"],
     ]);
   });
 
@@ -244,19 +240,12 @@ describe("workspaceKeysToInvalidate", () => {
     expect(has("project", DRIVE_FILES_QUERY_KEY)).toBe(false);
   });
 
-  it("task / space-delete: làm mới cả lịch hôm nay và lưới Lịch (sự kiện hạn chót đổi theo)", () => {
-    for (const kind of ["task", "space-delete"] as const) {
-      expect(has(kind, ["calendar-today"])).toBe(true);
-      expect(has(kind, ["calendar-range"])).toBe(true);
-    }
-  });
-
   it("trả mảng mới mỗi lần: sửa kết quả không ảnh hưởng lần gọi sau hay hằng khoá", () => {
     const first = workspaceKeysToInvalidate("task") as unknown[][];
     first[0].push("hỏng");
     first.push(["lạ"]);
     expect(workspaceKeysToInvalidate("task")[0]).toEqual(["workspace", "tasks"]);
-    expect(workspaceKeysToInvalidate("task")).toHaveLength(7);
+    expect(workspaceKeysToInvalidate("task")).toHaveLength(5);
     expect(WORKSPACE_QUERY_KEYS.tasks).toEqual(["workspace", "tasks"]);
     expect(workspaceKeysToInvalidate("task")[2]).not.toBe(API_TASKS_QUERY_KEY);
   });

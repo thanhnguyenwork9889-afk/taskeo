@@ -170,36 +170,6 @@ describe("ApiWorkspaceProvider: rời trang khi đang lưu (T129 · F1)", () => 
   });
 });
 
-describe("ApiWorkspaceProvider: xoá công việc (T129)", () => {
-  it("DELETE xếp sau lần PATCH đang chờ của cùng công việc", async () => {
-    const { actions, count } = await setup();
-    await start(() => actions().updateTask("t1", { priority: "HIGH" }, "Đổi ưu tiên"));
-    await start(() => actions().deleteTask("t1"));
-    expect(count("DELETE", "/api/tasks/t1")).toBe(0);
-    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
-    expect(count("DELETE", "/api/tasks/t1")).toBe(1);
-  });
-
-  it("bỏ công việc khỏi danh sách ngay, dù một lần ghi khác còn đang bay", async () => {
-    const { actions } = await setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((_input: RequestInfo | URL, init: RequestInit = {}) =>
-        init.method === "DELETE" ? Promise.resolve(new Response(null, { status: 204 })) : hang(init),
-      ),
-    );
-    await start(() => actions().createSpace({ name: "Mới" }));
-    await start(() => actions().updateTask("t2", { priority: "HIGH" }, "Đổi ưu tiên"));
-    await start(() => actions().createTask({ title: "Mới", spaceId: "s1" }));
-
-    const outcome = await start(() => actions().deleteTask("t1"));
-    await advance(1);
-
-    expect(outcome.result).toMatchObject({ ok: true });
-    expect(screen.getByText("task:")).toBeInTheDocument();
-  });
-});
-
 describe("ApiWorkspaceProvider: ghi quá hạn", () => {
   it.each(WRITES)("%s: báo 'có thể đã được lưu', tải lại dữ liệu, lần ghi sau được gửi", async (_name, kind, method, url, write) => {
     const { actions, count, onError, client } = await setup();

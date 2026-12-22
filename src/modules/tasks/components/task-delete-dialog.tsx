@@ -12,10 +12,12 @@ import type { Task } from "@/shared/types/types";
 interface TaskDeleteDialogProps {
   task: Task;
   onClose: () => void;
+  /** Gọi sau khi xoá thành công; có thể chạy khi hộp thoại đã unmount vì công việc đã biến khỏi state. */
+  onDeleted: () => void;
 }
 
 /** Xác nhận xoá công việc; configured còn xoá sự kiện Google Calendar đi kèm (server làm, T030). */
-export function TaskDeleteDialog({ task, onClose }: TaskDeleteDialogProps) {
+export function TaskDeleteDialog({ task, onClose, onDeleted }: TaskDeleteDialogProps) {
   const { notify } = useUI();
   const { isDemo } = useViewer();
   const actions = useWorkspaceActions();
@@ -27,13 +29,13 @@ export function TaskDeleteDialog({ task, onClose }: TaskDeleteDialogProps) {
       setError("");
       const result = await actions.deleteTask(task.id);
       if (!result.ok) {
-        // Lỗi server đã có toast của provider; lỗi trước khi gửi và quá hạn phía client hiện thêm tại chỗ.
+        // Lỗi API đã có toast của provider; chỉ lỗi trước khi gửi mới hiện tại chỗ.
         if (active() && actionErrorPlacement(result)) setError(result.message);
         return;
       }
-      // Không phụ thuộc `active()` (như xoá dự án, T029 · R16). Đóng ngăn là việc của trang: nó thấy
-      // công việc đã biến mất, kể cả khi lần xoá báo lỗi nhưng server đã xoá.
+      // Không phụ thuộc `active()` (như xoá dự án, T029 · R16).
       notify(`Đã xoá công việc “${task.title}”.`);
+      onDeleted();
     });
 
   return (
