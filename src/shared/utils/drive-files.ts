@@ -18,6 +18,9 @@ export const DRIVE_PARENTS_PER_QUERY = 40;
 /** `error.code` của API khi user chưa kết nối Drive / thiếu scope. */
 export const DRIVE_NOT_CONNECTED_CODE = "drive_not_connected";
 
+/** Câu của `error.message` đi kèm mã trên ở mọi route Drive (một nguồn, T126). */
+export const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
+
 /** Tên hiển thị khi Drive không trả tên file. */
 export const DRIVE_FILE_UNNAMED = "Không có tên";
 

@@ -10,7 +10,7 @@
 | `POST /api/spaces` | `src/app/api/spaces/route.ts` | Tạo không gian. Body `{ name, description?, color?, icon? }` → 201; 409 khi đã có 200 không gian. Đã kết nối Drive → tạo thư mục Drive, `driveFolderId` trong phản hồi; Drive lỗi vẫn 201 với `driveFolderId: null` (T013) |
 | `GET /api/spaces/[id]` | `src/app/api/spaces/[id]/route.ts` | Một không gian → 200 / 404 |
 | `PATCH /api/spaces/[id]` | `src/app/api/spaces/[id]/route.ts` | Sửa các trường gửi lên (≥ 1 trường) → 200 / 404. Đổi tên → đổi tên thư mục Drive best-effort (T036; lỗi / quá hạn Google không đổi kết quả, có thể chờ tới 10 s) |
-| `DELETE /api/spaces/[id]` | `src/app/api/spaces/[id]/route.ts` | Xoá không gian, kéo theo dự án và công việc (cascade) → 204 / 404. Sự kiện hạn chót của các công việc đó trên Google Calendar được xoá best-effort sau đó (T031; lỗi / quá hạn Google không đổi kết quả). Thư mục Drive của không gian được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)" best-effort (T036; chạy trước bước xoá sự kiện Calendar nên độ trễ cộng dồn, phần Google tối đa 18 s; sự kiện chưa kịp xoá bị bỏ qua) |
+| `DELETE /api/spaces/[id]` | `src/app/api/spaces/[id]/route.ts` | Xoá không gian, kéo theo dự án và công việc (cascade) → 204 / 404. Sự kiện hạn chót của các công việc đó trên Google Calendar được xoá best-effort (T031; lỗi / quá hạn Google không đổi kết quả). Thư mục Drive của không gian được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)" best-effort (T036). Hai việc Google này chạy **nền, song song, sau khi trả 204** (`after()`, T126 như `DELETE /api/projects/[id]`) nên không còn hạn tổng của route và không cộng dồn độ trễ; hệ quả: sự kiện / tên thư mục đổi chậm hơn response vài giây |
 | `GET /api/spaces/[id]/projects` | `src/app/api/spaces/[id]/projects/route.ts` | Dự án của không gian (tối đa 200) → 200 / 404 không gian lạ |
 | `POST /api/spaces/[id]/projects` | `src/app/api/spaces/[id]/projects/route.ts` | Tạo dự án. Body `{ name, description?, status?, dueDate? }` → 201; 404 không gian lạ; 409 trùng tên trong không gian hoặc đã có 200 dự án (giới hạn xét trước trùng tên). Đã kết nối Drive → tạo thư mục con, lưu `Project.driveFolderId` (không trả ra client); Drive lỗi vẫn 201 (T013) |
 | `GET /api/projects` | `src/app/api/projects/route.ts` | Mọi dự án của người dùng, không phân biệt không gian (tối đa 1000, `MAX_PROJECTS_PER_USER`), sắp `createdAt` rồi `id`. Không nhận query: tham số lạ / gửi lặp bị bỏ qua, vẫn 200 → 200 / 401 / 503 (T023) |
@@ -90,15 +90,14 @@ Cơ chế ở [04](04-architecture.md#hạn-chờ-timeout-t066). "Server" là h�
 | `DELETE /api/tasks/[id]/calendar` | 10 s | 30 s |
 | `PATCH` / `DELETE /api/tasks/[id]` | 5 s | 30 s |
 | `POST /api/spaces`, `PATCH /api/spaces/[id]`, `PATCH /api/projects/[id]` | 10 s | 30 s |
-| `DELETE /api/spaces/[id]` | 18 s | 30 s |
 | `POST /api/spaces/[id]/projects` | 20 s | 30 s |
-| `DELETE /api/projects/[id]` (dọn Drive trong `after()`) | — | 30 s |
+| `DELETE /api/projects/[id]`, `DELETE /api/spaces/[id]` (dọn Drive / Calendar trong `after()`) | — | 30 s |
 | `GET` không gọi Google (spaces, projects, tasks, activities, file của công việc) | — | 15 s |
 | Ghi không gọi Google của workspace (`sendWorkspaceRequest`) | — | 30 s |
 | `DELETE /api/tasks/[id]/files/[driveFileId]` | — | 20 s |
 
 - Hết hạn tổng: lời gọi đang chạy bị abort, không lời gọi Google mới nào bắt đầu; route trả kết quả như khi Google quá hạn (502 với thao tác chính; bước best-effort thì bỏ qua và vẫn thành công). Request ghi có thể vẫn hoàn tất phía Google.
-- Hạn tổng tính từ lúc vào service (gồm cả thời gian DB trong đó). Riêng `PATCH` / `DELETE /api/tasks/[id]`, `PATCH` / `DELETE /api/spaces/[id]` và `PATCH /api/projects/[id]` hạn chỉ bắt đầu sau phần DB (`googlePhase`), để DB chậm không làm mất bước dọn Lịch / Drive; xoá không gian có hai chặng (gỡ thư mục, xoá sự kiện), tổng phần Google vẫn tối đa 18 s. Khi bật lịch, lời gọi xoá bù và patch bù chạy ngoài hạn tổng (4 s), nên `PUT /api/tasks/[id]/calendar` chờ Google tệ nhất 10 + 4 = 14 s (chưa kể DB; 10 s là hạn riêng của lượt upsert, nằm trong hạn tổng 15 s của route).
+- Hạn tổng tính từ lúc vào service (gồm cả thời gian DB trong đó). Riêng `PATCH` / `DELETE /api/tasks/[id]`, `PATCH /api/spaces/[id]` và `PATCH /api/projects/[id]` hạn chỉ bắt đầu sau phần DB (`googlePhase`), để DB chậm không làm mất bước dọn Lịch / Drive. `DELETE /api/spaces/[id]` không có hạn tổng: dọn Drive và Calendar chạy nền sau response. Khi bật lịch, lời gọi xoá bù và patch bù chạy ngoài hạn tổng (4 s), nên `PUT /api/tasks/[id]/calendar` chờ Google tệ nhất 10 + 4 = 14 s (chưa kể DB; 10 s là hạn riêng của lượt upsert, nằm trong hạn tổng 15 s của route).
 - Tạo / gắn file: hạn tổng còn dưới 3 s thì không gọi `files.create` (tạo file và tạo lối tắt), trả 502.
 - `request.signal`: chỉ route **GET** truyền xuống lời gọi Google; route ghi không bị huỷ khi client bỏ request.
 - Client quá hạn không phải phản hồi của server: lỗi có `status` 0, `code: "timeout"`, không tự thử lại. Đọc: "Máy chủ phản hồi quá lâu" (một số màn hình dùng câu riêng) + "Thử lại". Ghi: báo thay đổi có thể đã được lưu rồi tải lại dữ liệu.

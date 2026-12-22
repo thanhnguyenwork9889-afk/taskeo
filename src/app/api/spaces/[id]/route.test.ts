@@ -205,7 +205,7 @@ describe("DELETE /api/spaces/[id]", () => {
     const response = await DELETE(deleteRequest(), context("sp_other"));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ data: null, error: { message: NOT_FOUND } });
-    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_other", undefined, expect.any(Function));
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_other");
   });
 
   it("trả 204 với body rỗng", async () => {
@@ -213,7 +213,7 @@ describe("DELETE /api/spaces/[id]", () => {
     const response = await DELETE(deleteRequest(), context());
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_1", undefined, expect.any(Function));
+    expect(mocks.deleteSpaceWithCalendarEvents).toHaveBeenCalledWith("user_1", "sp_1");
   });
 
   it("xoá qua deleteSpaceWithCalendarEvents (kèm sự kiện lịch), không gọi deleteSpace trực tiếp", async () => {

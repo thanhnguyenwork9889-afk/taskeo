@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
 import type { CreateFileResponse, DriveFileItem } from "@/shared/types/types";
 import {
   createFileInputSchema,
@@ -28,7 +28,6 @@ import {
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const DRIVE_ERROR_MESSAGE = "Không tải được tài liệu từ Google Drive, vui lòng thử lại sau";
 const DRIVE_CREATE_ERROR_MESSAGE =
   "Không tạo được tài liệu trên Google Drive. Tài liệu có thể đã được tạo — hãy xem Tài liệu gần đây trước khi thử lại.";

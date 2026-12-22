@@ -79,9 +79,9 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
 
 /**
  * DELETE /api/spaces/[id] → 204 (body rỗng) | 404. Công việc của không gian bị xoá theo cascade; sự kiện
- * hạn chót của chúng trên Google Calendar được xoá best-effort sau đó (lỗi Google không đổi kết quả).
- * Thư mục Drive của không gian (nếu có) được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)" best-effort; thư mục
- * con của các dự án vẫn nằm bên trong.
+ * hạn chót của chúng trên Google Calendar được xoá best-effort **sau khi trả lời** (`after()`, lỗi Google không
+ * đổi kết quả). Thư mục Drive của không gian (nếu có) được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)" cũng sau khi
+ * trả lời; thư mục con của các dự án vẫn nằm bên trong.
  */
 export async function DELETE(_request: Request, { params }: SpaceRouteContext): Promise<Response> {
   try {
@@ -92,12 +92,7 @@ export async function DELETE(_request: Request, { params }: SpaceRouteContext): 
     if (!isValidRouteId(id)) return notFound();
 
     const { deleteSpaceWithCalendarEvents } = await import("@/modules/spaces/server");
-    const deleted = await deleteSpaceWithCalendarEvents(
-      viewer.userId,
-      id,
-      undefined,
-      googlePhase(GOOGLE_ROUTE_DEADLINE_MS["DELETE /api/spaces/[id]"]),
-    );
+    const deleted = await deleteSpaceWithCalendarEvents(viewer.userId, id);
     return deleted ? new Response(null, { status: 204 }) : notFound();
   } catch (error) {
     return handleUnexpected(error, "DELETE /api/spaces/[id]");

@@ -1,10 +1,11 @@
 import "server-only";
 import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
-import { spaceFromRecord } from "../space-record";
+import { spaceFromRecord, type SpaceRecord } from "../space-record";
 import type { Space } from "@/shared/types/types";
 import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
 import { isRecordNotFound } from "@/core/prisma-errors";
+import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
 import { provisionSpaceFolder } from "@/core/google/drive-provision";
@@ -112,9 +113,10 @@ export async function createSpace(userId: string, input: CreateSpaceInput): Prom
 
 /**
  * Sửa không gian của người dùng; trả `null` khi không thấy (id của người khác).
- * Có `name` trong input: đọc tên cũ trước, sau khi ghi DB nếu tên thực sự đổi và không gian có
- * `driveFolderId` thì đổi tên thư mục Drive theo (best-effort, `renameDriveFolder` không ném; lỗi Drive
- * không đổi kết quả). Không có `name` → không đọc trước, không gọi Drive.
+ * Có `name` trong input: đọc tên cũ trước; ghi bằng **một** `update` trả luôn bản ghi mới (có `driveFolderId`
+ * sau update, không phải lần đọc trước), nên PATCH tốn 2 lệnh DB khi có `name` và 1 lệnh khi không có. Nếu tên
+ * thực sự đổi và không gian có `driveFolderId` thì đổi tên thư mục Drive theo (best-effort, `renameDriveFolder`
+ * không ném; lỗi Drive không đổi kết quả). Không có `name` → không đọc trước, không gọi Drive.
  */
 export async function updateSpace(
   userId: string,
@@ -124,10 +126,16 @@ export async function updateSpace(
 ): Promise<Space | null> {
   const old =
     input.name !== undefined ? await prisma.space.findFirst({ where: { id, userId }, select: { name: true } }) : null;
-  const { count } = await prisma.space.updateMany({ where: { id, userId }, data: pickSpaceFields(input) });
-  if (count === 0) return null;
-  const space = await getSpace(userId, id);
-  if (old && space && space.driveFolderId && space.name !== old.name) {
+  let record: SpaceRecord;
+  try {
+    // `where` có `userId` (Prisma 6 cho phép trường không unique): id của người khác → P2025 → null.
+    record = await prisma.space.update({ where: { id, userId }, data: pickSpaceFields(input), select: spaceSelect });
+  } catch (error) {
+    if (isRecordNotFound(error)) return null;
+    throw error;
+  }
+  const space = spaceFromRecord(record);
+  if (old && space.driveFolderId && space.name !== old.name) {
     const folder = { folderId: space.driveFolderId, name: space.name, kind: "space" } as const;
     await inGooglePhase(() => renameDriveFolder(userId, folder));
   }
@@ -137,16 +145,15 @@ export async function updateSpace(
 /**
  * Xoá không gian của người dùng; project/task con bị xoá theo cascade trong schema. Trả `false` khi
  * không thấy (id của người khác, `P2025`); lỗi DB khác vẫn ném.
- * Đọc tên + `driveFolderId` và xoá trong một câu lệnh (`delete` với `where` có `userId`). Có thư mục Drive
- * → **giữ** thư mục, đổi tên theo tên cũ thành "… (đã xoá khỏi Taskeo)" và gỡ appProperties
- * (`detachDriveFolder`, best-effort, không ném). Thư mục con của các dự án vẫn nằm nguyên trong thư mục
- * không gian được giữ lại.
+ * Đọc tên + `driveFolderId` và xoá trong một câu lệnh (`delete` với `where` có `userId`).
+ *
+ * Việc Drive KHÔNG chặn response (như `deleteProject`): có thư mục Drive → đăng ký với
+ * `keepAliveAfterResponse` việc **giữ** thư mục, đổi tên theo tên cũ thành "… (đã xoá khỏi Taskeo)" và gỡ
+ * appProperties (`detachDriveFolder`, best-effort, không ném). Thư mục con của các dự án vẫn nằm nguyên trong
+ * thư mục không gian được giữ lại. Việc nền chạy song song với việc xoá sự kiện Calendar của
+ * `deleteSpaceWithCalendarEvents`, không cộng dồn độ trễ vào DELETE.
  */
-export async function deleteSpace(
-  userId: string,
-  id: string,
-  inGooglePhase: GooglePhase = withoutGoogleDeadline,
-): Promise<boolean> {
+export async function deleteSpace(userId: string, id: string): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null };
   try {
     deleted = await prisma.space.delete({ where: { id, userId }, select: { name: true, driveFolderId: true } });
@@ -156,7 +163,7 @@ export async function deleteSpace(
   }
   if (deleted.driveFolderId) {
     const folder = { folderId: deleted.driveFolderId, name: deleted.name, kind: "space" } as const;
-    await inGooglePhase(() => detachDriveFolder(userId, folder));
+    void keepAliveAfterResponse(() => detachDriveFolder(userId, folder), "Không gỡ được thư mục Drive của không gian đã xoá");
   }
   return true;
 }

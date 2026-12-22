@@ -1,4 +1,4 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
 import type { UnlinkFileResponse } from "@/shared/types/types";
 import { driveFileIdSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
@@ -16,7 +16,6 @@ interface FileRouteContext {
 
 const INVALID_ID_MESSAGE = "ID file Drive không hợp lệ";
 const NOT_FOUND_MESSAGE = "Không tìm thấy file đã gắn";
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const DRIVE_UNLINK_ERROR_MESSAGE = "Không bỏ gắn được file trên Google Drive, vui lòng thử lại sau";
 
 /**

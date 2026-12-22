@@ -1,5 +1,5 @@
 import { isApiTimeoutError } from "@/core/http/api-envelope";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
 import { ApiRequestError } from "./drive-files-api";
 import { SESSION_EXPIRED_MESSAGE } from "./drive-files-state";
 
@@ -7,7 +7,7 @@ import { SESSION_EXPIRED_MESSAGE } from "./drive-files-state";
 // quyết định có làm mới danh sách không. Theo khuôn `task-files-state.ts` (câu lỗi nằm cạnh feature).
 
 export const UNLINK_ERROR_MESSAGES = {
-  notConnected: "Bạn chưa kết nối Google Drive",
+  notConnected: DRIVE_NOT_CONNECTED_MESSAGE,
   notFound: "File này đã được bỏ gắn trước đó",
   unauthorized: SESSION_EXPIRED_MESSAGE,
   timeout: "File có thể đã được bỏ gắn — máy chủ phản hồi quá lâu, danh sách đang được tải lại.",
