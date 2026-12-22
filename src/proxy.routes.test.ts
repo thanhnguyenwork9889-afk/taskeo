@@ -86,6 +86,7 @@ const READ_ONLY_ROUTES: readonly string[] = [
   "/api/drive/storage",
   "/api/files/counts",
   "/api/projects",
+  "/api/tasks/stats",
 ];
 
 const ROUTE_FILES = fs
