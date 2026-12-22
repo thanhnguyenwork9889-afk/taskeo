@@ -45,8 +45,8 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 | # | Bước làm | Kết quả mong đợi |
 |---|---|---|
 | D1 | Tổng quan → "Thêm nhanh công việc mới...": `KT48 việc nhanh` → Enter | Hiện ngay trong danh sách, số đếm tab "Tất cả" tăng 1. Lưu ý: việc thêm nhanh nằm ở không gian **đầu tiên**, hạn hôm nay |
-| D2 | "Tạo mới": `KT48 việc chính`, không gian và dự án KT48, ưu tiên, hạn ngày mai | Hiện ở trang Công việc với đúng dự án, không gian, ưu tiên, hạn |
-| D3 | Thêm công việc với tên chỉ có dấu cách | Không tạo, có báo lỗi |
+| D2 | "Tạo mới": `KT48 việc chính`, không gian và dự án KT48; tạo xong mở chi tiết, đặt ưu tiên và hạn ngày mai (hộp tạo không có hai ô này) | Hiện ở trang Công việc với đúng dự án, không gian, ưu tiên, hạn |
+| D3 | Thêm công việc với tên chỉ có dấu cách, ở ô thêm nhanh và ở hộp "Tạo mới" | Không tạo, có báo lỗi |
 | D4 | Mở chi tiết `KT48 việc chính`: đổi tên thành `KT48 việc chính (sửa)`, mô tả, ưu tiên, trạng thái "Đang tiến hành"; chờ lưu xong rồi tải lại | Mọi thay đổi còn nguyên; "Nhật ký hoạt động" ghi các thay đổi |
 | D5 | Đổi hạn chót về hôm qua | Hiện "Quá hạn"; chuông báo việc quá hạn. Sau đó đổi lại ngày mai |
 | D6 | Trang Công việc → Kanban, kéo thẻ KT48 sang cột khác | Trạng thái đổi; tải lại vẫn ở cột mới |
@@ -60,7 +60,7 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 |---|---|---|
 | E1 | Chi tiết `KT48 việc chính (sửa)`, hạn ngày mai → bật "Đẩy hạn chót lên Google Calendar" | Công tắc bật; Google Calendar có sự kiện cả ngày KT48 vào ngày mai |
 | E2 | Đổi hạn sang ngày kia | Sự kiện chuyển sang ngày kia, không còn ở ngày cũ |
-| E3 | Đổi tên công việc | Tên sự kiện đổi theo |
+| E3 | Đổi tên công việc | Tên sự kiện đổi theo. Xem ở lưới ngày: trang *tìm kiếm* của Google Calendar có thể còn tên cũ một lúc |
 | E4 | Tắt công tắc | Sự kiện biến mất khỏi Google Calendar |
 | E5 | Bật lại, rồi xoá công việc (gộp với K2) | Sự kiện biến mất theo công việc |
 
@@ -109,7 +109,7 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 | # | Bước làm | Kết quả mong đợi |
 |---|---|---|
 | J1 | Mở `/login`, `/privacy`, `/terms` khi chưa đăng nhập | Không tràn ngang, chữ và nút không bị cắt |
-| J2 | Mở `/`, `/tasks`, `/calendar`, `/spaces`, `/docs`, trang không gian và trang dự án KT48 | Không tràn ngang |
+| J2 | Mở `/`, `/tasks`, `/calendar`, `/spaces`, `/docs`, trang không gian và trang dự án KT48 | Không tràn ngang; nhãn các ô, nút đọc được |
 | J3 | Thanh dưới: bấm cả 5 nút | Đi đúng trang, mục đang mở được tô; "Tạo mới" mở hộp tạo công việc |
 | J4 | Tạo `KT48 việc mobile`, mở chi tiết, sửa, tick xong | Làm được hết, không có nút bị che |
 | J5 | Nút menu ở góc trái; nút kính lúp → "Tìm toàn workspace" | Menu mở / đóng được; hộp tìm kiếm mở và ra kết quả |
@@ -138,5 +138,40 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 |---|---|---|
 | A1 | Đạt | Cả 5 trang về `/login` |
 | A2 | Đạt | 401 ở cả 6 route, thêm `/api/tasks/stats` cũng 401 |
+| A3 | Chưa xong | Hai trang mở được khi chưa đăng nhập, nhưng mở bằng địa chỉ; bấm link làm cùng A6 |
+| A4 | Đạt | Người dùng tự đăng nhập; vào Tổng quan, đúng tên và avatar |
+| A5 | Đạt | |
+| A6 | Chưa chạy | Làm sau khi dọn |
+| B1 | Đạt | Số tài liệu hiện "–": lỗi 1 |
+| B2 | Đạt | Nằm trong thư mục Taskeo (xem sau khi đã đổi tên) |
+| B3 | Đạt | |
+| B4 | Đạt | Trình duyệt chặn ô trống |
+| C1 | Đạt | Thư mục dự án nằm trong thư mục không gian. Số tài liệu "–": lỗi 1 |
+| C2 | **Lỗi** | Không tạo thêm, nhưng ô Tên không báo gì: lỗi 2 |
+| C3 | Đạt | |
+| D1, D2 | Đạt | |
+| D3 | **Lỗi** | Không tạo, nhưng im lặng: lỗi 3 |
+| D4, D5 | Đạt | |
+| D6 | Không kiểm được bằng chuột thật | Công cụ điều khiển trình duyệt bắt đầu kéo (`dragstart`) nhưng không thả (`drop` không phát). Phát đủ sự kiện kéo thả bằng script thì thẻ sang "Tạm dừng" và còn sau tải lại |
+| D7, D8 | Đạt | |
+| D9 | Chưa xong | Hộp xác nhận đúng; chưa bấm xoá, chờ người dùng cho xoá vĩnh viễn |
+| E1–E4 | Đạt | |
+| E5 | Chưa chạy | Làm cùng K2 |
+| F1 | Đạt | File mở được, nằm đúng thư mục dự án. Trình duyệt chặn tab mới nên app hiện link mở tay, đúng thiết kế |
+| F2–F5 | Đạt | Picker mở, chọn và gắn được `KT48 doc` |
+| G1–G4 | Đạt | G3: 0 → 1, cột hôm nay 0 → 1 |
+| H1–H4 | Đạt | Ngày trống hiện câu báo hai lần: lỗi 4 |
+| I1–I5 | Đạt | I2 gõ `kt48 viec`; I5 gõ `nhanh`, còn 1/3 việc |
 | J1 | Đạt | `scrollWidth` = 375 ở cả ba trang; nhìn ảnh chụp `/login` không bị cắt |
-| Còn lại | Chưa chạy | Chờ người dùng đăng nhập |
+| J2 | **Lỗi** | Cả 7 trang `scrollWidth` = 375, nhưng bộ lọc trang Công việc không đọc được: lỗi 5 |
+| J3–J5 | Đạt | |
+| K1–K5 | Chưa chạy | Chờ người dùng cho xoá vĩnh viễn |
+| K6 | Đạt tới lúc này | Chỉ 200 / 201, ngoài 401 cố ý ở A2; xem lại sau khi dọn |
+
+**Lỗi tìm thấy** (đã sửa trong T130, có test; **chờ release để kiểm lại trên production**)
+
+1. *Số tài liệu của không gian / dự án mới hiện "–"*. Tạo không gian (hoặc dự án) → trang chi tiết mở ra. Thấy "–" tới khi tải lại trang; mong đợi 0.
+2. *Trùng tên dự án chỉ báo bằng toast*. Không gian có dự án X → tạo thêm X. Toast tắt là hết dấu vết; mong đợi lỗi ở lại dưới ô Tên.
+3. *Tên chỉ có dấu cách thì im lặng*. Ô "Thêm nhanh công việc" gõ ba dấu cách → Enter. Không có gì xảy ra; mong đợi báo lỗi. Hộp "Tạo mới" cũng vậy (thấy từ code).
+4. *Lịch ngày trống báo hai lần*. Lịch → Ngày → một ngày không có sự kiện. Câu "Không có sự kiện nào trong ngày này." hiện trong thẻ và bên dưới; mong đợi một lần.
+5. *Bộ lọc Công việc ở 375px chỉ còn một chữ cái*. Mở `/tasks` ở khung 375px. Năm ô chung một hàng, hiện "K", "D", "T"…; mong đợi đọc được nhãn.
