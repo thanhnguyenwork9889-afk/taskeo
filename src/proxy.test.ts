@@ -273,6 +273,18 @@ describe("proxy: matcher", () => {
     expect(matches(urlPath)).toBe(false);
   });
 
+  // T090: trình duyệt tải manifest và icon không kèm cookie; qua proxy thì bị chuyển về /login và không cài được.
+  it.each(["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png", "/icons/icon.svg"])(
+    "%s (manifest / icon PWA) không khớp, nên không bị chuyển về /login",
+    (urlPath) => {
+      expect(matches(urlPath)).toBe(false);
+    },
+  );
+
+  it.each(["/icons", "/iconsx/a.png", "/manifest.webmanifest.bak", "/manifest", "/api/icons/x"])("%s vẫn khớp (không mở thêm đường dẫn nào ngoài manifest và /icons/)", (urlPath) => {
+    expect(matches(urlPath)).toBe(true);
+  });
+
   // T081 R9: chỉ `/login` và `/login/…` được bỏ qua, đường dẫn chỉ bắt đầu bằng chữ "login" thì vẫn qua proxy.
   it.each(["/login-x", "/loginfoo", "/login.json", "/favicon-ico"])("%s vẫn khớp (không bị bỏ qua nhầm)", (urlPath) => {
     expect(matches(urlPath)).toBe(true);

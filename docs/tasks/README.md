@@ -88,6 +88,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T087 | [Lịch: mở sự kiện trên Google Calendar, +N bấm được, xem theo ngày (dòng T89)](T087-calendar-interactions.md) | `feat/T087-calendar-interactions` | done | |
 | T088 | [Route thống kê công việc cho thẻ Hoạt động, bỏ tải mọi công việc (dòng T91, phần thẻ Hoạt động)](T088-task-stats.md) | `perf/T088-task-stats` | done | |
 | T089 | [Tải trước dữ liệu workspace ở server qua HydrationBoundary (dòng T107)](T089-workspace-prefetch.md) | `perf/T089-workspace-prefetch` | done | |
+| T090 | [PWA: manifest, icon, cài lên điện thoại (dòng T45)](T090-pwa.md) | `feat/T090-pwa` | done | |
 
 ## Việc chờ làm (backlog)
 
