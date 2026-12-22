@@ -65,6 +65,68 @@ function renderBlock(scope: DriveFileScope, options: RenderInShellOptions = {}) 
   );
 }
 
+describe("ScopedDriveFiles · phân trang (T084)", () => {
+  /** Trang đầy `limit` (100) file, file cuối có `modifiedAt` làm con trỏ. */
+  function fullPage(prefix: string, firstDay: number): DriveFileItem[] {
+    return Array.from({ length: 100 }, (_, index) =>
+      driveFile({
+        id: `${prefix}${index}`,
+        name: `${prefix} tài liệu ${index}`,
+        url: `https://docs.google.com/document/d/${prefix}${index}/edit`,
+        modifiedAt: new Date(Date.UTC(2026, 11, firstDay, 23, 59, 59 - (index % 60), 0) - Math.floor(index / 60) * 3_600_000).toISOString(),
+      }),
+    );
+  }
+
+  it("trang đầy 100 file → có nút Tải thêm; bấm gửi before = modifiedAt của file cuối và nối trang sau", async () => {
+    const first = fullPage("a", 20);
+    const second = [driveFile({ id: "b0", name: "Tài liệu cũ nhất", modifiedAt: "2026-01-01T00:00:00.000Z" })];
+    const spy = stubFiles((input) =>
+      String(input).includes("before=") ? filesResponse(second) : filesResponse(first),
+    );
+    await renderBlock(SPACE);
+
+    await screen.findByRole("link", { name: /a tài liệu 0/ });
+    await userEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
+
+    expect(await screen.findByRole("link", { name: /Tài liệu cũ nhất/ })).toBeInTheDocument();
+    const urls = fileUrls(spy);
+    expect(urls).toHaveLength(2);
+    const cursor = new URL(urls[1], "http://localhost").searchParams.get("before");
+    expect(cursor).toBe(first[first.length - 1].modifiedAt);
+    expect(screen.getByRole("link", { name: /a tài liệu 0/ })).toBeInTheDocument();
+    // Trang sau chưa đầy 100 → hết nút.
+    expect(screen.queryByRole("button", { name: "Tải thêm" })).not.toBeInTheDocument();
+  });
+
+  it("trang chưa đầy → không có nút Tải thêm", async () => {
+    stubFiles();
+    await renderBlock(SPACE);
+    await screen.findByRole("link", { name: /Kế hoạch quý/ });
+    expect(screen.queryByRole("button", { name: /Tải thêm/ })).not.toBeInTheDocument();
+  });
+
+  it("tải trang sau lỗi → hiện câu lỗi, danh sách đã có giữ nguyên, bấm lại được", async () => {
+    const first = fullPage("a", 20);
+    let fail = true;
+    stubFiles((input) => {
+      if (!String(input).includes("before=")) return filesResponse(first);
+      if (fail) return errorResponse(500);
+      return filesResponse([driveFile({ id: "b0", name: "Tài liệu muộn" })]);
+    });
+    await renderBlock(SPACE);
+
+    await screen.findByRole("link", { name: /a tài liệu 0/ });
+    await userEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tải thêm được");
+    expect(screen.getByRole("link", { name: /a tài liệu 0/ })).toBeInTheDocument();
+
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
+    expect(await screen.findByRole("link", { name: /Tài liệu muộn/ })).toBeInTheDocument();
+  });
+});
+
 describe("ScopedDriveFiles · URL và danh sách", () => {
   it("phạm vi không gian → GET /api/files?spaceId=space-1&limit=100, dòng phụ là tên dự án / 'Không gắn dự án'", async () => {
     const spy = stubFiles();

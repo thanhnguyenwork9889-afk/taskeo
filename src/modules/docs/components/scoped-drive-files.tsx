@@ -7,10 +7,10 @@ import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { UNLINK_LABEL, unlinkAriaLabel } from "@/shared/constants/labels";
 import type { DriveFileItem } from "@/shared/types/types";
 import { AttachDriveButton } from "./attach-drive-button";
-import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./drive-files-states";
+import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "./drive-files-states";
 import { FileRow } from "./file-row";
-import { scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "../services/scoped-drive-files-state";
-import { useDriveFileList } from "../hooks/use-drive-files";
+import { SCOPED_FILES_LIMIT, scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "../services/scoped-drive-files-state";
+import { useDriveFilePages } from "../hooks/use-drive-files";
 import { useUnlinkDriveFile } from "../hooks/use-unlink-drive-file";
 
 // Khối file Drive theo phạm vi không gian / dự án (T034), chỉ dùng ở chế độ configured
@@ -71,7 +71,8 @@ export function ScopedDriveFileList({ scope }: { scope: DriveFileScope }) {
 
 function ScopedDriveFileListBody({ scope }: { scope: DriveFileScope }) {
   const { query } = useUI();
-  const { state, files, error, retry, retrying } = useDriveFileList(scopedDriveFilesParams(scope), query);
+  const pages = useDriveFilePages({ ...scopedDriveFilesParams(scope), limit: SCOPED_FILES_LIMIT }, query);
+  const { state, files, error, retry, retrying } = pages;
   const { unlink, pendingIds } = useUnlinkDriveFile();
   if (state === "demo") return null;
   if (state === "connect") return <DriveConnectPrompt />;
@@ -88,6 +89,7 @@ function ScopedDriveFileListBody({ scope }: { scope: DriveFileScope }) {
           action={file.shortcut ? <UnlinkButton file={file} pending={pendingIds.includes(file.id)} onUnlink={unlink} /> : undefined}
         />
       ))}
+      {pages.hasMore && <LoadMoreFiles onLoad={pages.loadMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} />}
     </div>
   );
 }

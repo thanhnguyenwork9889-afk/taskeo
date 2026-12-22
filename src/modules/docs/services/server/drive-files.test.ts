@@ -187,6 +187,20 @@ describe("listFiles — không lọc (gần đây)", () => {
     expect(listDriveFiles.mock.calls[0][1][0]).not.toContain("in parents");
   });
 
+  it("before (T084): mỗi q thêm điều kiện modifiedTime, có phạm vi hay không", async () => {
+    const before = "2026-12-01T03:00:00.000Z";
+    await listFiles(USER, { limit: 4, before });
+    expect(listDriveFiles).toHaveBeenLastCalledWith(USER, [buildDriveFilesQuery({ modifiedBefore: before })], FILE_LIST_MAX);
+
+    await listFiles(USER, { projectId: "p1", limit: 5, before });
+    expect(listDriveFiles).toHaveBeenLastCalledWith(
+      USER,
+      [buildDriveFilesQuery({ parentIds: ["f-p1"], modifiedBefore: before })],
+      5,
+    );
+    expect(listDriveFiles.mock.calls.at(-1)?.[1][0]).toContain(`modifiedTime < '${before}'`);
+  });
+
   it("chỉ giữ file trong thư mục của user, mới nhất trước, cắt theo limit", async () => {
     listDriveFiles.mockResolvedValue({
       status: "ok",
