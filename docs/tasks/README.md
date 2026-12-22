@@ -105,7 +105,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T098 | [Dockerfile và docker-compose (app + Postgres) sau Traefik (dòng T50)](T098-docker.md) | `chore/T098-docker` | done | |
 | T099 | [CI/CD deploy lên VPS bằng image Docker (dòng T51)](T099-deploy-vps.md) | `ci/T099-deploy-vps` | done | |
 | T100 | [Backup Postgres định kỳ trong Docker (dòng T53)](T100-db-backup.md) | `chore/T100-db-backup` | done | |
-| T129 | [Kiểm tay sau release (dòng T128)](T129-release-manual-check.md) | `docs/T129-release-manual-check` | 7-final (chờ release) | |
+| T129 | [Kiểm tay sau release (dòng T128)](T129-release-manual-check.md) | `docs/T129-release-manual-check` | 7-final (chờ quyết định D1, E1, F1) | |
 
 ## Việc chờ làm (backlog)
 
