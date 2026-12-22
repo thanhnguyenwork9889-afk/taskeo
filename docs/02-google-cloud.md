@@ -199,6 +199,16 @@ Taskeo/                      appProperties.taskeoRole = "root"
 - **Xoá không gian** (T031): `DELETE /api/spaces/[id]` → `deleteSpaceWithCalendarEvents` đọc trước công việc có `calendarEventId` (lọc `userId`), xoá không gian (cascade), rồi xoá sự kiện best-effort **ở việc nền sau response** (`keepAliveAfterResponse`, T126; song song với việc gỡ thư mục Drive của không gian, response 204 không chờ) theo lô 5 song song, ngân sách tổng 8 s cho phần gọi Google: hạn mỗi lời gọi = min(4 s, ngân sách còn lại), còn dưới 1 s thì dừng (phần gọi Google không vượt 8 s); lỗi / bỏ dở → một dòng log `{ userId, spaceId, op: "delete-space", failed, skipped }`, kết quả route không đổi. Xoá **dự án** không đụng sự kiện: công việc ở lại với `projectId = null`.
 - **Giới hạn đã biết:** không đồng bộ ngược từ Google. Xoá không gian rất nhiều công việc bật lịch có thể bỏ dở phần quá ngân sách (sự kiện còn trên lịch, server log số lượng).
 
+### Số thư chưa đọc từ Gmail (T096)
+
+Thẻ Gmail ở Tổng quan hiện **số thư chưa đọc** của hộp thư đến và nút "Mở Gmail" (tab mới, `https://mail.google.com/mail/u/0/#inbox`).
+
+- **Scope:** `https://www.googleapis.com/auth/gmail.labels`. Google xếp scope này vào nhóm *non-sensitive* (không cần xác minh OAuth; kiểm ngày 2026-12-22 ở trang Choose Gmail API scopes), khác `gmail.readonly` / `gmail.metadata` là *restricted*. Nó đủ cho `users.labels.get` (trang tham chiếu liệt kê nó trong các scope chấp nhận) nhưng **không** cho đọc tiêu đề, người gửi hay nội dung thư.
+- **Gọi:** `GET /api/gmail/unread` → `users.labels.get({ userId: "me", id: "INBOX" })` lấy `messagesUnread` (`src/modules/gmail/services/server/gmail-unread.ts`, khuôn của `calendar-events.ts`: kiểm scope trước khi nạp `googleapis`, `retry: false`, hạn tổng 10 s, không ném, log một dòng không có `message`). Số thư không lưu vào DB; phía client cache 2 phút.
+- **Xin quyền:** `connectGoogleGmail` (incremental authorization như `connectGoogleCalendar`), nút "Kết nối Gmail" ở thẻ. Thu hồi: công tắc Google ở sidebar vẫn thu hồi **mọi** quyền (tên hàng thêm "Gmail"); API báo 403 `gmail_not_connected` giữa phiên thì thẻ quay về lời mời và có toast.
+- **Việc cần làm một lần trên Google Cloud** (không có thì lượt cấp quyền Gmail bị Google từ chối): bật **Gmail API** trong *APIs & Services → Library*, rồi *Data Access → Add or remove scopes* thêm `…/auth/gmail.labels`. Chưa bật API thì thẻ báo lỗi 502 (log có tên lỗi Google).
+- Trang `/privacy` đã có mục "Quyền Gmail".
+
 ## Bảo mật token
 
 - Token Google được mã hoá AES-256-GCM (`src/core/crypto.ts`) trước khi ghi DB, bằng cách bọc `linkAccount` của Prisma adapter.

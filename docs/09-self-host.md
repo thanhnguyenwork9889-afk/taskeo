@@ -32,8 +32,8 @@ Tạo database Postgres, lấy hai chuỗi kết nối: `DATABASE_URL` (có pool
 
 Làm theo [02-google-cloud.md](02-google-cloud.md) và [08-deploy.md](08-deploy.md) mục 3. Tóm tắt:
 
-1. Tạo project, bật **Google Drive API**, **Google Calendar API** (và **Google Picker API** nếu muốn nút "Gắn file từ Drive").
-2. **OAuth consent screen**: loại External; thêm scope `drive.file`, `calendar.readonly`, `calendar.events`. Để ở chế độ *Testing* thì chỉ các *test user* bạn thêm đăng nhập được và refresh token hết hạn sau 7 ngày; chuyển *In production* thì cần trang chính sách / điều khoản (app đã có `/privacy`, `/terms`) và có thể bị Google yêu cầu xác minh.
+1. Tạo project, bật **Google Drive API**, **Google Calendar API**, **Gmail API** (thẻ Gmail; bỏ qua nếu không cần) và **Google Picker API** nếu muốn nút "Gắn file từ Drive".
+2. **OAuth consent screen**: loại External; thêm scope `drive.file`, `calendar.readonly`, `calendar.events`, `gmail.labels` (chỉ đọc số thư chưa đọc, non-sensitive). Để ở chế độ *Testing* thì chỉ các *test user* bạn thêm đăng nhập được và refresh token hết hạn sau 7 ngày; chuyển *In production* thì cần trang chính sách / điều khoản (app đã có `/privacy`, `/terms`) và có thể bị Google yêu cầu xác minh.
 3. **Credentials → OAuth client ID** (Web application). Redirect URI: `http://localhost:3000/api/auth/callback/google` cho máy local, và `https://<domain của bạn>/api/auth/callback/google` cho production (đúng từng ký tự, không có `/` cuối).
 4. (Tuỳ chọn) API key cho Picker, giới hạn theo HTTP referrer và theo Google Picker API.
 

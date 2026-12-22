@@ -164,9 +164,10 @@ export const ERROR_BOUNDARY_LABELS = {
 } as const;
 
 /** Câu toast khi API báo quyền Google đã bị thu hồi (T95c), theo loại quyền. */
-export const REVOKED_GRANT_MESSAGE: Record<"drive" | "calendar", string> = {
+export const REVOKED_GRANT_MESSAGE: Record<"drive" | "calendar" | "gmail", string> = {
   drive: "Quyền Google Drive đã bị thu hồi. Hãy kết nối lại Google Drive để tiếp tục dùng tài liệu.",
   calendar: "Quyền Google Calendar đã bị thu hồi. Hãy kết nối lại Google Calendar để tiếp tục dùng lịch.",
+  gmail: "Quyền Gmail đã bị thu hồi. Hãy kết nối lại Gmail để xem số thư chưa đọc.",
 };
 
 export interface SpacePaletteEntry {

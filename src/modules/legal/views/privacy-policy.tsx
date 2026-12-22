@@ -20,7 +20,8 @@ function EnglishSummary() {
         names, calendar event IDs), in a Neon database; the app is hosted on Vercel. <code>drive.file</code> is
         requested at sign-in through a checkbox that is ticked by default, or later when you connect Drive.{" "}
         <code>calendar.readonly</code> and <code>calendar.events</code> are requested only when you connect the calendar
-        features. Google data is used only to provide the features you see. There are no ads and no analytics tools, and
+        features. <code>gmail.labels</code> is requested only when you connect Gmail; the app reads only the number of unread
+        messages in your inbox, never message subjects, senders or content. Google data is used only to provide the features you see. There are no ads and no analytics tools, and
         we do not sell your data. When the app handles an error it logs internal IDs, error names, codes and code
         locations, not the error message; errors the app does not catch may still be logged by the framework with their
         message, which can include content or account details. For unexpected server or browser errors, sign-in errors and
@@ -68,7 +69,7 @@ function CollectedData() {
       </List>
       <p>
         Các dữ liệu trên nằm trong cơ sở dữ liệu Neon. Ứng dụng chạy trên Vercel. Ứng dụng không gắn quảng cáo hay
-        công cụ phân tích hành vi; app có dùng Sentry để theo dõi lỗi (xem mục 5).
+        công cụ phân tích hành vi; app có dùng Sentry để theo dõi lỗi (xem mục 6).
       </p>
     </Section>
   );
@@ -126,6 +127,20 @@ function CalendarAccess() {
   );
 }
 
+function GmailAccess() {
+  return (
+    <Section title="4. Quyền Gmail">
+      <List>
+        <li>
+          <strong>gmail.labels</strong> (khi bạn kết nối Gmail ở thẻ Gmail): app chỉ đọc nhãn hộp thư đến để lấy{" "}
+          <strong>số thư chưa đọc</strong> và hiển thị ở trang Tổng quan. App không đọc tiêu đề, người gửi hay nội dung
+          thư, không gửi, sửa hay xoá thư. Số thư chưa đọc không được lưu vào cơ sở dữ liệu.
+        </li>
+      </List>
+    </Section>
+  );
+}
+
 function ErrorReports() {
   return (
     <>
@@ -150,14 +165,14 @@ function ErrorReports() {
 function BrowserAndLogs() {
   return (
     <>
-      <Section title="4. Google Picker và access token trên trình duyệt">
+      <Section title="5. Google Picker và access token trên trình duyệt">
         <p>
           Khi bạn bấm chọn file từ Google Drive, máy chủ gửi cho trình duyệt một access token ngắn hạn (thường khoảng 1
           giờ) để mở Google Picker, và trình duyệt tải mã của Picker từ Google. Token này mang mọi quyền bạn đã cấp cho{" "}
           {APP_NAME}, kể cả quyền lịch nếu có. App không lưu token này trong trình duyệt và không ghi nó vào log.
         </p>
       </Section>
-      <Section title="5. Log máy chủ và theo dõi lỗi">
+      <Section title="6. Log máy chủ và theo dõi lỗi">
         <p>
           Khi có lỗi, máy chủ ghi log gồm mã người dùng nội bộ, mã không gian / dự án / công việc, tên lỗi, mã lỗi,
           mã HTTP và vị trí trong code. Với lỗi app tự xử lý, gồm cả lỗi đăng nhập, app không ghi câu thông báo lỗi
@@ -174,7 +189,7 @@ function BrowserAndLogs() {
 
 function Disconnect() {
   return (
-    <Section title="6. Ngắt kết nối và thu hồi quyền">
+    <Section title="7. Ngắt kết nối và thu hồi quyền">
       <p>
         Trong app, dùng công tắc Google ở thanh bên để ngắt kết nối: app yêu cầu Google thu hồi quyền (gồm cả Drive và
         Lịch) rồi xoá access token và refresh token khỏi cơ sở dữ liệu. Bạn cũng có thể gỡ quyền tại{" "}
@@ -194,7 +209,7 @@ function Disconnect() {
 
 function Deletion() {
   return (
-    <Section title="7. Yêu cầu xoá dữ liệu">
+    <Section title="8. Yêu cầu xoá dữ liệu">
       <p>
         Bạn có thể xoá công việc, dự án, không gian ngay trong app. Nhật ký hoạt động liên quan không bị xoá theo: mọi
         dòng, kể cả tên dự án hoặc tên file trong đó, được giữ cho tới khi tài khoản bị xoá. App chưa có nút tự xoá
@@ -214,7 +229,7 @@ function Deletion() {
 
 function GooglePolicy() {
   return (
-    <Section title="8. Cách dùng dữ liệu Google (Limited Use)">
+    <Section title="9. Cách dùng dữ liệu Google (Limited Use)">
       <p>
         Việc {APP_NAME} sử dụng và chuyển cho ứng dụng khác thông tin nhận từ Google API tuân thủ{" "}
         <ExternalLink href={USER_DATA_POLICY_URL}>Google API Services User Data Policy</ExternalLink>, bao gồm các yêu
@@ -252,11 +267,12 @@ export function PrivacyPolicy() {
         <CollectedData />
         <DriveAccess />
         <CalendarAccess />
+        <GmailAccess />
         <BrowserAndLogs />
         <Disconnect />
         <Deletion />
         <GooglePolicy />
-        <Section title="9. Liên hệ và thay đổi">
+        <Section title="10. Liên hệ và thay đổi">
           <p>
             Câu hỏi về dữ liệu của bạn: <ContactLink />. Khi chính sách thay đổi, trang này được cập nhật kèm ngày hiệu
             lực mới.

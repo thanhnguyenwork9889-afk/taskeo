@@ -44,6 +44,7 @@ const DEFAULT_VIEWER: ViewerInfo = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
+  gmailConnected: false,
 };
 
 export interface RenderInShellOptions {
@@ -53,6 +54,8 @@ export interface RenderInShellOptions {
   calendarConnected?: boolean;
   /** Đã cấp `calendar.events` (công tắc lịch trong drawer công việc, T030). */
   calendarEventsConnected?: boolean;
+  /** Đã cấp `gmail.labels` (thẻ Gmail, T096). */
+  gmailConnected?: boolean;
   /** Ghi đè các trường còn lại của `ViewerInfo` (tên, email, ảnh). */
   viewer?: Partial<ViewerInfo>;
   /**
@@ -105,6 +108,7 @@ function buildViewerPromise(options: RenderInShellOptions): Promise<ViewerInfo |
     driveConnected: options.driveConnected ?? DEFAULT_VIEWER.driveConnected,
     calendarConnected: options.calendarConnected ?? DEFAULT_VIEWER.calendarConnected,
     calendarEventsConnected: options.calendarEventsConnected ?? DEFAULT_VIEWER.calendarEventsConnected,
+    gmailConnected: options.gmailConnected ?? DEFAULT_VIEWER.gmailConnected,
   });
 }
 
