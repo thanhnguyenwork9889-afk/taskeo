@@ -70,7 +70,7 @@ export const WORKSPACE_QUERY_KEYS = {
  * - `space` / `project`: tạo hoặc sửa (đổi tên, mô tả…);
  * - `space-delete`: cascade xoá dự án + công việc, thư mục không còn trong chỉ mục file Drive;
  * - `project-delete`: công việc rơi về không gian (`SetNull`), file Drive mất `projectId`;
- * - `task`: tạo / sửa / đổi trạng thái / tick xong;
+ * - `task`: tạo / sửa / đổi trạng thái / tick xong / xoá;
  * - `task-files`: gắn / bỏ gắn file Drive vào công việc (T033) — chỉ đổi `Task.linkedFileIds`, không
  *   đổi chỉ mục file Drive; từ T044 server ghi Activity `task_updated` nên làm mới cả activities.
  */

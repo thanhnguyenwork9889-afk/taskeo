@@ -85,7 +85,7 @@ Mọi sự kiện đi qua `shared/utils/sentry-event-filter.ts`, dựng event m�
 - Trường mới muốn gửi thì phải thêm vào bộ lọc, và sửa trang `/privacy` nếu là loại dữ liệu mới.
 - `core/monitoring/sentry-options.ts` tắt từng mục `dataCollection` và chỉ giữ integration trong danh sách cho phép; nâng SDK thì kiểm lại hai danh sách này.
 - `core/monitoring/reported-mark.ts` đánh dấu lỗi đã gửi để không gửi hai lần.
-- Không bọc `withSentryConfig`, không upload source map: stack phía trình duyệt ở dạng đã nén.
+- Source map chỉ được sinh và upload khi build có `SENTRY_AUTH_TOKEN` (T097, xem `core/monitoring/sentry-build-options.ts` và `docs/08-deploy.md`).
 
 ## Hạn chờ (timeout, T066)
 
@@ -226,7 +226,7 @@ Ghi chú dưới đây viết khi các phần này còn chung một thư mục, 
 
 - **`modules/workspace/services/workspace-actions.ts`** — Thao tác dữ liệu dạng hàm thuần
 - **`modules/workspace/services/seed.ts`** — Dữ liệu mẫu cho chế độ demo; sampleRangeEvents(today) rải sự kiện quanh tuần chứa today cho lưới trang Lịch (T021)
-- **`modules/workspace/store/workspace-context.ts`** — WorkspaceContext { state, actions, capabilities }, WorkspaceActions (12 thao tác có tên — T030 thêm setTaskCalendar: configured PUT / DELETE /api/tasks/[id]/calendar, không lạc quan, cùng hàng đợi task:<id>; demo chỉ đổi cờ; mỗi cái trả Promise<{ ok, data } | { ok: false, message }>), DEMO_CAPABILITIES / API_CAPABILITIES. Không import react-query
+- **`modules/workspace/store/workspace-context.ts`** — WorkspaceContext { state, actions, capabilities }, WorkspaceActions (13 thao tác có tên — T129 thêm deleteTask: DELETE /api/tasks/[id], xác nhận ở `modules/tasks/components/task-delete-dialog.tsx` mở từ drawer; T030 thêm setTaskCalendar: configured PUT / DELETE /api/tasks/[id]/calendar, không lạc quan, cùng hàng đợi task:<id>; demo chỉ đổi cờ; mỗi cái trả Promise<{ ok, data } | { ok: false, message }>), DEMO_CAPABILITIES / API_CAPABILITIES. Không import react-query
 - **`modules/workspace/store/workspace-store.ts`** — Store chế độ demo (localStorage) + useWorkspace() / useWorkspaceActions() / useWorkspaceCapabilities(): đọc context, không có provider thì rơi về store toàn cục (test cũ). updateWorkspace(recipe) chỉ còn dùng trong demo + test
 - **`modules/workspace/hooks/use-quick-add.ts`** — `useQuickAdd` (public API của workspace, T066): ô thêm nhanh công việc ở Tổng quan và trang dự án giữ chữ đã gõ và hiện lỗi ngay dưới ô (`role="alert"`) khi lỗi thuộc loại hiện trong form (gồm request ghi quá hạn, có thể đã được lưu); thông báo mất khi sửa ô hoặc gửi lại. Test dùng chung `src/test/expire-at-once.ts` để làm hạn chờ hết ngay.
 - **`modules/workspace/store/demo-workspace-provider.tsx`** — Chạy recipe của modules/workspace/services/workspace-actions.ts trên store; không import react-query, không fetch

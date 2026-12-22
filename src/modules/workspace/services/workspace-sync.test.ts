@@ -14,6 +14,7 @@ import {
   createTaskRequest,
   deleteProjectRequest,
   deleteSpaceRequest,
+  deleteTaskRequest,
   nextToggleStatus,
   setTaskCalendarRequest,
   setTaskStatusRequest,
@@ -115,6 +116,10 @@ describe("project requests", () => {
 
   it("returns null when a project patch has nothing to send", () => {
     expect(updateProjectRequest("pj-1", { name: "" })).toBeNull();
+  });
+
+  it("deletes a task with an encoded id", () => {
+    expect(deleteTaskRequest("a/b")).toEqual({ method: "DELETE", url: "/api/tasks/a%2Fb" });
   });
 
   it("deletes a project with an encoded id", () => {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Trash2, X } from "lucide-react";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { DateDraftInput } from "@/shared/components/ui/date-draft-input";
 import { DocIcon } from "@/shared/components/ui/doc-icon";
@@ -13,6 +13,7 @@ import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validatio
 import { type TaskChanges, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/modules/workspace";
 import { card, control, cx, field } from "@/shared/components/ui/styles";
 import { TaskCalendarSection } from "./task-calendar-section";
+import { TaskDeleteDialog } from "./task-delete-dialog";
 import { TaskFilesSection } from "./task-files-section";
 
 interface TaskDrawerProps {
@@ -26,6 +27,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
   const capabilities = useWorkspaceCapabilities();
   const panel = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -175,8 +177,13 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             <p className="text-sm leading-6 text-muted">Chưa có thay đổi. Hoạt động chỉnh sửa sẽ xuất hiện tại đây.</p>
           )}
         </section>
+        <button type="button" onClick={() => setDeleting(true)} className={cx(control, "flex items-center gap-2 text-sm font-medium text-red-700")}>
+          <Trash2 className="h-4 w-4" aria-hidden />
+          Xoá công việc
+        </button>
         <p className="border-t border-[#EEEBF4] pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
       </div>
+      {deleting && <TaskDeleteDialog task={task} onClose={() => setDeleting(false)} onDeleted={onClose} />}
     </aside>
   );
 }

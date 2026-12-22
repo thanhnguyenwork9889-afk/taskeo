@@ -16,6 +16,7 @@ import {
   createTaskRequest,
   deleteProjectRequest,
   deleteSpaceRequest,
+  deleteTaskRequest,
   nextToggleStatus,
   setTaskCalendarRequest,
   setTaskStatusRequest,
@@ -235,7 +236,7 @@ function apiProjectActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "
   };
 }
 
-type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "setTaskCalendar";
+type TaskActionNames = "createTask" | "updateTask" | "setTaskStatus" | "toggleTaskDone" | "deleteTask" | "setTaskCalendar";
 
 function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, TaskActionNames> {
   /** PATCH công việc lạc quan: cache đổi theo đúng `body` sẽ gửi (trạng thái → `completedAt`). */
@@ -269,6 +270,10 @@ function apiTaskActions({ client, run }: ApiWriter): Pick<WorkspaceActions, Task
       const task = findIn<Task>(client, W.tasks, id);
       if (!task) return actionFailure(MSG.taskNotFound);
       return patchTask(id, setTaskStatusRequest(id, nextToggleStatus(task)));
+    },
+    // Cùng hàng đợi với PATCH / PUT: DELETE gửi sau các lần ghi đã xếp trước đó.
+    async deleteTask(id) {
+      return run("task", () => sendWorkspaceRequest(deleteTaskRequest(id)), { serialKey: `task:${id}` });
     },
     // Không lạc quan: `addToCalendar` chỉ đổi khi server đã tạo / xoá sự kiện (lỗi 409 / 403 / 502
     // thì công tắc giữ nguyên). Cùng hàng đợi `task:<id>` với PATCH: PUT gửi sau khi hạn chót đã lưu.

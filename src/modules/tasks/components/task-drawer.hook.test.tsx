@@ -188,10 +188,10 @@ function patchOk(db: FakeDb): Handler {
   };
 }
 
-function Drawer({ id }: { id: string }) {
+function Drawer({ id, onClose = () => {} }: { id: string; onClose?: () => void }) {
   const { tasks } = useWorkspace();
   const task = tasks.find((t) => t.id === id);
-  return task ? <TaskDrawer task={task} onClose={() => {}} /> : <p>không có công việc</p>;
+  return task ? <TaskDrawer task={task} onClose={onClose} /> : <p>không có công việc</p>;
 }
 
 function Kanban() {
@@ -830,5 +830,69 @@ describe("TaskKanban · configured", () => {
     fireEvent.drop(screen.getByRole("region", { name: "Cột Xong" }), { dataTransfer: { getData: () => "t1" } });
 
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ status: "DONE" }]));
+  });
+});
+
+describe("TaskDrawer · xoá công việc (T129 · F3)", () => {
+  function deleteOk(db: FakeDb, status = 204): Handler {
+    return (url, init) => {
+      if (url !== "/api/tasks/t1" || init.method !== "DELETE") return undefined;
+      if (status !== 204) return json({ data: null, error: { message: "lỗi kỹ thuật", code: "forbidden" } }, status);
+      db.tasks = [];
+      return new Response(null, { status: 204 });
+    };
+  }
+
+  async function openDialog() {
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá công việc" }));
+    return screen.getByRole("dialog", { name: "Xoá công việc?" });
+  }
+
+  it("xác nhận thì gửi DELETE /api/tasks/<id> rồi đóng ngăn chi tiết", async () => {
+    const server = fakeServer((url, init) => deleteOk(server.db)(url, init));
+    const onClose = vi.fn();
+    renderInShell(<Drawer id="t1" onClose={onClose} />, { isDemo: false, workspace: "api" });
+
+    const dialog = await openDialog();
+    expect(dialog).toHaveTextContent("Viết kế hoạch");
+    expect(server.calls("DELETE", (url) => url === "/api/tasks/t1")).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xoá công việc" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(server.calls("DELETE", (url) => url === "/api/tasks/t1")).toHaveLength(1);
+    expect(await screen.findByText("không có công việc")).toBeInTheDocument();
+  });
+
+  it("bấm Hủy thì không gửi gì", async () => {
+    const server = fakeServer(() => undefined);
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const dialog = await openDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(server.calls("DELETE", () => true)).toHaveLength(0);
+  });
+
+  it("server từ chối thì giữ công việc, giữ hộp thoại, không đóng ngăn", async () => {
+    const server = fakeServer((url, init) => deleteOk(server.db, 403)(url, init));
+    const onClose = vi.fn();
+    renderInShell(<Drawer id="t1" onClose={onClose} />, { isDemo: false, workspace: "api" });
+
+    const dialog = await openDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xoá công việc" }));
+
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Xoá công việc" })).toBeEnabled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Tên công việc")).toHaveValue("Viết kế hoạch");
+  });
+
+  it("demo: xác nhận thì công việc biến khỏi store", async () => {
+    renderInShell(<Drawer id="t1" />);
+
+    const dialog = await openDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xoá công việc" }));
+
+    expect(await screen.findByText("không có công việc")).toBeInTheDocument();
   });
 });

@@ -130,6 +130,7 @@ const WRITES: WriteCase[] = [
   ["updateTask", "task", "PATCH", "/api/tasks/t1", (a) => a.updateTask("t1", { priority: "HIGH" }, "Đổi ưu tiên")],
   ["setTaskStatus", "task", "PATCH", "/api/tasks/t1", (a) => a.setTaskStatus("t1", "DONE")],
   ["toggleTaskDone", "task", "PATCH", "/api/tasks/t1", (a) => a.toggleTaskDone("t1")],
+  ["deleteTask", "task", "DELETE", "/api/tasks/t1", (a) => a.deleteTask("t1")],
   ["setTaskCalendar(true)", "task", "PUT", "/api/tasks/t1/calendar", (a) => a.setTaskCalendar("t1", true)],
   ["setTaskCalendar(false)", "task", "DELETE", "/api/tasks/t1/calendar", (a) => a.setTaskCalendar("t1", false)],
 ];

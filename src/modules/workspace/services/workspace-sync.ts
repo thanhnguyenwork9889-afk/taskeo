@@ -117,6 +117,10 @@ export function updateTaskRequest(id: string, changes: TaskChanges): WorkspaceRe
   return patchOrNull(taskUrl(id), withName(pickDefined(changes, TASK_PATCH_KEYS), "title", changes.title));
 }
 
+export function deleteTaskRequest(id: string): WorkspaceRequest {
+  return { method: "DELETE", url: taskUrl(id) };
+}
+
 export function setTaskStatusRequest(id: string, status: TaskStatus): WorkspaceRequest {
   return { method: "PATCH", url: taskUrl(id), body: { status } };
 }

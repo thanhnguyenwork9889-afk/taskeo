@@ -64,6 +64,8 @@ export interface WorkspaceActions {
   updateTask(id: string, changes: TaskChanges, message: string): Promise<WorkspaceActionResult<Task>>;
   setTaskStatus(id: string, status: TaskStatus): Promise<WorkspaceActionResult<Task>>;
   toggleTaskDone(id: string): Promise<WorkspaceActionResult<Task>>;
+  /** Configured: server xoá luôn sự kiện Google Calendar đi kèm (T030). */
+  deleteTask(id: string): Promise<WorkspaceActionResult<void>>;
   /**
    * Bật / tắt đẩy hạn chót lên Google Calendar. Configured: `PUT` / `DELETE /api/tasks/[id]/calendar`,
    * **không** lạc quan (công tắc theo `Task` server trả); lỗi mang `status` / `code` (409
