@@ -139,6 +139,7 @@ Giới hạn đã biết:
 - **`app/(app)/error.tsx`** — Error boundary trong khung app (T026): giữ sidebar / topbar, chữ từ ERROR_BOUNDARY_LABELS, nút Thử lại gọi retry() (Next 16.3+); không bao giờ hiện error.message
 - **`app/global-error.tsx`** — Lưới cuối khi root layout lỗi: tự có <html lang="vi"><body>, tự import globals.css; cùng khối shared/components/ui/error-fallback.tsx
 - **`app/fonts.ts`** — Font Inter khai một lần, dùng chung cho layout.tsx và global-error.tsx (T026)
+- **`app/(app)/workspace-prefetch.ts`** — prefetchWorkspace (T089, chế độ configured): sau `connection()` và `getApiUserId()`, tải bốn danh sách workspace (spaces, projects, tasks, activities) bằng đúng hàm đọc DB của bốn route GET, `dehydrate` thành trạng thái TanStack Query. Layout truyền promise của nó xuống `AppShell` (không await), `WorkspaceHydration` (`HydrationBoundary`) nạp vào QueryClient nên `ApiWorkspaceProvider` có dữ liệu ngay lượt render đầu và không gọi bốn `GET /api/*`. Demo / chưa đăng nhập / lỗi → `null`, client tự tải như trước; một danh sách lỗi chỉ vắng trong trạng thái.
 - **`app/api/auth/[...nextauth]/`** — Auth.js
 - **`app/api/spaces/`** — CRUD không gian (route chỉ parse input, gọi modules/spaces/services/server/spaces)
 - **`app/api/spaces/[id]/projects/`** — Danh sách + tạo dự án trong không gian (gọi modules/projects/services/server/projects)

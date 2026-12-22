@@ -87,6 +87,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T086 | [Siết mã hoá token: định dạng v2 có AAD, base64 chặt, script đổi khoá an toàn hơn (dòng T123)](T086-token-crypto-v2.md) | `feat/T086-token-crypto-v2` | done | |
 | T087 | [Lịch: mở sự kiện trên Google Calendar, +N bấm được, xem theo ngày (dòng T89)](T087-calendar-interactions.md) | `feat/T087-calendar-interactions` | done | |
 | T088 | [Route thống kê công việc cho thẻ Hoạt động, bỏ tải mọi công việc (dòng T91, phần thẻ Hoạt động)](T088-task-stats.md) | `perf/T088-task-stats` | done | |
+| T089 | [Tải trước dữ liệu workspace ở server qua HydrationBoundary (dòng T107)](T089-workspace-prefetch.md) | `perf/T089-workspace-prefetch` | done | |
 
 ## Việc chờ làm (backlog)
 
