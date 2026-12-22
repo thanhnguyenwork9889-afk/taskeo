@@ -50,7 +50,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T043 | [Kiểm tay đồng bộ thư mục Drive ở configured (dòng T111)](T043-drive-folder-sync-manual-check.md) | `test/T043-drive-folder-sync-manual-check` | done | `f3609a8` |
 | T044 | [Ghi Activity khi bật / tắt lịch, gắn / bỏ gắn file vào công việc (dòng T112)](T044-task-calendar-files-activity.md) | `feat/T044-task-calendar-files-activity` | done | `2f312a3` |
 | T045 | [Tách môi trường Preview / Production trên Vercel (dòng T63)](T045-vercel-preview-env.md) | `chore/T045-vercel-preview-env` | done | `e230232` |
-| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | done | [PR #5](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/5) |
+| T046 | [Merge qua Pull Request trên GitHub + Vercel Preview cho mỗi PR (dòng T72)](T046-pr-merge-workflow.md) | `chore/T046-pr-merge-workflow` | done | [PR #5](https://github.com/thanhnguyenwork9889-afk/taskeo/pull/5) (PR vào `main` nhầm base, đã đưa về `develop` bằng PR `main` → `develop`) |
 | T047 | [Cất giữ TOKEN_ENCRYPTION_KEY production + quy trình đổi khoá (dòng T74)](T047-token-key-rotation.md) | `feat/T047-token-key-rotation` | done | |
 | T048 | [Vá luồng Pull Request của /task (PR nhầm base, biến vị trí trong skill, T1–T7)](T048-pr-flow-hardening.md) | `fix/T048-pr-flow-hardening` | done | |
 | T049 | [Migration tự chạy khi deploy production + quy tắc thêm trước, xoá sau (dòng T67)](T049-migrate-deploy-build.md) | `chore/T049-migrate-deploy-build` | done | |
@@ -71,7 +71,32 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T064 | [Ổn định test múi giờ: ghim TZ, mốc tzdata lịch sử (dòng T98)](T064-stable-timezone-tests.md) | `test/T064-stable-timezone-tests` | done | |
 | T065 | [Luật không chừa việc để sau, dọn việc dở của T064](T065-no-deferred-work.md) | `docs/T065-no-deferred-work` | done | |
 | T066 | [Hạn chờ (timeout) thống nhất (dòng T80)](T066-unified-timeouts.md) | `fix/T066-unified-timeouts` | done | |
-| T067 | [Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev (dòng T122)](T067-token-key-rotation-drill.md) | `chore/T067-token-key-rotation-drill` | 6-rereview | |
+| T067 | [Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev (dòng T122)](T067-token-key-rotation-drill.md) | `chore/T067-token-key-rotation-drill` | done | push thẳng (`43ec558`) |
+| T068 | [Quy trình /task theo cỡ nhiệm vụ](T068-tiered-task-workflow.md) | `chore/T068-tiered-task-workflow` | done | |
+| T072 | [Ghi quyết định không dùng Prettier (dòng T101)](T072-no-prettier.md) | `docs/T072-no-prettier` | done | |
+| T075 | [Sửa nội dung /terms và nhãn link ở chân /login (dòng T131)](T075-terms-wording.md) | `fix/T075-terms-wording` | done | |
+| T076 | [Ctrl+K: không báo rỗng khi refetch nền, dọn cache và xếp hạng đúng dấu (dòng T129)](T076-search-refetch.md) | `fix/T076-search-refetch` | done | |
+| T077 | [Đổi tên drive-switch / drive-status theo phạm vi Google; gộp helper lỗi Prisma (dòng T99)](T077-google-naming.md) | `refactor/T077-google-naming` | done | |
+| T079 | [Dọn các mục LOW của review T033 (gắn file Drive vào công việc) (dòng T109)](T079-task-drawer-lows.md) | `fix/T079-task-drawer-lows` | done | |
+| T080 | [Lỗi nhỏ UI: con trỏ Ctrl+K, khối dung lượng Drive (dòng T97)](T080-small-ui-bugs.md) | `fix/T080-small-ui-bugs` | done | |
+| T081 | [Dọn các mục LOW của review T048, T053; sửa docs gọi nhầm "Neon main" (dòng T132)](T081-csrf-lows.md) | `fix/T081-csrf-lows` | done | |
+| T082 | [Đồng bộ tên file đã gắn khi đổi tên trên Drive (dòng T85)](T082-taskfile-name-sync.md) | `feat/T082-taskfile-name-sync` | done | |
+| T083 | [Nhãn "File gốc đã bị xoá" ở danh sách không lọc và file gắn vào công việc (dòng T118)](T083-target-missing-label.md) | `feat/T083-target-missing-label` | done | |
+| T084 | [Phân trang danh sách file Drive khi vượt 100 file (dòng T86)](T084-files-pagination.md) | `feat/T084-files-pagination` | done | |
+| T085 | [Đưa thư mục Drive khôi phục khỏi thùng rác về lại đúng thư mục cha (dòng T115)](T085-folder-restore-parent.md) | `fix/T085-folder-restore-parent` | done | |
+| T086 | [Siết mã hoá token: định dạng v2 có AAD, base64 chặt, script đổi khoá an toàn hơn (dòng T123)](T086-token-crypto-v2.md) | `feat/T086-token-crypto-v2` | done | |
+| T087 | [Lịch: mở sự kiện trên Google Calendar, +N bấm được, xem theo ngày (dòng T89)](T087-calendar-interactions.md) | `feat/T087-calendar-interactions` | done | |
+| T088 | [Route thống kê công việc cho thẻ Hoạt động, bỏ tải mọi công việc (dòng T91, phần thẻ Hoạt động)](T088-task-stats.md) | `perf/T088-task-stats` | done | |
+| T089 | [Tải trước dữ liệu workspace ở server qua HydrationBoundary (dòng T107)](T089-workspace-prefetch.md) | `perf/T089-workspace-prefetch` | done | |
+| T090 | [PWA: manifest, icon, cài lên điện thoại (dòng T45)](T090-pwa.md) | `feat/T090-pwa` | done | |
+| T091 | [Dọn các mục LOW còn lại của review T011, T034–T039, T041, T044, T049 (dòng T126)](T091-low-cleanup.md) | `chore/T091-low-cleanup` | done | |
+| T092 | [Hướng dẫn bắt đầu nhanh cho người dùng mới (dòng T75)](T092-onboarding.md) | `feat/T092-onboarding` | done | |
+| T069 | [Docs: thứ tự lỗi của hai route gắn file (dòng T100)](T069-attach-error-order.md) | `docs/T069-attach-error-order` | done | |
+| T070 | [Chặn ghi trùng task_done khi hai PATCH đồng thời chuyển sang DONE (dòng T113)](T070-task-done-race.md) | `fix/T070-task-done-race` | done | |
+| T071 | [Dọn các mục LOW của review T040 (activity task_updated) (dòng T114)](T071-task-update-lows.md) | `fix/T071-task-update-lows` | done | |
+| T073 | [Tiêu đề tab cho các trang còn lại (dòng T93)](T073-page-metadata.md) | `feat/T073-page-metadata` | done | |
+| T074 | [Nhãn "Kho lưu trữ" về labels.ts, sidebar sáng đúng khi ?type= sai (dòng T94)](T074-library-label.md) | `refactor/T074-library-label` | done | |
+| T078 | [Làm chặt pages-gated.test.ts bằng cây cú pháp (dòng T106)](T078-pages-gated-strict.md) | `test/T078-pages-gated-strict` | done | |
 
 ## Việc chờ làm (backlog)
 

@@ -15,6 +15,7 @@ import {
   canListSpaceDriveFiles,
   canPickTaskFile,
   linkableDriveFiles,
+  missingTargetIds,
   taskFileAttachState,
   taskFileErrorMessage,
   taskFileOpenErrorMessage,
@@ -134,6 +135,19 @@ describe("linkableDriveFiles", () => {
 
 describe("taskFileErrorMessage", () => {
   const err = (status: number, code?: string) => new ApiEnvelopeError("Thông điệp kỹ thuật", status, code);
+
+  it("201 nhưng phản hồi sai hình dạng khi gắn → nói đã gắn, không báo \"không gắn được\" (T079 R7)", () => {
+    const malformed = err(201);
+    const message = taskFileErrorMessage(malformed, { op: "attach" });
+    expect(message).toMatch(/đã được gắn/);
+    expect(message).toMatch(/tải lại/);
+    expect(message).not.toMatch(/Không gắn được/);
+  });
+
+  it("2xx sai hình dạng ở thao tác khác vẫn dùng câu chung của thao tác", () => {
+    expect(taskFileErrorMessage(err(200), { op: "detach" })).toMatch(/Không bỏ gắn được/);
+    expect(taskFileErrorMessage(err(200), { op: "load" })).toMatch(/Không tải được/);
+  });
 
   const CASES: [string, unknown, TaskFileErrorContext][] = [
     ["409 đã gắn, có tên", err(409, ALREADY_ATTACHED_CODE), { op: "attach", fileName: "Kế hoạch" }],
@@ -256,5 +270,38 @@ describe("taskFileOpenErrorMessage", () => {
   it("lỗi khác: dùng câu của thao tác gắn", () => {
     const error = new ApiEnvelopeError("x", 500);
     expect(taskFileOpenErrorMessage(error)).toBe(taskFileErrorMessage(error, { op: "attach" }));
+  });
+});
+
+describe("missingTargetIds (T083)", () => {
+  const target = (n: number) => `target-file-id-0000${n}`;
+  const shortcut = (id: string, targetId: string | null, targetMissing?: boolean): DriveFileItem => ({
+    id,
+    name: id,
+    kind: "doc",
+    url: targetId === null ? null : `https://docs.google.com/document/d/${targetId}/edit`,
+    modifiedAt: "2026-12-01T00:00:00.000Z",
+    spaceId: "s1",
+    projectId: null,
+    spaceName: "Không gian",
+    projectName: null,
+    shortcut: true,
+    ...(targetMissing === undefined ? {} : { targetMissing }),
+  });
+
+  it("chỉ lấy id đích của lối tắt có targetMissing: true", () => {
+    const files = [shortcut("sc-1", target(1), true), shortcut("sc-2", target(2), false), shortcut("sc-3", target(3))];
+    expect([...missingTargetIds(files)]).toEqual([target(1)]);
+  });
+
+  it("lối tắt không suy được id đích bị bỏ; danh sách rỗng → tập rỗng; không sửa input", () => {
+    const files = Object.freeze([shortcut("sc-1", null, true)]);
+    expect(missingTargetIds(files).size).toBe(0);
+    expect(missingTargetIds([]).size).toBe(0);
+  });
+
+  it("file thường (không phải lối tắt) có targetMissing vẫn tính theo id suy được từ url", () => {
+    const regular: DriveFileItem = { ...shortcut("plain-0000001", target(4), true), shortcut: false };
+    expect([...missingTargetIds([regular])]).toEqual([regular.id]);
   });
 });

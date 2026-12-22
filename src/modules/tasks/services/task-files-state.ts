@@ -91,6 +91,21 @@ export function linkableDriveFiles(driveFiles: readonly DriveFileItem[], attache
   });
 }
 
+/**
+ * Id file đích đã mất (thùng rác / bị xoá) suy từ danh sách file Drive của không gian: lối tắt mang
+ * `targetMissing` thì `driveTargetId` của nó là file đích (T083). Không gọi thêm Google, nên chỉ phát hiện
+ * được file đã gắn mà không gian còn giữ lối tắt tới nó trong danh sách vừa tải. Không sửa input.
+ */
+export function missingTargetIds(driveFiles: readonly DriveFileItem[]): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const file of driveFiles) {
+    if (file.targetMissing !== true) continue;
+    const targetId = driveTargetId(file);
+    if (targetId !== null) ids.add(targetId);
+  }
+  return ids;
+}
+
 export type TaskFileOp = "load" | "attach" | "detach";
 
 export interface TaskFileErrorContext {
@@ -118,6 +133,8 @@ const MESSAGES = {
   pickerNotConfigured: "Google Picker chưa được cấu hình trên máy chủ. Hãy báo quản trị viên đặt khoá API và app ID.",
   scriptLoadFailed:
     "Không tải được Google Picker. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo cho trang này rồi thử lại.",
+  attachedUnreadable:
+    "File đã được gắn nhưng Taskeo không đọc được phản hồi của máy chủ. Danh sách tài liệu đang được tải lại.",
   unauthorized: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
   rateLimited: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
 } as const;
@@ -158,6 +175,8 @@ function notFoundMessage(code: string | undefined, op: TaskFileOp): string {
  */
 function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
   const { status, code } = error;
+  // 2xx nhưng sai hình dạng (`requestJson` ném): với POST thì file đã được gắn, đừng báo "không gắn được".
+  if (status >= 200 && status < 400) return op === "attach" ? MESSAGES.attachedUnreadable : null;
   if (status === 409) return conflictMessage(code, fileName);
   if (status === 404) return notFoundMessage(code, op);
   if (status === 403) return MESSAGES.notConnected;

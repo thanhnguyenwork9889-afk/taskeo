@@ -61,12 +61,15 @@ function useRefreshTaskFiles(taskId: string, waitMs: number): () => Promise<void
   };
 }
 
-/** Câu lỗi cho thao tác; 403 `drive_not_connected` thì kèm `router.refresh()`. */
-function useTaskFileError(): (error: unknown, op: TaskFileOp, fileName?: string) => string {
+/**
+ * 403 `drive_not_connected` → `router.refresh()` để layout đọc lại phiên. Tách khỏi việc dựng câu lỗi (T079 R8:
+ * hàm tạo câu không được có tác dụng phụ). Vẫn chạy khi drawer đã đóng giữa chừng: quyền đã mất thật thì phiên
+ * phía layout cũng phải được đọc lại.
+ */
+function useRefreshOnDriveRevoked(): (error: unknown) => void {
   const router = useRouter();
-  return (error, op, fileName) => {
+  return (error) => {
     if (isDriveNotConnected(error)) router.refresh();
-    return taskFileErrorMessage(error, { op, fileName });
   };
 }
 
@@ -92,7 +95,7 @@ export function useTaskFiles(
   const query = useQuery(taskFilesQueryOptions(task.id));
   const { notify } = useUI();
   const refresh = useRefreshTaskFiles(task.id, refreshWaitMs);
-  const errorMessage = useTaskFileError();
+  const refreshIfRevoked = useRefreshOnDriveRevoked();
   const [pending, setPending] = useState(false);
   // Ref chặn hai lần bấm trong cùng tick, trước khi `pending` kịp render lại.
   const running = useRef(false);
@@ -106,7 +109,8 @@ export function useTaskFiles(
       notify(`${success} “${name}”`);
       return true;
     } catch (error) {
-      notify(errorMessage(error, op, name));
+      refreshIfRevoked(error);
+      notify(taskFileErrorMessage(error, { op, fileName: name }));
       return false;
     } finally {
       // Chờ dữ liệu mới (có hạn, R14) rồi mới mở khoá (R2): mở sớm thì bấm lại trên danh sách cũ ra
@@ -149,13 +153,12 @@ export function usePickTaskFile(
 ): PickTaskFile {
   const { notify } = useUI();
   const refresh = useRefreshTaskFiles(task.id, refreshWaitMs);
-  const errorMessage = useTaskFileError();
+  const refreshIfRevoked = useRefreshOnDriveRevoked();
   const picker = useDrivePicker({
-    errorMessage: (error, name) => {
-      // `name` thiếu = lỗi mở Picker: chưa gửi gắn. `errorMessage` vẫn chạy để 403 gọi `router.refresh()`.
-      const message = errorMessage(error, "attach", name);
-      return name === undefined ? taskFileOpenErrorMessage(error) : message;
-    },
+    // `name` thiếu = lỗi mở Picker: chưa gửi gắn, dùng câu riêng.
+    errorMessage: (error, name) =>
+      name === undefined ? taskFileOpenErrorMessage(error) : taskFileErrorMessage(error, { op: "attach", fileName: name }),
+    onError: refreshIfRevoked,
   });
 
   const pick = () => {

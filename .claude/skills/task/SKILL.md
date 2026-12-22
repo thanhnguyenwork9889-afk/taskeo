@@ -50,9 +50,11 @@ Quy tắc đầy đủ ở `docs/07-workflow.md`; đọc nó trước. File này
 
 Điền mục 1 của file nhiệm vụ từ yêu cầu của người dùng và code hiện có (đọc `docs/04-architecture.md` và các file liên quan). Tiêu chí nghiệm thu phải kiểm tra được. Nếu yêu cầu mơ hồ đến mức đổi hướng làm, hỏi người dùng **một** lần với các lựa chọn cụ thể.
 
+**Xếp cỡ** (nhỏ / chuẩn / lớn, bảng ở `docs/07-workflow.md` mục *Cỡ nhiệm vụ*) và ghi một dòng `Cỡ: … (lý do)` ở đầu mục 2. Người dùng nói cỡ trong chat thì theo. Cỡ quyết định bước 2–4 dưới đây; luật cứng và luật không chừa việc để sau áp dụng cho mọi cỡ.
+
 ## Bước 2 · Kế hoạch từng phần
 
-Giao cho agent `planner` (đưa nó mục 1 và các đường dẫn file liên quan), rồi ghi kết quả vào mục 2: mỗi phần P1…Pn đủ nhỏ để một agent làm trong một lượt, có file, agent phụ trách và test cần viết.
+**Cỡ lớn**: giao cho agent `planner` (đưa nó mục 1 và các đường dẫn file liên quan). **Cỡ nhỏ / chuẩn**: Claude tự lập kế hoạch từ mục 1, không gọi `planner`. Ghi kết quả vào mục 2: mỗi phần P1…Pn đủ nhỏ để một agent làm trong một lượt, có file, agent phụ trách và test cần viết (cỡ nhỏ: một phần là đủ).
 
 Chọn agent theo vùng file:
 
@@ -65,16 +67,16 @@ Chọn agent theo vùng file:
 
 Commit: `docs(T<số>): spec and plan`. Cập nhật *Trạng thái* = `3-build`.
 
-**Cổng duyệt:** nếu không có `--yes`, trình bày kế hoạch ngắn gọn và dừng lượt, chờ người dùng duyệt hoặc sửa. Ghi ngày duyệt vào mục 2 khi người dùng đồng ý.
+**Cổng duyệt:** chỉ **cỡ lớn** và không có `--yes`: trình bày kế hoạch ngắn gọn và dừng lượt, chờ người dùng duyệt hoặc sửa; ghi ngày duyệt vào mục 2 khi người dùng đồng ý. Cỡ nhỏ / chuẩn: tick "không cần duyệt" ở mục 2 và làm tiếp ngay. Đang làm mà thấy việc lớn hơn dự tính (đụng vùng nhạy cảm, cần migration) → nâng lên cỡ lớn, dừng và trình bày kế hoạch.
 
 ## Bước 3 · Thực hiện + kiểm thử
 
 Với từng phần, theo thứ tự (phần độc lập, khác file nhau có thể giao song song):
 
-1. Giao cho agent phụ trách: đưa mục 1, đúng dòng của phần đó trong mục 2, và nhắc viết test trước với hàm thuần. Agent không được commit.
-2. Xem diff agent tạo ra; giao `verifier` chạy 4 lệnh.
-3. Đỏ → giao lại cho agent đó kèm lỗi nguyên văn (tối đa 2 lần, quá thì dừng hỏi người dùng).
-4. Xanh → commit `<loại>(T<số>): P<n> <việc>`, điền một dòng ở mục 3.
+1. Giao cho agent phụ trách: đưa mục 1, đúng dòng của phần đó trong mục 2, và nhắc viết test trước với hàm thuần. Agent không được commit. **Cỡ nhỏ**: Claude tự làm, không gọi agent viết code.
+2. Xem diff; giao `verifier` chế độ **nhanh** (typecheck, lint, test). Phần cuối: chế độ **đủ** (thêm build). Diff chỉ có `docs/`, `.claude/agents|skills|rules` hoặc file nhiệm vụ, không có file mã nguồn hay cấu hình (`src/`, `prisma/`, `scripts/`, `package.json`, `*.config.*`, `.claude/hooks/`, `.claude/settings.json`) → bỏ `verifier`.
+3. Đỏ → giao lại cho agent đó (cỡ nhỏ: tự sửa) kèm lỗi nguyên văn (tối đa 2 lần, quá thì dừng hỏi người dùng).
+4. Xanh → commit `<loại>(T<số>): P<n> <việc>`, điền một dòng ở mục 3 (cột build chỉ điền ở phần cuối).
 
 Cập nhật *Trạng thái* = `4-review`, commit file nhiệm vụ.
 
@@ -82,7 +84,7 @@ Cập nhật *Trạng thái* = `4-review`, commit file nhiệm vụ.
 
 Chạy song song trên `git diff develop...HEAD`:
 
-- `layer-reviewer` (luôn luôn)
+- `layer-reviewer` (khi có file mã nguồn hay cấu hình đổi; diff chỉ có tài liệu thì Claude tự đọc diff, rà các tài liệu đánh số liên quan, ghi kết quả vào mục 4)
 - `typescript-reviewer` (khi có file `.ts` / `.tsx` đổi)
 - `security-reviewer` khi diff đụng auth, token, `src/core/google`, `src/core/crypto.ts`, `src/app/api`, Prisma, hay xử lý input người dùng
 
@@ -91,13 +93,13 @@ Gộp phát hiện vào bảng mục 4 (đánh số R1, R2…, bỏ trùng). T�
 ## Bước 5 · Fix bug
 
 - Sửa **mọi** phát hiện (CRITICAL, HIGH, MEDIUM, LOW) theo `.claude/rules/no-deferred-work.md`; chỉ bỏ phát hiện sai, ghi bằng chứng. Không chừa việc để sau.
-- Giao sửa cho agent phụ trách vùng file đó, kèm mã phát hiện và mô tả. Rồi `verifier`.
+- Giao sửa cho agent phụ trách vùng file đó (cỡ nhỏ: tự sửa), kèm mã phát hiện và mô tả. Rồi `verifier` chế độ **nhanh**.
 - Ghi bảng mục 5. Commit `fix(T<số>): address review findings`. *Trạng thái* = `6-rereview`.
 - Không có gì cần sửa → ghi "Không có phát hiện cần sửa" và sang bước 7.
 
 ## Bước 6 · Review lại
 
-Chạy lại đúng các reviewer ở bước 4 trên diff của bước 5 (`git diff <commit trước bước 5>..HEAD`). Ghi vào mục 6.
+Chạy lại các reviewer ở bước 4 **có file trong diff của bước 5 thuộc phạm vi của họ** (`git diff <commit trước bước 5>..HEAD`); reviewer không còn gì để xem thì bỏ. Ghi vào mục 6.
 
 - Còn phát hiện chưa sửa (mọi mức) → quay lại bước 5. Tối đa **2 vòng**; quá thì dừng, báo người dùng những gì còn lại và hỏi hướng xử lý.
 - Sạch → *Trạng thái* = `7-final`.
@@ -110,7 +112,7 @@ Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng
 
 ### Lượt A · trước PR
 
-1. `verifier` lần cuối; cả 4 lệnh phải xanh.
+1. `verifier` chế độ **đủ**; cả 4 lệnh phải xanh. Bỏ qua nếu lần chạy đủ gần nhất đã xanh và từ đó chỉ đổi `docs/` hoặc file nhiệm vụ.
 2. Đối chiếu từng tiêu chí nghiệm thu ở mục 1, đánh dấu cái đã đạt. Tiêu chí chỉ kiểm được sau merge / trên production → ghi "chờ PR" cạnh nó (lượt B đối chiếu lại). Cái nào chưa đạt mà không phải "chờ PR" → chưa mở PR; báo người dùng.
 3. Cập nhật tài liệu đánh số bị ảnh hưởng (01, 02, 03, 04, 06). Điền mục 7 (dòng *Pull Request*: "điền khi mở PR"), *Trạng thái* = `done` trong file nhiệm vụ và README. Commit `docs(T<số>): final summary`.
 4. Gộp `develop` mới nếu nó đã đi trước nhánh:
@@ -126,7 +128,7 @@ Bước 7 chia hai lượt: **lượt A** chuẩn bị và mở PR, rồi dừng
    - Không có `gh`: lấy `<owner/repo>` bằng `git remote get-url origin | sed -E 's#^.*github\.com[:/]+##; s#/+$##; s#\.git$##'` (bỏ cả phần `user:token@` nếu có, không in URL gốc), đưa người dùng URL `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1` kèm tiêu đề và mô tả soạn sẵn (trong code block để dán), dặn người dùng **chỉ mở PR từ link này** — không dùng banner "Compare & pull request" hay nút *New pull request* trên trang repo (chúng lấy nhánh mặc định `main` làm base; nhiều khả năng là nguyên nhân PR #5 / #6 của T046 vào `main`) — và trước khi bấm *Create pull request* xác nhận dòng `base: develop ← compare: <nhánh>`; rồi xin người dùng dán link PR sau khi tạo. Chưa có link → dừng lượt (lần `continue` sau tiếp từ bước 8).
    - Nhắc người dùng: không có Vercel Preview (Vercel chỉ deploy `main`), kiểm PR ở máy. PR có migration → `npm run db:migrate` lên Neon `dev` trước.
 8. Chạy khi đã có link PR (người dùng dán, hoặc `gh pr create` in ra). Hai phần, theo thứ tự:
-   - **Kiểm base** — luôn làm, kể cả khi PR đã merge: có `gh` → `gh pr view <N> --json baseRefName,state` (phải là `develop`); không có `gh` → mở trang PR bằng trình duyệt tích hợp, đọc dòng "… wants to merge … into `develop`" (hoặc "merged … into …"); không mở được (repo riêng tư, chưa đăng nhập) → hỏi người dùng base là gì. (`git ls-remote origin refs/pull/<N>/head` chỉ cho head, không cho base.) Base khác `develop` và PR còn mở → nhắc người dùng bấm *Edit* cạnh tiêu đề PR, đổi base sang `develop`, rồi mới ghi link; PR đã merge vào `main` → không ghi link, chuyển sang lượt B (bước 2 ca "đã vào `main`").
+   - **Kiểm base** — luôn làm, kể cả khi PR đã merge: có `gh` → `gh pr view <N> --json baseRefName,state` (phải là `develop`); không có `gh` → mở trang PR bằng trình duyệt tích hợp, đọc dòng "… wants to merge … into `develop`" (hoặc "merged … into …"); không mở được (repo riêng tư, chưa đăng nhập) → hỏi người dùng base là gì. (`git ls-remote origin refs/pull/<N>/head` chỉ cho head, không cho base.) Base khác `develop` và PR còn mở → nhắc người dùng bấm *Edit* cạnh tiêu đề PR, đổi base sang `develop`, rồi mới ghi link; PR đã merge vào `main` → không ghi link, chuyển sang lượt B (bước 2 ca "đã vào `main`"); PR đã merge vào một base khác cả `develop` lẫn `main` → hỏi người dùng, không ghi link. Người dùng vừa đổi base → chạy lại phần **Kiểm base** để xác nhận trước khi ghi link.
    - **Ghi link** — chỉ khi base là `develop` **và PR còn mở** (người dùng chưa merge — hỏi nếu không rõ): ghi link vào dòng *Pull Request* của mục 7 và cột *PR / merge* của README, commit `docs(T<số>): PR link`, `git push` (đã được đồng ý ở bước 5). PR đã merge vào `develop` → bỏ phần ghi link (phần kiểm base vẫn làm); link ghi vào sheet ở lượt B.
 9. Dừng lượt: báo "chờ người dùng xem PR và bấm Merge (kiểu *Create a merge commit*, không squash / rebase), rồi gõ `/task continue T<số>`". Người dùng muốn sửa gì trước khi merge → xem *PR cần sửa* dưới.
 
@@ -151,31 +153,31 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    `git -C "<thư mục>"` báo "cannot change to" (ở bước 1, 4 hay 5) → thư mục không truy cập được; đừng hiểu là "có thay đổi chưa commit" hay "sạch". Hỏi người dùng thư mục đó đã bị xoá thật chưa (hay chỉ nằm trên ổ ngoài / ổ mạng chưa gắn). Đã xoá thật → chỉ bỏ đăng ký đúng worktree đó: `git -C "$MAIN" worktree remove "<thư mục>"` (lệnh ghi metadata trong `.git`), rồi tra lại `B`/`W`. Chính `MAIN` là thư mục không truy cập được → dừng lượt B, báo người dùng. Không chạy `git worktree prune` (nó bỏ đăng ký **mọi** worktree không truy cập được lúc đó, kể cả trên ổ chưa gắn). Chưa xoá → dừng lượt B, nhờ người dùng gắn ổ rồi chạy lại `/task continue`.
    `worktree remove` (ở đây hay bước 5) báo "locked" → worktree đã được khoá có chủ ý (`git worktree lock`, thường cho ổ ngoài): báo người dùng, không tự thêm `-f`. Chỉ khi người dùng đồng ý mới chạy `git -C "$MAIN" worktree unlock "<thư mục>"` rồi `remove` lại.
 2. `git merge-base --is-ancestor "$TIP" origin/develop` (exit 0 = đã merge kiểu merge commit → bước 3). Không thành công → xét lần lượt (thứ tự quan trọng: `develop` trước, `main` sau — sau mỗi lần release `main` chứa mọi nhánh cũ):
-   - **Đã vào `main`** (`git merge-base --is-ancestor "$TIP" origin/main` thành công): PR đã merge nhầm vào `main` (base sai). Báo rõ "PR merge nhầm vào `main`", không gọi là "chưa merge"; nêu hệ quả (Vercel đã deploy production với mọi thứ `develop` có lúc đó, kể cả tự chạy migration mới lên Neon `main` — xem log build Production như Release bước 4; nhắc người dùng đối chiếu biến môi trường production trên Vercel nếu các nhánh vừa lên mang biến mới) và hai hướng cho người dùng chọn: (1) mở PR `main` → `develop` (base `develop`) kiểu merge commit để `develop` có lại nhánh — cách đã làm ở T046; (2) revert trên `main` (đụng `main`, deploy production lần nữa). Claude không tự làm gì trên `main`. Khi `develop` đã chứa `main`, chạy lại lượt B: bước 3 tìm được merge commit của PR (vào `main`); ghi chú sheet nói rõ PR vào `main`.
+   - **Đã vào `main`** (`git merge-base --is-ancestor "$TIP" origin/main` thành công): PR đã merge nhầm vào `main` (base sai) — trước khi kết luận, xem subject merge commit trên `main` (`git log --first-parent --merges --ancestry-path --format=%s "$TIP"..origin/main | head -3`, gán lại `TIP` trong cùng lệnh): phải có dạng `Merge pull request #N from <owner>/<nhánh>`; không khớp (nhiều khả năng `develop` bị reset sau release, hiếm) → hỏi người dùng thay vì báo merge nhầm. Khớp thì báo rõ "PR merge nhầm vào `main`", không gọi là "chưa merge"; nêu hệ quả (Vercel đã deploy production với mọi thứ `develop` có lúc đó, kể cả tự chạy migration mới lên Neon `main` — xem log build Production như Release bước 4; nhắc người dùng đối chiếu biến môi trường production trên Vercel nếu các nhánh vừa lên mang biến mới) và hai hướng cho người dùng chọn: (1) mở PR `main` → `develop` (base `develop`) kiểu merge commit để `develop` có lại nhánh — cách đã làm ở T046; (2) revert trên `main` (đụng `main`, deploy production lần nữa). Claude không tự làm gì trên `main`. Khi `develop` đã chứa `main`, chạy lại lượt B: bước 3 tìm được merge commit của PR (vào `main`); ghi chú sheet nói rõ PR vào `main`.
    - Còn lại → **so cây trước** (gộp `TIP` vào `develop` không đổi gì = thay đổi của nhánh đã có trong `develop`, thường do squash / rebase):
      ```bash
      T=$(git merge-tree --write-tree origin/develop "$TIP" 2>/dev/null) && [ "$T" = "$(git rev-parse 'origin/develop^{tree}')" ] && echo "đã có trong develop"
      ```
+     Lệnh này ghi object vào kho (vô hại) và `2>/dev/null` nuốt lỗi: lỗi hay xung đột đều không in gì, coi như "không khớp" (rơi sang xét upstream), không phải "đã có trong develop".
      In "đã có trong develop" → hỏi người dùng xác nhận đã merge kiểu squash / rebase: xác nhận → đi **đường squash** dưới, không xét upstream nữa; người dùng phủ nhận (nội dung trùng do cherry-pick, PR khác…) → xét upstream như ca không in. Không in → xem nhánh đã từng push chưa bằng upstream (đặt bởi `git push -u` ở lượt A bước 6; nhánh tạo bằng `--no-track` nên trước đó không có):
      ```bash
      U=$(git for-each-ref --format='%(upstream)' "refs/heads/<nhánh>")
      G=$(git for-each-ref --format='%(upstream:track)' "refs/heads/<nhánh>")
      ```
-     - `U` rỗng và `R` (bước 1) rỗng → chưa từng push: về **lượt A bước 4** (gộp `develop` mới, verifier nếu có code mới, rồi hỏi push). Nhánh có thể đã bị GitHub xoá sau merge mà máy còn commit chưa push: in `git log --oneline origin/develop..<nhánh>` để người dùng thấy các commit chưa có trong `develop`.
+     - `U` rỗng và `R` (bước 1) rỗng → chưa từng push: về **lượt A bước 4** (gộp `develop` mới, verifier nếu có code mới, rồi hỏi push). Nhánh có thể đã bị GitHub xoá sau merge mà máy còn commit chưa push: in `git log --oneline origin/develop..<nhánh>` để người dùng thấy các commit chưa có trong `develop`; danh sách rỗng (nội dung đã có trong `develop`, ví dụ người dùng phủ nhận squash nhưng nhánh không có gì mới) → không về lượt A: hỏi người dùng có đóng nhiệm vụ (xoá nhánh, ghi sheet) hay không.
      - `U` rỗng mà `R` có → nhánh đã được push tay không có `-u`: coi như `U` có (ca dưới); gợi ý `git branch -u "origin/<nhánh>" <nhánh>` (chỉ ghi cấu hình ở máy).
      - `U` có, `G` khác `[gone]` (nhánh còn trên GitHub), mục 7 chưa có link PR và người dùng chưa đưa link → hỏi người dùng đã tạo PR chưa, PR có bị đóng không, rồi mới về **lượt A bước 7**.
-     - Còn lại (có link PR, hoặc `G` = `[gone]` — nhánh đã bị xoá trên GitHub, thường là sau khi merge): hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase (→ đường squash).
-   - **Đường squash / rebase:**
-     - Tìm commit squash (bước 3 bị bỏ nên hash và số PR lấy ở đây) — các commit trên `develop` sau điểm rẽ nhánh có mã nhiệm vụ trong subject (tiêu đề PR có dạng `<loại>(T<số>): …`):
-       ```bash
-       git log --format='%h %s' --fixed-strings --grep='(T<số>)' "$(git merge-base origin/develop "$TIP")"..origin/develop
-       ```
-       Đúng một dòng → đưa người dùng xác nhận; không có hoặc nhiều dòng (rebase giữ nhiều commit) → hỏi người dùng hash. Đã có link PR thì có thể lọc thêm theo `(#N)`.
-     - Ca so cây không in mà người dùng nói đã squash (có thể `develop` đã sửa tiếp các file đó): vẫn chạy lệnh trên để gợi ý, người dùng xác nhận hash.
-     - Hash ghi vào sheet là commit squash trên `develop`; số PR đọc từ `(#N)` cuối subject, không có thì hỏi người dùng hoặc lấy từ link PR ở mục 7.
-     - **Bỏ bước 3**: hash người dùng xác nhận là merge commit, sang bước 4.
-     - Bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý.
-     - Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
+     - Còn lại (có link PR, hoặc `G` = `[gone]` — nhánh đã bị xoá trên GitHub, thường là sau khi merge; với `[gone]` in thêm `git log --oneline origin/develop..<nhánh>` để thấy commit chưa push còn sót): hỏi người dùng PR đang chờ merge (dừng, nhắc bấm Merge), cần sửa (*PR cần sửa*), bị đóng, hay đã merge kiểu squash / rebase (→ đường squash).
+**Đường squash / rebase** (mục riêng, chỉ đi vào từ ca so cây hoặc ca "Còn lại" ở trên khi người dùng xác nhận đã squash / rebase; không phải ca thứ ba của danh sách "xét lần lượt"):
+  - Tìm commit squash (bước 3 bị bỏ nên hash và số PR lấy ở đây) — các commit trên `develop` sau điểm rẽ nhánh có mã nhiệm vụ trong subject (tiêu đề PR có dạng `<loại>(T<số>): …`):
+    ```bash
+    git log --format='%h %s' --fixed-strings --grep='(T<số>)' "$(git merge-base origin/develop "$TIP")"..origin/develop
+    ```
+    Đúng một dòng → đưa người dùng xác nhận; không có hoặc nhiều dòng (rebase giữ nhiều commit) → hỏi người dùng hash. Đã có link PR thì có thể lọc thêm theo `(#N)`.
+  - Ca so cây không in mà người dùng nói đã squash (có thể `develop` đã sửa tiếp các file đó): vẫn chạy lệnh trên để gợi ý, người dùng xác nhận hash.
+  - Hash ghi vào sheet là commit squash trên `develop`; số PR đọc từ `(#N)` cuối subject, không có thì hỏi người dùng hoặc lấy từ link PR ở mục 7. **Bỏ bước 3**: hash người dùng xác nhận thay merge commit, sang bước 4.
+  - Bước 5 cần `git branch -D`, chỉ chạy khi người dùng đồng ý.
+  - Nhắc người dùng làm checklist GitHub (07, mục *Pull Request*) để lần sau là merge commit.
 3. Tìm merge commit — commit có một cha (từ cha thứ hai trở đi) là `TIP` (`rev-list --parents` in commit rồi các cha; vòng `while read` tránh awk vì biến vị trí của awk bị trình nạp skill thay); dự phòng là merge đầu tiên trên mạch chính của `develop` chứa `TIP`:
    ```bash
    M=$(git rev-list --merges --parents "$TIP"..origin/develop | while read -r c p1 rest; do
@@ -190,7 +192,7 @@ Chạy khi `/task continue` gặp file nhiệm vụ *Trạng thái* `done` mà n
    W=$(git for-each-ref --format='%(worktreepath)' refs/heads/develop)
    ```
    - `W` rỗng (không thư mục nào mở `develop`) → `git fetch origin develop:develop`.
-   - `W` có và `git -C "$W" status --porcelain` rỗng → `git -C "$W" merge --ff-only origin/develop`.
+   - `W` có và `git -C "$W" status --porcelain` thoát 0 với đầu ra rỗng (lệnh lỗi thì đầu ra cũng rỗng nhưng không được hiểu là sạch: báo lỗi) → `git -C "$W" merge --ff-only origin/develop`.
    - `W` có mà đang có thay đổi chưa commit → không đụng; báo người dùng tự kéo `develop` ở thư mục đó.
 5. Xoá nhánh ở máy (dùng `-d`, không `-D` trừ ca squash đã được đồng ý). Git không xoá nhánh đang mở ở một thư mục, nên tuỳ `B` (bước 1); `MAIN` (bước 1) là thư mục repo chính:
    - `B` rỗng → `git -C "$MAIN" branch -d <nhánh>`.
@@ -220,7 +222,7 @@ Release cũng qua Pull Request; Claude **không** checkout, merge hay push `main
 1. `git fetch origin --prune`; `git log --oneline origin/main..origin/develop` và liệt kê nhiệm vụ đã merge trong đó.
 2. `git rev-list origin/develop..develop` có in commit → dừng, báo: luồng PR không để commit cục bộ trên `develop`; hỏi người dùng xử lý.
 3. Cập nhật `develop` ở máy như bước 7 lượt B mục 4, rồi chạy `verifier` trong thư mục đang mở `develop` (không thư mục nào mở → hỏi người dùng trước khi chuyển thư mục repo chính sang `develop`; thư mục đó phải sạch).
-4. Migration: `git diff --name-only origin/main..origin/develop -- prisma/migrations` có file → build Production tự chạy `prisma migrate deploy` khi PR vào `main` (T049, `docs/03-database.md` mục *Migration khi deploy production*). Chạy `npm run db:check` (phải thoát 0; migration có dòng `taskeo:allow-destructive` thì nêu lý do của nó); nhắc người dùng đọc SQL và chạy câu kiểm dữ liệu đi kèm migration (nếu `docs/03-database.md` có) trên Neon `main` **trước khi** bấm Merge, rồi xem log build Production (build đỏ ở bước migrate → production giữ bản cũ; chạy tay `docs/08-deploy.md` mục 5 là dự phòng); ghi danh sách migration và việc cần kiểm vào mô tả PR.
+4. Migration: `git diff --name-only origin/main..origin/develop -- prisma/migrations` có file → build Production tự chạy `prisma migrate deploy` khi PR vào `main` (T049, `docs/03-database.md` mục *Migration khi deploy production*). Chạy `npm run db:check` (phải thoát 0; migration có dòng `taskeo:allow-destructive <loại>: <lý do>` thì nêu loại và lý do của nó); nhắc người dùng đọc SQL và chạy câu kiểm dữ liệu đi kèm migration (nếu `docs/03-database.md` có) trên Neon `main` **trước khi** bấm Merge, rồi xem log build Production (build đỏ ở bước migrate → production giữ bản cũ; chạy tay `docs/08-deploy.md` mục 5 là dự phòng); ghi danh sách migration và việc cần kiểm vào mô tả PR.
 5. Trình bày tóm tắt và hỏi người dùng có muốn mở PR `develop` → `main` không.
 6. Đồng ý → mở PR tiêu đề `release: <ngày>` (mô tả: danh sách nhiệm vụ, kết quả verifier, migration cần áp, dòng ghi công Claude Code): có `gh` thì `gh pr create --base main --head develop --title "…" --body-file <file>`; không có thì đưa URL `https://github.com/<owner/repo>/compare/main...develop?expand=1` kèm nội dung soạn sẵn (`<owner/repo>` lấy như bước 7 lượt A).
 7. Người dùng xem và tự bấm Merge trên GitHub. Không chạy `gh pr merge` (hook `protect-main.mjs` bắt hỏi lại).

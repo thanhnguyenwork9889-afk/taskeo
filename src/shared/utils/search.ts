@@ -49,7 +49,7 @@ export const SEARCH_GROUP_LIMIT = 5;
  * "cong viec" khớp "Công việc", "dang" khớp "Đặng"; bỏ dấu cả hai phía nên "hop" khớp cả "họp"
  * lẫn "hợp" (chấp nhận được).
  *
- * Phạm vi **chỉ Latin / tiếng Việt**: chỉ xoá khối Combining Diacritical Marks (U+0300–U+036F)
+ * Phạm vi **chỉ Latin / tiếng Việt**: chỉ xoá dấu kết hợp không chiếm chỗ (`\p{Mn}`)
  * đứng sau một chữ Latin. Dấu của chữ khác (Cyrillic "й", kana "が"…) giữ nguyên, vì bỏ dấu ở đó
  * đổi nghĩa chữ ("й" ≠ "и").
  */
@@ -62,8 +62,11 @@ export function normalizeSearchText(value: string): string {
     .replace(/đ/g, "d");
 }
 
-/** Một chữ Latin kèm một hay nhiều dấu thuộc khối U+0300–U+036F; nhóm 1 là chữ gốc. */
-const LATIN_WITH_MARKS = /(\p{Script=Latin})[\u0300-\u036f]+/gu;
+/**
+ * Một chữ Latin kèm một hay nhiều dấu kết hợp không chiếm chỗ (`\p{Mn}`: gồm U+0300–U+036F và các khối
+ * mở rộng U+1AB0, U+1DC0, U+20D0, U+FE20); nhóm 1 là chữ gốc (T129 L4).
+ */
+const LATIN_WITH_MARKS = /(\p{Script=Latin})\p{Mn}+/gu;
 
 /** Trường văn bản có thể vắng → chuỗi (dữ liệu API / store không luôn đủ, và có thể sai kiểu). */
 function textField(value: string | null | undefined): string {
@@ -87,10 +90,10 @@ const MATCH_CACHE_MAX_TOTAL_CHARS = 4_000_000;
  * tiên là mục cũ nhất; đầy (theo số mục hoặc tổng ký tự) thì bỏ từ đầu. Có trần cứng ở cả ba chiều:
  * số mục, độ dài mỗi field, tổng ký tự.
  *
- * Đây là cache **best-effort kiểu FIFO**: lần trúng cache KHÔNG làm mới thứ tự, mục chỉ bị đẩy theo
- * thứ tự nạp. Nó chỉ có lợi khi tập field của mỗi lượt lọc nằm gọn trong trần (2000 mục /
- * 4 000 000 ký tự). Tập lớn hơn mà duyệt tuần tự thì lần nào cũng trượt cache: kết quả vẫn đúng
- * nhưng chậm bằng lúc chưa có cache. Cache là **chung cho cả process** (kể cả khi SSR component
+ * Đây là cache **LRU** (T129 M2): lần trúng cache chuyển mục về cuối, nên mục bị đẩy là mục lâu
+ * nhất không dùng. Khoá là chuỗi **đã trim** (chuẩn hoá cũng trim, nên kết quả như nhau và các
+ * biến thể khoảng trắng dùng chung một mục). Tập field của một lượt lọc vượt trần (2000 mục /
+ * 4 000 000 ký tự) mà duyệt tuần tự vẫn trượt cache — kết quả luôn đúng, chỉ chậm bằng lúc chưa có cache. Cache là **chung cho cả process** (kể cả khi SSR component
  * client) và chỉ giữ chuỗi làm khoá / giá trị bên trong, không trả ra ngoài.
  */
 const matchFieldCache = new Map<string, string>();
@@ -101,12 +104,22 @@ export function matchCacheSize(): number {
   return matchFieldCache.size;
 }
 
+/** Chuỗi (sau trim) có đang nằm trong cache field không (dùng cho test LRU). */
+export function matchCacheHas(text: string): boolean {
+  return matchFieldCache.has(text.trim());
+}
+
 /** Như `normalizeField` nhưng nhớ kết quả có trần; chuỗi quá dài chuẩn hoá thẳng, không giữ lại. */
 function normalizeFieldCached(value: string | null | undefined): string {
-  const text = textField(value);
+  const text = textField(value).trim();
   if (text.length > MATCH_CACHE_MAX_FIELD_LENGTH) return normalizeSearchText(text);
   const cached = matchFieldCache.get(text);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    // LRU: xoá rồi chèn lại để mục này thành mới nhất.
+    matchFieldCache.delete(text);
+    matchFieldCache.set(text, cached);
+    return cached;
+  }
   const normalized = normalizeSearchText(text);
   matchFieldCache.set(text, normalized);
   matchCacheChars += text.length;
@@ -148,13 +161,26 @@ export function searchTier(
 ): number | null {
   const needle = normalizeSearchText(query);
   if (!needle) return null;
-  return tierOf(needle, { title: normalizeField(title), subtitle: normalizeField(subtitle) });
+  return tierOf(needle, {
+    title: normalizeField(title),
+    subtitle: normalizeField(subtitle),
+    rawTitle: "",
+    rawSubtitle: "",
+  });
 }
 
 /** Một entry đã chuẩn hoá: cả hai trường đã qua `normalizeField`. */
 interface NormalizedText {
   title: string;
   subtitle: string;
+  /** Chỉ hạ chữ thường (giữ dấu): để xếp khớp đúng dấu trước khớp không dấu (T129 R7). */
+  rawTitle: string;
+  rawSubtitle: string;
+}
+
+/** Hạ chữ thường theo tiếng Việt, giữ dấu; dùng cho bước xếp "khớp đúng dấu trước". */
+function lowerField(value: string | null | undefined): string {
+  return textField(value).trim().toLocaleLowerCase("vi");
 }
 
 /**
@@ -191,6 +217,8 @@ function normalizedTextOf(entry: SearchEntry): NormalizedText {
   const text: NormalizedText = {
     title: normalizeField(entry.title),
     subtitle: normalizeField(entry.subtitle),
+    rawTitle: lowerField(entry.title),
+    rawSubtitle: lowerField(entry.subtitle),
   };
   normalizedText.set(entry, text);
   return text;
@@ -201,12 +229,27 @@ function groupLimit(limit: number): number {
   return Number.isInteger(limit) ? Math.max(0, limit) : SEARCH_GROUP_LIMIT;
 }
 
+/** Một kết quả khớp: `exact` = từ khoá khớp cả dấu (chưa bỏ dấu) ở đúng chỗ của `tier`. */
+interface Hit {
+  tier: number;
+  exact: boolean;
+  entry: SearchEntry;
+}
+
+/** Khớp đúng dấu ở đúng chỗ của `tier`: 0 đầu tên · 1 trong tên · 2 trong mô tả. */
+function isAccentExact(rawNeedle: string, tier: number, text: NormalizedText): boolean {
+  if (tier === 0) return text.rawTitle.startsWith(rawNeedle);
+  if (tier === 1) return text.rawTitle.includes(rawNeedle);
+  return text.rawSubtitle.includes(rawNeedle);
+}
+
 /**
- * Thứ tự **toàn phần** trong một nhóm: `tier` tăng → `title` theo `localeCompare(..., "vi")` →
+ * Thứ tự **toàn phần** trong một nhóm: `tier` tăng → khớp đúng dấu trước (T129 R7) → `title` theo `localeCompare(..., "vi")` →
  * `id`. Có `id` chốt hạ nên cùng tập kết quả luôn ra cùng dãy, không phụ thuộc thứ tự đầu vào.
  */
-function compareHits(a: { tier: number; entry: SearchEntry }, b: { tier: number; entry: SearchEntry }): number {
+function compareHits(a: Hit, b: Hit): number {
   if (a.tier !== b.tier) return a.tier - b.tier;
+  if (a.exact !== b.exact) return a.exact ? -1 : 1;
   const byTitle = textField(a.entry.title).localeCompare(textField(b.entry.title), "vi");
   if (byTitle !== 0) return byTitle;
   return a.entry.id < b.entry.id ? -1 : a.entry.id > b.entry.id ? 1 : 0;
@@ -234,13 +277,16 @@ export function searchEntries(
   const needle = normalizeSearchText(query);
   if (!needle) return emptyGroups();
   const max = groupLimit(limit);
-  const buckets = new Map<SearchGroupId, { tier: number; entry: SearchEntry }[]>();
+  const rawNeedle = query.trim().toLocaleLowerCase("vi");
+  const buckets = new Map<SearchGroupId, Hit[]>();
   for (const entry of entries) {
-    const tier = tierOf(needle, normalizedTextOf(entry));
+    const text = normalizedTextOf(entry);
+    const tier = tierOf(needle, text);
     if (tier === null) continue;
+    const hit: Hit = { tier, exact: isAccentExact(rawNeedle, tier, text), entry };
     const bucket = buckets.get(entry.group);
-    if (bucket === undefined) buckets.set(entry.group, [{ tier, entry }]);
-    else bucket.push({ tier, entry });
+    if (bucket === undefined) buckets.set(entry.group, [hit]);
+    else bucket.push(hit);
   }
   return SEARCH_GROUP_ORDER.map((group) => {
     // `hits` là mảng của riêng hàm này nên xếp tại chỗ không chạm mảng đầu vào.

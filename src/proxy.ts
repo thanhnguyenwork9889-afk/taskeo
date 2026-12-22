@@ -69,7 +69,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Bỏ qua trang đăng nhập, file tĩnh của Next và favicon. `/api` phải đi qua proxy (T053: chặn
+  // Bỏ qua trang đăng nhập (chính xác `/login` và `/login/…`, không phải `/login-x`), manifest và icon PWA (T090:
+  // trình duyệt tải chúng không kèm cookie nên không được chuyển về /login), file tĩnh của Next và favicon. `/api` phải đi qua proxy (T053: chặn
   // request ghi khác nguồn gốc). Phải là literal: Next đọc tĩnh lúc build.
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login(?:/|$)|_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest$|icons/).*)"],
 };

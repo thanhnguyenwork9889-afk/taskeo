@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentLocation, googleDisconnectCopy, googleStatus, googleSwitchRow } from "./drive-status";
+import { currentLocation, googleDisconnectCopy, googleStatus, googleSwitchRow } from "./google-status";
 
 describe("googleStatus", () => {
   it("hides the Google control in demo mode, whatever the flags say", () => {

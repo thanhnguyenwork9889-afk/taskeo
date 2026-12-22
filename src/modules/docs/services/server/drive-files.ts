@@ -35,6 +35,8 @@ export interface ListFilesParams {
   projectId?: string;
   kind?: DocKind;
   limit: number;
+  /** Con trỏ trang (ISO UTC): chỉ file sửa trước mốc này. */
+  before?: string;
 }
 
 export type ListFilesResult =
@@ -76,7 +78,7 @@ function scopedProjects(userId: string) {
  * không lọt ra ngoài phạm vi.
  */
 async function planDriveQuery(userId: string, params: ListFilesParams): Promise<DrivePlan | null> {
-  const { spaceId, projectId, kind, limit } = params;
+  const { spaceId, projectId, kind, limit, before } = params;
 
   if (projectId) {
     const project = await prisma.project.findFirst({
@@ -88,7 +90,7 @@ async function planDriveQuery(userId: string, params: ListFilesParams): Promise<
     const { space, ...folder } = project;
     // Chỉ thư mục dự án: file nằm thẳng trong thư mục không gian không thuộc phạm vi dự án.
     const index = buildFolderIndex([{ ...space, driveFolderId: null, projects: [folder] }]);
-    return { index, queries: parentQueries(index, kind), pageSize: limit };
+    return { index, queries: parentQueries(index, kind, before), pageSize: limit };
   }
 
   if (spaceId) {
@@ -98,13 +100,13 @@ async function planDriveQuery(userId: string, params: ListFilesParams): Promise<
     });
     if (!space) return null;
     const index = buildFolderIndex([space]);
-    return { index, queries: parentQueries(index, kind), pageSize: limit };
+    return { index, queries: parentQueries(index, kind, before), pageSize: limit };
   }
 
   // Không lọc: `q` không kèm parents (hàng trăm thư mục không vừa một `q`); lấy FILE_LIST_MAX file
   // mới nhất rồi giữ file nằm trong thư mục của user qua index.
   const index = buildFolderIndex(await loadAllFolders(userId));
-  const queries = index.size === 0 ? [] : [buildDriveFilesQuery({ kind })];
+  const queries = index.size === 0 ? [] : [buildDriveFilesQuery({ kind, modifiedBefore: before })];
   return { index, queries, pageSize: FILE_LIST_MAX };
 }
 
@@ -115,16 +117,16 @@ export interface ParentBlock {
 }
 
 /** Mỗi khối DRIVE_PARENTS_PER_QUERY thư mục một `q`; không có thư mục → không khối nào. */
-export function parentBlocks(index: ReadonlyMap<string, unknown>, kind?: DocKind): ParentBlock[] {
+export function parentBlocks(index: ReadonlyMap<string, unknown>, kind?: DocKind, modifiedBefore?: string): ParentBlock[] {
   return chunk([...index.keys()], DRIVE_PARENTS_PER_QUERY).map((parentIds) => ({
     parentIds,
-    q: buildDriveFilesQuery({ kind, parentIds }),
+    q: buildDriveFilesQuery({ kind, parentIds, modifiedBefore }),
   }));
 }
 
 /** Một `q` cho mỗi khối DRIVE_PARENTS_PER_QUERY thư mục; không có thư mục → không `q` nào. */
-export function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind): string[] {
-  return parentBlocks(index, kind).map((block) => block.q);
+export function parentQueries(index: ReadonlyMap<string, unknown>, kind?: DocKind, modifiedBefore?: string): string[] {
+  return parentBlocks(index, kind, modifiedBefore).map((block) => block.q);
 }
 
 /** Không gian + dự án của user (thư mục để lọc kết quả không lọc, để bỏ gắn và để đếm file). */
@@ -172,7 +174,8 @@ async function markMissingTargets(
  * File Google Docs / Sheets / Slides trong thư mục Drive của user, mới sửa nhất trước, tối đa
  * `limit`. `projectId` → thư mục dự án; `spaceId` → thư mục không gian + thư mục các dự án của nó;
  * không lọc → mọi thư mục của user. Chưa có thư mục nào trong phạm vi → `[]`, không gọi Google.
- * Có phạm vi → lối tắt có file đích đã mất được đặt `targetMissing: true`; không lọc → không kiểm.
+ * Lối tắt có file đích đã mất được đặt `targetMissing: true` ở mọi cách lọc, kể cả không lọc (T083); số file
+ * cần kiểm bị chặn bởi `limit` và hạn kiểm riêng của `checkShortcutTargets`.
  * `deps` thiếu trường nào thì dùng mặc định trường đó.
  */
 export async function listFiles(
@@ -194,7 +197,6 @@ export async function listFiles(
     .map((file) => toDriveFileItem(file, plan.index))
     .filter((item): item is DriveFileItem => item !== null && (!params.kind || item.kind === params.kind));
   const files = mergeRecent([items], params.limit);
-  if (!params.spaceId && !params.projectId) return { ok: true, files };
   return { ok: true, files: await markMissingTargets(userId, files, deps) };
 }
 

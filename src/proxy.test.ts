@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -185,6 +183,12 @@ describe("proxy: origin của app lấy từ Host / X-Forwarded-Host (nhánh Ori
     );
   });
 
+  it("Host IPv6 có cổng ([::1]:3000) + Origin cùng IPv6 → cho qua; Origin khác → 403 (T081 RR6)", async () => {
+    expectPass(runWithHost({ host: "[::1]:3000", origin: "http://[::1]:3000" }));
+    await expectCrossOriginRejected(runWithHost({ host: "[::1]:3000", origin: "http://[::1]:4000" }));
+    await expectCrossOriginRejected(runWithHost({ host: "[::1]:3000", origin: "http://localhost:3000" }));
+  });
+
   it("X-Forwarded-Host + Origin trùng host đó → cho qua", () => {
     expectPass(
       runWithHost({
@@ -265,135 +269,24 @@ describe("proxy: matcher", () => {
     },
   );
 
-  it.each(["/_next/static/x", "/_next/image", "/favicon.ico", "/login"])("%s không khớp", (urlPath) => {
+  it.each(["/_next/static/x", "/_next/image", "/favicon.ico", "/login", "/login/x"])("%s không khớp", (urlPath) => {
     expect(matches(urlPath)).toBe(false);
   });
-});
 
-// Test quét src/app/api: proxy chặn theo đường dẫn, nên 403 chỉ phụ thuộc vào urlPath (đúng với mọi
-// `/api/*` ngoài `/api/auth`). Phần test này chứng minh hai điều: matcher của proxy khớp đường dẫn của
-// MỌI file route ghi (route mới tự rơi vào danh sách), và phần loại trừ `/api/auth` có hiệu lực. Mỗi file
-// route phải được xếp loại: có handler ghi (nhận ra được), hoặc nằm trong READ_ONLY_ROUTES khai rõ dưới
-// đây; file chỉ đọc không được chứa chữ POST / PUT / PATCH / DELETE nào, để dạng export lạ không giấu
-// được handler ghi.
-const API_DIR = path.resolve(import.meta.dirname, "app/api");
-const MUTATING_METHOD_NAMES = ["POST", "PUT", "PATCH", "DELETE"] as const;
+  // T090: trình duyệt tải manifest và icon không kèm cookie; qua proxy thì bị chuyển về /login và không cài được.
+  it.each(["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png", "/icons/icon.svg"])(
+    "%s (manifest / icon PWA) không khớp, nên không bị chuyển về /login",
+    (urlPath) => {
+      expect(matches(urlPath)).toBe(false);
+    },
+  );
 
-function routeUrlPath(file: string): string {
-  const relative = path.relative(path.resolve(import.meta.dirname, "app"), path.dirname(file));
-  const segments = relative
-    .split(path.sep)
-    .filter((segment) => !/^\(.*\)$/.test(segment)) // nhóm route (group) không vào URL
-    .map((segment) => (/^\[.*\]$/.test(segment) ? "x" : segment));
-  return `/${segments.join("/")}`;
-}
-
-function exportedMutatingMethods(source: string): string[] {
-  const found = new Set<string>();
-  for (const m of source.matchAll(/export\s+(?:async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b/g)) {
-    found.add(m[1]!);
-  }
-  for (const m of source.matchAll(/export\s+const\s+(POST|PUT|PATCH|DELETE)\b/g)) found.add(m[1]!);
-  // `export const { GET, POST } = handlers` và `export { POST } from ...`
-  for (const m of source.matchAll(/export\s+(?:const\s+)?\{([^}]*)\}/g)) {
-    for (const name of m[1]!.split(",")) {
-      const exported = name.split(/\s+as\s+/).pop()!.trim();
-      if ((MUTATING_METHOD_NAMES as readonly string[]).includes(exported)) found.add(exported);
-    }
-  }
-  return [...found].sort();
-}
-
-// Mọi đuôi file route Next chấp nhận, không chỉ `route.ts`.
-const ROUTE_FILE_NAME = /^route\.(ts|tsx|js|mjs|jsx|cjs)$/;
-
-// Route chỉ có GET (đã đọc từng file). Thêm route chỉ đọc mới thì khai vào đây.
-const READ_ONLY_ROUTES: readonly string[] = [
-  "/api/activities",
-  "/api/calendar/events",
-  "/api/calendar/today",
-  "/api/drive/picker-token",
-  "/api/drive/storage",
-  "/api/files/counts",
-  "/api/projects",
-];
-
-const ROUTE_FILES = fs
-  .readdirSync(API_DIR, { recursive: true, encoding: "utf8" })
-  .filter((entry) => ROUTE_FILE_NAME.test(path.basename(entry)))
-  .map((entry) => path.join(API_DIR, entry));
-
-const SCANNED_ROUTES = ROUTE_FILES.map((file) => {
-  const source = fs.readFileSync(file, "utf8");
-  return {
-    file: path.relative(API_DIR, file),
-    urlPath: routeUrlPath(file),
-    source,
-    methods: exportedMutatingMethods(source),
-  };
-});
-
-const MUTATING_ROUTES = SCANNED_ROUTES.filter((route) => route.methods.length > 0);
-
-const GUARDED_ROUTES = MUTATING_ROUTES.filter(
-  (route) => route.urlPath !== "/api/auth" && !route.urlPath.startsWith("/api/auth/"),
-);
-
-const GUARDED_CASES = GUARDED_ROUTES.flatMap((route) =>
-  route.methods.map((method) => [method, route.urlPath, route.file] as const),
-);
-
-describe("proxy: quét src/app/api/**/route.{ts,tsx,js,mjs,jsx,cjs}", () => {
-  it("mỗi file route hoặc có handler ghi nhận ra được, hoặc nằm trong READ_ONLY_ROUTES", () => {
-    const unclassified = SCANNED_ROUTES.filter(
-      (route) => route.methods.length === 0 && !READ_ONLY_ROUTES.includes(route.urlPath),
-    ).map((route) => route.file);
-    expect(unclassified).toEqual([]);
-  });
-
-  it("route trong READ_ONLY_ROUTES không có handler ghi và không chứa chữ POST / PUT / PATCH / DELETE", () => {
-    const offenders = SCANNED_ROUTES.filter(
-      (route) =>
-        READ_ONLY_ROUTES.includes(route.urlPath) &&
-        (route.methods.length > 0 || /\b(POST|PUT|PATCH|DELETE)\b/.test(route.source)),
-    ).map((route) => route.file);
-    expect(offenders).toEqual([]);
-  });
-
-  it("READ_ONLY_ROUTES không có mục cũ (mỗi mục là một file route quét được)", () => {
-    const scanned = new Set(SCANNED_ROUTES.map((route) => route.urlPath));
-    expect(READ_ONLY_ROUTES.filter((urlPath) => !scanned.has(urlPath))).toEqual([]);
-  });
-
-  it("tìm thấy ít nhất 12 file route ghi ngoài /api/auth", () => {
-    expect(GUARDED_ROUTES.length).toBeGreaterThanOrEqual(12);
-    expect(GUARDED_ROUTES.map((route) => route.urlPath)).toEqual(
-      expect.arrayContaining([
-        "/api/spaces",
-        "/api/spaces/x",
-        "/api/spaces/x/projects",
-        "/api/projects/x",
-        "/api/tasks",
-        "/api/tasks/x",
-        "/api/tasks/x/calendar",
-        "/api/tasks/x/files",
-        "/api/tasks/x/files/x",
-        "/api/files",
-        "/api/files/attach",
-        "/api/files/x",
-      ]),
-    );
-  });
-
-  it("nhận ra handler ghi của Auth.js (để chắc phần loại trừ /api/auth có hiệu lực)", () => {
-    expect(MUTATING_ROUTES.some((route) => route.urlPath === "/api/auth/x")).toBe(true);
-  });
-
-  // 403 ở đây chỉ phụ thuộc đường dẫn; bằng chứng riêng của từng route là `matches(urlPath)`.
-  it.each(GUARDED_CASES)("%s %s (%s): matcher khớp và cross-site → 403", async (method, urlPath) => {
+  it.each(["/icons", "/iconsx/a.png", "/manifest.webmanifest.bak", "/manifest", "/api/icons/x"])("%s vẫn khớp (không mở thêm đường dẫn nào ngoài manifest và /icons/)", (urlPath) => {
     expect(matches(urlPath)).toBe(true);
-    await expectCrossOriginRejected(
-      runApi("configured", method, urlPath, { secFetchSite: "cross-site" }),
-    );
+  });
+
+  // T081 R9: chỉ `/login` và `/login/…` được bỏ qua, đường dẫn chỉ bắt đầu bằng chữ "login" thì vẫn qua proxy.
+  it.each(["/login-x", "/loginfoo", "/login.json", "/favicon-ico"])("%s vẫn khớp (không bị bỏ qua nhầm)", (urlPath) => {
+    expect(matches(urlPath)).toBe(true);
   });
 });

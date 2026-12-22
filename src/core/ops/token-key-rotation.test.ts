@@ -2,10 +2,12 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { decryptWithKey, encryptWithKey } from "@/core/token-cipher.mts";
+import { decryptWithKey, encryptWithKey, payloadVersion } from "@/core/token-cipher.mts";
 import {
   ACCOUNT_SELECT,
+  ACCOUNT_BATCH_SIZE,
   classify,
+  columnAad,
   formatSummary,
   planRow,
   rotateAccounts,
@@ -27,9 +29,13 @@ const DB_URL = "postgresql://dbuser:s3cretpass@db.example.neon.tech:5432/app?ssl
 
 const encCurrent = (plain: string) => encryptWithKey(plain, currentKey);
 const encPrevious = (plain: string) => encryptWithKey(plain, previousKey);
+/** Giá trị `v2` đã niêm phong bằng khoá hiện tại cho đúng ô (user-1 / google / tài khoản / cột): không cần làm gì thêm. */
+const sealed = (plain: string, providerAccountId: string, column: "access_token" | "refresh_token" | "id_token") =>
+  encryptWithKey(plain, currentKey, columnAad({ userId: "user-1", provider: "google", providerAccountId }, column));
 
 function row(overrides: Partial<AccountRow> = {}): AccountRow {
   return {
+    userId: "user-1",
     provider: "google",
     providerAccountId: "acc1",
     access_token: null,
@@ -61,8 +67,9 @@ describe("classify", () => {
 
 describe("planRow", () => {
   it("rotates only the columns sealed with the previous key", () => {
+    const planRowSource = { userId: "user-1", provider: "google", providerAccountId: "acc1" };
     const oldRefresh = encPrevious("refresh-plain");
-    const currentAccess = encCurrent("access-plain");
+    const currentAccess = sealed("access-plain", "acc1", "access_token");
     const { kinds, plan } = planRow(
       row({ access_token: currentAccess, refresh_token: oldRefresh, id_token: encryptWithKey("z", thirdKey) }),
       keys,
@@ -72,14 +79,19 @@ describe("planRow", () => {
     expect(Object.keys(plan!.data)).toEqual(["refresh_token"]);
     expect(plan!.where).toEqual({ refresh_token: oldRefresh });
     expect(plan!.key).toEqual({ provider: "google", providerAccountId: "acc1" });
-    expect(decryptWithKey(plan!.data.refresh_token!, currentKey)).toBe("refresh-plain");
+    expect(payloadVersion(plan!.data.refresh_token!)).toBe("v2");
+    expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad(planRowSource, "refresh_token"))).toBe("refresh-plain");
+    // AAD của ô khác hoặc tài khoản khác thì không giải được.
+    expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad(planRowSource, "access_token"))).toBeNull();
+    expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad({ ...planRowSource, providerAccountId: "khac" }, "refresh_token"))).toBeNull();
     expect(kinds).toEqual({ access_token: "current", refresh_token: "previous", id_token: "undecryptable" });
   });
 
   it("returns a null plan but still the kinds when nothing needs rotating", () => {
-    expect(planRow(row({ access_token: encCurrent("a") }), keys)).toEqual({
+    expect(planRow(row({ access_token: sealed("a", "acc1", "access_token") }), keys)).toEqual({
       kinds: { access_token: "current", refresh_token: "empty", id_token: "empty" },
       plan: null,
+      legacyColumns: 0,
     });
     expect(planRow(row(), keys).plan).toBeNull();
   });
@@ -87,13 +99,23 @@ describe("planRow", () => {
   it("mixed row: only old-key columns appear in where/data, undecryptable and null are untouched", () => {
     const oldAccess = encPrevious("a");
     const { plan } = planRow(
-      row({ access_token: oldAccess, refresh_token: encCurrent("r"), id_token: "garbage" }),
+      row({ access_token: oldAccess, refresh_token: sealed("r", "acc1", "refresh_token"), id_token: "garbage" }),
       keys,
     );
     expect(Object.keys(plan!.where)).toEqual(["access_token"]);
     expect(Object.keys(plan!.data)).toEqual(["access_token"]);
   });
 });
+
+/** Lọc theo `where` keyset của `rotateAccountTable` (OR: provider lớn hơn | cùng provider và id lớn hơn). */
+function afterKeyset<T extends { provider: string; providerAccountId: string }>(sorted: T[], where: unknown): T[] {
+  if (!where) return sorted;
+  const [byProvider, sameProvider] = (where as { OR: { provider: string | { gt: string }; providerAccountId?: { gt: string } }[] }).OR;
+  const gtProvider = (byProvider!.provider as { gt: string }).gt;
+  const sameName = sameProvider!.provider as string;
+  const gtId = sameProvider!.providerAccountId!.gt;
+  return sorted.filter((r) => r.provider > gtProvider || (r.provider === sameName && r.providerAccountId > gtId));
+}
 
 /** "DB" giả có trạng thái: UPDATE có điều kiện trên mảng rows. */
 function fakeDb(store: AccountRow[]): UpdateRow {
@@ -113,8 +135,8 @@ function fakeDb(store: AccountRow[]): UpdateRow {
 
 describe("rotateAccounts", () => {
   const rows = (): AccountRow[] => [
-    row({ providerAccountId: "a", access_token: encPrevious("a1"), refresh_token: encPrevious("a2"), id_token: encCurrent("a3") }),
-    row({ providerAccountId: "b", access_token: encCurrent("b1"), refresh_token: null }),
+    row({ providerAccountId: "a", access_token: encPrevious("a1"), refresh_token: encPrevious("a2"), id_token: sealed("a3", "a", "id_token") }),
+    row({ providerAccountId: "b", access_token: sealed("b1", "b", "access_token"), refresh_token: null }),
     row({ providerAccountId: "c", refresh_token: encryptWithKey("c", thirdKey) }),
   ];
 
@@ -142,8 +164,9 @@ describe("rotateAccounts", () => {
     expect(updateRow).toHaveBeenCalledTimes(1);
     const [where, data] = updateRow.mock.calls[0]!;
     expect(where).toEqual({ provider: "google", providerAccountId: "a", access_token: input[0]!.access_token, refresh_token: input[0]!.refresh_token });
-    expect(decryptWithKey(data.access_token!, currentKey)).toBe("a1");
-    expect(decryptWithKey(data.refresh_token!, currentKey)).toBe("a2");
+    const keyA = { userId: "user-1", provider: "google", providerAccountId: "a" };
+    expect(decryptWithKey(data.access_token!, currentKey, columnAad(keyA, "access_token"))).toBe("a1");
+    expect(decryptWithKey(data.refresh_token!, currentKey, columnAad(keyA, "refresh_token"))).toBe("a2");
     expect(summary.written).toBe(1);
     expect(summary.skippedConcurrent).toBe(0);
     expect(summary.remainingPrevious).toBe(0);
@@ -175,7 +198,7 @@ describe("rotateAccounts", () => {
 describe("rotateAccounts (edge cases)", () => {
   it("passes only old-key columns in where/data for a mixed row", async () => {
     const oldAccess = encPrevious("a");
-    const newRefresh = encCurrent("r");
+    const newRefresh = sealed("r", "m", "refresh_token");
     const updateRow = vi.fn<UpdateRow>(async () => 1);
     const store = [row({ providerAccountId: "m", access_token: oldAccess, refresh_token: newRefresh, id_token: "garbage" })];
     await rotateAccounts(store, keys, { apply: true, updateRow });
@@ -229,7 +252,7 @@ describe("rotateAccounts (edge cases)", () => {
     const second = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
     expect(second.rowsToRotate).toBe(0);
     expect(rotationExitCode(second)).toBe(0);
-    expect(decryptWithKey(store[0]!.access_token!, currentKey)).toBe("1");
+    expect(decryptWithKey(store[0]!.access_token!, currentKey, columnAad(store[0]!, "access_token"))).toBe("1");
   });
 
   it("mistaken key (everything undecryptable): no 'can remove' sentence, exit code 2 in both modes", async () => {
@@ -249,7 +272,7 @@ describe("rotateAccounts (edge cases)", () => {
       updateRow: async () => 1,
     });
     expect(rotationExitCode(pending)).toBe(2);
-    const clean = await rotateAccounts([row({ access_token: encCurrent("x") })], keys, {
+    const clean = await rotateAccounts([row({ access_token: sealed("x", "acc1", "access_token") })], keys, {
       apply: false,
       updateRow: async () => 1,
     });
@@ -270,7 +293,10 @@ describe("rotateAccountTable against the real Account model", () => {
 
   function fakeTable(store: AccountRow[]) {
     const update = fakeDb(store);
-    const findMany = vi.fn<AccountTable["findMany"]>(async () => store.map((r) => ({ ...r })));
+    const findMany = vi.fn<AccountTable["findMany"]>(async ({ where, take }) => {
+      const sorted = [...store].sort((x, y) => `${x.provider}/${x.providerAccountId}`.localeCompare(`${y.provider}/${y.providerAccountId}`));
+      return afterKeyset(sorted, where).slice(0, take).map((r) => ({ ...r }));
+    });
     const updateMany = vi.fn<AccountTable["updateMany"]>(async ({ where, data }) => ({
       count: await update(where, data),
     }));
@@ -286,7 +312,11 @@ describe("rotateAccountTable against the real Account model", () => {
     const table = fakeTable(stored());
     await rotateAccountTable(table, keys, { apply: false });
 
-    expect(table.findMany).toHaveBeenCalledExactlyOnceWith({ select: ACCOUNT_SELECT });
+    expect(table.findMany).toHaveBeenCalledExactlyOnceWith({
+      select: ACCOUNT_SELECT,
+      orderBy: [{ provider: "asc" }, { providerAccountId: "asc" }],
+      take: ACCOUNT_BATCH_SIZE,
+    });
     const selected = Object.keys(ACCOUNT_SELECT);
     expect(columns).toEqual(expect.arrayContaining(selected));
     expect(selected).toEqual(expect.arrayContaining(primaryKey));
@@ -301,14 +331,16 @@ describe("rotateAccountTable against the real Account model", () => {
 
     expect(summary.written).toBe(2);
     expect(table.updateMany).toHaveBeenCalledTimes(2);
-    for (const [index, [{ where, data }]] of table.updateMany.mock.calls.entries()) {
+    for (const [{ where, data }] of table.updateMany.mock.calls) {
       expect(Object.keys(where).sort()).toEqual([...primaryKey, ...Object.keys(data)].sort());
       expect(columns).toEqual(expect.arrayContaining([...Object.keys(where), ...Object.keys(data)]));
+      // Lô đọc theo thứ tự khoá chính nên không còn khớp theo chỉ số: tìm dòng gốc theo khoá.
+      const original = before.find((r) => r.provider === where.provider && r.providerAccountId === where.providerAccountId)!;
       for (const [column, value] of Object.entries(where)) {
-        expect(value).toBe(before[index]![column as keyof AccountRow]);
+        expect(value).toBe(original[column as keyof AccountRow]);
       }
     }
-    expect(decryptWithKey(store[1]!.access_token!, currentKey)).toBe("4");
+    expect(decryptWithKey(store[1]!.access_token!, currentKey, columnAad(store[1]!, "access_token"))).toBe("4");
   });
 });
 
@@ -384,6 +416,18 @@ describe("validateRotationEnv", () => {
   it("compares --expect-host case-insensitively", () => {
     expect(validateRotationEnv(okEnv, ["--apply", `--expect-host=${HOST.toUpperCase()}`]).dbHost).toBe(HOST);
   });
+
+  it.each(["hostaddr=10.0.0.1", "HOST=evil.example.com", "HostAddr=10.0.0.1"])(
+    "rejects %s in the query (any letter case, host and hostaddr) without printing it (T086)",
+    (override) => {
+      const message = messageOf(() =>
+        validateRotationEnv({ ...okEnv, DATABASE_URL: `${DB_URL}&${override}&x=s3cretpass` }, []),
+      );
+      expect(message).toContain("DATABASE_URL");
+      expect(message).not.toContain(override.split("=")[1]!);
+      expectNoSecrets(message);
+    },
+  );
 
   it("rejects a host query parameter without printing the value", () => {
     const message = messageOf(() =>
@@ -468,7 +512,7 @@ describe("formatSummary", () => {
   });
 
   it("dry-run with nothing on the old key says PREVIOUS can be removed", async () => {
-    const summary = await rotateAccounts([row({ access_token: encCurrent("x") })], keys, {
+    const summary = await rotateAccounts([row({ access_token: sealed("x", "acc1", "access_token") })], keys, {
       apply: false,
       updateRow: async () => 1,
     });
@@ -496,3 +540,187 @@ describe("formatSummary", () => {
     expect(text).not.toContain("có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS");
   });
 });
+
+describe("rotateAccountTable theo lô (T086)", () => {
+  function manyRows(count: number): AccountRow[] {
+    return Array.from({ length: count }, (_, index) =>
+      row({ providerAccountId: `acc-${String(index).padStart(5, "0")}`, access_token: encPrevious(`t${index}`) }),
+    );
+  }
+
+  function tableOver(store: AccountRow[]) {
+    const update = fakeDb(store);
+    const findMany = vi.fn<AccountTable["findMany"]>(async ({ where, take }) => {
+      const sorted = [...store].sort((x, y) => x.providerAccountId.localeCompare(y.providerAccountId));
+      return afterKeyset(sorted, where).slice(0, take).map((r) => ({ ...r }));
+    });
+    const updateMany = vi.fn<AccountTable["updateMany"]>(async ({ where, data }) => ({ count: await update(where, data) }));
+    return { findMany, updateMany };
+  }
+
+  it("đọc nhiều lượt có con trỏ, gộp đủ mọi dòng, mỗi lượt không quá ACCOUNT_BATCH_SIZE", async () => {
+    const total = ACCOUNT_BATCH_SIZE * 2 + 37;
+    const store = manyRows(total);
+    const table = tableOver(store);
+
+    const summary = await rotateAccountTable(table, keys, { apply: true });
+
+    expect(summary.totalRows).toBe(total);
+    expect(summary.written).toBe(total);
+    expect(summary.counts.access_token.previous).toBe(total);
+    expect(summary.remainingPrevious).toBe(0);
+    expect(rotationExitCode(summary)).toBe(0);
+    expect(table.findMany).toHaveBeenCalledTimes(3);
+    for (const [args] of table.findMany.mock.calls) expect(args.take).toBe(ACCOUNT_BATCH_SIZE);
+    expect(table.findMany.mock.calls[0]![0].where).toBeUndefined();
+    expect(table.findMany.mock.calls[1]![0].where).toEqual({
+      OR: [
+        { provider: { gt: "google" } },
+        { provider: "google", providerAccountId: { gt: `acc-${String(ACCOUNT_BATCH_SIZE - 1).padStart(5, "0")}` } },
+      ],
+    });
+    expect(payloadVersion(store[0]!.access_token!)).toBe("v2");
+  });
+
+  it("đúng bội số của cỡ lô: lượt cuối rỗng kết thúc vòng; bảng rỗng → tóm tắt rỗng", async () => {
+    const exact = tableOver(manyRows(ACCOUNT_BATCH_SIZE));
+    expect((await rotateAccountTable(exact, keys, { apply: false })).totalRows).toBe(ACCOUNT_BATCH_SIZE);
+    expect(exact.findMany).toHaveBeenCalledTimes(2);
+
+    const empty = tableOver([]);
+    const summary = await rotateAccountTable(empty, keys, { apply: true });
+    expect(summary.totalRows).toBe(0);
+    expect(rotationExitCode(summary)).toBe(0);
+  });
+});
+
+describe("nâng định dạng v1 → v2 và cấu hình (T086)", () => {
+  const legacyRow = () => row({ providerAccountId: "old", access_token: encCurrent("tok-a"), refresh_token: encCurrent("tok-r") });
+
+  it("v1 giải được bằng khoá hiện tại vẫn là current nhưng được lên kế hoạch nâng lên v2 cùng khoá", () => {
+    const source = { userId: "user-1", provider: "google", providerAccountId: "old" };
+    const { kinds, plan, legacyColumns } = planRow(legacyRow(), keys);
+
+    expect(kinds).toEqual({ access_token: "current", refresh_token: "current", id_token: "empty" });
+    expect(legacyColumns).toBe(2);
+    expect(Object.keys(plan!.data).sort()).toEqual(["access_token", "refresh_token"]);
+    expect(payloadVersion(plan!.data.access_token!)).toBe("v2");
+    expect(decryptWithKey(plan!.data.access_token!, currentKey, columnAad(source, "access_token"))).toBe("tok-a");
+    expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad(source, "refresh_token"))).toBe("tok-r");
+  });
+
+  it("dry-run đếm v1 còn lại và thoát mã 2; apply nâng hết, chạy lại thì sạch và thoát mã 0", async () => {
+    const store = [legacyRow()];
+    const dry = await rotateAccounts(store, keys, { apply: false, updateRow: fakeDb(store) });
+    expect(dry.remainingLegacy).toBe(2);
+    expect(rotationExitCode(dry)).toBe(2);
+    expect(formatSummary(dry, { apply: false })).toContain("Còn 2 giá trị v1");
+
+    const applied = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
+    expect(applied.written).toBe(1);
+    expect(applied.remainingLegacy).toBe(0);
+    expect(rotationExitCode(applied)).toBe(0);
+    expect(payloadVersion(store[0]!.access_token!)).toBe("v2");
+
+    const again = await rotateAccounts(store, keys, { apply: true, updateRow: fakeDb(store) });
+    expect(again.rowsToRotate).toBe(0);
+    expect(again.remainingLegacy).toBe(0);
+    expect(formatSummary(again, { apply: true })).toContain("TOKEN_REJECT_LEGACY_V1=1");
+  });
+
+  it("nâng v1 bị bỏ qua khi giá trị đổi giữa chừng (cập nhật có điều kiện 0 dòng) → còn v1, thoát mã 2", async () => {
+    const summary = await rotateAccounts([legacyRow()], keys, { apply: true, updateRow: async () => 0 });
+    expect(summary.skippedConcurrent).toBe(1);
+    expect(summary.remainingLegacy).toBe(2);
+    expect(rotationExitCode(summary)).toBe(2);
+  });
+
+  it("v2 của tài khoản khác bị chép sang dòng này → undecryptable, không bị ghi đè", () => {
+    const stolen = sealed("của người khác", "other", "access_token");
+    const { kinds, plan } = planRow(row({ providerAccountId: "me", access_token: stolen }), keys);
+    expect(kinds.access_token).toBe("undecryptable");
+    expect(plan).toBeNull();
+  });
+
+  it("v2 gắn userId: đổi chủ dòng Account thì không giải được", () => {
+    const value = sealed("x", "acc1", "access_token");
+    const { kinds } = planRow(row({ userId: "user-ke-tan-cong", access_token: value }), keys);
+    expect(kinds.access_token).toBe("undecryptable");
+  });
+});
+
+describe("validateRotationEnv: khoá cũ tuỳ chọn và allowlist query (T086)", () => {
+  const base = { TOKEN_ENCRYPTION_KEY: currentKey.toString("base64"), DATABASE_URL: DB_URL };
+
+  it("không đặt khoá cũ → chế độ chỉ nâng định dạng: previous = current", () => {
+    const result = validateRotationEnv(base, []);
+    expect(result.previous.equals(result.current)).toBe(true);
+  });
+
+  it("đặt khoá cũ giống khoá mới vẫn bị từ chối", () => {
+    expect(() => validateRotationEnv({ ...base, TOKEN_ENCRYPTION_KEY_PREVIOUS: base.TOKEN_ENCRYPTION_KEY }, [])).toThrow(/không được giống/);
+  });
+
+  it("khoá sai dạng (base64url) bị từ chối, message không lộ giá trị", () => {
+    const bad = currentKey.toString("base64url");
+    let message = "";
+    try {
+      validateRotationEnv({ ...base, TOKEN_ENCRYPTION_KEY: bad }, []);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain("TOKEN_ENCRYPTION_KEY");
+    expect(message).not.toContain(bad);
+  });
+
+  it.each(["service=pg_prod", "options=-c%20search_path%3Devil", "sslrootcert=/tmp/x", "target_session_attrs=any"])(
+    "tham số query ngoài allowlist (%s) bị từ chối",
+    (extra) => {
+      const message = (() => {
+        try {
+          validateRotationEnv({ ...base, DATABASE_URL: `${DB_URL}&${extra}` }, []);
+          return "";
+        } catch (error) {
+          return (error as Error).message;
+        }
+      })();
+      expect(message).toContain("DATABASE_URL");
+      expect(message).not.toContain(extra.split("=")[1]!);
+    },
+  );
+
+  it("tham số trong allowlist (kể cả chữ hoa) được chấp nhận", () => {
+    const url = "postgresql://u:p@db.example.neon.tech/app?sslmode=require&channel_binding=require&Connection_Limit=5&pgbouncer=true";
+    expect(validateRotationEnv({ ...base, DATABASE_URL: url }, []).dbHost).toBe("db.example.neon.tech");
+  });
+});
+
+describe("rotateAccountTable: dòng con trỏ bị xoá giữa hai lô (T086)", () => {
+  it("keyset không bỏ sót dòng phía sau khi dòng cuối của lô trước biến mất", async () => {
+    const total = ACCOUNT_BATCH_SIZE + 50;
+    const store: AccountRow[] = Array.from({ length: total }, (_, index) =>
+      row({ providerAccountId: `acc-${String(index).padStart(5, "0")}`, access_token: encPrevious(`t${index}`) }),
+    );
+    let batches = 0;
+    const findMany = vi.fn<AccountTable["findMany"]>(async ({ where, take }) => {
+      const sorted = [...store].sort((x, y) => x.providerAccountId.localeCompare(y.providerAccountId));
+      const after = (where as { OR: { provider: { gt: string } | string; providerAccountId?: { gt: string } }[] } | undefined)?.OR;
+      const gtId = after ? after[1]!.providerAccountId!.gt : undefined;
+      const rows = sorted.filter((r) => gtId === undefined || r.providerAccountId > gtId).slice(0, take);
+      batches += 1;
+      // Sau lô đầu, xoá đúng dòng cuối của lô đó (người dùng xoá tài khoản giữa lúc script chạy).
+      if (batches === 1) store.splice(store.findIndex((r) => r.providerAccountId === rows[rows.length - 1]!.providerAccountId), 1);
+      return rows.map((r) => ({ ...r }));
+    });
+    const update = fakeDb(store);
+    const updateMany = vi.fn<AccountTable["updateMany"]>(async ({ where, data }) => ({ count: await update(where, data) }));
+
+    const summary = await rotateAccountTable({ findMany, updateMany }, keys, { apply: false });
+
+    // Lô 1 đủ ACCOUNT_BATCH_SIZE dòng (kể cả dòng bị xoá sau đó), lô 2 đủ 50 dòng còn lại: không bỏ sót.
+    expect(summary.totalRows).toBe(total);
+    expect(summary.counts.access_token.previous).toBe(total);
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
+});
+

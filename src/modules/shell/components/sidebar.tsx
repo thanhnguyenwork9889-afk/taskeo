@@ -8,9 +8,9 @@ import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { control, cx } from "@/shared/components/ui/styles";
-import { googleStatus } from "@/shared/utils/drive-status";
-import { DriveStorageMeter } from "@/modules/docs";
-import { DriveSwitch } from "@/modules/auth";
+import { googleStatus } from "@/shared/utils/google-status";
+import { DriveStorageMeter, parseDocKindParam } from "@/modules/docs";
+import { GoogleSwitch } from "@/modules/auth";
 import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 
@@ -30,7 +30,10 @@ interface SidebarProps {
 
 export function Sidebar({ open, onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const type = useSearchParams().get("type");
+  const searchParams = useSearchParams();
+  // Cùng parser với tiêu đề tab và <h1> của /docs: `?type=` rác hoặc lặp coi là không lọc, nên mục
+  // "Kho lưu trữ" vẫn sáng. Chỉ /docs có `?type=`; trang khác không xét.
+  const type = pathname === "/docs" ? parseDocKindParam(searchParams.getAll("type")) : null;
   const { spaces } = useWorkspace();
   const { openCreate } = useUI();
 
@@ -142,7 +145,7 @@ function SessionStatus() {
       </div>
       {/* key: đổi quyền thì dựng lại để hộp xác nhận cũ không còn mở (Calendar → cả hai cũng là đổi). */}
       {google !== "hidden" && (
-        <DriveSwitch
+        <GoogleSwitch
           key={`${viewer.driveConnected}-${viewer.calendarConnected}`}
           driveConnected={viewer.driveConnected}
           calendarConnected={viewer.calendarConnected}

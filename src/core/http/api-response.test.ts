@@ -113,6 +113,7 @@ describe("readJson", () => {
       expect(result.response.status).toBe(415);
       expect(await result.response.json()).toEqual(UNSUPPORTED);
     }
+    expect(request.bodyUsed).toBe(false);
   });
 
   it("body chuỗi không header tự mang text/plain → 415", async () => {

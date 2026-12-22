@@ -36,15 +36,18 @@ export interface DriveFilesParams {
   projectId?: string;
   kind?: DocKind;
   limit?: number;
+  /** Con trỏ trang: `modifiedAt` của file cuối trang trước (ISO); chỉ lấy file sửa trước mốc đó. */
+  before?: string;
 }
 
-/** URL `GET /api/files`: bỏ tham số rỗng, thứ tự cố định spaceId → projectId → kind → limit. */
-export function driveFilesUrl({ spaceId, projectId, kind, limit }: DriveFilesParams): string {
+/** URL `GET /api/files`: bỏ tham số rỗng, thứ tự cố định spaceId → projectId → kind → limit → before. */
+export function driveFilesUrl({ spaceId, projectId, kind, limit, before }: DriveFilesParams): string {
   const entries: [string, string | undefined][] = [
     ["spaceId", spaceId?.trim()],
     ["projectId", projectId?.trim()],
     ["kind", kind],
     ["limit", limit === undefined ? undefined : String(limit)],
+    ["before", before?.trim()],
   ];
   const search = new URLSearchParams(entries.filter((entry): entry is [string, string] => Boolean(entry[1])));
   const query = search.toString();

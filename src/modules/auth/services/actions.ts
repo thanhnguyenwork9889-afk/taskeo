@@ -7,6 +7,8 @@ import { toSafeRedirectPath, withQueryParam } from "@/core/auth/redirect-path";
 import { getApiUserId, isAuthConfigured } from "@/core/auth/session";
 import { GOOGLE_ACCOUNT_ORDER } from "@/core/google/granted-scopes";
 import { GOOGLE_SCOPES, type GoogleScope } from "@/core/google/scopes";
+import type { TokenContext } from "@/core/crypto";
+import { DRIVE_NOTICE_CODE } from "@/shared/utils/drive-notice";
 
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
@@ -78,9 +80,9 @@ export async function connectGoogleDrive(formData: FormData) {
  * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
  * - Không có công tắc ngắt riêng cho Calendar (Google không thu hồi riêng một scope).
  *   `disconnectGoogleDrive` thu hồi **mọi** quyền Google của app, gồm cả Calendar. Công tắc ở
- *   sidebar (modules/auth/components/drive-switch.tsx) ở dạng "ngắt" khi đã cấp drive.file **hoặc**
+ *   sidebar (modules/auth/components/google-switch.tsx) ở dạng "ngắt" khi đã cấp drive.file **hoặc**
  *   calendar.readonly, nên người chỉ bật Calendar từ thẻ lịch vẫn rút lại được ngay trong app;
- *   nhãn và chữ hộp xác nhận theo đúng quyền đang có (drive-status.ts).
+ *   nhãn và chữ hộp xác nhận theo đúng quyền đang có (google-status.ts).
  */
 export async function connectGoogleCalendar(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead]);
@@ -99,12 +101,6 @@ export async function connectGoogleCalendarEvents(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead, GOOGLE_SCOPES.calendarEvents]);
 }
 
-// Mã `?drive=` báo kết quả ngắt kết nối; phải khớp DRIVE_NOTICES ở shared/utils/drive-notice.ts
-// (không import chéo lớp, test khoá literal).
-const DRIVE_NOTICE_DISCONNECTED = "disconnected";
-const DRIVE_NOTICE_DISCONNECTED_LOCAL = "disconnected-local";
-const DRIVE_NOTICE_DISCONNECT_FAILED = "disconnect-failed";
-
 /**
  * Kết quả ngắt kết nối:
  * - "disconnected": đã thu hồi ở Google (hoặc token đã hết hiệu lực / không còn token) và đã xoá DB.
@@ -114,9 +110,9 @@ const DRIVE_NOTICE_DISCONNECT_FAILED = "disconnect-failed";
 type DisconnectOutcome = "disconnected" | "disconnected-local" | "failed";
 
 const DRIVE_NOTICE_BY_OUTCOME: Readonly<Record<DisconnectOutcome, string>> = {
-  disconnected: DRIVE_NOTICE_DISCONNECTED,
-  "disconnected-local": DRIVE_NOTICE_DISCONNECTED_LOCAL,
-  failed: DRIVE_NOTICE_DISCONNECT_FAILED,
+  disconnected: DRIVE_NOTICE_CODE.disconnected,
+  "disconnected-local": DRIVE_NOTICE_CODE.disconnectedLocal,
+  failed: DRIVE_NOTICE_CODE.disconnectFailed,
 };
 
 /** Chỉ lấy tên lỗi; message có thể chứa token hoặc chi tiết nội bộ nên không bao giờ log. */
@@ -125,9 +121,14 @@ function errorName(error: unknown): string {
 }
 
 /** Giải mã token đã lưu; lỗi (đổi khoá, dữ liệu hỏng) trả null và chỉ log tên lỗi. */
-function tryDecrypt(decrypt: (payload: string) => string, encrypted: string, userId: string): string | null {
+function tryDecrypt(
+  decrypt: (payload: string, context: TokenContext) => string,
+  encrypted: string,
+  context: TokenContext,
+  userId: string,
+): string | null {
   try {
-    return decrypt(encrypted);
+    return decrypt(encrypted, context);
   } catch (error: unknown) {
     console.error("[auth/disconnect] Không giải mã được token Google", { userId, error: errorName(error) });
     return null;
@@ -174,11 +175,19 @@ async function revokeAndClearGoogleTokens(userId: string): Promise<DisconnectOut
   const loaded = await loadGoogleAccount(userId);
   if (!loaded?.account) return "failed";
   const { account } = loaded;
-  const [{ prisma }, { selectRevokeToken, revokeGoogleToken, buildDisconnectedAccountUpdate }, { decrypt }] =
+  const [{ prisma }, { selectRevokeTokenColumn, revokeGoogleToken, buildDisconnectedAccountUpdate }, { decrypt }] =
     loaded.modules;
 
-  const encrypted = selectRevokeToken(account);
-  const token = encrypted ? tryDecrypt(decrypt, encrypted, userId) : null;
+  const selected = selectRevokeTokenColumn(account);
+  const encrypted = selected?.encrypted ?? null;
+  const token = selected
+    ? tryDecrypt(
+        decrypt,
+        selected.encrypted,
+        { userId, provider: "google", providerAccountId: account.providerAccountId, column: selected.column },
+        userId,
+      )
+    : null;
   if (token) {
     const result = await revokeGoogleToken(token);
     if (result === "failed") return "failed";

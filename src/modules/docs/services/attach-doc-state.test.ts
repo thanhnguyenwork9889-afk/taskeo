@@ -1,3 +1,4 @@
+import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import { describe, expect, it } from "vitest";
 import { RATE_LIMITED_CODE } from "@/shared/constants/limits";
 import {
@@ -15,7 +16,7 @@ import {
   isAttachBusy,
   PICKER_INVALID_MESSAGE,
 } from "./attach-doc-state";
-import { CREATE_DOC_TIMEOUT_CODE, CreateDocRequestError } from "./create-doc-api";
+import { CreateDocRequestError } from "./create-doc-api";
 import { PickerLoadError } from "./google-picker";
 
 describe("attachDialogState", () => {
@@ -78,13 +79,13 @@ describe("attachErrorMessage", () => {
   });
 
   it("timeout → có thể đã gắn, nhắc xem Tài liệu gần đây", () => {
-    const message = attachErrorMessage(err(0, CREATE_DOC_TIMEOUT_CODE));
+    const message = attachErrorMessage(err(0, API_TIMEOUT_CODE));
     expect(message).toContain("quá lâu");
     expect(message).toContain("Tài liệu gần đây");
   });
 
   it("timeout khi lấy token (status 0, code timeout) → câu quá lâu, không phải câu chung", () => {
-    const message = attachErrorMessage(new CreateDocRequestError("Máy chủ phản hồi quá lâu", 0, CREATE_DOC_TIMEOUT_CODE));
+    const message = attachErrorMessage(new CreateDocRequestError("Máy chủ phản hồi quá lâu", 0, API_TIMEOUT_CODE));
     expect(message).toContain("quá lâu");
     expect(message).not.toBe("Không gắn được tài liệu. Kiểm tra kết nối mạng rồi thử lại.");
   });
@@ -149,7 +150,7 @@ describe("attachButtonLabel", () => {
 
 describe("attachOpenErrorMessage — lỗi trước khi gửi gắn (T066)", () => {
   it.each([
-    ["quá hạn", new CreateDocRequestError("x", 0, CREATE_DOC_TIMEOUT_CODE)],
+    ["quá hạn", new CreateDocRequestError("x", 0, API_TIMEOUT_CODE)],
     ["502", new CreateDocRequestError("x", 502)],
   ])("%s → không nói tài liệu có thể đã được gắn", (_label, error) => {
     expect(attachOpenErrorMessage(error)).toBe(

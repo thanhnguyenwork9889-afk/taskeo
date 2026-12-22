@@ -12,6 +12,9 @@ import type { CalendarDayEvent, CalendarRangeEvent, ISODate } from "@/shared/typ
 /** Số sự kiện tối đa một ô hiển thị; phần còn lại chỉ đếm vào `hiddenCount` (`+N`). */
 export const CELL_EVENT_LIMIT = 3;
 
+/** Hạn hiển thị của cách xem theo ngày (T087): đủ lớn để không bao giờ cắt (trần server là 250 sự kiện). */
+export const DAY_VIEW_EVENT_LIMIT = Number.MAX_SAFE_INTEGER;
+
 /** Một ô ngày của lưới tuần (7 ô) hoặc lưới tháng (42 ô). */
 export interface CalendarCell {
   date: ISODate;

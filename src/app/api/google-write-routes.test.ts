@@ -73,7 +73,7 @@ import { DELETE as unlinkFile } from "./files/[id]/route";
 import { DELETE as deleteProject } from "./projects/[id]/route";
 import { PATCH as patchProject } from "./projects/[id]/route";
 import { POST as createProject } from "./spaces/[id]/projects/route";
-import { DELETE as deleteSpace, PATCH as patchSpace } from "./spaces/[id]/route";
+import { PATCH as patchSpace } from "./spaces/[id]/route";
 import { POST as createSpace } from "./spaces/route";
 import { DELETE as disableCalendar, PUT as enableCalendar } from "./tasks/[id]/calendar/route";
 import { POST as attachTaskFile } from "./tasks/[id]/files/route";
@@ -113,7 +113,6 @@ const ROUTES: ReadonlyArray<readonly [GoogleRouteKey, Call]> = [
   ["DELETE /api/tasks/[id]", (signal) => deleteTask(request("DELETE", signal), context())],
   ["POST /api/spaces", (signal) => createSpace(request("POST", signal, { name: "A" }))],
   ["PATCH /api/spaces/[id]", (signal) => patchSpace(request("PATCH", signal, { name: "A" }), context())],
-  ["DELETE /api/spaces/[id]", (signal) => deleteSpace(request("DELETE", signal), context())],
   [
     "POST /api/spaces/[id]/projects",
     (signal) => createProject(request("POST", signal, { name: "A" }), context()),

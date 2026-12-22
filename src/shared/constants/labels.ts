@@ -106,12 +106,14 @@ export const DOC_KIND_STYLE: Record<DocKind, string> = {
  * tiêu đề trang ("Tuần 10/11 – 16/11/2026") và nhãn khung chờ đều dùng chung một bảng này.
  */
 export const CALENDAR_VIEW_LABEL: Record<CalendarView, string> = {
+  day: "Ngày",
   week: "Tuần",
   month: "Tháng",
 };
 
 /** Nhãn hướng của nút Trước / Sau: "Trước" một mình không nói rõ trước cái gì. */
 export const CALENDAR_DIRECTION_LABEL: Record<CalendarView, { previous: string; next: string }> = {
+  day: { previous: "Ngày trước", next: "Ngày sau" },
   week: { previous: "Tuần trước", next: "Tuần sau" },
   month: { previous: "Tháng trước", next: "Tháng sau" },
 };
@@ -219,3 +221,36 @@ export function tintForColor(color: string): string {
   const match = SPACE_PALETTE.find((entry) => entry.color.toLowerCase() === color.toLowerCase());
   return (match ?? SPACE_PALETTE[0]).tint;
 }
+
+/**
+ * Câu thông báo theo mã `?drive=` (T011 / T012; mã ở `DRIVE_NOTICE_CODE`, `shared/utils/drive-notice.ts`).
+ *
+ * Ba câu cuối nói "quyền Google" chứ không nêu tên Drive: từ T020 người chỉ cấp `calendar.readonly`
+ * cũng ngắt kết nối được, và một câu ghi cứng "Google Drive" sẽ khiến họ tưởng nhắc tới quyền mình
+ * chưa từng cấp. Nguy nhất ở `disconnectedLocal`, nơi câu này là thứ duy nhất dẫn họ ra trang
+ * Google để gỡ phần đồng ý còn treo.
+ */
+export const DRIVE_NOTICE_LABEL = {
+  wrongAccount: "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.",
+  disconnected: "Đã thu hồi quyền Google của Taskeo.",
+  disconnectFailed: "Không thu hồi được quyền Google. Hãy thử lại.",
+  disconnectedLocal:
+    "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
+} as const;
+
+/**
+ * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do
+ * `title.template` của root layout thêm. `/docs` và `/calendar` tự dựng từ `?type=` / `?view=`.
+ */
+/** Tên mục "không lọc theo loại" của trang /docs: nhãn ở sidebar và tiêu đề tab. */
+export const DOCS_LIBRARY_LABEL = "Kho lưu trữ";
+
+export const PAGE_TITLE = {
+  overview: "Tổng quan",
+  tasks: "Công việc",
+  spaces: "Không gian",
+  space: "Không gian",
+  project: "Dự án",
+  login: "Đăng nhập",
+  notFound: "Không tìm thấy trang",
+} as const;

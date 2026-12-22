@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRIVE_NOTICE_PARAM, cleanedLocation, driveNoticeFromParams, internalLocation, searchWithout } from "./drive-notice";
+import { DRIVE_NOTICE_CODE, DRIVE_NOTICE_PARAM, cleanedLocation, driveNoticeFromParams, driveNoticeRedirect, internalLocation, searchWithout } from "./drive-notice";
 
 const WRONG_ACCOUNT_MESSAGE = "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.";
 const DISCONNECTED_MESSAGE = "Đã thu hồi quyền Google của Taskeo.";
@@ -121,5 +121,38 @@ describe("internalLocation", () => {
   it("is the guard cleanedLocation uses", () => {
     const params = new URLSearchParams("type=task&drive=wrong-account");
     expect(cleanedLocation("//evil.com/x", params)).toBe(internalLocation("//evil.com/x", searchWithout(params, DRIVE_NOTICE_PARAM)));
+  });
+});
+
+describe("DRIVE_NOTICE_CODE / driveNoticeRedirect (T126)", () => {
+  // Giá trị literal là hợp đồng với URL đã phát hành (người dùng có thể giữ liên kết cũ): khoá từng mã.
+  it("giữ nguyên bốn mã đã dùng trên URL", () => {
+    expect(DRIVE_NOTICE_CODE).toStrictEqual({
+      wrongAccount: "wrong-account",
+      disconnected: "disconnected",
+      disconnectFailed: "disconnect-failed",
+      disconnectedLocal: "disconnected-local",
+    });
+  });
+
+  it("driveNoticeRedirect dựng /?drive=<mã> cho từng mã", () => {
+    expect(driveNoticeRedirect(DRIVE_NOTICE_CODE.wrongAccount)).toBe("/?drive=wrong-account");
+    expect(driveNoticeRedirect(DRIVE_NOTICE_CODE.disconnectedLocal)).toBe("/?drive=disconnected-local");
+  });
+
+  it.each(Object.values(DRIVE_NOTICE_CODE))("mỗi mã (%s) có câu thông báo khác rỗng và qua được driveNoticeFromParams", (code) => {
+    const params = new URLSearchParams(`drive=${code}`);
+    expect(driveNoticeFromParams(params)).toMatch(/\S/);
+  });
+});
+
+describe("internalLocation · ký tự điều khiển (T126)", () => {
+  // Trình duyệt bỏ \t \n \r khỏi URL: "/\t/evil.com" sẽ thành "//evil.com" (URL ngoài).
+  it.each(["/\t/evil.com", "/\n/evil.com", "/\r/evil.com", "/a\u0000b", "/a\u007fb"])("%j → về /", (pathname) => {
+    expect(internalLocation(pathname, "?q=1")).toBe("/?q=1");
+  });
+
+  it("đường dẫn thường không bị ảnh hưởng", () => {
+    expect(internalLocation("/docs/a b", "")).toBe("/docs/a b");
   });
 });

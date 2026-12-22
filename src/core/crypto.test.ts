@@ -1,7 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TokenDecryptError, decrypt, encrypt, encryptOptional } from "./crypto";
-import { decryptWithKey, encryptWithKey } from "./token-cipher.mts";
+import * as cryptoModule from "./crypto";
+import { TokenDecryptError, type TokenContext } from "./crypto";
+import { decryptWithKey, encryptWithKey, tokenAad } from "./token-cipher.mts";
+
+/** Ngữ cảnh mặc định của các test: một token refresh của một tài khoản Google. */
+const CTX: TokenContext = { userId: "user-1", provider: "google", providerAccountId: "acc-1", column: "refresh_token" };
+const encrypt = (plain: string, context: TokenContext = CTX) => cryptoModule.encrypt(plain, context);
+const decrypt = (payload: string, context: TokenContext = CTX) => cryptoModule.decrypt(payload, context);
+const encryptOptional = (value: string | null | undefined) => cryptoModule.encryptOptional(value, CTX);
+
+const keyBuffer = (key: string): Buffer => Buffer.from(key, "base64");
 
 function makeKey(): string {
   return randomBytes(32).toString("base64");
@@ -52,7 +61,7 @@ describe("crypto", () => {
   });
 
   describe("payload format", () => {
-    it("produces v1:iv:tag:ciphertext with a 12-byte IV and 16-byte tag", () => {
+    it("produces v2:iv:tag:ciphertext with a 12-byte IV and 16-byte tag", () => {
       // Arrange
       const plain = "refresh-token";
 
@@ -62,7 +71,7 @@ describe("crypto", () => {
       // Assert
       expect(parts).toHaveLength(4);
       const [prefix, iv, tag, data] = parts;
-      expect(prefix).toBe("v1");
+      expect(prefix).toBe("v2");
       expect(Buffer.from(iv ?? "", "base64")).toHaveLength(12);
       expect(Buffer.from(tag ?? "", "base64")).toHaveLength(16);
       expect(Buffer.from(data ?? "", "base64").length).toBeGreaterThan(0);
@@ -131,7 +140,7 @@ describe("crypto", () => {
 
     it("throws when the prefix is an unknown version", () => {
       // Arrange
-      const payload = encrypt("token").replace(/^v1:/, "v2:");
+      const payload = encrypt("token").replace(/^v2:/, "v9:");
 
       // Act + Assert
       expect(() => decrypt(payload)).toThrow(TokenDecryptError);
@@ -313,8 +322,8 @@ describe("crypto", () => {
       const payload = encrypt("refresh-token");
 
       // Assert
-      expect(decryptWithKey(payload, keyBuffer(currentKey))).toBe("refresh-token");
-      expect(decryptWithKey(payload, keyBuffer(previousKey))).toBeNull();
+      expect(decryptWithKey(payload, keyBuffer(currentKey), tokenAad(CTX))).toBe("refresh-token");
+      expect(decryptWithKey(payload, keyBuffer(previousKey), tokenAad(CTX))).toBeNull();
     });
 
     it.each([
@@ -373,7 +382,7 @@ describe("crypto", () => {
       const payload = encrypt("token");
 
       // Assert
-      expect(payload.startsWith("v1:")).toBe(true);
+      expect(payload.startsWith("v2:")).toBe(true);
     });
 
     it("thiếu khoá hiện tại vẫn là lỗi cấu hình dù có khoá cũ", () => {
@@ -472,7 +481,7 @@ describe("crypto", () => {
 
     it.each([
       ["thiếu tiền tố", () => encrypt("token").split(":").slice(1).join(":")],
-      ["phiên bản lạ", () => encrypt("token").replace(/^v1:/, "v2:")],
+      ["phiên bản lạ", () => encrypt("token").replace(/^v2:/, "v9:")],
       ["chuỗi rỗng", () => ""],
       ["chuỗi rác", () => "not-a-payload"],
     ])("payload sai định dạng (%s) → TokenDecryptError, message không chứa payload", (_label, build) => {
@@ -548,8 +557,94 @@ describe("crypto", () => {
 
       // Assert
       expect(result).not.toBeNull();
-      expect(result?.startsWith("v1:")).toBe(true);
+      expect(result?.startsWith("v2:")).toBe(true);
       expect(decrypt(result ?? "")).toBe(plain);
     });
   });
+
+  describe("định dạng v2 gắn ngữ cảnh AAD (T086)", () => {
+    it("ciphertext chép sang tài khoản khác, cột khác hoặc nhà cung cấp khác thì không giải được", () => {
+      const payload = encrypt("secret");
+
+      expect(() => decrypt(payload, { ...CTX, providerAccountId: "acc-2" })).toThrow(TokenDecryptError);
+      expect(() => decrypt(payload, { ...CTX, column: "access_token" })).toThrow(TokenDecryptError);
+      expect(() => decrypt(payload, { ...CTX, provider: "github" })).toThrow(TokenDecryptError);
+      expect(decrypt(payload)).toBe("secret");
+    });
+
+    it("các trường ngữ cảnh không lẫn vào nhau qua dấu phân cách", () => {
+      const a = encrypt("secret", { userId: "user-1", provider: "a", providerAccountId: "b:refresh_token", column: "id_token" });
+      expect(() => decrypt(a, { userId: "user-1", provider: "a:b", providerAccountId: "refresh_token", column: "id_token" })).toThrow(
+        TokenDecryptError,
+      );
+    });
+
+    it("payload v1 cũ (không có AAD) vẫn giải được với mọi ngữ cảnh, và được nhận ra là legacy", () => {
+      const key = process.env.TOKEN_ENCRYPTION_KEY ?? "";
+      const legacy = encryptWithKey("old-token", keyBuffer(key));
+
+      expect(legacy.startsWith("v1:")).toBe(true);
+      expect(decrypt(legacy)).toBe("old-token");
+      expect(decrypt(legacy, { ...CTX, providerAccountId: "acc-khác" })).toBe("old-token");
+      expect(cryptoModule.isLegacyPayload(legacy)).toBe(true);
+      expect(cryptoModule.isLegacyPayload(encrypt("x"))).toBe(false);
+      expect(cryptoModule.isLegacyPayload("rác")).toBe(false);
+    });
+
+    it("khoá cũ (PREVIOUS) giải được cả v1 lẫn v2 đúng ngữ cảnh", () => {
+      const oldKey = makeKey();
+      const newKey = makeKey();
+      const v1 = encryptWithKey("a", keyBuffer(oldKey));
+      const v2 = encryptWithKey("b", keyBuffer(oldKey), tokenAad(CTX));
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY", newKey);
+      vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", oldKey);
+
+      expect(decrypt(v1)).toBe("a");
+      expect(decrypt(v2)).toBe("b");
+      expect(() => decrypt(v2, { ...CTX, column: "id_token" })).toThrow(TokenDecryptError);
+    });
+
+    it("v2 thiếu AAD (gọi thấp cấp) không giải được; tag / AAD bị sửa không giải được", () => {
+      const key = keyBuffer(process.env.TOKEN_ENCRYPTION_KEY ?? "");
+      const v2 = encryptWithKey("s", key, "aad-1");
+      expect(decryptWithKey(v2, key)).toBeNull();
+      expect(decryptWithKey(v2, key, "aad-2")).toBeNull();
+      expect(decryptWithKey(v2, key, "aad-1")).toBe("s");
+      expect(decryptWithKey(`${v2}:thừa`, key, "aad-1")).toBeNull();
+    });
+  });
+
+  describe("userId trong AAD và cờ từ chối v1 (T086)", () => {
+    it("đổi chủ sở hữu dòng Account (userId khác) thì không giải được", () => {
+      const payload = encrypt("secret");
+      expect(() => decrypt(payload, { ...CTX, userId: "user-ke-tan-cong" })).toThrow(TokenDecryptError);
+      expect(decrypt(payload)).toBe("secret");
+    });
+
+    it("TOKEN_REJECT_LEGACY_V1=1: v1 bị từ chối dù đúng khoá, v2 vẫn giải được; không đặt thì v1 vẫn đọc được", () => {
+      const key = keyBuffer(process.env.TOKEN_ENCRYPTION_KEY ?? "");
+      const legacy = encryptWithKey("cũ", key);
+      expect(decrypt(legacy)).toBe("cũ");
+
+      vi.stubEnv("TOKEN_REJECT_LEGACY_V1", "1");
+      expect(() => decrypt(legacy)).toThrow(TokenDecryptError);
+      expect(decrypt(encrypt("mới"))).toBe("mới");
+
+      vi.stubEnv("TOKEN_REJECT_LEGACY_V1", "0");
+      expect(decrypt(legacy)).toBe("cũ");
+    });
+
+    it("v1 bị từ chối cũng không lộ payload trong message", () => {
+      vi.stubEnv("TOKEN_REJECT_LEGACY_V1", "1");
+      const legacy = encryptWithKey("cũ", keyBuffer(process.env.TOKEN_ENCRYPTION_KEY ?? ""));
+      let message = "";
+      try {
+        decrypt(legacy);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).not.toContain(legacy);
+    });
+  });
 });
+

@@ -25,8 +25,8 @@ function withEncryptedTokens(adapter: Adapter): Adapter {
  * Auth.js chỉ ghi bảng Account ở lần đăng nhập đầu (linkAccount). Khi đăng nhập lại với
  * prompt=consent, Google cấp token mới; lưu lại (đã mã hoá) để refresh token không bị cũ.
  */
-async function persistReSignInTokens(account: Account | null) {
-  const data = buildReSignInTokenUpdate(account);
+async function persistReSignInTokens(account: Account | null, userId: string) {
+  const data = buildReSignInTokenUpdate(account, userId);
   if (!account || !data) return;
   try {
     await prisma.account.update({
@@ -44,7 +44,8 @@ async function persistReSignInTokens(account: Account | null) {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: withEncryptedTokens(PrismaAdapter(prisma)),
   events: {
-    signIn: ({ account, isNewUser }) => (isNewUser ? undefined : persistReSignInTokens(account ?? null)),
+    signIn: ({ user, account, isNewUser }) =>
+      isNewUser || !user.id ? undefined : persistReSignInTokens(account ?? null, user.id),
   },
   session: { strategy: "database" },
   callbacks: {

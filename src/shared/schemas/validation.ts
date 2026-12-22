@@ -237,9 +237,36 @@ export const LIST_ACTIVITIES_QUERY_KEYS = ["limit", "from"] as const;
 
 export type ListActivitiesQuery = z.infer<typeof listActivitiesQuerySchema>;
 
+/**
+ * Query của `GET /api/tasks/stats` (T088). Cả hai tham số bắt buộc: `today` (`YYYY-MM-DD` có thật, cùng luật
+ * hạn dự án) để tính quá hạn theo ngày của thiết bị, `from` (ISO 8601 có múi giờ) là đầu cửa sổ biểu đồ.
+ * Không strict: key lạ bị bỏ qua.
+ */
+export const taskStatsQuerySchema = z.object({
+  today: calendarDateSchema,
+  from: z.iso
+    .datetime({ offset: true, message: "from phải là mốc thời gian ISO 8601 có múi giờ" })
+    .transform((value) => new Date(value)),
+});
+
+/** Danh sách key query mà `GET /api/tasks/stats` đọc. */
+export const TASK_STATS_QUERY_KEYS = ["today", "from"] as const;
+
+export type TaskStatsQuery = z.infer<typeof taskStatsQuerySchema>;
+
 /** Số file mặc định / tối đa mà `GET /api/files` trả. */
 export const FILE_LIST_DEFAULT = 20;
 export const FILE_LIST_MAX = 100;
+
+/**
+ * Con trỏ trang của `GET /api/files` (T084): chỉ lấy file có `modifiedTime` **trước** mốc này (ISO 8601 có múi
+ * giờ). Chuẩn hoá về UTC để dựng `q` của Drive; rỗng → `undefined`.
+ */
+const filesBeforeSchema = emptyToUndefined(
+  z.iso
+    .datetime({ offset: true, message: "before phải là mốc thời gian ISO 8601 có múi giờ" })
+    .transform((value) => new Date(value).toISOString()),
+);
 
 /** Query liệt kê file Drive. Không strict: key lạ bị bỏ qua. `spaceId` và `projectId` không dùng cùng lúc. */
 export const listFilesQuerySchema = z
@@ -248,6 +275,7 @@ export const listFilesQuerySchema = z
     projectId: emptyToUndefined(entityIdSchema),
     kind: emptyToUndefined(docKindSchema),
     limit: queryLimitSchema(FILE_LIST_MAX, FILE_LIST_DEFAULT),
+    before: filesBeforeSchema,
   })
   .refine((query) => !(query.spaceId && query.projectId), {
     message: "Chỉ lọc theo spaceId hoặc projectId, không dùng cùng lúc",
@@ -255,7 +283,7 @@ export const listFilesQuerySchema = z
   });
 
 /** Danh sách key query mà `GET /api/files` đọc. */
-export const LIST_FILES_QUERY_KEYS = ["spaceId", "projectId", "kind", "limit"] as const;
+export const LIST_FILES_QUERY_KEYS = ["spaceId", "projectId", "kind", "limit", "before"] as const;
 
 export type ListFilesQuery = z.infer<typeof listFilesQuerySchema>;
 

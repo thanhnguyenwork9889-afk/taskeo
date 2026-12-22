@@ -51,12 +51,15 @@ vi.mock("next/server", () => ({ after: nextServer.after }));
 vi.mock("@/core/db", () => ({ prisma: db }));
 vi.mock("googleapis", () => ({ google: { auth: { OAuth2: fake.FakeOAuth2 } } }));
 
-import { TokenDecryptError, decrypt, encrypt } from "@/core/crypto";
+import { TokenDecryptError, decrypt, encrypt, type TokenColumn, type TokenContext } from "@/core/crypto";
+import { encryptWithKey } from "@/core/token-cipher.mts";
 import { GOOGLE_HTTP_TIMEOUT_MS, GoogleNotConnectedError, getGoogleAuth } from "./client";
 import { buildDisconnectedAccountUpdate } from "./revoke";
 
 const USER = "user-1";
 const PROVIDER_ACCOUNT_ID = "google-sub-123";
+/** Ngữ cảnh AAD của token Google đã lưu (T086). */
+const ctx = (column: TokenColumn): TokenContext => ({ userId: USER, provider: "google", providerAccountId: PROVIDER_ACCOUNT_ID, column });
 const ACCESS = "ya29.access-plain";
 const REFRESH = "1//refresh-plain";
 const EXPIRES_AT = 1_800_000_000;
@@ -73,11 +76,14 @@ function tokensHandler(): TokensHandler {
   return handler;
 }
 
-function accountRow(overrides: Record<string, unknown> = {}) {
+function accountRow(overrides: Record<string, unknown> = {}, userId: string = USER) {
+  const providerAccountId = typeof overrides.providerAccountId === "string" ? overrides.providerAccountId : PROVIDER_ACCOUNT_ID;
+  // Token đã lưu gắn AAD của đúng tài khoản + cột (T086): tài khoản khác thì ciphertext khác ngữ cảnh.
+  const context = (column: TokenColumn): TokenContext => ({ userId, provider: "google", providerAccountId, column });
   return {
-    providerAccountId: PROVIDER_ACCOUNT_ID,
-    access_token: encrypt(ACCESS),
-    refresh_token: encrypt(REFRESH),
+    providerAccountId,
+    access_token: encrypt(ACCESS, context("access_token")),
+    refresh_token: encrypt(REFRESH, context("refresh_token")),
     expires_at: EXPIRES_AT,
     ...overrides,
   };
@@ -203,7 +209,7 @@ describe("getGoogleAuth", () => {
     db.account.findFirst.mockResolvedValue(accountRow());
     await getGoogleAuth(USER);
     const first = lastClient();
-    db.account.findFirst.mockResolvedValue(accountRow({ providerAccountId: "google-sub-456" }));
+    db.account.findFirst.mockResolvedValue(accountRow({ providerAccountId: "google-sub-456" }, "user-2"));
     await getGoogleAuth("user-2");
     const second = lastClient();
 
@@ -227,9 +233,80 @@ describe("getGoogleAuth", () => {
   });
 });
 
-describe("sự kiện tokens", () => {
-  beforeEach(() => {
+describe("nâng token v1 lên v2 khi dùng (T086)", () => {
+  function legacyRow() {
+    const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? "", "base64");
+    return {
+      providerAccountId: PROVIDER_ACCOUNT_ID,
+      access_token: encryptWithKey(ACCESS, key),
+      refresh_token: encryptWithKey(REFRESH, key),
+      expires_at: EXPIRES_AT,
+    };
+  }
+
+  it("token v1 vẫn dùng được, và được ghi lại thành v2 có điều kiện theo đúng ciphertext đã đọc", async () => {
+    const row = legacyRow();
+    db.account.findFirst.mockResolvedValue(row);
+    db.account.updateMany.mockResolvedValue({ count: 1 });
+
+    await getGoogleAuth(USER);
+    expect(lastClient().setCredentials).toHaveBeenCalledWith(expect.objectContaining({ access_token: ACCESS, refresh_token: REFRESH }));
+    expect(nextServer.after).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
+
+    const { where, data } = db.account.updateMany.mock.calls[0]![0] as {
+      where: Record<string, unknown>;
+      data: Record<string, string>;
+    };
+    expect(where).toEqual({
+      provider: "google",
+      providerAccountId: PROVIDER_ACCOUNT_ID,
+      refresh_token: row.refresh_token,
+      access_token: row.access_token,
+    });
+    expect(data.refresh_token).toMatch(/^v2:/);
+    expect(data.access_token).toMatch(/^v2:/);
+    expect(decrypt(data.refresh_token!, ctx("refresh_token"))).toBe(REFRESH);
+    expect(decrypt(data.access_token!, ctx("access_token"))).toBe(ACCESS);
+  });
+
+  it("chỉ nâng cột còn v1: access v2 giữ nguyên, refresh v1 được nâng", async () => {
+    const legacy = legacyRow();
+    db.account.findFirst.mockResolvedValue({ ...legacy, access_token: encrypt(ACCESS, ctx("access_token")) });
+    db.account.updateMany.mockResolvedValue({ count: 1 });
+
+    await getGoogleAuth(USER);
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
+
+    const { data } = db.account.updateMany.mock.calls[0]![0] as { data: Record<string, string> };
+    expect(Object.keys(data)).toEqual(["refresh_token"]);
+  });
+
+  it("token đã là v2 → không đăng ký việc nâng cấp, không ghi DB", async () => {
     db.account.findFirst.mockResolvedValue(accountRow());
+    await getGoogleAuth(USER);
+    expect(nextServer.after).not.toHaveBeenCalled();
+    expect(db.account.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("ghi nâng cấp lỗi → getGoogleAuth vẫn trả client, lỗi chỉ được log tên", async () => {
+    db.account.findFirst.mockResolvedValue(legacyRow());
+    db.account.updateMany.mockRejectedValue(new Error("DB hỏng, bí mật"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(getGoogleAuth(USER)).resolves.toBeDefined();
+    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalled());
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("bí mật");
+  });
+});
+
+describe("sự kiện tokens", () => {
+  let storedRefresh = "";
+
+  beforeEach(() => {
+    const row = accountRow();
+    storedRefresh = row.refresh_token;
+    db.account.findFirst.mockResolvedValue(row);
     db.account.updateMany.mockResolvedValue({ count: 1 });
   });
 
@@ -246,14 +323,15 @@ describe("sự kiện tokens", () => {
     await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
 
     const { where, data } = lastUpdateArgs();
+    // Ghim theo ciphertext refresh_token đã đọc (T086): ngắt kết nối / kết nối lại giữa chừng thì không ghi.
     expect(where).toEqual({
       provider: "google",
       providerAccountId: PROVIDER_ACCOUNT_ID,
-      refresh_token: { not: null },
+      refresh_token: storedRefresh,
     });
     expect(typeof data.access_token).toBe("string");
-    expect(data.access_token as string).toMatch(/^v1:/);
-    expect(decrypt(data.access_token as string)).toBe("ya29.new-access");
+    expect(data.access_token as string).toMatch(/^v2:/);
+    expect(decrypt(data.access_token as string, ctx("access_token"))).toBe("ya29.new-access");
     expect(data.expires_at).toBe(1_900_000_000);
   });
 
@@ -281,9 +359,23 @@ describe("sự kiện tokens", () => {
     await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
 
     const { data } = lastUpdateArgs();
-    expect(data.refresh_token as string).toMatch(/^v1:/);
-    expect(decrypt(data.refresh_token as string)).toBe("1//new-refresh");
+    expect(data.refresh_token as string).toMatch(/^v2:/);
+    expect(decrypt(data.refresh_token as string, ctx("refresh_token"))).toBe("1//new-refresh");
     expect(data.scope).toBe("openid email profile");
+  });
+
+  it("refresh_token xoay vòng: lần ghi sau ghim theo ciphertext mới ghi thành công, không theo bản đã đọc lúc đầu (T086)", async () => {
+    await getGoogleAuth(USER);
+
+    tokensHandler()({ refresh_token: "1//rotated", access_token: "ya29.one", expiry_date: 1_900_000_000_000 });
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
+    const first = db.account.updateMany.mock.calls[0]![0] as { where: { refresh_token: string }; data: { refresh_token: string } };
+    expect(first.where.refresh_token).toBe(storedRefresh);
+
+    tokensHandler()({ access_token: "ya29.two", expiry_date: 1_900_000_100_000 });
+    await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(2));
+    const second = db.account.updateMany.mock.calls[1]![0] as { where: { refresh_token: string } };
+    expect(second.where.refresh_token).toBe(first.data.refresh_token);
   });
 
   it("0 dòng được cập nhật (đã ngắt Drive): không ném, không log", async () => {
@@ -309,7 +401,7 @@ describe("sự kiện tokens", () => {
     await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(lastUpdateArgs().where).toMatchObject({ refresh_token: { not: null } });
+    expect(lastUpdateArgs().where).toMatchObject({ refresh_token: storedRefresh });
     expect(errorSpy).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
     expect(logSpy).not.toHaveBeenCalled();
@@ -614,7 +706,7 @@ describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
   it("client khác (user khác) xoá riêng, theo đúng dòng Account của nó", async () => {
     await getGoogleAuth(USER);
     const handlerA = rejected();
-    const rowB = accountRow({ providerAccountId: "google-sub-456" });
+    const rowB = accountRow({ providerAccountId: "google-sub-456" }, "user-2");
     db.account.findFirst.mockResolvedValue(rowB);
     await getGoogleAuth("user-2");
     const handlerB = rejected();

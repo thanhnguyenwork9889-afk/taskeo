@@ -13,7 +13,7 @@ const DB_DELAY_MS = 16_000;
 const mocks = vi.hoisted(() => ({
   db: {
     task: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
-    space: { findFirst: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
+    space: { findFirst: vi.fn(), update: vi.fn() },
     project: { findFirst: vi.fn(), updateMany: vi.fn() },
     activity: { createMany: vi.fn() },
     $transaction: vi.fn(),
@@ -39,7 +39,7 @@ vi.mock("@/core/google/drive-folder-lifecycle", () => ({
 }));
 
 import { PATCH as patchProject } from "./projects/[id]/route";
-import { DELETE as deleteSpace, PATCH as patchSpace } from "./spaces/[id]/route";
+import { PATCH as patchSpace } from "./spaces/[id]/route";
 import { DELETE as deleteTask, PATCH as patchTask } from "./tasks/[id]/route";
 
 const context = { params: Promise.resolve({ id: "id_1" }) };
@@ -107,23 +107,9 @@ describe("DB chậm không cắt bước dọn Google", () => {
     expect(waited).toEqual([["delete-event", 4_000]]);
   });
 
-  it("DELETE /api/spaces/[id]: gỡ thư mục được đủ 10 s, xoá sự kiện đủ 4 s", async () => {
-    mocks.db.task.findMany.mockImplementation(slow([{ id: "t1", calendarEventId: "event1" }]));
-    mocks.db.space.delete.mockImplementation(slow({ name: "S", driveFolderId: "f1" }));
-
-    const response = await finish(deleteSpace(request("DELETE"), context));
-
-    expect(response.status).toBe(204);
-    expect(waited).toEqual([
-      ["detach-folder", 10_000],
-      ["delete-event", 4_000],
-    ]);
-  });
-
   it("PATCH /api/spaces/[id]: đổi tên thư mục vẫn được đủ 10 s", async () => {
-    mocks.db.space.findFirst.mockImplementation(slow({ ...space }));
-    mocks.db.space.findFirst.mockImplementationOnce(slow({ name: "Cũ" }));
-    mocks.db.space.updateMany.mockImplementation(slow({ count: 1 }));
+    mocks.db.space.findFirst.mockImplementation(slow({ name: "Cũ" }));
+    mocks.db.space.update.mockImplementation(slow({ ...space }));
 
     const response = await finish(patchSpace(request("PATCH", { name: "Mới" }), context));
 

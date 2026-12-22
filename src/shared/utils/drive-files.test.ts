@@ -186,6 +186,19 @@ describe("buildDriveFilesQuery", () => {
     expect(buildDriveFilesQuery({})).toContain(`or mimeType='${SHORTCUT_MIME}')`);
   });
 
+  it("adds a modifiedTime cursor after the other clauses (T084)", () => {
+    expect(buildDriveFilesQuery({ modifiedBefore: "2026-12-01T03:00:00.000Z" })).toBe(
+      `${ALL_KINDS} and trashed=false and modifiedTime < '2026-12-01T03:00:00.000Z'`,
+    );
+    expect(buildDriveFilesQuery({ parentIds: ["a"], modifiedBefore: "2026-12-01T03:00:00.000Z" })).toBe(
+      `${ALL_KINDS} and trashed=false and modifiedTime < '2026-12-01T03:00:00.000Z' and ('a' in parents)`,
+    );
+  });
+
+  it("escapes the cursor value", () => {
+    expect(buildDriveFilesQuery({ modifiedBefore: "x' or name contains 'y" })).toContain("modifiedTime < 'x\\' or name contains \\'y'");
+  });
+
   it("ignores an empty parent list", () => {
     expect(buildDriveFilesQuery({ parentIds: [] })).toBe(`${ALL_KINDS} and trashed=false`);
   });

@@ -357,79 +357,101 @@ describe("migration-safety", () => {
   });
 
   describe("parseAllowMarker", () => {
-    it("có dòng đánh dấu kèm lý do", () => {
-      const sql = '-- taskeo:allow-destructive   Xoá cột Task.legacyNote, code thôi dùng từ T050  \nALTER TABLE "Task" DROP COLUMN "legacyNote";';
-      expect(parseAllowMarker(sql)).toEqual({ present: true, reason: "Xoá cột Task.legacyNote, code thôi dùng từ T050" });
+    const entry = (kinds: readonly UnsafeKind[] | "all", reason: string) => ({ kinds, reason });
+
+    it("dòng đánh dấu nêu loại và lý do", () => {
+      const sql =
+        '-- taskeo:allow-destructive   drop_column:   Xoá cột Task.legacyNote, code thôi dùng từ T050  \nALTER TABLE "Task" DROP COLUMN "legacyNote";';
+      expect(parseAllowMarker(sql)).toEqual({
+        present: true,
+        entries: [entry(["drop_column"], "Xoá cột Task.legacyNote, code thôi dùng từ T050")],
+      });
     });
 
-    it("dòng đánh dấu thiếu lý do", () => {
-      expect(parseAllowMarker("-- taskeo:allow-destructive\nDROP TABLE x;")).toEqual({ present: true, reason: "" });
-      expect(parseAllowMarker("--taskeo:allow-destructive   \nDROP TABLE x;")).toEqual({ present: true, reason: "" });
+    it("nhiều loại trong một dòng, và `all` cho mọi loại", () => {
+      expect(parseAllowMarker("-- taskeo:allow-destructive drop_column , rename: gộp\nX;").entries).toEqual([
+        entry(["drop_column", "rename"], "gộp"),
+      ]);
+      expect(parseAllowMarker("-- taskeo:allow-destructive all: dọn lớn\nX;").entries).toEqual([entry("all", "dọn lớn")]);
+    });
+
+    it.each([
+      ["thiếu cả loại và lý do", "-- taskeo:allow-destructive\nDROP TABLE x;"],
+      ["chỉ có lý do, không nêu loại (cú pháp cũ)", "-- taskeo:allow-destructive Xoá cột legacy\nDROP TABLE x;"],
+      ["có loại nhưng thiếu lý do", "-- taskeo:allow-destructive drop_table:\nDROP TABLE x;"],
+      ["có loại, dấu hai chấm, lý do toàn khoảng trắng", "-- taskeo:allow-destructive drop_table:   \nDROP TABLE x;"],
+      ["loại không có trong danh sách", "-- taskeo:allow-destructive drop_everything: lý do\nDROP TABLE x;"],
+      ["một loại lạ lẫn trong danh sách", "-- taskeo:allow-destructive drop_table, bogus: lý do\nDROP TABLE x;"],
+      ["`all` lẫn với loại khác", "-- taskeo:allow-destructive all, rename: lý do\nDROP TABLE x;"],
+    ])("sai cú pháp (%s) → present, không có entry nào", (_label, sql) => {
+      expect(parseAllowMarker(sql)).toEqual({ present: true, entries: [] });
     });
 
     it("không có dòng đánh dấu", () => {
-      expect(parseAllowMarker("DROP TABLE x;")).toEqual({ present: false, reason: "" });
-      expect(parseAllowMarker("-- taskeo:allow-destructive-later lý do\nDROP TABLE x;")).toEqual({ present: false, reason: "" });
-      expect(parseAllowMarker("SELECT 1; -- taskeo:allow-destructive lý do không ở đầu dòng")).toEqual({
+      expect(parseAllowMarker("DROP TABLE x;")).toEqual({ present: false, entries: [] });
+      expect(parseAllowMarker("-- taskeo:allow-destructive-later drop_table: lý do\nDROP TABLE x;")).toEqual({
         present: false,
-        reason: "",
+        entries: [],
+      });
+      expect(parseAllowMarker("SELECT 1; -- taskeo:allow-destructive drop_table: lý do không ở đầu dòng")).toEqual({
+        present: false,
+        entries: [],
       });
     });
 
     it("chỉ nhận comment -- thật đứng đầu dòng (có thể thụt lề)", () => {
-      expect(parseAllowMarker("   \t-- taskeo:allow-destructive lý do\nDROP TABLE x;")).toEqual({
+      expect(parseAllowMarker("   \t-- taskeo:allow-destructive drop_table: lý do\nDROP TABLE x;")).toEqual({
         present: true,
-        reason: "lý do",
+        entries: [entry(["drop_table"], "lý do")],
       });
     });
 
     it.each([
-      ["trong comment khối", "/*\n-- taskeo:allow-destructive lý do\n*/\nDROP TABLE x;"],
-      ["trong comment khối lồng nhau", "/* a /* b */\n-- taskeo:allow-destructive lý do\n*/\nDROP TABLE x;"],
-      ["trong chuỗi '…'", "INSERT INTO t VALUES ('\n-- taskeo:allow-destructive lý do\n');\nDROP TABLE x;"],
-      ["trong tên \"…\"", 'CREATE TABLE "\n-- taskeo:allow-destructive lý do\n" (id int);\nDROP TABLE x;'],
-      ["trong thân $$", "DO $$\n-- taskeo:allow-destructive lý do\nBEGIN DROP TABLE x; END $$;"],
-      ["trong thân $tag$", "DO $t$\n  -- taskeo:allow-destructive lý do\nBEGIN DROP TABLE x; END $t$;"],
-      ["sau comment khối trên cùng dòng", "/* x */ -- taskeo:allow-destructive lý do\nDROP TABLE x;"],
+      ["trong comment khối", "/*\n-- taskeo:allow-destructive drop_table: lý do\n*/\nDROP TABLE x;"],
+      ["trong comment khối lồng nhau", "/* a /* b */\n-- taskeo:allow-destructive drop_table: lý do\n*/\nDROP TABLE x;"],
+      ["trong chuỗi '…'", "INSERT INTO t VALUES ('\n-- taskeo:allow-destructive drop_table: lý do\n');\nDROP TABLE x;"],
+      ["trong tên \"…\"", 'CREATE TABLE "\n-- taskeo:allow-destructive drop_table: lý do\n" (id int);\nDROP TABLE x;'],
+      ["trong thân $$", "DO $$\n-- taskeo:allow-destructive drop_table: lý do\nBEGIN DROP TABLE x; END $$;"],
+      ["trong thân $tag$", "DO $t$\n  -- taskeo:allow-destructive drop_table: lý do\nBEGIN DROP TABLE x; END $t$;"],
+      ["sau comment khối trên cùng dòng", "/* x */ -- taskeo:allow-destructive drop_table: lý do\nDROP TABLE x;"],
     ])("đánh dấu %s không được tính", (_label, sql) => {
-      expect(parseAllowMarker(sql)).toEqual({ present: false, reason: "" });
+      expect(parseAllowMarker(sql)).toEqual({ present: false, entries: [] });
       expect(checkMigrations([{ name: "m1", sql }]).ok).toBe(false);
     });
 
-    it("nhiều dòng đánh dấu: lấy lý do không rỗng đầu tiên", () => {
-      const sql = "-- taskeo:allow-destructive\n-- taskeo:allow-destructive lý do thật\nDROP TABLE x;";
-      expect(parseAllowMarker(sql)).toEqual({ present: true, reason: "lý do thật" });
+    it("nhiều dòng đánh dấu: gom các dòng hợp lệ, bỏ dòng sai", () => {
+      const sql = "-- taskeo:allow-destructive\n-- taskeo:allow-destructive drop_table: lý do thật\nDROP TABLE x;";
+      expect(parseAllowMarker(sql)).toEqual({ present: true, entries: [entry(["drop_table"], "lý do thật")] });
     });
 
     it("\\r đơn lẻ cũng bắt đầu dòng mới (R17)", () => {
-      expect(parseAllowMarker("SELECT 1;\r-- taskeo:allow-destructive lý do\rDROP TABLE x;")).toEqual({
-        present: true,
-        reason: "lý do",
-      });
-      const sql = "-- taskeo:allow-destructive lý do\rDROP TABLE x;";
-      expect(checkMigrations([{ name: "m1", sql }]).allowed.map((entry) => entry.reason)).toEqual(["lý do"]);
+      expect(parseAllowMarker("SELECT 1;\r-- taskeo:allow-destructive drop_table: lý do\rDROP TABLE x;").entries).toEqual([
+        entry(["drop_table"], "lý do"),
+      ]);
+      const sql = "-- taskeo:allow-destructive drop_table: lý do\rDROP TABLE x;";
+      expect(checkMigrations([{ name: "m1", sql }]).allowed.map((item) => item.reason)).toEqual(["lý do"]);
     });
 
     it("chấp nhận xuống dòng CRLF", () => {
-      expect(parseAllowMarker("-- taskeo:allow-destructive lý do\r\nDROP TABLE x;\r\n")).toEqual({
-        present: true,
-        reason: "lý do",
-      });
+      expect(parseAllowMarker("-- taskeo:allow-destructive drop_table: lý do\r\nDROP TABLE x;\r\n").entries).toEqual([
+        entry(["drop_table"], "lý do"),
+      ]);
       expect(kinds('-- x\r\nALTER TABLE "T" DROP "a";\r\n')).toEqual(["drop_column"]);
     });
   });
 
   describe("checkMigrations", () => {
     const drop = 'ALTER TABLE "Task" DROP COLUMN "legacyNote";';
+    const mark = (kinds: string, sql: string) => `-- taskeo:allow-destructive ${kinds}: lý do\n${sql}`;
 
     it("migration an toàn → ok", () => {
       const result = checkMigrations([{ name: "20260101000000_safe", sql: 'CREATE TABLE "A" ("id" TEXT);' }]);
       expect(result).toEqual({ ok: true, problems: [], allowed: [] });
     });
 
-    it("câu nguy hiểm có đánh dấu kèm lý do → ok, ghi vào allowed", () => {
+    it("câu nguy hiểm có đánh dấu đúng loại kèm lý do → ok, ghi vào allowed", () => {
       const result = checkMigrations([
-        { name: "20260101000000_drop_legacy", sql: `-- taskeo:allow-destructive code thôi dùng từ T050\n${drop}` },
+        { name: "20260101000000_drop_legacy", sql: `-- taskeo:allow-destructive drop_column: code thôi dùng từ T050\n${drop}` },
       ]);
       expect(result.ok).toBe(true);
       expect(result.problems).toEqual([]);
@@ -454,10 +476,43 @@ describe("migration-safety", () => {
       ]);
     });
 
-    it("đánh dấu thiếu lý do → problem marker_without_reason", () => {
-      const result = checkMigrations([{ name: "m1", sql: `-- taskeo:allow-destructive\n${drop}` }]);
+    it.each([
+      ["thiếu loại và lý do", "-- taskeo:allow-destructive"],
+      ["cú pháp cũ: chỉ có lý do", "-- taskeo:allow-destructive code thôi dùng"],
+      ["thiếu lý do", "-- taskeo:allow-destructive drop_column:"],
+      ["loại lạ", "-- taskeo:allow-destructive drop_stuff: lý do"],
+    ])("đánh dấu sai cú pháp (%s) → problem marker_invalid", (_label, marker) => {
+      const result = checkMigrations([{ name: "m1", sql: `${marker}\n${drop}` }]);
       expect(result.ok).toBe(false);
-      expect(result.problems.map((problem) => problem.reason)).toEqual(["marker_without_reason"]);
+      expect(result.problems.map((problem) => problem.reason)).toEqual(["marker_invalid"]);
+    });
+
+    // R9 (T126): đánh dấu cho một loại không cho qua loại khác trong cùng file.
+    it("đánh dấu drop_column KHÔNG cho qua DROP TABLE cùng file → kind_not_covered, chỉ liệt kê câu chưa được phép", () => {
+      const result = checkMigrations([{ name: "m1", sql: mark("drop_column", `${drop}\nDROP TABLE "Old";`) }]);
+      expect(result.ok).toBe(false);
+      expect(result.allowed).toEqual([]);
+      expect(result.problems).toEqual([
+        { name: "m1", reason: "kind_not_covered", findings: [{ kind: "drop_table", excerpt: 'DROP TABLE "Old"' }] },
+      ]);
+    });
+
+    it("nêu tên đủ hai loại (một dòng hoặc hai dòng) → ok", () => {
+      const both = `${drop}\nDROP TABLE "Old";`;
+      expect(checkMigrations([{ name: "m1", sql: mark("drop_column, drop_table", both) }]).ok).toBe(true);
+      const twoLines = `-- taskeo:allow-destructive drop_column: lý do một\n-- taskeo:allow-destructive drop_table: lý do hai\n${both}`;
+      const result = checkMigrations([{ name: "m1", sql: twoLines }]);
+      expect(result.ok).toBe(true);
+      expect(result.allowed[0]?.reason).toBe("lý do một; lý do hai");
+    });
+
+    it("`all` cho qua mọi loại", () => {
+      expect(checkMigrations([{ name: "m1", sql: mark("all", `${drop}\nDROP TABLE "Old";\nTRUNCATE "A";`) }]).ok).toBe(true);
+    });
+
+    it("lý do trong allowed chỉ gồm các dòng đánh dấu thật sự được dùng", () => {
+      const sql = `-- taskeo:allow-destructive truncate: không dùng tới\n-- taskeo:allow-destructive drop_column: xoá cột\n${drop}`;
+      expect(checkMigrations([{ name: "m1", sql }]).allowed[0]?.reason).toBe("xoá cột");
     });
 
     it("dòng đánh dấu trên migration an toàn không gây lỗi", () => {
@@ -466,7 +521,7 @@ describe("migration-safety", () => {
 
     it("kiểm từng migration riêng: đánh dấu ở migration này không cho phép migration khác", () => {
       const result = checkMigrations([
-        { name: "m1", sql: `-- taskeo:allow-destructive lý do\n${drop}` },
+        { name: "m1", sql: mark("drop_column", drop) },
         { name: "m2", sql: "TRUNCATE a;" },
       ]);
       expect(result.ok).toBe(false);
@@ -492,7 +547,7 @@ describe("migration-safety", () => {
   });
 
   describe("formatProblems", () => {
-    it("in tên thư mục, loại câu lệnh, đoạn trích và cách đánh dấu", () => {
+    it("in tên thư mục, loại câu lệnh, đoạn trích và cách đánh dấu theo đúng các loại bị chặn", () => {
       const result = checkMigrations([
         { name: "20260101000000_drop_legacy", sql: 'ALTER TABLE "Task" DROP COLUMN "legacyNote";\nTRUNCATE "Activity";' },
         { name: "20260102000000_no_reason", sql: '-- taskeo:allow-destructive\nDROP TABLE "Old";' },
@@ -504,14 +559,116 @@ describe("migration-safety", () => {
       expect(text).toContain('TRUNCATE "Activity"');
       expect(text).toContain("20260102000000_no_reason");
       expect(text).toContain('DROP TABLE "Old"');
-      expect(text).toContain("-- taskeo:allow-destructive <lý do>");
+      expect(text).toContain("-- taskeo:allow-destructive drop_column, truncate, drop_table: <lý do>");
       expect(text).toContain("docs/03-database.md");
       expect(text).toMatch(/xoá cột/i);
-      expect(text).toMatch(/thiếu lý do/i);
+      expect(text).toMatch(/sai cú pháp/i);
+    });
+
+    it("migration có đánh dấu nhưng thiếu một loại → báo đúng loại chưa được nêu", () => {
+      const text = formatProblems(
+        checkMigrations([{ name: "m1", sql: '-- taskeo:allow-destructive drop_column: lý do\nALTER TABLE "T" DROP COLUMN "a";\nTRUNCATE "T";' }]),
+      ).join("\n");
+      expect(text).toMatch(/không nêu tên các loại/);
+      expect(text).toContain('TRUNCATE "T"');
+      expect(text).not.toContain('DROP COLUMN "a"');
+      expect(text).toContain("-- taskeo:allow-destructive truncate: <lý do>");
     });
 
     it("không có problem → không in gì", () => {
       expect(formatProblems({ ok: true, problems: [], allowed: [] })).toEqual([]);
+    });
+  });
+
+  // T126 · R28–R32: các cách lách / làm chậm bộ quét mà review T049 nêu.
+  describe("thân hàm / DO viết bằng chuỗi '…' (R28)", () => {
+    it.each([
+      ["CREATE FUNCTION … AS '…'", `CREATE FUNCTION f() RETURNS void AS 'DROP TABLE "X"' LANGUAGE sql;`],
+      ["CREATE OR REPLACE PROCEDURE … AS '…'", `CREATE OR REPLACE PROCEDURE p() AS 'TRUNCATE "X"' LANGUAGE sql;`],
+      ["DO '…'", `DO 'BEGIN DROP TABLE "X"; END';`],
+      ["DO LANGUAGE plpgsql '…'", `DO LANGUAGE plpgsql 'BEGIN DROP TABLE "X"; END';`],
+      ["E'…' có \\'", `CREATE FUNCTION f() RETURNS void AS E'BEGIN DROP TABLE \\'X\\'; END' LANGUAGE plpgsql;`],
+      ["nháy kép đôi ''", `CREATE FUNCTION f() RETURNS void AS 'DELETE FROM ''Task'' ' LANGUAGE sql;`],
+    ])("%s: câu nguy hiểm bên trong bị bắt", (_label, sql) => {
+      expect(kinds(sql).length).toBeGreaterThan(0);
+    });
+
+    it("loại bị bắt đúng với nội dung (drop_table / truncate / delete)", () => {
+      expect(kinds(`CREATE FUNCTION f() RETURNS void AS 'DROP TABLE "X"' LANGUAGE sql;`)).toContain("drop_table");
+      expect(kinds(`CREATE PROCEDURE p() AS 'TRUNCATE "X"' LANGUAGE sql;`)).toContain("truncate");
+      expect(kinds(`DO 'BEGIN EXECUTE x; END';`)).toContain("dynamic_sql");
+    });
+
+    it.each([
+      ["chuỗi dữ liệu thường", `INSERT INTO "T" VALUES ('DROP TABLE "X"');`],
+      ["AS ngoài hàm", `SELECT 1 AS "DROP TABLE x";`],
+      ["comment của hàm", `CREATE FUNCTION f() RETURNS int AS 'SELECT 1' LANGUAGE sql;`],
+      ["chuỗi sau LANGUAGE", `CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1';`],
+      ["DO là một phần của từ khác", `SELECT REDO 'DROP TABLE x';`],
+    ])("không báo nhầm: %s", (_label, sql) => {
+      expect(kinds(sql)).toEqual([]);
+    });
+  });
+
+  describe("định danh / tag ngoài ASCII (R30)", () => {
+    it("tag dollar quote có ký tự ngoài ASCII vẫn được quét", () => {
+      expect(kinds('DO $é$ BEGIN DROP TABLE "Task"; END $é$;')).toEqual(["drop_table"]);
+    });
+
+    it("`AS é$$` không làm bộ quét hiểu nhầm `$$` là mở dollar quote (không lọt DROP phía sau)", () => {
+      expect(kinds('SELECT 1 AS é$$; DROP TABLE "Task"; SELECT 2 AS é$$;')).toContain("drop_table");
+    });
+  });
+
+  describe("không dấu cách giữa từ khoá và tên (R31)", () => {
+    it.each([
+      ['ALTER TABLE ONLY"T" ALTER COLUMN "a" TYPE int;', "alter_column_type"],
+      ['ALTER TABLE IF EXISTS"T" ALTER COLUMN "a" TYPE int;', "alter_column_type"],
+      ['ALTER TABLE ONLY"T" ADD COLUMN "a" TEXT NOT NULL;', "add_column_not_null"],
+      ['ALTER TABLE IF EXISTS ONLY"T" ALTER COLUMN "a" SET NOT NULL;', "set_not_null"],
+      ['ALTER TABLE"T" DROP COLUMN "a";', "drop_column"],
+    ] as const)("%s → %s", (sql, kind) => {
+      expect(kinds(sql)).toContain(kind);
+    });
+  });
+
+  describe("DO / AS ngay trước thân không khớp giữa một từ dài (R32)", () => {
+    it("tiền tố dài đúng 200+ ký tự kết thúc bằng từ chứa DO không bị coi là khối DO", () => {
+      const padding = "x".repeat(300);
+      expect(kinds(`SELECT ${padding}REDO $$ DROP TABLE "X" $$;`)).toEqual([]);
+    });
+
+    it("khối DO có tiền tố dài vẫn được nhận ra", () => {
+      const padding = "x ".repeat(300);
+      expect(kinds(`SELECT ${padding};\nDO $$ BEGIN DROP TABLE "X"; END $$;`)).toEqual(["drop_table"]);
+    });
+  });
+
+  describe("đầu vào lớn không làm chậm bậc hai (R29)", () => {
+    // Bản cũ (chuẩn hoá cả tiền tố mỗi lần gặp `$$` sau AS; regex `.*` backtrack) mất ~5 s và ~1,3 s cho hai ca
+    // dưới; bản đã sửa ~60 ms và ~15 ms. 1,5 s đủ rộng cho máy chậm mà vẫn đỏ với bản cũ ở ca `$$`.
+    const BUDGET_MS = 1500;
+    function timed(sql: string): number {
+      const start = performance.now();
+      findUnsafeStatements(sql);
+      return performance.now() - start;
+    }
+
+    it("rất nhiều `AS $$…$$` trong một câu CREATE FUNCTION", () => {
+      const sql = `CREATE FUNCTION f() RETURNS text ${"AS $$ a $$ ".repeat(15000)} LANGUAGE sql;`;
+      expect(timed(sql)).toBeLessThan(BUDGET_MS);
+    });
+
+    it("rất nhiều `MERGE INTO` không có DELETE", () => {
+      expect(timed(`${"MERGE INTO t USING s ON x WHEN MATCHED THEN UPDATE SET a = 1 ".repeat(8000)};`)).toBeLessThan(BUDGET_MS);
+    });
+
+    it("rất nhiều chuỗi '…' trong một câu INSERT", () => {
+      expect(timed(`INSERT INTO t VALUES ${"('a','b','c'),".repeat(20000)} ('d','e','f');`)).toBeLessThan(BUDGET_MS);
+    });
+
+    it("MERGE INTO … DELETE vẫn bị bắt", () => {
+      expect(kinds("MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE;")).toContain("delete");
     });
   });
 });

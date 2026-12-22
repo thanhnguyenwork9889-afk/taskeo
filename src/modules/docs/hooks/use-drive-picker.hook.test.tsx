@@ -14,7 +14,7 @@ import {
 } from "@/test/fake-picker";
 import { CreateDocRequestError } from "@/modules/docs/services/create-doc-api";
 import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
-import { PICKER_INVALID_MESSAGE } from "@/modules/docs/services/attach-doc-state";
+import { PICKER_INVALID_MESSAGE } from "@/modules/docs/services/picker-state";
 import { loadPickerScript, PickerLoadError } from "@/modules/docs/services/google-picker";
 import { useDrivePicker, type PickedFile } from "./use-drive-picker";
 
@@ -80,6 +80,21 @@ describe("useDrivePicker", () => {
     expect(result.current.error).toBe("lỗi: Báo cáo");
     expect(result.current.phase).toBe("idle");
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("onError nhận lỗi (có tên file khi lỗi lúc gửi, không có khi lỗi mở Picker); errorMessage không phải chỗ có tác dụng phụ (T079 R8)", async () => {
+    const shell = pickerHookShell();
+    const onError = vi.fn();
+    const hook = renderHook(() => useDrivePicker({ errorMessage: () => "lỗi", onError }), { wrapper: shell.wrapper });
+    const failure = new CreateDocRequestError("x", 403);
+    await choose(hook.result, () => Promise.reject(failure));
+    await act(async () => emitPickerResult(PICKED));
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure, "Báo cáo");
+
+    stubRoutes({ [PICKER_TOKEN_PATH]: () => errorResponse(401) });
+    act(() => hook.result.current.choose(vi.fn(), vi.fn()));
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+    expect(onError).toHaveBeenLastCalledWith(expect.objectContaining({ status: 401 }));
   });
 
   it("lấy token 401 → errorMessage(lỗi) không kèm tên file", async () => {

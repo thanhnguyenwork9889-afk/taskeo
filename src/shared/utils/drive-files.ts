@@ -18,6 +18,9 @@ export const DRIVE_PARENTS_PER_QUERY = 40;
 /** `error.code` của API khi user chưa kết nối Drive / thiếu scope. */
 export const DRIVE_NOT_CONNECTED_CODE = "drive_not_connected";
 
+/** Câu của `error.message` đi kèm mã trên ở mọi route Drive (một nguồn, T126). */
+export const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
+
 /** Tên hiển thị khi Drive không trả tên file. */
 export const DRIVE_FILE_UNNAMED = "Không có tên";
 
@@ -158,9 +161,19 @@ function mimeClause(kind?: DocKind): string {
   return `(${parts.join(" or ")})`;
 }
 
-/** Chuỗi `q` cho `files.list`: loại tài liệu + chưa vào thùng rác (+ thuộc một trong các thư mục cha). */
-export function buildDriveFilesQuery({ kind, parentIds = [] }: { kind?: DocKind; parentIds?: readonly string[] }): string {
+/** Chuỗi `q` cho `files.list`: loại tài liệu + chưa vào thùng rác (+ thuộc một trong các thư mục cha, + sửa trước một mốc). */
+export function buildDriveFilesQuery({
+  kind,
+  parentIds = [],
+  modifiedBefore,
+}: {
+  kind?: DocKind;
+  parentIds?: readonly string[];
+  /** Mốc UTC (ISO): chỉ file có `modifiedTime` trước mốc này (con trỏ trang, T084). */
+  modifiedBefore?: string;
+}): string {
   const clauses = [mimeClause(kind), "trashed=false"];
+  if (modifiedBefore) clauses.push(`modifiedTime < '${escapeDriveQueryValue(modifiedBefore)}'`);
   if (parentIds.length > 0) {
     const parents = parentIds.map((id) => `'${escapeDriveQueryValue(id)}' in parents`);
     clauses.push(`(${parents.join(" or ")})`);

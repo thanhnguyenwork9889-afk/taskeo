@@ -5,6 +5,7 @@ import {
   classifyRevokeResponse,
   revokeGoogleToken,
   selectRevokeToken,
+  selectRevokeTokenColumn,
 } from "./revoke";
 import { GOOGLE_SIGN_IN_GRANTED_SCOPE } from "./scopes";
 
@@ -32,6 +33,14 @@ function stringifyArg(arg: unknown): string {
     return String(arg);
   }
 }
+
+describe("selectRevokeTokenColumn (T086)", () => {
+  it("refresh token trước, kèm đúng tên cột; không có thì access token; không có gì thì null", () => {
+    expect(selectRevokeTokenColumn({ refresh_token: "r", access_token: "a" })).toEqual({ column: "refresh_token", encrypted: "r" });
+    expect(selectRevokeTokenColumn({ refresh_token: null, access_token: "a" })).toEqual({ column: "access_token", encrypted: "a" });
+    expect(selectRevokeTokenColumn({ refresh_token: "", access_token: "" })).toBeNull();
+  });
+});
 
 describe("selectRevokeToken", () => {
   it("có cả hai → chọn refresh token", () => {

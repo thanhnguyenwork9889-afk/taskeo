@@ -179,6 +179,8 @@ describe("filterSentryEvent · AC3 giữ thông tin để sửa lỗi", () => {
     "[tasks] POST",
     "Không xoá được token Google đã bị thu hồi",
     "Không dọn được thư mục Drive của dự án đã xoá",
+    "Không gỡ được thư mục Drive của không gian đã xoá",
+    "Không xoá được sự kiện lịch của không gian đã xoá",
   ])("giữ context %s", (context) => {
     expect(run({ tags: { context } }).tags).toEqual({ context });
   });

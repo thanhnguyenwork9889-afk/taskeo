@@ -53,6 +53,8 @@ export interface SearchQuerySnapshot {
   status: "pending" | "error" | "success";
   error: unknown;
   data: unknown;
+  /** Đang gọi API, kể cả refetch nền. */
+  isFetching?: boolean;
 }
 
 /** Bốn nguồn dữ liệu, đặt tên theo route (`files` = `GET /api/files`, tức nhóm `doc`). */
@@ -66,7 +68,13 @@ export interface SearchQuerySnapshots {
 function queryState(enabled: boolean, snapshot: SearchQuerySnapshot): SearchQueryState {
   // `hasData` là `data !== undefined`, nên **mảng rỗng vẫn tính là đã có dữ liệu**: tải xong mà
   // không khớp gì phải ra "không có kết quả", chứ không kẹt ở khung chờ.
-  return { enabled, status: snapshot.status, error: snapshot.error, hasData: snapshot.data !== undefined };
+  return {
+    enabled,
+    status: snapshot.status,
+    error: snapshot.error,
+    hasData: snapshot.data !== undefined,
+    fetching: snapshot.isFetching === true,
+  };
 }
 
 /**

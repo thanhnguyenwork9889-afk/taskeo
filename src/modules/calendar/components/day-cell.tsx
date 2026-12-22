@@ -7,6 +7,8 @@
 import type { CalendarCell, CalendarDayEvents } from "../services/calendar-grid";
 import type { ISODate } from "@/shared/types/types";
 import { cx } from "@/shared/components/ui/styles";
+import Link from "next/link";
+import { calendarHref } from "../services/calendar-params";
 import { EventChip } from "./event-chip";
 
 /** Ô của lưới tuần cao hơn ô của lưới tháng: một tuần chỉ có 7 ô nên có chỗ hiện nhiều hơn. */
@@ -76,10 +78,15 @@ export function DayCell({ cell, dayEvents, size = "month" }: DayCellProps) {
         </ul>
       )}
       {hidden > 0 ? (
-        <p title={`Còn ${hidden} sự kiện nữa trong ngày`} className="px-1 text-[11px] font-medium leading-4 text-brand-ink">
+        // `+N` mở cách xem theo ngày của đúng ngày này (T087), nơi mọi sự kiện được liệt kê.
+        <Link
+          href={calendarHref({ view: "day", date: cell.date })}
+          title={`Còn ${hidden} sự kiện nữa trong ngày — xem cả ngày`}
+          className="px-1 text-[11px] font-medium leading-4 text-brand-ink underline-offset-2 hover:underline"
+        >
           +{hidden}
-          <span className="sr-only"> sự kiện nữa</span>
-        </p>
+          <span className="sr-only"> sự kiện nữa, xem cả ngày</span>
+        </Link>
       ) : null}
     </div>
   );

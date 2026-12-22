@@ -44,6 +44,15 @@ describe("searchQueryStates", () => {
     expect(states.doc.hasData).toBe(false);
   });
 
+  it("`isFetching` của đúng nguồn thành `fetching` của đúng nhóm (T129 F2)", () => {
+    const states = searchQueryStates(
+      gates(),
+      snapshots({ files: { status: "success", error: null, data: [], isFetching: true } }),
+    );
+    expect(states.doc.fetching).toBe(true);
+    expect(states.task.fetching).toBe(false);
+  });
+
   it("chuyển `status` / `error` của đúng nguồn sang đúng nhóm", () => {
     const filesError = new ApiEnvelopeError("Chưa kết nối Drive", 403, "drive_not_connected");
     const spacesError = new ApiEnvelopeError("Máy chủ lỗi", 500);
@@ -54,8 +63,8 @@ describe("searchQueryStates", () => {
         files: { status: "error", error: filesError, data: [] },
       }),
     );
-    expect(states.space).toEqual({ enabled: true, status: "error", error: spacesError, hasData: false });
-    expect(states.doc).toEqual({ enabled: true, status: "error", error: filesError, hasData: true });
+    expect(states.space).toEqual({ enabled: true, status: "error", error: spacesError, hasData: false, fetching: false });
+    expect(states.doc).toEqual({ enabled: true, status: "error", error: filesError, hasData: true, fetching: false });
     expect(states.task.status).toBe("pending");
   });
 

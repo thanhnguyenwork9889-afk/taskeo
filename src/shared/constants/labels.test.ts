@@ -6,6 +6,7 @@ import {
   CALENDAR_TRUNCATED_NOTE,
   CALENDAR_VIEW_LABEL,
   CALENDAR_WEEKDAYS,
+  PAGE_TITLE,
   REVOKED_GRANT_MESSAGE,
   SEARCH_GROUP_LABEL,
   TARGET_MISSING_LABEL,
@@ -22,11 +23,11 @@ import { SEARCH_GROUP_ORDER } from "@/shared/utils/search";
 // `calendarPageTitle` ghép `CALENDAR_VIEW_LABEL` vào `<title>` và `<h1>`, đổi chuỗi là đổi
 // tiêu đề trang.
 
-const VIEWS: readonly CalendarView[] = ["week", "month"];
+const VIEWS: readonly CalendarView[] = ["day", "week", "month"];
 
 describe("CALENDAR_VIEW_LABEL", () => {
-  it("đúng nhãn của hai cách xem", () => {
-    expect(CALENDAR_VIEW_LABEL).toEqual({ week: "Tuần", month: "Tháng" });
+  it("đúng nhãn của ba cách xem", () => {
+    expect(CALENDAR_VIEW_LABEL).toEqual({ day: "Ngày", week: "Tuần", month: "Tháng" });
   });
 
   it("có nhãn không rỗng cho mọi cách xem", () => {
@@ -37,6 +38,7 @@ describe("CALENDAR_VIEW_LABEL", () => {
 describe("CALENDAR_DIRECTION_LABEL", () => {
   it("nhãn hướng nói rõ trước / sau cái gì", () => {
     expect(CALENDAR_DIRECTION_LABEL).toEqual({
+      day: { previous: "Ngày trước", next: "Ngày sau" },
       week: { previous: "Tuần trước", next: "Tuần sau" },
       month: { previous: "Tháng trước", next: "Tháng sau" },
     });
@@ -128,5 +130,14 @@ describe("câu báo quyền Google bị thu hồi (T060 · R13)", () => {
     expect(REVOKED_GRANT_MESSAGE.calendar).toContain("Google Calendar");
     expect(REVOKED_GRANT_MESSAGE.drive).toContain("kết nối lại");
     expect(REVOKED_GRANT_MESSAGE.calendar).toContain("kết nối lại");
+  });
+});
+
+describe("tiêu đề tab của các trang (T073)", () => {
+  it("mọi tiêu đề có nội dung và không trùng đuôi tên app", () => {
+    for (const title of Object.values(PAGE_TITLE)) {
+      expect(title.trim()).not.toBe("");
+      expect(title).not.toContain("Taskeo");
+    }
   });
 });

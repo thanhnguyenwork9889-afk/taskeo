@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { driveStorageQueryOptions } from "../services/drive-storage-query";
-import { driveStorageViewState } from "../services/drive-storage-state";
+import { driveStorageViewState, storageCanRetry } from "../services/drive-storage-state";
 import { useViewer } from "@/shared/components/layout/ui-context";
 
 /**
@@ -19,5 +19,11 @@ export function useDriveStorage() {
     error: result.error,
     hasData: result.data !== undefined,
   });
-  return { state, storage: result.data ?? null, retry: () => void result.refetch(), retrying: result.isFetching };
+  return {
+    state,
+    storage: result.data ?? null,
+    retry: () => void result.refetch(),
+    retrying: result.isFetching,
+    canRetry: storageCanRetry(result.error),
+  };
 }

@@ -7,6 +7,7 @@ import { DriveConnectPrompt } from "@/modules/auth";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { DocIcon } from "@/shared/components/ui/doc-icon";
 import { control, cx, field, secondaryButton } from "@/shared/components/ui/styles";
+import { TARGET_MISSING_LABEL, TARGET_MISSING_TITLE } from "@/shared/constants/labels";
 import { driveTargetId } from "@/shared/utils/drive-files";
 import type { DriveFileItem, Task, TaskFileItem } from "@/shared/types/types";
 
@@ -14,6 +15,7 @@ import {
   canListSpaceDriveFiles,
   canPickTaskFile,
   linkableDriveFiles,
+  missingTargetIds,
   taskFileAttachState,
   taskFileErrorMessage,
   taskFilesListState,
@@ -57,6 +59,10 @@ function TaskFilesBody({ task }: TaskFilesSectionProps) {
   const { driveConnected } = useViewer();
   const files = useTaskFiles(task);
   const picker = usePickTaskFile(task);
+  // Danh sách file của không gian dùng cho cả ô chọn lẫn nhãn "File gốc đã bị xoá" của file đã gắn (T083).
+  const canList = canListSpaceDriveFiles({ driveConnected, spaceId: task.spaceId });
+  const driveFiles = useDriveFiles({ spaceId: task.spaceId ?? undefined }, { enabled: canList });
+  const missingIds = missingTargetIds(driveFiles.data ?? []);
   const busy = files.pending || picker.phase !== "idle";
   const count = files.query.data?.length;
   return (
@@ -64,13 +70,21 @@ function TaskFilesBody({ task }: TaskFilesSectionProps) {
       <h3 className="mb-3 text-sm font-semibold">
         {TITLE} {count !== undefined && <span className="ml-1 text-xs font-normal text-muted">{count}</span>}
       </h3>
-      <AttachedFiles files={files} busy={busy} />
-      <AttachControls task={task} files={files} picker={picker} busy={busy} driveConnected={driveConnected} />
+      <AttachedFiles files={files} busy={busy} missingIds={missingIds} />
+      <AttachControls
+        task={task}
+        files={files}
+        picker={picker}
+        driveFiles={driveFiles}
+        canList={canList}
+        busy={busy}
+        driveConnected={driveConnected}
+      />
     </section>
   );
 }
 
-function AttachedFiles({ files, busy }: { files: TaskFiles; busy: boolean }) {
+function AttachedFiles({ files, busy, missingIds }: { files: TaskFiles; busy: boolean; missingIds: ReadonlySet<string> }) {
   const { query, detach } = files;
   const data = query.data ?? [];
   const state = taskFilesListState({ status: query.status, hasData: query.data !== undefined, count: data.length });
@@ -80,7 +94,13 @@ function AttachedFiles({ files, busy }: { files: TaskFiles; busy: boolean }) {
   return (
     <ul>
       {data.map((file) => (
-        <AttachedRow key={file.driveFileId} file={file} pending={busy} onDetach={() => void detach(file)} />
+        <AttachedRow
+          key={file.driveFileId}
+          file={file}
+          pending={busy}
+          targetMissing={missingIds.has(file.driveFileId)}
+          onDetach={() => void detach(file)}
+        />
       ))}
     </ul>
   );
@@ -89,20 +109,27 @@ function AttachedFiles({ files, busy }: { files: TaskFiles; busy: boolean }) {
 interface AttachedRowProps {
   file: TaskFileItem;
   pending: boolean;
+  /** File gốc đã bị xoá / vào thùng rác: không mở được, chỉ còn bỏ gắn. */
+  targetMissing: boolean;
   onDetach: () => void;
 }
 
-function AttachedRow({ file, pending, onDetach }: AttachedRowProps) {
+function AttachedRow({ file, pending, targetMissing, onDetach }: AttachedRowProps) {
   const nameClass = cx(control, "flex min-w-0 flex-1 items-center truncate text-left text-sm");
   return (
     <li className="flex items-center gap-2 border-b border-[#EEEBF4]">
       <DocIcon kind={file.kind} size="sm" />
-      {file.url ? (
+      {file.url && !targetMissing ? (
         <a href={file.url} target="_blank" rel="noopener noreferrer" className={cx(nameClass, "hover:text-brand-ink")}>
           {file.name}
         </a>
       ) : (
         <span className={cx(nameClass, "cursor-default")}>{file.name}</span>
+      )}
+      {targetMissing && (
+        <span title={TARGET_MISSING_TITLE} className="shrink-0 rounded-md bg-red-50 px-2 py-0.5 text-xs text-red-700">
+          {TARGET_MISSING_LABEL}
+        </span>
       )}
       <button
         type="button"
@@ -144,15 +171,16 @@ interface AttachControlsProps {
   task: Task;
   files: TaskFiles;
   picker: PickTaskFile;
+  /** Danh sách file Drive của không gian (đã gọi ở `TaskFilesBody`, chỉ bật khi `canList`). */
+  driveFiles: ReturnType<typeof useDriveFiles>;
+  canList: boolean;
   /** Đang gửi từ ô chọn / nút X hoặc Picker đang chạy. */
   busy: boolean;
   driveConnected: boolean;
 }
 
-/** Phần gắn file. `useDriveFiles` gọi trước mọi nhánh; chỉ bật khi đã kết nối Drive và có không gian. */
-function AttachControls({ task, files, picker, busy, driveConnected }: AttachControlsProps) {
-  const canList = canListSpaceDriveFiles({ driveConnected, spaceId: task.spaceId });
-  const driveFiles = useDriveFiles({ spaceId: task.spaceId ?? undefined }, { enabled: canList });
+/** Phần gắn file; danh sách file không gian do `TaskFilesBody` truyền vào (bật khi đã kết nối Drive và có không gian). */
+function AttachControls({ task, files, picker, driveFiles, canList, busy, driveConnected }: AttachControlsProps) {
   const state = taskFileAttachState({ driveConnected, spaceId: task.spaceId, pending: busy });
   if (state === "connect") return <DriveConnectPrompt title={CONNECT_TITLE} description={CONNECT_DESCRIPTION} />;
 

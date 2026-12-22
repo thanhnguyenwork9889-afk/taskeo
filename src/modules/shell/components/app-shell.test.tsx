@@ -22,7 +22,7 @@ import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 // helper đó bọc sẵn `QueryClientProvider` + `UIContext`, còn `AppShell` phải tự dựng hai lớp đó.
 //
 // Các component con bị thay bằng bản tối giản: `Sidebar` / `Topbar` / `MobileNav` kéo `next/link`,
-// `drive-switch`, `drive-storage-meter` vào graph mà không liên quan gì tới phím tắt; `topbar.tsx`
+// `google-switch`, `drive-storage-meter` vào graph mà không liên quan gì tới phím tắt; `topbar.tsx`
 // và `drive-connect-prompt.tsx` (qua `create-dialog`) còn import **tĩnh** server action → kéo cả
 // Prisma và `next/server` vào jsdom. `SearchDialog` giả chỉ cần mang `role="dialog"`: câu hỏi của
 // file này là *có mở hay không*.
@@ -210,7 +210,7 @@ describe("AppShell · tổ hợp không được bắt", () => {
 
 describe("AppShell · không xếp lớp hai hộp thoại", () => {
   // ⚠️ Ca chịu lực của cả file (đột biến M5). `children` mang sẵn một `[role="dialog"]` — đúng
-  // hình thái của sáu chỗ render `<Modal>` ở các module khác và `drive-switch.tsx`, nơi state cục bộ
+  // hình thái của sáu chỗ render `<Modal>` ở các module khác và `google-switch.tsx`, nơi state cục bộ
   // mà `AppShell` không thấy được, nên guard phải hỏi DOM chứ không liệt kê state.
   it("đã có một hộp thoại trên màn hình thì Ctrl+K không mở thêm cái thứ hai", async () => {
     const user = userEvent.setup();

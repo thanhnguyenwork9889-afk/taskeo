@@ -22,6 +22,15 @@ const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
 vi.mock("@/core/db", () => ({ prisma: db }));
 vi.mock("@/modules/tasks/services/server/tasks", () => ({ getTask, deleteTask, MAX_TASKS_PER_USER: 2000 }));
 vi.mock("@/modules/spaces/services/server/spaces", () => ({ deleteSpace }));
+// Việc nền của `after()`: chạy ngay; `backgroundTasks` giữ promise để test chờ được việc xoá sự kiện (T126).
+const backgroundTasks: Promise<void>[] = [];
+vi.mock("@/core/google/after-response", () => ({
+  keepAliveAfterResponse: (task: () => Promise<void>) => {
+    const running = task();
+    backgroundTasks.push(running);
+    return running;
+  },
+}));
 vi.mock("@/modules/tasks/services/server/calendar-task-events", () => google);
 
 import {
@@ -35,7 +44,14 @@ import {
   syncTaskCalendarAfterUpdate,
   type TaskCalendarDeps,
 } from "./task-calendar";
-import { deleteSpaceWithCalendarEvents } from "@/modules/spaces/services/server/space-calendar";
+import { deleteSpaceWithCalendarEvents as deleteSpaceInBackground } from "@/modules/spaces/services/server/space-calendar";
+
+/** Xoá không gian rồi chờ việc nền xoá sự kiện xong (route thật không chờ; test cần thấy kết quả). */
+async function deleteSpaceWithCalendarEvents(...args: Parameters<typeof deleteSpaceInBackground>) {
+  const result = await deleteSpaceInBackground(...args);
+  await Promise.all(backgroundTasks.splice(0));
+  return result;
+}
 import { runWithDeadline, withGoogleDeadline } from "@/core/google/deadline";
 
 const USER = "user-1";
@@ -594,6 +610,32 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
     expect(errorSpy.mock.calls[0][1]).toEqual({ userId: USER, taskId: ID, op: "enable", error: "Error" });
   });
 
+  it("transaction ném nhưng DB đã trỏ tới sự kiện vừa tạo (commit thành công, lỗi tới sau) → KHÔNG xoá bù, ném lại (T126)", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps);
+    const failure = new Error("connection reset");
+    db.$transaction.mockRejectedValue(failure);
+    // Lần đọc đầu (source): chưa có sự kiện. Lần đọc lại sau lỗi: DB đã trỏ tới NEW_EVENT.
+    task.findFirst.mockResolvedValueOnce(row({ calendarEventId: null })).mockResolvedValueOnce({ calendarEventId: NEW_EVENT });
+
+    await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(deps.deleteEvent).not.toHaveBeenCalled();
+  });
+
+  it("transaction ném và đọc lại DB cũng lỗi → không biết commit hay chưa, giữ cách cũ: xoá bù rồi ném lỗi gốc (T126)", async () => {
+    const deps = makeDeps();
+    arrangeWin(deps);
+    const failure = new Error("db down");
+    db.$transaction.mockRejectedValue(failure);
+    task.findFirst.mockResolvedValueOnce(row({ calendarEventId: null })).mockRejectedValueOnce(new Error("still down"));
+    deps.deleteEvent.mockResolvedValue({ kind: "ok" });
+
+    await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+
+    expect(deps.deleteEvent).toHaveBeenCalledWith(USER, NEW_EVENT, SYNC_TIMEOUT);
+  });
+
   it("transaction ném khi source đã có sự kiện (cập nhật sự kiện cũ) → không xoá, ném lại", async () => {
     const deps = makeDeps();
     arrangeWin(deps, OLD_EVENT);
@@ -706,6 +748,26 @@ describe("disableTaskCalendar", () => {
     getTask.mockResolvedValue(null);
 
     expect(await disableTaskCalendar(USER, ID, deps)).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("disableTaskCalendar · transaction lỗi sau khi Google đã xoá (T126)", () => {
+  // Cửa sổ đã biết: Google xoá xong mà DB lỗi → 500, DB còn id. Thử lại tự lành vì xoá sự kiện đã mất = `gone` = thành công.
+  it("lần 1 transaction ném (id vẫn ở DB) → ném; lần 2 Google trả gone → tắt thành công, id bỏ", async () => {
+    const deps = makeDeps();
+    task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
+    deps.deleteEvent.mockResolvedValueOnce({ kind: "ok" }).mockResolvedValueOnce({ kind: "gone" });
+    const failure = new Error("db down");
+    db.$transaction.mockRejectedValueOnce(failure);
+    task.updateMany.mockResolvedValue({ count: 1 });
+    getTask.mockResolvedValue(makeTask({ addToCalendar: false }));
+
+    await expect(disableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
+    expect(getTask).not.toHaveBeenCalled();
+
+    expect((await disableTaskCalendar(USER, ID, deps)).ok).toBe(true);
+    expect(deps.deleteEvent).toHaveBeenCalledTimes(2);
+    expect(db.$transaction).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -1070,7 +1132,7 @@ describe("deleteSpaceWithCalendarEvents", () => {
       select: { id: true, calendarEventId: true },
       take: 2000,
     });
-    expect(deleteSpace).toHaveBeenCalledWith(USER, SPACE, expect.any(Function));
+    expect(deleteSpace).toHaveBeenCalledWith(USER, SPACE);
     expect(task.findMany.mock.invocationCallOrder[0]).toBeLessThan(deleteSpace.mock.invocationCallOrder[0]);
     expect(deleteSpace.mock.invocationCallOrder[0]).toBeLessThan(deps.deleteEvent.mock.invocationCallOrder[0]);
     expect(deps.deleteEvent.mock.calls).toEqual([
@@ -1287,43 +1349,6 @@ describe("deps mặc định (module Google nạp động)", () => {
 
     expect(google.deleteTaskCalendarEvent.mock.calls[0]).toEqual([USER, OLD_EVENT, google.defaultDeps]);
     expect(google.deleteTaskCalendarEvent.mock.calls[0][2]).not.toHaveProperty("totalTimeoutMs");
-  });
-});
-
-describe("xoá không gian trong hạn tổng của request (T066)", () => {
-  const SPACE = "sp1";
-
-  /** 12 sự kiện; mỗi lời gọi xoá tốn `costMs` thật (fake timers), đồng hồ ngân sách đi theo. */
-  async function run(totalMs: number, costMs: number) {
-    vi.useFakeTimers();
-    const deps = makeDeps();
-    deps.deleteEvent.mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ kind: "ok" }), costMs)),
-    );
-    task.findMany.mockResolvedValue(
-      Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, calendarEventId: `event${i}` })),
-    );
-    deleteSpace.mockResolvedValue(true);
-
-    const pending = withGoogleDeadline(totalMs, undefined, () => deleteSpaceWithCalendarEvents(USER, SPACE, deps));
-    await vi.advanceTimersByTimeAsync(totalMs);
-    await expect(pending).resolves.toBe(true);
-    vi.useRealTimers();
-    return deps.deleteEvent.mock.calls.map((call) => call[2]);
-  }
-
-  it("còn 3 s → hạn mỗi lời gọi 3 s; lô không kịp tính là skipped, không phải failed", async () => {
-    const timeouts = await run(3_000, 2_500);
-
-    expect(timeouts).toEqual(Array(5).fill(3_000));
-    expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ failed: 0, skipped: 7 });
-  });
-
-  it("hạn tổng còn dưới mức tối thiểu → không gọi Google, tất cả skipped", async () => {
-    const timeouts = await run(CALENDAR_BULK_DELETE_MIN_CALL_MS - 1, 0);
-
-    expect(timeouts).toEqual([]);
-    expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ failed: 0, skipped: 12 });
   });
 });
 

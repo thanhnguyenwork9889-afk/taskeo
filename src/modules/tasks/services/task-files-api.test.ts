@@ -18,10 +18,10 @@ import {
 } from "./task-files-api";
 
 const FILE: TaskFileItem = {
-  driveFileId: "f1",
+  driveFileId: "file-id-0001",
   name: "Kế hoạch",
   kind: "doc",
-  url: "https://docs.google.com/document/d/f1/edit",
+  url: "https://docs.google.com/document/d/file-id-0001/edit",
   createdAt: "2026-12-08T08:00:00.000Z",
 };
 
@@ -115,6 +115,10 @@ describe("isTaskFileItem", () => {
     expect(isTaskFileItem(noName)).toBe(false);
     expect(isTaskFileItem({ ...FILE, kind: "pdf" })).toBe(false);
     expect(isTaskFileItem({ ...FILE, driveFileId: "  " })).toBe(false);
+    // T079 R12: id phải khớp DRIVE_FILE_ID_PATTERN (không có ký tự đường dẫn, 10–128 ký tự).
+    for (const driveFileId of ["f1", "a/b/c/d/e/f/g", "../../etc/passwd", "id có dấu cách 123", "x".repeat(129)]) {
+      expect(isTaskFileItem({ ...FILE, driveFileId })).toBe(false);
+    }
     expect(isTaskFileItem({ ...FILE, createdAt: 1 })).toBe(false);
     expect(isTaskFileItem({ ...FILE, url: "javascript:alert(1)" })).toBe(false);
     expect(isTaskFileItem(null)).toBe(false);
@@ -144,15 +148,15 @@ describe("fetchTaskFiles", () => {
   it("url không phải liên kết Drive HTTPS → null (không sửa phần còn lại)", async () => {
     const bad = [
       { ...FILE, url: "javascript:alert(1)" },
-      { ...FILE, driveFileId: "f2", url: "http://docs.google.com/document/d/f2/edit" },
-      { ...FILE, driveFileId: "f3", url: "https://evil.example/d/f3" },
+      { ...FILE, driveFileId: "file-id-0002", url: "http://docs.google.com/document/d/file-id-0002/edit" },
+      { ...FILE, driveFileId: "file-id-0003", url: "https://evil.example/d/file-id-0003" },
     ];
     stubFetch(jsonResponse({ data: { files: bad }, error: null }));
 
     const files = await fetchTaskFiles("t1");
 
     expect(files.map((file) => file.url)).toEqual([null, null, null]);
-    expect(files.map((file) => file.driveFileId)).toEqual(["f1", "f2", "f3"]);
+    expect(files.map((file) => file.driveFileId)).toEqual(["file-id-0001", "file-id-0002", "file-id-0003"]);
   });
 
   it.each([
@@ -209,43 +213,43 @@ describe("postTaskFile", () => {
   it("POST body đúng { driveFileId }, không khoá thừa; 201 → TaskFileItem", async () => {
     const fake = stubFetch(jsonResponse({ data: { file: FILE }, error: null }, 201));
 
-    const file = await postTaskFile("t 1", "f1");
+    const file = await postTaskFile("t 1", "file-id-0001");
 
     expect(file).toEqual(FILE);
     const [url, init] = fake.mock.calls[0];
     expect(url).toBe("/api/tasks/t%201/files");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toStrictEqual({ driveFileId: "f1" });
+    expect(JSON.parse(String(init?.body))).toStrictEqual({ driveFileId: "file-id-0001" });
     expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("201 có url lạ → url null", async () => {
     stubFetch(jsonResponse({ data: { file: { ...FILE, url: "data:text/html,x" } }, error: null }, 201));
-    await expect(postTaskFile("t1", "f1")).resolves.toEqual({ ...FILE, url: null });
+    await expect(postTaskFile("t1", "file-id-0001")).resolves.toEqual({ ...FILE, url: null });
   });
 
   it("201 sai hình dạng → ApiEnvelopeError", async () => {
     stubFetch(jsonResponse({ data: { files: [FILE] }, error: null }, 201));
-    const error = await rejection(postTaskFile("t1", "f1"));
+    const error = await rejection(postTaskFile("t1", "file-id-0001"));
     expect(error.status).toBe(201);
   });
 
   it.each([ALREADY_ATTACHED_CODE, TOO_MANY_FILES_CODE])("409 giữ code %s", async (code) => {
     stubFetch(jsonResponse({ data: null, error: { message: "x", code } }, 409));
-    const error = await rejection(postTaskFile("t1", "f1"));
+    const error = await rejection(postTaskFile("t1", "file-id-0001"));
     expect(error.status).toBe(409);
     expect(error.code).toBe(code);
   });
 
   it("fetch treo → quá hạn đúng hạn của route trong bảng", async () => {
     stubHangingFetch();
-    await expectTimeoutAt(() => postTaskFile("t1", "f1"), GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/tasks/[id]/files"]);
+    await expectTimeoutAt(() => postTaskFile("t1", "file-id-0001"), GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/tasks/[id]/files"]);
   });
 
   it("lỗi mạng khác không bị đổi thành timeout", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(postTaskFile("t1", "f1")).rejects.toBeInstanceOf(TypeError);
+    await expect(postTaskFile("t1", "file-id-0001")).rejects.toBeInstanceOf(TypeError);
   });
 });
 
@@ -264,22 +268,22 @@ describe("deleteTaskFile", () => {
 
   it("fetch treo → quá hạn đúng API_WRITE_TIMEOUT_MS (review R3)", async () => {
     stubHangingFetch();
-    await expectTimeoutAt(() => deleteTaskFile("t1", "f1"), API_WRITE_TIMEOUT_MS);
+    await expectTimeoutAt(() => deleteTaskFile("t1", "file-id-0001"), API_WRITE_TIMEOUT_MS);
   });
 
   it("phản hồi lỗi mà đọc body treo → cũng quá hạn", async () => {
     stubHangingBody(500);
-    await expectTimeoutAt(() => deleteTaskFile("t1", "f1"), API_WRITE_TIMEOUT_MS);
+    await expectTimeoutAt(() => deleteTaskFile("t1", "file-id-0001"), API_WRITE_TIMEOUT_MS);
   });
 
   it("lỗi mạng khác không bị đổi thành timeout", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(deleteTaskFile("t1", "f1")).rejects.toBeInstanceOf(TypeError);
+    await expect(deleteTaskFile("t1", "file-id-0001")).rejects.toBeInstanceOf(TypeError);
   });
 
   it("404 → ApiEnvelopeError giữ status, message, code", async () => {
     stubFetch(jsonResponse({ data: null, error: { message: "Không tìm thấy file", code: "x_code" } }, 404));
-    const error = await rejection(deleteTaskFile("t1", "f1"));
+    const error = await rejection(deleteTaskFile("t1", "file-id-0001"));
     expect(error.status).toBe(404);
     expect(error.message).toBe("Không tìm thấy file");
     expect(error.code).toBe("x_code");
@@ -287,7 +291,7 @@ describe("deleteTaskFile", () => {
 
   it("lỗi body không phải JSON → câu mặc định, giữ status", async () => {
     stubFetch(new Response("<html>", { status: 503 }));
-    const error = await rejection(deleteTaskFile("t1", "f1"));
+    const error = await rejection(deleteTaskFile("t1", "file-id-0001"));
     expect(error.status).toBe(503);
     expect(error.message.trim()).not.toBe("");
     expect(error.code).toBeUndefined();

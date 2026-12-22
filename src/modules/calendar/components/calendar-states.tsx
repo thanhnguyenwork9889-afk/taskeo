@@ -16,7 +16,7 @@ import { WeekdayHeader } from "./week-grid";
 // (ở đó khung do thẻ chứa quyết định).
 
 /** Số ô khung chờ: khớp số ô `calendarCells` trả về (tuần 7, tháng 6×7 cố định — quyết định D4). */
-const SKELETON_CELLS: Record<CalendarView, number> = { week: 7, month: 42 };
+const SKELETON_CELLS = { week: 7, month: 42 } as const;
 
 /** Khối chữ giữa thẻ (lỗi / lời mời), cao bằng khoảng một lưới tuần để trang không co lại. */
 const blockCard = cx(card, "flex min-h-[18rem] flex-col items-center justify-center p-5 text-center");
@@ -31,6 +31,7 @@ const blockCard = cx(card, "flex min-h-[18rem] flex-col items-center justify-cen
  * nhãn còn đọc được thì trình đọc màn hình đọc thêm "Thứ Hai…Chủ nhật" mỗi lần khung chờ hiện.
  */
 export function CalendarGridSkeleton({ view }: { view: CalendarView }) {
+  if (view === "day") return <DaySkeleton />;
   return (
     <div role="status" aria-label={`Đang tải lịch ${CALENDAR_VIEW_LABEL[view].toLowerCase()}`} className={cx(card, "overflow-hidden")}>
       <WeekdayHeader decorative />
@@ -40,6 +41,19 @@ export function CalendarGridSkeleton({ view }: { view: CalendarView }) {
             <span className="h-6 w-6 animate-pulse rounded-full bg-brand-faint" />
             <span className="h-4 animate-pulse rounded bg-brand-faint" />
           </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Khung chờ cách xem theo ngày (T087): một thẻ với vài dòng xám, không có hàng nhãn thứ. */
+function DaySkeleton() {
+  return (
+    <div role="status" aria-label={`Đang tải lịch ${CALENDAR_VIEW_LABEL.day.toLowerCase()}`} className={cx(card, "space-y-3 p-5")}>
+      <div aria-hidden className="space-y-3">
+        {[0, 1, 2].map((index) => (
+          <span key={index} className="block h-9 animate-pulse rounded bg-brand-faint" />
         ))}
       </div>
     </div>
@@ -78,6 +92,7 @@ export function CalendarRangeError({ onRetry, retrying, error }: CalendarRangeEr
  * Lịch, không phải nhãn của giá trị `CalendarView` (nhãn đó là `CALENDAR_VIEW_LABEL`).
  */
 const EMPTY_WINDOW_MESSAGE: Record<CalendarView, string> = {
+  day: "Không có sự kiện nào trong ngày này.",
   week: "Không có sự kiện nào trong tuần này.",
   month: "Không có sự kiện nào trong tháng này.",
 };

@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `chore/T067-token-key-rotation-drill` |
 | Tạo từ | `develop` @ `4271a80` |
-| Trạng thái | 6-rereview |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-20 |
 
 Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTION_KEY trên Neon dev".
@@ -26,7 +26,7 @@ Nguồn: sheet nhiệm vụ, dòng **T122** "Diễn tập đổi TOKEN_ENCRYPTIO
 - [x] Khoá cũ và khoá mới đã được người dùng cất ở trình quản lý mật khẩu; không khoá nào xuất hiện trong chat, log hay git.
 - [x] Dry-run đầu: số giá trị khoá cũ > 0, "không giải mã được" được ghi lại.
 - [x] `--apply --expect-host=…` chạy xong; dry-run sau đó còn 0 giá trị khoá cũ, thoát mã 0 (hoặc giải thích được từng giá trị còn lại).
-- [ ] Sau khi bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS` và khởi động lại dev server: Drive và Calendar chạy, không phải kết nối Google lại. — Drive: đạt trong app và qua script. Calendar: đạt qua script (tài khoản có quyền lịch trả 200); chưa thử trong app, chờ người dùng quyết.
+- [x] Sau khi bỏ `TOKEN_ENCRYPTION_KEY_PREVIOUS` và khởi động lại dev server: Drive và Calendar chạy, không phải kết nối Google lại. — Drive và Calendar đạt trong app và qua script (xem mục 3).
 - [x] File nhiệm vụ ghi thời gian chạy thật và mọi chỗ lệch.
 - [x] 4 lệnh (typecheck, lint, test, build) xanh.
 
@@ -75,6 +75,7 @@ Kết quả chạy thật (2026-12-20, Claude làm thay người dùng):
 - Calendar 403 ở một tài khoản: tài khoản đó chưa cấp scope Calendar (đọc cột `scope`), có từ trước.
 - Người dùng đăng nhập ở trình duyệt tích hợp (sau khi đổi khoá): trang Kho lưu trữ hiện tài liệu thật, `/api/files`, `/api/files/counts`, `/api/drive/storage` đều 200. Lần đăng nhập này mới hơn việc đổi khoá, nên bằng chứng "không phải kết nối lại" là lần gọi Google bằng script trước đó. Tài khoản này chưa cấp quyền lịch nên thẻ Lịch hiện lời mời kết nối.
 - Người dùng xác nhận đã chép khoá (2026-12-20); `.env.keys-backup.local` đã xoá.
+- Thử Calendar trong app: kết nối Google Calendar ở tài khoản đang đăng nhập (token mới, mã hoá bằng khoá mới); `/api/calendar/today` và `/api/calendar/events` đều 200, tuần đó không có sự kiện. Token lịch cũ đã mã hoá lại được chứng minh bằng lần gọi trực tiếp ở tài khoản kia (200).
 
 ## 4. Review code
 
@@ -96,9 +97,9 @@ Reviewer đã chạy: layer-reviewer, typescript-reviewer, security-reviewer (`g
 | Phát hiện | Xử lý | Commit |
 |---|---|---|
 | R1 | đã sửa: người dùng xác nhận đã chép khoá, file đã xoá | — |
-| R2 | 403 đã giải thích (thiếu scope); Drive đã thử qua app; Calendar trong app chờ người dùng quyết | |
+| R2 | đã sửa: 403 do thiếu scope; Drive và Calendar đã thử trong app | — |
 | R3–R7 | đã sửa | `32aac29` |
-| R8 | đánh dấu sau khi R2 xong | |
+| R8 | đã sửa: đánh dấu ở T047, dẫn sang T067 | commit "close task" |
 
 Kết quả 4 lệnh sau khi sửa: typecheck ✅ · lint ✅ · test ✅ 5881 · build ✅.
 
@@ -108,14 +109,14 @@ Vòng 1 (layer + quy ước + TypeScript trên diff bước 5): không có CRITI
 
 ## 7. Final
 
-**Tóm tắt:**
+**Tóm tắt:** Diễn tập đổi `TOKEN_ENCRYPTION_KEY` trên Neon `dev` đã xong: 6 token chuyển sang khoá mới, khoá cũ đã bỏ, Drive / Calendar chạy. Diễn tập lộ lỗi `scripts/rotate-token-key.mjs` chưa từng chạy được (chọn cột `id` không có trong `Account`); đã sửa và thêm test. Bổ sung ghi chú biến thể Dev ở `docs/08-deploy.md` mục 8. Phần vận hành kể cả sửa script mất chưa tới 15 phút.
 
-**Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
+**Tiêu chí nghiệm thu:** đạt đủ (mục 1).
 
-**Tài liệu đã cập nhật:**
+**Tài liệu đã cập nhật:** 04 kiến trúc · 08 deploy · T047.
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Pull Request:** không có: người dùng push thẳng lên `develop` và `main` (`43ec558`, 2026-12-20).
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T122 chuyển `Xong`.
 
-**Còn việc dở:** không (luật `.claude/rules/no-deferred-work.md`; việc người dùng cho bỏ ghi "bỏ theo người dùng (ngày): lý do").
+**Còn việc dở:** không.

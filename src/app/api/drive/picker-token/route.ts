@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { readPickerConfig } from "@/core/env";
-import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
 import type { PickerTokenResponse } from "@/shared/types/types";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
@@ -26,7 +26,6 @@ const limiter = createSlidingWindowLimiter({
 // Ngoại lệ duy nhất cho phép access token rời server (docs/02-google-cloud.md). Mọi phản hồi
 // `Cache-Control: no-store`; không bao giờ log token.
 
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const PICKER_NOT_CONFIGURED_MESSAGE = "Máy chủ chưa cấu hình Google Picker";
 const TOKEN_ERROR_MESSAGE = "Không lấy được quyền truy cập Google Drive, vui lòng thử lại sau";
 

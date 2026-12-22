@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toISODate } from "@/shared/utils/dates";
 import { useSessionStart } from "@/modules/workspace";
@@ -119,7 +120,7 @@ function useSearchHotkey(openSearch: () => void) {
   // focus rơi về `<body>`.
   //
   // Hỏi DOM chứ không liệt kê state của từng hộp thoại: repo có 10 chỗ render `<Modal>`, trong đó
-  // sáu cái nằm ở các module khác và `drive-switch.tsx` với state cục bộ mà `AppShell` không thấy được
+  // sáu cái nằm ở các module khác và `google-switch.tsx` với state cục bộ mà `AppShell` không thấy được
   // (vòng review lại bắt đúng chỗ này — bản đầu chỉ biết hộp thoại tạo mới và chính nó).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -145,16 +146,29 @@ function useToast(): [string, (message: string) => void] {
 
 interface AppShellProps {
   viewerPromise: Promise<ViewerInfo | null>;
+  /**
+   * Trạng thái TanStack Query của workspace do server tải trước (`prefetchWorkspace`, T089); `null` = không có
+   * (demo, chưa đăng nhập, lỗi): client tự tải như trước. Vắng prop thì như `null`.
+   */
+  workspaceStatePromise?: Promise<DehydratedState | null>;
   children: ReactNode;
+}
+
+const NO_WORKSPACE_STATE: Promise<DehydratedState | null> = Promise.resolve(null);
+
+/** Nạp trạng thái đã tải trước vào QueryClient trước khi `ApiWorkspaceProvider` render (treo như `use(viewerPromise)`). */
+function WorkspaceHydration({ statePromise, children }: { statePromise: Promise<DehydratedState | null>; children: ReactNode }) {
+  const state = use(statePromise);
+  return <HydrationBoundary state={state}>{children}</HydrationBoundary>;
 }
 
 /**
  * Thứ tự lớp (T029 · P5): `QueryProvider` ngoài cùng → `UIContext` → `<Suspense>` (khung chờ khi
- * chờ phiên / prerender) → `WorkspaceGate` (chọn provider demo / API theo phiên) → `ShellFrame`
+ * chờ phiên / prerender) → `WorkspaceHydration` (T089: nạp dữ liệu server tải trước) → `WorkspaceGate` (chọn provider demo / API theo phiên) → `ShellFrame`
  * (bọc trang trong `ShellReadyContext` để `PageGate` của trang hiện nội dung — T032).
  * Thông báo `?drive=` và toast nằm ngoài cổng: không đọc workspace, và vẫn hiện khi cổng đang chờ.
  */
-export function AppShell({ viewerPromise, children }: AppShellProps) {
+export function AppShell({ viewerPromise, workspaceStatePromise = NO_WORKSPACE_STATE, children }: AppShellProps) {
   const now = useSessionStart();
   const [query, setQuery] = useState("");
   const [toast, notify] = useToast();
@@ -184,16 +198,18 @@ export function AppShell({ viewerPromise, children }: AppShellProps) {
         <UIContext.Provider value={value}>
           <div className="min-h-screen overflow-x-hidden">
             <Suspense fallback={pending}>
-              <WorkspaceGate viewerPromise={viewerPromise} pending={pending}>
-                <ShellFrame
-                  createRequest={createRequest}
-                  onCloseCreate={() => setCreateRequest(null)}
-                  searchOpen={searchOpen}
-                  onCloseSearch={() => setSearchOpen(false)}
-                >
-                  {children}
-                </ShellFrame>
-              </WorkspaceGate>
+              <WorkspaceHydration statePromise={workspaceStatePromise}>
+                <WorkspaceGate viewerPromise={viewerPromise} pending={pending}>
+                  <ShellFrame
+                    createRequest={createRequest}
+                    onCloseCreate={() => setCreateRequest(null)}
+                    searchOpen={searchOpen}
+                    onCloseSearch={() => setSearchOpen(false)}
+                  >
+                    {children}
+                  </ShellFrame>
+                </WorkspaceGate>
+              </WorkspaceHydration>
             </Suspense>
             <Suspense fallback={null}>
               <DriveNotice />

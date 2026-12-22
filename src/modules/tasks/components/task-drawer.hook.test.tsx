@@ -399,6 +399,34 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(server.bodies("POST", TASK_FILES_URL)).toHaveLength(1);
   });
 
+  it("file đã gắn có lối tắt tới nó đã mất file gốc trong danh sách không gian → nhãn File gốc đã bị xoá, không còn liên kết (T083)", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.taskFiles = [LINKED, LINKED_NO_URL];
+    server.db.driveFiles = [
+      { ...driveFile("shortcut_0009", "Lối tắt tới file đã xoá"), shortcut: true, url: LINKED.url, targetMissing: true },
+    ];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByText(LINKED.name);
+    await screen.findByText("File gốc đã bị xoá");
+    expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
+    expect(screen.getAllByText("File gốc đã bị xoá")).toHaveLength(1);
+    // Vẫn bỏ gắn được để dọn.
+    expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeEnabled();
+  });
+
+  it("lối tắt không suy được id đích vẫn có trong ô chọn; chọn thì POST bằng id của chính lối tắt (T079 R13)", async () => {
+    const server = fakeServer(() => undefined);
+    // Lối tắt có url hỏng nên `driveTargetId` trả null: UI không loại, quyết định thuộc về server.
+    server.db.driveFiles = [{ ...driveFile("shortcut_0007", "Lối tắt lạ"), shortcut: true, url: "https://example.invalid/x" }];
+    renderInShell(<Drawer id="t1" />, DRIVE_READY);
+
+    await screen.findByRole("option", { name: "Lối tắt lạ" });
+    await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "shortcut_0007");
+
+    await waitFor(() => expect(server.bodies("POST", TASK_FILES_URL)).toEqual([{ driveFileId: "shortcut_0007" }]));
+  });
+
   it("bấm X → đúng một DELETE /api/tasks/t1/files/<id file đích>, file biến khỏi danh sách", async () => {
     const server = fakeServer(() => undefined);
     server.db.taskFiles = [LINKED];
@@ -677,12 +705,8 @@ describe("TaskDrawer · configured · lịch", () => {
 const TASK_2 = { ...TASK, id: "t2", title: "Chốt ngân sách", dueDate: "2026-12-20" };
 const LINKED_T2: TaskFileItem = { ...LINKED, driveFileId: "drivefile_0009", name: "Ngân sách 2027", url: null };
 
-function duplicateKeyErrors(spy: { mock: { calls: unknown[][] } }) {
-  return spy.mock.calls.filter((args) => args.some((a) => typeof a === "string" && a.includes("same key")));
-}
-
 describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
-  it("render drawer configured không có console.error trùng key", async () => {
+  it("render drawer configured không có console.error nào (gồm cảnh báo trùng key)", async () => {
     const errors = vi.spyOn(console, "error");
     try {
       const server = fakeServer(() => undefined);
@@ -691,7 +715,8 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
 
       expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
       expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
-      expect(duplicateKeyErrors(errors)).toEqual([]);
+      // Không dò câu chữ của React (đổi câu thì test xanh giả, T126 · R7): mọi `console.error` đều là lỗi ở drawer này.
+      expect(errors.mock.calls).toEqual([]);
     } finally {
       errors.mockRestore();
     }
@@ -720,7 +745,8 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
       expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
       expect(screen.getByLabelText("Tên công việc")).toHaveValue("Chốt ngân sách");
-      expect(duplicateKeyErrors(errors)).toEqual([]);
+      // Không dò câu chữ của React (đổi câu thì test xanh giả, T126 · R7): mọi `console.error` đều là lỗi ở drawer này.
+      expect(errors.mock.calls).toEqual([]);
     } finally {
       errors.mockRestore();
     }

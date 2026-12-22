@@ -618,4 +618,31 @@ describe("SearchDialog · lúc viewer còn chờ", () => {
     expect(within(results).getByText("Zeta công việc")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: INPUT_LABEL })).toHaveValue(KEYWORD);
   });
+
+  // T097: ô nhập của `fallback` và ô thật là hai node; con trỏ đang ở giữa chuỗi không được nhảy về cuối.
+  it("con trỏ đang ở giữa chuỗi vẫn giữ nguyên khi phiên về và ô nhập được thay", async () => {
+    stubApi(seedAllGroups());
+    const viewer = deferredViewer();
+    await renderSuspendedInShell(<SearchDialog open onClose={vi.fn()} />, { viewerPromise: viewer.promise });
+
+    const before = screen.getByRole("combobox", { name: INPUT_LABEL }) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(before, { target: { value: KEYWORD } });
+    });
+    await act(async () => {
+      before.setSelectionRange(2, 2);
+      fireEvent.select(before);
+    });
+
+    await act(async () => {
+      viewer.resolve(CONFIGURED_VIEWER);
+    });
+    await screen.findByRole("listbox", { name: "Kết quả tìm kiếm" });
+
+    const after = screen.getByRole("combobox", { name: INPUT_LABEL }) as HTMLInputElement;
+    expect(after).not.toBe(before);
+    expect(KEYWORD.length).toBeGreaterThan(2);
+    expect(after.selectionStart).toBe(2);
+    expect(after.selectionEnd).toBe(2);
+  });
 });

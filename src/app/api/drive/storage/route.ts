@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
 import type { DriveStorageResponse } from "@/shared/types/types";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
@@ -9,7 +9,6 @@ import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } f
 // `@/modules/docs/services/server/drive-storage` được import động: chế độ demo (503) không khởi tạo Prisma và
 // không nạp code Google phía server.
 
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const DRIVE_ERROR_MESSAGE = "Không lấy được dung lượng Google Drive, vui lòng thử lại sau";
 
 /**

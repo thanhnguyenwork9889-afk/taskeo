@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task-codes";
 import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types/types";
 import { attachTaskFileInputSchema } from "@/shared/schemas/validation";
@@ -27,7 +27,6 @@ interface TaskFilesRouteContext {
 }
 
 const NOT_FOUND_MESSAGE = "Không tìm thấy công việc";
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const INVALID_TARGET_MESSAGE =
   "File này không mở được bằng Taskeo hoặc không phải Google Docs / Sheets / Slides";
 const ALREADY_ATTACHED_MESSAGE = "File này đã được gắn vào công việc rồi";

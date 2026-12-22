@@ -7,10 +7,10 @@ import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { UNLINK_LABEL, unlinkAriaLabel } from "@/shared/constants/labels";
 import type { DriveFileItem } from "@/shared/types/types";
 import { AttachDriveButton } from "./attach-drive-button";
-import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./drive-files-states";
+import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "./drive-files-states";
 import { FileRow } from "./file-row";
-import { scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "../services/scoped-drive-files-state";
-import { useDriveFileList } from "../hooks/use-drive-files";
+import { SCOPED_FILES_LIMIT, SCOPED_FILES_SKELETON_ROWS, scopedDriveFilesParams, scopedFileSubtitle, type DriveFileScope } from "../services/scoped-drive-files-state";
+import { useDriveFilePages } from "../hooks/use-drive-files";
 import { useUnlinkDriveFile } from "../hooks/use-unlink-drive-file";
 
 // Khối file Drive theo phạm vi không gian / dự án (T034), chỉ dùng ở chế độ configured
@@ -31,8 +31,6 @@ interface ScopedDriveFilesProps extends ActionsProps {
   scope: DriveFileScope;
 }
 
-const SKELETON_ROWS = 3;
-
 /** Danh sách file Drive của một không gian / dự án kèm nút "Tạo tài liệu" và "Gắn file từ Drive". */
 export function ScopedDriveFiles({ scope, spaceId, projectId, layout = "panel" }: ScopedDriveFilesProps) {
   const actions = <ScopedDriveFilesActions spaceId={spaceId} projectId={projectId} layout={layout} />;
@@ -45,8 +43,8 @@ export function ScopedDriveFiles({ scope, spaceId, projectId, layout = "panel" }
   );
 }
 
-/** Hai nút mở hộp thoại tạo / gắn với không gian / dự án hiện tại chọn sẵn. Dùng riêng khi nút nằm ở tiêu đề card. */
-export function ScopedDriveFilesActions({ spaceId, projectId, layout = "panel" }: ActionsProps) {
+/** Hai nút mở hộp thoại tạo / gắn với không gian / dự án hiện tại chọn sẵn. */
+function ScopedDriveFilesActions({ spaceId, projectId, layout = "panel" }: ActionsProps) {
   const { openCreate } = useUI();
   const create = () => openCreate({ kind: "doc", spaceId, projectId });
   return (
@@ -61,9 +59,9 @@ export function ScopedDriveFilesActions({ spaceId, projectId, layout = "panel" }
 }
 
 /** Chỉ phần danh sách (6 trạng thái). Tự bọc `<Suspense>` vì `useViewer()` có thể treo. */
-export function ScopedDriveFileList({ scope }: { scope: DriveFileScope }) {
+function ScopedDriveFileList({ scope }: { scope: DriveFileScope }) {
   return (
-    <Suspense fallback={<DriveFilesSkeleton rows={SKELETON_ROWS} />}>
+    <Suspense fallback={<DriveFilesSkeleton rows={SCOPED_FILES_SKELETON_ROWS} />}>
       <ScopedDriveFileListBody scope={scope} />
     </Suspense>
   );
@@ -71,11 +69,12 @@ export function ScopedDriveFileList({ scope }: { scope: DriveFileScope }) {
 
 function ScopedDriveFileListBody({ scope }: { scope: DriveFileScope }) {
   const { query } = useUI();
-  const { state, files, error, retry, retrying } = useDriveFileList(scopedDriveFilesParams(scope), query);
+  const pages = useDriveFilePages({ ...scopedDriveFilesParams(scope), limit: SCOPED_FILES_LIMIT }, query);
+  const { state, files, error, retry, retrying } = pages;
   const { unlink, pendingIds } = useUnlinkDriveFile();
   if (state === "demo") return null;
   if (state === "connect") return <DriveConnectPrompt />;
-  if (state === "loading") return <DriveFilesSkeleton rows={SKELETON_ROWS} />;
+  if (state === "loading") return <DriveFilesSkeleton rows={SCOPED_FILES_SKELETON_ROWS} />;
   if (state === "error") return <DriveFilesError onRetry={retry} retrying={retrying} error={error} />;
   if (state === "empty") return <ScopedDriveFilesEmpty scope={scope} searching={Boolean(query.trim())} />;
   return (
@@ -88,6 +87,7 @@ function ScopedDriveFileListBody({ scope }: { scope: DriveFileScope }) {
           action={file.shortcut ? <UnlinkButton file={file} pending={pendingIds.includes(file.id)} onUnlink={unlink} /> : undefined}
         />
       ))}
+      {pages.hasMore && <LoadMoreFiles onLoad={pages.loadMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} />}
     </div>
   );
 }

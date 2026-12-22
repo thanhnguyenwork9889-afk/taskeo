@@ -1,8 +1,8 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import type { Activity, Task } from "@/shared/types/types";
+import type { Activity, TaskStats } from "@/shared/types/types";
 import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
 import { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY } from "@/shared/constants/query-keys";
-import { fetchActivities, fetchTasks, shouldRetryActivityCard } from "./activity-card-api";
+import { fetchActivities, fetchTaskStats, shouldRetryActivityCard } from "./activity-card-api";
 
 export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 
@@ -13,7 +13,7 @@ export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 // import cũ không phải sửa. Chỉ thẻ này **fetch** dưới hai key đó: hộp thoại tìm kiếm và lớp
 // workspace dùng key riêng vì khác `queryFn` / lớp lỗi (xem ghi chú ở `query-keys.ts`).
 //
-// Key của tasks không chứa ngày (route trả toàn bộ công việc, `today` chỉ tham gia lúc tính ở client).
+// Key của số liệu công việc (T088) chứa `today` và `from` (server tính `overdue` theo `today`).
 // Key của activities **cố ý** chứa `from` (T039): nhật ký chỉ tải trong cửa sổ 7 ngày, nên sang ngày
 // mới thì cửa sổ dời đi, key đổi và TanStack tải lại đúng cửa sổ mới. Tiền tố
 // `API_ACTIVITIES_QUERY_KEY` giữ nguyên nên các chỗ invalidate theo tiền tố vẫn trúng.
@@ -36,18 +36,29 @@ export function activitiesQueryKey<P>(params: P): readonly [...typeof API_ACTIVI
   return [...API_ACTIVITIES_QUERY_KEY, params];
 }
 
-export interface TasksQueryInput {
-  /** Chế độ demo: thẻ đọc store nên không được gửi request nào tới `/api/tasks`. */
+export interface TaskStatsQueryInput {
+  /** Chế độ demo: thẻ đọc store nên không được gửi request nào tới `/api/tasks/stats`. */
   isDemo: boolean;
+  /** Hôm nay của thiết bị (`YYYY-MM-DD`); nằm trong key: sang ngày mới thì `overdue` tính lại. */
+  today: string;
+  /** Đầu cửa sổ biểu đồ (`activityWindowFrom(today)`). */
+  from: string;
 }
 
-/** Toàn bộ công việc của người dùng; chỉ bật ở chế độ configured, server trả lời rồi thì không retry. */
-export function tasksQueryOptions({ isDemo }: TasksQueryInput) {
+/** Key của số liệu công việc: dưới `API_TASKS_QUERY_KEY` nên mọi chỗ invalidate theo tiền tố vẫn trúng. */
+export function taskStatsQueryKey<P>(params: P): readonly [...typeof API_TASKS_QUERY_KEY, "stats", P] {
+  return [...API_TASKS_QUERY_KEY, "stats", params];
+}
+
+/** Số liệu công việc cho thẻ (T088); chỉ bật ở chế độ configured, server trả lời rồi thì không retry. */
+export function taskStatsQueryOptions({ isDemo, today, from }: TaskStatsQueryInput) {
   return {
-    queryKey: API_TASKS_QUERY_KEY,
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<Task[]> => fetchTasks(signal),
+    queryKey: taskStatsQueryKey({ today, from }),
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<TaskStats> => fetchTaskStats({ today, from }, signal),
     retry: shouldRetryActivityCard,
     staleTime: ACTIVITY_CARD_STALE_TIME_MS,
+    // Qua nửa đêm `today` / `from` đổi → key mới: giữ số liệu cũ trong lúc tải để thẻ không nháy khung chờ.
+    placeholderData: keepPreviousData,
     enabled: !isDemo,
   };
 }

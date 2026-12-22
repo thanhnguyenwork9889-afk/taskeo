@@ -30,10 +30,6 @@ vi.mock("@/core/google/drive-provision", () => ({
   provisionSpaceFolder: vi.fn(),
   provisionProjectFolder: vi.fn(),
 }));
-// Kiểm thư mục đã lưu (T036): mặc định còn dùng được. `vi.fn(impl)` giữ impl sau `resetAllMocks`.
-vi.mock("@/core/google/drive-folder-trash", () => ({
-  checkDriveFolderUsable: vi.fn(async () => "ok"),
-}));
 
 import {
   attachFile,
@@ -185,6 +181,20 @@ describe("listFiles — không lọc (gần đây)", () => {
     expect(listDriveFiles).toHaveBeenCalledTimes(1);
     expect(listDriveFiles).toHaveBeenCalledWith(USER, [buildDriveFilesQuery({})], FILE_LIST_MAX);
     expect(listDriveFiles.mock.calls[0][1][0]).not.toContain("in parents");
+  });
+
+  it("before (T084): mỗi q thêm điều kiện modifiedTime, có phạm vi hay không", async () => {
+    const before = "2026-12-01T03:00:00.000Z";
+    await listFiles(USER, { limit: 4, before });
+    expect(listDriveFiles).toHaveBeenLastCalledWith(USER, [buildDriveFilesQuery({ modifiedBefore: before })], FILE_LIST_MAX);
+
+    await listFiles(USER, { projectId: "p1", limit: 5, before });
+    expect(listDriveFiles).toHaveBeenLastCalledWith(
+      USER,
+      [buildDriveFilesQuery({ parentIds: ["f-p1"], modifiedBefore: before })],
+      5,
+    );
+    expect(listDriveFiles.mock.calls.at(-1)?.[1][0]).toContain(`modifiedTime < '${before}'`);
   });
 
   it("chỉ giữ file trong thư mục của user, mới nhất trước, cắt theo limit", async () => {
@@ -1107,16 +1117,30 @@ describe("listFiles — kiểm file đích của lối tắt (T035)", () => {
     expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing", targetMissing: true }] });
   });
 
-  it("không lọc: không bao giờ kiểm đích, kể cả khi có lối tắt", async () => {
-    listDriveFiles.mockResolvedValue({ status: "ok", files: [shortcut("sc-missing", "f-s1", T_MISSING)] });
-    const check = states([[T_MISSING, "missing"]]);
+  it("không lọc: cũng kiểm đích của lối tắt và đặt targetMissing (T083)", async () => {
+    listDriveFiles.mockResolvedValue({
+      status: "ok",
+      files: [shortcut("sc-missing", "f-s1", T_MISSING), shortcut("sc-ok", "f-s1", T_OK)],
+    });
+    const check = states([
+      [T_MISSING, "missing"],
+      [T_OK, "ok"],
+    ]);
 
     const result = await listFiles(USER, { limit: 20 }, { checkShortcutTargets: check });
 
+    expect(check).toHaveBeenCalledExactlyOnceWith(USER, [T_MISSING, T_OK]);
+    expect(result).toMatchObject({ ok: true, files: expect.arrayContaining([expect.objectContaining({ id: "sc-missing", targetMissing: true })]) });
+    if (result.ok) expect(result.files.find((file) => file.id === "sc-ok")?.targetMissing).toBeUndefined();
+  });
+
+  it("không lọc, không có lối tắt nào → không kiểm", async () => {
+    listDriveFiles.mockResolvedValue({ status: "ok", files: [raw("plain-file-1", "f-s1", "2026-11-20T00:00:00.000Z")] });
+    const check = states([]);
+
+    await listFiles(USER, { limit: 20 }, { checkShortcutTargets: check });
+
     expect(check).not.toHaveBeenCalled();
-    expect(checkShortcutTargets).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing" }] });
-    if (result.ok) expect(result.files[0].targetMissing).toBeUndefined();
   });
 
   it("có phạm vi nhưng không có lối tắt nào → không kiểm", async () => {

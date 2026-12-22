@@ -6,6 +6,7 @@ import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/task-
 import type { TaskFileItem } from "@/shared/types/types";
 import type { AttachTaskFileInput } from "@/shared/schemas/validation";
 import { prisma } from "@/core/db";
+import { isForeignKeyViolation, isUniqueViolation } from "@/core/prisma-errors";
 import type { resolveDriveTarget } from "@/modules/docs/server";
 
 // File Drive gắn vào công việc (T028). Phạm vi nạp: module này chỉ được route `api/tasks/[id]/files*`
@@ -38,16 +39,6 @@ const defaultDeps: TaskFilesDeps = {
 };
 
 const fileRecordSelect = { driveFileId: true, name: true, mimeType: true, createdAt: true } as const;
-
-/** Lỗi vi phạm unique của Prisma (`P2002`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
-}
-
-/** Lỗi khoá ngoại của Prisma (`P2003`); kiểm `code` để không phải import lớp lỗi của Prisma. */
-function isForeignKeyViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2003";
-}
 
 /**
  * File gắn vào công việc, mới gắn nhất trước (cùng thời điểm → theo `driveFileId`), tối đa
@@ -167,4 +158,46 @@ export async function detachTaskFile(
     });
     return true;
   });
+}
+
+/** Số file tối đa một lần đồng bộ tên (khớp trần `limit` của `GET /api/files`). */
+export const MAX_NAME_SYNC_FILES = 100;
+
+/** Tên file hiện tại của một file Drive (không phải lối tắt), lấy từ danh sách vừa đọc của Drive. */
+export interface DriveFileName {
+  id: string;
+  name: string;
+}
+
+/**
+ * Cập nhật `TaskFile.name` của các file gắn vào công việc của người dùng khi tên trên Drive đã đổi (T082).
+ * Chỉ đọc / ghi DB, không gọi Google: nhận tên từ danh sách file mà `GET /api/files` vừa lấy. Bỏ qua tên
+ * rỗng và id lặp (lấy tên đầu tiên); tối đa `MAX_NAME_SYNC_FILES` file. Mọi truy vấn lọc `task.userId`, và
+ * chỉ ghi dòng có tên khác nên lần gọi không có gì đổi không ghi gì. Trả số dòng `TaskFile` đã đổi tên.
+ */
+export async function syncTaskFileNames(userId: string, files: readonly DriveFileName[]): Promise<number> {
+  const latest = new Map<string, string>();
+  for (const { id, name } of files) {
+    if (latest.size >= MAX_NAME_SYNC_FILES) break;
+    if (name.trim() !== "" && !latest.has(id)) latest.set(id, name);
+  }
+  if (latest.size === 0) return 0;
+
+  const rows = await prisma.taskFile.findMany({
+    where: { driveFileId: { in: [...latest.keys()] }, task: { userId } },
+    select: { driveFileId: true, name: true },
+  });
+  const outdated = new Map<string, string>();
+  for (const row of rows) {
+    const name = latest.get(row.driveFileId);
+    if (name !== undefined && name !== row.name) outdated.set(row.driveFileId, name);
+  }
+  if (outdated.size === 0) return 0;
+
+  const results = await prisma.$transaction(
+    [...outdated].map(([driveFileId, name]) =>
+      prisma.taskFile.updateMany({ where: { driveFileId, task: { userId }, name: { not: name } }, data: { name } }),
+    ),
+  );
+  return results.reduce((sum, { count }) => sum + count, 0);
 }

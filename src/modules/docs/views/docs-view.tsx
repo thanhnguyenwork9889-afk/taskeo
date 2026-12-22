@@ -12,12 +12,12 @@ import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
 import { AttachDriveButton } from "../components/attach-drive-button";
 import { docsPageTitle, parseDocKindParam } from "../services/docs-params";
-import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "../components/drive-files-states";
+import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/drive-files-states";
 import { driveFileSubtitle } from "../services/drive-files-state";
 import { FileRow } from "../components/file-row";
-import { useDriveFileList } from "../hooks/use-drive-files";
+import { useDriveFilePages } from "../hooks/use-drive-files";
 
-/** Kho lưu trữ hiện tối đa bấy nhiêu file Drive (giới hạn trên của API, chưa phân trang). */
+/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm" (T084). */
 const DOCS_LIMIT = 100;
 const SKELETON_ROWS = 5;
 const listCard = cx(card, "px-5 pb-3 pt-2");
@@ -98,13 +98,15 @@ function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () =
 /** Chế độ configured: file thật trong thư mục Drive của Taskeo, lọc loại qua `?type=`. */
 function DriveDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () => void }) {
   const { query } = useUI();
-  const { state, files, error, retry, retrying } = useDriveFileList({ kind: kind ?? undefined, limit: DOCS_LIMIT }, query);
+  const pages = useDriveFilePages({ kind: kind ?? undefined, limit: DOCS_LIMIT }, query);
+  const { state, files, error, retry, retrying } = pages;
   if (state === "list") {
     return (
       <section className={listCard}>
         {files.map((file) => (
           <FileRow key={file.id} file={file} subtitle={driveFileSubtitle(file)} />
         ))}
+        {pages.hasMore && <LoadMoreFiles onLoad={pages.loadMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} />}
       </section>
     );
   }

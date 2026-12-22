@@ -17,6 +17,8 @@ import { API_READ_TIMEOUT_MESSAGE, API_TIMEOUT_CODE } from "@/shared/constants/t
 const SUCCESS: SearchQueryState = { enabled: true, status: "success", error: null, hasData: true };
 const PENDING: SearchQueryState = { enabled: true, status: "pending", error: null, hasData: false };
 /** Query bị cổng `searchQueryGates` tắt (demo, hộp thoại chưa mở, chưa kết nối Drive). */
+/** Đã có dữ liệu nhưng đang refetch nền (T129 F2). */
+const REFETCHING: SearchQueryState = { enabled: true, status: "success", error: null, hasData: true, fetching: true };
 const OFF: SearchQueryState = { enabled: false, status: "pending", error: null, hasData: false };
 
 function errored(error: unknown, hasData = false): SearchQueryState {
@@ -109,6 +111,21 @@ describe("searchDialogState", () => {
       resultCount: 0,
     };
     expect(searchDialogState(input)).toBe("loading");
+  });
+
+  it("refetch nền chưa khớp gì → loading, không nói 'không có kết quả' (T129 F2)", () => {
+    const input = { ...BASE, queries: queries({ doc: REFETCHING }), resultCount: 0 };
+    expect(searchDialogState(input)).toBe("loading");
+  });
+
+  it("refetch nền nhưng đã có kết quả → results; refetch xong → empty", () => {
+    expect(searchDialogState({ ...BASE, queries: queries({ doc: REFETCHING }), resultCount: 2 })).toBe("results");
+    expect(searchDialogState({ ...BASE, queries: queries(), resultCount: 0 })).toBe("empty");
+  });
+
+  it("query tắt đang fetching không tính vào trạng thái chờ", () => {
+    const off = { ...OFF, fetching: true };
+    expect(searchDialogState({ ...BASE, queries: queries({ doc: off }), resultCount: 0 })).toBe("empty");
   });
 
   it("một nguồn đã có dữ liệu nhưng nguồn khác còn tải, chưa khớp gì → loading, không nói 'không có kết quả' sớm", () => {

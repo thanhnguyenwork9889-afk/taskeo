@@ -114,6 +114,87 @@ describe("ensureDriveFolderUsable", () => {
     expect(options).toEqual({ signal });
   });
 
+  describe("expectedParent (T085)", () => {
+    const ROOT = "root-folder-id-001";
+    const SPACE_FOLDER = "space-folder-id-01";
+    const MY_DRIVE = "my-drive-root-id01";
+
+    /** Drive giả: `get` trả thư mục trong thùng rác; lần `update` đầu (khôi phục) trả `parents`; `list` trả gốc Taskeo. */
+    function trashedDrive(restoredParents: string[] | undefined) {
+      const fake = fakeDrive(
+        async () => ({ data: { id: FOLDER, trashed: true } }),
+        async (params) =>
+          params.requestBody?.trashed === false
+            ? { data: { id: FOLDER, trashed: false, parents: restoredParents } }
+            : { data: { id: FOLDER } },
+      );
+      const list = vi.fn(async () => ({ data: { files: [{ id: ROOT }] } }));
+      (fake.drive.files as unknown as { list: typeof list }).list = list;
+      return { ...fake, list };
+    }
+
+    it("khôi phục ra gốc Drive của tôi → chuyển về gốc Taskeo (addParents / removeParents)", async () => {
+      const { drive, update, list } = trashedDrive([MY_DRIVE]);
+
+      await expect(ensureDriveFolderUsable(drive, FOLDER, {}, { kind: "root" })).resolves.toBe("ok");
+
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update.mock.calls[0]![0]).toMatchObject({ requestBody: { trashed: false }, fields: "id,trashed,parents" });
+      expect(update.mock.calls[1]![0]).toEqual({ fileId: FOLDER, addParents: ROOT, removeParents: MY_DRIVE, fields: "id" });
+      expect(list).toHaveBeenCalledTimes(1);
+    });
+
+    it("thư mục dự án: về đúng thư mục không gian, không tìm gốc", async () => {
+      const { drive, update, list } = trashedDrive([MY_DRIVE]);
+
+      await ensureDriveFolderUsable(drive, FOLDER, {}, { kind: "folder", id: SPACE_FOLDER });
+
+      expect(update.mock.calls[1]![0]).toMatchObject({ addParents: SPACE_FOLDER, removeParents: MY_DRIVE });
+      expect(list).not.toHaveBeenCalled();
+    });
+
+    it("đã có cha đúng sau khôi phục → không gọi update lần hai", async () => {
+      const { drive, update } = trashedDrive([SPACE_FOLDER]);
+      await expect(ensureDriveFolderUsable(drive, FOLDER, {}, { kind: "folder", id: SPACE_FOLDER })).resolves.toBe("ok");
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it("không có `parents` trong phản hồi → chỉ addParents, không removeParents", async () => {
+      const { drive, update } = trashedDrive(undefined);
+      await ensureDriveFolderUsable(drive, FOLDER, {}, { kind: "folder", id: SPACE_FOLDER });
+      expect(update.mock.calls[1]![0]).toEqual({ fileId: FOLDER, addParents: SPACE_FOLDER, fields: "id" });
+    });
+
+    it("thư mục không nằm trong thùng rác → không đụng cha dù có expectedParent", async () => {
+      const { drive, update } = fakeDrive();
+      await expect(ensureDriveFolderUsable(drive, FOLDER, {}, { kind: "root" })).resolves.toBe("ok");
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("không truyền expectedParent → hành vi cũ (một lần update, fields id,trashed)", async () => {
+      const { drive, update } = trashedDrive([MY_DRIVE]);
+      await ensureDriveFolderUsable(drive, FOLDER);
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(update.mock.calls[0]![0]?.fields).toBe("id,trashed");
+    });
+
+    it("đưa về cha lỗi → lan ra; checkDriveFolderUsable trả error và log step reparent", async () => {
+      const { drive } = fakeDrive(
+        async () => ({ data: { id: FOLDER, trashed: true } }),
+        async (params) => {
+          if (params.requestBody?.trashed === false) return { data: { id: FOLDER, trashed: false, parents: [MY_DRIVE] } };
+          throw fakeGaxiosError(500);
+        },
+      );
+      const { deps } = fakeDeps(drive);
+
+      await expect(
+        checkDriveFolderUsable(USER, FOLDER, deps, { kind: "folder", id: SPACE_FOLDER }),
+      ).resolves.toBe("error");
+      expectSafeSingleLog({ userId: USER, step: "reparent", error: "GaxiosError", status: 500 });
+    });
+  });
+
   it("khôi phục xong vẫn trashed (phòng hờ, chưa gặp thật) → gone", async () => {
     const { drive, update } = fakeDrive(
       async () => ({ data: { id: FOLDER, trashed: true } }),
@@ -273,7 +354,7 @@ describe("checkDriveFolderUsable", () => {
     expectSafeSingleLog({ userId: USER, step: "get", error: "GaxiosError", status: 403 });
   });
 
-  it("update 500 → error, log step untrash", async () => {
+  it("update 500 (khôi phục khỏi thùng rác lỗi) → restore_failed, log step untrash", async () => {
     const { drive } = fakeDrive(
       async () => ({ data: { id: FOLDER, trashed: true } }),
       async () => {
@@ -282,7 +363,7 @@ describe("checkDriveFolderUsable", () => {
     );
     const { deps } = fakeDeps(drive);
 
-    await expect(checkDriveFolderUsable(USER, FOLDER, deps)).resolves.toBe("error");
+    await expect(checkDriveFolderUsable(USER, FOLDER, deps)).resolves.toBe("restore_failed");
     expectSafeSingleLog({ userId: USER, step: "untrash", error: "GaxiosError", status: 500 });
   });
 

@@ -9,7 +9,11 @@ export type DriveFileScope = { kind: "space"; spaceId: string } | { kind: "proje
 /** Giới hạn trên của `GET /api/files` (chưa phân trang). */
 export const SCOPED_FILES_LIMIT = 100;
 
-const NO_COUNT = "–";
+/** Số hàng khung chờ của khối file theo phạm vi (trang không gian, trang dự án, bên trong khối). */
+export const SCOPED_FILES_SKELETON_ROWS = 3;
+
+/** Nhãn số đếm khi chưa có dữ liệu (đang tải / lỗi / chưa kết nối / thiếu). */
+export const NO_COUNT = "–";
 
 /**
  * Tham số `GET /api/files` theo phạm vi. Danh sách và số đếm đều đi qua hàm này nên tạo ra **cùng**
