@@ -412,3 +412,35 @@ describe("filterSentryEvent with a minified Auth.js error", () => {
     expect(result.exception).toEqual({ values: [{ type: "P" }] });
   });
 });
+
+describe("debug_meta của source map (T097)", () => {
+  const FILE = "https://app.example/_next/static/chunks/abc.js";
+  const ID = "11111111-2222-4333-8444-555555555555";
+  const image = (patch: Record<string, unknown> = {}) => ({ type: "sourcemap", code_file: FILE, debug_id: ID, ...patch });
+  const eventWith = (images: unknown[]) => ({
+    exception: { values: [{ type: "Error", stacktrace: { frames: [{ filename: FILE, lineno: 1, colno: 2 }] } }] },
+    debug_meta: { images },
+  });
+  const debugMeta = (images: unknown[]) => filterSentryEvent(eventWith(images)).debug_meta;
+
+  it("giữ ảnh sourcemap của file có trong frame, chỉ ba trường", () => {
+    expect(debugMeta([image({ extra: "x" })])).toEqual({ images: [image()] });
+  });
+
+  it("bỏ phần sau dấu ? giống frame", () => {
+    expect(debugMeta([image({ code_file: `${FILE}?dpl=1` })])).toEqual({ images: [image()] });
+  });
+
+  it.each([
+    ["file không có trong frame", { code_file: "https://app.example/other.js" }],
+    ["debug_id không phải UUID", { debug_id: "người dùng@example.com" }],
+    ["kiểu ảnh khác", { type: "macho" }],
+    ["code_file không phải chuỗi", { code_file: 5 }],
+  ])("bỏ ảnh khi %s", (_label, patch) => {
+    expect(debugMeta([image(patch)])).toBeUndefined();
+  });
+
+  it("không có debug_meta thì không thêm khoá", () => {
+    expect(filterSentryEvent({ level: "error" })).not.toHaveProperty("debug_meta");
+  });
+});

@@ -18,6 +18,7 @@ export interface SentryEventLike {
   release?: unknown;
   exception?: unknown;
   tags?: unknown;
+  debug_meta?: unknown;
 }
 
 export interface SentryHintLike {
@@ -30,6 +31,7 @@ const EVENT_ID_PATTERN = /^[a-f0-9]{32}$/;
 const LEVEL_PATTERN = /^(fatal|error|warning|log|info|debug)$/;
 const WORDS_PATTERN = /^[a-z]{1,16}(-[a-z]{1,16}){0,2}$/;
 const RELEASE_PATTERN = /^[a-f0-9]{7,40}$/;
+const DEBUG_ID_PATTERN = /^[a-f0-9]{8}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{12}$/i;
 
 const ROUTE_SEGMENT = String.raw`(?:[a-z0-9_-]{1,40}|\[{1,2}(?:\.\.\.)?[A-Za-z]{1,32}\]{1,2}|\([a-z-]{1,32}\)|@[a-z]{1,32})`;
 const ROUTE_PATTERN = new RegExp(`^/(?:${ROUTE_SEGMENT}(?:/${ROUTE_SEGMENT}){0,11})?$`);
@@ -211,6 +213,24 @@ function filterFrame(raw: unknown, isFromMessage: (text: string) => boolean): Fi
   });
 }
 
+/**
+ * `debug_meta` nối file đã nén với source map đã upload (T097). Chỉ giữ ảnh kiểu `sourcemap` của **đúng các file còn
+ * trong frame đã lọc**: `code_file` vì thế đã qua mọi kiểm tra của `filterFrame`, `debug_id` phải có dạng UUID.
+ */
+function filterDebugMeta(raw: unknown, exceptions: Fields[]): Fields | undefined {
+  const kept = new Set(
+    exceptions.flatMap((exception) => asList(asFields(exception.stacktrace).frames).map((frame) => asFields(frame).filename)),
+  );
+  const images = asList(asFields(raw).images).flatMap((item) => {
+    const image = asFields(item);
+    const codeFile = typeof image.code_file === "string" ? image.code_file.split(/[?#]/, 1)[0] : undefined;
+    const debugId = matching(image.debug_id, DEBUG_ID_PATTERN);
+    if (image.type !== "sourcemap" || codeFile === undefined || debugId === undefined || !kept.has(codeFile)) return [];
+    return [{ type: "sourcemap", code_file: codeFile, debug_id: debugId }];
+  });
+  return images.length > 0 ? { images } : undefined;
+}
+
 function filterException(raw: unknown, isFromMessage: (text: string) => boolean): Fields {
   const exception = asFields(raw);
   const mechanism = asFields(exception.mechanism);
@@ -279,6 +299,7 @@ export function filterSentryEvent<E extends SentryEventLike>(event: E, hint?: Se
     exception:
       filtered.length > 0 ? { values: withAuthType(filtered, tags?.context, hint?.originalException) } : undefined,
     tags,
+    debug_meta: filterDebugMeta(event.debug_meta, filtered),
   }) as E;
 }
 
