@@ -60,8 +60,10 @@ Khi nhiệm vụ đổi kiến trúc, API, biến môi trường hay scope Googl
 
 | Project | File | Môi trường | Dành cho |
 |---|---|---|---|
-| `node` | `src/**/*.test.ts` | `node` | Logic thuần: `services/`, `shared/utils/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
+| `node` | `src/**/*.test.ts`, `scripts/**/*.test.mjs` | `node` | Logic thuần: `services/`, `shared/utils/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
 | `jsdom` | `src/**/*.test.tsx` | `jsdom` | Component và hook: phần **nối dây**, bàn phím, focus, trạng thái tải / lỗi / lời mời |
+
+`scripts/**/*.test.mjs` (T126) là test của script Node chạy ở build / vận hành (`check-migrations`, `vercel-build-steps`): cùng project `node`; phần I/O của script được tách thành hàm nhận phụ thuộc để test được mà không chạy `main()`.
 
 Quy tắc viết test:
 
