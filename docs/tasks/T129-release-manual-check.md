@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T129-release-manual-check` |
 | Tạo từ | `develop` @ `a3e2240` |
-| Trạng thái | 6-rereview |
+| Trạng thái | 7-final (chờ release) |
 | Ngày tạo | 2026-12-22 |
 
 Nguồn: sheet nhiệm vụ, dòng **T128** "Kiểm tay sau release".
@@ -23,8 +23,8 @@ Nguồn: sheet nhiệm vụ, dòng **T128** "Kiểm tay sau release".
 - Merge / push `main`; gửi email; cố làm hỏng production.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Mỗi mục A1–G2 có kết quả: đạt, lỗi, hoặc không kiểm được (kèm lý do).
-- [ ] Không còn dữ liệu `KT128` (xoá vĩnh viễn chỉ khi người dùng đồng ý).
+- [x] Mỗi mục A1–G2 có kết quả: đạt, lỗi, hoặc không kiểm được (kèm lý do).
+- [x] Không còn dữ liệu `KT128` (xoá vĩnh viễn chỉ khi người dùng đồng ý).
 - [ ] Sheet dòng T128 có ghi chú kết quả.
 
 **Tài liệu bị ảnh hưởng:** không (trừ khi sửa lỗi).
@@ -105,3 +105,12 @@ Lượt 1 (`51f0db6`): không còn HIGH.
 | S7 | LOW | `ApiWorkspaceProvider` quá 50 dòng | Tách `useUnloadGuard` |
 
 ## 7. Final
+
+Kiểm tay xong trên production ngày 22–23/12/2026. Ba lỗi tìm thấy đã sửa và gộp vào `develop` (người dùng cho phép merge và push trong yêu cầu).
+
+Chờ release:
+- B8: bấm nút xoá công việc trên production, sự kiện Calendar mất.
+- Lỗi 1: tải lại khi đang lưu thì trình duyệt hỏi lại.
+- Lỗi 2: `x-vercel-id` là `sin1`, đo lại thời gian lưu.
+
+Không kiểm được: D1 (chưa có lỗi mới sau khi upload source map), E1 (lịch không đủ 250 sự kiện), F1 (chưa quá 200 hoạt động). C1–C3 đạt bằng giả lập trong trang, không phải throttling DevTools.
