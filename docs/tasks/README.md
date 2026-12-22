@@ -101,6 +101,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T094 | [Thông báo hạn chót trong app (dòng T54)](T094-notifications.md) | `feat/T094-notifications` | done | |
 | T095 | [Giấy phép MIT, hướng dẫn tự host, chuẩn bị mở mã nguồn (dòng T56)](T095-license-selfhost.md) | `docs/T095-license-selfhost` | done | |
 | T096 | [Gmail: số thư chưa đọc và nút mở Gmail (dòng T55)](T096-gmail-unread.md) | `feat/T096-gmail-unread` | done | |
+| T097 | [Sentry: source map, giảm SDK trình duyệt, nêu vị trí suy từ IP ở /privacy (dòng T130)](T097-sentry-sourcemaps.md) | `chore/T097-sentry-sourcemaps` | done | |
 
 ## Việc chờ làm (backlog)
 
