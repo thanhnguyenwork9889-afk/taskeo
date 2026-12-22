@@ -92,6 +92,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T091 | [Dọn các mục LOW còn lại của review T011, T034–T039, T041, T044, T049 (dòng T126)](T091-low-cleanup.md) | `chore/T091-low-cleanup` | done | |
 | T092 | [Hướng dẫn bắt đầu nhanh cho người dùng mới (dòng T75)](T092-onboarding.md) | `feat/T092-onboarding` | done | |
 | T069 | [Docs: thứ tự lỗi của hai route gắn file (dòng T100)](T069-attach-error-order.md) | `docs/T069-attach-error-order` | done | |
+| T070 | [Chặn ghi trùng task_done khi hai PATCH đồng thời chuyển sang DONE (dòng T113)](T070-task-done-race.md) | `fix/T070-task-done-race` | done | |
 
 ## Việc chờ làm (backlog)
 
