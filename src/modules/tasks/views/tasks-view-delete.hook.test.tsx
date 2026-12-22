@@ -1,12 +1,15 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import { nextNavigationMock } from "@/test/next-navigation";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSuspendedInShell } from "@/test/render";
 import { TasksView } from "./tasks-view";
 
-// Xoá công việc từ drawer ở trang /tasks (T129 · F3): drawer đóng, focus về tiêu đề trang chứ không rơi về <body>.
-vi.mock("next/navigation", () => nextNavigationMock());
+// Xoá công việc từ drawer ở trang /tasks (T129 · lỗi 3): drawer đóng, focus về tiêu đề trang chứ không rơi về <body>.
+const location = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", async () => {
+  const { nextNavigationMock: mock } = await import("@/test/next-navigation");
+  return { ...mock(), useSearchParams: () => new URLSearchParams(location.search) };
+});
 vi.mock("@/modules/auth/services/actions", () => ({
   connectGoogleCalendar: vi.fn(),
   connectGoogleCalendarEvents: vi.fn(),
@@ -35,10 +38,14 @@ const json = (data: unknown) => new Response(JSON.stringify({ data, error: null 
 
 const OTHER = { ...TASK, id: "t2", title: "Gửi báo giá" };
 
-/** Server giả: DELETE bỏ công việc, các GET trả dữ liệu hiện tại; có thể giữ GET nhật ký sau khi xoá. */
-function stubServer({ tasks: initial = [TASK], holdActivitiesAfterDelete = false } = {}) {
+/**
+ * Server giả: DELETE bỏ công việc (`deleteStatus` khác 204 → vẫn bỏ nhưng trả lỗi), các GET trả dữ liệu hiện tại;
+ * có thể giữ GET nhật ký sau khi xoá. PATCH giả lập "đã bị xoá ở tab khác": bỏ công việc, giữ GET công việc.
+ */
+function stubServer({ tasks: initial = [TASK], holdActivitiesAfterDelete = false, deleteStatus = 204 } = {}) {
   let tasks = initial;
   let deleted = false;
+  let holdTasks = false;
   const held: (() => void)[] = [];
   vi.stubGlobal(
     "fetch",
@@ -47,10 +54,19 @@ function stubServer({ tasks: initial = [TASK], holdActivitiesAfterDelete = false
       if (init.method === "DELETE") {
         deleted = true;
         tasks = tasks.filter((t) => url !== `/api/tasks/${t.id}`);
-        return new Response(null, { status: 204 });
+        if (deleteStatus === 204) return new Response(null, { status: 204 });
+        return new Response(JSON.stringify({ data: null, error: { message: "không thấy" } }), { status: deleteStatus });
+      }
+      if (init.method === "PATCH") {
+        tasks = tasks.filter((t) => url !== `/api/tasks/${t.id}`);
+        holdTasks = true;
+        return new Response(JSON.stringify({ data: null, error: { message: "không thấy" } }), { status: 404 });
       }
       if (url === "/api/spaces") return json([SPACE]);
-      if (url === "/api/tasks") return json(tasks);
+      if (url === "/api/tasks") {
+        if (holdTasks) await new Promise<void>((resolve) => held.push(resolve));
+        return json(tasks);
+      }
       if (url.startsWith("/api/tasks/")) return json({ files: [] });
       if (url.startsWith("/api/activities") && deleted && holdActivitiesAfterDelete) {
         await new Promise<void>((resolve) => held.push(resolve));
@@ -67,6 +83,17 @@ function stubServer({ tasks: initial = [TASK], holdActivitiesAfterDelete = false
 
 beforeAll(() => {
   window.localStorage.setItem("workspace-next:v1", JSON.stringify({ version: 1, spaces: [SPACE], projects: [], tasks: [TASK], files: [], activities: [] }));
+});
+
+async function deleteOpenTask() {
+  await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xoá công việc" }));
+}
+
+const drawer = () => screen.queryByRole("complementary", { name: "Chi tiết công việc" });
+
+beforeEach(() => {
+  location.search = "";
 });
 
 describe("TasksView · xoá công việc", () => {
@@ -99,6 +126,55 @@ describe("TasksView · xoá công việc", () => {
     await activities.release();
 
     expect(screen.getByRole("complementary", { name: "Chi tiết công việc" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
+  });
+
+  it("mở bằng ?task= rồi xoá thì bỏ tham số khỏi URL", async () => {
+    stubServer();
+    location.search = "task=t1";
+    const { router } = await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    await screen.findByRole("complementary", { name: "Chi tiết công việc" });
+
+    await deleteOpenTask();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/", { scroll: false }));
+    expect(drawer()).not.toBeInTheDocument();
+  });
+
+  it("DELETE báo 404 nhưng công việc đã mất: vẫn đóng ngăn và trả focus về tiêu đề", async () => {
+    stubServer({ deleteStatus: 404 });
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
+
+    await deleteOpenTask();
+
+    await waitFor(() => expect(drawer()).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1, name: "Công việc" })).toHaveFocus();
+  });
+
+  it("công việc biến mất khi người dùng đang ở ô tìm thì không giật focus", async () => {
+    const server = stubServer({ tasks: [TASK, OTHER] });
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
+    await userEvent.selectOptions(screen.getByLabelText("Ưu tiên"), "HIGH");
+    const search = screen.getByPlaceholderText("Tìm công việc...");
+    await userEvent.click(search);
+
+    await server.release();
+
+    await waitFor(() => expect(drawer()).not.toBeInTheDocument());
+    expect(search).toHaveFocus();
+  });
+
+  it("đổi sang công việc khác thì hộp xác nhận xoá không đi theo", async () => {
+    stubServer({ tasks: [TASK, OTHER] });
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
+
+    await userEvent.click(screen.getByRole("button", { name: OTHER.title }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
   });
 });

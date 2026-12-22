@@ -49,6 +49,7 @@ Duyệt kế hoạch: ☑ bỏ qua (`--yes`)
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
 | P2 | `ca33dd3` | pending(), beforeunload | xanh | xanh | xanh (6357) | xanh |
+| Sửa review | `51f0db6`, commit sửa lượt 2 | hộp thoại ngoài `aside`, ngăn tự đóng, cache sau xoá, lịch làm mới nền | xanh | xanh | xanh | xanh |
 | P1, P3 | `b6337c9`, `00dda32` | xoá công việc (demo + configured), focus sau xoá | xanh | xanh | xanh (6365) | xanh |
 
 ## 4. Review code
@@ -90,5 +91,17 @@ Lỗi tìm thấy khi kiểm tay:
 - **Lỗi 3** (B8): giao diện không có nút xoá công việc (chỉ có API). Sửa: nút ở ngăn chi tiết + hộp xác nhận.
 
 ## 6. Review lại
+
+Lượt 1 (`51f0db6`): không còn HIGH.
+
+| # | Mức | Phát hiện | Xử lý |
+|---|---|---|---|
+| S1 | MEDIUM | Mọi lần ghi công việc chờ tải lại lịch Google | Làm mới nền hai khoá lịch |
+| S2 | LOW | GET đang bay đưa công việc đã xoá trở lại | `cancelQueries` trước khi bỏ khỏi cache |
+| S3 | LOW | `goneId` có thể xử lý lại khi trang hiện lại | Nhớ id đã xử lý |
+| S4 | LOW | Thiếu test (`?task=`, giữ focus, 404, hộp thoại ngoài `aside`, `key`) | Đã thêm |
+| S5 | LOW | Nhãn cũ F1 / F3 / F4 trong code | Đổi thành "lỗi 1 / lỗi 3" |
+| S6 | LOW | Mục 3 thiếu dòng commit sửa | Đã thêm; đo lại `sin1` và kiểm lại B8 vẫn chờ release |
+| S7 | LOW | `ApiWorkspaceProvider` quá 50 dòng | Tách `useUnloadGuard` |
 
 ## 7. Final

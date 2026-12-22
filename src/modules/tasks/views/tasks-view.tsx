@@ -105,19 +105,23 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
     clearParam();
   };
   // Công việc đang mở biến mất khỏi dữ liệu (vừa xoá): đóng ngăn. Chạy sau khi hàng đã rời DOM; chỉ
-  // lấy focus khi nó đã rơi về `<body>`, không giật khỏi chỗ người dùng đang đứng (T129 · F4).
+  // lấy focus khi nó đã rơi về `<body>`, không giật khỏi chỗ người dùng đang đứng (T129 · lỗi 3).
   const [goneId, setGoneId] = useState<string | null>(null);
   if (selectedId !== null && !selected) {
     setSelectedId(null);
     setGoneId(selectedId);
   }
-  const onSelectedGone = useEffectEvent(() => {
+  // `<Activity>` (cacheComponents) chạy lại effect khi trang hiện lại: mỗi lần biến mất chỉ xử lý một lần.
+  const handledGoneId = useRef<string | null>(null);
+  const onSelectedGone = useEffectEvent((id: string) => {
+    if (handledGoneId.current === id) return;
+    handledGoneId.current = id;
     trigger.current = null;
     if (document.activeElement === document.body) heading.current?.focus();
     clearParam();
   });
   useEffect(() => {
-    if (goneId !== null) onSelectedGone();
+    if (goneId !== null) onSelectedGone(goneId);
   }, [goneId]);
   const create = () => openCreate({ kind: "task", spaceId: filters.spaceId || undefined, projectId: filters.projectId || undefined });
   const viewProps = { tasks: visible, spaces, projects, selectedId, onOpen: open, onCreate: create };

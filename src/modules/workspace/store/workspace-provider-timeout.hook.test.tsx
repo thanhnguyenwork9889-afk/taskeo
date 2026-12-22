@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryObserver, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
+import { CALENDAR_TODAY_QUERY_KEY, WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
 import { API_READ_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { ApiWorkspaceProvider, WORKSPACE_WRITE_RECHECK_DELAY_MS } from "./workspace-api-provider";
 import type { WorkspaceActionResult, WorkspaceActions } from "./workspace-context";
@@ -146,7 +146,7 @@ function blocksUnload(): boolean {
   return event.defaultPrevented;
 }
 
-describe("ApiWorkspaceProvider: rời trang khi đang lưu (T129 · F1)", () => {
+describe("ApiWorkspaceProvider: rời trang khi đang lưu (T129 · lỗi 1)", () => {
   it("chỉ chặn rời trang trong lúc còn lần ghi chưa xong, kể cả lần còn xếp hàng", async () => {
     const { actions } = await setup();
     expect(blocksUnload()).toBe(false);
@@ -197,6 +197,51 @@ describe("ApiWorkspaceProvider: xoá công việc (T129)", () => {
 
     expect(outcome.result).toMatchObject({ ok: true });
     expect(screen.getByText("task:")).toBeInTheDocument();
+  });
+
+  it("GET công việc bắt đầu trước lúc xoá không đưa công việc đã xoá trở lại", async () => {
+    const { actions, client } = await setup();
+    let answerOldRead: () => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
+        if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
+        if (init.method) return hang(init);
+        return new Promise<Response>((resolve) => {
+          if (String(input) === LIST_URL.tasks) answerOldRead = () => resolve(json([TASK]));
+        });
+      }),
+    );
+    // Một lần ghi khác còn bay nên lượt tải lại sau khi xoá bị hoãn.
+    await start(() => actions().updateTask("t2", { priority: "HIGH" }, "Đổi ưu tiên"));
+    await act(async () => void client.refetchQueries({ queryKey: WORKSPACE_QUERY_KEYS.tasks }));
+
+    await start(() => actions().deleteTask("t1"));
+    await act(async () => answerOldRead());
+    await advance(1);
+
+    expect(screen.getByText("task:")).toBeInTheDocument();
+  });
+
+  it("lịch Google tải chậm không giữ thao tác ghi chờ", async () => {
+    const { actions, client } = await setup();
+    // Đã có dữ liệu, lượt tải lại thì treo.
+    const queryFn = vi.fn<() => Promise<string>>(() => new Promise(() => {})).mockResolvedValueOnce("cũ");
+    const unsubscribe = new QueryObserver(client, { queryKey: [...CALENDAR_TODAY_QUERY_KEY], queryFn }).subscribe(() => {});
+    await advance(1);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_input: RequestInfo | URL, init: RequestInit = {}) =>
+        Promise.resolve(init.method === "DELETE" ? new Response(null, { status: 204 }) : json([])),
+      ),
+    );
+
+    const outcome = await start(() => actions().deleteTask("t1"));
+    await advance(1);
+
+    expect(outcome.result).toMatchObject({ ok: true });
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 });
 

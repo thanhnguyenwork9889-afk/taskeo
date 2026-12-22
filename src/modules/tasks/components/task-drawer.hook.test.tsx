@@ -833,7 +833,7 @@ describe("TaskKanban · configured", () => {
   });
 });
 
-describe("TaskDrawer · xoá công việc (T129 · F3)", () => {
+describe("TaskDrawer · xoá công việc (T129 · lỗi 3)", () => {
   function deleteOk(db: FakeDb, status = 204): Handler {
     return (url, init) => {
       if (url !== "/api/tasks/t1" || init.method !== "DELETE") return undefined;
@@ -854,6 +854,8 @@ describe("TaskDrawer · xoá công việc (T129 · F3)", () => {
 
     const dialog = await openDialog();
     expect(dialog).not.toHaveTextContent("Google Calendar");
+    // Ngoài `aside` `sticky`, nếu không sidebar / thanh đáy đè lên hộp thoại.
+    expect(screen.getByRole("complementary", { name: "Chi tiết công việc" })).not.toContainElement(dialog);
     expect(dialog).toHaveTextContent("Viết kế hoạch");
     expect(server.calls("DELETE", (url) => url === "/api/tasks/t1")).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Xoá công việc" }));
