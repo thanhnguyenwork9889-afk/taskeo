@@ -73,3 +73,5 @@ Vòng 1: sạch.
 **Tóm tắt:** Build Production upload source map lên Sentry rồi xoá, bộ lọc giữ debug_meta, JS gốc giảm 218 → 174 KB gzip, /privacy nêu vị trí suy từ IP. Upload thật chờ kiểm sau release.
 
 **Pull Request:** điền khi mở PR.
+
+**Kiểm sau release (2026-12-22, PR #47, main 796aa37):** Sentry có 2 gói source map cho release 796aa37; debug id của 3 chunk production đều khớp file trong gói; `.map` không tải được từ site; `/privacy` có câu mới. Chưa có sự kiện lỗi thật nào trong 24 giờ nên chưa thấy stack trỏ về `src/`; người dùng đồng ý đóng T130 (2026-12-22).

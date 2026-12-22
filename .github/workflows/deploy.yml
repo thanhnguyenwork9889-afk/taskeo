@@ -1,0 +1,143 @@
+# Build image Docker và deploy lên VPS (T099). Chi tiết: docs/10-docker-vps.md.
+# - Pull Request đụng file Docker: chỉ build để kiểm Dockerfile, không đẩy, không deploy.
+# - Push `main`: build. Chỉ đẩy image lên GHCR và deploy khi biến repo DEPLOY_ENABLED = "true" (chưa có VPS thì bỏ trống).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [Dockerfile, .dockerignore, "docker-compose*.yml", package-lock.json, .github/workflows/deploy.yml]
+  workflow_dispatch:
+
+# Không chạy hai lượt deploy chồng nhau; không huỷ lượt đang deploy dở.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH: ${{ vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      publish: ${{ env.PUBLISH }}
+      app_image: ${{ steps.names.outputs.app }}
+      migrate_image: ${{ steps.names.outputs.migrate }}
+      backup_image: ${{ steps.names.outputs.backup }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # GHCR đòi tên chữ thường.
+      - id: names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "app=ghcr.io/$owner/taskeo:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "migrate=ghcr.io/$owner/taskeo-migrate:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "backup=ghcr.io/$owner/taskeo-backup:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image app
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runner
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.names.outputs.app }}
+          build-args: |
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA=${{ github.sha }}
+          # Chỉ đưa token Sentry vào bản sẽ phát hành.
+          secrets: |
+            ${{ env.PUBLISH == 'true' && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+
+      - name: Build image migrate
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: migrator
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.names.outputs.migrate }}
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,scope=migrate,mode=max
+
+      - name: Build image backup
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: backup
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.names.outputs.backup }}
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,scope=backup,mode=max
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PATH: ${{ vars.VPS_PATH || 'taskeo' }}
+      APP_IMAGE: ${{ needs.build.outputs.app_image }}
+      MIGRATE_IMAGE: ${{ needs.build.outputs.migrate_image }}
+      BACKUP_IMAGE: ${{ needs.build.outputs.backup_image }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Khoá host lấy từ secret (không tắt StrictHostKeyChecking): tránh bị giả máy chủ.
+      - name: Chuẩn bị SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Chép file compose
+        run: |
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "mkdir -p '$VPS_PATH'"
+          scp -i ~/.ssh/id_deploy docker-compose.yml docker-compose.prod.yml "$VPS_USER@$VPS_HOST:$VPS_PATH/"
+
+      # .env.docker nằm sẵn trên VPS, CI không tạo và không đọc nó.
+      - name: Deploy
+        run: |
+          echo "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" "
+            set -e
+            cd '$VPS_PATH'
+            test -f .env.docker || { echo 'Thiếu .env.docker trên VPS' >&2; exit 1; }
+            export APP_IMAGE='$APP_IMAGE' MIGRATE_IMAGE='$MIGRATE_IMAGE' BACKUP_IMAGE='$BACKUP_IMAGE'
+            compose='docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.prod.yml'
+            \$compose pull
+            # Backup trước khi migration chạy (bỏ qua ở lần deploy đầu, khi chưa có database). Backup lỗi thì dừng deploy.
+            if [ -n \"\$(\$compose ps -q db)\" ]; then \$compose run --rm --no-deps backup once; fi
+            \$compose up -d --no-build --remove-orphans --wait --wait-timeout 180
+            docker logout ghcr.io
+          "

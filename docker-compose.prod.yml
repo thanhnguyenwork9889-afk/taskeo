@@ -1,0 +1,9 @@
+# Lớp ghi đè cho VPS (T099): dùng image đã build sẵn ở GHCR và xin chứng chỉ thật qua Traefik.
+#   docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+# APP_IMAGE / MIGRATE_IMAGE do workflow deploy truyền vào. TRAEFIK_CERT_RESOLVER là tên certResolver trong traefik.yml
+# của VPS (Traefik ở máy local dùng chứng chỉ tự ký nên không cần file này).
+
+services:
+  app:
+    labels:
+      - traefik.http.routers.taskeo.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}

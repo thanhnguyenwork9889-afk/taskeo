@@ -102,6 +102,9 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T095 | [Giấy phép MIT, hướng dẫn tự host, chuẩn bị mở mã nguồn (dòng T56)](T095-license-selfhost.md) | `docs/T095-license-selfhost` | done | |
 | T096 | [Gmail: số thư chưa đọc và nút mở Gmail (dòng T55)](T096-gmail-unread.md) | `feat/T096-gmail-unread` | done | |
 | T097 | [Sentry: source map, giảm SDK trình duyệt, nêu vị trí suy từ IP ở /privacy (dòng T130)](T097-sentry-sourcemaps.md) | `chore/T097-sentry-sourcemaps` | done | |
+| T098 | [Dockerfile và docker-compose (app + Postgres) sau Traefik (dòng T50)](T098-docker.md) | `chore/T098-docker` | done | |
+| T099 | [CI/CD deploy lên VPS bằng image Docker (dòng T51)](T099-deploy-vps.md) | `ci/T099-deploy-vps` | done | |
+| T100 | [Backup Postgres định kỳ trong Docker (dòng T53)](T100-db-backup.md) | `chore/T100-db-backup` | done | |
 
 ## Việc chờ làm (backlog)
 

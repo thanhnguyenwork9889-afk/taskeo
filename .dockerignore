@@ -1,0 +1,15 @@
+# Không đưa secret, bản build ở máy và thứ không cần cho build vào context.
+.git
+.github
+.claude
+.next
+node_modules
+coverage
+data
+docs
+*.log
+*.tsbuildinfo
+.env*
+docker-compose*.yml
+Dockerfile
+rclone
