@@ -19,7 +19,7 @@ Nguồn: sheet nhiệm vụ, dòng **T91** "Giảm tải GET /api/tasks: route t
 - Xoá `fetchTasks` / `tasksQueryOptions` (không còn nơi dùng).
 
 **Ngoài phạm vi:**
-- Lọc / phân trang cho lớp workspace ở layout (T029: kanban, danh sách, tìm kiếm cần toàn bộ công việc ở client). Đổi sang tải theo trang là đổi kiến trúc store và cần người dùng quyết định (xem báo cáo): dòng T91 CHƯA đóng hẳn.
+- Lọc / phân trang cho lớp workspace ở layout (T029: kanban, danh sách, tìm kiếm cần toàn bộ công việc ở client). Bỏ theo người dùng (2026-12-22): giữ nguyên, vì với một người dùng tối đa 2000 công việc vẫn đủ nhanh; đổi sang tải theo trang là đổi kiến trúc store, không đáng chi phí.
 
 **Tiêu chí nghiệm thu:**
 - [x] Thẻ Hoạt động ở configured gọi `/api/tasks/stats` và không còn gọi `GET /api/tasks`.
@@ -70,6 +70,6 @@ Vòng 1: sạch.
 
 ## 7. Final
 
-**Tóm tắt:** Thẻ Hoạt động dùng `GET /api/tasks/stats` (đếm ở server) thay vì tải mọi công việc. Phần "lọc / phân trang" cho lớp workspace chưa làm: cần quyết định kiến trúc.
+**Tóm tắt:** Thẻ Hoạt động dùng `GET /api/tasks/stats` (đếm ở server) thay vì tải mọi công việc. Phần "lọc / phân trang" cho lớp workspace: bỏ theo người dùng (2026-12-22): giữ nguyên.
 
 **Pull Request:** điền khi mở PR.
