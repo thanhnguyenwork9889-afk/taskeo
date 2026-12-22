@@ -44,6 +44,17 @@ export const MAX_TASKS_PER_USER = 2000;
 /** Số lần đọc lại + ghi lại khi status bị PATCH khác đổi giữa lúc đọc và lúc ghi. */
 const MAX_STATUS_RACE_RETRIES = 2;
 
+/** Cột đọc trước khi sửa: status / completedAt cho `completedAt`, các trường còn lại để bỏ qua giá trị không đổi. */
+const currentSelect = {
+  status: true,
+  completedAt: true,
+  title: true,
+  description: true,
+  priority: true,
+  dueDate: true,
+  projectId: true,
+} as const;
+
 export type CreateTaskResult =
   | { ok: true; task: Task }
   | { ok: false; reason: "invalid_project" | "invalid_space" | "space_mismatch" | "limit" };
@@ -73,14 +84,42 @@ function descriptionToDb(description: string | undefined): string | null {
   return description ? description : null;
 }
 
-/** Chỉ giữ các trường thường có mặt trong input (không gửi `undefined`, bỏ khoá lạ). */
-function pickTaskFields(input: UpdateTaskInput): TaskFieldsData {
+/** Giá trị hiện tại của các trường văn bản / ưu tiên / hạn chót, để bỏ qua trường gửi lại đúng giá trị cũ. */
+interface CurrentTaskFields {
+  title: string;
+  description: string | null;
+  priority: Priority;
+  dueDate: Date | null;
+}
+
+/**
+ * Chỉ giữ các trường có trong input VÀ khác giá trị hiện tại (không gửi `undefined`, bỏ khoá lạ). Một lần
+ * duyệt trả cả dữ liệu ghi (`data`) lẫn các trường dựng câu `task_updated` (`changes`): PATCH gửi lại
+ * đúng giá trị cũ không ghi gì, nên không làm đầy bảng Activity.
+ */
+function changedTaskFields(
+  input: UpdateTaskInput,
+  current: CurrentTaskFields,
+): { data: TaskFieldsData; changes: TaskUpdateMessageChanges } {
   const { title, description, priority, dueDate } = input;
+  const dueDateDb = dueDate === undefined ? undefined : dueDateToDb(dueDate);
+  const titleChanged = title !== undefined && title !== current.title;
+  const descriptionChanged = description !== undefined && descriptionToDb(description) !== current.description;
+  const priorityChanged = priority !== undefined && priority !== current.priority;
+  const dueDateChanged = dueDateDb !== undefined && dueDateDb?.getTime() !== current.dueDate?.getTime();
   return {
-    ...(title !== undefined && { title }),
-    ...(description !== undefined && { description: descriptionToDb(description) }),
-    ...(priority !== undefined && { priority }),
-    ...(dueDate !== undefined && { dueDate: dueDateToDb(dueDate) }),
+    data: {
+      ...(titleChanged && { title }),
+      ...(descriptionChanged && { description: descriptionToDb(description) }),
+      ...(priorityChanged && { priority }),
+      ...(dueDateChanged && { dueDate: dueDateDb }),
+    },
+    changes: {
+      ...(titleChanged && { title }),
+      ...(descriptionChanged && { description }),
+      ...(priorityChanged && { priority }),
+      ...(dueDateChanged && { dueDate }),
+    },
   };
 }
 
@@ -90,23 +129,6 @@ function pickTaskFields(input: UpdateTaskInput): TaskFieldsData {
  */
 async function projectSpaceId(userId: string, projectId: string): Promise<{ spaceId: string; name: string } | null> {
   return prisma.project.findFirst({ where: { id: projectId, userId }, select: { spaceId: true, name: true } });
-}
-
-/**
- * Các trường dùng dựng câu `task_updated`, chỉ gồm trường THỰC SỰ được ghi: title / description /
- * priority / dueDate / projectId theo input (giá trị thô chỉ cần khác `undefined`), status chỉ khi
- * `data.status` có mặt (status trùng status cũ đã bị bỏ khỏi `data`).
- */
-function messageChanges(input: UpdateTaskInput, data: TaskUpdateData): TaskUpdateMessageChanges {
-  const { title, description, priority, dueDate } = input;
-  return {
-    ...(title !== undefined && { title }),
-    ...(description !== undefined && { description }),
-    ...(priority !== undefined && { priority }),
-    ...(dueDate !== undefined && { dueDate }),
-    ...(data.projectId !== undefined && { projectId: data.projectId }),
-    ...(data.status !== undefined && { status: data.status }),
-  };
 }
 
 async function spaceBelongsToUser(userId: string, spaceId: string): Promise<boolean> {
@@ -253,23 +275,28 @@ export async function updateTask(
 ): Promise<UpdateTaskResult> {
   // Đọc status rồi ghi có điều kiện `status` (xem `writeTaskUpdate`): PATCH đổi status mà status đã bị
   // PATCH khác đổi giữa chừng thì đọc lại và tính lại, tối đa `MAX_STATUS_RACE_RETRIES` lần.
-  const current = await prisma.task.findFirst({ where: { id, userId }, select: { status: true, completedAt: true } });
+  const current = await prisma.task.findFirst({ where: { id, userId }, select: currentSelect });
   if (!current) return { ok: false, reason: "not_found" };
 
-  let data: TaskUpdateData = pickTaskFields(input);
+  const fields = changedTaskFields(input, current);
+  let data: TaskUpdateData = fields.data;
+  const changes: TaskUpdateMessageChanges = { ...fields.changes };
   let projectName: string | null = null;
-  if (typeof input.projectId === "string") {
+  if (typeof input.projectId === "string" && input.projectId !== current.projectId) {
     const project = await projectSpaceId(userId, input.projectId);
     if (!project) return { ok: false, reason: "invalid_project" };
     data = { ...data, projectId: input.projectId, spaceId: project.spaceId };
+    changes.projectId = input.projectId;
     projectName = project.name;
-  } else if (input.projectId === null) {
+  } else if (input.projectId === null && current.projectId !== null) {
     data = { ...data, projectId: null };
+    changes.projectId = null;
   }
   // Status gửi lên trùng status hiện tại → không ghi status / completedAt (giữ mốc hoàn thành).
   if (input.status !== undefined && input.status !== current.status) {
     const completedAt = completedAtFor<Date>(current.status, current.completedAt, input.status, now);
     data = { ...data, status: input.status, completedAt };
+    changes.status = input.status;
   }
 
   // Không có gì để ghi (vd chỉ gửi status như cũ): bỏ qua updateMany, transaction và activity để không
@@ -277,7 +304,7 @@ export async function updateTask(
   // nếu bị xoá giữa chừng.
   if (Object.keys(data).length > 0) {
     const types: ActivityType[] = ["task_updated", ...taskActivityTypes(current.status, data.status)];
-    const message = taskUpdateMessage(messageChanges(input, data), { projectName });
+    const message = taskUpdateMessage(changes, { projectName });
     const outcome = await writeTaskUpdate(
       userId,
       id,
