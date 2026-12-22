@@ -2,7 +2,7 @@
 
 Taskeo là mã nguồn mở (giấy phép **MIT**, xem [LICENSE](../LICENSE)). Bản này hướng dẫn dựng một bản riêng cho bạn: một người dùng hoặc vài người quen. Chi tiết từng bước đã có ở các tài liệu khác, ở đây chỉ nối chúng thành một đường đi.
 
-> **Đã kiểm thật chỉ trên Vercel + Neon** (cách tác giả đang chạy). Chạy trên máy chủ Node khác (VPS, Docker) có hướng dẫn ở mục 6 nhưng **chưa được kiểm thử**: nếu gặp lỗi, hãy mở issue.
+> **Đã kiểm thật chỉ trên Vercel + Neon** (cách tác giả đang chạy). Docker đã chạy thử ở máy local ([10-docker-vps.md](10-docker-vps.md)), chưa chạy trên VPS thật; chạy Node trực tiếp ở mục 6 **chưa được kiểm thử**: nếu gặp lỗi, hãy mở issue.
 
 ## 0. Thử trước ở chế độ demo (không cần gì cả)
 
@@ -67,6 +67,10 @@ Mở http://localhost:3000, đăng nhập bằng một tài khoản Google đã 
 ### Vercel (đã kiểm)
 
 Làm đúng [08-deploy.md](08-deploy.md): import repo, đặt biến, domain, redirect URI production. `vercel.json` đặt lệnh build là `node scripts/vercel-build.mjs`: ở production nó kiểm migration (`db:check`), áp migration rồi build; chỉ deploy từ nhánh `main`.
+
+### Docker sau Traefik (khuyên dùng khi tự host)
+
+Xem [10-docker-vps.md](10-docker-vps.md): `docker compose` gồm app, Postgres và bước migration.
 
 ### Máy chủ Node khác (chưa kiểm)
 
