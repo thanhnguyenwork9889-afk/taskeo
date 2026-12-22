@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { isRecord, requestJson, shouldRetryApiQuery } from "@/core/http/api-envelope";
-import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
+import { DRIVE_FILE_COUNTS_QUERY_KEY } from "@/shared/constants/query-keys";
 import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import type { DriveFileCount, DriveFileCounts } from "@/shared/types/types";
 
@@ -8,8 +8,6 @@ import type { DriveFileCount, DriveFileCounts } from "@/shared/types/types";
 // badge / thẻ thống kê / hộp thoại xoá; danh sách file vẫn đi qua `GET /api/files` (`use-drive-files`).
 
 export const DRIVE_FILE_COUNTS_PATH = "/api/files/counts";
-/** Dưới tiền tố `drive-files` nên mọi chỗ invalidate `DRIVE_FILES_QUERY_KEY` tự làm mới số đếm. */
-export const DRIVE_FILE_COUNTS_QUERY_KEY = [...DRIVE_FILES_QUERY_KEY, "counts"] as const;
 export const DRIVE_FILE_COUNTS_STALE_MS = 60_000;
 
 function countFromValue(value: unknown): DriveFileCount | null {

@@ -120,7 +120,8 @@ function AttachBranch({ request, onClose }: { request: Extract<CreateRequest, { 
 /**
  * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Chờ kết quả: chỉ đóng
  * và điều hướng khi thành công. Lỗi API thì provider đã `notify`, form giữ nguyên; tại chỗ chỉ hiện
- * 409 trùng tên (dưới ô Tên) và lỗi trước khi gửi (`actionErrorPlacement`). Đang gửi thì Hủy / Esc /
+ * 409 trùng tên (dưới ô Tên), lỗi trước khi gửi (`actionErrorPlacement`) và lỗi của `createPlanFor`
+ * (tên trống / trùng dưới ô Tên). Sửa ô Tên hoặc đổi không gian thì lỗi của ô đó tắt. Đang gửi thì Hủy / Esc /
  * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
  */
 function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
@@ -138,10 +139,10 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (pending || !values.title.trim()) return;
+    if (pending) return;
     const plan = createPlanFor(request.kind, values, workspace);
     if (plan.kind === "error") {
-      notify(plan.message);
+      setError({ field: plan.field, message: plan.message });
       return;
     }
     void run(async (active) => {
@@ -160,10 +161,21 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
     });
   };
 
+  const clearNameError = () => setError((current) => (current?.field === "name" ? null : current));
+  const changeTitle = (title: string) => {
+    form.setTitle(title);
+    clearNameError();
+  };
+  // Trùng tên chỉ tính trong một không gian: đổi không gian thì lỗi cũ không còn đúng.
+  const changeSpace = (id: string) => {
+    form.changeSpace(id);
+    clearNameError();
+  };
+
   return (
     <Modal title={TITLES[request.kind]} onClose={onClose} dismissible={!pending}>
       <form onSubmit={submit} className="space-y-5">
-        <TitleField kind={request.kind} value={values.title} onChange={form.setTitle} error={error?.field === "name" ? error.message : undefined} />
+        <TitleField kind={request.kind} value={values.title} onChange={changeTitle} error={error?.field === "name" ? error.message : undefined} />
         {request.kind === "space" && (
           <SpaceFields description={values.description} onDescriptionChange={form.setDescription} style={values.style} onStyleChange={form.setStyle} />
         )}
@@ -175,7 +187,7 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
             spaceId={values.spaceId}
             projectId={values.projectId}
             showProjectPicker={request.kind === "task" || request.kind === "doc"}
-            onSpaceChange={form.changeSpace}
+            onSpaceChange={changeSpace}
             onProjectChange={form.setProjectId}
           />
         )}
@@ -195,7 +207,7 @@ interface TitleFieldProps {
   kind: StoreKind;
   value: string;
   onChange: (value: string) => void;
-  /** Lỗi gắn vào ô Tên (409 trùng tên). */
+  /** Lỗi gắn vào ô Tên (tên trống, trùng tên). */
   error?: string;
 }
 

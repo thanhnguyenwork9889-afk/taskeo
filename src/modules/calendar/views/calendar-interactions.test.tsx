@@ -108,7 +108,8 @@ describe("+N và cách xem theo ngày", () => {
     stubEvents([]);
     await renderSuspendedInShell(<CalendarView />, CONNECTED);
 
-    expect(await screen.findAllByText("Không có sự kiện nào trong ngày này.")).not.toHaveLength(0);
+    // `findByText` ném lỗi khi câu này hiện hai lần (T130 · lỗi 4).
+    expect(await screen.findByText("Không có sự kiện nào trong ngày này.")).toBeInTheDocument();
     const steps = screen.getByRole("navigation", { name: "Đổi cửa sổ lịch" });
     expect(within(steps).getByRole("link", { name: "Ngày trước" })).toHaveAttribute("href", "/calendar?view=day&date=2026-11-30");
     expect(within(steps).getByRole("link", { name: "Ngày sau" })).toHaveAttribute("href", "/calendar?view=day&date=2026-12-02");

@@ -13,7 +13,8 @@ interface TaskFiltersBarProps {
   projects: Project[];
 }
 
-const selectClass = cx(field, "w-auto max-w-full flex-1 md:max-w-44");
+// Điện thoại: hai ô một hàng; năm ô chung hàng thì mỗi ô chỉ còn đọc được một chữ cái (T130 · lỗi 5).
+const selectClass = cx(field, "w-auto min-w-[calc(50%-0.375rem)] max-w-full flex-1 sm:min-w-28 md:max-w-44");
 
 export function TaskFiltersBar({ filters, onChange, spaces, projects }: TaskFiltersBarProps) {
   const set = <K extends keyof TaskFilters>(key: K, value: TaskFilters[K]) => onChange({ ...filters, [key]: value });

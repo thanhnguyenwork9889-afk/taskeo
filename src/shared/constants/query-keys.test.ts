@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   API_ACTIVITIES_QUERY_KEY,
   API_TASKS_QUERY_KEY,
+  DRIVE_FILE_COUNTS_QUERY_KEY,
   DRIVE_FILES_QUERY_KEY,
   WORKSPACE_QUERY_KEYS,
   driveFileListKeys,
@@ -56,6 +57,7 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
       "CALENDAR_RANGE_QUERY_KEY",
       "CALENDAR_TODAY_QUERY_KEY",
       "DRIVE_FILES_QUERY_KEY",
+      "DRIVE_FILE_COUNTS_QUERY_KEY",
       "WORKSPACE_QUERY_KEYS",
       "driveFileListKeys",
       "driveFilesQueryKey",
@@ -140,7 +142,16 @@ describe("WORKSPACE_QUERY_KEYS", () => {
 
 describe("workspaceKeysToInvalidate", () => {
   /** Các loại ghi mà server ghi Activity (T044: gắn / bỏ gắn file công việc cũng ghi `task_updated`). */
-  const LOGGED_KINDS: WorkspaceWriteKind[] = ["space", "space-delete", "project", "project-delete", "task", "task-files"];
+  const LOGGED_KINDS: WorkspaceWriteKind[] = [
+    "space",
+    "space-create",
+    "space-delete",
+    "project",
+    "project-create",
+    "project-delete",
+    "task",
+    "task-files",
+  ];
   const KINDS: WorkspaceWriteKind[] = LOGGED_KINDS;
   const hashes = (kind: WorkspaceWriteKind) => workspaceKeysToInvalidate(kind).map((key) => hashKey(key));
   const has = (kind: WorkspaceWriteKind, key: readonly unknown[]) => hashes(kind).includes(hashKey(key));
@@ -211,6 +222,13 @@ describe("workspaceKeysToInvalidate", () => {
       ["api-activities"],
       ["search", "projects"],
     ]);
+  });
+
+  it("space-create / project-create: như sửa, thêm số file Drive (bảng đếm chưa có id mới, T130)", () => {
+    for (const kind of ["space", "project"] as const) {
+      expect(workspaceKeysToInvalidate(`${kind}-create`)).toEqual([...workspaceKeysToInvalidate(kind), ["drive-files", "counts"]]);
+      expect(has(kind, DRIVE_FILE_COUNTS_QUERY_KEY)).toBe(false);
+    }
   });
 
   it("task: công việc + hoạt động + thẻ Hoạt động T022 + tìm kiếm công việc", () => {

@@ -65,7 +65,7 @@ function CalendarGrid({ view, cells, byDay }: CalendarGridProps & Pick<CalendarW
 /**
  * Phần lưới: gọi `useCalendarEvents` (dùng `useViewer()`) nên nằm trong `<Suspense>` của
  * `CalendarView`. Chế độ demo vẽ dữ liệu mẫu + dòng chân nói rõ chưa kết nối; cửa sổ trống vẫn
- * vẽ lưới, chỉ thêm một dòng chữ.
+ * vẽ lưới, chỉ thêm một dòng chữ (cách xem ngày: `DayView` tự có câu này trong thẻ).
  */
 function CalendarBody({ params }: { params: CalendarWindowParams }) {
   const { state, cells, byDay, truncated, error, retry, retrying } = useCalendarEvents(params);
@@ -76,7 +76,7 @@ function CalendarBody({ params }: { params: CalendarWindowParams }) {
     <div className="space-y-3">
       <CalendarGrid view={params.view} cells={cells} byDay={byDay} />
       {state === "demo" && <p className="text-xs text-muted">Dữ liệu mẫu · Chưa kết nối Google Calendar</p>}
-      {state === "empty" && <CalendarEmptyNote view={params.view} />}
+      {state === "empty" && params.view !== "day" && <CalendarEmptyNote view={params.view} />}
       {truncated && <p className="text-xs text-muted">{CALENDAR_TRUNCATED_NOTE}</p>}
     </div>
   );
