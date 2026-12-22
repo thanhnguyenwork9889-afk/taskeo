@@ -47,6 +47,12 @@ export function driveFilesQueryKey<P>(params: P): readonly [...typeof DRIVE_FILE
   return [...DRIVE_FILES_QUERY_KEY, params];
 }
 
+/** Tiền tố key sự kiện theo cửa sổ ngày của trang Lịch (`GET /api/calendar/events`). */
+export const CALENDAR_RANGE_QUERY_KEY = ["calendar-range"] as const;
+
+/** Tiền tố key sự kiện hôm nay (`GET /api/calendar/today`). */
+export const CALENDAR_TODAY_QUERY_KEY = ["calendar-today"] as const;
+
 /** Tiền tố key nhật ký hoạt động (`GET /api/activities`) của thẻ Hoạt động (T022). */
 export const API_ACTIVITIES_QUERY_KEY = ["api-activities"] as const;
 
@@ -82,6 +88,8 @@ const W = WORKSPACE_QUERY_KEYS;
 const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
   space: [W.spaces, W.activities, SEARCH_SPACES_QUERY_KEY],
   "space-delete": [
+    CALENDAR_TODAY_QUERY_KEY,
+    CALENDAR_RANGE_QUERY_KEY,
     W.spaces,
     W.projects,
     W.tasks,
@@ -101,7 +109,16 @@ const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
     SEARCH_QUERY_KEY_PREFIX,
     DRIVE_FILES_QUERY_KEY,
   ],
-  task: [W.tasks, W.activities, API_TASKS_QUERY_KEY, API_ACTIVITIES_QUERY_KEY, SEARCH_TASKS_QUERY_KEY],
+  task: [
+    W.tasks,
+    W.activities,
+    API_TASKS_QUERY_KEY,
+    API_ACTIVITIES_QUERY_KEY,
+    SEARCH_TASKS_QUERY_KEY,
+    // Sự kiện hạn chót trên Google Calendar đổi / mất theo công việc (T030).
+    CALENDAR_TODAY_QUERY_KEY,
+    CALENDAR_RANGE_QUERY_KEY,
+  ],
   "task-files": [W.tasks, W.activities, API_TASKS_QUERY_KEY, API_ACTIVITIES_QUERY_KEY],
 };
 

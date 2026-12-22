@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T129-release-manual-check` |
 | Tạo từ | `develop` @ `a3e2240` |
-| Trạng thái | 3-build |
+| Trạng thái | 6-rereview |
 | Ngày tạo | 2026-12-22 |
 
 Nguồn: sheet nhiệm vụ, dòng **T128** "Kiểm tay sau release".
@@ -17,6 +17,7 @@ Nguồn: sheet nhiệm vụ, dòng **T128** "Kiểm tay sau release".
 - Mục A–G của danh sách kiểm, trên https://taskeo-zeta.vercel.app.
 - Chỉ tạo / sửa / xoá dữ liệu có tiền tố `KT128`.
 - Lỗi phát hiện được: sửa có test, gộp `develop` (người dùng cho phép trong yêu cầu).
+- Nút xoá công việc ở ngăn chi tiết, có hộp xác nhận, cả demo lẫn configured (lỗi 3; người dùng chọn thêm trong task này, 2026-12-23).
 
 **Ngoài phạm vi:**
 - Merge / push `main`; gửi email; cố làm hỏng production.
@@ -30,11 +31,13 @@ Nguồn: sheet nhiệm vụ, dòng **T128** "Kiểm tay sau release".
 
 ## 2. Kế hoạch từng phần
 
-Cỡ: nhỏ (chỉ `docs/`, trừ khi có lỗi cần sửa code).
+Cỡ: nhỏ (kiểm tay, kèm ba lỗi sửa bằng thay đổi nhỏ, không migration, không đụng auth / API).
 
 | Phần | Việc | File | Agent | Test cần viết |
 |---|---|---|---|---|
 | P1 | Kiểm tay A–G, ghi kết quả | `docs/checklists/T128-*.md`, file này | Claude | — |
+| P2 | Lỗi 1: chặn rời trang khi còn lần ghi; lỗi 2: chạy hàm ở `sin1` | workspace provider, `vercel.json` | Claude | `pending()`, `beforeunload` |
+| P3 | Lỗi 3: nút xoá công việc | workspace (action, provider, demo), `modules/tasks` | Claude | hàm thuần, request, drawer, trang /tasks |
 
 Rủi ro / phụ thuộc:
 - Cần người dùng đăng nhập Google và thao tác DevTools ở mục C.
@@ -45,16 +48,46 @@ Duyệt kế hoạch: ☑ bỏ qua (`--yes`)
 
 | Phần | Commit | Test thêm | typecheck | lint | test | build |
 |---|---|---|---|---|---|---|
-| F1, F2 | commit `fix(T129)` | pending(), beforeunload | xanh | xanh | xanh (6357) | xanh |
+| P2 | `ca33dd3` | pending(), beforeunload | xanh | xanh | xanh (6357) | xanh |
+| P1, P3 | `b6337c9`, `00dda32` | xoá công việc (demo + configured), focus sau xoá | xanh | xanh | xanh (6365) | xanh |
 
 ## 4. Review code
 
+`layer-reviewer` và `typescript-reviewer` trên `b6337c9`.
+
+| # | Mức | Phát hiện |
+|---|---|---|
+| R1 | HIGH | Hộp xác nhận nằm trong `aside` `sticky` nên sidebar / thanh đáy đè lên |
+| R2 | HIGH | Callback xoá đến muộn đóng nhầm công việc khác đang mở, hoặc kéo người dùng về /tasks |
+| R3 | MEDIUM | Công việc đã xoá còn trong danh sách khi có lần ghi khác đang bay |
+| R4 | MEDIUM | Focus rơi về `<body>` sau khi xoá (đã sửa một phần ở `00dda32`) |
+| R5 | MEDIUM | File nhiệm vụ và dòng B8 chưa nói tới nút xoá; G1 / G2 chưa ghi |
+| R6 | LOW | Lịch hôm nay / lưới Lịch không làm mới sau khi ghi công việc |
+| R7 | LOW | Xoá báo lỗi mà công việc vẫn mất: `?task=` và focus còn treo |
+| R8 | LOW | `TaskDrawer` không có `key`: hộp xác nhận có thể đổi sang công việc khác |
+| R9 | LOW | Chặn rời trang không tính gắn / bỏ gắn file |
+| R10 | LOW | Trình duyệt cũ cần `event.returnValue` |
+| R11 | LOW | Ghi chú code sai, thiếu test (câu Calendar, quá hạn, thứ tự PATCH → DELETE, toast) |
+| R12 | LOW | Nhãn "F1 / F2" trùng tên mục F của danh sách; docs/04 đặt câu `pending()` sai chỗ, thiếu file mới |
+
 ## 5. Fix bug
+
+| Phát hiện | Xử lý |
+|---|---|
+| R1 | Đưa hộp thoại ra ngoài `aside`; kiểm ở bề ngang 375 px trên bản dev |
+| R2, R4, R7 | Bỏ callback `onDeleted`; trang /tasks tự đóng ngăn khi công việc đang mở biến khỏi dữ liệu, chỉ lấy focus khi nó đã rơi về `<body>` |
+| R3 | `removeFrom`: bỏ khỏi cache ngay khi `DELETE` thành công |
+| R5, R12 | Cập nhật file này, danh sách kiểm, docs/04 |
+| R6 | Loại ghi `task` và `space-delete` làm mới thêm hai khoá lịch (chuyển hằng sang `shared/constants/query-keys.ts`) |
+| R8 | `key={selected.id}` |
+| R9 | Sai: `use-task-files.ts` gọi thẳng API, không qua hàng đợi, nên request đã rời trình duyệt khi người dùng tải lại; không có lần ghi nào chờ để mất |
+| R10, R11 | Đã sửa, thêm test |
 
 Lỗi tìm thấy khi kiểm tay:
 
-- **F1** (B4): ghi cùng một công việc xếp hàng nối nhau; tải lại / đóng tab khi còn hàng thì lần chưa gửi mất im lặng. Tái hiện: sửa tên, mô tả, ưu tiên, trạng thái liên tiếp rồi F5 sau vài giây → trạng thái vẫn cũ. Sửa: `beforeunload` khi còn lần ghi chưa xong.
-- **F2**: `x-vercel-id` = `hkg1::iad1`, database Neon ở `ap-southeast-1`; PATCH công việc ~3,4 s. Sửa: `vercel.json` `regions: ["sin1"]`. Đo lại sau release.
+- **Lỗi 1** (B4): ghi cùng một công việc xếp hàng nối nhau; tải lại / đóng tab khi còn hàng thì lần chưa gửi mất im lặng. Tái hiện: sửa tên, mô tả, ưu tiên, trạng thái liên tiếp rồi F5 sau vài giây → trạng thái vẫn cũ. Sửa: `beforeunload` khi còn lần ghi chưa xong.
+- **Lỗi 2**: `x-vercel-id` = `hkg1::iad1`, database Neon ở `ap-southeast-1`; PATCH công việc ~3,4 s. Sửa: `vercel.json` `regions: ["sin1"]`. Đo lại sau release.
+- **Lỗi 3** (B8): giao diện không có nút xoá công việc (chỉ có API). Sửa: nút ở ngăn chi tiết + hộp xác nhận.
 
 ## 6. Review lại
 

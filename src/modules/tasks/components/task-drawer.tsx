@@ -19,11 +19,9 @@ import { TaskFilesSection } from "./task-files-section";
 interface TaskDrawerProps {
   task: Task;
   onClose: () => void;
-  /** Sau khi xoá công việc: hàng đã mở ngăn sắp biến mất, nơi nhận focus có thể khác lúc đóng thường. */
-  onDeleted?: () => void;
 }
 
-export function TaskDrawer({ task, onClose, onDeleted = onClose }: TaskDrawerProps) {
+export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
   const { projects, spaces, files, activities } = useWorkspace();
   const actions = useWorkspaceActions();
   const capabilities = useWorkspaceCapabilities();
@@ -56,137 +54,140 @@ export function TaskDrawer({ task, onClose, onDeleted = onClose }: TaskDrawerPro
   const log = activities.filter((a) => a.entityId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
-    <aside ref={panel} aria-label="Chi tiết công việc" className={cx(card, "sticky top-5 max-h-[85vh] overflow-y-auto border-[#DDD5ED] shadow-sm")}>
-      <div className="flex items-center justify-between border-b border-[#EEEBF4] px-5 py-2">
-        <span className="text-sm font-medium text-muted">Chi tiết công việc</span>
-        <button type="button" aria-label="Đóng chi tiết" onClick={onClose} className={cx(control, "flex w-11 items-center justify-center")}>
-          <X className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-      <div className="space-y-5 p-5">
-        <label className="block text-xs font-medium text-muted">
-          Tên công việc
-          <input
-            key={`title-${task.id}`}
-            defaultValue={task.title}
-            maxLength={TASK_TITLE_MAX}
-            onBlur={(event) => void saveText(event.currentTarget, task.title, saveTitle, true)}
-            className={cx(field, "mt-2 font-semibold text-ink")}
-          />
-        </label>
-        <label className="block text-sm font-medium">
-          Mô tả
-          <textarea
-            key={`description-${task.id}`}
-            defaultValue={task.description}
-            maxLength={TASK_DESCRIPTION_MAX}
-            onBlur={(event) => void saveText(event.currentTarget, task.description, saveDescription, false)}
-            placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
-            className={cx(field, "mt-2 min-h-24 py-3 font-normal leading-6")}
-          />
-        </label>
-
-        <div className="grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-sm text-muted">
-            Dự án
-            <select
-              value={task.projectId ?? ""}
-              onChange={(event) => {
-                const project = projects.find((p) => p.id === event.target.value);
-                const changes = { projectId: project?.id ?? null };
-                save(changes, taskUpdateMessage(changes, { projectName: project?.name }));
-              }}
-              className={cx(field, "mt-2")}
-            >
-              <option value="">Không gắn dự án</option>
-              {spaces.map((space) => (
-                <optgroup key={space.id} label={space.name}>
-                  {projects
-                    .filter((p) => p.spaceId === space.id)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm text-muted">
-            Trạng thái
-            <select
-              value={task.status}
-              onChange={(event) => void actions.setTaskStatus(task.id, event.target.value as TaskStatus)}
-              className={cx(field, "mt-2")}
-            >
-              {TASK_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm text-muted">
-            Ưu tiên
-            <select
-              value={task.priority}
-              onChange={(event) => {
-                const priority = event.target.value as Priority;
-                save({ priority }, taskUpdateMessage({ priority }));
-              }}
-              className={cx(field, "mt-2")}
-            >
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {PRIORITY_LABEL[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="col-span-2 text-sm text-muted">
-            Hạn chót
-            <DateDraftInput
-              value={task.dueDate}
-              onCommit={(dueDate) => saveAndCheck({ dueDate }, taskUpdateMessage({ dueDate }))}
-              className={cx(field, "mt-2")}
+    <>
+      <aside ref={panel} aria-label="Chi tiết công việc" className={cx(card, "sticky top-5 max-h-[85vh] overflow-y-auto border-[#DDD5ED] shadow-sm")}>
+        <div className="flex items-center justify-between border-b border-[#EEEBF4] px-5 py-2">
+          <span className="text-sm font-medium text-muted">Chi tiết công việc</span>
+          <button type="button" aria-label="Đóng chi tiết" onClick={onClose} className={cx(control, "flex w-11 items-center justify-center")}>
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        <div className="space-y-5 p-5">
+          <label className="block text-xs font-medium text-muted">
+            Tên công việc
+            <input
+              key={`title-${task.id}`}
+              defaultValue={task.title}
+              maxLength={TASK_TITLE_MAX}
+              onBlur={(event) => void saveText(event.currentTarget, task.title, saveTitle, true)}
+              className={cx(field, "mt-2 font-semibold text-ink")}
             />
           </label>
-        </div>
+          <label className="block text-sm font-medium">
+            Mô tả
+            <textarea
+              key={`description-${task.id}`}
+              defaultValue={task.description}
+              maxLength={TASK_DESCRIPTION_MAX}
+              onBlur={(event) => void saveText(event.currentTarget, task.description, saveDescription, false)}
+              placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
+              className={cx(field, "mt-2 min-h-24 py-3 font-normal leading-6")}
+            />
+          </label>
 
-        {/* Key riêng cho từng section anh em (T041 · F1): vẫn remount khi đổi công việc, không trùng key. */}
-        <TaskCalendarSection key={`calendar-${task.id}`} task={task} />
-        {capabilities.taskFileLinks ? (
-          <LinkedFiles task={task} files={files} save={save} />
-        ) : (
-          <TaskFilesSection key={`files-${task.id}`} task={task} />
-        )}
+          <div className="grid grid-cols-2 gap-3">
+            <label className="col-span-2 text-sm text-muted">
+              Dự án
+              <select
+                value={task.projectId ?? ""}
+                onChange={(event) => {
+                  const project = projects.find((p) => p.id === event.target.value);
+                  const changes = { projectId: project?.id ?? null };
+                  save(changes, taskUpdateMessage(changes, { projectName: project?.name }));
+                }}
+                className={cx(field, "mt-2")}
+              >
+                <option value="">Không gắn dự án</option>
+                {spaces.map((space) => (
+                  <optgroup key={space.id} label={space.name}>
+                    {projects
+                      .filter((p) => p.spaceId === space.id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm text-muted">
+              Trạng thái
+              <select
+                value={task.status}
+                onChange={(event) => void actions.setTaskStatus(task.id, event.target.value as TaskStatus)}
+                className={cx(field, "mt-2")}
+              >
+                {TASK_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm text-muted">
+              Ưu tiên
+              <select
+                value={task.priority}
+                onChange={(event) => {
+                  const priority = event.target.value as Priority;
+                  save({ priority }, taskUpdateMessage({ priority }));
+                }}
+                className={cx(field, "mt-2")}
+              >
+                {PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY_LABEL[p]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="col-span-2 text-sm text-muted">
+              Hạn chót
+              <DateDraftInput
+                value={task.dueDate}
+                onCommit={(dueDate) => saveAndCheck({ dueDate }, taskUpdateMessage({ dueDate }))}
+                className={cx(field, "mt-2")}
+              />
+            </label>
+          </div>
 
-        <section>
-          <h3 className="mb-4 text-sm font-semibold">Nhật ký hoạt động</h3>
-          {log.length ? (
-            <ol className="space-y-4">
-              {log.map((entry) => (
-                <li key={entry.id} className="flex gap-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#A38BCF]" />
-                  <div>
-                    <p className="text-sm leading-5">{entry.message}</p>
-                    <p className="mt-1 text-xs text-muted">Bạn · {formatDateTime(entry.createdAt)}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+          {/* Key riêng cho từng section anh em (T041 · F1): vẫn remount khi đổi công việc, không trùng key. */}
+          <TaskCalendarSection key={`calendar-${task.id}`} task={task} />
+          {capabilities.taskFileLinks ? (
+            <LinkedFiles task={task} files={files} save={save} />
           ) : (
-            <p className="text-sm leading-6 text-muted">Chưa có thay đổi. Hoạt động chỉnh sửa sẽ xuất hiện tại đây.</p>
+            <TaskFilesSection key={`files-${task.id}`} task={task} />
           )}
-        </section>
-        <button type="button" onClick={() => setDeleting(true)} className={cx(control, "flex items-center gap-2 text-sm font-medium text-red-700")}>
-          <Trash2 className="h-4 w-4" aria-hidden />
-          Xoá công việc
-        </button>
-        <p className="border-t border-[#EEEBF4] pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
-      </div>
-      {deleting && <TaskDeleteDialog task={task} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
-    </aside>
+
+          <section>
+            <h3 className="mb-4 text-sm font-semibold">Nhật ký hoạt động</h3>
+            {log.length ? (
+              <ol className="space-y-4">
+                {log.map((entry) => (
+                  <li key={entry.id} className="flex gap-3">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#A38BCF]" />
+                    <div>
+                      <p className="text-sm leading-5">{entry.message}</p>
+                      <p className="mt-1 text-xs text-muted">Bạn · {formatDateTime(entry.createdAt)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm leading-6 text-muted">Chưa có thay đổi. Hoạt động chỉnh sửa sẽ xuất hiện tại đây.</p>
+            )}
+          </section>
+          <button type="button" onClick={() => setDeleting(true)} className={cx(control, "flex items-center gap-2 text-sm font-medium text-red-700")}>
+            <Trash2 className="h-4 w-4" aria-hidden />
+            Xoá công việc
+          </button>
+          <p className="border-t border-[#EEEBF4] pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
+        </div>
+      </aside>
+      {/* Ngoài `aside`: `sticky` tạo stacking context nên hộp thoại bên trong nằm dưới sidebar / thanh đáy. */}
+      {deleting && <TaskDeleteDialog task={task} onClose={() => setDeleting(false)} />}
+    </>
   );
 }
 
