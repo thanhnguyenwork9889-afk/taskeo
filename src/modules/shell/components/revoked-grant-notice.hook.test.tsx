@@ -122,6 +122,7 @@ describe("RevokedGrantNotice", () => {
       driveConnected: true,
       calendarConnected: true,
       calendarEventsConnected: false,
+      gmailConnected: false,
     };
     const VIEWER_OFF: ViewerInfo = { ...VIEWER_ON, driveConnected: false, calendarConnected: false };
 

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CalendarDays, HardDrive } from "lucide-react";
+import { CalendarDays, HardDrive, Mail } from "lucide-react";
 import { connectGoogleDrive, disconnectGoogleDrive } from "../services/actions";
 import { Modal } from "@/shared/components/ui/modal";
 import { control, cx, dangerButton, secondaryButton } from "@/shared/components/ui/styles";
@@ -12,6 +12,7 @@ import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwit
 interface GoogleSwitchProps {
   driveConnected: boolean;
   calendarConnected: boolean;
+  gmailConnected: boolean;
 }
 
 /** Icon theo quyền đang có; chỉ có Calendar thì dùng icon lịch cho khớp nhãn (giống thẻ "Lịch làm việc hôm nay"). */
@@ -19,6 +20,10 @@ const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {
   drive: HardDrive,
   calendar: CalendarDays,
   both: HardDrive,
+  gmail: Mail,
+  "drive-gmail": HardDrive,
+  "calendar-gmail": CalendarDays,
+  all: HardDrive,
 };
 
 /**
@@ -27,11 +32,11 @@ const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {
  * `disconnectGoogleDrive` (thu hồi **mọi** quyền Google), nên công tắc bật khi đã cấp Drive *hoặc* Calendar:
  * người chỉ bật Calendar cũng phải rút lại được ngay trong app. Cả hai quay lại trang hiện tại qua `redirectTo`.
  */
-export function GoogleSwitch({ driveConnected, calendarConnected }: GoogleSwitchProps) {
+export function GoogleSwitch({ driveConnected, calendarConnected, gmailConnected }: GoogleSwitchProps) {
   const pathname = usePathname();
   const redirectTo = currentLocation(pathname, useSearchParams().toString());
   const [confirming, setConfirming] = useState(false);
-  const row = googleSwitchRow({ driveConnected, calendarConnected });
+  const row = googleSwitchRow({ driveConnected, calendarConnected, gmailConnected });
 
   if (!row.connected) {
     return (

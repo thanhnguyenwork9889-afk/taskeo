@@ -577,6 +577,7 @@ const CONFIGURED_VIEWER: ViewerInfo = {
   driveConnected: true,
   calendarConnected: false,
   calendarEventsConnected: false,
+  gmailConnected: false,
 };
 
 /** Promise viewer do test điều khiển: `useViewer()` treo tới khi gọi `resolve`. */
