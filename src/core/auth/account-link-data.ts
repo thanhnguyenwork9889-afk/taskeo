@@ -3,13 +3,10 @@ import { cookies } from "next/headers";
 import { prisma } from "@/core/db";
 import { AUTH_SESSION_COOKIE_NAMES } from "@/core/auth-cookies";
 import { GOOGLE_PROVIDER, shouldBlockAccountLink } from "@/core/auth/account-link";
+import { DRIVE_NOTICE_CODE, driveNoticeRedirect } from "@/shared/utils/drive-notice";
 
-/**
- * Nơi chuyển về khi người dùng chọn tài khoản Google khác tài khoản đang đăng nhập.
- * Phải khớp DRIVE_NOTICE_PARAM ("drive") + "wrong-account" trong
- * src/shared/utils/drive-notice.ts (không import chéo lớp).
- */
-export const WRONG_ACCOUNT_REDIRECT = "/?drive=wrong-account";
+/** Nơi chuyển về khi người dùng chọn tài khoản Google khác tài khoản đang đăng nhập (`/?drive=wrong-account`). */
+export const WRONG_ACCOUNT_REDIRECT = driveNoticeRedirect(DRIVE_NOTICE_CODE.wrongAccount);
 
 /** Phần `account` của callback `signIn` mà bộ chặn cần. */
 export interface SignInGuardParams {

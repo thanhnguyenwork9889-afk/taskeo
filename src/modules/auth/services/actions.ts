@@ -8,6 +8,7 @@ import { getApiUserId, isAuthConfigured } from "@/core/auth/session";
 import { GOOGLE_ACCOUNT_ORDER } from "@/core/google/granted-scopes";
 import { GOOGLE_SCOPES, type GoogleScope } from "@/core/google/scopes";
 import type { TokenContext } from "@/core/crypto";
+import { DRIVE_NOTICE_CODE } from "@/shared/utils/drive-notice";
 
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
@@ -100,12 +101,6 @@ export async function connectGoogleCalendarEvents(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead, GOOGLE_SCOPES.calendarEvents]);
 }
 
-// Mã `?drive=` báo kết quả ngắt kết nối; phải khớp DRIVE_NOTICES ở shared/utils/drive-notice.ts
-// (không import chéo lớp, test khoá literal).
-const DRIVE_NOTICE_DISCONNECTED = "disconnected";
-const DRIVE_NOTICE_DISCONNECTED_LOCAL = "disconnected-local";
-const DRIVE_NOTICE_DISCONNECT_FAILED = "disconnect-failed";
-
 /**
  * Kết quả ngắt kết nối:
  * - "disconnected": đã thu hồi ở Google (hoặc token đã hết hiệu lực / không còn token) và đã xoá DB.
@@ -115,9 +110,9 @@ const DRIVE_NOTICE_DISCONNECT_FAILED = "disconnect-failed";
 type DisconnectOutcome = "disconnected" | "disconnected-local" | "failed";
 
 const DRIVE_NOTICE_BY_OUTCOME: Readonly<Record<DisconnectOutcome, string>> = {
-  disconnected: DRIVE_NOTICE_DISCONNECTED,
-  "disconnected-local": DRIVE_NOTICE_DISCONNECTED_LOCAL,
-  failed: DRIVE_NOTICE_DISCONNECT_FAILED,
+  disconnected: DRIVE_NOTICE_CODE.disconnected,
+  "disconnected-local": DRIVE_NOTICE_CODE.disconnectedLocal,
+  failed: DRIVE_NOTICE_CODE.disconnectFailed,
 };
 
 /** Chỉ lấy tên lỗi; message có thể chứa token hoặc chi tiết nội bộ nên không bao giờ log. */

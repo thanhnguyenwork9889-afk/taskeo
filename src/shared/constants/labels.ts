@@ -221,3 +221,19 @@ export function tintForColor(color: string): string {
   const match = SPACE_PALETTE.find((entry) => entry.color.toLowerCase() === color.toLowerCase());
   return (match ?? SPACE_PALETTE[0]).tint;
 }
+
+/**
+ * Câu thông báo theo mã `?drive=` (T011 / T012; mã ở `DRIVE_NOTICE_CODE`, `shared/utils/drive-notice.ts`).
+ *
+ * Ba câu cuối nói "quyền Google" chứ không nêu tên Drive: từ T020 người chỉ cấp `calendar.readonly`
+ * cũng ngắt kết nối được, và một câu ghi cứng "Google Drive" sẽ khiến họ tưởng nhắc tới quyền mình
+ * chưa từng cấp. Nguy nhất ở `disconnectedLocal`, nơi câu này là thứ duy nhất dẫn họ ra trang
+ * Google để gỡ phần đồng ý còn treo.
+ */
+export const DRIVE_NOTICE_LABEL = {
+  wrongAccount: "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.",
+  disconnected: "Đã thu hồi quyền Google của Taskeo.",
+  disconnectFailed: "Không thu hồi được quyền Google. Hãy thử lại.",
+  disconnectedLocal:
+    "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
+} as const;
