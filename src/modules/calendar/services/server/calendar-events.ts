@@ -152,6 +152,45 @@ interface CalendarReadValue<T extends CalendarEvent> {
   truncated: boolean;
 }
 
+/** Kết quả gom các trang `events.list`: `items` thô đã nối, `truncated` khi chạm trần mà còn token hợp lệ. */
+interface EventPages {
+  items: unknown[];
+  truncated: boolean;
+}
+
+/**
+ * Vòng phân trang của `readCalendarEvents`: gọi `events.list` theo `nextPageToken` → `pageToken`, tối đa
+ * `maxPages` lần, nối `items` của mọi trang (trang có `items` vắng / sai kiểu thì bỏ). Dừng khi token vắng /
+ * không phải chuỗi / rỗng, hoặc trùng một token đã gửi (kể cả chu kỳ A → B → A: không đọc lại trang, không báo
+ * `truncated`); chạm `maxPages` mà còn token hợp lệ → `truncated: true`. Lỗi của một trang lan ra cho nơi gọi.
+ */
+async function listEventPages(
+  calendar: CalendarEventsClient,
+  baseParams: calendar_v3.Params$Resource$Events$List,
+  maxPages: number,
+  signal: AbortSignal,
+): Promise<EventPages> {
+  const items: unknown[] = [];
+  let pageToken: string | undefined;
+  // Mọi token đã gửi: Google trả lại token cũ thì dừng, không đọc lại trang.
+  const sentTokens = new Set<string>();
+  for (let pages = 1; ; pages += 1) {
+    // Cả trước trang đầu (sau `getCalendar`) lẫn giữa các trang: không gọi mới sau hạn tổng.
+    signal.throwIfAborted();
+    const params = pageToken === undefined ? baseParams : { ...baseParams, pageToken };
+    const res = await calendar.events.list(params, { signal });
+    const pageItems: unknown = res.data.items;
+    // `spec.toEvents` tự lọc phần tử lạ; ở đây chỉ bỏ trang có `items` vắng / sai kiểu.
+    if (Array.isArray(pageItems)) items.push(...pageItems);
+
+    const next: unknown = res.data.nextPageToken;
+    if (typeof next !== "string" || next === "" || sentTokens.has(next)) return { items, truncated: false };
+    if (pages >= maxPages) return { items, truncated: true };
+    sentTokens.add(next);
+    pageToken = next;
+  }
+}
+
 /**
  * Đường đọc dùng chung của hai hàm xuất: kiểm scope → `getCalendar` → `events.list` theo trang
  * (`nextPageToken` → `pageToken`, tối đa `spec.maxPages` lần), tất cả trong **một** hạn tổng
@@ -195,29 +234,7 @@ async function readCalendarEvents<T extends CalendarEvent>(
         fields: CALENDAR_EVENT_FIELDS,
       } satisfies calendar_v3.Params$Resource$Events$List;
 
-      const items: unknown[] = [];
-      let pageToken: string | undefined;
-      // Mọi token đã gửi: Google trả lại token cũ (kể cả chu kỳ A → B → A) thì dừng, không đọc lại trang.
-      const sentTokens = new Set<string>();
-      let truncated = false;
-      for (let pages = 1; ; pages += 1) {
-        // Cả trước trang đầu (sau `getCalendar`) lẫn giữa các trang: không gọi mới sau hạn tổng.
-        signal.throwIfAborted();
-        const params = pageToken === undefined ? baseParams : { ...baseParams, pageToken };
-        const res = await calendar.events.list(params, { signal });
-        const pageItems: unknown = res.data.items;
-        // `spec.toEvents` tự lọc phần tử lạ; ở đây chỉ bỏ trang có `items` vắng / sai kiểu.
-        if (Array.isArray(pageItems)) items.push(...pageItems);
-
-        const next: unknown = res.data.nextPageToken;
-        if (typeof next !== "string" || next === "" || sentTokens.has(next)) break;
-        if (pages >= spec.maxPages) {
-          truncated = true;
-          break;
-        }
-        sentTokens.add(next);
-        pageToken = next;
-      }
+      const { items, truncated } = await listEventPages(calendar, baseParams, spec.maxPages, signal);
       return { events: spec.toEvents(items, window), truncated };
     },
     deps.totalTimeoutMs ?? CALENDAR_TOTAL_TIMEOUT_MS,
