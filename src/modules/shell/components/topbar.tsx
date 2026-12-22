@@ -9,6 +9,7 @@ import { useWorkspace } from "@/modules/workspace";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { useSignOut } from "@/modules/auth";
+import { NotificationsMenu } from "./notifications-menu";
 
 type Panel = "notifications" | "profile" | null;
 
@@ -61,37 +62,6 @@ function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }
             <form action={signOut}>
               <SignOutButton />
             </form>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-function NotificationsMenu({ open, onToggle, onClose }: { open: boolean; onToggle: () => void; onClose: () => void }) {
-  const overdue = useOverdueCount();
-  return (
-    <>
-      <button
-        type="button"
-        aria-label="Thông báo"
-        aria-expanded={open}
-        onClick={onToggle}
-        className={cx(control, "relative flex w-11 items-center justify-center text-[#666675]")}
-      >
-        <Bell className="h-5 w-5" aria-hidden />
-        {overdue > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-[#E69383]" />}
-      </button>
-      {open && (
-        <div className="absolute right-0 top-14 z-20 w-72 rounded-xl border border-[#EAEAF0] bg-white p-5 shadow-lg">
-          <h3 className="font-semibold">Thông báo</h3>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            {overdue ? `Bạn có ${overdue} công việc quá hạn cần xem lại.` : "Không có công việc quá hạn. Tuyệt vời!"}
-          </p>
-          {overdue > 0 && (
-            <Link href="/tasks?due=overdue" onClick={onClose} className={cx(control, "mt-2 inline-flex items-center text-sm text-brand-ink")}>
-              Xem công việc
-            </Link>
           )}
         </div>
       )}

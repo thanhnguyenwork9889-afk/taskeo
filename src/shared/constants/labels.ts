@@ -254,3 +254,10 @@ export const PAGE_TITLE = {
   login: "Đăng nhập",
   notFound: "Không tìm thấy trang",
 } as const;
+
+/** Tiêu đề nhóm trong chuông thông báo hạn chót (T094). */
+export const NOTIFICATION_GROUP_LABEL = {
+  overdue: "Quá hạn",
+  today: "Hạn hôm nay",
+  tomorrow: "Hạn ngày mai",
+} as const;
