@@ -237,3 +237,16 @@ export const DRIVE_NOTICE_LABEL = {
   disconnectedLocal:
     "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
 } as const;
+
+/**
+ * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do
+ * `title.template` của root layout thêm. `/docs` và `/calendar` tự dựng từ `?type=` / `?view=`.
+ */
+export const PAGE_TITLE = {
+  overview: "Tổng quan",
+  tasks: "Công việc",
+  spaces: "Không gian",
+  space: "Không gian",
+  project: "Dự án",
+  login: "Đăng nhập",
+  notFound: "Không tìm thấy trang",

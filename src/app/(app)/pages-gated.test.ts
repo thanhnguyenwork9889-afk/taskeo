@@ -95,6 +95,10 @@ describe("các trang trong (app)", () => {
     },
   );
 
+  it.each(pageFiles())("%s khai tiêu đề tab (metadata hoặc generateMetadata)", (file) => {
+    expect(source(file)).toMatch(/export (?:const metadata\b|async function generateMetadata\b)/);
+  });
+
   it("/docs và /calendar là hai trang cần marker", () => {
     expect(pageFiles().filter(readsSearchParamsInMetadata)).toEqual([
       path.join("calendar", "page.tsx"),
