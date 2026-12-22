@@ -96,6 +96,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T071 | [Dọn các mục LOW của review T040 (activity task_updated) (dòng T114)](T071-task-update-lows.md) | `fix/T071-task-update-lows` | done | |
 | T073 | [Tiêu đề tab cho các trang còn lại (dòng T93)](T073-page-metadata.md) | `feat/T073-page-metadata` | done | |
 | T074 | [Nhãn "Kho lưu trữ" về labels.ts, sidebar sáng đúng khi ?type= sai (dòng T94)](T074-library-label.md) | `refactor/T074-library-label` | done | |
+| T078 | [Làm chặt pages-gated.test.ts bằng cây cú pháp (dòng T106)](T078-pages-gated-strict.md) | `test/T078-pages-gated-strict` | done | |
 
 ## Việc chờ làm (backlog)
 
