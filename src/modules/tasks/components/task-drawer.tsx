@@ -19,9 +19,11 @@ import { TaskFilesSection } from "./task-files-section";
 interface TaskDrawerProps {
   task: Task;
   onClose: () => void;
+  /** Sau khi xoá công việc: hàng đã mở ngăn sắp biến mất, nơi nhận focus có thể khác lúc đóng thường. */
+  onDeleted?: () => void;
 }
 
-export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
+export function TaskDrawer({ task, onClose, onDeleted = onClose }: TaskDrawerProps) {
   const { projects, spaces, files, activities } = useWorkspace();
   const actions = useWorkspaceActions();
   const capabilities = useWorkspaceCapabilities();
@@ -183,7 +185,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
         </button>
         <p className="border-t border-[#EEEBF4] pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
       </div>
-      {deleting && <TaskDeleteDialog task={task} onClose={() => setDeleting(false)} onDeleted={onClose} />}
+      {deleting && <TaskDeleteDialog task={task} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
     </aside>
   );
 }

@@ -104,6 +104,12 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
     trigger.current = null;
     clearParam();
   };
+  // Lúc này hàng của công việc vừa xoá có thể vẫn còn trong DOM (dữ liệu tải lại chưa render):
+  // bỏ nó đi để focus về tiêu đề thay vì vào một hàng sắp bị gỡ (T129 · F4).
+  const closeDeleted = () => {
+    trigger.current = null;
+    close();
+  };
   const create = () => openCreate({ kind: "task", spaceId: filters.spaceId || undefined, projectId: filters.projectId || undefined });
   const viewProps = { tasks: visible, spaces, projects, selectedId, onOpen: open, onCreate: create };
 
@@ -155,7 +161,7 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
 
       <div className={cx("grid items-start gap-5", selected && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0">{view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} />}</div>
-        {selected && <TaskDrawer task={selected} onClose={close} />}
+        {selected && <TaskDrawer task={selected} onClose={close} onDeleted={closeDeleted} />}
       </div>
     </div>
   );
