@@ -44,7 +44,7 @@ function expectCallOrder(...mocks: { mock: { invocationCallOrder: number[] } }[]
 describe("ensureSpaceFolderId", () => {
   it("đã có driveFolderId, kiểm \"ok\" (còn sống / vừa khôi phục) → id cũ, không provision, không đụng DB", async () => {
     expect(await ensureSpaceFolderId(USER, { ...SPACE, driveFolderId: "f-space" }, LOG)).toBe("f-space");
-    expect(checkDriveFolderUsable).toHaveBeenCalledExactlyOnceWith(USER, "f-space");
+    expect(checkDriveFolderUsable).toHaveBeenCalledExactlyOnceWith(USER, "f-space", undefined, { kind: "root" });
     expect(provisionSpaceFolder).not.toHaveBeenCalled();
     expect(space.updateMany).not.toHaveBeenCalled();
     expect(space.findFirst).not.toHaveBeenCalled();
@@ -205,9 +205,10 @@ describe("ensureProjectFolderId", () => {
   it("dự án đã có id, cả hai kiểm \"ok\" → id cũ; kiểm thư mục không gian TRƯỚC thư mục dự án", async () => {
     const result = await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG);
     expect(result).toBe("f-project");
+    // T085: thư mục không gian phải về lại gốc "Taskeo", thư mục dự án về lại thư mục không gian.
     expect(checkDriveFolderUsable.mock.calls).toEqual([
-      [USER, "f-space"],
-      [USER, "f-project"],
+      [USER, "f-space", undefined, { kind: "root" }],
+      [USER, "f-project", undefined, { kind: "folder", id: "f-space" }],
     ]);
     expect(provisionSpaceFolder).not.toHaveBeenCalled();
     expect(provisionProjectFolder).not.toHaveBeenCalled();
@@ -221,9 +222,10 @@ describe("ensureProjectFolderId", () => {
     expect(await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG)).toBe(
       "f-project",
     );
+    // T085: thư mục không gian phải về lại gốc "Taskeo", thư mục dự án về lại thư mục không gian.
     expect(checkDriveFolderUsable.mock.calls).toEqual([
-      [USER, "f-space"],
-      [USER, "f-project"],
+      [USER, "f-space", undefined, { kind: "root" }],
+      [USER, "f-project", undefined, { kind: "folder", id: "f-space" }],
     ]);
     expect(provisionSpaceFolder).not.toHaveBeenCalled();
     expect(provisionProjectFolder).not.toHaveBeenCalled();
