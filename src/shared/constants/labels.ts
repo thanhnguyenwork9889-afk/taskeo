@@ -106,12 +106,14 @@ export const DOC_KIND_STYLE: Record<DocKind, string> = {
  * tiêu đề trang ("Tuần 10/11 – 16/11/2026") và nhãn khung chờ đều dùng chung một bảng này.
  */
 export const CALENDAR_VIEW_LABEL: Record<CalendarView, string> = {
+  day: "Ngày",
   week: "Tuần",
   month: "Tháng",
 };
 
 /** Nhãn hướng của nút Trước / Sau: "Trước" một mình không nói rõ trước cái gì. */
 export const CALENDAR_DIRECTION_LABEL: Record<CalendarView, { previous: string; next: string }> = {
+  day: { previous: "Ngày trước", next: "Ngày sau" },
   week: { previous: "Tuần trước", next: "Tuần sau" },
   month: { previous: "Tháng trước", next: "Tháng sau" },
 };

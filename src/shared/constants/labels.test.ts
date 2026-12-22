@@ -22,11 +22,11 @@ import { SEARCH_GROUP_ORDER } from "@/shared/utils/search";
 // `calendarPageTitle` ghép `CALENDAR_VIEW_LABEL` vào `<title>` và `<h1>`, đổi chuỗi là đổi
 // tiêu đề trang.
 
-const VIEWS: readonly CalendarView[] = ["week", "month"];
+const VIEWS: readonly CalendarView[] = ["day", "week", "month"];
 
 describe("CALENDAR_VIEW_LABEL", () => {
-  it("đúng nhãn của hai cách xem", () => {
-    expect(CALENDAR_VIEW_LABEL).toEqual({ week: "Tuần", month: "Tháng" });
+  it("đúng nhãn của ba cách xem", () => {
+    expect(CALENDAR_VIEW_LABEL).toEqual({ day: "Ngày", week: "Tuần", month: "Tháng" });
   });
 
   it("có nhãn không rỗng cho mọi cách xem", () => {
@@ -37,6 +37,7 @@ describe("CALENDAR_VIEW_LABEL", () => {
 describe("CALENDAR_DIRECTION_LABEL", () => {
   it("nhãn hướng nói rõ trước / sau cái gì", () => {
     expect(CALENDAR_DIRECTION_LABEL).toEqual({
+      day: { previous: "Ngày trước", next: "Ngày sau" },
       week: { previous: "Tuần trước", next: "Tuần sau" },
       month: { previous: "Tháng trước", next: "Tháng sau" },
     });

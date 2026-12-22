@@ -51,7 +51,7 @@ describe("parseCalendarViewParam", () => {
     ["viết hoa (phân biệt hoa thường)", "Month"],
     ["viết hoa hết", "WEEK"],
     ["giá trị lạ", "year"],
-    ["cách xem ngoài phạm vi", "day"],
+    ["cách xem hoa", "DAY"],
     ["mảng rỗng", []],
     ["mảng hai cách xem khác nhau", ["week", "month"]],
     ["mảng lặp cùng một cách xem", ["month", "month"]],
@@ -127,7 +127,7 @@ describe("calendarPageTitle", () => {
   });
 
   it("không có ngày neo thì tiêu đề là hằng số đã export (dùng chung với <h1>)", () => {
-    expect(CALENDAR_CURRENT_WINDOW_TITLE).toEqual({ week: "Lịch tuần này", month: "Lịch tháng này" });
+    expect(CALENDAR_CURRENT_WINDOW_TITLE).toEqual({ day: "Lịch hôm nay", week: "Lịch tuần này", month: "Lịch tháng này" });
   });
 
   it("tuần vắt qua hai tháng trong cùng năm: tháng đủ rõ nên chỉ đuôi mới có năm", () => {

@@ -22,8 +22,8 @@ const CALENDAR_PATH = "/calendar";
 /** Cách xem khi `?view=` vắng hoặc không đọc được (quyết định D5). */
 export const DEFAULT_CALENDAR_VIEW: CalendarView = "week";
 
-/** Hai giá trị `?view=` nhận được; cũng là thứ tự nút Tuần / Tháng trên thanh điều hướng. */
-export const CALENDAR_VIEWS: readonly CalendarView[] = ["week", "month"];
+/** Ba giá trị `?view=` nhận được (T087 thêm `day`); cũng là thứ tự nút Tuần / Tháng trên thanh điều hướng. */
+export const CALENDAR_VIEWS: readonly CalendarView[] = ["day", "week", "month"];
 
 /**
  * Tiêu đề khi URL không mang ngày neo (`?date=` vắng hoặc không hợp lệ).
@@ -33,6 +33,7 @@ export const CALENDAR_VIEWS: readonly CalendarView[] = ["week", "month"];
  * `docs-params.ts` giữ `DOCS_LIBRARY_TITLE` tại chỗ và chỉ lấy `DOC_KIND_LABEL` từ `labels.ts`.
  */
 export const CALENDAR_CURRENT_WINDOW_TITLE: Record<CalendarView, string> = {
+  day: "Lịch hôm nay",
   week: "Lịch tuần này",
   month: "Lịch tháng này",
 };
@@ -100,6 +101,13 @@ function weekTitle(date: ISODate): string {
   return `${CALENDAR_VIEW_LABEL.week} ${formatTitleDate(fromParts, !sameYear)}${TITLE_RANGE_SEPARATOR}${formatTitleDate(toParts, true)}`;
 }
 
+/** Tiêu đề cửa sổ ngày: "Ngày 10/11/2026" (ngày neo, đã chuẩn hoá). */
+function dayTitle(date: ISODate): string {
+  const parts = ISO_DATE_PARTS.exec(addIsoDays(date, 0));
+  if (parts === null) return CALENDAR_CURRENT_WINDOW_TITLE.day;
+  return `${CALENDAR_VIEW_LABEL.day} ${formatTitleDate(parts, true)}`;
+}
+
 /** Tiêu đề cửa sổ tháng chứa `date`: "Tháng 11/2026" (tháng của ngày neo, không của ô đầu lưới). */
 function monthTitle(date: ISODate): string {
   const parts = ISO_DATE_PARTS.exec(addIsoDays(date, 0));
@@ -112,6 +120,7 @@ function monthTitle(date: ISODate): string {
  * ra cùng chuỗi ở server và client (quyết định D5):
  * - `date === null` → "Lịch tuần này" / "Lịch tháng này";
  * - tuần → "Tuần 10/11 – 16/11/2026" (vắt qua hai năm: "Tuần 28/12/2026 – 03/01/2027");
+ * - ngày → "Ngày 10/11/2026";
  * - tháng → "Tháng 11/2026".
  *
  * `date` không đọc được (gọi sai, không qua `parseCalendarDateParam`) → tiêu đề của cửa sổ hiện
@@ -119,6 +128,7 @@ function monthTitle(date: ISODate): string {
  */
 export function calendarPageTitle({ view, date }: CalendarUrlParams): string {
   if (date === null) return CALENDAR_CURRENT_WINDOW_TITLE[view];
+  if (view === "day") return dayTitle(date);
   return view === "month" ? monthTitle(date) : weekTitle(date);
 }
 

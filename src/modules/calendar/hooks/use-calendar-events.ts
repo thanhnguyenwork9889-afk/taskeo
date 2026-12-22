@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { calendarCells, eventsByDay, type CalendarCell, type CalendarDayEvents } from "../services/calendar-grid";
+import { calendarCells, DAY_VIEW_EVENT_LIMIT, eventsByDay, type CalendarCell, type CalendarDayEvents } from "../services/calendar-grid";
 import { calendarWindow, type CalendarWindowRange } from "@/shared/utils/calendar-window";
 import { sampleRangeEvents } from "@/modules/workspace";
 import { deviceTimeZone } from "@/shared/utils/time-zone";
@@ -108,7 +108,11 @@ export function useCalendarEvents({ window }: CalendarWindowParams): CalendarEve
     count: events.length,
   });
   const cells = useMemo(() => calendarCells(window, today), [window, today]);
-  const byDay = useMemo(() => eventsByDay(events, window), [events, window]);
+  // Cách xem theo ngày liệt kê đủ mọi sự kiện, hai lưới còn lại cắt ở `CELL_EVENT_LIMIT` và hiện `+N`.
+  const byDay = useMemo(
+    () => eventsByDay(events, window, window.view === "day" ? DAY_VIEW_EVENT_LIMIT : undefined),
+    [events, window],
+  );
   const truncated = calendarTruncated(state, result.data?.truncated);
   return { state, cells, byDay, truncated, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
 }

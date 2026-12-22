@@ -388,3 +388,22 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
     });
   }
 });
+
+describe("cách xem theo ngày (T087)", () => {
+  it("cửa sổ ngày là đúng một ngày: from = to = anchor, kể cả ngày tràn được chuẩn hoá", () => {
+    expect(calendarWindow("day", "2026-11-10")).toEqual({ view: "day", anchor: "2026-11-10", from: "2026-11-10", to: "2026-11-10" });
+    expect(calendarWindow("day", "2026-02-30")).toMatchObject({ anchor: "2026-03-02", from: "2026-03-02", to: "2026-03-02" });
+  });
+
+  it("neo không đọc được → cửa sổ một ngày như các cách xem khác", () => {
+    expect(calendarWindow("day", "hôm nay")).toMatchObject({ from: "hôm nay", to: "hôm nay" });
+  });
+
+  it("Trước / Sau dịch đúng một ngày, qua ranh giới tháng và năm", () => {
+    const day = calendarWindow("day", "2026-12-31");
+    expect(shiftCalendarWindow(day, 1).anchor).toBe("2027-01-01");
+    expect(shiftCalendarWindow(day, -1).anchor).toBe("2026-12-30");
+    expect(shiftCalendarWindow(calendarWindow("day", "2026-03-01"), -1)).toMatchObject({ anchor: "2026-02-28", view: "day" });
+  });
+});
+

@@ -41,7 +41,7 @@ export const RANGE_EVENTS_LIMIT = RANGE_EVENTS_PAGE_SIZE * RANGE_EVENTS_MAX_PAGE
  * Tên trường khớp `Schema$Events` / `Schema$Event` / `Schema$EventDateTime` (calendar v3).
  */
 export const CALENDAR_EVENT_FIELDS =
-  "nextPageToken,timeZone,items(id,summary,location,status,colorId,start(dateTime,date),end(dateTime,date))";
+  "nextPageToken,timeZone,items(id,summary,location,status,colorId,htmlLink,start(dateTime,date),end(dateTime,date))";
 
 /** Nhãn cột giờ của sự kiện cả ngày. */
 export const ALL_DAY_LABEL = "Cả ngày";
@@ -154,6 +154,7 @@ interface RawCalendarEvent {
   summary?: string | null;
   location?: string | null;
   colorId?: string | null;
+  htmlLink?: string | null;
   start?: RawEventDateTime | null;
   end?: RawEventDateTime | null;
 }
@@ -187,6 +188,7 @@ function toRawCalendarEvent(value: unknown): RawCalendarEvent | null {
     summary: text(value.summary),
     location: text(value.location),
     colorId: text(value.colorId),
+    htmlLink: text(value.htmlLink),
     start,
     end: toRawDateTime(value.end),
   };
@@ -205,6 +207,28 @@ interface SortableEvent<T extends CalendarEvent = CalendarEvent> {
   value: number;
 }
 
+/** Máy chủ Google Calendar mà `htmlLink` được phép trỏ tới: `www.google.com/calendar/…` hoặc `calendar.google.com`. */
+const CALENDAR_LINK_HOSTS = ["www.google.com", "calendar.google.com"] as const;
+
+/**
+ * `htmlLink` của Google → URL an toàn để đặt vào `href` (T087): chỉ `https:`, đúng máy chủ Google Calendar, không
+ * có thông tin đăng nhập trong URL; `www.google.com` còn phải ở dưới `/calendar`. Không hợp lệ → `null`.
+ * Trả về `href` đã chuẩn hoá (`URL.href`), không trả lại chuỗi thô.
+ */
+export function safeCalendarLink(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.port !== "") return null;
+  if (!(CALENDAR_LINK_HOSTS as readonly string[]).includes(url.hostname)) return null;
+  if (url.hostname === "www.google.com" && url.pathname !== "/calendar" && !url.pathname.startsWith("/calendar/")) return null;
+  return url.href;
+}
+
 /** `null` khi sự kiện có giờ mà không ra được giờ nào: thẻ không vẽ nổi một dòng giờ rỗng. */
 function toSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent | null {
   const base = {
@@ -212,6 +236,7 @@ function toSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent | nu
     title: (raw.summary ?? "").trim() || UNTITLED_EVENT_TITLE,
     subtitle: (raw.location ?? "").trim(),
     color: eventColor(raw.colorId ?? ""),
+    ...(safeCalendarLink(raw.htmlLink) !== null && { htmlLink: safeCalendarLink(raw.htmlLink) as string }),
   };
   const startAt = raw.start?.dateTime;
   if (!startAt) {
