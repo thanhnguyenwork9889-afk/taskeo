@@ -48,13 +48,23 @@ function gatedClient() {
     if (!gate) throw new Error(`khoá lạ: ${JSON.stringify(filters?.queryKey)}`);
     return gate;
   });
-  const release = (hash: string) => releases.get(hash)?.();
+  const release = (hash: string) => {
+    const open = releases.get(hash);
+    // Truyền nhầm hash thì ném, không im lặng bỏ qua (khi đó test chờ mãi hoặc xanh nhầm).
+    if (!open) throw new Error(`không có cổng cho khoá ${hash}`);
+    open();
+  };
   return { client, spy, release };
 }
 
 describe("invalidateDriveFileLists (T037)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("cổng thả (release) ném khi truyền hash không có cổng", () => {
+    const { release } = gatedClient();
+    expect(() => release("khoá-lạ")).toThrow("không có cổng cho khoá");
   });
 
   it("invalidate mọi danh sách drive-files và danh sách file của Ctrl+K, không đụng ba nguồn tìm kiếm khác", async () => {

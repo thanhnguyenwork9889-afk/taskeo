@@ -88,6 +88,10 @@ Quy tắc viết test:
   `.test.tsx` xanh là bằng chứng cho lớp đã bị mock.
 - Đường lỗi trong test chỉ dùng **401 / 403**. Nhiều query đặt `retry` ở *từng query* nên
   `retry: false` của `QueryClient` không thắng, và 500 sẽ bị retry làm test chập chờn.
+  **Ngoại lệ có chủ đích (T126):** *mutation* (không có `retry` mặc định) được dùng **404** cho đường lỗi
+  "đã bị gỡ ở nơi khác" (vd. bỏ gắn lối tắt, `use-unlink-drive-file.hook.test.tsx`), vì 404 là mã thật của
+  nhánh đó và 401 / 403 không đi vào nhánh ấy. Query đọc vẫn chỉ dùng 401 / 403; ca cần lỗi máy chủ (nút
+  Thử lại) phải nêu lý do ngay tại test, như `scoped-drive-files.hook.test.tsx`.
 - Không dùng `vi.useFakeTimers()` chung với `@testing-library/user-event` v14.
 
 **Một test chỉ có giá trị khi nó đỏ được.** Khi viết test cho một bản sửa, hãy **tạm phá lại chỗ vừa
