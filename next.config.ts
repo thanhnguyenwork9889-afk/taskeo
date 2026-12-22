@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 import { sentryBuildOptions } from "./src/core/monitoring/sentry-build-options";
 
 const nextConfig: NextConfig = {
+  // Image Docker (T098) cần server tự đứng được (`.next/standalone`); build Vercel / máy local giữ như cũ.
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

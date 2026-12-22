@@ -25,6 +25,7 @@ Mở http://localhost:3000. Chưa có `.env.local` thì `npm run dev` chạy **c
 | 07 | [Quy trình nhiệm vụ](docs/07-workflow.md) | Nhánh theo nhiệm vụ, 7 bước, `/task`, merge vào develop qua Pull Request |
 | 08 | [Deploy](docs/08-deploy.md) | Checklist dựng production trên Vercel: domain, OAuth client, biến, migration, kiểm tra |
 | 09 | [Tự host](docs/09-self-host.md) | Dựng bản riêng: Google Cloud, database, biến môi trường, chạy production, giới hạn |
+| 10 | [Docker và VPS](docs/10-docker-vps.md) | Chạy bằng Docker sau Traefik, deploy bằng GitHub Actions, chuyển khỏi Vercel |
 
 ## Cấu trúc tóm tắt
 

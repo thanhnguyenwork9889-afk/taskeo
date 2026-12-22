@@ -1,0 +1,90 @@
+name: ${COMPOSE_PROJECT_NAME:-taskeo}
+
+# Giá trị lấy từ .env.docker (mẫu: .env.docker.example):
+#   docker compose --env-file .env.docker up -d --build
+# Truy cập đi qua Traefik dùng chung ở network ngoài "traefik_proxy". Không service nào mở cổng ra host:
+# app chỉ vào được qua Traefik, database chỉ app và migrate thấy (network "internal").
+# `migrate` chạy `db:check` + `prisma migrate deploy` rồi thoát; app chỉ khởi động khi nó thành công.
+# Đặt tên file .env.docker (không phải .env) để `next dev` ở máy không đọc nhầm các biến này.
+
+x-db-url: &db-url postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public
+
+services:
+  app:
+    build:
+      context: .
+      target: runner
+      args:
+        NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-production}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+    image: ${APP_IMAGE:-taskeo:local}
+    restart: always
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-production}
+      DATABASE_URL: *db-url
+      DIRECT_URL: *db-url
+      # Auth.js sau reverse proxy: địa chỉ công khai cố định, redirect URI = <AUTH_URL>/api/auth/callback/google.
+      AUTH_URL: https://${APP_DOMAIN}
+      AUTH_TRUST_HOST: "true"
+      AUTH_SECRET: ${AUTH_SECRET}
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      TOKEN_ENCRYPTION_KEY_PREVIOUS: ${TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
+      TOKEN_REJECT_LEGACY_V1: ${TOKEN_REJECT_LEGACY_V1:-}
+      GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
+      GOOGLE_CLOUD_PROJECT_NUMBER: ${GOOGLE_CLOUD_PROJECT_NUMBER:-}
+    networks:
+      - traefik
+      - internal
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik_proxy}
+      - traefik.http.services.taskeo.loadbalancer.server.port=3000
+      - traefik.http.routers.taskeo.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.taskeo.entrypoints=https
+      - traefik.http.routers.taskeo.tls=true
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    image: ${MIGRATE_IMAGE:-taskeo-migrate:local}
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: *db-url
+      DIRECT_URL: *db-url
+    networks:
+      - internal
+
+  db:
+    image: postgres:17-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - internal
+
+volumes:
+  db-data:
+
+networks:
+  traefik:
+    name: ${TRAEFIK_NETWORK:-traefik_proxy}
+    external: true
+  internal:
