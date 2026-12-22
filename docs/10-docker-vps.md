@@ -5,7 +5,7 @@ Chạy Taskeo bằng Docker sau Traefik (T098), tự deploy bằng GitHub Action
 | File | Việc |
 |---|---|
 | `Dockerfile` | Đích `runner` (app, Next `standalone`, user `node`) và `migrator` (`db:check` + `prisma migrate deploy`) |
-| `docker-compose.yml` | `app`, `migrate`, `db` (Postgres 17). Chỉ `app` vào network `traefik_proxy`; không mở cổng ra host |
+| `docker-compose.yml` | `app`, `migrate`, `backup`, `db` (Postgres 17). Chỉ `app` vào network `traefik_proxy`; không mở cổng ra host |
 | `docker-compose.prod.yml` | Ghi đè cho VPS: chứng chỉ thật qua `certresolver` |
 | `.env.docker.example` | Mẫu biến; sao thành `.env.docker` |
 | `.github/workflows/deploy.yml` | Build image; khi bật thì đẩy GHCR và deploy qua SSH |
@@ -61,4 +61,36 @@ Làm theo thứ tự, trong một khung giờ ít dùng:
 4. Deploy, đăng nhập thử, kiểm dữ liệu và kết nối Drive / Lịch / Gmail.
 5. Ổn rồi mới bỏ Vercel: xoá project trên Vercel, `vercel.json`, `scripts/vercel-build*.mjs` (và test của chúng), cập nhật docs 08. Giữ Neon thêm vài tuần phòng cần quay lại.
 
-**Chưa có backup tự động** cho Postgres trên VPS (dòng T53). Đừng chuyển dữ liệu thật trước khi có lịch `pg_dump` đẩy ra ngoài máy.
+Trước khi chuyển dữ liệu thật: cấu hình chép backup ra ngoài máy (mục 5) và thử khôi phục một lần.
+
+## 5. Backup và khôi phục (T100)
+
+Service `backup` (`docker/backup.sh`) chạy `pg_dump -Fc` mỗi ngày lúc `BACKUP_HOUR` (UTC, mặc định 20 = 03:00 giờ Việt Nam), giữ `BACKUP_KEEP_DAYS` ngày (mặc định 14) trong volume `db-backups`; có thêm một bản ngay khi khởi động (nếu 24 giờ qua chưa có) và một bản trước mỗi lần deploy. `docker compose ps` báo `unhealthy` khi 26 giờ không có bản mới; xem lý do bằng `logs backup`.
+
+Các lệnh dưới đây thêm `--env-file .env.docker` (và `-f docker-compose.yml -f docker-compose.prod.yml` trên VPS):
+
+```bash
+docker compose exec backup backup.sh once          # backup ngay
+docker compose exec backup ls -l /backups          # xem các bản
+docker compose cp backup:/backups ./backups-copy   # lấy ra khỏi volume
+```
+
+**Khôi phục** (ghi đè database hiện tại, trong một transaction: lỗi thì không đổi gì):
+
+```bash
+docker compose stop app
+docker compose exec backup pg_restore --clean --if-exists --no-owner --exit-on-error --single-transaction -d taskeo /backups/taskeo-<thời điểm>.dump
+docker compose start app
+```
+
+(`-d` là tên database, đúng bằng `DB_NAME`.)
+
+**Chép ra ngoài máy.** Backup nằm cùng VPS thì mất VPS là mất cả hai; `docker compose down -v` cũng **xoá** volume backup. Đặt `BACKUP_REMOTE` và cấu hình rclone:
+
+1. `docker compose run --rm --no-deps --entrypoint rclone backup config` (tạo remote, ví dụ Google Drive / S3 / B2; thêm một remote kiểu **crypt** bọc ngoài để mã hoá, vì bản dump chứa dữ liệu người dùng).
+2. Thư mục `./rclone` phải cho uid 70 ghi: `sudo chown -R 70:70 rclone && sudo chmod 700 rclone`.
+3. Đặt `BACKUP_REMOTE="<remote>:taskeo"` trong `.env.docker`, `up -d backup`, chạy `backup.sh once` và kiểm thấy file ở kho ngoài.
+
+rclone chỉ chép thêm, **không** xoá bản cũ ở kho ngoài: đặt quy tắc hết hạn ở phía kho.
+
+**Database không đủ để khôi phục một mình:** giữ riêng (trình quản lý mật khẩu) file `.env.docker`, nhất là `TOKEN_ENCRYPTION_KEY`; mất khoá thì mọi token Google trong bản backup không giải mã được. Diễn tập khôi phục ít nhất vài tháng một lần.

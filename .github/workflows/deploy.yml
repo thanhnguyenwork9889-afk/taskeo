@@ -32,6 +32,7 @@ jobs:
       publish: ${{ env.PUBLISH }}
       app_image: ${{ steps.names.outputs.app }}
       migrate_image: ${{ steps.names.outputs.migrate }}
+      backup_image: ${{ steps.names.outputs.backup }}
     steps:
       - uses: actions/checkout@v5
 
@@ -41,6 +42,7 @@ jobs:
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "app=ghcr.io/$owner/taskeo:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "migrate=ghcr.io/$owner/taskeo-migrate:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "backup=ghcr.io/$owner/taskeo-backup:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -77,6 +79,16 @@ jobs:
           cache-from: type=gha,scope=migrate
           cache-to: type=gha,scope=migrate,mode=max
 
+      - name: Build image backup
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: backup
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.names.outputs.backup }}
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,scope=backup,mode=max
+
   deploy:
     needs: build
     if: needs.build.outputs.publish == 'true'
@@ -92,6 +104,7 @@ jobs:
       VPS_PATH: ${{ vars.VPS_PATH || 'taskeo' }}
       APP_IMAGE: ${{ needs.build.outputs.app_image }}
       MIGRATE_IMAGE: ${{ needs.build.outputs.migrate_image }}
+      BACKUP_IMAGE: ${{ needs.build.outputs.backup_image }}
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
@@ -120,9 +133,11 @@ jobs:
             set -e
             cd '$VPS_PATH'
             test -f .env.docker || { echo 'Thiếu .env.docker trên VPS' >&2; exit 1; }
-            export APP_IMAGE='$APP_IMAGE' MIGRATE_IMAGE='$MIGRATE_IMAGE'
+            export APP_IMAGE='$APP_IMAGE' MIGRATE_IMAGE='$MIGRATE_IMAGE' BACKUP_IMAGE='$BACKUP_IMAGE'
             compose='docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.prod.yml'
             \$compose pull
+            # Backup trước khi migration chạy (bỏ qua ở lần deploy đầu, khi chưa có database). Backup lỗi thì dừng deploy.
+            if [ -n \"\$(\$compose ps -q db)\" ]; then \$compose run --rm --no-deps backup once; fi
             \$compose up -d --no-build --remove-orphans --wait --wait-timeout 180
             docker logout ghcr.io
           "
