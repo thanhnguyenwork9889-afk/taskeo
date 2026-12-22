@@ -37,6 +37,20 @@ export function completionsByDay(
   days = COMPLETION_HISTORY_DAYS,
 ): DailyCount[] {
   const doneIds = new Set(tasks.filter((t) => t.status === "DONE").map((t) => t.id));
+  return completionsByDayFromDoneIds(activities, doneIds, today, days);
+}
+
+/**
+ * Như `completionsByDay` nhưng nhận sẵn tập id các việc đang `DONE` (chế độ configured: `recentDoneTaskIds` của
+ * `GET /api/tasks/stats`, T088, nên không cần tải từng công việc). Việc có hoạt động `task_done` mà không nằm
+ * trong tập (đã mở lại) bị bỏ.
+ */
+export function completionsByDayFromDoneIds(
+  activities: Activity[],
+  doneIds: ReadonlySet<string>,
+  today: ISODate,
+  days = COMPLETION_HISTORY_DAYS,
+): DailyCount[] {
   const seen = new Set<string>();
   const counts = new Map<ISODate, number>();
   for (const entry of activities) {
@@ -68,13 +82,17 @@ export interface TaskSummary {
 }
 
 export function summarizeTasks(tasks: Task[], today: ISODate): TaskSummary {
-  const done = tasks.filter((t) => t.status === "DONE").length;
-  return {
+  return summaryFromCounts({
     total: tasks.length,
-    done,
+    done: tasks.filter((t) => t.status === "DONE").length,
     todo: tasks.filter((t) => t.status === "TODO").length,
     inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
     overdue: tasks.filter((t) => isOverdue(t, today)).length,
-    percent: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
-  };
+  });
+}
+
+/** Thêm `percent` vào các số đã đếm sẵn (chế độ configured nhận chúng từ `GET /api/tasks/stats`, T088). */
+export function summaryFromCounts(counts: Omit<TaskSummary, "percent">): TaskSummary {
+  const { total, done, todo, inProgress, overdue } = counts;
+  return { total, done, todo, inProgress, overdue, percent: total ? Math.round((done / total) * 100) : 0 };
 }

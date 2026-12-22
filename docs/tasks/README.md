@@ -86,6 +86,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T085 | [Đưa thư mục Drive khôi phục khỏi thùng rác về lại đúng thư mục cha (dòng T115)](T085-folder-restore-parent.md) | `fix/T085-folder-restore-parent` | done | |
 | T086 | [Siết mã hoá token: định dạng v2 có AAD, base64 chặt, script đổi khoá an toàn hơn (dòng T123)](T086-token-crypto-v2.md) | `feat/T086-token-crypto-v2` | done | |
 | T087 | [Lịch: mở sự kiện trên Google Calendar, +N bấm được, xem theo ngày (dòng T89)](T087-calendar-interactions.md) | `feat/T087-calendar-interactions` | done | |
+| T088 | [Route thống kê công việc cho thẻ Hoạt động, bỏ tải mọi công việc (dòng T91, phần thẻ Hoạt động)](T088-task-stats.md) | `perf/T088-task-stats` | done | |
 
 ## Việc chờ làm (backlog)
 

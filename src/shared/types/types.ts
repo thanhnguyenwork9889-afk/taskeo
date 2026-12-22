@@ -234,3 +234,19 @@ export interface NamedOption {
   name: string;
   description: string;
 }
+
+/**
+ * Số liệu công việc cho thẻ "Hoạt động của tôi" (`GET /api/tasks/stats`, T088): đếm theo trạng thái ở server
+ * thay vì tải mọi công việc. `overdue` tính theo `today` client gửi lên (cùng định nghĩa `isOverdue`: chưa xong
+ * và hạn trước hôm nay). `recentDoneTaskIds` là id các việc đang `DONE` hoàn thành từ `from` trở lại đây, để
+ * biểu đồ bỏ những việc đã mở lại.
+ */
+export interface TaskStats {
+  total: number;
+  done: number;
+  todo: number;
+  inProgress: number;
+  overdue: number;
+  recentDoneTaskIds: string[];
+}
+

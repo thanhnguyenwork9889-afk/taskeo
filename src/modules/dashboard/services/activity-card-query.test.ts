@@ -8,15 +8,17 @@ import {
   API_TASKS_QUERY_KEY,
   activitiesQueryKey,
   activitiesQueryOptions,
-  tasksQueryOptions,
+  taskStatsQueryKey,
+  taskStatsQueryOptions,
   type ActivitiesQueryInput,
-  type TasksQueryInput,
+  type TaskStatsQueryInput,
 } from "./activity-card-query";
 
-const TASKS_BASE: TasksQueryInput = { isDemo: false };
+const TODAY = "2026-12-03";
 const FROM = "2026-12-02T17:00:00.000Z";
 const FROM_NEXT_DAY = "2026-12-03T17:00:00.000Z";
 const FROM_ENCODED = "2026-12-02T17%3A00%3A00.000Z";
+const STATS_BASE: TaskStatsQueryInput = { isDemo: false, today: TODAY, from: FROM };
 const ACTIVITIES_BASE: ActivitiesQueryInput = { isDemo: false, limit: ACTIVITY_CARD_ACTIVITY_LIMIT, from: FROM };
 
 /** Gộp key thành chuỗi để kiểm có / không có ngày ở bất kỳ phần tử nào (kể cả trong object params). */
@@ -57,42 +59,48 @@ describe("activitiesQueryKey", () => {
   });
 });
 
-describe("tasksQueryOptions", () => {
+describe("taskStatsQueryOptions (T088)", () => {
   it("demo → không gọi API (enabled false)", () => {
-    expect(tasksQueryOptions({ isDemo: true }).enabled).toBe(false);
+    expect(taskStatsQueryOptions({ ...STATS_BASE, isDemo: true }).enabled).toBe(false);
   });
 
   it("configured → gọi API", () => {
-    expect(tasksQueryOptions(TASKS_BASE).enabled).toBe(true);
+    expect(taskStatsQueryOptions(STATS_BASE).enabled).toBe(true);
   });
 
-  // T023 chuyển key này sang `shared/constants/query-keys.ts` rồi **hoàn nguyên** (chia key với
-  // hộp thoại tìm kiếm là bug: một key chỉ giữ được một `queryFn` / một lớp lỗi). Giá trị key
-  // không đổi qua cả hai lượt, nếu không thì bản cache cũ của người dùng mất trắng.
-  it("queryKey đúng tiền tố api-tasks (giá trị không đổi dù khai ở đâu)", () => {
-    const { queryKey } = tasksQueryOptions(TASKS_BASE);
-    expect(queryKey).toEqual(["api-tasks"]);
+  it("queryKey dưới tiền tố api-tasks (để invalidate theo tiền tố vẫn trúng) và chứa today + from", () => {
+    const { queryKey } = taskStatsQueryOptions(STATS_BASE);
+    expect(queryKey).toEqual(["api-tasks", "stats", { today: TODAY, from: FROM }]);
     expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
-    expect(queryKey).toBe(API_TASKS_QUERY_KEY);
+    expect(queryKey.slice(0, API_TASKS_QUERY_KEY.length)).toEqual([...API_TASKS_QUERY_KEY]);
+    expect(taskStatsQueryKey({ a: 1 })).toEqual(["api-tasks", "stats", { a: 1 }]);
   });
 
-  it("queryKey không chứa ngày / chuỗi ISO", () => {
-    expect(flattenKey(tasksQueryOptions(TASKS_BASE).queryKey)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  it("sang ngày mới → key khác (server tính lại overdue), cùng tiền tố", () => {
+    const today = taskStatsQueryOptions(STATS_BASE).queryKey;
+    const tomorrow = taskStatsQueryOptions({ ...STATS_BASE, today: "2026-12-04", from: FROM_NEXT_DAY }).queryKey;
+    expect(tomorrow).not.toEqual(today);
+    expect(tomorrow.slice(0, 2)).toEqual(["api-tasks", "stats"]);
   });
 
-  it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {
-    const options = tasksQueryOptions(TASKS_BASE);
+  it("staleTime là 60 s, retry là shouldRetryActivityCard, giữ dữ liệu cũ khi key đổi", () => {
+    const options = taskStatsQueryOptions(STATS_BASE);
     expect(options.staleTime).toBe(60_000);
     expect(options.retry).toBe(shouldRetryActivityCard);
+    expect(options.placeholderData).toBe(keepPreviousData);
   });
 
-  it("queryFn gọi /api/tasks và truyền signal của TanStack", async () => {
-    const fake = vi.fn<typeof fetch>(async () => okResponse());
+  it("queryFn gọi /api/tasks/stats với today + from và truyền signal của TanStack", async () => {
+    const stats = { total: 1, done: 0, todo: 1, inProgress: 0, overdue: 0, recentDoneTaskIds: [] };
+    const fake = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: stats, error: null }), { status: 200 }));
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
-    const { queryFn } = tasksQueryOptions(TASKS_BASE);
-    await expect(queryFn({ signal: controller.signal })).resolves.toEqual([]);
-    expect(fake).toHaveBeenCalledWith("/api/tasks", expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    const { queryFn } = taskStatsQueryOptions(STATS_BASE);
+    await expect(queryFn({ signal: controller.signal })).resolves.toEqual(stats);
+    expect(fake).toHaveBeenCalledWith(
+      `/api/tasks/stats?today=${TODAY}&from=${FROM_ENCODED}`,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     const sent = fake.mock.calls[0]?.[1]?.signal;
     expect(sent?.aborted).toBe(false);
     controller.abort();
@@ -131,9 +139,8 @@ describe("activitiesQueryOptions", () => {
   });
 
   // R2 (T039): qua nửa đêm key đổi, giữ dữ liệu cửa sổ cũ thay vì nháy khung chờ.
-  it("placeholderData là keepPreviousData; tasks không có placeholderData", () => {
+  it("placeholderData là keepPreviousData", () => {
     expect(activitiesQueryOptions(ACTIVITIES_BASE).placeholderData).toBe(keepPreviousData);
-    expect(tasksQueryOptions(TASKS_BASE)).not.toHaveProperty("placeholderData");
   });
 
   it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {
