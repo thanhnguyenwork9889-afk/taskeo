@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T129-release-manual-check` |
 | Tạo từ | `develop` @ `a3e2240` |
-| Trạng thái | 7-final (chờ quyết định D1, E1, F1) |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-22 |
 
 Nguồn: sheet nhiệm vụ, dòng **T128** "Kiểm tay sau release".
@@ -110,6 +110,6 @@ Kiểm tay xong trên production ngày 22–23/12/2026. Ba lỗi tìm thấy đ�
 
 Đã kiểm lại sau release (PR #49, `main` `8a31f10`, 23/12/2026): B8 đạt; lỗi 1 đạt (sự kiện `beforeunload` giả lập, chưa bấm F5 thật); lỗi 2 đạt (`sin1`, PATCH 180–260 ms). Dữ liệu thử `KT128 sau release` đã xoá, thư mục Drive vào thùng rác (người dùng đồng ý).
 
-Chờ người dùng quyết định bỏ hay không: D1, E1, F1.
+Bỏ theo người dùng (23/12/2026): D1 (chưa có lỗi mới sau khi upload source map), E1 (lịch không đủ 250 sự kiện), F1 (chưa quá 200 hoạt động).
 
 Không kiểm được: D1 (chưa có lỗi mới sau khi upload source map), E1 (lịch không đủ 250 sự kiện), F1 (chưa quá 200 hoạt động). C1–C3 đạt bằng giả lập trong trang, không phải throttling DevTools.
