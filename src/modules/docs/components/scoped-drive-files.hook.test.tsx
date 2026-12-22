@@ -111,7 +111,7 @@ describe("ScopedDriveFiles · phân trang (T084)", () => {
     let fail = true;
     stubFiles((input) => {
       if (!String(input).includes("before=")) return filesResponse(first);
-      if (fail) return errorResponse(500);
+      if (fail) return new Response(JSON.stringify({ data: null, error: { message: "Lỗi máy chủ" } }), { status: 500 });
       return filesResponse([driveFile({ id: "b0", name: "Tài liệu muộn" })]);
     });
     await renderBlock(SPACE);
