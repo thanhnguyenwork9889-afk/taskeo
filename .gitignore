@@ -42,3 +42,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .idea/
+
+# Cấu hình rclone cho backup (chứa khoá truy cập kho ngoài)
+/rclone/

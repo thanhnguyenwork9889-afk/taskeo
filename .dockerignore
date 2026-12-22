@@ -12,3 +12,4 @@ docs
 .env*
 docker-compose*.yml
 Dockerfile
+rclone

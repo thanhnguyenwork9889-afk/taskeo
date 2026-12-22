@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
-# Image của Taskeo (T098). Hai đích: `runner` (app, mặc định) và `migrator` (chạy migration một lần rồi thoát).
+# Image của Taskeo (T098). Ba đích: `runner` (app, mặc định), `migrator` (chạy migration một lần rồi thoát)
+# và `backup` (pg_dump định kỳ, T100).
 # Debian slim (không Alpine): engine của Prisma cần OpenSSL / glibc, đỡ phải khai binaryTargets riêng.
 
 FROM node:24-bookworm-slim AS base
@@ -40,6 +41,14 @@ COPY scripts/check-migrations.mjs ./scripts/
 COPY src/core/ops/migration-safety.mts ./src/core/ops/
 USER node
 CMD ["sh", "-c", "node scripts/check-migrations.mjs && node node_modules/prisma/build/index.js migrate deploy"]
+
+# Backup database định kỳ (T100): client Postgres cùng phiên bản với server + rclone để chép ra ngoài máy.
+FROM postgres:17-alpine AS backup
+RUN apk add --no-cache rclone && mkdir -p /backups && chown postgres:postgres /backups
+COPY --chmod=755 docker/backup.sh /usr/local/bin/backup.sh
+USER postgres
+ENTRYPOINT ["backup.sh"]
+HEALTHCHECK --interval=10m --timeout=10s --start-period=5m CMD ["backup.sh", "healthy"]
 
 FROM base AS runner
 ENV NODE_ENV=production \
