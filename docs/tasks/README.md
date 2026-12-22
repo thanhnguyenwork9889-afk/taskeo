@@ -90,6 +90,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T089 | [Tải trước dữ liệu workspace ở server qua HydrationBoundary (dòng T107)](T089-workspace-prefetch.md) | `perf/T089-workspace-prefetch` | done | |
 | T090 | [PWA: manifest, icon, cài lên điện thoại (dòng T45)](T090-pwa.md) | `feat/T090-pwa` | done | |
 | T091 | [Dọn các mục LOW còn lại của review T011, T034–T039, T041, T044, T049 (dòng T126)](T091-low-cleanup.md) | `chore/T091-low-cleanup` | done | |
+| T092 | [Hướng dẫn bắt đầu nhanh cho người dùng mới (dòng T75)](T092-onboarding.md) | `feat/T092-onboarding` | done | |
 
 ## Việc chờ làm (backlog)
 
