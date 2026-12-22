@@ -79,3 +79,5 @@ Vòng 1: sạch.
 **Tóm tắt:** Thêm thẻ Gmail ở Tổng quan hiện số thư chưa đọc và nút mở Gmail, dùng scope gmail.labels (non-sensitive, không đọc nội dung thư). Mọi tầng có test; chưa gọi Gmail thật vì cần người dùng bật Gmail API và cấp quyền.
 
 **Pull Request:** điền khi mở PR.
+
+**Kiểm thật (2026-12-22, bản dev):** người dùng bật Gmail API, thêm scope `gmail.labels` ở consent screen và bấm "Kết nối Gmail"; `GET /api/gmail/unread` trả 200, thẻ hiện số thư (trên 999 nên là `999+`). Phát hiện review "chưa gọi Gmail thật" đã đóng. Người dùng chọn **giữ** cách đếm mọi thư chưa đọc trong INBOX (không chỉ tab Chính).
