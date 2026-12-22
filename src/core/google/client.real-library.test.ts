@@ -14,13 +14,14 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/core/db", () => ({ prisma: db }));
 
-import { encrypt } from "@/core/crypto";
+import { encrypt, type TokenColumn, type TokenContext } from "@/core/crypto";
 import { getGoogleAuth } from "./client";
 import { isInvalidGrantError } from "./drive-errors";
 import { buildDisconnectedAccountUpdate } from "./revoke";
 
 const USER = "user-1";
 const PROVIDER_ACCOUNT_ID = "google-sub-123";
+const ctx = (column: TokenColumn): TokenContext => ({ userId: "user-1", provider: "google", providerAccountId: PROVIDER_ACCOUNT_ID, column });
 const API_URL = "https://www.googleapis.com/drive/v3/files";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
@@ -67,10 +68,10 @@ beforeEach(() => {
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   vi.stubEnv("AUTH_GOOGLE_ID", "test-client-id");
   vi.stubEnv("AUTH_GOOGLE_SECRET", "test-client-secret");
-  encryptedRefresh = encrypt("1//refresh-plain");
+  encryptedRefresh = encrypt("1//refresh-plain", ctx("refresh_token"));
   db.account.findFirst.mockResolvedValue({
     providerAccountId: PROVIDER_ACCOUNT_ID,
-    access_token: encrypt("ya29.dead-access"),
+    access_token: encrypt("ya29.dead-access", ctx("access_token")),
     refresh_token: encryptedRefresh,
     // Còn hạn 1 giờ trong DB: thư viện không tự refresh trước request.
     expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -165,6 +166,6 @@ describe("getGoogleAuth với google-auth-library thật (fetch giả, offline)"
     expect(calls(fetch, TOKEN_URL)).toBe(1);
     // Chỉ persistTokens sau refresh thành công; không có xoá token.
     expect(db.account.updateMany).toHaveBeenCalledTimes(1);
-    expect(db.account.updateMany.mock.calls[0]?.[0]).toMatchObject({ where: { refresh_token: { not: null } } });
+    expect(db.account.updateMany.mock.calls[0]?.[0]).toMatchObject({ where: { refresh_token: encryptedRefresh } });
   });
 });

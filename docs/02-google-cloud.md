@@ -32,10 +32,10 @@ Cấu hình ở `src/core/auth/auth.ts`; tham số nằm trong `GOOGLE_AUTHORIZA
 Kiểm tra token đã lưu mã hoá (chỉ chạy với `.env.local` trỏ DB dev; chỉ xem tiền tố, không in giá trị token):
 
 ```bash
-node --env-file=.env.local -e 'const {PrismaClient}=require("@prisma/client");const p=new PrismaClient();p.account.findMany({where:{provider:"google"},select:{refresh_token:true,access_token:true,scope:true}}).then(a=>console.log(a.map(x=>({refresh:(x.refresh_token||"").startsWith("v1:"),access:(x.access_token||"").startsWith("v1:"),scope:x.scope})))).finally(()=>p.$disconnect())'
+node --env-file=.env.local -e 'const {PrismaClient}=require("@prisma/client");const p=new PrismaClient();p.account.findMany({where:{provider:"google"},select:{refresh_token:true,access_token:true,scope:true}}).then(a=>console.log(a.map(x=>({refresh:(x.refresh_token||"").startsWith("v"),access:(x.access_token||"").startsWith("v"),scope:x.scope})))).finally(()=>p.$disconnect())'
 ```
 
-Cả `refresh` và `access` phải là `true`.
+Cả `refresh` và `access` phải là `true` (tiền tố `v2:`, hoặc `v1:` của token chưa được nâng; xem [08](08-deploy.md) mục đổi khoá).
 
 ## Scope theo giai đoạn
 

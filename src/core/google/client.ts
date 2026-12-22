@@ -1,7 +1,7 @@
 import "server-only";
 import { google, type Auth } from "googleapis";
 import { prisma } from "@/core/db";
-import { decrypt, encrypt } from "@/core/crypto";
+import { decrypt, encrypt, isLegacyPayload, type TokenColumn, type TokenContext } from "@/core/crypto";
 import { keepAliveAfterResponse } from "./after-response";
 import { isInvalidGrantError } from "./drive-errors";
 import { GOOGLE_ACCOUNT_ORDER } from "./granted-scopes";
@@ -21,28 +21,103 @@ export class GoogleNotConnectedError extends Error {
  */
 export const GOOGLE_HTTP_TIMEOUT_MS = 10_000;
 
+/** Ngữ cảnh AAD của một token Google đã lưu (T086): gắn ciphertext với đúng người dùng, tài khoản và cột. */
+function googleTokenContext(userId: string, providerAccountId: string, column: TokenColumn): TokenContext {
+  return { userId, provider: "google", providerAccountId, column };
+}
+
+/**
+ * Ciphertext `refresh_token` mà DB đang giữ theo hiểu biết của một client (đọc lúc tạo, cập nhật sau mỗi lần
+ * chính client này ghi thành công). Mọi lần ghi token ghim `where` theo giá trị này (T086): người dùng vừa kết
+ * nối lại, ngắt kết nối hay một request khác vừa đổi token thì 0 dòng được ghi, không đè giá trị mới hơn.
+ */
+interface RefreshPin {
+  refresh: string;
+}
+
+interface LegacyUpgradeInput {
+  /** Giá trị đã lưu trong DB (ciphertext) ngay lúc đọc. */
+  stored: { access_token: string | null; refresh_token: string | null };
+  /** Bản rõ đã giải mã từ `stored`. */
+  accessToken: string | undefined;
+  refreshToken: string;
+}
+
+/** Có cột token nào còn ở định dạng cũ `v1` (không có AAD) không. */
+function hasLegacyTokens(stored: LegacyUpgradeInput["stored"]): boolean {
+  return [stored.access_token, stored.refresh_token].some((value) => Boolean(value) && isLegacyPayload(value as string));
+}
+
+/**
+ * Mã hoá lại token còn ở định dạng cũ `v1` thành `v2` ngay lần dùng đầu tiên sau khi deploy (T086). Ghi có điều
+ * kiện theo đúng ciphertext đã đọc (`refresh_token`, và `access_token` nếu có): nếu app vừa refresh hay người
+ * dùng vừa kết nối lại song song thì không đè giá trị mới hơn; 0 dòng được cập nhật là hợp lệ. Không làm gì khi
+ * cả hai cột đã là `v2`.
+ */
+async function upgradeLegacyTokens(
+  userId: string,
+  providerAccountId: string,
+  input: LegacyUpgradeInput,
+  pin: RefreshPin,
+): Promise<void> {
+  const { stored, accessToken, refreshToken } = input;
+  if (!stored.refresh_token) return;
+  const upgradeAccess = Boolean(stored.access_token && accessToken && isLegacyPayload(stored.access_token));
+  const upgradeRefresh = isLegacyPayload(stored.refresh_token);
+  if (!upgradeAccess && !upgradeRefresh) return;
+  const newRefresh = upgradeRefresh
+    ? encrypt(refreshToken, googleTokenContext(userId, providerAccountId, "refresh_token"))
+    : undefined;
+  const { count } = await prisma.account.updateMany({
+    where: {
+      provider: "google",
+      providerAccountId,
+      refresh_token: pin.refresh,
+      ...(stored.access_token ? { access_token: stored.access_token } : {}),
+    },
+    data: {
+      ...(newRefresh ? { refresh_token: newRefresh } : {}),
+      ...(upgradeAccess && accessToken
+        ? { access_token: encrypt(accessToken, googleTokenContext(userId, providerAccountId, "access_token")) }
+        : {}),
+    },
+  });
+  if (count > 0 && newRefresh) pin.refresh = newRefresh;
+}
+
 /**
  * Lưu token mới mỗi khi thư viện tự refresh (access token sống khoảng 1 giờ).
- * Chỉ ghi khi dòng Account vẫn còn refresh_token: nếu người dùng đã ngắt kết nối Drive
- * (T012 xoá token về null) trong lúc refresh đang chạy, không ghi token / scope ngược lại.
- * 0 dòng được cập nhật là hợp lệ, không phải lỗi.
+ * Chỉ ghi khi dòng Account vẫn còn đúng `refresh_token` mà client này biết (`pin`): nếu người dùng đã ngắt kết
+ * nối Drive (T012 xoá token về null) hay kết nối lại trong lúc refresh đang chạy, không ghi token / scope ngược
+ * lại. 0 dòng được cập nhật là hợp lệ, không phải lỗi.
  */
-async function persistTokens(providerAccountId: string, tokens: Auth.Credentials) {
-  await prisma.account.updateMany({
-    where: { provider: "google", providerAccountId, refresh_token: { not: null } },
+async function persistTokens(userId: string, providerAccountId: string, tokens: Auth.Credentials, pin: RefreshPin) {
+  const newRefresh = tokens.refresh_token
+    ? encrypt(tokens.refresh_token, googleTokenContext(userId, providerAccountId, "refresh_token"))
+    : undefined;
+  const { count } = await prisma.account.updateMany({
+    where: { provider: "google", providerAccountId, refresh_token: pin.refresh },
     data: {
-      ...(tokens.access_token ? { access_token: encrypt(tokens.access_token) } : {}),
-      ...(tokens.refresh_token ? { refresh_token: encrypt(tokens.refresh_token) } : {}),
+      ...(tokens.access_token
+        ? { access_token: encrypt(tokens.access_token, googleTokenContext(userId, providerAccountId, "access_token")) }
+        : {}),
+      ...(newRefresh ? { refresh_token: newRefresh } : {}),
       ...(tokens.expiry_date ? { expires_at: Math.floor(tokens.expiry_date / 1000) } : {}),
       ...(tokens.scope ? { scope: tokens.scope } : {}),
     },
   });
+  if (count > 0 && newRefresh) pin.refresh = newRefresh;
 }
 
 /** `persistTokens` không bao giờ ném: log chỉ có `userId` và tên lỗi. */
-async function saveRefreshedTokens(userId: string, providerAccountId: string, tokens: Auth.Credentials): Promise<void> {
+async function saveRefreshedTokens(
+  userId: string,
+  providerAccountId: string,
+  tokens: Auth.Credentials,
+  pin: RefreshPin,
+): Promise<void> {
   try {
-    await persistTokens(providerAccountId, tokens);
+    await persistTokens(userId, providerAccountId, tokens, pin);
   } catch (error: unknown) {
     // Chỉ log error.name: message của Prisma / gaxios có thể chứa dữ liệu nhạy cảm.
     console.error("Không lưu được token Google đã refresh", {
@@ -136,16 +211,27 @@ export async function getGoogleAuth(userId: string) {
     clientSecret: process.env.AUTH_GOOGLE_SECRET,
     transporterOptions: { timeout: GOOGLE_HTTP_TIMEOUT_MS },
   });
+  const accessToken = account.access_token
+    ? decrypt(account.access_token, googleTokenContext(userId, account.providerAccountId, "access_token"))
+    : undefined;
+  const refreshToken = decrypt(account.refresh_token, googleTokenContext(userId, account.providerAccountId, "refresh_token"));
+  const pin: RefreshPin = { refresh: account.refresh_token };
+  if (hasLegacyTokens(account)) {
+    void keepAliveAfterResponse(
+      () => upgradeLegacyTokens(userId, account.providerAccountId, { stored: account, accessToken, refreshToken }, pin),
+      "[google][upgrade]",
+    );
+  }
   client.setCredentials({
-    access_token: account.access_token ? decrypt(account.access_token) : undefined,
-    refresh_token: decrypt(account.refresh_token),
+    access_token: accessToken,
+    refresh_token: refreshToken,
     expiry_date: account.expires_at ? account.expires_at * 1000 : undefined,
   });
 
   client.on("tokens", (tokens) => {
     // Context dạng `[a][b]` qua được bộ lọc Sentry (`sentry-event-filter.ts`) mà không cần thêm vào danh sách.
     void keepAliveAfterResponse(
-      () => saveRefreshedTokens(userId, account.providerAccountId, tokens),
+      () => saveRefreshedTokens(userId, account.providerAccountId, tokens, pin),
       "[google][tokens]",
     );
   });

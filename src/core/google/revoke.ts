@@ -37,8 +37,15 @@ export interface DisconnectedAccountUpdate {
  * chọn ngay trước khi gửi, để bản rõ chỉ tồn tại trong phạm vi hẹp nhất. Chuỗi rỗng coi như không có.
  */
 export function selectRevokeToken(account: StoredGoogleTokens): string | null {
-  if (account.refresh_token) return account.refresh_token;
-  if (account.access_token) return account.access_token;
+  return selectRevokeTokenColumn(account)?.encrypted ?? null;
+}
+
+/** Như `selectRevokeToken` nhưng kèm tên cột, để giải mã đúng ngữ cảnh AAD của cột đó (T086). */
+export function selectRevokeTokenColumn(
+  account: StoredGoogleTokens,
+): { column: "refresh_token" | "access_token"; encrypted: string } | null {
+  if (account.refresh_token) return { column: "refresh_token", encrypted: account.refresh_token };
+  if (account.access_token) return { column: "access_token", encrypted: account.access_token };
   return null;
 }
 

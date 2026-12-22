@@ -7,6 +7,7 @@ import { toSafeRedirectPath, withQueryParam } from "@/core/auth/redirect-path";
 import { getApiUserId, isAuthConfigured } from "@/core/auth/session";
 import { GOOGLE_ACCOUNT_ORDER } from "@/core/google/granted-scopes";
 import { GOOGLE_SCOPES, type GoogleScope } from "@/core/google/scopes";
+import type { TokenContext } from "@/core/crypto";
 
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
@@ -125,9 +126,14 @@ function errorName(error: unknown): string {
 }
 
 /** Giải mã token đã lưu; lỗi (đổi khoá, dữ liệu hỏng) trả null và chỉ log tên lỗi. */
-function tryDecrypt(decrypt: (payload: string) => string, encrypted: string, userId: string): string | null {
+function tryDecrypt(
+  decrypt: (payload: string, context: TokenContext) => string,
+  encrypted: string,
+  context: TokenContext,
+  userId: string,
+): string | null {
   try {
-    return decrypt(encrypted);
+    return decrypt(encrypted, context);
   } catch (error: unknown) {
     console.error("[auth/disconnect] Không giải mã được token Google", { userId, error: errorName(error) });
     return null;
@@ -174,11 +180,19 @@ async function revokeAndClearGoogleTokens(userId: string): Promise<DisconnectOut
   const loaded = await loadGoogleAccount(userId);
   if (!loaded?.account) return "failed";
   const { account } = loaded;
-  const [{ prisma }, { selectRevokeToken, revokeGoogleToken, buildDisconnectedAccountUpdate }, { decrypt }] =
+  const [{ prisma }, { selectRevokeTokenColumn, revokeGoogleToken, buildDisconnectedAccountUpdate }, { decrypt }] =
     loaded.modules;
 
-  const encrypted = selectRevokeToken(account);
-  const token = encrypted ? tryDecrypt(decrypt, encrypted, userId) : null;
+  const selected = selectRevokeTokenColumn(account);
+  const encrypted = selected?.encrypted ?? null;
+  const token = selected
+    ? tryDecrypt(
+        decrypt,
+        selected.encrypted,
+        { userId, provider: "google", providerAccountId: account.providerAccountId, column: selected.column },
+        userId,
+      )
+    : null;
   if (token) {
     const result = await revokeGoogleToken(token);
     if (result === "failed") return "failed";
