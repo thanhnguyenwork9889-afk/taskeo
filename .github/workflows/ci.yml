@@ -1,0 +1,51 @@
+# CI (T093): chạy cùng bộ kiểm với máy local cho mọi Pull Request vào develop / main và mỗi lần đẩy lên develop.
+# Không deploy: Vercel tự deploy nhánh `main` (vercel.json); `develop` không có Preview (docs/08-deploy.md).
+# Không dùng secret nào: bản build chạy ở chế độ demo (không biến môi trường), không chạm database.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+# Một lượt chạy mới cho cùng nhánh / PR thì huỷ lượt cũ đang chạy.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # `postinstall` chạy `prisma generate` (không cần DATABASE_URL).
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Chặn migration phá dữ liệu chưa đánh dấu (docs/03-database.md); không cần database.
+      - name: Kiểm migration
+        run: npm run db:check
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
