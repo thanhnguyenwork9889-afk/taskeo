@@ -1,47 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Activity, Task } from "@/shared/types/types";
-import { ACTIVITY_LIST_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
+import type { Activity, TaskStats } from "@/shared/types/types";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
 import {
   ACTIVITIES_PATH,
   ActivityCardRequestError,
   activitiesUrl,
   fetchActivities,
-  fetchTasks,
+  fetchTaskStats,
   shouldRetryActivityCard,
-  TASKS_PATH,
+  TASK_STATS_PATH,
+  taskStatsUrl,
 } from "./activity-card-api";
 import { API_READ_TIMEOUT_MESSAGE, API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { isApiTimeoutError } from "@/core/http/api-envelope";
 import { activityCardErrorInfo, activityCardViewState } from "./activity-card-state";
-
-const TASK: Task = {
-  id: "t1",
-  spaceId: "s1",
-  projectId: "p1",
-  title: "Viết báo cáo tuần",
-  description: "Gửi trước thứ sáu",
-  status: "TODO",
-  priority: "MEDIUM",
-  dueDate: "2026-12-04",
-  completedAt: null,
-  addToCalendar: false,
-  linkedFileIds: ["f1"],
-  createdAt: "2026-11-30T02:00:00.000Z",
-  updatedAt: "2026-11-30T02:00:00.000Z",
-};
-
-const DONE_TASK: Task = {
-  ...TASK,
-  id: "t2",
-  spaceId: null,
-  projectId: null,
-  status: "DONE",
-  priority: "URGENT",
-  dueDate: null,
-  completedAt: "2026-11-30T09:00:00.000Z",
-  addToCalendar: true,
-  linkedFileIds: [],
-};
 
 const ACTIVITY: Activity = {
   id: "a1",
@@ -87,8 +59,8 @@ async function rejection(promise: Promise<unknown>): Promise<ActivityCardRequest
 }
 
 describe("đường dẫn hai route", () => {
-  it("là /api/tasks và /api/activities", () => {
-    expect(TASKS_PATH).toBe("/api/tasks");
+  it("là /api/tasks/stats và /api/activities", () => {
+    expect(TASK_STATS_PATH).toBe("/api/tasks/stats");
     expect(ACTIVITIES_PATH).toBe("/api/activities");
   });
 });
@@ -133,34 +105,38 @@ describe("ActivityCardRequestError", () => {
   });
 });
 
-describe("fetchTasks", () => {
-  it("200 → trả công việc, gọi /api/tasks không query, Accept JSON và truyền signal", async () => {
-    const fake = stubFetch(jsonResponse({ data: [TASK, DONE_TASK], error: null }));
+const STATS: TaskStats = {
+  total: 12,
+  done: 5,
+  todo: 4,
+  inProgress: 3,
+  overdue: 2,
+  recentDoneTaskIds: ["t2", "t9"],
+};
+const STATS_PARAMS = { today: "2026-12-01", from: "2026-11-24T17:00:00.000Z" };
+
+describe("taskStatsUrl", () => {
+  it("dựng /api/tasks/stats?today=&from= và encode `+` của múi giờ", () => {
+    expect(taskStatsUrl(STATS_PARAMS)).toBe("/api/tasks/stats?today=2026-12-01&from=2026-11-24T17%3A00%3A00.000Z");
+    expect(taskStatsUrl({ today: "2026-12-01", from: "2026-12-01T00:00:00+07:00" })).toContain("%2B07%3A00");
+  });
+});
+
+describe("fetchTaskStats (T088)", () => {
+  it("200 → trả số liệu, gọi đúng URL, Accept JSON và truyền signal", async () => {
+    const fake = stubFetch(jsonResponse({ data: STATS, error: null }));
     const controller = new AbortController();
-    await expect(fetchTasks(controller.signal)).resolves.toEqual([TASK, DONE_TASK]);
+    await expect(fetchTaskStats(STATS_PARAMS, controller.signal)).resolves.toEqual(STATS);
     expect(fake).toHaveBeenCalledWith(
-      "/api/tasks",
+      taskStatsUrl(STATS_PARAMS),
       expect.objectContaining({ signal: expect.any(AbortSignal), headers: { Accept: "application/json" } }),
     );
   });
 
-  it("200 với mảng rỗng → []", async () => {
-    stubFetch(jsonResponse({ data: [], error: null }));
-    await expect(fetchTasks()).resolves.toEqual([]);
-  });
-
-  // `Task.title` ở DB là `String` không giới hạn: schema **đọc** không được chặt hơn DB, và không
-  // được tự sửa dữ liệu (trim). Một hàng "lạ" không được giết cả thẻ.
-  it.each<[string, string]>([
-    ["dài hơn TASK_TITLE_MAX", "x".repeat(TASK_TITLE_MAX + 1)],
-    ["có khoảng trắng hai đầu", "   Viết báo cáo tuần   "],
-    ["chỉ gồm khoảng trắng", "   "],
-    ["rỗng", ""],
-  ])("200 với title %s → vẫn qua và giữ nguyên văn", async (_label, title) => {
-    stubFetch(jsonResponse({ data: [{ ...TASK, title }], error: null }));
-    const tasks = await fetchTasks();
-    expect(tasks).toEqual([{ ...TASK, title }]);
-    expect(tasks[0].title).toBe(title);
+  it("200 với mọi số 0 và không có việc hoàn thành gần đây → vẫn hợp lệ", async () => {
+    const empty = { total: 0, done: 0, todo: 0, inProgress: 0, overdue: 0, recentDoneTaskIds: [] };
+    stubFetch(jsonResponse({ data: empty, error: null }));
+    await expect(fetchTaskStats(STATS_PARAMS)).resolves.toEqual(empty);
   });
 
   it.each([
@@ -168,61 +144,40 @@ describe("fetchTasks", () => {
     ["body là chuỗi", "data"],
     ["data null", { data: null, error: null }],
     ["thiếu data", { error: null }],
-    ["data là object thay vì mảng", { data: {}, error: null }],
-    ["data bọc thêm key như route lịch", { data: { tasks: [TASK] }, error: null }],
-    ["phần tử null", { data: [null], error: null }],
-    ["phần tử là chuỗi", { data: ["t1"], error: null }],
-    ["thiếu status", { data: [{ ...TASK, status: undefined }], error: null }],
-    ["thiếu createdAt", { data: [{ ...TASK, createdAt: undefined }], error: null }],
-    ["status lạ", { data: [{ ...TASK, status: "WAITING" }], error: null }],
-    ["priority lạ", { data: [{ ...TASK, priority: "CRITICAL" }], error: null }],
-    ["linkedFileIds không phải mảng", { data: [{ ...TASK, linkedFileIds: "f1" }], error: null }],
-    ["linkedFileIds chứa số", { data: [{ ...TASK, linkedFileIds: [1] }], error: null }],
-    ["addToCalendar là chuỗi", { data: [{ ...TASK, addToCalendar: "true" }], error: null }],
-    ["dueDate sai khuôn", { data: [{ ...TASK, dueDate: "04/12/2026" }], error: null }],
-    ["một phần tử sai xen giữa nhiều phần tử đúng", { data: [TASK, { id: "t3" }, DONE_TASK], error: null }],
+    ["data là mảng (route cũ /api/tasks)", { data: [], error: null }],
+    ["thiếu total", { data: { ...STATS, total: undefined }, error: null }],
+    ["số âm", { data: { ...STATS, overdue: -1 }, error: null }],
+    ["số thập phân", { data: { ...STATS, done: 1.5 }, error: null }],
+    ["số là chuỗi", { data: { ...STATS, todo: "4" }, error: null }],
+    ["recentDoneTaskIds không phải mảng", { data: { ...STATS, recentDoneTaskIds: "t1" }, error: null }],
+    ["recentDoneTaskIds chứa số", { data: { ...STATS, recentDoneTaskIds: [1] }, error: null }],
+    ["recentDoneTaskIds chứa chuỗi rỗng", { data: { ...STATS, recentDoneTaskIds: [""] }, error: null }],
+    ["recentDoneTaskIds vượt trần hoạt động", { data: { ...STATS, recentDoneTaskIds: Array.from({ length: ACTIVITY_LIST_MAX + 1 }, (_, i) => `t${i}`) }, error: null }],
   ])("200 sai hình dạng (%s) → lỗi hình dạng", async (_label, body) => {
     stubFetch(jsonResponse(body));
-    const error = await rejection(fetchTasks());
+    const error = await rejection(fetchTaskStats(STATS_PARAMS));
     expect(error.status).toBe(200);
     expect(error.message.trim().length).toBeGreaterThan(0);
   });
 
   it("200 nhưng JSON hỏng → lỗi hình dạng, status 200", async () => {
     stubFetch(new Response("{not json", { status: 200 }));
-    const error = await rejection(fetchTasks());
-    expect(error.status).toBe(200);
+    expect((await rejection(fetchTaskStats(STATS_PARAMS))).status).toBe(200);
   });
 
   it.each([400, 401, 500, 503])("lỗi %i → giữ status và message từ body", async (status) => {
     stubFetch(jsonResponse({ data: null, error: { message: `Hỏng ${status}` } }, status));
-    const error = await rejection(fetchTasks());
+    const error = await rejection(fetchTaskStats(STATS_PARAMS));
     expect(error.status).toBe(status);
     expect(error.message).toBe(`Hỏng ${status}`);
     expect(error.code).toBeUndefined();
   });
 
-  it("401 kèm code là chuỗi → giữ code", async () => {
-    stubFetch(jsonResponse({ data: null, error: { message: "Chưa đăng nhập", code: "unauthorized" } }, 401));
-    const error = await rejection(fetchTasks());
-    expect(error.status).toBe(401);
-    expect(error.code).toBe("unauthorized");
-    expect(error.message).toBe("Chưa đăng nhập");
-  });
-
   it("lỗi với body không phải JSON → giữ status, thông điệp mặc định", async () => {
     stubFetch(new Response("<html>Bad gateway</html>", { status: 503 }));
-    const error = await rejection(fetchTasks());
+    const error = await rejection(fetchTaskStats(STATS_PARAMS));
     expect(error.status).toBe(503);
     expect(error.message.trim().length).toBeGreaterThan(0);
-  });
-
-  it("message rỗng / khoảng trắng, code không phải chuỗi → thông điệp mặc định, bỏ code", async () => {
-    stubFetch(jsonResponse({ data: null, error: { message: "  ", code: 42 } }, 500));
-    const error = await rejection(fetchTasks());
-    expect(error.status).toBe(500);
-    expect(error.message.trim().length).toBeGreaterThan(0);
-    expect(error.code).toBeUndefined();
   });
 
   it("bị huỷ khi đang đọc body → ném lại lý do huỷ", async () => {
@@ -233,22 +188,9 @@ describe("fetchTasks", () => {
       throw new DOMException("The operation was aborted.", "AbortError");
     });
     stubFetch(response);
-    const error = await fetchTasks(controller.signal).catch((reason: unknown) => reason);
+    const error = await fetchTaskStats(STATS_PARAMS, controller.signal).catch((reason: unknown) => reason);
     expect(error).not.toBeInstanceOf(ActivityCardRequestError);
     expect(error).toBe(controller.signal.reason);
-  });
-
-  it("bị huỷ khi đọc body của phản hồi lỗi → cũng ném lại lý do huỷ", async () => {
-    const controller = new AbortController();
-    const response = new Response("{}", { status: 500 });
-    vi.spyOn(response, "json").mockImplementation(async () => {
-      controller.abort(new DOMException("stop", "AbortError"));
-      throw new DOMException("stop", "AbortError");
-    });
-    stubFetch(response);
-    const error = await fetchTasks(controller.signal).catch((reason: unknown) => reason);
-    expect(error).toBe(controller.signal.reason);
-    expect(error).toMatchObject({ name: "AbortError" });
   });
 });
 
@@ -359,7 +301,7 @@ function hangingFetch() {
   return fake;
 }
 
-describe("fetchTasks · hạn chờ (T066)", () => {
+describe("fetchTaskStats · hạn chờ (T066)", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -368,7 +310,7 @@ describe("fetchTasks · hạn chờ (T066)", () => {
     vi.useFakeTimers();
     hangingFetch();
     let settled: unknown;
-    void fetchTasks().catch((reason: unknown) => {
+    void fetchTaskStats(STATS_PARAMS).catch((reason: unknown) => {
       settled = reason;
     });
     await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS - 1);
@@ -387,7 +329,7 @@ describe("fetchTasks · hạn chờ (T066)", () => {
   it("signal ngoài abort trước hạn → giữ lỗi abort gốc", async () => {
     hangingFetch();
     const controller = new AbortController();
-    const result = fetchTasks(controller.signal).catch((reason: unknown) => reason);
+    const result = fetchTaskStats(STATS_PARAMS, controller.signal).catch((reason: unknown) => reason);
     controller.abort();
     const error = await result;
     expect(error).toBe(controller.signal.reason);

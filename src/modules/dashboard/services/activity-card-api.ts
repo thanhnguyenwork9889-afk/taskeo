@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import type { Activity, Task } from "@/shared/types/types";
-import { activitySchema, taskReadSchema } from "@/shared/schemas/validation";
+import type { Activity, TaskStats } from "@/shared/types/types";
+import { ACTIVITY_LIST_MAX, activitySchema } from "@/shared/schemas/validation";
 
-// Gọi `GET /api/tasks` và `GET /api/activities` từ trình duyệt cho thẻ "Hoạt động của tôi" (T022).
+// Gọi `GET /api/tasks/stats` (từ T088; trước đó `GET /api/tasks` tải mọi công việc) và `GET /api/activities` từ trình duyệt cho thẻ "Hoạt động của tôi" (T022).
 // Không import code server: dạng phản hồi `{ data, error }` được kiểm lại ở đây bằng chính schema của
-// `shared/schemas/validation.ts` (`taskReadSchema` / `activitySchema`), theo khuôn `today-calendar-api.ts`.
-// Khác route lịch: `data` của hai route này là **mảng trực tiếp**, không bọc thêm key.
+// `shared/schemas/validation.ts` (`activitySchema`) và `taskStatsSchema` ở đây, theo khuôn `today-calendar-api.ts`.
+// `data` của `/api/activities` là **mảng trực tiếp**; `data` của `/api/tasks/stats` là một object số liệu.
 
-export const TASKS_PATH = "/api/tasks";
+export const TASK_STATS_PATH = "/api/tasks/stats";
 export const ACTIVITIES_PATH = "/api/activities";
 const FALLBACK_MESSAGE = "Không tải được số liệu hoạt động";
 const MALFORMED_MESSAGE = "Phản hồi số liệu hoạt động không hợp lệ";
@@ -89,17 +89,44 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
   return withRequestTimeout(send, { timeoutMs: API_READ_TIMEOUT_MS, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
-// `taskReadSchema` (schema **đọc**, `shared/schemas/validation.ts`): nới `title` về `z.string()` vì cột
-// `Task.title` của Postgres không giới hạn; lý do đầy đủ ghi cạnh định nghĩa.
+/** Số liệu công việc: số nguyên không âm, id là chuỗi không rỗng (`recentDoneTaskIds` tối đa trần hoạt động). */
+const count = z.number().int().min(0);
+const taskStatsSchema: z.ZodType<TaskStats> = z.object({
+  total: count,
+  done: count,
+  todo: count,
+  inProgress: count,
+  overdue: count,
+  recentDoneTaskIds: z.array(z.string().min(1)).max(ACTIVITY_LIST_MAX),
+});
 
-const taskListSchema = taskReadSchema.array();
 // `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `modules/dashboard/services/server/activities.ts` đã
 // lọc `type` ngay trong truy vấn (và còn lưới `activityFromRecord`), `message` luôn được `activityFromRecord` điền sẵn.
 const activityListSchema = activitySchema.array();
 
-/** Tải toàn bộ công việc của người dùng (`GET /api/tasks`, không lọc): thẻ tự tổng hợp số liệu. */
-export async function fetchTasks(signal?: AbortSignal): Promise<Task[]> {
-  return fetchList(TASKS_PATH, taskListSchema, signal);
+export interface TaskStatsParams {
+  /** Hôm nay của thiết bị (`YYYY-MM-DD`): server tính `overdue` theo ngày này. */
+  today: string;
+  /** Đầu cửa sổ biểu đồ (ISO có múi giờ): server trả `recentDoneTaskIds` từ mốc này. */
+  from: string;
+}
+
+/** URL `GET /api/tasks/stats?today=&from=`; `from` được encode (`+` của `±hh:mm` thành `%2B`). */
+export function taskStatsUrl({ today, from }: TaskStatsParams): string {
+  return `${TASK_STATS_PATH}?${new URLSearchParams({ today, from }).toString()}`;
+}
+
+/** Tải số liệu công việc (`GET /api/tasks/stats`): server đã đếm sẵn, không tải từng công việc. */
+export async function fetchTaskStats(params: TaskStatsParams, signal?: AbortSignal): Promise<TaskStats> {
+  const send = async (requestSignal: AbortSignal): Promise<TaskStats> => {
+    const response = await fetch(taskStatsUrl(params), { signal: requestSignal, headers: { Accept: "application/json" } });
+    const body = await readBody(response, signal);
+    if (!response.ok) throw errorFromBody(body.ok ? body.value : null, response.status);
+    const parsed = body.ok && isRecord(body.value) ? taskStatsSchema.safeParse(body.value.data) : null;
+    if (!parsed?.success) throw new ActivityCardRequestError(MALFORMED_MESSAGE, response.status);
+    return parsed.data;
+  };
+  return withRequestTimeout(send, { timeoutMs: API_READ_TIMEOUT_MS, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
 /** Tải nhật ký hoạt động gần nhất (`GET /api/activities?limit=&from=`) cho biểu đồ 7 ngày. */

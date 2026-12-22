@@ -7,7 +7,9 @@ import { ProgressBar } from "@/shared/components/ui/progress-bar";
 import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
+  completionsByDayFromDoneIds,
   summarizeTasks,
+  summaryFromCounts,
   type DailyCount,
   type TaskSummary,
 } from "../services/stats";
@@ -22,7 +24,7 @@ const AXIS = "#667085";
 
 /**
  * Thẻ "Hoạt động của tôi": chế độ demo tính số liệu từ store demo trong localStorage, chế độ
- * configured lấy số liệu thật từ `GET /api/tasks` + `GET /api/activities`.
+ * configured lấy số liệu thật từ `GET /api/tasks/stats` + `GET /api/activities`.
  * Phần thân gọi `useViewer()` (qua `useActivityCard`) nên phải nằm trong `<Suspense>` riêng
  * (trang Tổng quan không bọc sẵn), cùng cách `today-calendar.tsx` làm.
  */
@@ -43,17 +45,17 @@ export function ActivityCard() {
  * demo. Rẽ nhánh component trước khi gọi hook thì hook không bao giờ mount và `enabled` thành code chết.
  */
 function ActivityCardBody() {
-  const { state, tasks, activities, limit, error, retry, retrying } = useActivityCard();
+  const { state, stats, activities, limit, error, retry, retrying } = useActivityCard();
   const { today } = useUI();
   if (state === "demo") return <DemoActivity />;
   if (state === "loading") return <ActivityCardSkeleton />;
-  if (state === "error") return <ActivityCardError onRetry={retry} retrying={retrying} error={error} />;
+  if (state === "error" || stats === null) return <ActivityCardError onRetry={retry} retrying={retrying} error={error} />;
   // Danh sách đã được tải từ đầu cửa sổ (`from`), nên chỉ cần biết có chạm trần hay không.
   const complete = activityWindowComplete(activities, limit);
   return (
     <ActivityBody
-      summary={summarizeTasks(tasks, today)}
-      history={completionsByDay(activities, tasks, today, COMPLETION_HISTORY_DAYS)}
+      summary={summaryFromCounts(stats)}
+      history={completionsByDayFromDoneIds(activities, new Set(stats.recentDoneTaskIds), today, COMPLETION_HISTORY_DAYS)}
       truncatedAtLimit={complete ? null : limit}
     />
   );

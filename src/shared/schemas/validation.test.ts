@@ -15,6 +15,8 @@ import {
   LIST_ACTIVITIES_QUERY_KEYS,
   LIST_CALENDAR_EVENTS_QUERY_KEYS,
   LIST_FILES_QUERY_KEYS,
+  TASK_STATS_QUERY_KEYS,
+  taskStatsQuerySchema,
   PROJECT_DESCRIPTION_MAX,
   PROJECT_DUE_YEAR_MAX,
   PROJECT_DUE_YEAR_MIN,
@@ -1076,3 +1078,31 @@ describe("listCalendarEventsQuerySchema", () => {
     expect(query).toEqual({ from: "2026-03-09", to: "2026-03-15", tz: "" });
   });
 });
+
+describe("taskStatsQuerySchema (T088)", () => {
+  it("khoá query là today, from", () => {
+    expect(TASK_STATS_QUERY_KEYS).toEqual(["today", "from"]);
+  });
+
+  it("nhận ngày thật và mốc có múi giờ; from thành Date", () => {
+    const parsed = taskStatsQuerySchema.parse({ today: "2026-12-01", from: "2026-11-25T00:00:00+07:00" });
+    expect(parsed.today).toBe("2026-12-01");
+    expect(parsed.from).toEqual(new Date("2026-11-24T17:00:00.000Z"));
+  });
+
+  it.each([
+    [{}],
+    [{ today: "2026-12-01" }],
+    [{ from: "2026-11-25T00:00:00Z" }],
+    [{ today: "", from: "2026-11-25T00:00:00Z" }],
+    [{ today: null, from: "2026-11-25T00:00:00Z" }],
+    [{ today: "2026-02-30", from: "2026-11-25T00:00:00Z" }],
+    [{ today: "1800-01-01", from: "2026-11-25T00:00:00Z" }],
+    [{ today: "2026-12-01", from: "2026-11-25" }],
+    [{ today: "2026-12-01", from: "2026-11-25T00:00:00" }],
+    [{ today: "2026-12-01", from: "" }],
+  ])("từ chối %j", (input) => {
+    expect(taskStatsQuerySchema.safeParse(input).success).toBe(false);
+  });
+});
+

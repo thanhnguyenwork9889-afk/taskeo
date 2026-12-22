@@ -31,11 +31,13 @@ function expectedActivitiesUrl(today: ISODate): string {
   return `${ACTIVITY_PREFIX}${encodeURIComponent(activityWindowFrom(today))}`;
 }
 
-/** `/api/tasks` → `[]`; `/api/activities…` → `activities(url)` (có thể treo bằng promise). */
+/** `/api/tasks/stats…` → số liệu rỗng; `/api/activities…` → `activities(url)` (có thể treo bằng promise). */
 function stubFetch(activities: (url: string) => Promise<Activity[]>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url === "/api/tasks") return json({ data: [], error: null });
+    if (url.startsWith("/api/tasks/stats")) {
+      return json({ data: { total: 0, done: 0, todo: 0, inProgress: 0, overdue: 0, recentDoneTaskIds: [] }, error: null });
+    }
     if (url.startsWith("/api/activities")) return json({ data: await activities(url), error: null });
     throw new Error(`Không có route giả cho ${url}`);
   });
@@ -44,7 +46,8 @@ function stubFetch(activities: (url: string) => Promise<Activity[]>) {
   return {
     fetchMock,
     activityUrls: () => urls().filter((url) => url.startsWith("/api/activities")),
-    taskCalls: () => urls().filter((url) => url === "/api/tasks").length,
+    statsUrls: () => urls().filter((url) => url.startsWith("/api/tasks/stats")),
+    tasksListCalls: () => urls().filter((url) => url === "/api/tasks").length,
   };
 }
 
@@ -119,7 +122,7 @@ describe("useActivityCard · from theo today", () => {
     expect(server.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("today đổi → gọi from mới; lúc chờ vẫn ready với dữ liệu cũ; tasks không tải lại", async () => {
+  it("today đổi → gọi from mới và số liệu công việc mới; lúc chờ vẫn ready với dữ liệu cũ", async () => {
     let resolveNext: (items: Activity[]) => void = () => {};
     const server = stubFetch((url) =>
       url === expectedActivitiesUrl(TODAY)
@@ -133,7 +136,11 @@ describe("useActivityCard · from theo today", () => {
     await waitFor(() => expect(server.activityUrls()).toEqual([expectedActivitiesUrl(TODAY), expectedActivitiesUrl(NEXT_DAY)]));
     // Request cửa sổ mới còn treo: không nháy khung chờ, vẫn hiện số của cửa sổ cũ.
     expect(probeText()).toBe("ready:a1");
-    expect(server.taskCalls()).toBe(1);
+    // Số liệu công việc (server tính `overdue` theo `today`) cũng tải lại theo ngày mới; không bao giờ tải cả danh sách.
+    await waitFor(() => expect(server.statsUrls()).toHaveLength(2));
+    expect(server.statsUrls()[0]).toContain(`today=${TODAY}`);
+    expect(server.statsUrls()[1]).toContain(`today=${NEXT_DAY}`);
+    expect(server.tasksListCalls()).toBe(0);
 
     await act(async () => resolveNext([activity("a2")]));
     await waitFor(() => expect(probeText()).toBe("ready:a2"));
