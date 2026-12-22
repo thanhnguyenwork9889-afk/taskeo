@@ -70,3 +70,5 @@ Vòng 1: sạch.
 **Tóm tắt:** Thêm workflow CI chạy typecheck, lint, db:check, test, build cho mọi PR và push develop. Cùng các lệnh đã chạy xanh khi bỏ .env.local; chưa chạy trên GitHub thật.
 
 **Pull Request:** điền khi mở PR.
+
+**Sửa sau lượt chạy đầu (2026-12-22):** lượt đầu trên GitHub đỏ ở Typecheck vì runner mới thiếu kiểu toàn cục `PageProps` / `LayoutProps` (Next sinh vào `.next/types`, máy local đã có sẵn nên không thấy). Thêm bước `npx next typegen` trước `typecheck`; nâng `checkout` / `setup-node` lên `@v5` (v4 bị cảnh báo Node 20).

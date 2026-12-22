@@ -105,7 +105,7 @@ cẩn thận: đổi chỗ hai nguồn khác kiểu nhau thì `tsc` bắt trư�
 
 ## CI (GitHub Actions, T093)
 
-`.github/workflows/ci.yml` chạy ở mọi Pull Request vào `develop` / `main` và mỗi lần đẩy lên `develop`: `npm ci` → `typecheck` → `lint` → `db:check` → `test` → `build` (Node 24, cache npm, huỷ lượt cũ của cùng nhánh). Không dùng secret và không chạm database: build chạy ở chế độ demo (đã thử bằng cách bỏ `.env.local`). CI **không deploy**: Vercel tự deploy nhánh `main` (`vercel.json`), `develop` không có Preview.
+`.github/workflows/ci.yml` chạy ở mọi Pull Request vào `develop` / `main` và mỗi lần đẩy lên `develop`: `npm ci` → `next typegen` (sinh kiểu `PageProps` / `LayoutProps`, runner mới chưa có) → `typecheck` → `lint` → `db:check` → `test` → `build` (Node 24, cache npm, huỷ lượt cũ của cùng nhánh). Không dùng secret và không chạm database: build chạy ở chế độ demo (đã thử bằng cách bỏ `.env.local`). CI **không deploy**: Vercel tự deploy nhánh `main` (`vercel.json`), `develop` không có Preview.
 
 Việc người dùng làm một lần trên GitHub, sau khi workflow chạy xanh ít nhất một lần: *Settings → Rules → Rulesets* (hoặc *Branches*) của `develop` và `main`, thêm *Require status checks to pass* và chọn check `verify`. Dependabot / `npm audit` chưa có (dòng T68 đang tạm hoãn).
 
