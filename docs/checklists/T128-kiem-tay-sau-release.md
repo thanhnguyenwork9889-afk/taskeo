@@ -8,19 +8,19 @@ Làm trên production https://taskeo-zeta.vercel.app, máy tính, đã đăng nh
 
 Đạt nghĩa là quyền Google không hết hạn sau 7 ngày (consent screen đã In production).
 
-- [ ] A1. Không đăng xuất, không kết nối lại. Công tắc ở sidebar ghi "Đã kết nối".
-- [ ] A2. Trang **Kho lưu trữ** hiện file, không có lời mời kết nối.
-- [ ] A3. Trang **Lịch làm việc** và thẻ "Lịch làm việc hôm nay" hiện sự kiện (hoặc "Lịch trống"), không báo lỗi.
+- [x] A1. Không đăng xuất, không kết nối lại. Công tắc ở sidebar ghi "Đã kết nối".
+- [x] A2. Trang **Kho lưu trữ** hiện file, không có lời mời kết nối.
+- [x] A3. Trang **Lịch làm việc** và thẻ "Lịch làm việc hôm nay" hiện sự kiện (hoặc "Lịch trống"), không báo lỗi.
 
 ## B. Tạo / sửa / xoá trên production
 
-- [ ] B1. Tạo không gian `KT128 không gian`. Trên Drive có thư mục cùng tên trong thư mục Taskeo.
-- [ ] B2. Tạo dự án `KT128 dự án` trong đó. Trên Drive có thư mục con.
-- [ ] B3. Tạo công việc `KT128 việc`, hạn chót ngày mai. Chuông báo "Hạn ngày mai".
-- [ ] B4. Sửa tên, mô tả, ưu tiên, chuyển trạng thái sang "Đang tiến hành". Tải lại trang: thay đổi còn nguyên.
+- [x] B1. Tạo không gian `KT128 không gian`. Trên Drive có thư mục cùng tên trong thư mục Taskeo.
+- [x] B2. Tạo dự án `KT128 dự án` trong đó. Trên Drive có thư mục con.
+- [x] B3. Tạo công việc `KT128 việc`, hạn chót ngày mai. Chuông báo "Hạn ngày mai".
+- [x] B4. Sửa tên, mô tả, ưu tiên, chuyển trạng thái sang "Đang tiến hành". Tải lại trang: thay đổi còn nguyên.
 - [ ] B5. Bật "Đẩy hạn chót lên Google Calendar". Google Calendar có sự kiện cả ngày; đổi hạn chót thì sự kiện đổi ngày.
-- [ ] B6. Tạo một Google Doc trong dự án. File mở được và nằm đúng thư mục.
-- [ ] B7. Đổi tên không gian. Thư mục Drive đổi tên theo.
+- [x] B6. Tạo một Google Doc trong dự án. File mở được và nằm đúng thư mục.
+- [x] B7. Đổi tên không gian. Thư mục Drive đổi tên theo.
 - [ ] B8. Đánh dấu công việc Xong, rồi xoá công việc. Sự kiện trên Calendar biến mất.
 - [ ] B9. Không thao tác nào báo lỗi "yêu cầu khác nguồn gốc" hay 403.
 
@@ -60,4 +60,8 @@ Chỉ làm được nếu lịch thật của bạn đã dày. Không nên nhậ
 
 | Mục | Kết quả / ghi chú |
 |---|---|
-|  |  |
+| A1–A3 | Đạt (2026-12-22): công tắc "Đã kết nối", Kho lưu trữ hiện file, Lịch "Không có sự kiện" / "Lịch trống hôm nay", không lỗi |
+| B1–B3 | Đạt: thư mục Drive không gian nằm trong Taskeo, dự án là thư mục con, chuông "Hạn ngày mai" |
+| B4 | Đạt khi chờ lưu xong. Lỗi F1: tải lại sớm thì thay đổi đang xếp hàng mất, không cảnh báo (đã sửa, chờ release) |
+| B6, B7 | Đạt: Doc nằm trong thư mục dự án; đổi tên không gian thì thư mục Drive đổi theo |
+| F2 (ngoài danh sách) | Hàm chạy ở `iad1` (Mỹ), database ở Singapore, mỗi lần lưu ~3,4 s (đã ghim `sin1`, chờ release) |

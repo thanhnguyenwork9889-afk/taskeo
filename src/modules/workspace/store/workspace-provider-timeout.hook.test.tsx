@@ -138,6 +138,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** `true` khi trình duyệt sẽ hỏi lại trước khi tải lại / đóng tab. */
+function blocksUnload(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+describe("ApiWorkspaceProvider: rời trang khi đang lưu (T129 · F1)", () => {
+  it("chỉ chặn rời trang trong lúc còn lần ghi chưa xong, kể cả lần còn xếp hàng", async () => {
+    const { actions } = await setup();
+    expect(blocksUnload()).toBe(false);
+
+    await start(() => actions().updateTask("t1", { priority: "HIGH" }, "Đổi ưu tiên"));
+    await start(() => actions().setTaskStatus("t1", "DONE"));
+    expect(blocksUnload()).toBe(true);
+
+    // Lần đầu quá hạn, lần xếp hàng mới được gửi: vẫn phải chặn.
+    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+    expect(blocksUnload()).toBe(true);
+    await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+    expect(blocksUnload()).toBe(false);
+  });
+
+  it("gỡ listener khi provider unmount", async () => {
+    const { actions, unmount } = await setup();
+    await start(() => actions().createSpace({ name: "Mới" }));
+    unmount();
+    expect(blocksUnload()).toBe(false);
+  });
+});
+
 describe("ApiWorkspaceProvider: ghi quá hạn", () => {
   it.each(WRITES)("%s: báo 'có thể đã được lưu', tải lại dữ liệu, lần ghi sau được gửi", async (_name, kind, method, url, write) => {
     const { actions, count, onError, client } = await setup();

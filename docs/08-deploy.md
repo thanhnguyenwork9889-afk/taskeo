@@ -10,7 +10,7 @@ Không có staging và không dùng Vercel Preview: Vercel chỉ deploy nhánh `
 
 ## 1. Tạo project trên Vercel
 
-1. Vercel → **Add New → Project** → Import repo GitHub của Taskeo. Framework: Next.js (tự nhận). Root Directory, Build / Install Command: để mặc định (`npm install` tự chạy `prisma generate` qua `postinstall`). Build Command thật nằm trong `vercel.json` (`node scripts/vercel-build.mjs`, T049) và ghi đè ô Build Command của dashboard.
+1. Vercel → **Add New → Project** → Import repo GitHub của Taskeo. Framework: Next.js (tự nhận). Root Directory, Build / Install Command: để mặc định (`npm install` tự chạy `prisma generate` qua `postinstall`). Build Command thật nằm trong `vercel.json` (`node scripts/vercel-build.mjs`, T049) và ghi đè ô Build Command của dashboard. `vercel.json` cũng ghim vùng chạy hàm `regions: ["sin1"]` (Singapore, cùng vùng Neon ở [03](03-database.md); mặc định `iad1` ở Mỹ làm mỗi truy vấn đi vòng nửa Trái Đất, T129). Đặt database ở vùng khác thì đổi giá trị này theo.
 2. Bấm Deploy luôn, chưa cần biến. Bản đầu build từ `main` và sẽ **chặn truy cập** (chế độ `misconfigured`) — đúng như mong đợi.
 3. **Settings → Git → Production Branch** = `main`.
 4. **Settings → Build and Deployment → Node.js Version** = `24.x` (khớp `engines` trong `package.json`).

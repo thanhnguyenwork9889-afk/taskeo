@@ -313,6 +313,14 @@ export function ApiWorkspaceProvider({ children, fallback, renderError, onError,
     rechecks: createDelayedRuns(),
   }));
   useEffect(() => writes.rechecks.activate(), [writes]);
+  // Tải lại / đóng tab khi còn lần ghi chưa gửi xong thì lần đang xếp hàng mất im lặng → trình duyệt hỏi lại (T129 · F1).
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (writes.writes.pending()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [writes]);
   const actions = useMemo(
     () => createApiWorkspaceActions(client, { onError, onUnauthorized }, writes),
     [client, onError, onUnauthorized, writes],

@@ -41,6 +41,17 @@ describe("createInFlightWrites", () => {
     expect(writes.end([[...TASKS]])).toEqual([[...TASKS]]);
   });
 
+  it("reports pending writes until the last one ends", () => {
+    const writes = createInFlightWrites();
+    expect(writes.pending()).toBe(false);
+    writes.begin([TASKS]);
+    writes.begin([PROJECTS]);
+    writes.end([TASKS]);
+    expect(writes.pending()).toBe(true);
+    writes.end([PROJECTS]);
+    expect(writes.pending()).toBe(false);
+  });
+
   it("treats an unmatched end as settled (never blocks invalidation)", () => {
     const writes = createInFlightWrites();
     expect(writes.end([TASKS])).toEqual([TASKS]);
