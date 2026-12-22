@@ -1,7 +1,7 @@
 import "server-only";
 import type { Account } from "next-auth";
 import type { AdapterAccount } from "next-auth/adapters";
-import { encrypt, encryptOptional } from "@/core/crypto";
+import { encrypt, encryptOptional, type TokenColumn, type TokenContext } from "@/core/crypto";
 import type { GoogleScope } from "@/core/google/scopes";
 
 /**
@@ -43,11 +43,17 @@ export function buildIncrementalAuthorizationParams(
 
 /** Trả bản sao account với access/refresh/id token đã mã hoá (không mutate input). */
 export function encryptAdapterAccountTokens(account: AdapterAccount): AdapterAccount {
+  const context = (column: TokenColumn): TokenContext => ({
+    userId: account.userId,
+    provider: account.provider,
+    providerAccountId: account.providerAccountId,
+    column,
+  });
   return {
     ...account,
-    access_token: encryptOptional(account.access_token) ?? undefined,
-    refresh_token: encryptOptional(account.refresh_token) ?? undefined,
-    id_token: encryptOptional(account.id_token) ?? undefined,
+    access_token: encryptOptional(account.access_token, context("access_token")) ?? undefined,
+    refresh_token: encryptOptional(account.refresh_token, context("refresh_token")) ?? undefined,
+    id_token: encryptOptional(account.id_token, context("id_token")) ?? undefined,
   };
 }
 
@@ -63,12 +69,18 @@ export interface ReSignInTokenUpdate {
  * Dữ liệu cập nhật bảng Account khi đăng nhập lại bằng Google. Trả null nếu không có gì để lưu.
  * Key vắng trong account thì không xuất hiện, để không ghi đè giá trị cũ trong DB.
  */
-export function buildReSignInTokenUpdate(account: Account | null): ReSignInTokenUpdate | null {
+export function buildReSignInTokenUpdate(account: Account | null, userId: string): ReSignInTokenUpdate | null {
   if (!account || account.provider !== "google" || !account.access_token) return null;
+  const context = (column: TokenColumn): TokenContext => ({
+    userId,
+    provider: account.provider,
+    providerAccountId: account.providerAccountId,
+    column,
+  });
   return {
-    access_token: encrypt(account.access_token),
-    ...(account.refresh_token ? { refresh_token: encryptOptional(account.refresh_token) } : {}),
-    ...(account.id_token ? { id_token: encryptOptional(account.id_token) } : {}),
+    access_token: encrypt(account.access_token, context("access_token")),
+    ...(account.refresh_token ? { refresh_token: encryptOptional(account.refresh_token, context("refresh_token")) } : {}),
+    ...(account.id_token ? { id_token: encryptOptional(account.id_token, context("id_token")) } : {}),
     ...(account.expires_at ? { expires_at: account.expires_at } : {}),
     ...(account.scope ? { scope: account.scope } : {}),
   };

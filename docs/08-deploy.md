@@ -137,6 +137,8 @@ Token Google trong bảng `Account` (`access_token`, `refresh_token`, `id_token`
 
 App giải mã bằng khoá hiện tại, không được thì thử `TOKEN_ENCRYPTION_KEY_PREVIOUS`; luôn mã hoá bằng khoá hiện tại. Script `scripts/rotate-token-key.mjs` mã hoá lại token còn dùng khoá cũ (mặc định chỉ đếm, `--apply` mới ghi; chỉ ghi khi giá trị trong DB vẫn đúng là bản cũ, nên chạy được khi app đang hoạt động).
 
+**Định dạng token (T086):** token mới được lưu ở dạng `v2:iv:tag:ciphertext`, gắn AAD = `userId` + `provider` + `providerAccountId` + tên cột vào tag GCM, nên chép ciphertext sang tài khoản, cột hoặc chủ sở hữu khác thì không giải được. Đổi thứ tự / trường của AAD hay tên cột làm mọi `v2` đã lưu không giải được (người dùng phải kết nối lại). Token `v1:` đã lưu từ trước vẫn đọc được; app mã hoá lại thành `v2` ngay lần dùng đầu tiên của tài khoản đó (ghi có điều kiện theo ciphertext đã đọc). Script đổi khoá luôn ghi `v2` và **nâng cả `v1` đang dùng khoá hiện tại** lên `v2`; chạy không đặt `TOKEN_ENCRYPTION_KEY_PREVIOUS` là chế độ chỉ nâng định dạng (dry-run in số `v1` còn lại). Khi dry-run báo 0 giá trị `v1`, đặt `TOKEN_REJECT_LEGACY_V1=1` rồi redeploy để app ngừng nhận `v1` (bịt việc hoán đổi ciphertext `v1`). `TOKEN_ENCRYPTION_KEY` phải là base64 chuẩn 44 ký tự (`openssl rand -base64 32`): base64url, thiếu `=`, khoảng trắng hay ký tự lạ bị từ chối. Script đọc bảng `Account` theo lô 200 dòng (keyset theo khoá chính, không bỏ sót khi có dòng bị xoá giữa chừng) và chỉ nhận `DATABASE_URL` có tham số query trong allowlist (`sslmode`, `sslaccept`, `channel_binding`, `connect_timeout`, `connection_limit`, `pool_timeout`, `pgbouncer`, `schema`).
+
 Production (người dùng tự làm; Claude không nhập secret). Khoá luôn **dán từ trình quản lý mật khẩu** (copy / paste), không gõ tay: nhập nhầm một khoá hợp lệ khác thì script vẫn chạy và mã hoá lại bằng khoá app không biết.
 
 1. **Sinh khoá mới** thẳng vào clipboard (không in ra màn hình), dán ngay vào một mục mới trong trình quản lý mật khẩu trước khi đụng Vercel, rồi xoá clipboard:
@@ -229,7 +231,7 @@ Làm tối đa mỗi quý (tab Release của sheet nhiệm vụ). Lịch sử ch
    UNION ALL SELECT 'Account', count(*) FROM "Account";
    ```
 
-   Số dòng ở `restore-test` phải khớp với những gì có tại thời điểm đã chọn (bằng hoặc ít hơn `production` nếu từ đó có thêm dữ liệu). Kiểm thêm `SELECT count(*) FROM "Account" WHERE access_token NOT LIKE 'v1:%'` bằng 0 (token vẫn là bản mã hoá).
+   Số dòng ở `restore-test` phải khớp với những gì có tại thời điểm đã chọn (bằng hoặc ít hơn `production` nếu từ đó có thêm dữ liệu). Kiểm thêm `SELECT count(*) FROM "Account" WHERE access_token IS NOT NULL AND access_token NOT LIKE 'v1:%' AND access_token NOT LIKE 'v2:%'` bằng 0 (token vẫn là bản mã hoá; từ T086 tiền tố là `v2:`, `v1:` là token chưa được nâng; làm tương tự với `refresh_token` và `id_token`).
 3. Ghi kết quả (ngày, thời điểm, thời gian làm, điều gặp) vào mục kết quả của file nhiệm vụ; sự cố thật thì tạo `docs/incidents/<ngày>.md` (thư mục chưa có, tạo khi cần).
 4. **Xoá** branch `restore-test` (Branches → menu hàng → Delete). Neon tự đặt hạn cho branch thử (cột *Expires* ở trang Branches; ngày 2026-12-15 `restore-test` hiện hạn còn 23 giờ) nhưng đừng chờ: xoá tay để khỏi tốn dung lượng và để không còn chuỗi kết nối thừa.
 

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account } from "next-auth";
 import type { AdapterAccount } from "next-auth/adapters";
-import { decrypt } from "@/core/crypto";
+import { decrypt, type TokenColumn, type TokenContext } from "@/core/crypto";
 import { GOOGLE_SCOPES } from "@/core/google/scopes";
 import {
   GOOGLE_AUTHORIZATION_PARAMS,
@@ -10,6 +10,9 @@ import {
   buildReSignInTokenUpdate,
   encryptAdapterAccountTokens,
 } from "@/core/auth/google-tokens";
+
+/** Ngữ cảnh AAD mà `google-tokens.ts` phải gắn cho tài khoản Google `g-123` (T086). */
+const ctx = (column: TokenColumn): TokenContext => ({ userId: "user-1", provider: "google", providerAccountId: "g-123", column });
 
 function adapterAccount(overrides: Partial<AdapterAccount> = {}): AdapterAccount {
   return {
@@ -111,7 +114,7 @@ describe("buildIncrementalAuthorizationParams", () => {
 });
 
 describe("encryptAdapterAccountTokens", () => {
-  it("mã hoá access/refresh/id token sang dạng v1: và giải mã về giá trị gốc", () => {
+  it("mã hoá access/refresh/id token sang dạng v2: gắn ngữ cảnh và giải mã về giá trị gốc", () => {
     const result = encryptAdapterAccountTokens(adapterAccount());
 
     for (const [field, plain] of [
@@ -121,9 +124,15 @@ describe("encryptAdapterAccountTokens", () => {
     ] as const) {
       const value = result[field];
       expect(typeof value).toBe("string");
-      expect(value).toMatch(/^v1:/);
-      expect(decrypt(value as string)).toBe(plain);
+      expect(value).toMatch(/^v2:/);
+      expect(decrypt(value as string, ctx(field))).toBe(plain);
     }
+  });
+
+  it("ciphertext của cột này không giải được bằng ngữ cảnh của cột khác hoặc tài khoản khác (T086)", () => {
+    const result = encryptAdapterAccountTokens(adapterAccount());
+    expect(() => decrypt(result.access_token as string, ctx("refresh_token"))).toThrow();
+    expect(() => decrypt(result.refresh_token as string, { ...ctx("refresh_token"), providerAccountId: "g-999" })).toThrow();
   });
 
   it("giữ nguyên các field khác", () => {
@@ -159,31 +168,32 @@ describe("encryptAdapterAccountTokens", () => {
 
 describe("buildReSignInTokenUpdate", () => {
   it("trả null khi account null", () => {
-    expect(buildReSignInTokenUpdate(null)).toBeNull();
+    expect(buildReSignInTokenUpdate(null, "user-1")).toBeNull();
   });
 
   it("trả null khi provider không phải google", () => {
-    expect(buildReSignInTokenUpdate(account({ provider: "github" }))).toBeNull();
+    expect(buildReSignInTokenUpdate(account({ provider: "github" }), "user-1")).toBeNull();
   });
 
   it("trả null khi thiếu access_token", () => {
-    expect(buildReSignInTokenUpdate(account({ access_token: undefined }))).toBeNull();
+    expect(buildReSignInTokenUpdate(account({ access_token: undefined }), "user-1")).toBeNull();
   });
 
   it("mã hoá access/refresh/id token (khứ hồi được)", () => {
-    const data = buildReSignInTokenUpdate(account());
+    const data = buildReSignInTokenUpdate(account(), "user-1");
     expect(data).not.toBeNull();
-    expect(data?.access_token).toMatch(/^v1:/);
-    expect(data?.refresh_token).toMatch(/^v1:/);
-    expect(data?.id_token).toMatch(/^v1:/);
-    expect(decrypt(data?.access_token as string)).toBe("access-plain");
-    expect(decrypt(data?.refresh_token as string)).toBe("refresh-plain");
-    expect(decrypt(data?.id_token as string)).toBe("id-plain");
+    expect(data?.access_token).toMatch(/^v2:/);
+    expect(data?.refresh_token).toMatch(/^v2:/);
+    expect(data?.id_token).toMatch(/^v2:/);
+    expect(decrypt(data?.access_token as string, ctx("access_token"))).toBe("access-plain");
+    expect(decrypt(data?.refresh_token as string, ctx("refresh_token"))).toBe("refresh-plain");
+    expect(decrypt(data?.id_token as string, ctx("id_token"))).toBe("id-plain");
   });
 
   it("bỏ hẳn key refresh_token, id_token, expires_at, scope khi vắng", () => {
     const data = buildReSignInTokenUpdate(
       account({ refresh_token: undefined, id_token: undefined, expires_at: undefined, scope: undefined }),
+      "user-1",
     );
     expect(data).not.toBeNull();
     expect(data).toHaveProperty("access_token");
@@ -194,7 +204,7 @@ describe("buildReSignInTokenUpdate", () => {
   });
 
   it("chép nguyên expires_at và scope", () => {
-    const data = buildReSignInTokenUpdate(account({ expires_at: 1_900_000_000, scope: "openid email" }));
+    const data = buildReSignInTokenUpdate(account({ expires_at: 1_900_000_000, scope: "openid email" }), "user-1");
     expect(data?.expires_at).toBe(1_900_000_000);
     expect(data?.scope).toBe("openid email");
   });

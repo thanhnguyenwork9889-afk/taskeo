@@ -23,7 +23,7 @@
 
 import { PrismaClient } from "@prisma/client";
 import { google } from "googleapis";
-import { decryptWithKey, parseKey } from "../src/core/token-cipher.mts";
+import { decryptWithKey, parseKey, tokenAad } from "../src/core/token-cipher.mts";
 
 const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -82,15 +82,18 @@ function assertDevOnly() {
   }
 }
 
-/** Giải mã bằng khoá hiện tại, rồi khoá trước đó (nếu đặt). Không in token/khoá. */
-function decrypt(payload) {
+/**
+ * Giải mã bằng khoá hiện tại, rồi khoá trước đó (nếu đặt). `aad` là ngữ cảnh của token (T086): payload `v2` chỉ
+ * giải được đúng tài khoản + cột. Không in token/khoá.
+ */
+function decrypt(payload, aad) {
   const currentRaw = process.env.TOKEN_ENCRYPTION_KEY;
   if (!currentRaw) throw new Error("TOKEN_ENCRYPTION_KEY chưa được cấu hình");
   const keys = [parseKey(currentRaw, "TOKEN_ENCRYPTION_KEY")];
   const previous = process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
   if (previous) keys.push(parseKey(previous, "TOKEN_ENCRYPTION_KEY_PREVIOUS"));
   for (const key of keys) {
-    const plain = decryptWithKey(payload, key);
+    const plain = decryptWithKey(payload, key, aad);
     if (plain !== null) return plain;
   }
   throw new Error("Không giải mã được token đã mã hoá (sai định dạng hoặc sai khoá).");
@@ -144,7 +147,7 @@ async function main() {
     const account = await prisma.account.findFirst({
       where: { userId: user.id, provider: "google" },
       orderBy: GOOGLE_ACCOUNT_ORDER,
-      select: { scope: true, refresh_token: true },
+      select: { scope: true, refresh_token: true, providerAccountId: true },
     });
     if (!account) fail("Người dùng chưa liên kết tài khoản Google.");
     const scopes = (account.scope ?? "").split(/\s+/).filter((scope) => scope.length > 0);
@@ -154,7 +157,8 @@ async function main() {
     const oauth2 = new google.auth.OAuth2(process.env.AUTH_GOOGLE_ID, process.env.AUTH_GOOGLE_SECRET);
     // Chỉ đặt refresh token; thư viện tự lấy access token mới khi gọi API.
     // Script KHÔNG ghi token mới (access token / refresh token xoay vòng) ngược vào DB.
-    oauth2.setCredentials({ refresh_token: decrypt(account.refresh_token) });
+    const aad = tokenAad({ userId: user.id, provider: "google", providerAccountId: account.providerAccountId, column: "refresh_token" });
+    oauth2.setCredentials({ refresh_token: decrypt(account.refresh_token, aad) });
 
     const drive = google.drive({ version: "v3", auth: oauth2 });
     const { data } = await drive.files.create({

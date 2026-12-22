@@ -161,8 +161,8 @@ Giới hạn đã biết:
 - **`core/auth-cookies.ts`** — Tên cookie phiên Auth.js (một nguồn cho proxy.ts và server/auth), khoá với mặc định Auth.js bằng test
 - **`core/env.ts`** — Chế độ chạy demo / configured / misconfigured (demo chỉ ở development)
 - **`core/db.ts`** — Prisma client
-- **`core/crypto.ts`** — Mã hoá token Google (AES-256-GCM): đọc TOKEN_ENCRYPTION_KEY, giải mã thử thêm TOKEN_ENCRYPTION_KEY_PREVIOUS (T047)
-- **`core/token-cipher.mts`** — Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng
+- **`core/crypto.ts`** — Mã hoá token Google (AES-256-GCM): đọc TOKEN_ENCRYPTION_KEY, giải mã thử thêm TOKEN_ENCRYPTION_KEY_PREVIOUS (T047) Từ T086 `encrypt` / `decrypt` / `encryptOptional` nhận `TokenContext` (tài khoản + cột): ghi `v2`, token `v1` cũ giải được và được `getGoogleAuth` mã hoá lại thành `v2` ngay lần dùng đầu (ghi có điều kiện theo ciphertext đã đọc).
+- **`core/token-cipher.mts`** — Lõi AES-GCM thuần (khoá truyền vào, không server-only, không đọc env); .mts để script Node chạy thẳng Từ T086: base64 chuẩn chặt (`parseKey` từ chối base64url / thiếu `=` / ký tự lạ), định dạng `v2` gắn AAD (`tokenAad`: provider + providerAccountId + cột) vào tag GCM, đọc được cả `v1` cũ.
 - **`core/ops/token-key-rotation.mts`** — Logic thuần của scripts/rotate-token-key.mjs (phân loại khoá, kế hoạch ghi có điều kiện theo khoá chính ghép; đọc / ghi qua bảng Account truyền vào, chỉ `import type` Prisma)
 - **`core/ops/migration-safety.mts`** — Logic thuần kiểm migration.sql theo quy tắc thêm trước, xoá sau (T049; scripts/check-migrations.mjs, vercel-build.mjs)
 - **`core/ops/vercel-build-plan.mts`** — Logic thuần chọn bước build theo VERCEL_ENV (production, chỉ từ nhánh main — VERCEL_GIT_COMMIT_REF, khác thì dừng build: kiểm → migrate deploy → next build; khác: next build)

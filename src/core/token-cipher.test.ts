@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encrypt } from "./crypto";
-import { KEY_BYTES, decryptWithKey, encryptWithKey, parseKey } from "./token-cipher.mts";
+import { KEY_BYTES, decryptWithKey, encryptWithKey, parseKey, payloadVersion, tokenAad } from "./token-cipher.mts";
 
 function makeKey(): Buffer {
   return randomBytes(KEY_BYTES);
@@ -154,13 +154,70 @@ describe("token-cipher", () => {
       // Arrange
       const key = makeKey();
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", key.toString("base64"));
-      const payload = encrypt("ya29.legacy-token");
+      const payload = encrypt("ya29.legacy-token", { userId: "user-1", provider: "google", providerAccountId: "g-1", column: "access_token" });
 
       // Act
-      const result = decryptWithKey(payload, key);
+      const result = decryptWithKey(payload, key, tokenAad({ userId: "user-1", provider: "google", providerAccountId: "g-1", column: "access_token" }));
 
       // Assert
       expect(result).toBe("ya29.legacy-token");
+    });
+  });
+
+  describe("parseKey chặt (T086)", () => {
+    const key = randomBytes(32);
+
+    it.each([
+      ["base64url (dấu - và _)", () => key.toString("base64url")],
+      ["thiếu dấu = cuối", () => key.toString("base64").replace(/=+$/, "")],
+      ["có khoảng trắng / xuống dòng", () => `${key.toString("base64")}\n`],
+      ["chèn ký tự lạ vào giữa", () => `${key.toString("base64").slice(0, 10)}!!${key.toString("base64").slice(10)}`],
+      ["hai dấu = thừa", () => `${key.toString("base64")}=`],
+    ])("từ chối khoá %s mà không lộ giá trị", (_name, make) => {
+      const raw = make();
+      let message = "";
+      try {
+        parseKey(raw, "TOKEN_ENCRYPTION_KEY");
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain("TOKEN_ENCRYPTION_KEY");
+      expect(message).not.toContain(raw.trim());
+    });
+
+    it("nhận đúng dạng openssl rand -base64 32", () => {
+      expect(parseKey(key.toString("base64"), "K").equals(key)).toBe(true);
+    });
+  });
+
+  describe("định dạng v2 (T086)", () => {
+    const key = randomBytes(32);
+
+    it("có AAD → tiền tố v2, không AAD → v1; payloadVersion nhận ra cả hai", () => {
+      expect(payloadVersion(encryptWithKey("x", key, "a"))).toBe("v2");
+      expect(payloadVersion(encryptWithKey("x", key))).toBe("v1");
+      expect(payloadVersion("v3:a:b:c")).toBeNull();
+      expect(payloadVersion("")).toBeNull();
+    });
+
+    it("v2 chỉ giải được đúng AAD; v1 bỏ qua AAD", () => {
+      const v2 = encryptWithKey("bí mật", key, "aad-1");
+      expect(decryptWithKey(v2, key, "aad-1")).toBe("bí mật");
+      expect(decryptWithKey(v2, key, "aad-2")).toBeNull();
+      expect(decryptWithKey(v2, key)).toBeNull();
+      const v1 = encryptWithKey("cũ", key);
+      expect(decryptWithKey(v1, key, "bất kỳ")).toBe("cũ");
+    });
+
+    it("đổi tiền tố v2 ↔ v1 trên cùng ciphertext thì không giải được (AAD là một phần của tag)", () => {
+      const v2 = encryptWithKey("x", key, "aad-1");
+      expect(decryptWithKey(v2.replace(/^v2:/, "v1:"), key, "aad-1")).toBeNull();
+    });
+
+    it("tokenAad: các trường không lẫn vào nhau qua dấu phân cách", () => {
+      const a = tokenAad({ userId: "user-1", provider: "a", providerAccountId: "b:c", column: "id_token" });
+      const b = tokenAad({ userId: "user-1", provider: "a:b", providerAccountId: "c", column: "id_token" });
+      expect(a).not.toBe(b);
     });
   });
 });

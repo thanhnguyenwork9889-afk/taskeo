@@ -12,7 +12,9 @@
 // ĐƯỢC PHÉP chạy trên production (đó chính là mục đích của script). Hãy chạy dry-run trước và đối
 // chiếu dòng "Database: <host>" với DB định đổi khoá.
 //
-// Cần: DATABASE_URL, TOKEN_ENCRYPTION_KEY (khoá MỚI), TOKEN_ENCRYPTION_KEY_PREVIOUS (khoá CŨ).
+// Cần: DATABASE_URL, TOKEN_ENCRYPTION_KEY (khoá MỚI); TOKEN_ENCRYPTION_KEY_PREVIOUS (khoá CŨ) chỉ khi đổi khoá. Không đặt
+// khoá cũ = chỉ nâng định dạng token `v1` → `v2` (AAD, T086) bằng khoá hiện tại. Script luôn nâng mọi `v1` giải được lên `v2`.
+// DATABASE_URL chỉ được có tham số query trong allowlist (sslmode, channel_binding, pgbouncer, connection_limit, …).
 // Quy trình đầy đủ (thứ tự đặt biến, deploy, chạy script, bỏ khoá cũ): docs/08-deploy.md, mục đổi khoá.
 //
 // Logic nằm ở src/core/ops/token-key-rotation.mts (thuần, đã có test); file này chỉ làm I/O.

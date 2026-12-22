@@ -440,7 +440,12 @@ describe("disconnectGoogleDrive", () => {
     await runDisconnect();
 
     expect(mocks.decrypt).toHaveBeenCalledTimes(1);
-    expect(mocks.decrypt).toHaveBeenCalledWith(`enc:${PLAIN_REFRESH}`);
+    expect(mocks.decrypt).toHaveBeenCalledWith(`enc:${PLAIN_REFRESH}`, {
+      userId: "user-1",
+      provider: "google",
+      providerAccountId: "google-sub-1",
+      column: "refresh_token",
+    });
     expect(mocks.revokeGoogleToken).toHaveBeenCalledWith(PLAIN_REFRESH);
   });
 
@@ -449,7 +454,12 @@ describe("disconnectGoogleDrive", () => {
 
     await runDisconnect();
 
-    expect(mocks.decrypt).toHaveBeenCalledWith(`enc:${PLAIN_ACCESS}`);
+    expect(mocks.decrypt).toHaveBeenCalledWith(`enc:${PLAIN_ACCESS}`, {
+      userId: "user-1",
+      provider: "google",
+      providerAccountId: "google-sub-1",
+      column: "access_token",
+    });
     expect(mocks.revokeGoogleToken).toHaveBeenCalledWith(PLAIN_ACCESS);
   });
 

@@ -10,7 +10,7 @@
 // An toàn: không hàm nào trả hay ném message chứa token, khoá, ciphertext hay DATABASE_URL đầy đủ;
 // chỉ có số đếm và `host` của database.
 import type { Account, Prisma } from "@prisma/client";
-import { decryptWithKey, encryptWithKey, parseKey } from "../token-cipher.mts";
+import { decryptWithKey, encryptWithKey, parseKey, payloadVersion, tokenAad } from "../token-cipher.mts";
 
 export const TOKEN_COLUMNS = ["access_token", "refresh_token", "id_token"] as const;
 export type TokenColumn = (typeof TOKEN_COLUMNS)[number];
@@ -22,12 +22,19 @@ export type RotationKeys = { current: Buffer; previous: Buffer };
 
 /** Cột đọc từ bảng Account: khoá chính ghép (model không có `id`) và ba cột token. */
 export const ACCOUNT_SELECT = {
+  userId: true,
   provider: true,
   providerAccountId: true,
   access_token: true,
   refresh_token: true,
   id_token: true,
 } as const satisfies Prisma.AccountSelect;
+
+/** Thứ tự ổn định theo khoá chính ghép, để phân trang bằng con trỏ. */
+export const ACCOUNT_ORDER: Prisma.AccountOrderByWithRelationInput[] = [{ provider: "asc" }, { providerAccountId: "asc" }];
+
+/** Số dòng Account đọc mỗi lượt (T086): bảng lớn không bị kéo cả vào bộ nhớ một lần. */
+export const ACCOUNT_BATCH_SIZE = 200;
 
 export type AccountKey = Pick<Account, "provider" | "providerAccountId">;
 export type AccountRow = Pick<Account, keyof typeof ACCOUNT_SELECT>;
@@ -54,6 +61,8 @@ export type RotationSummary = {
   errorLabels: Record<string, number>;
   /** Số giá trị còn mã hoá bằng khoá cũ sau lần chạy này. */
   remainingPrevious: number;
+  /** Số giá trị còn ở định dạng cũ `v1` (không AAD) sau lần chạy này. 0 → có thể đặt `TOKEN_REJECT_LEGACY_V1=1`. */
+  remainingLegacy: number;
 };
 
 type UpdateWhere = AccountKey & Partial<Record<TokenColumn, string>>;
@@ -62,11 +71,39 @@ export type UpdateRow = (where: UpdateWhere, data: Partial<Record<TokenColumn, s
 
 /** Phần của `prisma.account` mà script dùng. */
 export type AccountTable = {
-  findMany: (args: { select: typeof ACCOUNT_SELECT }) => Promise<AccountRow[]>;
+  findMany: (args: {
+    select: typeof ACCOUNT_SELECT;
+    orderBy: Prisma.AccountOrderByWithRelationInput[];
+    take: number;
+    where?: Prisma.AccountWhereInput;
+  }) => Promise<AccountRow[]>;
   updateMany: (args: { where: UpdateWhere; data: Partial<Record<TokenColumn, string>> }) => Promise<{ count: number }>;
 };
 
 const HOSTNAME_PATTERN = /^[a-z0-9.-]+$/;
+
+/**
+ * Tham số query của chuỗi kết nối được chấp nhận (không phân biệt hoa thường): chỉ những tham số Prisma / Neon dùng
+ * cho TLS, pool và schema. Mọi tham số khác (`host`, `hostaddr`, `service`, `options`, `sslrootcert`, …) có thể
+ * đổi đích kết nối khác với host đã in, nên bị từ chối (allowlist, T086) thay vì chặn từng tên.
+ */
+const ALLOWED_QUERY_PARAMS: ReadonlySet<string> = new Set([
+  "sslmode",
+  "sslaccept",
+  "channel_binding",
+  "connect_timeout",
+  "connection_limit",
+  "pool_timeout",
+  "pgbouncer",
+  "schema",
+]);
+
+function hasDisallowedQueryParam(url: URL): boolean {
+  for (const key of url.searchParams.keys()) {
+    if (!ALLOWED_QUERY_PARAMS.has(key.toLowerCase())) return true;
+  }
+  return false;
+}
 
 /** Host của DATABASE_URL; mọi lỗi dùng một message cố định, không bao giờ chứa chuỗi kết nối. */
 function readDatabaseHost(databaseUrl: string): string {
@@ -78,7 +115,7 @@ function readDatabaseHost(databaseUrl: string): string {
     throw fail();
   }
   const dbHost = url.hostname;
-  if (!HOSTNAME_PATTERN.test(dbHost) || url.searchParams.has("host")) throw fail();
+  if (!HOSTNAME_PATTERN.test(dbHost) || hasDisallowedQueryParam(url)) throw fail();
   // Mật khẩu chưa mã hoá % (chứa / ? #) làm URL parser đọc sai host: host phải nằm ngay sau '@' cuối.
   const at = databaseUrl.lastIndexOf("@");
   if (at !== -1) {
@@ -112,10 +149,10 @@ export function validateRotationEnv(
   const currentRaw = env.TOKEN_ENCRYPTION_KEY;
   const previousRaw = env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
   if (!currentRaw) throw new Error("Thiếu TOKEN_ENCRYPTION_KEY (khoá mới).");
-  if (!previousRaw) throw new Error("Thiếu TOKEN_ENCRYPTION_KEY_PREVIOUS (khoá cũ).");
   const current = parseKey(currentRaw, "TOKEN_ENCRYPTION_KEY");
-  const previous = parseKey(previousRaw, "TOKEN_ENCRYPTION_KEY_PREVIOUS");
-  if (current.equals(previous)) {
+  // Không đặt khoá cũ = chỉ nâng định dạng `v1` → `v2` bằng khoá hiện tại (T086), không đổi khoá.
+  const previous = previousRaw ? parseKey(previousRaw, "TOKEN_ENCRYPTION_KEY_PREVIOUS") : current;
+  if (previousRaw && current.equals(previous)) {
     throw new Error("TOKEN_ENCRYPTION_KEY và TOKEN_ENCRYPTION_KEY_PREVIOUS không được giống nhau.");
   }
   const databaseUrl = env.DATABASE_URL;
@@ -129,55 +166,81 @@ export function validateRotationEnv(
 }
 
 /** Giải mã đúng một lần mỗi giá trị: thử khoá hiện tại trước, rồi khoá cũ. */
-function classifyValue(value: string | null, keys: RotationKeys): { kind: CipherKind; previousPlain: string | null } {
-  if (!value) return { kind: "empty", previousPlain: null };
-  if (decryptWithKey(value, keys.current) !== null) return { kind: "current", previousPlain: null };
-  const plain = decryptWithKey(value, keys.previous);
-  if (plain !== null) return { kind: "previous", previousPlain: plain };
-  return { kind: "undecryptable", previousPlain: null };
+function classifyValue(
+  value: string | null,
+  keys: RotationKeys,
+  aad?: string,
+): { kind: CipherKind; previousPlain: string | null; legacyPlain: string | null } {
+  if (!value) return { kind: "empty", previousPlain: null, legacyPlain: null };
+  const currentPlain = decryptWithKey(value, keys.current, aad);
+  // `v1` (không AAD) giải được bằng khoá hiện tại: vẫn là "current" nhưng sẽ được nâng lên `v2` (T086).
+  if (currentPlain !== null) {
+    return { kind: "current", previousPlain: null, legacyPlain: payloadVersion(value) === "v1" ? currentPlain : null };
+  }
+  const plain = decryptWithKey(value, keys.previous, aad);
+  if (plain !== null) return { kind: "previous", previousPlain: plain, legacyPlain: null };
+  return { kind: "undecryptable", previousPlain: null, legacyPlain: null };
 }
 
-export function classify(value: string | null, keys: RotationKeys): CipherKind {
-  return classifyValue(value, keys).kind;
+/**
+ * `aad` là AAD của ô đang xét (`tokenAad` theo tài khoản + cột): giá trị `v2` chỉ giải được khi đúng AAD, giá trị
+ * `v1` cũ bỏ qua nó. Thiếu `aad` thì `v2` coi như không giải mã được.
+ */
+export function classify(value: string | null, keys: RotationKeys, aad?: string): CipherKind {
+  return classifyValue(value, keys, aad).kind;
+}
+
+/** AAD của một ô token trong bảng Account (cùng định nghĩa với `crypto.ts`: userId + provider + providerAccountId + cột). */
+export function columnAad(row: Pick<AccountRow, "userId" | "provider" | "providerAccountId">, column: TokenColumn): string {
+  return tokenAad({ userId: row.userId, provider: row.provider, providerAccountId: row.providerAccountId, column });
 }
 
 /** Phân loại ba cột của một dòng; giữ plaintext của các cột khoá cũ để mã hoá lại. */
 export function classifyRow(
   row: AccountRow,
   keys: RotationKeys,
-): { kinds: Record<TokenColumn, CipherKind>; previousPlain: Partial<Record<TokenColumn, string>> } {
+): {
+  kinds: Record<TokenColumn, CipherKind>;
+  previousPlain: Partial<Record<TokenColumn, string>>;
+  legacyPlain: Partial<Record<TokenColumn, string>>;
+} {
   const kinds: Record<TokenColumn, CipherKind> = {
     access_token: "empty",
     refresh_token: "empty",
     id_token: "empty",
   };
   const previousPlain: Partial<Record<TokenColumn, string>> = {};
+  const legacyPlain: Partial<Record<TokenColumn, string>> = {};
   for (const column of TOKEN_COLUMNS) {
-    const result = classifyValue(row[column], keys);
+    const result = classifyValue(row[column], keys, columnAad(row, column));
     kinds[column] = result.kind;
     if (result.previousPlain !== null) previousPlain[column] = result.previousPlain;
+    if (result.legacyPlain !== null) legacyPlain[column] = result.legacyPlain;
   }
-  return { kinds, previousPlain };
+  return { kinds, previousPlain, legacyPlain };
 }
 
 /** Luôn trả `kinds`; `plan` là `null` nếu dòng không có cột nào cần đổi. */
 export function planRow(
   row: AccountRow,
   keys: RotationKeys,
-): { kinds: Record<TokenColumn, CipherKind>; plan: RowPlan | null } {
-  const { kinds, previousPlain } = classifyRow(row, keys);
+): { kinds: Record<TokenColumn, CipherKind>; plan: RowPlan | null; legacyColumns: number } {
+  const { kinds, previousPlain, legacyPlain } = classifyRow(row, keys);
   const where: Partial<Record<TokenColumn, string>> = {};
   const data: Partial<Record<TokenColumn, string>> = {};
   for (const column of TOKEN_COLUMNS) {
-    const plain = previousPlain[column];
+    // Khoá cũ → mã hoá lại bằng khoá mới; `v1` khoá hiện tại → nâng lên `v2` (cùng khoá). Cả hai ghi `v2`.
+    const plain = previousPlain[column] ?? legacyPlain[column];
     const old = row[column];
     if (plain === undefined || !old) continue;
     where[column] = old;
-    data[column] = encryptWithKey(plain, keys.current);
+    // Luôn ghi `v2` gắn AAD của ô này (T086), kể cả khi giá trị cũ là `v1`.
+    data[column] = encryptWithKey(plain, keys.current, columnAad(row, column));
   }
-  if (Object.keys(data).length === 0) return { kinds, plan: null };
+  const legacyColumns = Object.keys(legacyPlain).length;
+  if (Object.keys(data).length === 0) return { kinds, plan: null, legacyColumns };
   const key = { provider: row.provider, providerAccountId: row.providerAccountId };
-  return { kinds, plan: { key, where, data } };
+  return { kinds, plan: { key, where, data }, legacyColumns };
 }
 
 function emptyCounts(): Record<TokenColumn, Record<CipherKind, number>> {
@@ -211,9 +274,12 @@ export async function rotateAccounts(
   let failed = 0;
   let previousTotal = 0;
   let previousWritten = 0;
+  let legacyTotal = 0;
+  let legacyWritten = 0;
 
   for (const row of rows) {
-    const { kinds, plan } = planRow(row, keys);
+    const { kinds, plan, legacyColumns } = planRow(row, keys);
+    legacyTotal += legacyColumns;
     for (const column of TOKEN_COLUMNS) {
       counts[column][kinds[column]] += 1;
       if (kinds[column] === "previous") previousTotal += 1;
@@ -225,7 +291,8 @@ export async function rotateAccounts(
       const affected = await options.updateRow({ ...plan.key, ...plan.where }, plan.data);
       if (affected > 0) {
         written += 1;
-        previousWritten += Object.keys(plan.data).length;
+        previousWritten += Object.keys(plan.data).length - legacyColumns;
+        legacyWritten += legacyColumns;
       } else {
         skippedConcurrent += 1;
       }
@@ -245,20 +312,71 @@ export async function rotateAccounts(
     failed,
     errorLabels,
     remainingPrevious: previousTotal - previousWritten,
+    remainingLegacy: legacyTotal - legacyWritten,
   };
 }
 
-/** Đọc bảng Account rồi chạy `rotateAccounts`, ghi bằng `updateMany` có điều kiện. */
+/** Cộng hai bản tóm tắt (các lượt đọc theo lô). */
+function mergeSummaries(a: RotationSummary, b: RotationSummary): RotationSummary {
+  const counts = emptyCounts();
+  const errorLabels: Record<string, number> = { ...a.errorLabels };
+  for (const [label, n] of Object.entries(b.errorLabels)) errorLabels[label] = (errorLabels[label] ?? 0) + n;
+  for (const column of TOKEN_COLUMNS) {
+    for (const kind of CIPHER_KINDS) counts[column][kind] = a.counts[column][kind] + b.counts[column][kind];
+  }
+  return {
+    totalRows: a.totalRows + b.totalRows,
+    rowsToRotate: a.rowsToRotate + b.rowsToRotate,
+    counts,
+    written: a.written + b.written,
+    skippedConcurrent: a.skippedConcurrent + b.skippedConcurrent,
+    failed: a.failed + b.failed,
+    errorLabels,
+    remainingPrevious: a.remainingPrevious + b.remainingPrevious,
+    remainingLegacy: a.remainingLegacy + b.remainingLegacy,
+  };
+}
+
+/**
+ * Điều kiện "sau dòng `last`" theo thứ tự `ACCOUNT_ORDER` (keyset): dùng `where` thay vì `cursor` vì `cursor`
+ * trả mảng rỗng khi chính dòng con trỏ bị xoá giữa hai lô, làm vòng lặp dừng sớm và bỏ sót phần còn lại.
+ */
+function afterKey(last: AccountKey): Prisma.AccountWhereInput {
+  return {
+    OR: [
+      { provider: { gt: last.provider } },
+      { provider: last.provider, providerAccountId: { gt: last.providerAccountId } },
+    ],
+  };
+}
+
+/**
+ * Đọc bảng Account theo lô `ACCOUNT_BATCH_SIZE` dòng (keyset theo khoá chính, sắp theo provider rồi
+ * providerAccountId) và chạy `rotateAccounts` từng lô, ghi bằng `updateMany` có điều kiện; trả tổng các lô.
+ * Khoá chính không đổi khi ghi, và dòng bị xoá giữa chừng không làm lệch lô sau.
+ */
 export async function rotateAccountTable(
   table: AccountTable,
   keys: RotationKeys,
   options: { apply: boolean },
 ): Promise<RotationSummary> {
-  const rows = await table.findMany({ select: ACCOUNT_SELECT });
-  return rotateAccounts(rows, keys, {
-    apply: options.apply,
-    updateRow: async (where, data) => (await table.updateMany({ where, data })).count,
-  });
+  const updateRow: UpdateRow = async (where, data) => (await table.updateMany({ where, data })).count;
+  let summary = await rotateAccounts([], keys, { apply: options.apply, updateRow });
+  let last: AccountKey | undefined;
+  for (;;) {
+    const rows = await table.findMany({
+      select: ACCOUNT_SELECT,
+      orderBy: ACCOUNT_ORDER,
+      take: ACCOUNT_BATCH_SIZE,
+      ...(last ? { where: afterKey(last) } : {}),
+    });
+    if (rows.length === 0) break;
+    summary = mergeSummaries(summary, await rotateAccounts(rows, keys, { apply: options.apply, updateRow }));
+    const tail = rows[rows.length - 1]!;
+    last = { provider: tail.provider, providerAccountId: tail.providerAccountId };
+    if (rows.length < ACCOUNT_BATCH_SIZE) break;
+  }
+  return summary;
 }
 
 function undecryptableTotal(summary: RotationSummary): number {
@@ -268,11 +386,24 @@ function undecryptableTotal(summary: RotationSummary): number {
 /** 0: xong sạch. 2: còn việc hoặc cần chú ý (người chạy không được bỏ khoá cũ). */
 export function rotationExitCode(summary: RotationSummary): 0 | 2 {
   if (undecryptableTotal(summary) > 0 || summary.skippedConcurrent > 0 || summary.failed > 0) return 2;
-  return summary.remainingPrevious > 0 ? 2 : 0;
+  return summary.remainingPrevious > 0 || summary.remainingLegacy > 0 ? 2 : 0;
 }
 
 const CAN_REMOVE_PREVIOUS =
   "Không còn giá trị nào dùng khoá cũ: có thể bỏ TOKEN_ENCRYPTION_KEY_PREVIOUS rồi redeploy.";
+
+const CAN_REJECT_LEGACY =
+  "Không còn giá trị v1: có thể đặt TOKEN_REJECT_LEGACY_V1=1 rồi redeploy để app ngừng nhận định dạng cũ.";
+
+/** Dòng gợi ý về `v1` còn lại. */
+function legacyHint(summary: RotationSummary, apply: boolean): string {
+  if (summary.remainingLegacy > 0) {
+    return apply
+      ? `Còn ${summary.remainingLegacy} giá trị v1: hãy chạy lại script.`
+      : `Còn ${summary.remainingLegacy} giá trị v1: chạy với --apply --expect-host=<hostname> để nâng lên v2.`;
+  }
+  return CAN_REJECT_LEGACY;
+}
 
 const KIND_LABELS: Record<CipherKind, string> = {
   current: "khoá mới",
@@ -291,7 +422,9 @@ export function formatSummary(summary: RotationSummary, options: { apply: boolea
     const parts = CIPHER_KINDS.map((kind) => `${KIND_LABELS[kind]}: ${summary.counts[column][kind]}`);
     lines.push(`  ${column} -> ${parts.join(", ")}`);
   }
-  lines.push(`Số dòng cần mã hoá lại bằng khoá mới: ${summary.rowsToRotate}`);
+  lines.push(`Số dòng cần mã hoá lại (khoá cũ → khoá mới, hoặc nâng v1 → v2): ${summary.rowsToRotate}`);
+  lines.push(`Giá trị còn định dạng v1 (không AAD) sau lần chạy này: ${summary.remainingLegacy}`);
+  lines.push(legacyHint(summary, options.apply));
 
   const undecryptable = undecryptableTotal(summary);
   if (undecryptable > 0) {
