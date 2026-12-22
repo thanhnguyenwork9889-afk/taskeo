@@ -30,6 +30,18 @@ function truncateCodePoints(text: string, max: number): string {
 }
 
 /**
+ * Ghép `prefix` + `name` thành một câu không vượt `ACTIVITY_MESSAGE_MAX` code point: tên quá dài thì cắt ở
+ * **tên** và thêm "…", để phần đầu câu ("Liên kết …") luôn còn và người đọc thấy tên bị cắt. Nếu để quá dài,
+ * lúc đọc (`messageFromMeta`) câu bị cắt đuôi im lặng, không dấu hiệu. Tên giữ nguyên, không trim.
+ */
+export function fitActivityMessage(prefix: string, name: string): string {
+  const room = ACTIVITY_MESSAGE_MAX - Array.from(prefix).length;
+  const codePoints = Array.from(name);
+  if (codePoints.length <= room) return `${prefix}${name}`;
+  return `${prefix}${codePoints.slice(0, Math.max(0, room - 1)).join("")}…`;
+}
+
+/**
  * Lấy `meta.message` nếu meta là object (không phải mảng) và message là chuỗi có nội dung,
  * cắt còn tối đa `ACTIVITY_MESSAGE_MAX` ký tự.
  */
