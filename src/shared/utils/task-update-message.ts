@@ -1,5 +1,6 @@
 import { ACTIVITY_MESSAGE, PRIORITY_LABEL, STATUS_LABEL } from "@/shared/constants/labels";
 import type { Task } from "@/shared/types/types";
+import { fitActivityMessage } from "@/shared/utils/activity-record";
 
 export type TaskUpdateMessageChanges = Partial<
   Pick<Task, "title" | "description" | "status" | "priority" | "dueDate" | "projectId">
@@ -53,12 +54,12 @@ export const TASK_CALENDAR_ACTIVITY_MESSAGE = {
   disabled: "Tắt đồng bộ lịch",
 } as const;
 
-/** Câu `task_updated` khi liên kết một file vào công việc; tên giữ nguyên, không trim. */
+/** Câu `task_updated` khi liên kết một file vào công việc; tên giữ nguyên, không trim, quá dài thì cắt tên + "…". */
 export function taskFileLinkMessage(name: string): string {
-  return `Liên kết ${name}`;
+  return fitActivityMessage("Liên kết ", name);
 }
 
-/** Câu `task_updated` khi bỏ liên kết một file khỏi công việc; tên giữ nguyên, không trim. */
+/** Câu `task_updated` khi bỏ liên kết một file khỏi công việc; tên giữ nguyên, không trim, quá dài thì cắt tên + "…". */
 export function taskFileUnlinkMessage(name: string): string {
-  return `Bỏ liên kết ${name}`;
+  return fitActivityMessage("Bỏ liên kết ", name);
 }

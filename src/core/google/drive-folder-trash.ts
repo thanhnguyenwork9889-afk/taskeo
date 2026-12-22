@@ -116,9 +116,11 @@ async function ensureUsable(
  * `ok`: dùng được (còn sống hoặc vừa khôi phục, kể cả thư mục con bị trash theo cha: Drive chuyển
  * nó ra gốc "Drive của tôi") · `gone`: 404, hoặc (phòng hờ, chưa gặp thật) khôi phục xong vẫn
  * `trashed: true` · `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi ·
- * `error`: lỗi khác hoặc quá hạn.
+ * `error`: lỗi khác hoặc quá hạn (chưa biết thư mục có đang trong thùng rác không) ·
+ * `restore_failed`: **biết** thư mục đang trong thùng rác nhưng khôi phục (`update`) lỗi / quá hạn, nên
+ * ghi file vào nó sẽ thành file vô hình (T126).
  */
-export type FolderUsability = "ok" | "gone" | "not_connected" | "error";
+export type FolderUsability = "ok" | "gone" | "not_connected" | "error" | "restore_failed";
 
 /**
  * Bọc `ensureDriveFolderUsable` theo user, best-effort như `drive-provision.ts`:
@@ -128,7 +130,7 @@ export type FolderUsability = "ok" | "gone" | "not_connected" | "error";
  *   huỷ request đang bay.
  * - Chưa kết nối / thiếu scope / token bị thu hồi → `"not_connected"`, không log.
  * - Lỗi khác / quá hạn → `"error"` và log đúng một dòng `{ userId, step, ...driveErrorLogFields }`
- *   (`step`: `"get"`, `"untrash"` hoặc `"reparent"`). Không log `message` / URL / header / token / id thư mục.
+ *   (`step`: `"get"`, `"untrash"` hoặc `"reparent"`); riêng lỗi ở bước `"untrash"` → `"restore_failed"`. Không log `message` / URL / header / token / id thư mục.
  *
  * Không bao giờ ném.
  */
@@ -138,7 +140,8 @@ export async function checkDriveFolderUsable(
   deps: DriveProvisionDeps = defaultDeps,
   expectedParent?: ExpectedParent,
 ): Promise<FolderUsability> {
-  let step: "get" | "untrash" | "reparent" = "get";
+  // Object thay cho biến `let`: các closure gán `phase.step`, còn TypeScript không thu hẹp kiểu thành "get".
+  const phase: { step: "get" | "untrash" | "reparent" } = { step: "get" };
   const outcome = await runWithDeadline<FolderUsability>(
     async (signal) => {
       if (!(await deps.hasDriveScope(userId))) return "not_connected";
@@ -149,11 +152,11 @@ export async function checkDriveFolderUsable(
         folderId,
         signal,
         () => {
-          step = "untrash";
+          phase.step = "untrash";
         },
         expectedParent,
         () => {
-          step = "reparent";
+          phase.step = "reparent";
         },
       );
     },
@@ -162,6 +165,6 @@ export async function checkDriveFolderUsable(
   );
   if (outcome.ok) return outcome.value;
   if (isSilentDriveError(classifyDriveError(outcome.error).kind)) return "not_connected";
-  console.error(LOG_MESSAGE, { userId, step, ...driveErrorLogFields(outcome.error) });
-  return "error";
+  console.error(LOG_MESSAGE, { userId, step: phase.step, ...driveErrorLogFields(outcome.error) });
+  return phase.step === "untrash" ? "restore_failed" : "error";
 }

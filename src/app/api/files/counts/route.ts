@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -26,7 +26,6 @@ const limiter = createSlidingWindowLimiter({
 // `@/modules/docs/server` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
 // code Google phía server.
 
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const DRIVE_ERROR_MESSAGE = "Không tải được tài liệu từ Google Drive, vui lòng thử lại sau";
 
 /**

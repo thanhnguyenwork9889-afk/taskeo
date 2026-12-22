@@ -55,7 +55,6 @@ describe("bảng hạn theo route gọi Google", () => {
       "DELETE /api/tasks/[id]": 5_000,
       "POST /api/spaces": 10_000,
       "PATCH /api/spaces/[id]": 10_000,
-      "DELETE /api/spaces/[id]": 18_000,
       "POST /api/spaces/[id]/projects": 20_000,
       "PATCH /api/projects/[id]": 10_000,
     });
@@ -79,7 +78,6 @@ describe("bảng hạn theo route gọi Google", () => {
       "DELETE /api/tasks/[id]": 30_000,
       "POST /api/spaces": 30_000,
       "PATCH /api/spaces/[id]": 30_000,
-      "DELETE /api/spaces/[id]": 30_000,
       "POST /api/spaces/[id]/projects": 30_000,
       "PATCH /api/projects/[id]": 30_000,
     });
@@ -100,7 +98,7 @@ describe("bảng hạn theo route gọi Google", () => {
   it("route ghi workspace: client = hạn ghi workspace, server ≤ 20 s", () => {
     const writes = ROUTE_KEYS.filter((key) => WORKSPACE_WRITE_ROUTE.test(key));
 
-    expect(writes).toHaveLength(9);
+    expect(writes).toHaveLength(8);
     for (const key of writes) {
       expect(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS[key], key).toBe(WORKSPACE_WRITE_TIMEOUT_MS);
       expect(GOOGLE_ROUTE_DEADLINE_MS[key], key).toBeLessThanOrEqual(20_000);

@@ -95,6 +95,7 @@ describe("useUnlinkDriveFile (T037)", () => {
   it.each<[string, string, FetchHandler, QueryKey]>([
     ["thành công", "drive-files", ok, DRIVE_FILES_QUERY_KEY],
     ["thành công", "search/files", ok, SEARCH_FILES_QUERY_KEY],
+    ["404", "drive-files", gone, DRIVE_FILES_QUERY_KEY],
     ["404", "search/files", gone, SEARCH_FILES_QUERY_KEY],
   ])("%s → pendingIds giữ id tới khi lượt làm mới %s resolve", async (_label, _keyLabel, handler, blockedKey) => {
     const { result, queryClient, notify } = setup(handler);

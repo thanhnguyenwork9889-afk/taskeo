@@ -1,3 +1,4 @@
+import { hashKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { driveFilesQueryKey } from "@/shared/constants/query-keys";
 import type { DriveFileCounts, DriveFileItem } from "@/shared/types/types";
@@ -37,12 +38,14 @@ describe("scopedDriveFilesParams", () => {
     expect("spaceId" in params).toBe(false);
   });
 
-  it("hai lần gọi cho cùng phạm vi → cùng query key (thứ tự key ổn định)", () => {
-    const a = JSON.stringify(driveFilesQueryKey(scopedDriveFilesParams({ kind: "space", spaceId: "s" })));
-    const b = JSON.stringify(driveFilesQueryKey(scopedDriveFilesParams({ spaceId: "s", kind: "space" })));
-    expect(a).toBe(b);
-    expect(Object.keys(scopedDriveFilesParams(SPACE))).toEqual(["spaceId", "limit"]);
-    expect(Object.keys(scopedDriveFilesParams(PROJECT))).toEqual(["projectId", "limit"]);
+  // `hashKey` của TanStack sắp khoá object theo thứ tự chữ cái, nên so với bản viết tay ở thứ tự khác:
+  // đỏ nếu hàm thêm / bớt / đổi tên một tham số (khi đó danh sách và số đếm không còn chung khoá làm mới).
+  it("khoá query của phạm vi khớp đúng { spaceId | projectId, limit } viết tay ở thứ tự khác", () => {
+    const key = (scope: DriveFileScope) => hashKey(driveFilesQueryKey(scopedDriveFilesParams(scope)));
+    expect(key(SPACE)).toBe(hashKey(driveFilesQueryKey({ limit: 100, spaceId: "space-1" })));
+    expect(key(PROJECT)).toBe(hashKey(driveFilesQueryKey({ limit: 100, projectId: "project-1" })));
+    expect(key(SPACE)).not.toBe(key({ kind: "space", spaceId: "space-2" }));
+    expect(key(SPACE)).not.toBe(key(PROJECT));
   });
 
   it("không sửa object phạm vi đầu vào", () => {

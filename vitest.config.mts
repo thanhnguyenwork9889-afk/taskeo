@@ -28,7 +28,8 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "node", include: ["src/**/*.test.ts"], environment: "node" },
+        // `scripts/**/*.test.mjs`: test cho script Node chạy ở build / vận hành (T126), cùng môi trường node.
+        test: { name: "node", include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"], environment: "node" },
       },
       {
         extends: true,

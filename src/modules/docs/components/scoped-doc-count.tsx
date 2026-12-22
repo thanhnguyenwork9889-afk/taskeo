@@ -4,9 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { driveFileCountsQueryOptions } from "../services/drive-file-counts-api";
-import { scopedCountLabel, type DriveFileScope } from "../services/scoped-drive-files-state";
-
-const NO_COUNT = "–";
+import { NO_COUNT, scopedCountLabel, type DriveFileScope } from "../services/scoped-drive-files-state";
 
 interface ScopedDocCountProps {
   scope: DriveFileScope;

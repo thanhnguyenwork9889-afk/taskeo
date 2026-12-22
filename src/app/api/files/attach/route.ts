@@ -1,4 +1,4 @@
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
 import type { AttachFileResponse } from "@/shared/types/types";
 import { attachFileInputSchema } from "@/shared/schemas/validation";
 import { getApiUserId } from "@/core/auth/session";
@@ -21,7 +21,6 @@ import {
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
-const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 const INVALID_TARGET_MESSAGE =
   "File này không mở được bằng Taskeo hoặc không phải Google Docs / Sheets / Slides";
 const ALREADY_ATTACHED_MESSAGE = "File này đã được gắn vào đây rồi";

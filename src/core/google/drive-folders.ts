@@ -13,6 +13,22 @@ export type TaskeoAppProperties =
   | { taskeoRole: "space"; taskeoSpaceId: string }
   | { taskeoRole: "project"; taskeoProjectId: string };
 
+type TaskeoAppPropertyKey = TaskeoAppProperties extends infer Variant
+  ? Variant extends unknown
+    ? keyof Variant
+    : never
+  : never;
+
+/**
+ * `appProperties` để **xoá** mọi khoá Taskeo trên một thư mục (Drive v3 xoá khoá khi đặt `null`). Kiểu
+ * `Schema$File.appProperties` chỉ cho giá trị chuỗi, nên có một chỗ ép kiểu duy nhất ở đây; `Record` đủ khoá
+ * `TaskeoAppProperties` buộc thêm khoá mới vào đây (nếu không thì lỗi biên dịch), nên không sót khoá khi gỡ.
+ */
+export function clearedTaskeoAppProperties(): drive_v3.Schema$File["appProperties"] {
+  const cleared: Record<TaskeoAppPropertyKey, null> = { taskeoRole: null, taskeoSpaceId: null, taskeoProjectId: null };
+  return cleared as unknown as drive_v3.Schema$File["appProperties"];
+}
+
 /**
  * Tuỳ chọn mỗi request. `signal` đi vào `MethodOptions` của googleapis (kế thừa `RequestInit`),
  * được gaxios 8 gộp với signal timeout của nó (`AbortSignal.any`) → huỷ request HTTP thật.

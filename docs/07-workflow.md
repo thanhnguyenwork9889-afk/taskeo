@@ -60,8 +60,10 @@ Khi nhiệm vụ đổi kiến trúc, API, biến môi trường hay scope Googl
 
 | Project | File | Môi trường | Dành cho |
 |---|---|---|---|
-| `node` | `src/**/*.test.ts` | `node` | Logic thuần: `services/`, `shared/utils/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
+| `node` | `src/**/*.test.ts`, `scripts/**/*.test.mjs` | `node` | Logic thuần: `services/`, `shared/utils/`, hàm chọn trạng thái, parser, schema, hàm truy vấn và API route (có mock) |
 | `jsdom` | `src/**/*.test.tsx` | `jsdom` | Component và hook: phần **nối dây**, bàn phím, focus, trạng thái tải / lỗi / lời mời |
+
+`scripts/**/*.test.mjs` (T126) là test của script Node chạy ở build / vận hành (`check-migrations`, `vercel-build-steps`): cùng project `node`; phần I/O của script được tách thành hàm nhận phụ thuộc để test được mà không chạy `main()`.
 
 Quy tắc viết test:
 
@@ -88,6 +90,10 @@ Quy tắc viết test:
   `.test.tsx` xanh là bằng chứng cho lớp đã bị mock.
 - Đường lỗi trong test chỉ dùng **401 / 403**. Nhiều query đặt `retry` ở *từng query* nên
   `retry: false` của `QueryClient` không thắng, và 500 sẽ bị retry làm test chập chờn.
+  **Ngoại lệ có chủ đích (T126):** *mutation* (không có `retry` mặc định) được dùng **404** cho đường lỗi
+  "đã bị gỡ ở nơi khác" (vd. bỏ gắn lối tắt, `use-unlink-drive-file.hook.test.tsx`), vì 404 là mã thật của
+  nhánh đó và 401 / 403 không đi vào nhánh ấy. Query đọc vẫn chỉ dùng 401 / 403; ca cần lỗi máy chủ (nút
+  Thử lại) phải nêu lý do ngay tại test, như `scoped-drive-files.hook.test.tsx`.
 - Không dùng `vi.useFakeTimers()` chung với `@testing-library/user-event` v14.
 
 **Một test chỉ có giá trị khi nó đỏ được.** Khi viết test cho một bản sửa, hãy **tạm phá lại chỗ vừa

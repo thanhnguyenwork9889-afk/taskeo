@@ -4,7 +4,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { notFound, useParams } from "next/navigation";
 import { Clock, ExternalLink, FileText, FolderOpen, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { DriveFilesSkeleton, FileRow, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
+import { DriveFilesSkeleton, FileRow, SCOPED_FILES_SKELETON_ROWS, ScopedDocCount, ScopedDriveFiles } from "@/modules/docs";
 
 import { TaskListRow } from "@/modules/tasks";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
@@ -30,13 +30,23 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
 interface StatCardProps {
   label: string;
   /** Số → đệm 2 chữ số ("03"); nội dung khác (số đếm Drive "–" / "12" / "100+") hiện nguyên. */
-  value: number | ReactNode;
+  value: ReactNode;
   note: string;
   icon: LucideIcon;
   style: string;
 }
 
-const statValue = (value: number | ReactNode) => (typeof value === "number" ? String(value).padStart(2, "0") : value);
+/** Số đếm ở thẻ thống kê: đệm 2 chữ số ("03"). */
+const padCount = (count: number) => String(count).padStart(2, "0");
+
+const statValue = (value: ReactNode) => (typeof value === "number" ? padCount(value) : value);
+
+/** Badge số ở từng tab: hai tab đầu luôn là số; tab Tài liệu có thể là số đếm Drive ("–" / "12" / "100+"). */
+interface TabCounts {
+  projects: number;
+  tasks: number;
+  docs: ReactNode;
+}
 
 function StatCard({ label, value, note, icon: Icon, style }: StatCardProps) {
   return (
@@ -159,7 +169,7 @@ export function SpaceDetail() {
     tasks: tasks.filter((t) => t.spaceId === space.id),
     files: files.filter((f) => f.spaceId === space.id),
   };
-  const counts: Record<Tab, ReactNode> = {
+  const counts: TabCounts = {
     projects: content.projects.length,
     tasks: content.tasks.length,
     docs: <ScopedDocCount scope={{ kind: "space", spaceId: space.id }} demo={content.files.length} />,
@@ -193,12 +203,12 @@ function SpaceStats({ spaceId, projects, tasks, files }: SpaceContent) {
       <StatCard label="Dự án đang chạy" value={projects.filter((p) => p.status === "ACTIVE").length} note={`${projects.length} dự án trong không gian`} icon={FolderOpen} style="bg-brand-soft text-brand" />
       <StatCard label="Công việc mở" value={tasks.filter((t) => t.status !== "DONE").length} note="Cùng tiến về phía trước" icon={ListChecks} style="bg-blue-50 text-blue-700" />
       <StatCard label="Quá hạn" value={tasks.filter((t) => isOverdue(t, today)).length} note="Cần ưu tiên xử lý" icon={Clock} style="bg-red-50 text-red-700" />
-      <StatCard label="Tài liệu" value={<ScopedDocCount scope={{ kind: "space", spaceId }} demo={statValue(files.length)} />} note="Ý tưởng và tài nguyên chung" icon={FileText} style="bg-emerald-50 text-emerald-700" />
+      <StatCard label="Tài liệu" value={<ScopedDocCount scope={{ kind: "space", spaceId }} demo={padCount(files.length)} />} note="Ý tưởng và tài nguyên chung" icon={FileText} style="bg-emerald-50 text-emerald-700" />
     </section>
   );
 }
 
-function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: Record<Tab, ReactNode>; onSelect: (tab: Tab) => void }) {
+function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: TabCounts; onSelect: (tab: Tab) => void }) {
   return (
     <div role="tablist" aria-label="Nội dung không gian" className="flex gap-6 overflow-x-auto border-b border-[#E6E2EE]">
       {TABS.map((item) => (
@@ -284,7 +294,7 @@ function DocsPanel(props: SpaceContent) {
   const fallback = (
     <div className={docsCard}>
       <SectionHeading title={DOCS_TITLE} />
-      <DriveFilesSkeleton rows={3} />
+      <DriveFilesSkeleton rows={SCOPED_FILES_SKELETON_ROWS} />
     </div>
   );
   return (

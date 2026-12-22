@@ -16,7 +16,8 @@
 // không chạy). Tiến trình con bị kill bởi signal → 1.
 //
 // Logic nằm ở src/core/ops/vercel-build-plan.mts (chọn bước, dừng ở bước lỗi) và
-// src/core/ops/migration-safety.mts (qua scripts/check-migrations.mjs); file này chỉ làm I/O.
+// src/core/ops/migration-safety.mts (qua scripts/check-migrations.mjs); ánh xạ bước → hành động ở
+// scripts/vercel-build-steps.mjs (có test); file này chỉ làm I/O.
 //
 // An toàn: không in biến môi trường (chỉ VERCEL_ENV đã lọc); tiến trình con nhận env của Vercel và
 // tự in log của nó (stdio inherit).
@@ -25,6 +26,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describePlan, planBuild, runPlan } from "../src/core/ops/vercel-build-plan.mts";
 import { runMigrationCheck } from "./check-migrations.mjs";
+import { createStepRunner } from "./vercel-build-steps.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PRISMA_CLI = path.join(ROOT, "node_modules", "prisma", "build", "index.js");
@@ -39,18 +41,7 @@ function spawnNode(args) {
   return child.status ?? 1;
 }
 
-function runStep(step) {
-  switch (step) {
-    case "check-migrations":
-      return runMigrationCheck();
-    case "migrate-deploy":
-      return spawnNode([PRISMA_CLI, "migrate", "deploy"]);
-    case "next-build":
-      return spawnNode([NEXT_CLI, "build"]);
-    default:
-      return 1;
-  }
-}
+const runStep = createStepRunner({ runMigrationCheck, spawnNode, prismaCli: PRISMA_CLI, nextCli: NEXT_CLI });
 
 async function main() {
   let steps;

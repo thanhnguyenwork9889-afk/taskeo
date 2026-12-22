@@ -76,7 +76,7 @@ Khi bản production mới đang deploy (và khi rollback), **code cũ chạy tr
 | mất dữ liệu | `DROP TABLE`, `DROP COLUMN`, `DROP TYPE`, `DROP SCHEMA`, mọi `DROP` khác ngoài danh sách *Không chặn* dưới (vd. `DROP SEQUENCE`, `DOMAIN`, `EXTENSION`, `VIEW`, `FUNCTION`, `PROCEDURE`, `OWNED`, `COLLATION`, `DROP ATTRIBUTE`; kèm `CASCADE` là xoá cả cột phụ thuộc), `TRUNCATE`, `DELETE FROM`, `MERGE … DELETE` |
 | phá code đang chạy | `RENAME` bảng, cột, kiểu, giá trị enum; `SET SCHEMA`; `ALTER COLUMN … TYPE` |
 | hỏng trên bảng có dữ liệu | `ALTER COLUMN … SET NOT NULL`, `ADD COLUMN … NOT NULL` không có `DEFAULT` (cột `SERIAL` có default ngầm, được phép) |
-| không kiểm được | SQL động: `EXECUTE` trong thân `$$ … $$` |
+| không kiểm được | SQL động: `EXECUTE` trong thân `$$ … $$` hoặc trong thân hàm / `DO` viết bằng chuỗi `'…'` / `E'…'` |
 
 Không chặn: `DROP INDEX`, `DROP CONSTRAINT`, `DROP DEFAULT`, `DROP NOT NULL`, `DROP TRIGGER` / `POLICY` / `IDENTITY` / `EXPRESSION`, đổi tên index / ràng buộc mang tên kiểu Prisma (`ALTER INDEX "…_idx|_key|_pkey|_fkey" RENAME`, `RENAME CONSTRAINT` — Prisma sinh khi đổi `map:`), `UPDATE` (bước chép dữ liệu), các lệnh tạo mới. Câu trong thân `DO $$ … $$` và thân `CREATE FUNCTION / PROCEDURE … AS $$ … $$` cũng được kiểm; chuỗi `$$ … $$` dùng làm giá trị thì không.
 
@@ -85,10 +85,10 @@ Bộ kiểm **không** bắt được lệnh hỏng vì dữ liệu có sẵn: `
 Bước "xoá sau" là có chủ ý thì thêm vào `migration.sql` (lúc tạo migration, **trước** khi nó được áp ở đâu — sửa file đã áp làm lệch checksum của Prisma) một dòng:
 
 ```sql
--- taskeo:allow-destructive Xoá cột Task.legacyNote, code thôi dùng từ T0xx (đã release)
+-- taskeo:allow-destructive drop_column: Xoá cột Task.legacyNote, code thôi dùng từ T0xx (đã release)
 ```
 
-Lý do bắt buộc; dòng không có lý do vẫn bị chặn. Dòng phải là comment `--` thật, đứng đầu dòng (nằm trong `/* */`, chuỗi hay thân `$$` thì không tính). Một dòng đánh dấu cho qua **mọi** câu nguy hiểm trong file đó, nên tách việc xoá ra một migration riêng, chỉ chứa thứ cần xoá. Trước khi Merge PR release có migration như vậy, đọc lại SQL và chắc chắn bản production đang chạy không còn dùng thứ bị xoá.
+Cú pháp: `<loại>[, <loại>…]: <lý do>`. **Loại** là tên trong ngoặc của bảng trên, đúng như bộ kiểm in ra khi chặn (`drop_table`, `drop_column`, `drop_type`, `drop_schema`, `drop_other`, `truncate`, `delete`, `rename`, `alter_column_type`, `set_not_null`, `add_column_not_null`, `set_schema`, `dynamic_sql`); `all` thay cho danh sách là cho qua mọi loại (hạn chế dùng). Dòng đánh dấu chỉ cho qua **đúng các loại nêu tên** (T126): đánh dấu `drop_column` không cho qua một `DROP TABLE` khác trong cùng file. Có thể viết nhiều dòng, mỗi dòng một lý do. Thiếu loại, thiếu lý do, loại không có trong danh sách, hoặc cú pháp cũ chỉ có lý do → vẫn bị chặn ("sai cú pháp"); nêu thiếu loại → bị chặn kèm đúng các câu chưa được phép. Dòng phải là comment `--` thật, đứng đầu dòng (nằm trong `/* */`, chuỗi hay thân `$$` thì không tính). Dù đã nêu loại, vẫn nên tách việc xoá ra một migration riêng, chỉ chứa thứ cần xoá. Trước khi Merge PR release có migration như vậy, đọc lại SQL và chắc chắn bản production đang chạy không còn dùng thứ bị xoá.
 
 Branch `dev` dùng chung giữa mọi nhánh và worktree ở máy: migration phá dữ liệu hay `migrate reset` trên `dev` ảnh hưởng tất cả cùng lúc, và nhánh cũ có thể chạy với schema đã đổi.
 

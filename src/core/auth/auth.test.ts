@@ -56,3 +56,15 @@ describe("redirect proxy của Auth.js", () => {
     expect(config.redirectProxyUrl).toBe("");
   });
 });
+
+describe("cookie phiên của Auth.js", () => {
+  // `proxy.ts` và `guardSignIn` đọc tên cookie từ `AUTH_SESSION_COOKIE_NAMES` (khoá với `defaultCookies` ở
+  // auth-cookies.test.ts). Khai `cookies` / `useSecureCookies` ở đây sẽ đổi tên cookie mà hai nơi kia không biết:
+  // proxy thấy "chưa đăng nhập", guard thấy "không có phiên" (cho qua). Nên cấm khai, hoặc phải sửa cả hai.
+  it("không khai cookies / useSecureCookies tuỳ biến", async () => {
+    const { config } = await loadAuthConfig();
+
+    expect(config).not.toHaveProperty("cookies");
+    expect(config).not.toHaveProperty("useSecureCookies");
+  });
+});

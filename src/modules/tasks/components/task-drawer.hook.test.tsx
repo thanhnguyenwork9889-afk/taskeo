@@ -705,12 +705,8 @@ describe("TaskDrawer · configured · lịch", () => {
 const TASK_2 = { ...TASK, id: "t2", title: "Chốt ngân sách", dueDate: "2026-12-20" };
 const LINKED_T2: TaskFileItem = { ...LINKED, driveFileId: "drivefile_0009", name: "Ngân sách 2027", url: null };
 
-function duplicateKeyErrors(spy: { mock: { calls: unknown[][] } }) {
-  return spy.mock.calls.filter((args) => args.some((a) => typeof a === "string" && a.includes("same key")));
-}
-
 describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
-  it("render drawer configured không có console.error trùng key", async () => {
+  it("render drawer configured không có console.error nào (gồm cảnh báo trùng key)", async () => {
     const errors = vi.spyOn(console, "error");
     try {
       const server = fakeServer(() => undefined);
@@ -719,7 +715,8 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
 
       expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
       expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
-      expect(duplicateKeyErrors(errors)).toEqual([]);
+      // Không dò câu chữ của React (đổi câu thì test xanh giả, T126 · R7): mọi `console.error` đều là lỗi ở drawer này.
+      expect(errors.mock.calls).toEqual([]);
     } finally {
       errors.mockRestore();
     }
@@ -748,7 +745,8 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
       expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
       expect(screen.getByLabelText("Tên công việc")).toHaveValue("Chốt ngân sách");
-      expect(duplicateKeyErrors(errors)).toEqual([]);
+      // Không dò câu chữ của React (đổi câu thì test xanh giả, T126 · R7): mọi `console.error` đều là lỗi ở drawer này.
+      expect(errors.mock.calls).toEqual([]);
     } finally {
       errors.mockRestore();
     }

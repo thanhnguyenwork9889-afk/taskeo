@@ -121,6 +121,26 @@ describe("ProjectDetail · Tài liệu dự án (configured)", () => {
     expect(headerCount()).toHaveTextContent(/^– tài liệu$/);
   });
 
+  it("danh sách 401 → câu hết phiên trong khối, không có nút Thử lại (T126)", async () => {
+    params.id = "p1";
+    stubApi(() => errorResponse(401, "unauthorized"));
+    await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
+
+    await screen.findByRole("heading", { name: "Tài liệu dự án" });
+    const alert = await within(docsSection()).findByRole("alert");
+    expect(alert).toHaveTextContent("Phiên đăng nhập đã hết hạn");
+    expect(within(alert).queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
+  });
+
+  it("danh sách 403 drive_not_connected → lời mời kết nối ngay trong khối (T126)", async () => {
+    params.id = "p1";
+    stubApi(() => errorResponse(403, "drive_not_connected"));
+    await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
+
+    await screen.findByRole("heading", { name: "Tài liệu dự án" });
+    expect(await within(docsSection()).findByText("Kết nối Google Drive để xem tài liệu")).toBeInTheDocument();
+  });
+
   it("nút Tạo / Gắn trong khối truyền spaceId + projectId", async () => {
     params.id = "p1";
     stubApi();

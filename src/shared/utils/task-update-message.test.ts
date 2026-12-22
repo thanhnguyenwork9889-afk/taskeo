@@ -8,6 +8,12 @@ import {
   type TaskUpdateMessageChanges,
 } from "./task-update-message";
 import type { Task } from "@/shared/types/types";
+import { ACTIVITY_MESSAGE_MAX, activityFromRecord } from "./activity-record";
+
+/** Câu sau khi đi qua đường đọc của server (`activityFromRecord`). */
+function messageAfterRead(message: string): string | undefined {
+  return activityFromRecord({ id: "a1", type: "task_updated", entityId: "t1", meta: { message }, createdAt: new Date(0) })?.message;
+}
 
 const GENERIC = ACTIVITY_MESSAGE.task_updated;
 
@@ -122,5 +128,33 @@ describe("taskFileLinkMessage / taskFileUnlinkMessage", () => {
   it("tên có khoảng trắng được giữ nguyên, không trim", () => {
     expect(taskFileLinkMessage("  Ghi chú  họp ")).toBe("Liên kết   Ghi chú  họp ");
     expect(taskFileUnlinkMessage("  Ghi chú  họp ")).toBe("Bỏ liên kết   Ghi chú  họp ");
+  });
+});
+
+describe("taskFileLinkMessage / taskFileUnlinkMessage · tên rất dài (T126)", () => {
+  const LONG = "Đ".repeat(200);
+
+  it.each([
+    ["liên kết", taskFileLinkMessage, "Liên kết "],
+    ["bỏ liên kết", taskFileUnlinkMessage, "Bỏ liên kết "],
+  ])("%s: tên 200 ký tự bị cắt ở tên, giữ phần đầu câu, kết thúc bằng …, đúng ACTIVITY_MESSAGE_MAX", (_label, build, prefix) => {
+    const message = build(LONG);
+
+    expect(Array.from(message)).toHaveLength(ACTIVITY_MESSAGE_MAX);
+    expect(message.startsWith(prefix)).toBe(true);
+    expect(message.endsWith("…")).toBe(true);
+    // Qua `activityFromRecord` (cắt đuôi ở 200) không mất thêm ký tự nào.
+    expect(messageAfterRead(message)).toBe(message);
+  });
+
+  it("tên vừa khít trần thì giữ nguyên, không thêm …", () => {
+    const fits = "a".repeat(ACTIVITY_MESSAGE_MAX - Array.from("Liên kết ").length);
+    expect(taskFileLinkMessage(fits)).toBe(`Liên kết ${fits}`);
+  });
+
+  it("không cắt đôi cặp surrogate (emoji)", () => {
+    const message = taskFileLinkMessage("😀".repeat(300));
+    expect(Array.from(message)).toHaveLength(ACTIVITY_MESSAGE_MAX);
+    expect(message).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 });

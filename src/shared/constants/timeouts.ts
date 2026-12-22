@@ -41,7 +41,6 @@ export const GOOGLE_ROUTE_DEADLINE_MS = {
   "DELETE /api/tasks/[id]": 5_000,
   "POST /api/spaces": 10_000,
   "PATCH /api/spaces/[id]": 10_000,
-  "DELETE /api/spaces/[id]": 18_000,
   "POST /api/spaces/[id]/projects": 20_000,
   "PATCH /api/projects/[id]": 10_000,
 } as const;
@@ -67,7 +66,6 @@ export const GOOGLE_ROUTE_CLIENT_TIMEOUT_MS = {
   "DELETE /api/tasks/[id]": WORKSPACE_WRITE_TIMEOUT_MS,
   "POST /api/spaces": WORKSPACE_WRITE_TIMEOUT_MS,
   "PATCH /api/spaces/[id]": WORKSPACE_WRITE_TIMEOUT_MS,
-  "DELETE /api/spaces/[id]": WORKSPACE_WRITE_TIMEOUT_MS,
   "POST /api/spaces/[id]/projects": WORKSPACE_WRITE_TIMEOUT_MS,
   "PATCH /api/projects/[id]": WORKSPACE_WRITE_TIMEOUT_MS,
 } as const satisfies Record<GoogleRouteKey, number>;
