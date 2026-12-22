@@ -354,7 +354,7 @@ describe("checkDriveFolderUsable", () => {
     expectSafeSingleLog({ userId: USER, step: "get", error: "GaxiosError", status: 403 });
   });
 
-  it("update 500 → error, log step untrash", async () => {
+  it("update 500 (khôi phục khỏi thùng rác lỗi) → restore_failed, log step untrash", async () => {
     const { drive } = fakeDrive(
       async () => ({ data: { id: FOLDER, trashed: true } }),
       async () => {
@@ -363,7 +363,7 @@ describe("checkDriveFolderUsable", () => {
     );
     const { deps } = fakeDeps(drive);
 
-    await expect(checkDriveFolderUsable(USER, FOLDER, deps)).resolves.toBe("error");
+    await expect(checkDriveFolderUsable(USER, FOLDER, deps)).resolves.toBe("restore_failed");
     expectSafeSingleLog({ userId: USER, step: "untrash", error: "GaxiosError", status: 500 });
   });
 

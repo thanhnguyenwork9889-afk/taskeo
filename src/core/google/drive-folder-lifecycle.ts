@@ -19,7 +19,7 @@ import {
   isDriveFileUnavailable,
   isSilentDriveError,
 } from "./drive-errors";
-import type { DriveFilesClient } from "./drive-folders";
+import { clearedTaskeoAppProperties, type DriveFilesClient } from "./drive-folders";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
 
 const LOG_MESSAGE = "[google/drive] Không đồng bộ được thư mục Drive";
@@ -104,16 +104,10 @@ export async function detachDriveFolder(
   { folderId, name, kind }: DriveFolderLifecycleInput,
   deps: DriveProvisionDeps = defaultDeps,
 ): Promise<void> {
-  // Kiểu `Schema$File.appProperties` chỉ cho giá trị chuỗi, nhưng Drive v3 nhận `null` để xoá khoá.
-  const appProperties = {
-    taskeoRole: null,
-    taskeoSpaceId: null,
-    taskeoProjectId: null,
-  } as unknown as drive_v3.Schema$File["appProperties"];
   await updateFolderBestEffort(
     userId,
     folderId,
-    { name: toDetachedDriveFolderName(name, kind), appProperties },
+    { name: toDetachedDriveFolderName(name, kind), appProperties: clearedTaskeoAppProperties() },
     "detach",
     deps,
   );

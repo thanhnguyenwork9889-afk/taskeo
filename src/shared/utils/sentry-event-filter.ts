@@ -41,6 +41,8 @@ const ROUTE_PATTERN = new RegExp(`^/(?:${ROUTE_SEGMENT}(?:/${ROUTE_SEGMENT}){0,1
 const AFTER_RESPONSE_CONTEXTS: ReadonlySet<string> = new Set([
   "Không xoá được token Google đã bị thu hồi",
   "Không dọn được thư mục Drive của dự án đã xoá",
+  "Không gỡ được thư mục Drive của không gian đã xoá",
+  "Không xoá được sự kiện lịch của không gian đã xoá",
 ]);
 /** `POST /api/tasks/[id]` (handleUnexpected). */
 const API_CONTEXT_PATTERN = new RegExp(`^(?:GET|POST|PUT|PATCH|DELETE) (?=/api/)/(?:${ROUTE_SEGMENT}/?){1,12}$`);
