@@ -83,6 +83,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T082 | [Đồng bộ tên file đã gắn khi đổi tên trên Drive (dòng T85)](T082-taskfile-name-sync.md) | `feat/T082-taskfile-name-sync` | done | |
 | T083 | [Nhãn "File gốc đã bị xoá" ở danh sách không lọc và file gắn vào công việc (dòng T118)](T083-target-missing-label.md) | `feat/T083-target-missing-label` | done | |
 | T084 | [Phân trang danh sách file Drive khi vượt 100 file (dòng T86)](T084-files-pagination.md) | `feat/T084-files-pagination` | done | |
+| T085 | [Đưa thư mục Drive khôi phục khỏi thùng rác về lại đúng thư mục cha (dòng T115)](T085-folder-restore-parent.md) | `fix/T085-folder-restore-parent` | done | |
 
 ## Việc chờ làm (backlog)
 

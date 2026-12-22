@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/core/db";
-import { checkDriveFolderUsable } from "@/core/google/drive-folder-trash";
+import { checkDriveFolderUsable, type ExpectedParent } from "@/core/google/drive-folder-trash";
 import { provisionProjectFolder, provisionSpaceFolder } from "@/core/google/drive-provision";
 
 /**
@@ -75,8 +75,8 @@ async function rereadDriveFolderId(
  * `"not_connected"` (chưa có scope, không gọi Google) và `"error"` (5xx / quá hạn / rate limit thoáng
  * qua, đã log) — fail-open, để lỗi tạm thời không làm mất thư mục hay biến lệnh ghi thành 502.
  */
-async function isStoredFolderGone(userId: string, folderId: string): Promise<boolean> {
-  return (await checkDriveFolderUsable(userId, folderId)) === "gone";
+async function isStoredFolderGone(userId: string, folderId: string, expectedParent: ExpectedParent): Promise<boolean> {
+  return (await checkDriveFolderUsable(userId, folderId, undefined, expectedParent)) === "gone";
 }
 
 /**
@@ -101,7 +101,7 @@ export async function ensureSpaceFolderId(
   const logContext = { userId, spaceId: space.id, ...log.context };
   const oldId = space.driveFolderId;
   if (oldId) {
-    if (!(await isStoredFolderGone(userId, oldId))) return oldId;
+    if (!(await isStoredFolderGone(userId, oldId, { kind: "root" }))) return oldId;
     await saveDriveFolderId(
       () =>
         prisma.space.updateMany({
@@ -158,7 +158,7 @@ export async function ensureProjectFolderId(
   if (!parentFolderId) return null;
   const oldId = project.driveFolderId;
   if (oldId) {
-    if (!(await isStoredFolderGone(userId, oldId))) return oldId;
+    if (!(await isStoredFolderGone(userId, oldId, { kind: "folder", id: parentFolderId }))) return oldId;
     await saveDriveFolderId(
       () =>
         prisma.project.updateMany({

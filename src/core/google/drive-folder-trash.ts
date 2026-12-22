@@ -4,12 +4,20 @@ import "server-only";
 // chỉ được import động trong `defaultDeps.getDrive`, sau khi đã thấy scope `drive.file`.
 import { runWithDeadline } from "./deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
-import type { DriveFilesClient, DriveRequestOptions } from "./drive-folders";
+import { ensureRootFolder, type DriveFilesClient, type DriveRequestOptions } from "./drive-folders";
 import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./drive-provision";
 
 const LOG_MESSAGE = "[google/drive] Không kiểm được thư mục Drive";
 const HTTP_NOT_FOUND = 404;
 const FOLDER_STATE_FIELDS = "id,trashed";
+const RESTORED_FOLDER_FIELDS = "id,trashed,parents";
+const REPARENT_FIELDS = "id";
+
+/**
+ * Thư mục cha đúng của thư mục vừa khôi phục (T085): thư mục gốc "Taskeo" của app (tìm, chưa có thì tạo)
+ * cho thư mục không gian, hoặc một thư mục cụ thể (thư mục không gian) cho thư mục dự án.
+ */
+export type ExpectedParent = { kind: "root" } | { kind: "folder"; id: string };
 
 /** Chỉ lỗi gaxios 404 (thư mục đã bị xoá vĩnh viễn / không tồn tại). 403 KHÔNG tính. */
 function isNotFound(error: unknown): boolean {
@@ -23,7 +31,9 @@ function isNotFound(error: unknown): boolean {
  * - `files.get(fields: "id,trashed")`: không nằm trong thùng rác → `"ok"`, không gọi `update`.
  * - Trong thùng rác → `files.update { trashed: false }` (xin lại `id,trashed`) → `"ok"`. Thư mục
  *   con bị trash theo cha cũng khôi phục được: Drive chuyển nó ra gốc "Drive của tôi" (nằm ngoài
- *   "Taskeo"), giữ id (kiểm tay T043). Phòng hờ (chưa gặp thật): phản hồi vẫn `trashed: true` →
+ *   "Taskeo"), giữ id (kiểm tay T043). Có `expectedParent` (T085) thì sau khi khôi phục đưa nó về lại đúng
+ *   thư mục cha (`addParents` / `removeParents`); đưa về không được → lỗi lan ra như mọi lỗi Drive (nơi gọi
+ *   fail-open dùng id cũ, thư mục vẫn dùng được, chỉ nằm sai chỗ). Phòng hờ (chưa gặp thật): phản hồi vẫn `trashed: true` →
  *   `"gone"` để nơi gọi tạo thư mục mới thay vì ghi vào thùng rác.
  * - `get` trả 404 → `"gone"`. Chỉ 404: 403 (rate limit / quyền) không đủ để kết luận thư mục mất,
  *   nên lan ra như mọi lỗi khác (kể cả lỗi của `update`) cho nơi gọi xử lý.
@@ -34,8 +44,41 @@ export async function ensureDriveFolderUsable(
   drive: DriveFilesClient,
   folderId: string,
   { signal }: DriveRequestOptions = {},
+  expectedParent?: ExpectedParent,
 ): Promise<"ok" | "gone"> {
-  return ensureUsable(drive, folderId, signal);
+  return ensureUsable(drive, folderId, signal, undefined, expectedParent);
+}
+
+/** Id thư mục cha đích; `kind: "root"` tìm / tạo thư mục gốc "Taskeo". */
+function expectedParentId(drive: DriveFilesClient, expected: ExpectedParent, signal: AbortSignal | undefined): Promise<string> {
+  return expected.kind === "folder" ? Promise.resolve(expected.id) : ensureRootFolder(drive, { signal });
+}
+
+/**
+ * Thư mục vừa khôi phục: nếu `parents` chưa có thư mục cha đúng thì chuyển nó vào đó và bỏ các cha cũ
+ * (thường là gốc "Drive của tôi" mà Drive đã đặt). Đã có cha đúng → không gọi `update`.
+ */
+async function reparentRestored(
+  drive: DriveFilesClient,
+  folderId: string,
+  parents: readonly string[],
+  expected: ExpectedParent,
+  signal: AbortSignal | undefined,
+  onReparent?: () => void,
+): Promise<void> {
+  onReparent?.();
+  const parentId = await expectedParentId(drive, expected, signal);
+  if (parents.includes(parentId)) return;
+  signal?.throwIfAborted();
+  await drive.files.update(
+    {
+      fileId: folderId,
+      addParents: parentId,
+      ...(parents.length > 0 && { removeParents: parents.join(",") }),
+      fields: REPARENT_FIELDS,
+    },
+    { signal },
+  );
 }
 
 /** Thân của `ensureDriveFolderUsable`; `onUntrash` báo cho nơi gọi biết sắp gọi `update` (để log `step`). */
@@ -44,6 +87,8 @@ async function ensureUsable(
   folderId: string,
   signal: AbortSignal | undefined,
   onUntrash?: () => void,
+  expectedParent?: ExpectedParent,
+  onReparent?: () => void,
 ): Promise<"ok" | "gone"> {
   signal?.throwIfAborted();
   let trashed: boolean;
@@ -59,10 +104,12 @@ async function ensureUsable(
   signal?.throwIfAborted();
   onUntrash?.();
   const { data } = await drive.files.update(
-    { fileId: folderId, requestBody: { trashed: false }, fields: FOLDER_STATE_FIELDS },
+    { fileId: folderId, requestBody: { trashed: false }, fields: expectedParent ? RESTORED_FOLDER_FIELDS : FOLDER_STATE_FIELDS },
     { signal },
   );
-  return data.trashed === true ? "gone" : "ok";
+  if (data.trashed === true) return "gone";
+  if (expectedParent) await reparentRestored(drive, folderId, data.parents ?? [], expectedParent, signal, onReparent);
+  return "ok";
 }
 
 /**
@@ -81,7 +128,7 @@ export type FolderUsability = "ok" | "gone" | "not_connected" | "error";
  *   huỷ request đang bay.
  * - Chưa kết nối / thiếu scope / token bị thu hồi → `"not_connected"`, không log.
  * - Lỗi khác / quá hạn → `"error"` và log đúng một dòng `{ userId, step, ...driveErrorLogFields }`
- *   (`step`: `"get"` hoặc `"untrash"`). Không log `message` / URL / header / token / id thư mục.
+ *   (`step`: `"get"`, `"untrash"` hoặc `"reparent"`). Không log `message` / URL / header / token / id thư mục.
  *
  * Không bao giờ ném.
  */
@@ -89,16 +136,26 @@ export async function checkDriveFolderUsable(
   userId: string,
   folderId: string,
   deps: DriveProvisionDeps = defaultDeps,
+  expectedParent?: ExpectedParent,
 ): Promise<FolderUsability> {
-  let step: "get" | "untrash" = "get";
+  let step: "get" | "untrash" | "reparent" = "get";
   const outcome = await runWithDeadline<FolderUsability>(
     async (signal) => {
       if (!(await deps.hasDriveScope(userId))) return "not_connected";
       signal.throwIfAborted();
       const drive = await deps.getDrive(userId);
-      return ensureUsable(drive, folderId, signal, () => {
-        step = "untrash";
-      });
+      return ensureUsable(
+        drive,
+        folderId,
+        signal,
+        () => {
+          step = "untrash";
+        },
+        expectedParent,
+        () => {
+          step = "reparent";
+        },
+      );
     },
     deps.totalTimeoutMs ?? DRIVE_TOTAL_TIMEOUT_MS,
     "Quá hạn kiểm thư mục Drive",
