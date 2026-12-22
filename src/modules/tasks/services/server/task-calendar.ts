@@ -206,6 +206,20 @@ async function deleteEventBestEffort(
 }
 
 /**
+ * DB đang trỏ tới `eventId` không? Dùng trước khi xoá bù sau một transaction ném lỗi: lỗi có thể đến sau
+ * khi commit đã thành công (đứt kết nối đúng lúc trả lời), khi đó sự kiện là sự kiện sống của công việc,
+ * xoá nó sẽ để DB trỏ vào sự kiện đã mất. Đọc lỗi → `false` (không biết thì giữ cách cũ: xoá bù, vì id sự
+ * kiện xác định theo công việc nên bật lại sẽ tạo / khôi phục đúng sự kiện đó).
+ */
+async function dbPointsTo(userId: string, id: string, eventId: string): Promise<boolean> {
+  try {
+    return (await readStoredEventId(userId, id))?.calendarEventId === eventId;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Xoá bù sự kiện vừa ghi khi bật lịch: ngoài hạn tổng của request, hạn `CALENDAR_SYNC_TIMEOUT_MS`, không
  * ném. Không xoá được → log sự kiện có thể mồ côi.
  */
@@ -290,6 +304,7 @@ async function patchIfChangedSince(
  * (`count > 0`; bật lại công việc đang bật vẫn ghi, thua đua thì không). Transaction ném → sự kiện
  * upsert trả về mà KHÁC id DB đang trỏ lúc đọc (tạo mới, hoặc tạo / khôi phục id cố định khi patch id cũ
  * thất bại) bị xoá best-effort rồi ném lại lỗi gốc; upsert trả lại đúng id cũ thì giữ (DB vẫn trỏ tới nó).
+ * Trước khi xoá bù, đọc lại DB: nếu đã trỏ tới sự kiện đó (commit thành công nhưng lỗi tới sau) thì không xoá.
  */
 export async function enableTaskCalendar(
   userId: string,
@@ -310,7 +325,7 @@ export async function enableTaskCalendar(
   try {
     count = await writeEnabledEventId(userId, id, source.calendarEventId, eventId);
   } catch (error) {
-    if (eventId !== source.calendarEventId) {
+    if (eventId !== source.calendarEventId && !(await dbPointsTo(userId, id, eventId))) {
       await deleteCompensatingEvent(userId, id, eventId, deps);
     }
     throw error;
