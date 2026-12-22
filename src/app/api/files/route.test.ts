@@ -155,6 +155,16 @@ describe("GET /api/files — query", () => {
     expect(mocks.listFiles).toHaveBeenCalledWith("user_1", { spaceId: "sp_1", kind: "sheet", limit: 100 });
   });
 
+  it("truyền before (đã chuẩn hoá UTC) cho hàm server; before sai → 400, không gọi Google (T084)", async () => {
+    await GET(getRequest("?before=2026-12-01T10:00:00%2B07:00&limit=10"));
+    expect(mocks.listFiles).toHaveBeenCalledWith("user_1", { limit: 10, before: "2026-12-01T03:00:00.000Z" });
+
+    mocks.listFiles.mockClear();
+    const bad = await GET(getRequest("?before=hôm-qua"));
+    expect(bad.status).toBe(400);
+    expect(mocks.listFiles).not.toHaveBeenCalled();
+  });
+
   it("truyền projectId cho hàm server, bỏ qua key lạ (kể cả userId)", async () => {
     await GET(getRequest("?projectId=pj_1&userId=user_2&foo=a&foo=b"));
     expect(mocks.listFiles).toHaveBeenCalledWith("user_1", { projectId: "pj_1", limit: 20 });

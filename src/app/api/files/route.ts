@@ -50,8 +50,8 @@ async function syncAttachedFileNames(userId: string, files: readonly DriveFileIt
 }
 
 /**
- * GET /api/files?spaceId=&projectId=&kind=&limit=
- * → 200 { data: { files: DriveFileItem[] }, error: null } (mới sửa nhất trước; `limit` 1–100, mặc định 20)
+ * GET /api/files?spaceId=&projectId=&kind=&limit=&before=
+ * → 200 { data: { files: DriveFileItem[] }, error: null } (mới sửa nhất trước; `limit` 1–100, mặc định 20; `before` = mốc ISO 8601 có múi giờ, chỉ lấy file sửa trước mốc đó, dùng làm con trỏ trang, T084)
  * | 400 query sai / key lặp / spaceId + projectId cùng lúc | 401
  * | 403 error.code = "drive_not_connected" | 404 không gian / dự án không thuộc user
  * | 502 Google lỗi / quá hạn | 503.

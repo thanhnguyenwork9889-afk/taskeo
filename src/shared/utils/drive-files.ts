@@ -158,9 +158,19 @@ function mimeClause(kind?: DocKind): string {
   return `(${parts.join(" or ")})`;
 }
 
-/** Chuỗi `q` cho `files.list`: loại tài liệu + chưa vào thùng rác (+ thuộc một trong các thư mục cha). */
-export function buildDriveFilesQuery({ kind, parentIds = [] }: { kind?: DocKind; parentIds?: readonly string[] }): string {
+/** Chuỗi `q` cho `files.list`: loại tài liệu + chưa vào thùng rác (+ thuộc một trong các thư mục cha, + sửa trước một mốc). */
+export function buildDriveFilesQuery({
+  kind,
+  parentIds = [],
+  modifiedBefore,
+}: {
+  kind?: DocKind;
+  parentIds?: readonly string[];
+  /** Mốc UTC (ISO): chỉ file có `modifiedTime` trước mốc này (con trỏ trang, T084). */
+  modifiedBefore?: string;
+}): string {
   const clauses = [mimeClause(kind), "trashed=false"];
+  if (modifiedBefore) clauses.push(`modifiedTime < '${escapeDriveQueryValue(modifiedBefore)}'`);
   if (parentIds.length > 0) {
     const parents = parentIds.map((id) => `'${escapeDriveQueryValue(id)}' in parents`);
     clauses.push(`(${parents.join(" or ")})`);

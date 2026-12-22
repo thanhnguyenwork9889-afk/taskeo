@@ -41,6 +41,11 @@ async function rejection(promise: Promise<unknown>): Promise<ApiRequestError> {
 }
 
 describe("driveFilesUrl", () => {
+  it("thêm before ở cuối, bỏ qua before rỗng (T084)", () => {
+    expect(driveFilesUrl({ limit: 10, before: "2026-12-01T03:00:00.000Z" })).toBe("/api/files?limit=10&before=2026-12-01T03%3A00%3A00.000Z");
+    expect(driveFilesUrl({ before: "  " })).toBe("/api/files");
+  });
+
   it("không tham số → /api/files", () => {
     expect(driveFilesUrl({})).toBe("/api/files");
   });

@@ -707,12 +707,25 @@ describe("listFilesQuerySchema", () => {
   it("exposes the list limits and query keys", () => {
     expect(FILE_LIST_DEFAULT).toBe(20);
     expect(FILE_LIST_MAX).toBe(100);
-    expect(LIST_FILES_QUERY_KEYS).toEqual(["spaceId", "projectId", "kind", "limit"]);
+    expect(LIST_FILES_QUERY_KEYS).toEqual(["spaceId", "projectId", "kind", "limit", "before"]);
   });
 
   it("defaults limit to 20 and leaves filters undefined", () => {
     expect(listFilesQuerySchema.parse({})).toEqual({ limit: FILE_LIST_DEFAULT });
   });
+
+  it("before (T084): chuẩn hoá về UTC, rỗng coi như không gửi", () => {
+    expect(listFilesQuerySchema.parse({ before: "2026-12-01T10:00:00+07:00" }).before).toBe("2026-12-01T03:00:00.000Z");
+    expect(listFilesQuerySchema.parse({ before: "2026-12-01T03:00:00.250Z" }).before).toBe("2026-12-01T03:00:00.250Z");
+    expect(listFilesQuerySchema.parse({ before: "" }).before).toBeUndefined();
+  });
+
+  it.each([["2026-12-01"], ["2026-12-01T10:00:00"], ["2026-02-31T00:00:00Z"], ["yesterday"], ["x' or 1=1 --"], ["2026-12-01T10:00:00Z' or name contains 'a"]])(
+    "before rejects %j",
+    (before) => {
+      expect(listFilesQuerySchema.safeParse({ before }).success).toBe(false);
+    },
+  );
 
   it("treats empty values as not sent", () => {
     expect(listFilesQuerySchema.parse({ limit: "", kind: "", spaceId: "", projectId: "" })).toEqual({

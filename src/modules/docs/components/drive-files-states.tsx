@@ -53,3 +53,34 @@ export function DriveFilesError({ onRetry, retrying, error }: DriveFilesErrorPro
     </div>
   );
 }
+
+const LOAD_MORE_LABEL = "Tải thêm";
+const LOADING_MORE_LABEL = "Đang tải thêm…";
+const LOAD_MORE_ERROR = "Không tải thêm được. Danh sách đã có vẫn còn nguyên, hãy thử lại.";
+
+interface LoadMoreFilesProps {
+  onLoad: () => void;
+  loading: boolean;
+  failed: boolean;
+}
+
+/** Nút tải trang file kế tiếp (T084); lỗi hiện câu ngắn ngay trên nút, danh sách đã có giữ nguyên. */
+export function LoadMoreFiles({ onLoad, loading, failed }: LoadMoreFilesProps) {
+  return (
+    <div className="flex flex-col items-center gap-2 pt-3">
+      {failed && !loading && (
+        <p role="alert" className="text-xs text-red-700">
+          {LOAD_MORE_ERROR}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={loading ? undefined : onLoad}
+        aria-disabled={loading}
+        className={cx(secondaryButton, "aria-disabled:cursor-wait aria-disabled:opacity-60")}
+      >
+        {loading ? LOADING_MORE_LABEL : LOAD_MORE_LABEL}
+      </button>
+    </div>
+  );
+}
