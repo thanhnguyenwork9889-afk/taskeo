@@ -35,6 +35,7 @@ describe("createPlanFor", () => {
   it("dự án trùng tên (khác hoa thường, khoảng trắng) trong cùng không gian → lỗi", () => {
     expect(createPlanFor("project", { ...VALUES, title: "  ra MẮT " }, STATE)).toEqual({
       kind: "error",
+      field: "name",
       message: "Tên dự án đã tồn tại trong không gian này.",
     });
   });
@@ -58,7 +59,19 @@ describe("createPlanFor", () => {
   });
 
   it.each(["project", "task", "doc"] as const)("%s khi chưa có không gian → lỗi", (kind) => {
-    expect(createPlanFor(kind, { ...VALUES, spaceId: "" }, STATE)).toEqual({ kind: "error", message: "Hãy tạo một không gian trước." });
+    expect(createPlanFor(kind, { ...VALUES, spaceId: "" }, STATE)).toEqual({
+      kind: "error",
+      field: "form",
+      message: "Hãy tạo một không gian trước.",
+    });
+  });
+
+  it.each(["space", "project", "task", "doc"] as const)("%s có tên chỉ gồm khoảng trắng → lỗi ở ô Tên", (kind) => {
+    expect(createPlanFor(kind, { ...VALUES, title: "   " }, STATE)).toEqual({
+      kind: "error",
+      field: "name",
+      message: "Tên không được để trống.",
+    });
   });
 
   it("không đổi state đầu vào", () => {

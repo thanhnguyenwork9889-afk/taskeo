@@ -2,7 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
+import { API_SPACE, apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell } from "@/test/render";
 import { CreateDialog } from "./create-dialog";
@@ -163,6 +163,42 @@ describe("CreateDialog · configured", () => {
 
     await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
     expect(name).toHaveAccessibleDescription("Câu bất kỳ của API");
+  });
+
+  it.each([
+    ["trùng tên dự án có sẵn", "Ra mắt", "Tên dự án đã tồn tại trong không gian này."],
+    ["tên chỉ có khoảng trắng", "   ", "Tên không được để trống."],
+  ])("%s → lỗi ngay dưới ô Tên, không gửi request; sửa tên thì lỗi tắt (T130)", async (_case, typed, message) => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi();
+    const { notify, onClose } = renderCreate("project");
+
+    const name = await screen.findByRole("textbox", { name: "Tên" });
+    await user.type(name, `${typed}{Enter}`);
+
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription(message);
+    expect(notify).not.toHaveBeenCalled();
+    expect(api.calls("POST", "/api/spaces/s1/projects")).toHaveLength(0);
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.type(name, "x");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("trùng tên dự án rồi đổi sang không gian khác → lỗi tắt (T130)", async () => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi();
+    api.db.spaces = [API_SPACE, { ...API_SPACE, id: "s2", name: "Bán hàng" }];
+    renderCreate("project");
+
+    const name = await screen.findByRole("textbox", { name: "Tên" });
+    await user.type(name, "Ra mắt{Enter}");
+    expect(name).toBeInvalid();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Không gian" }), "s2");
+    expect(name).toBeValid();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("tạo không gian bị 403 → chỉ toast của provider, không lặp lỗi tại chỗ", async () => {

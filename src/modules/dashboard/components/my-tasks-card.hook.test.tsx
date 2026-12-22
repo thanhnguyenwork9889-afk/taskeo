@@ -82,6 +82,23 @@ describe("MyTasksCard · thêm nhanh ở configured", () => {
     expect(await screen.findByText("Gọi khách hàng")).toBeInTheDocument();
   });
 
+  it("chỉ gõ khoảng trắng rồi Enter → báo lỗi dưới ô, không gửi; gõ tiếp thì lỗi tắt (T130)", async () => {
+    const server = fakeServer(async () => json({ data: CREATED, error: null }, 201));
+    renderInShell(<MyTasksCard />, { isDemo: false, workspace: "api" });
+
+    const input = await screen.findByLabelText(INPUT_LABEL);
+    await userEvent.type(input, "   {Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tên không được để trống.");
+    expect(input).toHaveAccessibleDescription("Tên không được để trống.");
+    expect(input).toBeInvalid();
+    expect(server.posts()).toHaveLength(0);
+
+    await userEvent.type(input, "a");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(input).toBeValid();
+  });
+
   it("POST 409 → notify, ô nhập giữ nguyên chữ", async () => {
     fakeServer(async () => json({ data: null, error: { message: "Trùng công việc", code: "conflict" } }, 409));
     const { notify } = renderInShell(<MyTasksCard />, { isDemo: false, workspace: "api" });

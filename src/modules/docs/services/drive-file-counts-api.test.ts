@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
+import { DRIVE_FILE_COUNTS_QUERY_KEY, DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
 import { errorResponse, jsonResponse, stubRoutes } from "@/test/fake-picker";
 import {
   DRIVE_FILE_COUNTS_PATH,
-  DRIVE_FILE_COUNTS_QUERY_KEY,
   driveFileCountsQueryOptions,
   fetchDriveFileCounts,
 } from "./drive-file-counts-api";

@@ -100,6 +100,19 @@ describe("ProjectTasks · configured", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("chỉ gõ khoảng trắng rồi Enter → báo lỗi đúng ô của nhóm, không gửi (T130)", async () => {
+    const server = fakeServer(201);
+    renderInShell(<Harness />, { isDemo: false, workspace: "api" });
+
+    const input = await screen.findByLabelText("Thêm nhanh công việc đang tiến hành");
+    await userEvent.type(input, "   {Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tên không được để trống.");
+    expect(input).toBeInvalid();
+    expect(screen.getByLabelText("Thêm nhanh công việc chưa bắt đầu")).toBeValid();
+    expect(server.bodies("POST", "/api/tasks")).toEqual([]);
+  });
+
   it("POST quá hạn → dòng lỗi ở đúng nhóm, còn sau khi thu gọn, mất khi sửa đúng ô đó", async () => {
     fakeServer("hang");
     renderInShell(<Harness />, { isDemo: false, workspace: "api" });
