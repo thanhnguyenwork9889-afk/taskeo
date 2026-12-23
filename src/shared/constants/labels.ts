@@ -239,6 +239,14 @@ export const DRIVE_NOTICE_LABEL = {
     "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
 } as const;
 
+/** Câu báo ở /login khi lượt đăng nhập Google không thành (`modules/auth/services/login-error.ts`). */
+export const LOGIN_ERROR_LABEL = {
+  cancelled: "Chưa đăng nhập được: bạn đã huỷ ở Google hoặc Google báo lỗi. Hãy thử lại khi sẵn sàng.",
+  denied: "Không đăng nhập được bằng tài khoản Google này. Hãy thử lại hoặc chọn tài khoản khác.",
+  notLinked: "Tài khoản Google này đã gắn với một người dùng khác của Taskeo. Hãy chọn tài khoản khác.",
+  generic: "Đăng nhập không thành công. Hãy thử lại sau giây lát.",
+} as const;
+
 /**
  * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do
  * `title.template` của root layout thêm. `/docs` và `/calendar` tự dựng từ `?type=` / `?view=`.

@@ -132,12 +132,27 @@ describe("TasksView · xoá công việc", () => {
   it("mở bằng ?task= rồi xoá thì bỏ tham số khỏi URL", async () => {
     stubServer();
     location.search = "task=t1";
-    const { router } = await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
     await screen.findByRole("complementary", { name: "Chi tiết công việc" });
 
     await deleteOpenTask();
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/", { scroll: false }));
+    await waitFor(() => expect(replaceState).toHaveBeenCalledWith(null, "", "/"));
+    expect(drawer()).not.toBeInTheDocument();
+  });
+
+  it("đóng ngăn mở bằng ?task= chỉ đổi URL, không điều hướng qua server (mất mạng thì Next tải lại cả trang, TC43)", async () => {
+    stubServer();
+    location.search = "task=t1&due=overdue";
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    const { router } = await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    await screen.findByRole("complementary", { name: "Chi tiết công việc" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Đóng chi tiết" }));
+
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/?due=overdue");
+    expect(router.replace).not.toHaveBeenCalled();
     expect(drawer()).not.toBeInTheDocument();
   });
 

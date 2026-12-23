@@ -138,10 +138,10 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 |---|---|---|
 | A1 | Đạt | Cả 5 trang về `/login` |
 | A2 | Đạt | 401 ở cả 6 route, thêm `/api/tasks/stats` cũng 401 |
-| A3 | Chưa xong | Hai trang mở được khi chưa đăng nhập, nhưng mở bằng địa chỉ; bấm link làm cùng A6 |
+| A3 | Đạt | Bấm cả hai link khi chưa đăng nhập: `/privacy` và `/terms` mở được |
 | A4 | Đạt | Người dùng tự đăng nhập; vào Tổng quan, đúng tên và avatar |
 | A5 | Đạt | |
-| A6 | Chưa chạy | Làm sau khi kiểm lại lỗi 6 (cần còn đăng nhập) |
+| A6 | Đạt | Về `/login`; Back quay lại `/login`, `GET /api/tasks` trả 401 |
 | B1 | Đạt sau sửa | Lần đầu số tài liệu hiện "–" (lỗi 1). Bản release: hiện 0 ngay |
 | B2 | Đạt | Nằm trong thư mục Taskeo (xem sau khi đã đổi tên) |
 | B3 | Đạt | |
@@ -152,7 +152,7 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 | D1, D2 | Đạt | |
 | D3 | Đạt sau sửa | Lần đầu lỗi 3. Bản release: "Tên không được để trống." ở ô thêm nhanh Tổng quan và hộp tạo dự án |
 | D4, D5 | Đạt | |
-| D6 | Không kiểm được bằng chuột thật | Công cụ điều khiển trình duyệt bắt đầu kéo (`dragstart`) nhưng không thả (`drop` không phát). Phát đủ sự kiện kéo thả bằng script thì thẻ sang "Tạm dừng" và còn sau tải lại |
+| D6 | Không kiểm được bằng chuột thật; bỏ theo người dùng (23/12/2026) | Công cụ điều khiển trình duyệt bắt đầu kéo (`dragstart`) nhưng không thả (`drop` không phát). Phát đủ sự kiện kéo thả bằng script thì thẻ sang "Tạm dừng" và còn sau tải lại |
 | D7, D8 | Đạt | |
 | D9 | Đạt | Hộp xác nhận đúng tên; xoá xong tải lại không còn |
 | E1–E4 | Đạt | |
@@ -165,13 +165,13 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 | J1 | Đạt | `scrollWidth` = 375 ở cả ba trang; nhìn ảnh chụp `/login` không bị cắt |
 | J2 | Đạt sau sửa | Lần đầu lỗi 5. Bản release: bộ lọc hai ô một hàng, đọc được nhãn, `scrollWidth` = 375 |
 | J3–J5 | Đạt | |
-| K1 | **Lỗi** | Công việc và Doc về không gian, thư mục thêm "(đã xoá khỏi Taskeo)"; nhưng thẻ Tài liệu của không gian hiện 0 thay vì 1: lỗi 6 |
+| K1 | Đạt sau sửa | Lần đầu lỗi 6. Bản release: thẻ Tài liệu giữ 1 suốt 45 giây sau khi xoá dự án có 1 Doc |
 | K2–K3 | Đạt | |
 | K4 | Đạt | Xoá hẳn khỏi thùng rác hai thư mục không gian KT48, gồm thư mục dự án và Doc bên trong |
 | K5 | Đạt | App, Drive, Calendar đều không còn |
-| K6 | **Lỗi** | Còn 200 / 201 / 204, và một 404 `GET /api/files?projectId=` ngay sau khi xoá dự án (app hỏi file của dự án vừa xoá): sửa cùng lỗi 6. Trình duyệt không giữ các yêu cầu cũ hơn |
+| K6 | Đạt sau sửa | 200 / 201 / 204, ngoài 401 cố ý ở A2 và A6. Lần đầu có một 404 sau khi xoá dự án (cùng lỗi 6), bản release không còn. Trình duyệt không giữ đủ các yêu cầu cũ |
 
-**Lỗi tìm thấy** (đã sửa trong T130; 1–4 và 6 có test. **1–5 đã kiểm lại đạt trên production** 23/12/2026; **6 chờ release**)
+**Lỗi tìm thấy** (đã sửa trong T130; 1–4 và 6 có test. **cả 6 đã kiểm lại đạt trên production** 23/12/2026)
 
 1. *Số tài liệu của không gian / dự án mới hiện "–"*. Tạo không gian (hoặc dự án) → trang chi tiết mở ra. Thấy "–" tới khi tải lại trang; mong đợi 0.
 2. *Trùng tên dự án chỉ báo bằng toast*. Không gian có dự án X → tạo thêm X. Toast tắt là hết dấu vết; mong đợi lỗi ở lại dưới ô Tên.

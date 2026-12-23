@@ -13,6 +13,7 @@ import { DriveStorageMeter, parseDocKindParam } from "@/modules/docs";
 import { GoogleSwitch } from "@/modules/auth";
 import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
+import { SignOutForm } from "./sign-out-form";
 
 // NEXT_PUBLIC_* được inline lúc build nên server và client cho cùng giá trị (không lệch hydration).
 const APP_ENV = getAppEnv();
@@ -154,6 +155,13 @@ function SessionStatus() {
       )}
       {/* Khối dung lượng gọi Drive API nên chỉ theo drive.file, không theo công tắc. */}
       {viewer.driveConnected && <DriveStorageMeter />}
+      {/* Dưới md menu tài khoản của topbar bị ẩn: đây là đường đăng xuất duy nhất trên điện thoại (T131 · TC06). */}
+      {!viewer.isDemo && (
+        <div className="border-t border-[#ECECF2] px-2 pt-3 md:hidden">
+          <p className="truncate text-xs text-muted">{viewer.email ?? viewer.name}</p>
+          <SignOutForm />
+        </div>
+      )}
     </div>
   );
 }

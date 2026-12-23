@@ -57,6 +57,15 @@ describe("redirect proxy của Auth.js", () => {
   });
 });
 
+describe("trang của Auth.js", () => {
+  // Thiếu `error` thì lỗi như AccessDenied / Configuration hiện trang tiếng Anh mặc định của Auth.js (TC02).
+  it("đăng nhập và mọi lỗi đăng nhập đều về /login", async () => {
+    const { config } = await loadAuthConfig();
+
+    expect(config.pages).toEqual({ signIn: "/login", error: "/login" });
+  });
+});
+
 describe("cookie phiên của Auth.js", () => {
   // `proxy.ts` và `guardSignIn` đọc tên cookie từ `AUTH_SESSION_COOKIE_NAMES` (khoá với `defaultCookies` ở
   // auth-cookies.test.ts). Khai `cookies` / `useSecureCookies` ở đây sẽ đổi tên cookie mà hai nơi kia không biết:

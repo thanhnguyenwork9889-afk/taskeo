@@ -12,6 +12,8 @@ import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/shared/types/t
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import { type TaskChanges, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/modules/workspace";
 import { card, control, cx, field } from "@/shared/components/ui/styles";
+import { taskDraftKey } from "../services/text-drafts";
+import { AutoSaveText } from "./auto-save-text";
 import { TaskCalendarSection } from "./task-calendar-section";
 import { TaskDeleteDialog } from "./task-delete-dialog";
 import { TaskFilesSection } from "./task-files-section";
@@ -47,10 +49,9 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [task.id]);
 
-  const save = (changes: TaskChanges, message: string) => void actions.updateTask(task.id, changes, message);
-  const saveAndCheck = async (changes: TaskChanges, message: string) => (await actions.updateTask(task.id, changes, message)).ok;
-  const saveTitle = (title: string) => saveAndCheck({ title }, taskUpdateMessage({ title }));
-  const saveDescription = (description: string) => saveAndCheck({ description }, taskUpdateMessage({ description }));
+  const update = (changes: TaskChanges, message: string) => actions.updateTask(task.id, changes, message);
+  const save = (changes: TaskChanges, message: string) => void update(changes, message);
+  const saveAndCheck = async (changes: TaskChanges, message: string) => (await update(changes, message)).ok;
   const log = activities.filter((a) => a.entityId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
@@ -63,27 +64,29 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
           </button>
         </div>
         <div className="space-y-5 p-5">
-          <label className="block text-xs font-medium text-muted">
-            Tên công việc
-            <input
-              key={`title-${task.id}`}
-              defaultValue={task.title}
-              maxLength={TASK_TITLE_MAX}
-              onBlur={(event) => void saveText(event.currentTarget, task.title, saveTitle, true)}
-              className={cx(field, "mt-2 font-semibold text-ink")}
-            />
-          </label>
-          <label className="block text-sm font-medium">
-            Mô tả
-            <textarea
-              key={`description-${task.id}`}
-              defaultValue={task.description}
-              maxLength={TASK_DESCRIPTION_MAX}
-              onBlur={(event) => void saveText(event.currentTarget, task.description, saveDescription, false)}
-              placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
-              className={cx(field, "mt-2 min-h-24 py-3 font-normal leading-6")}
-            />
-          </label>
+          <AutoSaveText
+            key={taskDraftKey("title", task.id)}
+            draftKey={taskDraftKey("title", task.id)}
+            label="Tên công việc"
+            labelClassName="block text-xs font-medium text-muted"
+            inputClassName="mt-2 font-semibold text-ink"
+            value={task.title}
+            maxLength={TASK_TITLE_MAX}
+            required
+            save={(title) => update({ title }, taskUpdateMessage({ title }))}
+          />
+          <AutoSaveText
+            key={taskDraftKey("description", task.id)}
+            draftKey={taskDraftKey("description", task.id)}
+            label="Mô tả"
+            labelClassName="block text-sm font-medium"
+            inputClassName="mt-2 min-h-24 py-3 font-normal leading-6"
+            value={task.description}
+            maxLength={TASK_DESCRIPTION_MAX}
+            multiline
+            placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
+            save={(description) => update({ description }, taskUpdateMessage({ description }))}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <label className="col-span-2 text-sm text-muted">
@@ -192,26 +195,6 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
 }
 
 type SaveTask = (changes: TaskChanges, message: string) => void;
-
-/**
- * Lưu ô chữ không kiểm soát (tên / mô tả) khi rời ô (T029 · R2). So sánh sau khi trim nên chỉ khác
- * khoảng trắng thì không gửi; tên rỗng không gửi. Không gửi, hoặc gửi mà lỗi → ô về giá trị đang
- * lưu `current` (lúc rời ô), để màn hình khớp lại dữ liệu server thay vì giữ chữ bị từ chối — trừ
- * khi ô đã đổi chữ trong lúc chờ.
- */
-async function saveText(
-  input: HTMLInputElement | HTMLTextAreaElement,
-  current: string,
-  persist: (value: string) => Promise<boolean>,
-  required: boolean,
-) {
-  const sent = input.value;
-  const value = sent.trim();
-  const ok = value !== current.trim() && (value || !required) ? await persist(value) : false;
-  // Người dùng quay lại ô và gõ tiếp trong lúc chờ (R20): không đè chữ mới, lần rời ô sau sẽ lưu nó.
-  if (input.value !== sent) return;
-  input.value = ok ? value : current;
-}
 
 /** Tài liệu liên kết: chỉ khi chế độ hiện tại lưu được `linkedFileIds` (`capabilities.taskFileLinks`). */
 function LinkedFiles({ task, files, save }: { task: Task; files: WorkspaceFile[]; save: SaveTask }) {
