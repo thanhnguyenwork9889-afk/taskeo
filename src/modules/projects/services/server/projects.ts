@@ -276,7 +276,8 @@ export async function updateProject(
  * thư mục không gian (`moveDriveFolderFiles`, best-effort, không ném) để không bị mồ côi, rồi
  * `detachDriveFolder` với tên **cũ** (thư mục được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)", không vào
  * thùng rác). Không gian chưa có thư mục → bỏ bước chuyển, vẫn detach. Dự án không có thư mục → không
- * có việc nền. Hệ quả: file chỉ hiện lại ở lần refetch sau, tối đa ~60 s; best-effort.
+ * có việc nền. Hệ quả: file chỉ hiện lại ở lần refetch sau; client tự tải lại
+ * file Drive sau 10 s và 35 s (`DRIVE_MOVE_RELOAD_DELAYS_MS`, T130); best-effort.
  */
 export async function deleteProject(userId: string, id: string): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null; space: { id: string; driveFolderId: string | null } };

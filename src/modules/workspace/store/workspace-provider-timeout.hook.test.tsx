@@ -1,9 +1,16 @@
-import { QueryClient, QueryObserver, QueryClientProvider } from "@tanstack/react-query";
+import { InfiniteQueryObserver, QueryClient, QueryObserver, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_TODAY_QUERY_KEY, WORKSPACE_QUERY_KEYS, workspaceKeysToInvalidate, type WorkspaceWriteKind } from "@/shared/constants/query-keys";
-import { API_READ_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
+import {
+  CALENDAR_TODAY_QUERY_KEY,
+  DRIVE_FILE_COUNTS_QUERY_KEY,
+  driveFilesQueryKey,
+  WORKSPACE_QUERY_KEYS,
+  workspaceKeysToInvalidate,
+  type WorkspaceWriteKind,
+} from "@/shared/constants/query-keys";
+import { API_READ_TIMEOUT_MS, API_WRITE_TIMEOUT_MESSAGE, DRIVE_MOVE_RELOAD_DELAYS_MS, DRIVE_RELOAD_RETRY_MS, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { ApiWorkspaceProvider, WORKSPACE_WRITE_RECHECK_DELAY_MS } from "./workspace-api-provider";
 import type { WorkspaceActionResult, WorkspaceActions } from "./workspace-context";
 import { useWorkspace, useWorkspaceActions } from "./workspace-store";
@@ -47,7 +54,7 @@ function json(data: unknown): Response {
   return new Response(JSON.stringify({ data, error: null }), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
-/** GET trả dữ liệu cố định (treo khi `server.hangReads`), mọi request ghi treo. */
+/** GET trả dữ liệu cố định (treo khi `server.hangReads`); request ghi treo, hoặc trả `server.writeStatus` khi `server.hangWrites = false`. */
 function fakeServer() {
   const lists: Record<string, unknown[]> = {
     [LIST_URL.spaces]: [SPACE],
@@ -55,9 +62,10 @@ function fakeServer() {
     [LIST_URL.tasks]: [TASK],
     [LIST_URL.activities]: [],
   };
-  const server = { hangReads: false };
+  const server = { hangReads: false, hangWrites: true, writeStatus: 204 };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const isRead = (init.method ?? "GET") === "GET";
+    if (!isRead && !server.hangWrites) return new Response(null, { status: server.writeStatus });
     if (!isRead || server.hangReads) return hang(init);
     return json(lists[String(input)]);
   });
@@ -305,6 +313,116 @@ describe("ApiWorkspaceProvider: ghi quá hạn", () => {
     expect(count("GET", LIST_URL.tasks)).toBe(3);
     await advance(WORKSPACE_WRITE_RECHECK_DELAY_MS * 3);
     expect(count("GET", LIST_URL.tasks)).toBe(3);
+  });
+
+  describe("xoá dự án: server chuyển file Drive ở nền → tải lại file ở các mốc hẹn (T130)", () => {
+    const [FIRST_MS, LAST_MS] = DRIVE_MOVE_RELOAD_DELAYS_MS;
+
+    /** Query số file đang hiện; `read` đếm số lần tải. */
+    function observeCounts(client: QueryClient, read: () => Promise<unknown>) {
+      const queryFn = vi.fn(read);
+      const unsubscribe = new QueryObserver(client, { queryKey: [...DRIVE_FILE_COUNTS_QUERY_KEY], queryFn }).subscribe(() => {});
+      return { queryFn, unsubscribe };
+    }
+
+    it("không tải ngay (giữ số đang có), tải lại đúng một lần ở mỗi mốc", async () => {
+      const { actions, client, server } = await setup();
+      server.hangWrites = false;
+      const { queryFn, unsubscribe } = observeCounts(client, () => Promise.resolve(1));
+      await advance(1);
+
+      const outcome = await start(() => actions().deleteProject("p1"));
+      expect(outcome.result).toMatchObject({ ok: true });
+      await advance(FIRST_MS - 1);
+      expect(queryFn).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      await advance(LAST_MS);
+      expect(queryFn).toHaveBeenCalledTimes(3);
+      unsubscribe();
+    });
+
+    it("GET lần đầu còn đang bay ở mốc hẹn → bỏ, gửi GET mới", async () => {
+      const { actions, client, server } = await setup();
+      server.hangWrites = false;
+      await start(() => actions().deleteProject("p1"));
+      const { queryFn, unsubscribe } = observeCounts(client, () => new Promise(() => {}));
+      await advance(FIRST_MS);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      unsubscribe();
+    });
+
+    /** Danh sách hai trang; trang sau tải mất `nextPageMs`. */
+    function observePages(client: QueryClient, nextPageMs: number) {
+      const queryFn = vi.fn(({ pageParam }: { pageParam: number }) =>
+        pageParam === 0 ? Promise.resolve(0) : new Promise<number>((resolve) => setTimeout(() => resolve(pageParam), nextPageMs)),
+      );
+      const observer = new InfiniteQueryObserver(client, {
+        queryKey: [...driveFilesQueryKey({ pages: true })],
+        queryFn,
+        initialPageParam: 0,
+        getNextPageParam: (last: number) => last + 1,
+      });
+      const unsubscribe = observer.subscribe(() => {});
+      const firstPageLoads = () => queryFn.mock.calls.filter(([{ pageParam }]) => pageParam === 0).length;
+      return { observer, unsubscribe, firstPageLoads };
+    }
+
+    it("đang tải trang kế tiếp ở mốc hẹn → không huỷ trang đó, tải lại sau khi xong", async () => {
+      const { actions, client, server } = await setup();
+      server.hangWrites = false;
+      const { observer, unsubscribe, firstPageLoads } = observePages(client, FIRST_MS + 1);
+      await advance(1);
+
+      await start(() => actions().deleteProject("p1"));
+      void observer.fetchNextPage();
+      await advance(FIRST_MS + 1);
+      expect(observer.getCurrentResult().data?.pages).toEqual([0, 1]);
+      expect(firstPageLoads()).toBe(1);
+      await advance(DRIVE_RELOAD_RETRY_MS);
+      expect(firstPageLoads()).toBe(2);
+      unsubscribe();
+    });
+
+    it("đã tải thêm trang xong từ trước → vẫn được tải lại ở mốc hẹn", async () => {
+      const { actions, client, server } = await setup();
+      server.hangWrites = false;
+      const { observer, unsubscribe, firstPageLoads } = observePages(client, 1);
+      await advance(1);
+      void observer.fetchNextPage();
+      await advance(1);
+      expect(observer.getCurrentResult().data?.pages).toEqual([0, 1]);
+
+      await start(() => actions().deleteProject("p1"));
+      await advance(FIRST_MS);
+      expect(firstPageLoads()).toBe(2);
+      unsubscribe();
+    });
+
+    it("quá hạn chờ (server có thể đã xoá) → vẫn hẹn tải lại", async () => {
+      const { actions, client } = await setup();
+      const outcome = await start(() => actions().deleteProject("p1"));
+      await advance(WORKSPACE_WRITE_TIMEOUT_MS);
+      expect(outcome.result).toEqual(TIMED_OUT);
+      const { queryFn, unsubscribe } = observeCounts(client, () => Promise.resolve(1));
+      await advance(LAST_MS);
+      expect(queryFn).toHaveBeenCalledTimes(3);
+      unsubscribe();
+    });
+
+    it.each<[string, number, (actions: WorkspaceActions) => Promise<WorkspaceActionResult<unknown>>]>([
+      ["xoá dự án bị từ chối", 404, (a) => a.deleteProject("p1")],
+      ["xoá công việc", 204, (a) => a.deleteTask("t1")],
+    ])("%s → không tải lại file Drive", async (_name, status, write) => {
+      const { actions, client, server } = await setup();
+      Object.assign(server, { hangWrites: false, writeStatus: status });
+      const { queryFn, unsubscribe } = observeCounts(client, () => Promise.resolve(1));
+      const outcome = await start(() => write(actions()));
+      expect(outcome.result?.ok).toBe(status === 204);
+      await advance(LAST_MS);
+      expect(queryFn).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
   });
 
   it("unmount trước hạn hoãn → huỷ hẹn giờ, không invalidate thêm", async () => {

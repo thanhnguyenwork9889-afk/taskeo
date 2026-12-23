@@ -1,16 +1,18 @@
 "use client";
 
-import { hashKey, useQueries, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { hashKey, useQueries, useQueryClient, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isApiTimeoutError } from "@/core/http/api-envelope";
 import {
   CALENDAR_RANGE_QUERY_KEY,
   CALENDAR_TODAY_QUERY_KEY,
   DRIVE_FILE_COUNTS_QUERY_KEY,
+  driveFileListKeys,
   WORKSPACE_QUERY_KEYS,
   workspaceKeysToInvalidate,
   type WorkspaceWriteKind,
 } from "@/shared/constants/query-keys";
+import { API_TIMEOUT_CODE, DRIVE_MOVE_RELOAD_DELAYS_MS, DRIVE_RELOAD_RETRY_MS } from "@/shared/constants/timeouts";
 import type { Project, Space, Task } from "@/shared/types/types";
 import { projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
 import {
@@ -123,6 +125,7 @@ interface WriteState {
 /** Hàm dùng chung của các nhóm thao tác ghi configured. */
 interface ApiWriter {
   client: QueryClient;
+  rechecks: DelayedRuns;
   run<T>(kind: WorkspaceWriteKind, send: () => Promise<T>, options?: RunOptions): Promise<WorkspaceActionResult<T>>;
 }
 
@@ -161,6 +164,26 @@ async function applyOptimistic(client: QueryClient, { key, update }: NonNullable
 const BACKGROUND_RELOADS: ReadonlySet<string> = new Set(
   [CALENDAR_TODAY_QUERY_KEY, CALENDAR_RANGE_QUERY_KEY, DRIVE_FILE_COUNTS_QUERY_KEY].map((key) => hashKey(key)),
 );
+
+/** Đang tải trang kế tiếp ("Tải thêm"). `fetchMeta` còn lại sau khi tải xong nên phải xem cả `fetchStatus`. */
+function isLoadingMore(query: Query): boolean {
+  return query.state.fetchStatus === "fetching" && Boolean(query.state.fetchMeta?.fetchMore);
+}
+
+/**
+ * Huỷ GET đang bay trước, như `invalidateDriveFileLists` của module docs: nó có thể được gửi trước khi
+ * server chuyển xong file. Danh sách đang tải trang kế tiếp thì để yên (tải lại sẽ huỷ trang đó) và hẹn lượt khác.
+ */
+function reloadDriveFiles(client: QueryClient, rechecks: DelayedRuns): void {
+  const queryKeys = driveFileListKeys();
+  if (queryKeys.some((queryKey) => client.isFetching({ queryKey, predicate: isLoadingMore }) > 0)) {
+    rechecks.schedule(() => reloadDriveFiles(client, rechecks), DRIVE_RELOAD_RETRY_MS);
+  }
+  for (const queryKey of queryKeys) {
+    const filters = { queryKey, predicate: (query: Query) => !isLoadingMore(query) };
+    void client.cancelQueries(filters).then(() => client.invalidateQueries(filters));
+  }
+}
 
 function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, queue, rechecks }: WriteState): ApiWriter {
   const settle = (keys: QueryKey[]) =>
@@ -219,7 +242,7 @@ function createApiWriter(client: QueryClient, callbacks: Callbacks, { writes, qu
     }
   }
 
-  return { client, run };
+  return { client, run, rechecks };
 }
 
 function apiSpaceActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "createSpace" | "updateSpace" | "deleteSpace"> {
@@ -244,7 +267,7 @@ function apiSpaceActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "cr
   };
 }
 
-function apiProjectActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "createProject" | "updateProject" | "deleteProject"> {
+function apiProjectActions({ client, run, rechecks }: ApiWriter): Pick<WorkspaceActions, "createProject" | "updateProject" | "deleteProject"> {
   return {
     async createProject(spaceId, name) {
       const request = createProjectRequest(spaceId, name);
@@ -261,7 +284,12 @@ function apiProjectActions({ client, run }: ApiWriter): Pick<WorkspaceActions, "
       });
     },
     async deleteProject(id) {
-      return run("project-delete", () => sendWorkspaceRequest(deleteProjectRequest(id)), { serialKey: `project:${id}` });
+      const result = await run("project-delete", () => sendWorkspaceRequest(deleteProjectRequest(id)), { serialKey: `project:${id}` });
+      // Quá hạn thì server vẫn có thể đã xoá và đang chuyển file.
+      if (result.ok || result.code === API_TIMEOUT_CODE) {
+        DRIVE_MOVE_RELOAD_DELAYS_MS.forEach((delayMs) => rechecks.schedule(() => reloadDriveFiles(client, rechecks), delayMs));
+      }
+      return result;
     },
   };
 }
