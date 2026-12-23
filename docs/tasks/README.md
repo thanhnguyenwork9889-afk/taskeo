@@ -107,7 +107,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T100 | [Backup Postgres định kỳ trong Docker (dòng T53)](T100-db-backup.md) | `chore/T100-db-backup` | done | |
 | T129 | [Kiểm tay sau release (dòng T128)](T129-release-manual-check.md) | `docs/T129-release-manual-check` | done | |
 | T130 | [Kiểm thử luồng chính (dòng T48)](T130-main-flow-checklist.md) | `docs/T130-main-flow-checklist` | done | |
-| T131 | [Chạy các test case còn lại (tab Test case)](T131-test-case-run.md) | `test/T131-test-case-run` | 7-final | |
+| T131 | [Chạy các test case còn lại (tab Test case)](T131-test-case-run.md) | `test/T131-test-case-run` | done | |
 
 ## Việc chờ làm (backlog)
 

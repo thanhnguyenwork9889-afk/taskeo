@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `test/T131-test-case-run` |
 | Tạo từ | `develop` @ `5cff7f9` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-23 |
 
 Nguồn: không có dòng trong tab Nhiệm vụ; tab **Test case** của sheet nhiệm vụ, người dùng đề nghị.
@@ -24,7 +24,7 @@ Nguồn: không có dòng trong tab Nhiệm vụ; tab **Test case** của sheet 
 **Tiêu chí nghiệm thu:**
 - [x] Mỗi test case trong phạm vi có kết quả kèm bằng chứng, hoặc lý do chưa kiểm được.
 - [x] Mọi lỗi tìm thấy đã sửa, có test; typecheck, lint, test, build xanh.
-- [ ] TC41: cài app lên màn hình chính của điện thoại. Cần người dùng thao tác trên điện thoại.
+- [x] TC41 (cài app lên màn hình chính của điện thoại): bỏ theo người dùng (23/12/2026).
 
 **Tài liệu bị ảnh hưởng:** 02 Google, 04 kiến trúc
 
@@ -78,7 +78,7 @@ Duyệt kế hoạch: ☑ không cần duyệt (cỡ nhỏ / chuẩn)
 | TC30, TC31, TC32 | Đạt | T130 (B1, B2, C1, F1) trên production |
 | TC34 | Đạt | T058 (15/12/2026): lời mời kết nối Drive |
 | TC40 | Đạt | 390px, 7 trang và /login: không tràn ngang, thanh tab đủ 5 mục, không nút nào nằm ngoài màn hình; T130 ở 375px |
-| TC41 | Chưa chạy | Manifest và 4 icon trả 200. Cài lên màn hình chính cần điện thoại thật |
+| TC41 | Bỏ qua, bỏ theo người dùng (23/12/2026) | Manifest và 4 icon trả 200; chưa cài thử trên điện thoại thật |
 | TC42 | Đạt | 500 việc, 20 không gian: Tổng quan 206 ms, cuộn trung vị 6,1 ms/khung (máy và DB cục bộ) |
 | TC43 | Đạt sau khi sửa lỗi 2, 3 | Chrome offline: báo lỗi, giữ chữ, đóng mở ngăn vẫn còn; có mạng bấm Thử lại, DB đúng chữ |
 | TC44 | Đạt | T130 trên production |
@@ -135,7 +135,7 @@ Bốn lệnh trên code cuối: typecheck, lint, test (6447), build đều xanh.
 
 ## 7. Final
 
-**Tóm tắt:** 36 trên 37 test case trong phạm vi đạt, bốn lỗi thật đã sửa và có test. TC41 cần người dùng cài trên điện thoại.
+**Tóm tắt:** 36 trên 37 test case trong phạm vi đạt, bốn lỗi thật đã sửa và có test. TC41 bỏ theo người dùng (23/12/2026).
 
 **Tài liệu đã cập nhật:** `docs/02-google-cloud.md`, `docs/04-architecture.md`
 
@@ -143,4 +143,4 @@ Bốn lệnh trên code cuối: typecheck, lint, test (6447), build đều xanh.
 
 **Sheet nhiệm vụ:** tab Test case, cột Trạng thái và Ghi chú.
 
-**Còn việc dở:** TC41, chờ người dùng thao tác trên điện thoại.
+**Còn việc dở:** không. TC41 bỏ theo người dùng (23/12/2026): cần điện thoại thật.
