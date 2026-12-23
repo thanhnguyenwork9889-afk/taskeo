@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
 import { useUI } from "@/shared/components/layout/ui-context";
@@ -45,7 +45,6 @@ export function TasksView() {
 function useTaskParam(tasks: Task[]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
   const values = params.getAll(TASK_QUERY_PARAM);
   const paramId = selectedTaskId(parseTaskParam(values), tasks);
   // `pathname` đi qua `internalLocation` (guard `isSafeInternalPath` của drive-notice.ts): cùng
@@ -56,7 +55,8 @@ function useTaskParam(tasks: Task[]) {
   return {
     paramId,
     clearParam: () => {
-      if (present) router.replace(target, { scroll: false });
+      // Không dùng `router.replace`: nó gọi server, mất mạng thì Next tải lại cả trang và mất chữ chưa lưu (T131 · TC43).
+      if (present) window.history.replaceState(null, "", target);
     },
   };
 }

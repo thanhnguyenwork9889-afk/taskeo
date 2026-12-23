@@ -7,6 +7,7 @@ import { toISODate } from "@/shared/utils/dates";
 import { useSessionStart } from "@/modules/workspace";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/drive-notice";
+import { usePruneTaskDrafts } from "@/modules/tasks";
 import { MobileNav } from "./mobile-nav";
 import { RevokedGrantNotice } from "./revoked-grant-notice";
 import { ShellReadyContext } from "@/shared/components/layout/page-gate";
@@ -62,6 +63,7 @@ interface ShellFrameProps {
 function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onCloseSearch }: ShellFrameProps) {
   const { setQuery } = useUI();
   const [menuOpen, setMenuOpen] = useState(false);
+  usePruneTaskDrafts();
 
   // Menu mobile: Esc để đóng.
   useEffect(() => {

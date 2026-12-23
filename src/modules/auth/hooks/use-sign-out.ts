@@ -41,8 +41,10 @@ function isNextNavigationError(error: unknown): boolean {
  * Lỗi khác (mất mạng, server lỗi): phiên **còn**, và `/login` không kiểm phiên, `proxy.ts` bỏ qua
  * `/login` — chuyển trang ở đây là khiến người dùng tưởng đã đăng xuất. Nên ở lại trang, giữ cache,
  * báo lỗi để thử lại. Bấm lần hai khi lần đầu chưa xong bị bỏ qua (ref, chặn cả hai cú bấm cùng tick).
+ *
+ * `onSignedOut` chạy khi phiên đã xoá, ngay trước lúc tải lại trang: nơi gọi dọn dữ liệu riêng của nó.
  */
-export function useSignOut(): () => Promise<void> {
+export function useSignOut(onSignedOut?: () => void): () => Promise<void> {
   const queryClient = useQueryClient();
   const { notify } = useUI();
   const busy = useRef(false);
@@ -60,6 +62,7 @@ export function useSignOut(): () => Promise<void> {
     }
     // Thành công: không mở khoá `busy` — trang sắp tải lại toàn bộ.
     queryClient.clear();
+    onSignedOut?.();
     hardNavigate(SIGN_OUT_DESTINATION);
-  }, [queryClient, notify]);
+  }, [queryClient, notify, onSignedOut]);
 }

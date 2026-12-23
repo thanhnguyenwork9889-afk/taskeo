@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/modules/workspace/store/workspace-context";
@@ -9,6 +9,7 @@ import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
+import { clearTaskDrafts } from "../services/text-drafts";
 import { TaskDrawer } from "./task-drawer";
 import { API_READ_TIMEOUT_MS, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { TaskKanban } from "./task-kanban";
@@ -203,6 +204,9 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
+// Kho bản nháp sống ngoài component: dọn để test sau không thừa hưởng chữ chưa lưu.
+afterEach(clearTaskDrafts);
+
 describe("TaskDrawer · configured", () => {
   it("đổi trạng thái gửi PATCH /api/tasks/<id> với body { status }", async () => {
     const server = fakeServer((url, init) => patchOk(server.db)(url, init));
@@ -272,6 +276,113 @@ describe("TaskDrawer · configured", () => {
     await userEvent.click(screen.getByLabelText("Tên công việc"));
     await userEvent.tab();
     expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(1);
+  });
+
+  // Mất mạng thật: cả PATCH lẫn GET tải lại đều hỏng, nên cache vẫn mang bản lạc quan của chữ chưa lưu.
+  function offlineServer() {
+    const network = { offline: false };
+    const server = fakeServer((url, init) => patchOk(server.db)(url, init));
+    // Chặn ngay ở `fetch`: `fakeServer` trả GET trước khi gọi handler.
+    const respond = server.fetchMock.getMockImplementation();
+    if (!respond) throw new Error("fakeServer không có fetch giả");
+    server.fetchMock.mockImplementation(async (url, init) => {
+      if (network.offline) throw new TypeError("Failed to fetch");
+      return respond(url, init);
+    });
+    return { server, network };
+  }
+
+  it("mất mạng khi sửa mô tả → giữ chữ, báo dưới ô; đóng ngăn mở lại vẫn còn; Thử lại gửi đúng chữ đó một lần (TC43)", async () => {
+    const { server, network } = offlineServer();
+    const user = userEvent.setup();
+    const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    const input = await screen.findByLabelText("Mô tả");
+    network.offline = true;
+    await user.type(input, "Ghi chú dài");
+    await user.tab();
+    expect(await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(input).toHaveValue("Ghi chú dài");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+
+    network.offline = false;
+    view.unmount();
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+    expect(await screen.findByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+
+    // Chỉ bấm vào rồi rời ô thì không gửi: có thể đè giá trị mới hơn từ thiết bị khác.
+    const before = server.bodies("PATCH", "/api/tasks/t1").length;
+    await user.click(screen.getByLabelText("Mô tả"));
+    await user.tab();
+    expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(before);
+
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1").slice(before)).toEqual([{ description: "Ghi chú dài" }]));
+    await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+    expect(screen.getByLabelText("Mô tả")).toHaveFocus();
+  });
+
+  it.each([
+    ["chuột", false],
+    ["bàn phím", true],
+  ])("bản nháp hỏng mà server có giá trị khác → Dùng bản đã lưu (%s) bỏ bản nháp, không gửi gì (TC43)", async (_how, byKeyboard) => {
+    const { server, network } = offlineServer();
+    const user = userEvent.setup();
+    const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    const input = await screen.findByLabelText("Mô tả");
+    const saved = (input as HTMLTextAreaElement).value;
+    network.offline = true;
+    await user.type(input, "Bản nháp cũ");
+    await user.tab();
+    await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 });
+    // Còn offline: chưa biết server đang có gì nên không mời "dùng bản đã lưu".
+    expect(screen.queryByRole("button", { name: "Dùng bản đã lưu" })).not.toBeInTheDocument();
+
+    network.offline = false;
+    view.unmount();
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+    const before = server.bodies("PATCH", "/api/tasks/t1").length;
+    // Gõ thêm rồi mới bấm: rời ô sang nút không được lưu chữ đang gõ đè lên bản của server.
+    const discard = await screen.findByRole("button", { name: "Dùng bản đã lưu" });
+    await user.type(screen.getByLabelText("Mô tả"), " sửa thêm");
+    if (byKeyboard) {
+      await user.tab();
+      await user.tab();
+      expect(discard).toHaveFocus();
+      await user.keyboard("{Enter}");
+    } else {
+      await user.click(discard);
+    }
+
+    expect(screen.getByLabelText("Mô tả")).toHaveValue(saved);
+    expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument();
+    expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(before);
+  });
+
+  it("gõ tiếp khi lần lưu đang hỏng → vẫn báo, giữ chữ mới; rời ô gửi chữ mới (TC43)", async () => {
+    const { server, network } = offlineServer();
+    const user = userEvent.setup();
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    const input = await screen.findByLabelText("Mô tả");
+    network.offline = true;
+    await user.type(input, "Một");
+    await user.tab();
+    await user.type(input, " hai");
+    expect(await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(input).toHaveValue("Một hai");
+
+    network.offline = false;
+    // Sang nút Thử lại thì chưa gửi; rời hẳn khỏi ô và nút mới gửi.
+    await user.tab();
+    expect(within(screen.getByText(/Chưa lưu được/)).getByRole("button", { name: "Thử lại" })).toHaveFocus();
+    expect(input).toHaveValue("Một hai");
+    await user.tab();
+    await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1").at(-1)).toEqual({ description: "Một hai" }));
+    await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());
+    expect(input).toHaveValue("Một hai");
   });
 
   it("gõ tiếp vào ô Tên trong lúc PATCH đang chờ → kết quả về không đè chữ mới (R20)", async () => {
