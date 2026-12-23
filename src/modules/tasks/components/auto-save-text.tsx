@@ -1,26 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
 import { control, cx, field } from "@/shared/components/ui/styles";
+import { createTextDraftStore } from "../services/text-drafts";
 import { isRetryableSaveFailure } from "../services/text-save";
 
-/**
- * Chữ chưa lưu được, theo `draftKey`: đóng ngăn chi tiết khi đang mất mạng rồi mở lại vẫn còn (TC43).
- * Chỉ nằm trong bộ nhớ của tab; tải lại trang (gồm cả đăng xuất) là hết.
- */
-const unsavedDrafts = new Map<string, string>();
+const drafts = createTextDraftStore();
 
 interface AutoSaveTextProps {
   label: string;
   labelClassName: string;
   inputClassName: string;
-  /** Giá trị đang lưu ở server. */
+  /** Giá trị trong workspace; có thể là bản lạc quan của chính lần lưu đang chạy. */
   value: string;
   /** Khoá của bản nháp, riêng cho từng công việc và từng ô. Nơi dùng đặt `key` cùng giá trị. */
   draftKey: string;
   maxLength: number;
-  /** Bắt buộc có chữ: rời ô khi trống thì không gửi, ô về giá trị đang lưu. */
+  /** Bắt buộc có chữ: rời ô khi trống thì không gửi, ô về giá trị đang hiện trước đó. */
   required?: boolean;
   multiline?: boolean;
   placeholder?: string;
@@ -28,59 +25,54 @@ interface AutoSaveTextProps {
 }
 
 /**
- * Ô chữ không kiểm soát, tự lưu khi rời ô (T029 · R2). So sánh sau khi trim nên chỉ khác khoảng trắng thì
- * không gửi. Sau khi gửi:
- * - Lưu được → ô hiện đúng chữ đã lưu.
- * - Lỗi thử lại được (`isRetryableSaveFailure`) → giữ chữ, báo ngay dưới ô kèm nút Thử lại.
- * - Server từ chối → ô về giá trị đang lưu, để màn hình khớp lại dữ liệu server.
- * - Người dùng đã gõ tiếp trong lúc chờ (R20) → không đè chữ mới, lần rời ô sau sẽ lưu nó.
+ * Ô chữ tự lưu khi rời ô (T029 · R2). Ô hiện: chữ đang gõ → bản nháp chưa lưu xong → `value`. So sánh sau khi
+ * trim nên chỉ khác khoảng trắng thì không gửi. Sau khi gửi:
+ * - Lưu được, hoặc server từ chối → bỏ bản nháp, ô theo `value` (đã tải lại từ server).
+ * - Lỗi thử lại được (`isRetryableSaveFailure`) → giữ chữ, báo dưới ô kèm nút Thử lại. Chỉ gửi lại khi bấm nút hoặc
+ *   sửa tiếp; chỉ bấm vào rồi rời ô thì không, để không đè giá trị mới hơn từ thiết bị khác.
+ * - Người dùng gõ tiếp trong lúc chờ (R20) → chữ đang gõ được giữ, lần rời ô sau sẽ lưu nó.
  */
 export function AutoSaveText({
   label, labelClassName, inputClassName, value, draftKey, maxLength, required = false, multiline = false, placeholder, save,
 }: AutoSaveTextProps) {
   const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  const sending = useRef<string | null>(null);
-  const [unsaved, setUnsaved] = useState<string | null>(() => unsavedDrafts.get(draftKey) ?? null);
+  const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(draftKey), () => undefined);
+  const [typed, setTyped] = useState<string | null>(null);
+  const settled = draft?.text ?? value;
+  const failed = draft?.status === "failed";
 
-  const keepDraft = (draft: string | null) => {
-    if (draft === null) unsavedDrafts.delete(draftKey);
-    else unsavedDrafts.set(draftKey, draft);
-    setUnsaved(draft);
+  const send = async (text: string) => {
+    const finish = drafts.begin(draftKey, text);
+    let keep = true;
+    try {
+      const result = await save(text);
+      keep = !result.ok && isRetryableSaveFailure(result);
+    } finally {
+      finish(keep ? "failed" : "done");
+    }
   };
 
-  const commit = async () => {
-    const element = input.current;
-    if (!element) return;
-    const typed = element.value;
-    const next = typed.trim();
-    // Bấm Thử lại khi con trỏ còn trong ô: rời ô đã gửi đúng chữ này rồi.
-    if (sending.current === next) return;
-    if (next === value.trim() || (required && !next)) {
-      element.value = value;
-      keepDraft(null);
-      return;
-    }
-    sending.current = next;
-    const result = await save(next).finally(() => {
-      if (sending.current === next) sending.current = null;
-    });
-    if (element.value !== typed) return;
-    if (!result.ok && isRetryableSaveFailure(result)) {
-      keepDraft(next);
-      return;
-    }
-    element.value = result.ok ? next : value;
-    keepDraft(null);
+  const commit = ({ resend }: { resend: boolean }) => {
+    const next = (typed ?? settled).trim();
+    setTyped(null);
+    if (required && !next) return;
+    if (next !== settled.trim() || resend) void send(next);
   };
 
-  const showUnsaved = unsaved !== null && unsaved !== value;
+  const retry = () => {
+    commit({ resend: true });
+    // Nút biến mất khi đang gửi: đưa con trỏ về ô thay vì rơi về <body>.
+    input.current?.focus();
+  };
+
   const inputProps = {
     ref: input,
-    defaultValue: unsaved ?? value,
+    value: typed ?? settled,
     maxLength,
     placeholder,
-    onBlur: () => void commit(),
-    "aria-invalid": showUnsaved || undefined,
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setTyped(event.target.value),
+    onBlur: () => commit({ resend: false }),
+    "aria-invalid": failed || undefined,
     className: cx(field, inputClassName),
   };
 
@@ -90,10 +82,10 @@ export function AutoSaveText({
         {label}
         {multiline ? <textarea {...inputProps} /> : <input {...inputProps} />}
       </label>
-      {showUnsaved && (
+      {failed && (
         <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-red-700">
           Chưa lưu được. Chữ bạn gõ vẫn còn trong ô.
-          <button type="button" onClick={() => void commit()} className={cx(control, "px-2 font-medium underline")}>
+          <button type="button" onClick={retry} className={cx(control, "px-2 font-medium underline")}>
             Thử lại
           </button>
         </div>

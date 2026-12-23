@@ -4,7 +4,7 @@ import { FileSpreadsheet, FileText, FolderOpen, LayoutGrid } from "lucide-react"
 import { APP_NAME } from "@/core/app";
 import { LoginAuthPanel, LoginAuthPanelFallback, type LoginAuthPanelProps } from "../components/login-auth-panel";
 
-export function LoginView({ searchParams, hasSession }: LoginAuthPanelProps) {
+export function LoginView({ searchParams }: LoginAuthPanelProps) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-6 py-10">
       <div className="mb-12 flex items-center gap-3 text-2xl font-bold tracking-tight">
@@ -37,7 +37,7 @@ export function LoginView({ searchParams, hasSession }: LoginAuthPanelProps) {
         </p>
 
         <Suspense fallback={<LoginAuthPanelFallback />}>
-          <LoginAuthPanel searchParams={searchParams} hasSession={hasSession} />
+          <LoginAuthPanel searchParams={searchParams} />
         </Suspense>
       </section>
       <p className="mt-8 text-center text-xs text-muted">
