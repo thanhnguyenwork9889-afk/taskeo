@@ -1,6 +1,6 @@
 import type { SpaceStyle } from "@/shared/components/ui/space-style-picker";
 import type { DocKind, WorkspaceState } from "@/shared/types/types";
-import { projectNameExists, type NewFileInput, type NewSpaceInput, type NewTaskInput } from "@/modules/workspace";
+import { projectNameExists, WORKSPACE_ACTION_MESSAGE, type NewFileInput, type NewSpaceInput, type NewTaskInput } from "@/modules/workspace";
 
 // Hàm thuần của hộp thoại tạo mới (`create-dialog.tsx`, T029 · P7): từ giá trị form dựng **mô tả thao
 // tác** (gọi `createSpace` / `createProject` / `createTask` / `createDemoFile` của
@@ -23,23 +23,28 @@ export type CreatePlan =
   | { kind: "project"; spaceId: string; name: string }
   | { kind: "task"; input: NewTaskInput }
   | { kind: "doc"; input: NewFileInput }
-  | { kind: "error"; message: string };
+  /** `field`: nơi hộp thoại hiện lỗi (dưới ô Tên hay dòng lỗi chung). */
+  | { kind: "error"; field: "name" | "form"; message: string };
 
 export const CREATE_PLAN_MESSAGE = {
+  emptyName: WORKSPACE_ACTION_MESSAGE.emptyName,
   noSpace: "Hãy tạo một không gian trước.",
-  duplicateProject: "Tên dự án đã tồn tại trong không gian này.",
+  duplicateProject: WORKSPACE_ACTION_MESSAGE.duplicateProject,
 } as const;
 
-/** Thao tác cần gọi cho loại `kind`; lỗi phát hiện được ngay ở client (chưa có không gian, trùng tên dự án). */
+/** Thao tác cần gọi cho loại `kind`; lỗi phát hiện được ngay ở client (tên chỉ có khoảng trắng, chưa có không gian, trùng tên dự án). */
 export function createPlanFor(kind: CreateKind, values: CreateFormValues, workspace: WorkspaceState): CreatePlan {
   const { title, spaceId, docKind, description, style } = values;
   const projectId = values.projectId || null;
+  if (!title.trim()) return { kind: "error", field: "name", message: CREATE_PLAN_MESSAGE.emptyName };
   if (kind === "space") {
     return { kind, input: { name: title, description, color: style.color, icon: style.icon } };
   }
-  if (!spaceId) return { kind: "error", message: CREATE_PLAN_MESSAGE.noSpace };
+  if (!spaceId) return { kind: "error", field: "form", message: CREATE_PLAN_MESSAGE.noSpace };
   if (kind === "project") {
-    if (projectNameExists(workspace, spaceId, title)) return { kind: "error", message: CREATE_PLAN_MESSAGE.duplicateProject };
+    if (projectNameExists(workspace, spaceId, title)) {
+      return { kind: "error", field: "name", message: CREATE_PLAN_MESSAGE.duplicateProject };
+    }
     return { kind, spaceId, name: title };
   }
   if (kind === "doc") return { kind, input: { name: title, kind: docKind, spaceId, projectId } };

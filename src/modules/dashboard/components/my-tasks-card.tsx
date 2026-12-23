@@ -97,6 +97,7 @@ export function MyTasksCard() {
         <Plus className="h-4 w-4 shrink-0 text-brand" aria-hidden />
         <input
           aria-label="Thêm nhanh công việc mới, nhấn Enter để lưu"
+          aria-invalid={Boolean(quickError)}
           aria-describedby={quickError ? errorId : undefined}
           value={quickAdd.draft("quick")}
           readOnly={quickAdd.adding !== null}

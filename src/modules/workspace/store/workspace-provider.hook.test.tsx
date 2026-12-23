@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { DRIVE_FILE_COUNTS_QUERY_KEY } from "@/shared/constants/query-keys";
 import type { WorkspaceState } from "@/shared/types/types";
 import { ApiWorkspaceProvider } from "./workspace-api-provider";
 import type { WorkspaceActions, WorkspaceCapabilities } from "./workspace-context";
@@ -370,6 +371,50 @@ describe("ApiWorkspaceProvider: ghi", () => {
     expect(calls("GET", "/api/spaces")).toHaveLength(2);
     expect(await screen.findByText("space:Bán hàng")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it.each(["space", "project"] as const)("tạo %s → số file Drive được tải lại, không giữ thao tác tạo chờ (T130)", async (kind) => {
+    const created = kind === "space" ? { ...SPACE, id: "s2", name: "Mới" } : { ...PROJECT, id: "p2", name: "Mới" };
+    const { captured, client } = renderApi({
+      handler: (_url, init) => (init.method === "POST" ? json({ data: created, error: null }, 201) : undefined),
+    });
+    await screen.findByText("space:Marketing");
+    const loadCounts = vi.fn(() => (loadCounts.mock.calls.length > 1 ? new Promise<object>(() => {}) : Promise.resolve({})));
+    const observer = new QueryObserver(client, { queryKey: DRIVE_FILE_COUNTS_QUERY_KEY, queryFn: loadCounts });
+    const stop = observer.subscribe(() => {});
+    await waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
+
+    // Lượt tải lại số đếm treo mãi mà thao tác tạo vẫn xong.
+    await act(async () => {
+      const actions = actionsOf(captured);
+      const result = await (kind === "space" ? actions.createSpace({ name: "Mới" }) : actions.createProject("s1", "Mới"));
+      expect(result.ok).toBe(true);
+    });
+
+    await waitFor(() => expect(loadCounts).toHaveBeenCalledTimes(2));
+    stop();
+  });
+
+  it("tạo không gian khi số file Drive còn tải lần đầu → bỏ lượt cũ, tải lại (T130 · R1)", async () => {
+    const { captured, client } = renderApi({
+      handler: (_url, init) => (init.method === "POST" ? json({ data: { ...SPACE, id: "s2" }, error: null }, 201) : undefined),
+    });
+    await screen.findByText("space:Marketing");
+    const finish: ((value: string) => void)[] = [];
+    const loadCounts = vi.fn(() => new Promise<string>((resolve) => finish.push(resolve)));
+    const observer = new QueryObserver(client, { queryKey: DRIVE_FILE_COUNTS_QUERY_KEY, queryFn: loadCounts });
+    const stop = observer.subscribe(() => {});
+    await waitFor(() => expect(loadCounts).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await actionsOf(captured).createSpace({ name: "Mới" });
+    });
+
+    await waitFor(() => expect(loadCounts).toHaveBeenCalledTimes(2));
+    finish[0]("cũ");
+    finish[1]("mới");
+    await waitFor(() => expect(observer.getCurrentResult().data).toBe("mới"));
+    stop();
   });
 
   it("createSpace tên trống → ok:false, không gửi request", async () => {

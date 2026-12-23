@@ -33,6 +33,9 @@ import {
 /** Tiền tố key danh sách file Drive (`GET /api/files`); invalidate key này làm mới mọi danh sách. */
 export const DRIVE_FILES_QUERY_KEY = ["drive-files"] as const;
 
+/** Số file Drive theo không gian / dự án (`GET /api/files/counts`); dưới tiền tố `drive-files` nên invalidate tiền tố cũng làm mới số đếm. */
+export const DRIVE_FILE_COUNTS_QUERY_KEY = [...DRIVE_FILES_QUERY_KEY, "counts"] as const;
+
 /**
  * Các khoá danh sách file Drive cần làm mới sau khi tạo / gắn / bỏ gắn tài liệu (T037). Khoá search
  * riêng của hộp thoại Ctrl+K vẫn giữ (T023 · R1) nên không nằm dưới tiền tố `drive-files`, vì vậy
@@ -73,20 +76,33 @@ export const WORKSPACE_QUERY_KEYS = {
 
 /**
  * Loại thao tác ghi workspace, theo phạm vi dữ liệu bị đổi:
- * - `space` / `project`: tạo hoặc sửa (đổi tên, mô tả…);
+ * - `space` / `project`: sửa (đổi tên, mô tả…);
+ * - `space-create` / `project-create`: như trên, thêm số file Drive — bảng đếm đang giữ chưa có id mới nên thẻ hiện "–" (T130);
  * - `space-delete`: cascade xoá dự án + công việc, thư mục không còn trong chỉ mục file Drive;
  * - `project-delete`: công việc rơi về không gian (`SetNull`), file Drive mất `projectId`;
  * - `task`: tạo / sửa / đổi trạng thái / tick xong / xoá;
  * - `task-files`: gắn / bỏ gắn file Drive vào công việc (T033) — chỉ đổi `Task.linkedFileIds`, không
  *   đổi chỉ mục file Drive; từ T044 server ghi Activity `task_updated` nên làm mới cả activities.
  */
-export type WorkspaceWriteKind = "space" | "space-delete" | "project" | "project-delete" | "task" | "task-files";
+export type WorkspaceWriteKind =
+  | "space"
+  | "space-create"
+  | "space-delete"
+  | "project"
+  | "project-create"
+  | "project-delete"
+  | "task"
+  | "task-files";
 
 const W = WORKSPACE_QUERY_KEYS;
 
+const SPACE_KEYS: readonly QueryKey[] = [W.spaces, W.activities, SEARCH_SPACES_QUERY_KEY];
+const PROJECT_KEYS: readonly QueryKey[] = [W.projects, W.activities, API_ACTIVITIES_QUERY_KEY, SEARCH_PROJECTS_QUERY_KEY];
+
 /** Danh sách key theo loại; lấy qua `workspaceKeysToInvalidate` để luôn nhận mảng mới. */
 const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
-  space: [W.spaces, W.activities, SEARCH_SPACES_QUERY_KEY],
+  space: SPACE_KEYS,
+  "space-create": [...SPACE_KEYS, DRIVE_FILE_COUNTS_QUERY_KEY],
   "space-delete": [
     CALENDAR_TODAY_QUERY_KEY,
     CALENDAR_RANGE_QUERY_KEY,
@@ -99,7 +115,8 @@ const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
     SEARCH_QUERY_KEY_PREFIX,
     DRIVE_FILES_QUERY_KEY,
   ],
-  project: [W.projects, W.activities, API_ACTIVITIES_QUERY_KEY, SEARCH_PROJECTS_QUERY_KEY],
+  project: PROJECT_KEYS,
+  "project-create": [...PROJECT_KEYS, DRIVE_FILE_COUNTS_QUERY_KEY],
   "project-delete": [
     W.projects,
     W.tasks,

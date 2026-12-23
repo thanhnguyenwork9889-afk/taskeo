@@ -21,7 +21,7 @@ Làm trên production https://taskeo-zeta.vercel.app, máy tính, đã đăng nh
 - [x] B5. Bật "Đẩy hạn chót lên Google Calendar". Google Calendar có sự kiện cả ngày; đổi hạn chót thì sự kiện đổi ngày.
 - [x] B6. Tạo một Google Doc trong dự án. File mở được và nằm đúng thư mục.
 - [x] B7. Đổi tên không gian. Thư mục Drive đổi tên theo.
-- [ ] B8. Đánh dấu công việc Xong, rồi xoá công việc. Sự kiện trên Calendar biến mất.
+- [x] B8. Đánh dấu công việc Xong, rồi xoá công việc. Sự kiện trên Calendar biến mất.
 - [x] B9. Không thao tác nào báo lỗi "yêu cầu khác nguồn gốc" hay 403.
 
 ## C. Thông báo quá hạn chờ
@@ -68,9 +68,13 @@ Chỉ làm được nếu lịch thật của bạn đã dày. Không nên nhậ
 | A1 (bằng chứng) | myaccount.google.com: Taskeo được cấp quyền ngày 12/12, 10 ngày trước khi kiểm. Không chứng minh được là từ đó chưa đăng nhập lại |
 | B5 | Đạt: sau khi cấp `calendar.events`, có sự kiện cả ngày 23/12; đổi hạn sang 24/12 thì sự kiện đổi theo |
 | B8 | Chưa đạt: giao diện không có nút xoá công việc. Gọi `DELETE /api/tasks/[id]` từ trang (204) thì sự kiện trên Calendar biến mất; đánh dấu Xong chạy đúng (kiểm trên một công việc khác). Lỗi 3: đã thêm nút xoá (kiểm trên bản dev), chờ release để kiểm lại |
+| B8 (kiểm lại sau release, 23/12, PR #49) | Đạt: đánh dấu Xong, xoá bằng nút mới, sự kiện ngày 28/12 biến mất khỏi Calendar |
+| Lỗi 1, 2 (sau release) | Lỗi 1: trình duyệt bị chặn rời trang đúng lúc đang lưu (kiểm bằng sự kiện `beforeunload` giả lập, PATCH làm chậm; chưa bấm F5 thật). Lỗi 2: `x-vercel-id` là `sin1`, PATCH 180–260 ms (trước 3450 ms), GET công việc 194 ms (trước 1348 ms) |
 | B9 | Đạt: yêu cầu mạng chỉ có 200 / 201 / 204 / 302, không 403 |
 | C1–C3 | Đạt bằng **giả lập** (làm chậm `fetch` trong trang, không phải throttling DevTools): C1 hiện đúng câu sau 30 s; C2 lịch hiện khối lỗi kèm "Thử lại"; C3 tải lại không có bản ghi trùng |
 | D1 | **Không kiểm được**: 3 issue cũ (đã Resolved) có từ trước khi upload source map (T097, release 796aa37) nên stack còn nén; chưa có lỗi nào sau đó. Hai sự kiện đã mở (TASKEO-1, TASKEO-3) không thấy email, token hay nội dung nhập |
 | E1, E2 | Không tái hiện được: 13 tháng (06/2026 – 06/2027) đều 0 sự kiện ở lịch chính |
 | F1, F2 | F2 đạt: 17 hoạt động trong 7 ngày, thẻ không có dòng "200". F1 không tái hiện được |
 | G1, G2 | Đạt: hai thư mục Drive được giữ và đổi tên "(đã xoá khỏi Taskeo)"; sau đó đã vào thùng rác cùng Doc thử. Tìm "KT128" trên Drive và Calendar không còn gì; API trả 0 không gian / dự án / công việc KT128. Công việc, dự án, không gian thử đã xoá vĩnh viễn |
+
+Bỏ theo người dùng (23/12/2026): D1 (chưa có lỗi mới sau khi upload source map), E1 (lịch không đủ 250 sự kiện), F1 (chưa quá 200 hoạt động).

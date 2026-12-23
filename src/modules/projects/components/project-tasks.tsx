@@ -63,6 +63,7 @@ export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task
                   <Plus className="h-4 w-4 shrink-0 text-brand" aria-hidden />
                   <input
                     aria-label={`Thêm nhanh công việc ${STATUS_LABEL[status].toLowerCase()}`}
+                    aria-invalid={Boolean(error)}
                     aria-describedby={error ? `${errorId}-${status}` : undefined}
                     value={quickAdd.draft(status)}
                     readOnly={quickAdd.adding === status}

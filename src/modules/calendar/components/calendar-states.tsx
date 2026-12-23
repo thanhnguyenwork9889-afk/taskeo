@@ -91,8 +91,9 @@ export function CalendarRangeError({ onRetry, retrying, error }: CalendarRangeEr
  * Ở lại đây, không về `shared/constants/labels.ts`: đây là câu văn của riêng một trạng thái trên trang
  * Lịch, không phải nhãn của giá trị `CalendarView` (nhãn đó là `CALENDAR_VIEW_LABEL`).
  */
-const EMPTY_WINDOW_MESSAGE: Record<CalendarView, string> = {
-  day: "Không có sự kiện nào trong ngày này.",
+type GridView = Exclude<CalendarView, "day">;
+
+const EMPTY_WINDOW_MESSAGE: Record<GridView, string> = {
   week: "Không có sự kiện nào trong tuần này.",
   month: "Không có sự kiện nào trong tháng này.",
 };
@@ -103,7 +104,7 @@ const EMPTY_WINDOW_MESSAGE: Record<CalendarView, string> = {
  * đúng tuần / tháng nào, ô nào là hôm nay) và chiều cao trang không nhảy khi cửa sổ có sự kiện
  * trở lại. Đây chỉ là phần chữ; lưới do `calendar-view.tsx` vẽ như trạng thái `"list"`.
  */
-export function CalendarEmptyNote({ view }: { view: CalendarView }) {
+export function CalendarEmptyNote({ view }: { view: GridView }) {
   return <p className="text-xs text-muted">{EMPTY_WINDOW_MESSAGE[view]}</p>;
 }
 

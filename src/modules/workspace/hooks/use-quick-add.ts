@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { actionErrorPlacement } from "../services/action-error";
-import type { WorkspaceActionResult } from "../store/workspace-context";
+import { WORKSPACE_ACTION_MESSAGE, type WorkspaceActionResult } from "../store/workspace-context";
 
 /**
  * State của các ô "Thêm nhanh" công việc; mỗi ô một `key`, giữ ở component cha nên chữ và dòng lỗi
@@ -23,10 +23,14 @@ export function useQuickAdd<K extends string>() {
     setError(key, "");
   };
 
-  /** `create` nhận tiêu đề đã cắt khoảng trắng. Trả `true` khi đã tạo xong. */
+  /** `create` nhận tiêu đề đã cắt khoảng trắng; tiêu đề trống thì báo dưới ô, không gọi. Trả `true` khi đã tạo xong. */
   const submit = async (key: K, create: (title: string) => Promise<WorkspaceActionResult<unknown>>): Promise<boolean> => {
     const title = drafts[key]?.trim();
-    if (adding !== null || !title) return false;
+    if (adding !== null) return false;
+    if (!title) {
+      setError(key, WORKSPACE_ACTION_MESSAGE.emptyName);
+      return false;
+    }
     setAdding(key);
     setError(key, "");
     const result = await create(title);
