@@ -4,7 +4,7 @@
 |---|---|
 | Nhánh | `docs/T130-main-flow-checklist` |
 | Tạo từ | `develop` @ `e1f5c39` |
-| Trạng thái | 7-final |
+| Trạng thái | done |
 | Ngày tạo | 2026-12-23 |
 
 Nguồn: sheet nhiệm vụ, dòng **T48** "Kiểm thử luồng chính (Playwright hoặc checklist test tay)".
@@ -50,7 +50,7 @@ Duyệt kế hoạch: ☑ bỏ qua (`--yes`)
 | Phần | Commit | Test thêm | typecheck | lint | test | build (chỉ phần cuối; phần trước ghi —) |
 |---|---|---|---|---|---|---|
 | P1 | `8144916` | — | — | — | — | — |
-| P2 | chạy lần 1; đã xoá và dọn hết `KT48`; còn D6 | — | — | — | — | — |
+| P2 | chạy lần 1; đã xoá và dọn hết `KT48`; D6 bỏ theo người dùng | — | — | — | — | — |
 | P3 | commit `fix(T130)` | 17 ca đỏ khi gỡ bản sửa | xanh | xanh | 6392 xanh | xanh |
 | P4 | commit `fix(T130)` thứ hai (lỗi 6, thấy khi chạy K1) | 8 ca | xanh | xanh | 6400 xanh | xanh |
 
@@ -92,7 +92,7 @@ Vòng 2 (lỗi 6): `typescript-reviewer` xem lại, còn hai phát hiện, đề
 
 ## 7. Final
 
-**Tóm tắt:** viết checklist 11 mục (A–K), chạy trên production, sửa 6 lỗi. Cả 6 đã kiểm lại đạt trên production (`84b2f40`, `e8666b2`); dữ liệu `KT48` đã dọn hết ở app, Drive, Calendar. Mọi mục đạt, trừ D6 (kéo thả bằng chuột thật) không kiểm được bằng công cụ.
+**Tóm tắt:** viết checklist 11 mục (A–K), chạy trên production, sửa 6 lỗi. Cả 6 đã kiểm lại đạt trên production (`84b2f40`, `e8666b2`); dữ liệu `KT48` đã dọn hết ở app, Drive, Calendar. Mọi mục đạt, trừ D6 (kéo thả Kanban): bỏ theo người dùng (23/12/2026): công cụ trình duyệt không thả được bằng chuột thật.
 
 **Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
 
@@ -100,6 +100,4 @@ Vòng 2 (lỗi 6): `typescript-reviewer` xem lại, còn hai phát hiện, đề
 
 **Pull Request:** gộp thẳng vào `develop` (người dùng cho phép trong yêu cầu); lên production bằng PR `develop` → `main`, người dùng bấm Merge
 
-**Sheet nhiệm vụ:** dòng T48 đang `Đang làm`; chuyển `Xong` khi mọi mục đạt hoặc người dùng đồng ý bỏ mục chưa kiểm được
-
-**Đang chờ người dùng:** quyết định mục D6 (kéo thả bằng chuột thật).
+**Sheet nhiệm vụ:** dòng T48 chuyển `Xong`

@@ -152,7 +152,7 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 | D1, D2 | Đạt | |
 | D3 | Đạt sau sửa | Lần đầu lỗi 3. Bản release: "Tên không được để trống." ở ô thêm nhanh Tổng quan và hộp tạo dự án |
 | D4, D5 | Đạt | |
-| D6 | Không kiểm được bằng chuột thật | Công cụ điều khiển trình duyệt bắt đầu kéo (`dragstart`) nhưng không thả (`drop` không phát). Phát đủ sự kiện kéo thả bằng script thì thẻ sang "Tạm dừng" và còn sau tải lại |
+| D6 | Không kiểm được bằng chuột thật; bỏ theo người dùng (23/12/2026) | Công cụ điều khiển trình duyệt bắt đầu kéo (`dragstart`) nhưng không thả (`drop` không phát). Phát đủ sự kiện kéo thả bằng script thì thẻ sang "Tạm dừng" và còn sau tải lại |
 | D7, D8 | Đạt | |
 | D9 | Đạt | Hộp xác nhận đúng tên; xoá xong tải lại không còn |
 | E1–E4 | Đạt | |
