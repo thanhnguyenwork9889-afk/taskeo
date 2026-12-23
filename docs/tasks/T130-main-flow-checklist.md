@@ -24,9 +24,9 @@ Nguồn: sheet nhiệm vụ, dòng **T48** "Kiểm thử luồng chính (Playwri
 
 **Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
 - [x] Mỗi mục trong checklist có bước làm và kết quả mong đợi.
-- [ ] Mỗi mục có kết quả của lần chạy 1, thấy tận mắt; mục không kiểm được có lý do.
-- [ ] Mọi lỗi tìm thấy đã sửa, có test; typecheck, lint, test, build xanh.
-- [ ] Không còn dữ liệu `KT48` trong app, Drive, Calendar.
+- [x] Mỗi mục có kết quả của lần chạy 1, thấy tận mắt; mục không kiểm được có lý do.
+- [x] Mọi lỗi tìm thấy đã sửa, có test; typecheck, lint, test, build xanh. (Lỗi 5 là bố cục 375px, kiểm bằng mắt, không có test tự động.)
+- [x] Không còn dữ liệu `KT48` trong app, Drive, Calendar.
 
 **Tài liệu bị ảnh hưởng:** `docs/04-architecture.md`
 
@@ -50,7 +50,7 @@ Duyệt kế hoạch: ☑ bỏ qua (`--yes`)
 | Phần | Commit | Test thêm | typecheck | lint | test | build (chỉ phần cuối; phần trước ghi —) |
 |---|---|---|---|---|---|---|
 | P1 | `8144916` | — | — | — | — | — |
-| P2 | chạy lần 1; đã xoá và dọn hết `KT48`; còn D6, A3, A6 và kiểm lại lỗi 6 | — | — | — | — | — |
+| P2 | chạy lần 1; đã xoá và dọn hết `KT48`; còn D6 | — | — | — | — | — |
 | P3 | commit `fix(T130)` | 17 ca đỏ khi gỡ bản sửa | xanh | xanh | 6392 xanh | xanh |
 | P4 | commit `fix(T130)` thứ hai (lỗi 6, thấy khi chạy K1) | 8 ca | xanh | xanh | 6400 xanh | xanh |
 
@@ -92,7 +92,7 @@ Vòng 2 (lỗi 6): `typescript-reviewer` xem lại, còn hai phát hiện, đề
 
 ## 7. Final
 
-**Tóm tắt:** viết checklist 11 mục (A–K), chạy trên production, sửa 6 lỗi. Lỗi 1–5 đã kiểm lại đạt trên production (`84b2f40`); dữ liệu `KT48` đã dọn hết ở app, Drive, Calendar. Còn chờ release để kiểm lại lỗi 6, rồi đăng xuất (A6, A3).
+**Tóm tắt:** viết checklist 11 mục (A–K), chạy trên production, sửa 6 lỗi. Cả 6 đã kiểm lại đạt trên production (`84b2f40`, `e8666b2`); dữ liệu `KT48` đã dọn hết ở app, Drive, Calendar. Mọi mục đạt, trừ D6 (kéo thả bằng chuột thật) không kiểm được bằng công cụ.
 
 **Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
 
@@ -102,4 +102,4 @@ Vòng 2 (lỗi 6): `typescript-reviewer` xem lại, còn hai phát hiện, đề
 
 **Sheet nhiệm vụ:** dòng T48 đang `Đang làm`; chuyển `Xong` khi mọi mục đạt hoặc người dùng đồng ý bỏ mục chưa kiểm được
 
-**Đang chờ người dùng:** merge PR release có lỗi 6; quyết định mục D6 (kéo thả bằng chuột thật).
+**Đang chờ người dùng:** quyết định mục D6 (kéo thả bằng chuột thật).
