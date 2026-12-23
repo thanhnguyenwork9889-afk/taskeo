@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DRIVE_MOVE_RELOAD_DELAYS_MS } from "@/shared/constants/timeouts";
 import type { DriveFilesClient } from "./drive-folders";
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +14,7 @@ vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
 vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
 import type { DriveProvisionDeps } from "./drive-provision";
-import { MAX_FILES_PER_MOVE, MAX_MOVE_FAILURES, MOVE_CONCURRENCY, moveDriveFolderFiles } from "./drive-folder-move";
+import { MAX_FILES_PER_MOVE, MAX_MOVE_FAILURES, MOVE_CONCURRENCY, MOVE_TOTAL_TIMEOUT_MS, moveDriveFolderFiles } from "./drive-folder-move";
 
 const USER = "user-1";
 const FROM = "from_folder_secret_1";
@@ -462,5 +463,11 @@ describe("moveDriveFolderFiles: song song và lỗi từng file (R9)", () => {
     expect(errorSpy.mock.calls[0]?.[1]).toEqual({
       userId: USER, op: "move", moved: 0, total: 30, failed: 0, error: "TimeoutError",
     });
+  });
+});
+
+describe("DRIVE_MOVE_RELOAD_DELAYS_MS", () => {
+  it("client tải lại file lần cuối sau khi hạn chuyển file đã hết (T130)", () => {
+    expect(Math.max(...DRIVE_MOVE_RELOAD_DELAYS_MS)).toBeGreaterThan(MOVE_TOTAL_TIMEOUT_MS);
   });
 });

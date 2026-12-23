@@ -79,7 +79,8 @@ export const WORKSPACE_QUERY_KEYS = {
  * - `space` / `project`: sửa (đổi tên, mô tả…);
  * - `space-create` / `project-create`: như trên, thêm số file Drive — bảng đếm đang giữ chưa có id mới nên thẻ hiện "–" (T130);
  * - `space-delete`: cascade xoá dự án + công việc, thư mục không còn trong chỉ mục file Drive;
- * - `project-delete`: công việc rơi về không gian (`SetNull`), file Drive mất `projectId`;
+ * - `project-delete`: công việc rơi về không gian (`SetNull`). Không gồm file Drive: server chuyển file ở nền sau response,
+ *   tải ngay chỉ thấy thiếu file; provider hẹn tải lại sau (`DRIVE_MOVE_RELOAD_DELAYS_MS`, T130);
  * - `task`: tạo / sửa / đổi trạng thái / tick xong / xoá;
  * - `task-files`: gắn / bỏ gắn file Drive vào công việc (T033) — chỉ đổi `Task.linkedFileIds`, không
  *   đổi chỉ mục file Drive; từ T044 server ghi Activity `task_updated` nên làm mới cả activities.
@@ -124,7 +125,6 @@ const KEYS_BY_KIND: Record<WorkspaceWriteKind, readonly QueryKey[]> = {
     API_TASKS_QUERY_KEY,
     API_ACTIVITIES_QUERY_KEY,
     SEARCH_QUERY_KEY_PREFIX,
-    DRIVE_FILES_QUERY_KEY,
   ],
   task: [
     W.tasks,

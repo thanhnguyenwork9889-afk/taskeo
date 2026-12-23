@@ -250,11 +250,12 @@ describe("workspaceKeysToInvalidate", () => {
     }
   });
 
-  it("project-delete: công việc rơi về không gian nên làm mới công việc, không cần khoá không gian workspace", () => {
-    for (const key of [WORKSPACE_QUERY_KEYS.projects, WORKSPACE_QUERY_KEYS.tasks, API_TASKS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX, DRIVE_FILES_QUERY_KEY]) {
+  it("project-delete: công việc rơi về không gian nên làm mới công việc, không cần khoá không gian workspace; file Drive do provider hẹn tải lại sau (T130)", () => {
+    for (const key of [WORKSPACE_QUERY_KEYS.projects, WORKSPACE_QUERY_KEYS.tasks, API_TASKS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX]) {
       expect(has("project-delete", key)).toBe(true);
     }
     expect(has("project-delete", WORKSPACE_QUERY_KEYS.spaces)).toBe(false);
+    expect(has("project-delete", DRIVE_FILES_QUERY_KEY)).toBe(false);
   });
 
   it("đổi tên không gian / dự án không làm mới file Drive (tên lấy từ workspace)", () => {

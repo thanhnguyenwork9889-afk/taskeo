@@ -50,8 +50,9 @@ Duyệt kế hoạch: ☑ bỏ qua (`--yes`)
 | Phần | Commit | Test thêm | typecheck | lint | test | build (chỉ phần cuối; phần trước ghi —) |
 |---|---|---|---|---|---|---|
 | P1 | `8144916` | — | — | — | — | — |
-| P2 | chạy lần 1, còn phần xoá, dọn, đăng xuất | — | — | — | — | — |
+| P2 | chạy lần 1; đã xoá và dọn hết `KT48`; còn D6, A3, A6 và kiểm lại lỗi 6 | — | — | — | — | — |
 | P3 | commit `fix(T130)` | 17 ca đỏ khi gỡ bản sửa | xanh | xanh | 6392 xanh | xanh |
+| P4 | commit `fix(T130)` thứ hai (lỗi 6, thấy khi chạy K1) | 8 ca | xanh | xanh | 6400 xanh | xanh |
 
 ## 4. Review code
 
@@ -63,6 +64,10 @@ Reviewer đã chạy: `typescript-reviewer`, `layer-reviewer`
 | R2 | LOW | `create-dialog.tsx` | Đổi không gian mà lỗi trùng tên còn đó | cả hai |
 | R3 | LOW | `my-tasks-card.tsx`, `project-tasks.tsx` | Ô thêm nhanh có lỗi nhưng thiếu `aria-invalid` | typescript |
 | R4 | LOW | `docs/04-architecture.md` | Chưa nói tên trống báo dưới ô, và tạo mới cũng làm mới số đếm | layer |
+| R5 | MEDIUM | `workspace-api-provider.tsx` | Lỗi 6: tải lại một lần sau 10 s là sớm, server chuyển file tới 30 s | typescript |
+| R6 | LOW | như trên | GET lần đầu đang bay ở mốc hẹn bị dùng lại | typescript |
+| R7 | LOW | như trên | Tải lại theo hẹn huỷ trang "Tải thêm" đang chạy | typescript |
+| R8 | LOW | `workspace-provider-timeout.hook.test.tsx` | Chưa có ca "thao tác khác không hẹn tải lại" | typescript |
 
 ## 5. Fix bug
 
@@ -72,23 +77,29 @@ Reviewer đã chạy: `typescript-reviewer`, `layer-reviewer`
 | R2 | đã sửa, có test | `fix(T130)` |
 | R3 | đã sửa, có test ở cả hai chỗ | `fix(T130)` |
 | R4 | đã sửa | `fix(T130)` |
+| R5 | đã sửa: hai mốc 10 s và 35 s, test so với hạn của server | `fix(T130)` thứ hai |
+| R6, R7, R8 | đã sửa, có test; ba đột biến đều làm test đỏ | `fix(T130)` thứ hai |
 
-Kết quả 4 lệnh sau khi sửa: typecheck, lint, test (6392), build đều xanh
+Kết quả 4 lệnh sau khi sửa: typecheck, lint, test (6400), build đều xanh
 
 ## 6. Review lại
 
 Vòng 1: `typescript-reviewer` xem lại phần sửa, code sạch, còn thiếu test `aria-invalid` ở `project-tasks.tsx` (LOW) → đã thêm. R4 chỉ là tài liệu, tự đọc lại.
 
+Vòng 2 (lỗi 6): `typescript-reviewer` xem lại, còn hai phát hiện, đều đã sửa và có test:
+- R9 HIGH: danh sách từng "Tải thêm" xong không bao giờ được tải lại, vì `fetchMeta` của TanStack không tự xoá.
+- R10 LOW: đang tải thêm ở mốc cuối thì bị bỏ qua luôn; nay hẹn lại sau 5 s.
+
 ## 7. Final
 
-**Tóm tắt:** viết checklist 11 mục (A–K), chạy trên production, sửa 5 lỗi giao diện. Chờ release để kiểm lại 5 lỗi, rồi xoá và dọn `KT48`, đăng xuất.
+**Tóm tắt:** viết checklist 11 mục (A–K), chạy trên production, sửa 6 lỗi. Lỗi 1–5 đã kiểm lại đạt trên production (`84b2f40`); dữ liệu `KT48` đã dọn hết ở app, Drive, Calendar. Còn chờ release để kiểm lại lỗi 6, rồi đăng xuất (A6, A3).
 
 **Tiêu chí nghiệm thu:** (đánh dấu ở mục 1)
 
-**Tài liệu đã cập nhật:** `docs/04-architecture.md`
+**Tài liệu đã cập nhật:** `docs/04-architecture.md`, `docs/06-api.md`
 
 **Pull Request:** gộp thẳng vào `develop` (người dùng cho phép trong yêu cầu); lên production bằng PR `develop` → `main`, người dùng bấm Merge
 
 **Sheet nhiệm vụ:** dòng T48 đang `Đang làm`; chuyển `Xong` khi mọi mục đạt hoặc người dùng đồng ý bỏ mục chưa kiểm được
 
-**Đang chờ người dùng:** merge PR release; cho phép xoá vĩnh viễn dữ liệu `KT48`; quyết định mục D6 (kéo thả bằng chuột thật).
+**Đang chờ người dùng:** merge PR release có lỗi 6; quyết định mục D6 (kéo thả bằng chuột thật).
