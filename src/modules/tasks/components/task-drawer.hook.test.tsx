@@ -9,7 +9,7 @@ import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
-import { discardTaskDrafts } from "../services/text-drafts";
+import { clearTaskDrafts } from "../services/text-drafts";
 import { TaskDrawer } from "./task-drawer";
 import { API_READ_TIMEOUT_MS, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { TaskKanban } from "./task-kanban";
@@ -205,7 +205,7 @@ beforeAll(() => {
 });
 
 // Kho bản nháp sống ngoài component: dọn để test sau không thừa hưởng chữ chưa lưu.
-afterEach(() => discardTaskDrafts("t1"));
+afterEach(clearTaskDrafts);
 
 describe("TaskDrawer · configured", () => {
   it("đổi trạng thái gửi PATCH /api/tasks/<id> với body { status }", async () => {
@@ -323,7 +323,10 @@ describe("TaskDrawer · configured", () => {
     expect(screen.getByLabelText("Mô tả")).toHaveFocus();
   });
 
-  it("bản nháp hỏng mà server có giá trị khác → Dùng bản đã lưu bỏ bản nháp, không gửi gì (TC43)", async () => {
+  it.each([
+    ["chuột", false],
+    ["bàn phím", true],
+  ])("bản nháp hỏng mà server có giá trị khác → Dùng bản đã lưu (%s) bỏ bản nháp, không gửi gì (TC43)", async (_how, byKeyboard) => {
     const { server, network } = offlineServer();
     const user = userEvent.setup();
     const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
@@ -341,7 +344,17 @@ describe("TaskDrawer · configured", () => {
     view.unmount();
     renderInShell(<Drawer id="t1" />, CONFIGURED);
     const before = server.bodies("PATCH", "/api/tasks/t1").length;
-    await user.click(await screen.findByRole("button", { name: "Dùng bản đã lưu" }));
+    // Gõ thêm rồi mới bấm: rời ô sang nút không được lưu chữ đang gõ đè lên bản của server.
+    const discard = await screen.findByRole("button", { name: "Dùng bản đã lưu" });
+    await user.type(screen.getByLabelText("Mô tả"), " sửa thêm");
+    if (byKeyboard) {
+      await user.tab();
+      await user.tab();
+      expect(discard).toHaveFocus();
+      await user.keyboard("{Enter}");
+    } else {
+      await user.click(discard);
+    }
 
     expect(screen.getByLabelText("Mô tả")).toHaveValue(saved);
     expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument();
@@ -362,6 +375,10 @@ describe("TaskDrawer · configured", () => {
     expect(input).toHaveValue("Một hai");
 
     network.offline = false;
+    // Sang nút Thử lại thì chưa gửi; rời hẳn khỏi ô và nút mới gửi.
+    await user.tab();
+    expect(within(screen.getByText(/Chưa lưu được/)).getByRole("button", { name: "Thử lại" })).toHaveFocus();
+    expect(input).toHaveValue("Một hai");
     await user.tab();
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1").at(-1)).toEqual({ description: "Một hai" }));
     await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());

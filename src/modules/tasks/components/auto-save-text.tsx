@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
 import { control, cx, field } from "@/shared/components/ui/styles";
 import { taskTextDrafts as drafts } from "../services/text-drafts";
@@ -71,25 +71,30 @@ export function AutoSaveText({
     input.current?.focus();
   };
 
+  // Sang hai nút bên dưới thì chưa lưu: người dùng sắp chọn gửi hay bỏ chữ đang gõ.
+  const leave = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) commit({ resend: false });
+  };
+
   const inputProps = {
     ref: input,
     value: typed ?? settled,
     maxLength,
     placeholder,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setTyped(event.target.value),
-    onBlur: () => commit({ resend: false }),
     "aria-invalid": failed || undefined,
     className: cx(field, inputClassName),
   };
 
   return (
-    <div>
+    <div onBlur={leave}>
       <label className={labelClassName}>
         {label}
         {multiline ? <textarea {...inputProps} /> : <input {...inputProps} />}
       </label>
       {failed && (
-        <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-red-700">
+        // `preventDefault`: bấm nút không làm ô mất focus (Safari không cho nút nhận focus nên `relatedTarget` rỗng).
+        <div role="alert" onMouseDown={(event) => event.preventDefault()} className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-red-700">
           Chưa lưu được. Chữ bạn gõ vẫn còn trong ô.
           <button type="button" onClick={retry} className={cx(control, "px-2 font-medium underline")}>
             Thử lại

@@ -7,8 +7,8 @@ export interface TextDraft {
 /**
  * Bản nháp theo ô (TC43). Nằm ngoài component để đóng ngăn chi tiết lúc mất mạng rồi mở lại vẫn còn chữ, và lần
  * lưu về muộn của ngăn cũ vẫn báo được cho ngăn mới. Không dựa vào `Task` trong cache: thao tác ghi sửa cache lạc
- * quan nên khi offline cache đã mang chữ chưa lưu. Chỉ ở bộ nhớ của tab: tải lại trang, đăng xuất hay đăng nhập lại
- * bằng Google là hết, nên `guardUnsavedDrafts` để trình duyệt hỏi trước.
+ * quan nên khi offline cache đã mang chữ chưa lưu. Chỉ ở bộ nhớ của tab: tải lại trang hay đăng nhập lại bằng Google
+ * là hết, nên `guardUnsavedDrafts` để trình duyệt hỏi trước. Đăng xuất thì hỏi trước khi xoá phiên (`SignOutForm`).
  */
 export interface TextDraftStore {
   get(key: string): TextDraft | undefined;
@@ -16,6 +16,8 @@ export interface TextDraftStore {
   hasFailed(): boolean;
   /** Bỏ bản nháp; kết quả về muộn của nó cũng bị bỏ qua. */
   discard(key: string): void;
+  /** Chỉ giữ bản nháp có khoá thoả `keep`. */
+  retain(keep: (key: string) => boolean): void;
   /** Bắt đầu một lần lưu; hàm trả về ghi kết quả và bị bỏ qua nếu ô đã có lần lưu mới hơn. */
   begin(key: string, text: string): (outcome: "done" | "failed") => void;
 }
@@ -34,6 +36,11 @@ export function createTextDraftStore(): TextDraftStore {
     hasFailed: () => [...drafts.values()].some((draft) => draft.status === "failed"),
     discard(key) {
       if (drafts.delete(key)) notify();
+    },
+    retain(keep) {
+      const dropped = [...drafts.keys()].filter((key) => !keep(key));
+      dropped.forEach((key) => drafts.delete(key));
+      if (dropped.length > 0) notify();
     },
     begin(key, text) {
       const attempt: TextDraft = { text, status: "saving" };
@@ -74,7 +81,18 @@ export function taskDraftKey(field: (typeof TASK_TEXT_FIELDS)[number], taskId: s
   return `${field}-${taskId}`;
 }
 
-/** Công việc đã mất (vừa xoá): bản nháp của nó không còn chỗ để lưu. */
-export function discardTaskDrafts(taskId: string): void {
-  TASK_TEXT_FIELDS.forEach((field) => taskTextDrafts.discard(taskDraftKey(field, taskId)));
+/** Bỏ bản nháp của công việc không còn trong `taskIds` (đã xoá ở đây hay ở thiết bị khác): không còn chỗ để lưu. */
+export function pruneTaskDrafts(taskIds: readonly string[]): void {
+  const keys = new Set(taskIds.flatMap((id) => TASK_TEXT_FIELDS.map((field) => taskDraftKey(field, id))));
+  taskTextDrafts.retain((key) => keys.has(key));
+}
+
+/** Còn chữ lưu hỏng trong ngăn chi tiết công việc nào đó. */
+export function hasUnsavedTaskText(): boolean {
+  return taskTextDrafts.hasFailed();
+}
+
+/** Bỏ mọi bản nháp: sau khi đăng xuất, để không chữ nào ở lại và không gì chặn việc tải lại trang. */
+export function clearTaskDrafts(): void {
+  taskTextDrafts.retain(() => false);
 }

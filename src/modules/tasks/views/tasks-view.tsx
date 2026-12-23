@@ -10,7 +10,6 @@ import type { Task } from "@/shared/types/types";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
-import { discardTaskDrafts } from "../services/text-drafts";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "../services/task-param";
 import { TaskDrawer } from "../components/task-drawer";
 import { TaskFiltersBar } from "../components/task-filters-bar";
@@ -117,7 +116,6 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const onSelectedGone = useEffectEvent((id: string) => {
     if (handledGoneId.current === id) return;
     handledGoneId.current = id;
-    discardTaskDrafts(id);
     trigger.current = null;
     if (document.activeElement === document.body) heading.current?.focus();
     clearParam();

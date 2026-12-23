@@ -2,7 +2,10 @@
 
 import { useFormStatus } from "react-dom";
 import { useSignOut } from "@/modules/auth";
+import { clearTaskDrafts, hasUnsavedTaskText } from "@/modules/tasks";
 import { control, cx } from "@/shared/components/ui/styles";
+
+export const SIGN_OUT_UNSAVED_QUESTION = "Có chữ bạn sửa trong công việc chưa lưu được. Đăng xuất sẽ mất chữ đó. Vẫn đăng xuất?";
 
 interface SignOutFormProps {
   className?: string;
@@ -20,9 +23,14 @@ function SignOutButton({ className }: SignOutFormProps) {
 
 /** Đăng xuất: dùng ở menu tài khoản (topbar) và ở sidebar trên điện thoại, nơi topbar bị ẩn (T131 · TC06). */
 export function SignOutForm({ className }: SignOutFormProps) {
-  const signOut = useSignOut();
+  const signOut = useSignOut(clearTaskDrafts);
+  // Hỏi trước khi xoá phiên: xoá xong thì chữ không còn chỗ để lưu.
+  const confirmAndSignOut = async () => {
+    if (hasUnsavedTaskText() && !window.confirm(SIGN_OUT_UNSAVED_QUESTION)) return;
+    await signOut();
+  };
   return (
-    <form action={signOut}>
+    <form action={confirmAndSignOut}>
       <SignOutButton className={className} />
     </form>
   );

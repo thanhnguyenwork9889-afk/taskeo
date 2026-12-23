@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTextDraftStore, discardTaskDrafts, guardUnsavedDrafts, taskDraftKey, taskTextDrafts } from "./text-drafts";
+import { createTextDraftStore, clearTaskDrafts, guardUnsavedDrafts, hasUnsavedTaskText, pruneTaskDrafts, taskDraftKey, taskTextDrafts } from "./text-drafts";
 
 describe("createTextDraftStore (TC43)", () => {
   it("đang lưu → lỗi thì giữ chữ, xong thì bỏ; mỗi lần đổi báo người nghe", () => {
@@ -58,13 +58,15 @@ describe("createTextDraftStore (TC43)", () => {
     expect(leave()).toBe(false);
   });
 
-  it("công việc bị xoá thì bỏ bản nháp của nó, giữ của việc khác", () => {
+  it("bỏ bản nháp của công việc không còn trong danh sách, giữ của việc khác", () => {
     taskTextDrafts.begin(taskDraftKey("title", "t1"), "a")("failed");
     taskTextDrafts.begin(taskDraftKey("description", "t2"), "b")("failed");
-    discardTaskDrafts("t1");
+    pruneTaskDrafts(["t2", "t3"]);
     expect(taskTextDrafts.get(taskDraftKey("title", "t1"))).toBeUndefined();
     expect(taskTextDrafts.get(taskDraftKey("description", "t2"))?.text).toBe("b");
-    discardTaskDrafts("t2");
+    expect(hasUnsavedTaskText()).toBe(true);
+    clearTaskDrafts();
+    expect(hasUnsavedTaskText()).toBe(false);
   });
 
   it("mỗi khoá một bản nháp", () => {
