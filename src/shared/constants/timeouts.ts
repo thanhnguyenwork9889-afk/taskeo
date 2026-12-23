@@ -71,3 +71,12 @@ export const GOOGLE_ROUTE_CLIENT_TIMEOUT_MS = {
   "POST /api/spaces/[id]/projects": WORKSPACE_WRITE_TIMEOUT_MS,
   "PATCH /api/projects/[id]": WORKSPACE_WRITE_TIMEOUT_MS,
 } as const satisfies Record<GoogleRouteKey, number>;
+
+/**
+ * Xoá dự án: server chuyển file về thư mục không gian ở nền, sau response, tối đa 30 s
+ * (`MOVE_TOTAL_TIMEOUT_MS`). Tải lại file Drive ở hai mốc: thường đã xong, và chắc chắn đã dừng (T130).
+ */
+export const DRIVE_MOVE_RELOAD_DELAYS_MS: readonly number[] = [10_000, 35_000];
+
+/** Tới mốc mà danh sách đang tải trang kế tiếp: thử lại sau khoảng này. */
+export const DRIVE_RELOAD_RETRY_MS = 5_000;
