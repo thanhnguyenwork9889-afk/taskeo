@@ -13,6 +13,8 @@ export interface TextDraft {
 export interface TextDraftStore {
   get(key: string): TextDraft | undefined;
   subscribe(listener: () => void): () => void;
+  /** Có bản nháp nào, đang lưu hay đã hỏng. */
+  hasAny(): boolean;
   hasFailed(): boolean;
   /** Bỏ bản nháp; kết quả về muộn của nó cũng bị bỏ qua. */
   discard(key: string): void;
@@ -33,6 +35,7 @@ export function createTextDraftStore(): TextDraftStore {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    hasAny: () => drafts.size > 0,
     hasFailed: () => [...drafts.values()].some((draft) => draft.status === "failed"),
     discard(key) {
       if (drafts.delete(key)) notify();
@@ -87,9 +90,9 @@ export function pruneTaskDrafts(taskIds: readonly string[]): void {
   taskTextDrafts.retain((key) => keys.has(key));
 }
 
-/** Còn chữ lưu hỏng trong ngăn chi tiết công việc nào đó. */
+/** Còn chữ lưu hỏng hoặc đang lưu dở: xoá phiên lúc này thì lần gửi còn xếp hàng nhận 401 và mất chữ. */
 export function hasUnsavedTaskText(): boolean {
-  return taskTextDrafts.hasFailed();
+  return taskTextDrafts.hasAny();
 }
 
 /** Bỏ mọi bản nháp: sau khi đăng xuất, để không chữ nào ở lại và không gì chặn việc tải lại trang. */

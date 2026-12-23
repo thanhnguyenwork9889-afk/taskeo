@@ -5,7 +5,7 @@ import { useSignOut } from "@/modules/auth";
 import { clearTaskDrafts, hasUnsavedTaskText } from "@/modules/tasks";
 import { control, cx } from "@/shared/components/ui/styles";
 
-export const SIGN_OUT_UNSAVED_QUESTION = "Có chữ bạn sửa trong công việc chưa lưu được. Đăng xuất sẽ mất chữ đó. Vẫn đăng xuất?";
+export const SIGN_OUT_UNSAVED_QUESTION = "Có chữ bạn sửa trong công việc chưa lưu xong. Đăng xuất sẽ mất chữ đó. Vẫn đăng xuất?";
 
 interface SignOutFormProps {
   className?: string;

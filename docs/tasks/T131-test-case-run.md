@@ -129,6 +129,9 @@ Vòng 2 (`78ae713..d7327ab`): R8–R11 đã hết. Phát hiện mới, đã sử
 | R13 | MEDIUM | Gõ thêm rồi bấm Dùng bản đã lưu lại thành lưu chữ | rời ô sang hai nút thì chưa lưu |
 | R14 | LOW | Nháp của công việc đã xoá vẫn làm trình duyệt hỏi | `usePruneTaskDrafts` |
 | R15 | LOW | `docs/04` thiếu lớp chặn thứ hai | đã ghi |
+| R16 | LOW | Đăng xuất không hỏi khi chữ còn đang lưu dở (review lại phần sửa R12) | hỏi cả bản nháp đang lưu |
+
+Bốn lệnh trên code cuối: typecheck, lint, test (6447), build đều xanh.
 
 ## 7. Final
 

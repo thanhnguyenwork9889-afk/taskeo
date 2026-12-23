@@ -67,6 +67,11 @@ describe("createTextDraftStore (TC43)", () => {
     expect(hasUnsavedTaskText()).toBe(true);
     clearTaskDrafts();
     expect(hasUnsavedTaskText()).toBe(false);
+
+    const finish = taskTextDrafts.begin(taskDraftKey("title", "t1"), "đang gửi");
+    expect(hasUnsavedTaskText()).toBe(true);
+    finish("done");
+    expect(hasUnsavedTaskText()).toBe(false);
   });
 
   it("mỗi khoá một bản nháp", () => {
