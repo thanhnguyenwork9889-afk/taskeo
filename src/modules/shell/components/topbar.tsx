@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { Bell, ChevronDown, Menu, Plus, Search } from "lucide-react";
 import { isOverdue } from "@/shared/utils/dates";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { useSignOut } from "@/modules/auth";
 import { NotificationsMenu } from "./notifications-menu";
+import { SignOutForm } from "./sign-out-form";
 
 type Panel = "notifications" | "profile" | null;
 
@@ -33,19 +32,8 @@ function useOverdueCount(): number {
   return tasks.filter((t) => isOverdue(t, today)).length;
 }
 
-/** Nút submit của form đăng xuất; khoá trong lúc action chạy để không gửi hai lần (R22). */
-function SignOutButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} aria-busy={pending} className={cx(control, "mt-2 text-sm text-brand-ink disabled:cursor-wait disabled:opacity-60")}>
-      {pending ? "Đang đăng xuất…" : "Đăng xuất"}
-    </button>
-  );
-}
-
 function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const viewer = useViewer();
-  const signOut = useSignOut();
   return (
     <>
       <button type="button" onClick={onToggle} aria-expanded={open} className={cx(control, "flex items-center gap-3")}>
@@ -59,9 +47,7 @@ function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }
           {viewer.isDemo ? (
             <p className="mt-2 text-sm leading-6 text-muted">Chế độ demo · Chưa cấu hình đăng nhập Google.</p>
           ) : (
-            <form action={signOut}>
-              <SignOutButton />
-            </form>
+            <SignOutForm className="mt-2" />
           )}
         </div>
       )}
