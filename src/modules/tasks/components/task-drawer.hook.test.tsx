@@ -274,6 +274,34 @@ describe("TaskDrawer · configured", () => {
     expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(1);
   });
 
+  it("mất mạng khi sửa mô tả → giữ chữ và báo dưới ô; đóng ngăn mở lại vẫn còn; Thử lại gửi đúng chữ đó (TC43)", async () => {
+    let offline = true;
+    const server = fakeServer((url, init) => {
+      if (init?.method === "PATCH" && offline) throw new TypeError("Failed to fetch");
+      return patchOk(server.db)(url, init);
+    });
+    const user = userEvent.setup();
+    const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    await user.type(await screen.findByLabelText("Mô tả"), "Ghi chú dài");
+    await user.tab();
+    expect(await screen.findByText(/Chưa lưu được/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+    expect(screen.getByLabelText("Mô tả")).toHaveAttribute("aria-invalid", "true");
+
+    view.unmount();
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+    expect(await screen.findByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+
+    offline = false;
+    const before = server.bodies("PATCH", "/api/tasks/t1").length;
+    await user.click(screen.getByLabelText("Mô tả"));
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+    expect(server.bodies("PATCH", "/api/tasks/t1").slice(before)).toEqual([{ description: "Ghi chú dài" }]);
+  });
+
   it("gõ tiếp vào ô Tên trong lúc PATCH đang chờ → kết quả về không đè chữ mới (R20)", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));

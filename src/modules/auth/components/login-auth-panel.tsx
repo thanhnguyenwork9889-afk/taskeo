@@ -4,7 +4,15 @@ import { signInWithGoogle } from "../services/actions";
 import { getAppEnv } from "@/core/app";
 import { getAuthMode, missingAuthEnvVars } from "@/core/env";
 import { control, cx } from "@/shared/components/ui/styles";
+import { LOGIN_ERROR_PARAM, loginErrorMessage } from "../services/login-error";
+import { LoginErrorAlert } from "./login-error-alert";
 import { MisconfiguredAlert } from "./misconfigured-alert";
+
+export interface LoginAuthPanelProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  /** Còn phiên hay không; trang truyền vào vì code giao diện không import phần server của core/. */
+  hasSession: () => Promise<boolean>;
+}
 
 function GoogleLogo() {
   return (
@@ -65,6 +73,13 @@ function DemoEntry() {
   );
 }
 
+/** Câu báo của lượt đăng nhập vừa hỏng. Chỉ đọc phiên khi có lỗi để biết có cần đường quay lại app không. */
+async function LoginError({ searchParams, hasSession }: LoginAuthPanelProps) {
+  const message = loginErrorMessage((await searchParams)[LOGIN_ERROR_PARAM]);
+  if (message === null) return null;
+  return <LoginErrorAlert message={message} signedIn={await hasSession()} />;
+}
+
 /** Khung giữ chỗ trong static shell trong lúc phần phụ thuộc cấu hình đăng nhập render theo request. */
 export function LoginAuthPanelFallback() {
   return (
@@ -76,7 +91,7 @@ export function LoginAuthPanelFallback() {
  * Chế độ đăng nhập đọc biến môi trường lúc chạy (giống proxy.ts), nên phải render theo từng request
  * thay vì bị đóng băng lúc build. Đặt trong <Suspense> để phần còn lại của trang vẫn prerender.
  */
-export async function LoginAuthPanel() {
+export async function LoginAuthPanel({ searchParams, hasSession }: LoginAuthPanelProps) {
   await connection();
   const mode = getAuthMode();
   if (mode === "misconfigured") {
@@ -84,6 +99,13 @@ export async function LoginAuthPanel() {
       <MisconfiguredAlert appEnv={getAppEnv()} missing={missingAuthEnvVars()} />
     );
   }
-  if (mode === "configured") return <GoogleSignInForm />;
+  if (mode === "configured") {
+    return (
+      <>
+        <LoginError searchParams={searchParams} hasSession={hasSession} />
+        <GoogleSignInForm />
+      </>
+    );
+  }
   return <DemoEntry />;
 }

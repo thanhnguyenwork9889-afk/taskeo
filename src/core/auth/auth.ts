@@ -54,7 +54,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // Chỉ name/email/image/expires + id; không đưa token, sessionToken hay dữ liệu Account vào phiên (phiên có thể tới client).
     session: sessionWithUserId,
   },
-  pages: { signIn: "/login" },
+  // `error` cũng về /login: trang lỗi mặc định của Auth.js là tiếng Anh và không có đường quay lại (TC02).
+  // Câu báo theo mã nằm ở modules/auth/services/login-error.ts.
+  pages: { signIn: "/login", error: "/login" },
   // Chỉ thay `error` (auth-logger.ts). Không khai `warn`: bản mặc định chỉ in mã cảnh báo. Không khai
   // `debug`: Auth.js sẽ gọi nó kể cả khi debug đang tắt, mà tham số debug chứa token.
   logger: { error: logAuthError },

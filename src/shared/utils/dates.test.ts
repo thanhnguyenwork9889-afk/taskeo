@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate } from "./dates";
+import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, greeting, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate } from "./dates";
 
 describe("dates", () => {
   it("adds days across month and year boundaries", () => {
@@ -25,6 +25,56 @@ describe("dates", () => {
     expect(relativeDayLabel("2026-11-23", "2026-11-23")).toBe("Hôm nay");
     expect(relativeDayLabel("2026-11-24", "2026-11-23")).toBe("Ngày mai");
     expect(relativeDayLabel("2026-11-22", "2026-11-23")).toBe("Hôm qua");
+  });
+});
+
+// Mốc UTC tuyệt đối, đọc trên máy giờ Việt Nam (bộ test ghim múi giờ khác nên phải đổi TZ).
+describe("greeting theo giờ Việt Nam (TC29)", () => {
+  const originalTz = process.env.TZ;
+
+  beforeEach(() => {
+    process.env.TZ = "Asia/Ho_Chi_Minh";
+  });
+
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  it.each([
+    ["2026-12-22T17:00:00Z", "Chào buổi sáng"], // 00:00
+    ["2026-12-23T03:59:00Z", "Chào buổi sáng"], // 10:59
+    ["2026-12-23T04:00:00Z", "Chào buổi trưa"], // 11:00
+    ["2026-12-23T06:59:00Z", "Chào buổi trưa"], // 13:59
+    ["2026-12-23T07:00:00Z", "Chào buổi chiều"], // 14:00
+    ["2026-12-23T10:59:00Z", "Chào buổi chiều"], // 17:59
+    ["2026-12-23T11:00:00Z", "Chào buổi tối"], // 18:00
+    ["2026-12-23T16:59:00Z", "Chào buổi tối"], // 23:59
+  ])("%s → %s", (instant, expected) => {
+    expect(greeting(new Date(instant))).toBe(expected);
+  });
+});
+
+describe("hạn hôm nay lúc khuya giờ Việt Nam (TC25)", () => {
+  const originalTz = process.env.TZ;
+
+  beforeEach(() => {
+    process.env.TZ = "Asia/Ho_Chi_Minh";
+  });
+
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  const task = { status: "TODO", dueDate: "2026-12-23" } as const;
+
+  it.each([
+    ["23:30 ngày hạn", "2026-12-23T16:30:00Z", false],
+    ["00:30 ngày hạn (UTC còn hôm trước)", "2026-12-22T17:30:00Z", false],
+    ["00:00 ngày hôm sau (UTC vẫn là ngày hạn)", "2026-12-23T17:00:00Z", true],
+  ])("%s (%s) → quá hạn: %s", (_label, instant, overdue) => {
+    expect(isOverdue(task, toISODate(new Date(instant)))).toBe(overdue);
   });
 });
 

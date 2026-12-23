@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import { isRetryableSaveFailure } from "./text-save";
+
+describe("isRetryableSaveFailure (TC43)", () => {
+  it.each([[undefined], [0], [401], [429], [500], [503]])("status %s → giữ chữ, cho thử lại", (status) => {
+    expect(isRetryableSaveFailure({ status })).toBe(true);
+  });
+
+  it.each([[400], [403], [404], [409]])("status %s → server từ chối, không thử lại", (status) => {
+    expect(isRetryableSaveFailure({ status })).toBe(false);
+  });
+});
