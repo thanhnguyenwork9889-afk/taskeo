@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTextDraftStore } from "./text-drafts";
+import { createTextDraftStore, discardTaskDrafts, guardUnsavedDrafts, taskDraftKey, taskTextDrafts } from "./text-drafts";
 
 describe("createTextDraftStore (TC43)", () => {
   it("đang lưu → lỗi thì giữ chữ, xong thì bỏ; mỗi lần đổi báo người nghe", () => {
@@ -26,6 +26,45 @@ describe("createTextDraftStore (TC43)", () => {
     store.begin("a", "mới");
     older(outcome);
     expect(store.get("a")).toEqual({ text: "mới", status: "saving" });
+  });
+
+  it("bỏ bản nháp: ô trống, kết quả về muộn không dựng lại nó", () => {
+    const store = createTextDraftStore();
+    const finish = store.begin("a", "chữ");
+    store.discard("a");
+    finish("failed");
+    expect(store.get("a")).toBeUndefined();
+  });
+
+  it("rời trang chỉ bị hỏi khi còn bản nháp lưu hỏng", () => {
+    const store = createTextDraftStore();
+    const target = new EventTarget();
+    const leave = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const remove = guardUnsavedDrafts(store, target as Window);
+
+    const finish = store.begin("a", "chữ");
+    expect(leave()).toBe(false);
+    finish("failed");
+    expect(leave()).toBe(true);
+    store.discard("a");
+    expect(leave()).toBe(false);
+
+    store.begin("a", "chữ")("failed");
+    remove();
+    expect(leave()).toBe(false);
+  });
+
+  it("công việc bị xoá thì bỏ bản nháp của nó, giữ của việc khác", () => {
+    taskTextDrafts.begin(taskDraftKey("title", "t1"), "a")("failed");
+    taskTextDrafts.begin(taskDraftKey("description", "t2"), "b")("failed");
+    discardTaskDrafts("t1");
+    expect(taskTextDrafts.get(taskDraftKey("title", "t1"))).toBeUndefined();
+    expect(taskTextDrafts.get(taskDraftKey("description", "t2"))?.text).toBe("b");
+    discardTaskDrafts("t2");
   });
 
   it("mỗi khoá một bản nháp", () => {

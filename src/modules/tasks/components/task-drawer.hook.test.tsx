@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/modules/workspace/store/workspace-context";
@@ -9,6 +9,7 @@ import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
+import { discardTaskDrafts } from "../services/text-drafts";
 import { TaskDrawer } from "./task-drawer";
 import { API_READ_TIMEOUT_MS, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { TaskKanban } from "./task-kanban";
@@ -203,6 +204,9 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
+// Kho bản nháp sống ngoài component: dọn để test sau không thừa hưởng chữ chưa lưu.
+afterEach(() => discardTaskDrafts("t1"));
+
 describe("TaskDrawer · configured", () => {
   it("đổi trạng thái gửi PATCH /api/tasks/<id> với body { status }", async () => {
     const server = fakeServer((url, init) => patchOk(server.db)(url, init));
@@ -277,9 +281,13 @@ describe("TaskDrawer · configured", () => {
   // Mất mạng thật: cả PATCH lẫn GET tải lại đều hỏng, nên cache vẫn mang bản lạc quan của chữ chưa lưu.
   function offlineServer() {
     const network = { offline: false };
-    const server = fakeServer((url, init) => {
+    const server = fakeServer((url, init) => patchOk(server.db)(url, init));
+    // Chặn ngay ở `fetch`: `fakeServer` trả GET trước khi gọi handler.
+    const respond = server.fetchMock.getMockImplementation();
+    if (!respond) throw new Error("fakeServer không có fetch giả");
+    server.fetchMock.mockImplementation(async (url, init) => {
       if (network.offline) throw new TypeError("Failed to fetch");
-      return patchOk(server.db)(url, init);
+      return respond(url, init);
     });
     return { server, network };
   }
@@ -313,6 +321,31 @@ describe("TaskDrawer · configured", () => {
     await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());
     expect(screen.getByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
     expect(screen.getByLabelText("Mô tả")).toHaveFocus();
+  });
+
+  it("bản nháp hỏng mà server có giá trị khác → Dùng bản đã lưu bỏ bản nháp, không gửi gì (TC43)", async () => {
+    const { server, network } = offlineServer();
+    const user = userEvent.setup();
+    const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
+
+    const input = await screen.findByLabelText("Mô tả");
+    const saved = (input as HTMLTextAreaElement).value;
+    network.offline = true;
+    await user.type(input, "Bản nháp cũ");
+    await user.tab();
+    await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 });
+    // Còn offline: chưa biết server đang có gì nên không mời "dùng bản đã lưu".
+    expect(screen.queryByRole("button", { name: "Dùng bản đã lưu" })).not.toBeInTheDocument();
+
+    network.offline = false;
+    view.unmount();
+    renderInShell(<Drawer id="t1" />, CONFIGURED);
+    const before = server.bodies("PATCH", "/api/tasks/t1").length;
+    await user.click(await screen.findByRole("button", { name: "Dùng bản đã lưu" }));
+
+    expect(screen.getByLabelText("Mô tả")).toHaveValue(saved);
+    expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument();
+    expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(before);
   });
 
   it("gõ tiếp khi lần lưu đang hỏng → vẫn báo, giữ chữ mới; rời ô gửi chữ mới (TC43)", async () => {

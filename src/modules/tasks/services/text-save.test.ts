@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isRetryableSaveFailure } from "./text-save";
 
 describe("isRetryableSaveFailure (TC43)", () => {
-  it.each([[undefined], [0], [401], [429], [500], [503]])("status %s → giữ chữ, cho thử lại", (status) => {
+  it.each([[undefined], [0], [200], [302], [401], [429], [500], [503]])("status %s → giữ chữ, cho thử lại", (status) => {
     expect(isRetryableSaveFailure({ status })).toBe(true);
   });
 

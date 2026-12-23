@@ -12,6 +12,7 @@ import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/shared/types/t
 import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
 import { type TaskChanges, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/modules/workspace";
 import { card, control, cx, field } from "@/shared/components/ui/styles";
+import { taskDraftKey } from "../services/text-drafts";
 import { AutoSaveText } from "./auto-save-text";
 import { TaskCalendarSection } from "./task-calendar-section";
 import { TaskDeleteDialog } from "./task-delete-dialog";
@@ -64,8 +65,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
         </div>
         <div className="space-y-5 p-5">
           <AutoSaveText
-            key={`title-${task.id}`}
-            draftKey={`title-${task.id}`}
+            key={taskDraftKey("title", task.id)}
+            draftKey={taskDraftKey("title", task.id)}
             label="Tên công việc"
             labelClassName="block text-xs font-medium text-muted"
             inputClassName="mt-2 font-semibold text-ink"
@@ -75,8 +76,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             save={(title) => update({ title }, taskUpdateMessage({ title }))}
           />
           <AutoSaveText
-            key={`description-${task.id}`}
-            draftKey={`description-${task.id}`}
+            key={taskDraftKey("description", task.id)}
+            draftKey={taskDraftKey("description", task.id)}
             label="Mô tả"
             labelClassName="block text-sm font-medium"
             inputClassName="mt-2 min-h-24 py-3 font-normal leading-6"

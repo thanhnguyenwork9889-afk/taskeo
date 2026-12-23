@@ -3,10 +3,8 @@
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
 import { control, cx, field } from "@/shared/components/ui/styles";
-import { createTextDraftStore } from "../services/text-drafts";
+import { taskTextDrafts as drafts } from "../services/text-drafts";
 import { isRetryableSaveFailure } from "../services/text-save";
-
-const drafts = createTextDraftStore();
 
 interface AutoSaveTextProps {
   label: string;
@@ -29,7 +27,9 @@ interface AutoSaveTextProps {
  * trim nên chỉ khác khoảng trắng thì không gửi. Sau khi gửi:
  * - Lưu được, hoặc server từ chối → bỏ bản nháp, ô theo `value` (đã tải lại từ server).
  * - Lỗi thử lại được (`isRetryableSaveFailure`) → giữ chữ, báo dưới ô kèm nút Thử lại. Chỉ gửi lại khi bấm nút hoặc
- *   sửa tiếp; chỉ bấm vào rồi rời ô thì không, để không đè giá trị mới hơn từ thiết bị khác.
+ *   sửa tiếp; chỉ bấm vào rồi rời ô thì không, để không đè giá trị mới hơn từ thiết bị khác. `value` khác bản nháp
+ *   (đã tải lại được từ server) thì có thêm nút bỏ bản nháp để xem và dùng bản đã lưu. `value` trùng bản nháp thì
+ *   không phân biệt được cache lạc quan với server đã lưu mà trả lời muộn: vẫn báo, gửi lại chữ y hệt là vô hại.
  * - Người dùng gõ tiếp trong lúc chờ (R20) → chữ đang gõ được giữ, lần rời ô sau sẽ lưu nó.
  */
 export function AutoSaveText({
@@ -65,6 +65,12 @@ export function AutoSaveText({
     input.current?.focus();
   };
 
+  const discard = () => {
+    setTyped(null);
+    drafts.discard(draftKey);
+    input.current?.focus();
+  };
+
   const inputProps = {
     ref: input,
     value: typed ?? settled,
@@ -88,6 +94,11 @@ export function AutoSaveText({
           <button type="button" onClick={retry} className={cx(control, "px-2 font-medium underline")}>
             Thử lại
           </button>
+          {draft?.text !== value && (
+            <button type="button" onClick={discard} className={cx(control, "px-2 underline")}>
+              Dùng bản đã lưu
+            </button>
+          )}
         </div>
       )}
     </div>

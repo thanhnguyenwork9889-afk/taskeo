@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
 import { useUI } from "@/shared/components/layout/ui-context";
@@ -10,6 +10,7 @@ import type { Task } from "@/shared/types/types";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
+import { discardTaskDrafts } from "../services/text-drafts";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "../services/task-param";
 import { TaskDrawer } from "../components/task-drawer";
 import { TaskFiltersBar } from "../components/task-filters-bar";
@@ -45,7 +46,6 @@ export function TasksView() {
 function useTaskParam(tasks: Task[]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
   const values = params.getAll(TASK_QUERY_PARAM);
   const paramId = selectedTaskId(parseTaskParam(values), tasks);
   // `pathname` đi qua `internalLocation` (guard `isSafeInternalPath` của drive-notice.ts): cùng
@@ -56,7 +56,8 @@ function useTaskParam(tasks: Task[]) {
   return {
     paramId,
     clearParam: () => {
-      if (present) router.replace(target, { scroll: false });
+      // Không dùng `router.replace`: nó gọi server, mất mạng thì Next tải lại cả trang và mất chữ chưa lưu (T131 · TC43).
+      if (present) window.history.replaceState(null, "", target);
     },
   };
 }
@@ -116,6 +117,7 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const onSelectedGone = useEffectEvent((id: string) => {
     if (handledGoneId.current === id) return;
     handledGoneId.current = id;
+    discardTaskDrafts(id);
     trigger.current = null;
     if (document.activeElement === document.body) heading.current?.focus();
     clearParam();
