@@ -118,7 +118,7 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 
 | # | Bước làm | Kết quả mong đợi |
 |---|---|---|
-| K1 | Xoá dự án KT48 | Hộp xác nhận nêu số công việc, tài liệu; công việc còn lại, chuyển về không gian; thư mục Drive thêm "(đã xoá khỏi Taskeo)" |
+| K1 | Xoá dự án KT48 | Hộp xác nhận nêu số công việc, tài liệu; công việc còn lại, chuyển về không gian; số tài liệu của không gian không bị tụt; thư mục Drive thêm "(đã xoá khỏi Taskeo)" |
 | K2 | Xoá mọi công việc KT48 còn lại | Hết trong app; sự kiện KT48 hết trên Calendar |
 | K3 | Xoá không gian KT48 | Hộp xác nhận; về trang Không gian; hết ở sidebar; thư mục Drive được giữ và đổi tên |
 | K4 | Trên Drive, xoá thư mục và Doc KT48 | Tìm `KT48` không còn gì |
@@ -141,37 +141,41 @@ Khác với [T128](T128-kiem-tay-sau-release.md) (kiểm các việc riêng củ
 | A3 | Chưa xong | Hai trang mở được khi chưa đăng nhập, nhưng mở bằng địa chỉ; bấm link làm cùng A6 |
 | A4 | Đạt | Người dùng tự đăng nhập; vào Tổng quan, đúng tên và avatar |
 | A5 | Đạt | |
-| A6 | Chưa chạy | Làm sau khi dọn |
-| B1 | Đạt | Số tài liệu hiện "–": lỗi 1 |
+| A6 | Chưa chạy | Làm sau khi kiểm lại lỗi 6 (cần còn đăng nhập) |
+| B1 | Đạt sau sửa | Lần đầu số tài liệu hiện "–" (lỗi 1). Bản release: hiện 0 ngay |
 | B2 | Đạt | Nằm trong thư mục Taskeo (xem sau khi đã đổi tên) |
 | B3 | Đạt | |
 | B4 | Đạt | Trình duyệt chặn ô trống |
-| C1 | Đạt | Thư mục dự án nằm trong thư mục không gian. Số tài liệu "–": lỗi 1 |
-| C2 | **Lỗi** | Không tạo thêm, nhưng ô Tên không báo gì: lỗi 2 |
+| C1 | Đạt sau sửa | Thư mục dự án nằm trong thư mục không gian. Lần đầu số tài liệu "–" (lỗi 1). Bản release: hiện 0 ngay |
+| C2 | Đạt sau sửa | Lần đầu lỗi 2. Bản release: "Tên dự án đã tồn tại trong không gian này." ngay dưới ô Tên |
 | C3 | Đạt | |
 | D1, D2 | Đạt | |
-| D3 | **Lỗi** | Không tạo, nhưng im lặng: lỗi 3 |
+| D3 | Đạt sau sửa | Lần đầu lỗi 3. Bản release: "Tên không được để trống." ở ô thêm nhanh Tổng quan và hộp tạo dự án |
 | D4, D5 | Đạt | |
 | D6 | Không kiểm được bằng chuột thật | Công cụ điều khiển trình duyệt bắt đầu kéo (`dragstart`) nhưng không thả (`drop` không phát). Phát đủ sự kiện kéo thả bằng script thì thẻ sang "Tạm dừng" và còn sau tải lại |
 | D7, D8 | Đạt | |
-| D9 | Chưa xong | Hộp xác nhận đúng; chưa bấm xoá, chờ người dùng cho xoá vĩnh viễn |
+| D9 | Đạt | Hộp xác nhận đúng tên; xoá xong tải lại không còn |
 | E1–E4 | Đạt | |
-| E5 | Chưa chạy | Làm cùng K2 |
+| E5 | Đạt | Lịch đang bật lúc xoá công việc; sự kiện 25/12 mất trên Google Calendar |
 | F1 | Đạt | File mở được, nằm đúng thư mục dự án. Trình duyệt chặn tab mới nên app hiện link mở tay, đúng thiết kế |
 | F2–F5 | Đạt | Picker mở, chọn và gắn được `KT48 doc` |
 | G1–G4 | Đạt | G3: 0 → 1, cột hôm nay 0 → 1 |
-| H1–H4 | Đạt | Ngày trống hiện câu báo hai lần: lỗi 4 |
+| H1–H4 | Đạt sau sửa | Lần đầu ngày trống báo hai lần (lỗi 4). Bản release: một lần |
 | I1–I5 | Đạt | I2 gõ `kt48 viec`; I5 gõ `nhanh`, còn 1/3 việc |
 | J1 | Đạt | `scrollWidth` = 375 ở cả ba trang; nhìn ảnh chụp `/login` không bị cắt |
-| J2 | **Lỗi** | Cả 7 trang `scrollWidth` = 375, nhưng bộ lọc trang Công việc không đọc được: lỗi 5 |
+| J2 | Đạt sau sửa | Lần đầu lỗi 5. Bản release: bộ lọc hai ô một hàng, đọc được nhãn, `scrollWidth` = 375 |
 | J3–J5 | Đạt | |
-| K1–K5 | Chưa chạy | Chờ người dùng cho xoá vĩnh viễn |
-| K6 | Đạt tới lúc này | Chỉ 200 / 201, ngoài 401 cố ý ở A2; xem lại sau khi dọn |
+| K1 | **Lỗi** | Công việc và Doc về không gian, thư mục thêm "(đã xoá khỏi Taskeo)"; nhưng thẻ Tài liệu của không gian hiện 0 thay vì 1: lỗi 6 |
+| K2–K3 | Đạt | |
+| K4 | Đạt | Xoá hẳn khỏi thùng rác hai thư mục không gian KT48, gồm thư mục dự án và Doc bên trong |
+| K5 | Đạt | App, Drive, Calendar đều không còn |
+| K6 | **Lỗi** | Còn 200 / 201 / 204, và một 404 `GET /api/files?projectId=` ngay sau khi xoá dự án (app hỏi file của dự án vừa xoá): sửa cùng lỗi 6. Trình duyệt không giữ các yêu cầu cũ hơn |
 
-**Lỗi tìm thấy** (đã sửa trong T130, có test; **chờ release để kiểm lại trên production**)
+**Lỗi tìm thấy** (đã sửa trong T130; 1–4 và 6 có test. **1–5 đã kiểm lại đạt trên production** 23/12/2026; **6 chờ release**)
 
 1. *Số tài liệu của không gian / dự án mới hiện "–"*. Tạo không gian (hoặc dự án) → trang chi tiết mở ra. Thấy "–" tới khi tải lại trang; mong đợi 0.
 2. *Trùng tên dự án chỉ báo bằng toast*. Không gian có dự án X → tạo thêm X. Toast tắt là hết dấu vết; mong đợi lỗi ở lại dưới ô Tên.
 3. *Tên chỉ có dấu cách thì im lặng*. Ô "Thêm nhanh công việc" gõ ba dấu cách → Enter. Không có gì xảy ra; mong đợi báo lỗi. Hộp "Tạo mới" cũng vậy (thấy từ code).
 4. *Lịch ngày trống báo hai lần*. Lịch → Ngày → một ngày không có sự kiện. Câu "Không có sự kiện nào trong ngày này." hiện trong thẻ và bên dưới; mong đợi một lần.
 5. *Bộ lọc Công việc ở 375px chỉ còn một chữ cái*. Mở `/tasks` ở khung 375px. Năm ô chung một hàng, hiện "K", "D", "T"…; mong đợi đọc được nhãn.
+6. *Xoá dự án xong, không gian hiện thiếu tài liệu*. Dự án có 1 tài liệu → xoá dự án → trang không gian mở ra. Thẻ Tài liệu hiện 0 dù Drive đã có file; mong đợi 1. Kèm một yêu cầu 404 hỏi file của dự án vừa xoá.
