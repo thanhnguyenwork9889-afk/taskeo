@@ -1,4 +1,4 @@
-// Lệnh build trên Vercel (T049), khai trong vercel.json → "buildCommand": "node scripts/vercel-build.mjs".
+// Lệnh build trên Vercel, khai trong vercel.json → "buildCommand": "node scripts/vercel-build.mjs".
 // Theo VERCEL_ENV: production → kiểm migration (như `npm run db:check`) → prisma migrate deploy → next build
 // preview / development / không đặt → chỉ next build, không chạm database Production không build từ Git nhánh
 // main (VERCEL_GIT_COMMIT_REF khác "main" hoặc không đặt: `vercel --prod` từ máy, Promote một bản Preview tạo

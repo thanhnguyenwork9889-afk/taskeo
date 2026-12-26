@@ -1,5 +1,6 @@
 import "server-only";
-import { google, type Auth } from "googleapis";
+// Không import `googleapis` ở đây: gói đó nạp hàng trăm API, chậm hơn nhiều so với riêng thư viện auth.
+import { OAuth2Client, type Credentials } from "google-auth-library";
 import { prisma } from "@/core/db";
 import { decrypt, encrypt, isLegacyPayload, type TokenColumn, type TokenContext } from "@/core/crypto";
 import { keepAliveAfterResponse } from "./after-response";
@@ -79,7 +80,7 @@ async function upgradeLegacyTokens(
 }
 
 /** Lưu token mới mỗi khi thư viện tự refresh (access token sống khoảng 1 giờ). */
-async function persistTokens(userId: string, providerAccountId: string, tokens: Auth.Credentials, pin: RefreshPin) {
+async function persistTokens(userId: string, providerAccountId: string, tokens: Credentials, pin: RefreshPin) {
   const newRefresh = tokens.refresh_token
     ? encrypt(tokens.refresh_token, googleTokenContext(userId, providerAccountId, "refresh_token"))
     : undefined;
@@ -101,7 +102,7 @@ async function persistTokens(userId: string, providerAccountId: string, tokens: 
 async function saveRefreshedTokens(
   userId: string,
   providerAccountId: string,
-  tokens: Auth.Credentials,
+  tokens: Credentials,
   pin: RefreshPin,
 ): Promise<void> {
   try {
@@ -154,7 +155,7 @@ function isApiUnauthorizedError(error: unknown, tokenUrl: string): boolean {
 }
 
 /**
- * OAuth2 client của Google theo user, chỉ dùng phía server. - googleapis tự refresh access token khi hết hạn;
+ * OAuth2 client của Google theo user, chỉ dùng phía server. Thư viện tự refresh access token khi hết hạn;
  * sự kiện "tokens" lưu token mới vào DB.
  */
 export async function getGoogleAuth(userId: string) {
@@ -164,7 +165,7 @@ export async function getGoogleAuth(userId: string) {
   });
   if (!account?.refresh_token) throw new GoogleNotConnectedError();
 
-  const client = new google.auth.OAuth2({
+  const client = new OAuth2Client({
     clientId: process.env.AUTH_GOOGLE_ID,
     clientSecret: process.env.AUTH_GOOGLE_SECRET,
     transporterOptions: { timeout: GOOGLE_HTTP_TIMEOUT_MS },

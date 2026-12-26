@@ -68,14 +68,15 @@ export interface TaskSummary {
   percent: number;
 }
 
-export function summarizeTasks(tasks: Task[], today: ISODate): TaskSummary {
-  return summaryFromCounts({
-    total: tasks.length,
-    done: tasks.filter((t) => t.status === "DONE").length,
-    todo: tasks.filter((t) => t.status === "TODO").length,
-    inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    overdue: tasks.filter((t) => isOverdue(t, today)).length,
-  });
+export function summarizeTasks(tasks: readonly Task[], today: ISODate): TaskSummary {
+  const counts = { total: tasks.length, done: 0, todo: 0, inProgress: 0, overdue: 0 };
+  for (const task of tasks) {
+    if (task.status === "DONE") counts.done += 1;
+    else if (task.status === "TODO") counts.todo += 1;
+    else if (task.status === "IN_PROGRESS") counts.inProgress += 1;
+    if (isOverdue(task, today)) counts.overdue += 1;
+  }
+  return summaryFromCounts(counts);
 }
 
 export function summaryFromCounts(counts: Omit<TaskSummary, "percent">): TaskSummary {

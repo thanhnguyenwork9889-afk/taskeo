@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { ProgressBar } from "@/shared/components/ui/progress-bar";
 import {
@@ -19,8 +19,8 @@ import { activityWindowComplete } from "../services/activity-card-state";
 import { ActivityCardError, ActivityCardSkeleton } from "./activity-card-states";
 import { useActivityCard } from "../hooks/use-activity-card";
 
-const BRAND = "#7960CE";
-const AXIS = "#667085";
+/** Tải riêng để recharts không nằm trong JS đầu của trang; khung `h-36` bên ngoài giữ chỗ. */
+const ActivityChart = dynamic(() => import("./activity-chart").then((module) => module.ActivityChart), { ssr: false });
 
 /**
  * Thẻ "Hoạt động của tôi": chế độ demo tính số liệu từ store demo trong localStorage, chế độ configured lấy
@@ -117,15 +117,7 @@ function ActivityBody({ summary, history, truncatedAtLimit }: ActivityBodyProps)
       </div>
       <h3 className="mb-2 mt-5 text-sm font-medium">Hoàn thành {COMPLETION_HISTORY_DAYS} ngày qua</h3>
       <div className="h-36 w-full" role="img" aria-label={`Số công việc hoàn thành ${COMPLETION_HISTORY_DAYS} ngày qua: ${history.map((d) => `${d.label} ${d.count}`).join(", ")}`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
-            <CartesianGrid stroke="#EDEAF2" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: AXIS, fontSize: 12 }} />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: AXIS, fontSize: 12 }} />
-            <Tooltip formatter={(value) => [`${value} việc`, "Hoàn thành"]} />
-            <Area type="monotone" dataKey="count" stroke={BRAND} strokeWidth={2.5} fill="#F2EDFB" dot={{ r: 3, fill: BRAND, stroke: "white", strokeWidth: 1.5 }} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <ActivityChart history={history} />
       </div>
       {truncatedAtLimit !== null && (
         <p className="mt-2 text-xs text-muted">Chỉ tính {truncatedAtLimit} hoạt động gần nhất</p>

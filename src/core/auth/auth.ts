@@ -49,7 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: guardSignIn,
     session: sessionWithUserId,
   },
-  // `error` cũng về /login: trang lỗi mặc định của Auth.js là tiếng Anh và không có đường quay lại (TC02).
+  // `error` cũng về /login: trang lỗi mặc định của Auth.js là tiếng Anh và không có đường quay lại.
   pages: { signIn: "/login", error: "/login" },
   // Chỉ thay `error` (auth-logger.ts). Không khai `debug`: Auth.js sẽ gọi nó kể cả khi debug đang tắt, mà
   // tham số debug chứa token.

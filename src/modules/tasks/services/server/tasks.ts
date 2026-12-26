@@ -174,9 +174,8 @@ export async function createTask(userId: string, input: CreateTaskInput, now: Da
   const placement = await resolvePlacement(userId, input);
   if (!placement.ok) return placement;
 
-  const count = await prisma.task.count({ where: { userId } });
-  if (count >= MAX_TASKS_PER_USER) return { ok: false, reason: "limit" };
-  const { _max } = await prisma.task.aggregate({ where: { userId }, _max: { order: true } });
+  const { _count, _max } = await prisma.task.aggregate({ where: { userId }, _count: { _all: true }, _max: { order: true } });
+  if (_count._all >= MAX_TASKS_PER_USER) return { ok: false, reason: "limit" };
   const order = _max.order === null ? 0 : _max.order + 1;
 
   try {

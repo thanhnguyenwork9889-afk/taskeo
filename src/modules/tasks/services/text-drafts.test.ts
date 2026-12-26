@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTextDraftStore, clearTaskDrafts, guardUnsavedDrafts, hasUnsavedTaskText, pruneTaskDrafts, taskDraftKey, taskTextDrafts } from "./text-drafts";
 
-describe("createTextDraftStore (TC43)", () => {
+describe("createTextDraftStore", () => {
   it("đang lưu → lỗi thì giữ chữ, xong thì bỏ; mỗi lần đổi báo người nghe", () => {
     const store = createTextDraftStore();
     const listener = vi.fn();

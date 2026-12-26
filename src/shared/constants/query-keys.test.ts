@@ -43,7 +43,7 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
     expect(isPrefixOf([...API_TASKS_QUERY_KEY], SEARCH_TASKS_QUERY_KEY)).toBe(false);
   });
 
-  it("danh sách export chốt cứng (T029 thêm khoá thẻ Hoạt động + workspace, T037 thêm driveFileListKeys)", async () => {
+  it("danh sách export chốt cứng", async () => {
     const queryKeys: Record<string, unknown> = await import("./query-keys");
     expect(Object.keys(queryKeys).sort()).toEqual([
       "API_ACTIVITIES_QUERY_KEY",
@@ -75,7 +75,7 @@ describe("driveFilesQueryKey — băm ổn định giữa các dạng tham số"
   });
 });
 
-describe("khoá thẻ Hoạt động chuyển về đây ở T029", () => {
+describe("khoá thẻ Hoạt động", () => {
   it("giá trị không đổi", () => {
     expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
     expect(API_ACTIVITIES_QUERY_KEY).toEqual(["api-activities"]);
@@ -212,14 +212,14 @@ describe("workspaceKeysToInvalidate", () => {
     ]);
   });
 
-  it("space-create / project-create: như sửa, thêm số file Drive (bảng đếm chưa có id mới, T130)", () => {
+  it("space-create / project-create: như sửa, thêm số file Drive (bảng đếm chưa có id mới)", () => {
     for (const kind of ["space", "project"] as const) {
       expect(workspaceKeysToInvalidate(`${kind}-create`)).toEqual([...workspaceKeysToInvalidate(kind), ["drive-files", "counts"]]);
       expect(has(kind, DRIVE_FILE_COUNTS_QUERY_KEY)).toBe(false);
     }
   });
 
-  it("task: công việc + hoạt động + thẻ Hoạt động T022 + tìm kiếm công việc", () => {
+  it("task: công việc + hoạt động + thẻ Hoạt động + tìm kiếm công việc", () => {
     expect(workspaceKeysToInvalidate("task")).toEqual([
       ["workspace", "tasks"],
       ["workspace", "activities"],

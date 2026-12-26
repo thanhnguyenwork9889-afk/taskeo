@@ -883,7 +883,7 @@ describe("getCalendarEventsInRange · phân trang", () => {
     expect(eventIds(result)).toEqual(["p1"]);
   });
 
-  it("R6 · chu kỳ token A → B → A → dừng ở trang 3, không đọc lại trang, không gộp trùng", async () => {
+  it("chu kỳ token A → B → A → dừng ở trang 3, không đọc lại trang, không gộp trùng", async () => {
     const { calendar, list } = fakeCalendar();
     list
       .mockResolvedValueOnce(page([P1], "tok-A"))

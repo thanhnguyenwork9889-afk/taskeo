@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LOGIN_ERROR_LABEL } from "@/shared/constants/labels";
 import { loginErrorMessage } from "./login-error";
 
-describe("loginErrorMessage (TC02)", () => {
+describe("loginErrorMessage", () => {
   it("không có lỗi → null", () => {
     expect(loginErrorMessage(undefined)).toBeNull();
     expect(loginErrorMessage("")).toBeNull();

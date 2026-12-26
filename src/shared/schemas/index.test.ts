@@ -653,7 +653,7 @@ describe("listActivitiesQuerySchema", () => {
     ["2026-12-03T00:00:00.123+07:00", "2026-12-02T17:00:00.123Z"],
     ["2026-12-02T17:00:00.000Z", "2026-12-02T17:00:00.000Z"],
     ["2026-03-08T00:00:00-05:00", "2026-03-08T05:00:00.000Z"],
-  ])("parses from %j into a Date (T039)", (from, expected) => {
+  ])("parses from %j into a Date", (from, expected) => {
     const parsed = listActivitiesQuerySchema.parse({ limit: "200", from });
     expect(parsed.from).toBeInstanceOf(Date);
     expect(parsed.from?.toISOString()).toBe(expected);
@@ -672,7 +672,7 @@ describe("listActivitiesQuerySchema", () => {
     ["2026-12-03T24:00:00Z"],
     [" "],
     [" 2026-12-03T00:00:00Z"],
-  ])("rejects from %j (T039)", (from) => {
+  ])("rejects from %j", (from) => {
     const result = listActivitiesQuerySchema.safeParse({ from });
     expect(result.success).toBe(false);
     if (!result.success) {

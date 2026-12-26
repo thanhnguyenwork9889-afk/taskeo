@@ -274,7 +274,7 @@ describe("filterSentryEvent · frame", () => {
   });
 });
 
-describe("filterSentryEvent · R1 frame dựng từ message", () => {
+describe("filterSentryEvent · frame dựng từ message", () => {
   it.each([undefined, 0, -1, 1.5, "12"])("bỏ frame khi lineno hoặc colno là %j", (value) => {
     expect(onlyFrame({ lineno: value })).toBeUndefined();
     expect(onlyFrame({ colno: value })).toBeUndefined();
@@ -369,7 +369,7 @@ describe("filterSentryEvent · R1 frame dựng từ message", () => {
   });
 });
 
-describe("filterSentryEvent · R9 email mã hoá", () => {
+describe("filterSentryEvent · email mã hoá", () => {
   it.each(["https://app.test/x/nam%40gmail.com", "https://app.test/x/%E0%A4%A"])("bỏ frame có filename %s", (filename) => {
     expect(onlyFrame({ filename })).toBeUndefined();
   });

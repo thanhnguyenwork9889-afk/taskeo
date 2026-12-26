@@ -248,7 +248,7 @@ describe("useTaskFiles", () => {
     expect(results).toEqual([true, false]);
   });
 
-  it("detach xong → lúc pending về false, danh sách đã làm mới không còn file (R2)", async () => {
+  it("detach xong → lúc pending về false, danh sách đã làm mới không còn file", async () => {
     const getRoute = getThenDeferred([FILE]);
     taskFilesRoutes({ get: getRoute.get });
     const shell = pickerHookShell();
@@ -277,7 +277,7 @@ describe("useTaskFiles", () => {
     expect(firstSettled(snapshots)?.data).toEqual([]);
   });
 
-  it("detach xong, GET danh sách treo → vẫn nhả khoá sau hạn chờ (R14)", async () => {
+  it("detach xong, GET danh sách treo → vẫn nhả khoá sau hạn chờ", async () => {
     const getRoute = getThenDeferred([FILE]);
     taskFilesRoutes({ get: getRoute.get });
     const shell = pickerHookShell();
@@ -299,7 +299,7 @@ describe("useTaskFiles", () => {
     });
   });
 
-  it("invalidate khoá workspace nhưng không chờ chúng: workspace treo, task-files nhanh → nhả ngay (R14)", async () => {
+  it("invalidate khoá workspace nhưng không chờ chúng: workspace treo, task-files nhanh → nhả ngay", async () => {
     taskFilesRoutes();
     const shell = pickerHookShell();
     const invalidate = vi.spyOn(shell.queryClient, "invalidateQueries");
@@ -422,7 +422,7 @@ describe("usePickTaskFile", () => {
     expect(result.current.phase).toBe("idle");
   });
 
-  it("Picker gắn xong → lúc pha về idle, danh sách đã làm mới có file (R2)", async () => {
+  it("Picker gắn xong → lúc pha về idle, danh sách đã làm mới có file", async () => {
     const getRoute = getThenDeferred([]);
     taskFilesRoutes({ get: getRoute.get });
     const shell = pickerHookShell();
@@ -448,7 +448,7 @@ describe("usePickTaskFile", () => {
     expect(firstSettled(snapshots)?.data).toEqual([FILE]);
   });
 
-  it("Picker gắn xong, GET danh sách treo → pha về idle sau hạn chờ (R14)", async () => {
+  it("Picker gắn xong, GET danh sách treo → pha về idle sau hạn chờ", async () => {
     const getRoute = getThenDeferred([]);
     taskFilesRoutes({ get: getRoute.get });
     const shell = pickerHookShell();

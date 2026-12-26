@@ -9,7 +9,6 @@ const { db, tx } = vi.hoisted(() => ({
     task: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
-      count: vi.fn(),
       aggregate: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -83,7 +82,6 @@ function expectAllWhereHaveUserId(): void {
     project.findFirst,
     task.findMany,
     task.findFirst,
-    task.count,
     task.aggregate,
     tx.task.updateMany,
     task.deleteMany,
@@ -181,8 +179,7 @@ describe("linkedFileIds theo TaskFile", () => {
   });
 
   it("createTask: select trong transaction có files → linkedFileIds từ bản ghi tạo", async () => {
-    task.count.mockResolvedValue(0);
-    task.aggregate.mockResolvedValue({ _max: { order: null } });
+    task.aggregate.mockResolvedValue({ _count: { _all: 0 }, _max: { order: null } });
     tx.task.create.mockResolvedValue(record({ id: "new", files: [] }));
 
     const result = await createTask(USER, { title: "Việc" }, NOW);
@@ -240,8 +237,7 @@ describe("getTask", () => {
 
 describe("createTask", () => {
   function arrangeCreate(count = 3, maxOrder: number | null = null): void {
-    task.count.mockResolvedValue(count);
-    task.aggregate.mockResolvedValue({ _max: { order: maxOrder } });
+    task.aggregate.mockResolvedValue({ _count: { _all: count }, _max: { order: maxOrder } });
     tx.task.create.mockImplementation(async ({ data }) =>
       record({
         id: "new",
@@ -285,13 +281,12 @@ describe("createTask", () => {
     expectAllWhereHaveUserId();
   });
 
-  it("order = max(order) + 1; count / aggregate lọc userId", async () => {
+  it("order = max(order) + 1; aggregate lọc userId", async () => {
     arrangeCreate(5, 9);
 
     await createTask(USER, { title: "Việc" }, NOW);
 
-    expect(task.count.mock.calls[0][0].where).toEqual({ userId: USER });
-    expect(task.aggregate.mock.calls[0][0]).toEqual({ where: { userId: USER }, _max: { order: true } });
+    expect(task.aggregate.mock.calls[0][0]).toEqual({ where: { userId: USER }, _count: { _all: true }, _max: { order: true } });
     expect(tx.task.create.mock.calls[0][0].data.order).toBe(10);
   });
 

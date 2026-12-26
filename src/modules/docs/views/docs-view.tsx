@@ -8,6 +8,7 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
 import type { DocKind } from "@/shared/types";
 import { APP_NAME } from "@/core/app";
+import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
 import { AttachDriveButton } from "../components/attach-drive-button";
@@ -70,6 +71,8 @@ function DocsBody({ kind, onCreate }: { kind: DocKind | null; onCreate: () => vo
 function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () => void }) {
   const { files, spaces, projects } = useWorkspace();
   const { query } = useUI();
+  const spaceById = indexById(spaces);
+  const projectById = indexById(projects);
   const visible = [...files]
     .filter((f) => (!kind || f.kind === kind) && matchesQuery(query, f.name))
     .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
@@ -87,8 +90,8 @@ function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () =
   return (
     <section className={listCard}>
       {visible.map((file) => {
-        const project = projects.find((p) => p.id === file.projectId)?.name;
-        const space = spaces.find((s) => s.id === file.spaceId)?.name;
+        const project = projectById.get(file.projectId ?? "")?.name;
+        const space = spaceById.get(file.spaceId ?? "")?.name;
         return <FileRow key={file.id} file={file} subtitle={[project, space].filter(Boolean).join(" · ")} demo />;
       })}
     </section>

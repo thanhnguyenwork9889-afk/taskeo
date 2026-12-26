@@ -7,6 +7,7 @@ import type { ISODate } from "@/shared/types";
 import { TaskListRow } from "@/modules/tasks";
 import { APP_NAME } from "@/core/app";
 import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
+import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
 import { calendarPageTitle } from "../services/calendar-params";
@@ -73,13 +74,14 @@ function CalendarBody({ params }: { params: CalendarWindowParams }) {
 function DueTodayCard() {
   const { tasks, projects } = useWorkspace();
   const { today } = useUI();
+  const projectById = indexById(projects);
   const dueToday = tasks.filter((t) => t.dueDate === today);
   return (
     <section className={cx(card, "p-5")}>
       <h2 className="mb-3 text-lg font-semibold">Hạn chót hôm nay</h2>
       <ul>
         {dueToday.map((task) => (
-          <TaskListRow key={task.id} task={task} subtitle={projects.find((p) => p.id === task.projectId)?.name} />
+          <TaskListRow key={task.id} task={task} subtitle={projectById.get(task.projectId ?? "")?.name} />
         ))}
       </ul>
       {!dueToday.length && <p className="py-10 text-center text-sm text-muted">Không có công việc đến hạn hôm nay.</p>}

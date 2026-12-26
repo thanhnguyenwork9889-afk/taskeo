@@ -180,7 +180,7 @@ describe("CreateDialog · configured", () => {
   it.each([
     ["trùng tên dự án có sẵn", "Ra mắt", "Tên dự án đã tồn tại trong không gian này."],
     ["tên chỉ có khoảng trắng", "   ", "Tên không được để trống."],
-  ])("%s → lỗi ngay dưới ô Tên, không gửi request; sửa tên thì lỗi tắt (T130)", async (_case, typed, message) => {
+  ])("%s → lỗi ngay dưới ô Tên, không gửi request; sửa tên thì lỗi tắt", async (_case, typed, message) => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi();
     const { notify, onClose } = renderCreate("project");
@@ -216,7 +216,7 @@ describe("CreateDialog · configured", () => {
   it.each([
     ["task", "Tạo công việc mới"],
     ["project", "Tạo dự án mới"],
-  ] as const)("%s khi chưa có không gian → thông báo thay cho form (T133)", async (kind, title) => {
+  ] as const)("%s khi chưa có không gian → thông báo thay cho form", async (kind, title) => {
     const api = fakeWorkspaceApi();
     api.db.spaces = [];
     api.db.projects = [];

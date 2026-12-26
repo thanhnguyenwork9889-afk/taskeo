@@ -5,7 +5,7 @@ interface TextDraft {
 }
 
 /**
- * Bản nháp theo ô (TC43). Không dựa vào `Task` trong cache: thao tác ghi sửa cache lạc quan nên khi offline
+ * Bản nháp theo ô. Không dựa vào `Task` trong cache: thao tác ghi sửa cache lạc quan nên khi offline
  * cache đã mang chữ chưa lưu.
  */
 interface TextDraftStore {

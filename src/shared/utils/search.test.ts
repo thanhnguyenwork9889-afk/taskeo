@@ -504,7 +504,7 @@ describe("bỏ dấu và xếp hạng đúng dấu", () => {
     expect(normalizeSearchText("й")).not.toBe("и");
   });
 
-  it("R7: cùng mức khớp, khớp đúng dấu xếp trước khớp không dấu (dù tên dài hơn / sau theo chữ cái)", () => {
+  it("cùng mức khớp, khớp đúng dấu xếp trước khớp không dấu (dù tên dài hơn / sau theo chữ cái)", () => {
     const entries = [
       entry({ id: "a", title: "Hop đồng cũ" }),
       entry({ id: "b", title: "Họp tuần" }),
@@ -519,7 +519,7 @@ describe("bỏ dấu và xếp hạng đúng dấu", () => {
     expect(typedPlain.sort()).toEqual(["a", "b", "c"]);
   });
 
-  it("R7: mức khớp vẫn thắng độ khớp dấu (đầu tên không dấu trước giữa tên đúng dấu)", () => {
+  it("mức khớp vẫn thắng độ khớp dấu (đầu tên không dấu trước giữa tên đúng dấu)", () => {
     const entries = [
       entry({ id: "mid", title: "Buổi họp" }),
       entry({ id: "start", title: "Hop nhóm" }),

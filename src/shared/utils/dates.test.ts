@@ -29,7 +29,7 @@ describe("dates", () => {
 });
 
 // Mốc UTC tuyệt đối, đọc trên máy giờ Việt Nam (bộ test ghim múi giờ khác nên phải đổi TZ).
-describe("greeting theo giờ Việt Nam (TC29)", () => {
+describe("greeting theo giờ Việt Nam", () => {
   const originalTz = process.env.TZ;
 
   beforeEach(() => {
@@ -55,7 +55,7 @@ describe("greeting theo giờ Việt Nam (TC29)", () => {
   });
 });
 
-describe("hạn hôm nay lúc khuya giờ Việt Nam (TC25)", () => {
+describe("hạn hôm nay lúc khuya giờ Việt Nam", () => {
   const originalTz = process.env.TZ;
 
   beforeEach(() => {
@@ -116,7 +116,7 @@ describe("dueDateDraftCommit", () => {
   });
 });
 
-describe("isValidCalendarDate (dates, không zod — T029 · R24)", () => {
+describe("isValidCalendarDate", () => {
   it("ngày có thật, năm trong khoảng DUE_YEAR_MIN–DUE_YEAR_MAX", () => {
     expect([DUE_YEAR_MIN, DUE_YEAR_MAX]).toEqual([1900, 2100]);
     for (const value of ["2026-02-28", "2024-02-29", "1900-01-01", "2100-12-31"]) expect(isValidCalendarDate(value)).toBe(true);

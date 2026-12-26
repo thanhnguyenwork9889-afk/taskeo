@@ -170,7 +170,7 @@ describe("migration-safety", () => {
       for (const finding of dynamic) expect(finding.excerpt).not.toContain("bí_mật");
     });
 
-    it("$$ dùng làm chuỗi không bị quét, không in ra (R24)", () => {
+    it("$$ dùng làm chuỗi không bị quét, không in ra", () => {
       const findings = findUnsafeStatements('UPDATE "C" SET v = $$ secret please rename me execute $$;');
       expect(findings).toEqual([]);
       const mixed = findUnsafeStatements('DELETE FROM "C" WHERE v = $$ secret $$;');
@@ -178,7 +178,7 @@ describe("migration-safety", () => {
       for (const finding of mixed) expect(finding.excerpt).not.toContain("secret");
     });
 
-    it("thân DO / function được quét, excerpt giấu chuỗi (R24)", () => {
+    it("thân DO / function được quét, excerpt giấu chuỗi", () => {
       const findings = findUnsafeStatements("DO $$ BEGIN DELETE FROM \"T\" WHERE x = 'secret'; END $$;");
       expect(findings.map((finding) => finding.kind)).toEqual(["delete"]);
       for (const finding of findings) expect(finding.excerpt).not.toContain("secret");
@@ -189,14 +189,14 @@ describe("migration-safety", () => {
       expect(kinds("DO $$ BEGIN EXECUTE $q$ DROP TABLE x $q$; END $$;")).toEqual(["dynamic_sql"]);
     });
 
-    it("không lặp drop_other cho mệnh đề DROP cột (R23)", () => {
+    it("không lặp drop_other cho mệnh đề DROP cột", () => {
       expect(kinds('ALTER TABLE "T" DROP "a", DROP COLUMN "b", DROP CONSTRAINT "c";')).toEqual([
         "drop_column",
         "drop_column",
       ]);
     });
 
-    it("file Prisma ~1 MB kiểm dưới 2 giây (R25)", () => {
+    it("file Prisma ~1 MB kiểm dưới 2 giây", () => {
       const block = [
         "-- CreateTable",
         'CREATE TABLE "T" (\n    "id" TEXT NOT NULL,\n    "name" TEXT NOT NULL,\n    CONSTRAINT "T_pkey" PRIMARY KEY ("id")\n);',
@@ -420,7 +420,7 @@ describe("migration-safety", () => {
       expect(parseAllowMarker(sql)).toEqual({ present: true, entries: [entry(["drop_table"], "lý do thật")] });
     });
 
-    it("\\r đơn lẻ cũng bắt đầu dòng mới (R17)", () => {
+    it("\\r đơn lẻ cũng bắt đầu dòng mới", () => {
       expect(parseAllowMarker("SELECT 1;\r-- taskeo:allow-destructive drop_table: lý do\rDROP TABLE x;").entries).toEqual([
         entry(["drop_table"], "lý do"),
       ]);
@@ -575,7 +575,7 @@ describe("migration-safety", () => {
     });
   });
 
-  describe("thân hàm / DO viết bằng chuỗi '…' (R28)", () => {
+  describe("thân hàm / DO viết bằng chuỗi '…'", () => {
     it.each([
       ["CREATE FUNCTION … AS '…'", `CREATE FUNCTION f() RETURNS void AS 'DROP TABLE "X"' LANGUAGE sql;`],
       ["CREATE OR REPLACE PROCEDURE … AS '…'", `CREATE OR REPLACE PROCEDURE p() AS 'TRUNCATE "X"' LANGUAGE sql;`],
@@ -604,7 +604,7 @@ describe("migration-safety", () => {
     });
   });
 
-  describe("định danh / tag ngoài ASCII (R30)", () => {
+  describe("định danh / tag ngoài ASCII", () => {
     it("tag dollar quote có ký tự ngoài ASCII vẫn được quét", () => {
       expect(kinds('DO $é$ BEGIN DROP TABLE "Task"; END $é$;')).toEqual(["drop_table"]);
     });
@@ -614,7 +614,7 @@ describe("migration-safety", () => {
     });
   });
 
-  describe("không dấu cách giữa từ khoá và tên (R31)", () => {
+  describe("không dấu cách giữa từ khoá và tên", () => {
     it.each([
       ['ALTER TABLE ONLY"T" ALTER COLUMN "a" TYPE int;', "alter_column_type"],
       ['ALTER TABLE IF EXISTS"T" ALTER COLUMN "a" TYPE int;', "alter_column_type"],
@@ -626,7 +626,7 @@ describe("migration-safety", () => {
     });
   });
 
-  describe("DO / AS ngay trước thân không khớp giữa một từ dài (R32)", () => {
+  describe("DO / AS ngay trước thân không khớp giữa một từ dài", () => {
     it("tiền tố dài đúng 200+ ký tự kết thúc bằng từ chứa DO không bị coi là khối DO", () => {
       const padding = "x".repeat(300);
       expect(kinds(`SELECT ${padding}REDO $$ DROP TABLE "X" $$;`)).toEqual([]);
@@ -638,7 +638,7 @@ describe("migration-safety", () => {
     });
   });
 
-  describe("đầu vào lớn không làm chậm bậc hai (R29)", () => {
+  describe("đầu vào lớn không làm chậm bậc hai", () => {
     const BUDGET_MS = 1500;
     function timed(sql: string): number {
       const start = performance.now();

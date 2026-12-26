@@ -610,7 +610,7 @@ describe("driveTargetId", () => {
   });
 });
 
-describe("T035 field constants", () => {
+describe("field constants", () => {
   it("files.get trước khi bỏ gắn / khi kiểm đích", () => {
     expect(DRIVE_UNLINK_FIELDS).toBe("id,mimeType,parents,trashed");
     expect(DRIVE_TARGET_STATE_FIELDS).toBe("id,trashed");

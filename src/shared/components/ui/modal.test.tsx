@@ -4,14 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Modal } from "./modal";
 
-// Test component cho `Modal` (T024 · P3). Giữ bản sửa `7486801`: hộp thoại phải trả focus về
-// phần tử đã mở nó, kể cả khi bên trong có ô nhập `autoFocus`.
-//
-// ⚠️ Vì sao mọi harness ở đây mount Modal **có điều kiện** sau một cú bấm, chứ không render sẵn:
-// `Modal` chụp `document.activeElement` ngay ở lượt render đầu. Render sẵn từ đầu test thì nó
-// chụp `<body>` và test không nói được gì về việc trả focus.
+// `Modal` chụp `document.activeElement` ở lượt render đầu, nên harness phải mount nó sau một cú bấm.
 
-/** Harness giống cách dùng thật: `{open && <Modal …>}` — xem "Điều kiện dùng" ở `modal.tsx`. */
+/** Harness giống cách dùng thật: `{open && <Modal …>}`. */
 function ModalHarness({
   children,
   dismissible = true,
@@ -45,7 +40,7 @@ function ModalHarness({
   );
 }
 
-/** Lớp phủ là cha của `[role="dialog"]`; nó không có role riêng nên phải lấy qua cây DOM. */
+/** Lớp phủ là cha của `[role="dialog"]`. */
 function overlayOf(dialog: HTMLElement): HTMLElement {
   const overlay = dialog.parentElement;
   if (!overlay) throw new Error("Modal không có lớp phủ ngoài");
@@ -60,22 +55,16 @@ async function openModal(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Modal · trả focus khi đóng", () => {
-  // ⚠️ Ca chịu lực của cả file (đột biến M4). Ô nhập **phải** có `autoFocus`: `autoFocus` chạy
-  // trong lúc commit, tức **trước** mọi `useEffect`. Nếu hộp thoại trong test không có ô nhập
-  // `autoFocus` thì bản lỗi (chụp `previous` trong effect) vẫn chụp đúng nút "Mở" — vì nó đọc
-  // `document.activeElement` ở **đầu** effect, trước `first?.focus()` của chính Modal — nên test
-  // sẽ xanh ở cả bản đúng lẫn bản lỗi và không chặn được gì. Đừng bỏ `autoFocus` khỏi ca này.
+  // Đừng bỏ `autoFocus`: nó chạy trước mọi `useEffect`, nên chỉ ca này bắt được lỗi chụp phần tử cũ trong effect.
   it("trả focus về nút đã mở, dù bên trong có ô nhập autoFocus", async () => {
     const user = userEvent.setup();
     render(
       <ModalHarness>
-        {/* Đúng hình thái code thật: create-doc-dialog.tsx, topbar.tsx, search-dialog.tsx đều autoFocus. */}
         <input autoFocus aria-label="Tên" />
       </ModalHarness>,
     );
     const openButton = await openModal(user);
 
-    // autoFocus đã kéo focus vào ô nhập ngay trong commit: đây chính là cái bẫy mà M4 nhắm vào.
     expect(screen.getByRole("textbox", { name: "Tên" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
@@ -85,10 +74,7 @@ describe("Modal · trả focus khi đóng", () => {
     expect(document.body).not.toHaveFocus();
   });
 
-  // ⚠️ Ca này **không** chặn M4: ô nhập ở đây cố ý không `autoFocus`, nên bản lỗi (chụp `previous`
-  // trong effect, đọc `document.activeElement` trước `first?.focus()`) vẫn chụp đúng nút "Mở" và ca
-  // này xanh ở cả hai bên. Nó chỉ phủ đường đóng **bằng nút X**. Ca có `autoFocus` ở trên là ca duy
-  // nhất giữ M4 — đừng "đơn giản hoá" bằng cách bỏ `autoFocus` khỏi nó rồi tưởng ca này gánh thay.
+  // Chỉ phủ đường đóng bằng nút X; ca có `autoFocus` ở trên mới giữ thứ tự chụp focus.
   it("trả focus về nút đã mở khi đóng bằng nút X", async () => {
     const user = userEvent.setup();
     render(
@@ -190,7 +176,6 @@ describe("Modal · dismissible={false}", () => {
 });
 
 describe("Modal · giữ Tab trong hộp thoại", () => {
-  // Thứ tự focus trong hộp thoại: nút "Đóng" (X) → ô "Tên" → nút "Lưu".
   function renderTrapHarness() {
     return render(
       <ModalHarness>
@@ -236,9 +221,6 @@ describe("Modal · giữ Tab trong hộp thoại", () => {
 
     for (let step = 0; step < 6; step += 1) {
       await user.tab();
-      // `dialog.contains(...)` thay cho `toContainElement(document.activeElement as HTMLElement)`:
-      // `activeElement` là `Element | null`, cast nó sang `HTMLElement` chỉ để vừa chữ ký matcher
-      // là che đi đúng chỗ có thể sai (focus rơi về `null` / một phần tử không phải HTML).
       expect(dialog.contains(document.activeElement)).toBe(true);
     }
   });
@@ -259,9 +241,7 @@ describe("Modal · bấm ra ngoài", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    // Không khẳng định focus trở về nút "Mở" ở đây: user-event dọn focus (về <body>) **sau** khi
-    // dispatch mousedown, còn `act` đã tháo Modal ngay trong lúc dispatch — nên thứ tự hai việc
-    // này trong test ngược với trình duyệt thật. Việc trả focus đã có hai ca Esc / nút X giữ.
+    // Không khẳng định focus về nút "Mở": user-event dọn focus sau mousedown, ngược thứ tự với trình duyệt thật.
   });
 
   it("bấm trong hộp thoại không đóng", async () => {

@@ -245,7 +245,7 @@ describe("moveDriveFolderFiles", () => {
   });
 });
 
-describe("moveDriveFolderFiles: kiểm tra thư mục đích (R4)", () => {
+describe("moveDriveFolderFiles: kiểm tra thư mục đích", () => {
   it("files.get đúng 1 lần, trước files.list, với fields cố định và signal", async () => {
     const { drive, get, list } = fakeDrive();
     const { deps } = fakeDeps(drive);
@@ -337,7 +337,7 @@ describe("moveDriveFolderFiles: kiểm tra thư mục đích (R4)", () => {
   });
 });
 
-describe("moveDriveFolderFiles: song song và lỗi từng file (R9)", () => {
+describe("moveDriveFolderFiles: song song và lỗi từng file", () => {
   const input = { fromFolderId: FROM, toFolderId: TO, spaceId: SPACE };
 
   it("không quá MOVE_CONCURRENCY update đồng thời", async () => {

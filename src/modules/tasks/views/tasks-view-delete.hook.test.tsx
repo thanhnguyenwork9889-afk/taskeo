@@ -137,7 +137,7 @@ describe("TasksView · xoá công việc", () => {
     expect(drawer()).not.toBeInTheDocument();
   });
 
-  it("đóng ngăn mở bằng ?task= chỉ đổi URL, không điều hướng qua server (mất mạng thì Next tải lại cả trang, TC43)", async () => {
+  it("đóng ngăn mở bằng ?task= chỉ đổi URL, không điều hướng qua server (mất mạng thì Next tải lại cả trang)", async () => {
     stubServer();
     location.search = "task=t1&due=overdue";
     const replaceState = vi.spyOn(window.history, "replaceState");

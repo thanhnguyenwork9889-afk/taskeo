@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { TASK_STATUSES } from "@/shared/constants/labels";
-import type { Project, Space, Task, TaskStatus } from "@/shared/types";
+import type { ISODate, Project, Space, Task, TaskStatus } from "@/shared/types";
+import { groupBy, indexById } from "@/shared/utils/collections";
 import { useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
@@ -21,10 +22,69 @@ export interface TaskViewProps {
 
 const HEADERS = ["Tên công việc", "Dự án", "Không gian", "Ưu tiên", "Hạn chót", "Trạng thái"];
 
+interface TaskTableRowProps {
+  task: Task;
+  projectName: string | undefined;
+  spaceName: string | undefined;
+  spaceColor: string | undefined;
+  selected: boolean;
+  today: ISODate;
+  onOpen: (id: string) => void;
+  onToggle: (id: string) => void;
+}
+
+/** `memo`: bảng có thể tới 2000 dòng, mở ngăn chi tiết hay tick một việc chỉ vẽ lại dòng đổi. */
+const TaskTableRow = memo(function TaskTableRow({
+  task,
+  projectName = "—",
+  spaceName = "—",
+  spaceColor,
+  selected,
+  today,
+  onOpen,
+  onToggle,
+}: TaskTableRowProps) {
+  const done = task.status === "DONE";
+  return (
+    <tr className={cx("border-b border-[#F0EDF5] hover:bg-[#FAF8FE]", selected && "bg-[#F4F0FC]")}>
+      <td className="px-2">
+        <TaskCheckbox title={task.title} done={done} onToggle={() => onToggle(task.id)} />
+      </td>
+      <td className="px-3 py-2">
+        <button
+          type="button"
+          onClick={() => onOpen(task.id)}
+          className={cx(control, "w-full text-left font-medium", done && "text-muted line-through")}
+        >
+          {task.title}
+        </button>
+      </td>
+      <td className="truncate px-3 py-4 text-muted">{projectName}</td>
+      <td className="truncate px-3 py-4 text-muted">
+        <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full" style={{ background: spaceColor }} />
+        {spaceName}
+      </td>
+      <td className="px-3">
+        <PriorityBadge priority={task.priority} />
+      </td>
+      <td className="px-3">
+        <DueDate task={task} today={today} />
+      </td>
+      <td className="px-3">
+        <StatusBadge status={task.status} />
+      </td>
+    </tr>
+  );
+});
+
 export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreate }: TaskViewProps) {
   const { today } = useUI();
   const actions = useWorkspaceActions();
   const [collapsed, setCollapsed] = useState<TaskStatus[]>([]);
+  const tasksByStatus = useMemo(() => groupBy(tasks, (task) => task.status), [tasks]);
+  const spaceById = useMemo(() => indexById(spaces), [spaces]);
+  const projectById = useMemo(() => indexById(projects), [projects]);
+  const toggleDone = useCallback((id: string) => void actions.toggleTaskDone(id), [actions]);
   const toggleGroup = (status: TaskStatus) =>
     setCollapsed((current) => (current.includes(status) ? current.filter((s) => s !== status) : [...current, status]));
 
@@ -44,7 +104,7 @@ export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreat
           </tr>
         </thead>
         {TASK_STATUSES.map((status) => {
-          const group = tasks.filter((t) => t.status === status);
+          const group = tasksByStatus.get(status) ?? [];
           const open = !collapsed.includes(status);
           return (
             <tbody key={status}>
@@ -58,36 +118,22 @@ export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreat
                 </th>
               </tr>
               {open &&
-                group.map((task) => (
-                  <tr key={task.id} className={cx("border-b border-[#F0EDF5] hover:bg-[#FAF8FE]", selectedId === task.id && "bg-[#F4F0FC]")}>
-                    <td className="px-2">
-                      <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => void actions.toggleTaskDone(task.id)} />
-                    </td>
-                    <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpen(task.id)}
-                        className={cx(control, "w-full text-left font-medium", task.status === "DONE" && "text-muted line-through")}
-                      >
-                        {task.title}
-                      </button>
-                    </td>
-                    <td className="truncate px-3 py-4 text-muted">{projects.find((p) => p.id === task.projectId)?.name ?? "—"}</td>
-                    <td className="truncate px-3 py-4 text-muted">
-                      <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full" style={{ background: spaces.find((s) => s.id === task.spaceId)?.color }} />
-                      {spaces.find((s) => s.id === task.spaceId)?.name ?? "—"}
-                    </td>
-                    <td className="px-3">
-                      <PriorityBadge priority={task.priority} />
-                    </td>
-                    <td className="px-3">
-                      <DueDate task={task} today={today} />
-                    </td>
-                    <td className="px-3">
-                      <StatusBadge status={task.status} />
-                    </td>
-                  </tr>
-                ))}
+                group.map((task) => {
+                  const space = spaceById.get(task.spaceId ?? "");
+                  return (
+                    <TaskTableRow
+                      key={task.id}
+                      task={task}
+                      projectName={projectById.get(task.projectId ?? "")?.name}
+                      spaceName={space?.name}
+                      spaceColor={space?.color}
+                      selected={selectedId === task.id}
+                      today={today}
+                      onOpen={onOpen}
+                      onToggle={toggleDone}
+                    />
+                  );
+                })}
               {open && !group.length && (
                 <tr>
                   <td colSpan={7} className="px-8 py-4 text-sm text-muted">

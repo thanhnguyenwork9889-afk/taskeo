@@ -7,7 +7,7 @@ interface LoginErrorAlertProps {
   signedIn: boolean;
 }
 
-/** Thông báo ở /login khi lượt đăng nhập Google vừa rồi không thành (TC02). */
+/** Thông báo ở /login khi lượt đăng nhập Google vừa rồi không thành. */
 export function LoginErrorAlert({ message, signedIn }: LoginErrorAlertProps) {
   return (
     <div className="mb-4">

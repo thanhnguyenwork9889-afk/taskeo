@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { LoginErrorAlert } from "./login-error-alert";
 
-describe("LoginErrorAlert (TC02)", () => {
+describe("LoginErrorAlert", () => {
   it("chưa đăng nhập: chỉ có câu báo", () => {
     render(<LoginErrorAlert message="Câu báo" signedIn={false} />);
 

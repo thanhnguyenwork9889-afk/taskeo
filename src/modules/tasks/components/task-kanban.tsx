@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { Plus } from "lucide-react";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import type { TaskStatus } from "@/shared/types";
+import { groupBy, indexById } from "@/shared/utils/collections";
 import { useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 import type { TaskViewProps } from "./task-table";
@@ -17,6 +18,9 @@ export function TaskKanban({ tasks, projects, selectedId, onOpen, onCreate }: Ta
   const actions = useWorkspaceActions();
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
+
+  const tasksByStatus = useMemo(() => groupBy(tasks, (task) => task.status), [tasks]);
+  const projectById = useMemo(() => indexById(projects), [projects]);
 
   const drop = (event: DragEvent, status: TaskStatus) => {
     event.preventDefault();
@@ -31,7 +35,7 @@ export function TaskKanban({ tasks, projects, selectedId, onOpen, onCreate }: Ta
       <p className="mb-3 text-xs text-muted">Kéo thả để chuyển trạng thái, hoặc mở thẻ để đổi trạng thái bằng bàn phím.</p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {TASK_STATUSES.map((status) => {
-          const column = tasks.filter((t) => t.status === status);
+          const column = tasksByStatus.get(status) ?? [];
           return (
             <section
               key={status}
@@ -75,7 +79,7 @@ export function TaskKanban({ tasks, projects, selectedId, onOpen, onCreate }: Ta
                     >
                       {task.title}
                     </button>
-                    <p className="mb-3 truncate text-xs text-muted">{projects.find((p) => p.id === task.projectId)?.name ?? "Không gắn dự án"}</p>
+                    <p className="mb-3 truncate text-xs text-muted">{projectById.get(task.projectId ?? "")?.name ?? "Không gắn dự án"}</p>
                     <div className="border-t border-[#F0EDF5] pt-3">
                       <DueDate task={task} today={today} />
                     </div>

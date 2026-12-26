@@ -63,7 +63,7 @@ describe("createFile trong hạn tổng của request", () => {
     expect(mocks.files.create).not.toHaveBeenCalled();
   });
 
-  it("còn dưới 3 s sau khi kiểm thư mục → drive_error ngay, không gọi tạo file (R4)", async () => {
+  it("còn dưới 3 s sau khi kiểm thư mục → drive_error ngay, không gọi tạo file", async () => {
     const pending = start(22_999);
     await vi.advanceTimersByTimeAsync(60_000);
 
@@ -71,7 +71,7 @@ describe("createFile trong hạn tổng của request", () => {
     expect(mocks.files.create).not.toHaveBeenCalled();
   });
 
-  it("còn đúng 3 s → vẫn gọi tạo file (R4)", async () => {
+  it("còn đúng 3 s → vẫn gọi tạo file", async () => {
     const pending = start(23_000);
     await vi.advanceTimersByTimeAsync(60_000);
 

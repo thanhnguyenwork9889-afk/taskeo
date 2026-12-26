@@ -55,7 +55,7 @@ describe("redirect proxy của Auth.js", () => {
 });
 
 describe("trang của Auth.js", () => {
-  // Thiếu `error` thì lỗi như AccessDenied / Configuration hiện trang tiếng Anh mặc định của Auth.js (TC02).
+  // Thiếu `error` thì lỗi như AccessDenied / Configuration hiện trang tiếng Anh mặc định của Auth.js.
   it("đăng nhập và mọi lỗi đăng nhập đều về /login", async () => {
     const { config } = await loadAuthConfig();
 

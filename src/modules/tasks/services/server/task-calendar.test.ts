@@ -387,7 +387,7 @@ describe("enableTaskCalendar", () => {
     });
   });
 
-  describe("R8: tên / hạn chót đổi đồng thời trong lúc gọi Google", () => {
+  describe("tên / hạn chót đổi đồng thời trong lúc gọi Google", () => {
     function arrangeR8(deps: ReturnType<typeof makeDeps>, reread: Task): void {
       task.findFirst.mockResolvedValue(row());
       deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: NEW_EVENT });
@@ -1342,7 +1342,7 @@ describe("deps mặc định (module Google nạp động)", () => {
   });
 });
 
-describe("xoá bù khi bật lịch (R3)", () => {
+describe("xoá bù khi bật lịch", () => {
   /** Giả lời gọi Google thật: đi qua `runWithDeadline`, nên hạn tổng đã hết thì không gọi gì. */
   function hangUpsertThenCheckDelete(deps: ReturnType<typeof makeDeps>, outcomes: boolean[]) {
     deps.deleteEvent.mockImplementation(async () => {
@@ -1401,7 +1401,7 @@ describe("xoá bù khi bật lịch (R3)", () => {
   });
 });
 
-describe("patch bù R8 khi bật lịch chạy ngoài hạn tổng", () => {
+describe("patch bù khi bật lịch chạy ngoài hạn tổng", () => {
   it("hạn tổng đã hết → vẫn patch tên mới", async () => {
     const deps = makeDeps();
     const reread = makeTask({ title: "Tên mới", addToCalendar: true });

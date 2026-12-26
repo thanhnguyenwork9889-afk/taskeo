@@ -167,10 +167,13 @@ export async function createProject(
   if (!space) return { ok: false, reason: "not_found" };
   // count / aggregate rồi create không atomic: hai POST đồng thời có thể cùng `order` (max + 1) hoặc vượt
   // MAX_PROJECTS_PER_SPACE một chút. Dùng max + 1 thay cho count để không trùng sau khi xoá.
-  const count = await prisma.project.count({ where: { userId, spaceId } });
-  if (count >= MAX_PROJECTS_PER_SPACE) return { ok: false, reason: "limit" };
+  const { _count, _max } = await prisma.project.aggregate({
+    where: { userId, spaceId },
+    _count: { _all: true },
+    _max: { order: true },
+  });
+  if (_count._all >= MAX_PROJECTS_PER_SPACE) return { ok: false, reason: "limit" };
   if (await nameTaken(userId, spaceId, input.name)) return { ok: false, reason: "conflict" };
-  const { _max } = await prisma.project.aggregate({ where: { userId, spaceId }, _max: { order: true } });
   const order = _max.order === null ? 0 : _max.order + 1;
 
   let record: ProjectRecord;

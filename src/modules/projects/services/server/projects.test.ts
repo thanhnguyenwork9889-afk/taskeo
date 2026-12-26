@@ -17,7 +17,6 @@ const {
     project: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
-      count: vi.fn(),
       aggregate: vi.fn(),
       updateMany: vi.fn(),
       delete: vi.fn(),
@@ -79,7 +78,7 @@ function uniqueViolation(): Error {
 
 /** Mọi lời gọi Prisma phải lọc theo userId; lệnh tạo phải ghi userId vào từng `data`. */
 function expectAllWhereHaveUserId(): void {
-  const mocks = [space.findFirst, space.updateMany, project.findMany, project.findFirst, project.count, project.aggregate, project.updateMany, project.delete];
+  const mocks = [space.findFirst, space.updateMany, project.findMany, project.findFirst, project.aggregate, project.updateMany, project.delete];
   for (const mock of mocks) {
     for (const [args] of mock.mock.calls) {
       expect(args.where.userId).toBe(USER);
@@ -249,8 +248,7 @@ describe("createProject", () => {
 
   function arrangeCreate(count = 3, maxOrder: number | null = null): void {
     space.findFirst.mockResolvedValue(SPACE_ROW);
-    project.count.mockResolvedValue(count);
-    project.aggregate.mockResolvedValue({ _max: { order: maxOrder } });
+    project.aggregate.mockResolvedValue({ _count: { _all: count }, _max: { order: maxOrder } });
     project.findFirst.mockResolvedValue(null);
     tx.project.create.mockImplementation(async ({ data }) => ({
       id: "new",
@@ -267,9 +265,9 @@ describe("createProject", () => {
 
     const result = await createProject(USER, SPACE, { name: "Mới", description: "" });
 
-    expect(project.count.mock.calls[0][0].where).toEqual({ userId: USER, spaceId: SPACE });
     expect(project.aggregate.mock.calls[0][0]).toEqual({
       where: { userId: USER, spaceId: SPACE },
+      _count: { _all: true },
       _max: { order: true },
     });
     expect(project.findFirst.mock.calls[0][0].where).toEqual({
@@ -344,7 +342,7 @@ describe("createProject", () => {
 
     expect(await createProject(USER, "s-other", { name: "A" })).toEqual({ ok: false, reason: "not_found" });
     expect(space.findFirst.mock.calls[0][0].where).toEqual({ id: "s-other", userId: USER });
-    expect(project.count).not.toHaveBeenCalled();
+    expect(project.aggregate).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(provisionSpaceFolder).not.toHaveBeenCalled();
     expect(provisionProjectFolder).not.toHaveBeenCalled();

@@ -48,7 +48,7 @@ const nextServer = vi.hoisted(() => ({ after: vi.fn() }));
 
 vi.mock("next/server", () => ({ after: nextServer.after }));
 vi.mock("@/core/db", () => ({ prisma: db }));
-vi.mock("googleapis", () => ({ google: { auth: { OAuth2: fake.FakeOAuth2 } } }));
+vi.mock("google-auth-library", () => ({ OAuth2Client: fake.FakeOAuth2 }));
 
 import { TokenDecryptError, decrypt, encrypt, type TokenColumn, type TokenContext } from "@/core/crypto";
 import { encryptWithKey } from "@/core/token-cipher.mts";

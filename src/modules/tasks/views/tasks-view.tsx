@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
@@ -41,12 +41,11 @@ function useTaskParam(tasks: Task[]) {
   const target = internalLocation(pathname, searchWithout(params, TASK_QUERY_PARAM));
   const present = values.length > 0;
 
-  return {
-    paramId,
-    clearParam: () => {
-      if (present) window.history.replaceState(null, "", target);
-    },
-  };
+  const clearParam = useCallback(() => {
+    if (present) window.history.replaceState(null, "", target);
+  }, [present, target]);
+
+  return { paramId, clearParam };
 }
 
 function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
@@ -65,14 +64,21 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
     if (paramId !== null) setSelectedId(paramId);
   }
 
-  const visible = filterTasks(tasks, filters, { today, globalQuery: query, spaces, projects }).sort(compareTasks);
+  const visible = useMemo(
+    () => filterTasks(tasks, filters, { today, globalQuery: query, spaces, projects }).sort(compareTasks),
+    [tasks, filters, today, query, spaces, projects],
+  );
+  const doneCount = useMemo(() => tasks.filter((t) => t.status === "DONE").length, [tasks]);
   const selected = tasks.find((t) => t.id === selectedId);
 
-  const open = (id: string) => {
-    trigger.current = document.activeElement as HTMLElement | null;
-    setSelectedId(id);
-    clearParam();
-  };
+  const open = useCallback(
+    (id: string) => {
+      trigger.current = document.activeElement as HTMLElement | null;
+      setSelectedId(id);
+      clearParam();
+    },
+    [clearParam],
+  );
   const close = () => {
     setSelectedId(null);
     const back = trigger.current?.isConnected ? trigger.current : heading.current;
@@ -138,7 +144,7 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
         <p className="text-sm text-muted">
           <strong className="font-semibold text-ink">{visible.length}</strong> / {tasks.length} công việc
           <span className="mx-2">·</span>
-          {tasks.filter((t) => t.status === "DONE").length} đã hoàn thành
+          {doneCount} đã hoàn thành
         </p>
         <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className={cx(control, "px-2 text-sm text-brand-ink")}>
           Xóa bộ lọc
