@@ -1,28 +1,25 @@
-<!-- Dùng cho PR release (base: main) và đóng góp từ ngoài (base: develop; GitHub mặc định chọn main, nhớ đổi). Quy trình: docs/07-workflow.md, mục "Merge và release". Merge bằng "Create a merge commit". -->
+<!-- For release PRs (base: main) and outside contributions (base: develop). Check the base branch before creating the PR. Merge with "Create a merge commit". -->
 
-## Mục tiêu
+## Goal
 
-<!-- Một–hai câu: nhiệm vụ làm gì, vì sao. -->
+<!-- One or two sentences: what this does and why. -->
 
-- File nhiệm vụ: `docs/tasks/T___-____.md`
-- Dòng sheet nhiệm vụ: T__ (hoặc: không có)
-
-## Thay đổi chính
+## Main changes
 
 -
 
-## Cách kiểm
+## How to check
 
-- [ ] `npm run typecheck`, `npm run lint`, `npm run db:check`, `npm test`, `npm run build` xanh
-- [ ] Test case chạy tay:
+- [ ] `npm run typecheck`, `npm run lint`, `npm run db:check`, `npm test`, `npm run build` pass
+- [ ] Manual test cases:
 
-## Trước khi merge
+## Before merging
 
-- [ ] Đạt tiêu chí nghiệm thu trong file nhiệm vụ (cái chỉ kiểm được sau merge / trên production đã ghi rõ)
-- [ ] Đã review (bước 4–6), hết mọi phát hiện (kể cả MEDIUM / LOW)
-- [ ] Tự đọc tab *Files changed*: không còn code chết, `console.log`, TODO vô chủ
-- [ ] Không có secret, token trong diff; biến bí mật không ra client
-- [ ] API mới: gọi `getApiUserId()`, lọc theo `userId`, validate input bằng Zod
-- [ ] Có migration: đã chạy `npm run db:migrate` lên Neon `dev`, không xoá / đổi tên cột cùng bản với code mới
-- [ ] Docs 01 / 02 / 04 / 06 và `.env.example` cập nhật nếu đổi biến, route, scope
-- [ ] Không phá chế độ demo; misconfigured vẫn chặn
+- [ ] Acceptance criteria are met (anything that can only be checked in production is listed)
+- [ ] Reviewed, with every finding resolved (including MEDIUM / LOW)
+- [ ] Read the *Files changed* tab: no dead code, `console.log` or orphan TODO
+- [ ] No secrets or tokens in the diff; secret variables do not reach the client
+- [ ] New API routes: call `getApiUserId()`, filter by `userId`, validate input with Zod
+- [ ] Migrations: applied to a development database first; no column dropped or renamed in the same release as the code that stops using it
+- [ ] README and the `.env*.example` files updated if setup, commands, variables, routes or scopes changed
+- [ ] Demo mode still works; `misconfigured` still blocks access

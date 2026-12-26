@@ -12,7 +12,7 @@ const TEST_HELPER_PATTERN = {
   message: "src/test/ là hạ tầng test (import vitest, @testing-library): chỉ *.test.ts / *.test.tsx được import @/test/*.",
 };
 
-// Ranh giới giữa các lớp trong src/ (xem docs/04-architecture.md): app → modules → core và shared.
+// Ranh giới giữa các lớp trong src/ (xem README.md, "Architecture"): app → modules → core và shared.
 
 // Code giao diện không chạm vào phần server của core/ hay entry server.ts của module.
 const UI_SERVER_PATTERN = {

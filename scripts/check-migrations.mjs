@@ -1,6 +1,6 @@
 // Kiểm migration trước khi áp lên production: đọc mọi `prisma/migrations/<thư mục>/migration.sql` và chặn câu
 // lệnh phá dữ liệu / phá code đang chạy / hỏng trên bảng đã có dữ liệu, trừ khi migration
-// có dòng `-- taskeo:allow-destructive <loại[, loại…]>: <lý do>` nêu tên đúng các loại được phép. Quy tắc: docs/03-database.md, mục "Thêm trước, xoá sau".
+// có dòng `-- taskeo:allow-destructive <loại[, loại…]>: <lý do>` nêu tên đúng các loại được phép. Quy tắc: README.md, mục "Database migrations".
 // Cách dùng:
 //   npm run db:check                                   (= node scripts/check-migrations.mjs)
 //   node scripts/check-migrations.mjs --dir=<thư mục>  (chỉ để thử: kiểm một thư mục migration khác)

@@ -7,7 +7,7 @@ import { CreateDocRequestError, type CreateFileBody } from "@/modules/docs/servi
 import type { PendingTab } from "@/modules/docs/services/create/pending-tab";
 import { useCreateDocSubmit, type CreateFileMutation } from "../../../hooks/create/use-create-doc-submit";
 
-// Tên `.hook.test.tsx` theo quy ước docs/07; đường lỗi dùng 401.
+// Tên `.hook.test.tsx` theo quy ước ở README, "Testing"; đường lỗi dùng 401.
 
 const BODY: CreateFileBody = { name: "Kế hoạch quý", kind: "doc", spaceId: "s1" };
 const CREATED_FILE: DriveFileItem = {

@@ -8,7 +8,7 @@ import { renderInShell } from "@/test/render";
 import type { CreateRequest } from "@/shared/components/layout/ui-context";
 import { CreateDialog } from "../../components/create-dialog";
 
-// Tên `.hook.test.tsx` để không trùng tên gốc với một `.test.ts` (bẫy đuôi file, docs/07 "Hai tầng test").
+// Tên `.hook.test.tsx` để không trùng tên gốc với một `.test.ts` (bẫy đuôi file, README "Testing").
 
 vi.mock("next/navigation", () => nextNavigationMock());
 

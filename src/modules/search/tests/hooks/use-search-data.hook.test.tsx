@@ -13,7 +13,7 @@ import { SearchDialog } from "@/modules/search/components/search-dialog";
 import { UIContext, useUI, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { useApiSearchResults, useDemoSearchResults } from "../../hooks/use-search-data";
 
-// Đừng đổi lại tên; luật chung ghi ở `docs/07-workflow.md`, mục "Hai tầng test".
+// Đừng đổi lại tên; luật chung ghi ở `README.md`, mục "Testing".
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
