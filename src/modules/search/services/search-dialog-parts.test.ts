@@ -8,9 +8,6 @@ import {
   searchSections,
 } from "./search-dialog-parts";
 
-// Hai tầng bù nhau — logic thuần vẫn nên nằm ở `.test.ts` chạy ở `node` thay vì kiểm gián tiếp qua một lần
-// render.
-
 function entry(group: SearchGroupId, id: string): SearchEntry {
   return { group, id, title: id, target: { kind: "route", href: `/${group}/${id}` } };
 }

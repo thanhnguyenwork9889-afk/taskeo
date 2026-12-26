@@ -8,7 +8,10 @@ export { TASK_QUERY_PARAM };
 
 /**
  * Các giá trị `?task=` (`useSearchParams().getAll`) → id công việc cần mở, hoặc `null` khi không có yêu cầu
- * rõ ràng: - mảng rỗng (không có tham số), chuỗi rỗng hoặc chỉ khoảng trắng → `null`.
+ * rõ ràng:
+ * - mảng rỗng (không có tham số), chuỗi rỗng hoặc chỉ khoảng trắng → `null`;
+ * - gửi lặp (`?task=a&task=b`, từ 2 giá trị trở lên) → `null`, cùng luật "một tham số gửi lặp là yêu cầu
+ *   không rõ ràng" mà các API route và `parseDocKindParam` đang áp dụng.
  */
 export function parseTaskParam(values: readonly string[]): string | null {
   if (values.length !== 1) return null;

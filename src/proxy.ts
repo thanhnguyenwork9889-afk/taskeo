@@ -11,8 +11,9 @@ import {
   isMutatingMethod,
 } from "@/shared/utils/request-guard";
 
-// Hai việc, tách theo đường dẫn: 1. `/api` và `/api/...`: KHÔNG BAO GIỜ chuyển về /login — route API tự trả
-// 401 / 503 bằng JSON.
+// /api: không bao giờ chuyển về /login. CSRF: request ghi (trừ /api/auth) khác origin → 403; origin lấy từ
+// Host / X-Forwarded-Host, không từ `nextUrl`.
+// Trang: chỉ kiểm có cookie phiên (lạc quan); kiểm tra thật ở `getViewer()` và từng route.
 function guardApiRequest(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   if (isMutatingMethod(request.method) && isCsrfGuardedPath(pathname)) {

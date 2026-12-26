@@ -4,7 +4,9 @@ import { isDriveUrl } from "@/shared/schemas";
 import { TASK_QUERY_PARAM, taskHref } from "@/shared/constants/task-query-param";
 
 // Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K: chỉ đổi hình dạng và dựng
-// đích nhảy tới.
+// đích nhảy tới. Hai nguồn dữ liệu, cùng một đầu ra:
+// - chế độ demo: store demo (`WorkspaceState`) qua `searchEntriesFromWorkspace`;
+// - chế độ configured: các route `/api/*` qua `searchEntriesFromApi`.
 
 export { TASK_QUERY_PARAM };
 

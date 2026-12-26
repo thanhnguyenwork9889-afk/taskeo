@@ -153,7 +153,8 @@ describe("lớp 2 · SearchDialog ở chế độ demo", () => {
   });
 });
 
-// Mọi cặp khác (`tasks`, `files`) khác kiểu nên `tsc` bắt ngay; chứng minh bằng chúng là tự lừa mình.
+// Chỉ `projects` / `spaces` cùng kiểu nên đổi chỗ thì `tsc` không bắt; ca dưới
+// kiểm đúng cặp đó.
 
 const API_NAMES = { task: "ZZTASK", project: "ZZPROJECT", space: "ZZSPACE", file: "ZZFILE" } as const;
 

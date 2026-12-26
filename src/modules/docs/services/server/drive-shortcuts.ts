@@ -52,7 +52,15 @@ export class DriveShortcutMissingIdError extends Error {
 
 /**
  * Gắn file Google Docs / Sheets / Slides có sẵn (user chọn qua Google Picker) vào thư mục `parentId` bằng một
- * lối tắt Drive, trả lối tắt vừa tạo (chỉ các trường `DRIVE_SHORTCUT_CREATE_FIELDS`).
+ * lối tắt Drive, trả lối tắt vừa tạo (chỉ các trường `DRIVE_SHORTCUT_CREATE_FIELDS`). Một hạn tổng 10 s, theo
+ * thứ tự:
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - Đích 404 / 403 do quyền, đã vào thùng rác hoặc không phải 3 loại Google → `invalid_target` (403 do rate
+ *   limit / hạn mức → `error`, xem `checkTarget`).
+ * - Đích đã nằm trong thư mục, hoặc đã có lối tắt tới nó trong thư mục → `already_attached` (tìm lối tắt theo
+ *   `targetId` rồi lọc `parents` trong code, tối đa `SHORTCUT_LOOKUP_PAGE_SIZE`).
+ * - Tạo lối tắt (gắn `appProperties.taskeoTargetKind` để lọc theo loại); thiếu `id` → `error`.
  */
 export async function attachDriveShortcut(
   userId: string,
@@ -139,7 +147,13 @@ export interface DriveUnlinkInput {
 
 /**
  * Bỏ gắn: chuyển lối tắt `fileId` vào thùng rác Drive (`trashed: true`, không xoá vĩnh viễn; file đích không
- * đổi).
+ * đổi). Một hạn tổng 10 s, theo thứ tự:
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.
+ * - `files.get` với `DRIVE_UNLINK_FIELDS` (bước `get`): 404 / 403 không phải rate limit → `not_found`, không
+ *   log.
+ * - `files.update` `{ trashed: true }` (bước `update`): 404 / 403 không phải rate limit (lối tắt biến mất
+ *   hoặc mất quyền giữa get và update) → `not_found`, không log, như bước `get`.
  */
 export async function unlinkDriveShortcut(
   userId: string,

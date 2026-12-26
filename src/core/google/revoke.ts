@@ -28,8 +28,8 @@ export interface DisconnectedAccountUpdate {
 }
 
 /**
- * Chọn token để thu hồi: refresh token trước (thu hồi nó huỷ cả access token), không có thì access token,
- * không có gì thì null (không cần gọi Google).
+ * Refresh token trước (thu hồi nó huỷ cả access token), rồi access token; `null` nếu không có. Vào / ra là
+ * ciphertext: chỉ decrypt ngay trước khi gửi.
  */
 export function selectRevokeToken(account: StoredGoogleTokens): string | null {
   return selectRevokeTokenColumn(account)?.encrypted ?? null;
@@ -83,7 +83,8 @@ function errorName(error: unknown): string {
 }
 
 /**
- * Gọi Google để thu hồi `token` (bản rõ). Không bao giờ ném: lỗi mạng, timeout, phản hồi lạ đều trả `failed`.
+ * Thu hồi `token` (bản rõ); không bao giờ ném, mọi lỗi trả `failed`. Token chỉ nằm trong body form, không ở
+ * URL; không log token / body / message.
  */
 export async function revokeGoogleToken(
   token: string,

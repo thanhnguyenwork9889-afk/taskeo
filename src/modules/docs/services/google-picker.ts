@@ -2,8 +2,7 @@ import { DOC_KIND_MIME, docKindFromMime, DRIVE_FILE_UNNAMED } from "@/shared/uti
 import type { DocKind, PickerTokenResponse } from "@/shared/types";
 import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas";
 
-// Nạp và mở Google Picker.
-// (không thêm @types); `document` / `gapi` truyền vào để test không cần jsdom.
+// Nạp và mở Google Picker. Kiểu tối thiểu của `gapi` viết tay (không thêm @types); `document` / `gapi` truyền vào để test không cần jsdom.
 
 /** Script Google API client; chỉ nạp khi người dùng bấm "Chọn từ Google Drive". */
 export const PICKER_SCRIPT_URL = "https://apis.google.com/js/api.js";

@@ -115,8 +115,9 @@ async function errorFromResponse(response: Response): Promise<ApiEnvelopeError> 
 }
 
 /**
- * Gửi một request ghi (POST / PATCH / DELETE) do `modules/workspace/services/workspace-sync.ts` dựng. - Có
- * `schema`: đọc envelope bằng `requestJson`, trả `data` đã parse (bản ghi vừa tạo / sửa).
+ * Gửi một request ghi (POST / PATCH / DELETE) do `modules/workspace/services/workspace-sync.ts` dựng.
+ * - Có `schema`: đọc envelope bằng `requestJson`, trả `data` đã parse (bản ghi vừa tạo / sửa).
+ * - Không `schema` (DELETE → 204 body rỗng): chỉ cần mã OK, không đọc body.
  */
 export function sendWorkspaceRequest(request: WorkspaceRequest): Promise<void>;
 export function sendWorkspaceRequest<T>(request: WorkspaceRequest, schema: z.ZodType<T>): Promise<T>;

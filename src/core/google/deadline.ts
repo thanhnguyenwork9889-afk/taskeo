@@ -78,8 +78,12 @@ export function outsideGoogleDeadline<T>(run: () => T): T {
 }
 
 /**
- * Chạy `work(signal)` trong hạn tổng `timeoutMs`; không bao giờ ném. - Xong trước hạn → `{ ok: true, value
- * }`; signal KHÔNG bị huỷ.
+ * Chạy `work(signal)` trong hạn tổng `timeoutMs`; không bao giờ ném.
+ * - Xong trước hạn → `{ ok: true, value }`; signal KHÔNG bị huỷ.
+ * - `work` ném / reject trước hạn → `{ ok: false, error }` và huỷ signal (AbortError mặc định) để các request
+ *   song song khác còn đang bay bị huỷ theo.
+ * - Hết hạn → `controller.abort(TimeoutError)` huỷ request đang chạy (signal được chuyển tới gaxios) và trả
+ *   ngay `{ ok: false, error: TimeoutError }`, kể cả khi lỗi về trước là AbortError do chính việc huỷ gây ra.
  */
 export async function runWithDeadline<T>(
   work: (signal: AbortSignal) => Promise<T>,

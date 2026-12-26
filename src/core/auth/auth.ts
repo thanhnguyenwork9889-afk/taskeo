@@ -46,7 +46,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   session: { strategy: "database" },
   callbacks: {
+    // Chặn gắn tài khoản Google thứ hai, chạy trước khi ghi DB.
     signIn: guardSignIn,
+    // Phiên tới được client: không đưa token / sessionToken / Account vào.
     session: sessionWithUserId,
   },
   // `error` cũng về /login: trang lỗi mặc định của Auth.js là tiếng Anh và không có đường quay lại.

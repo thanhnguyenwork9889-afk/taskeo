@@ -42,7 +42,10 @@ export const defaultDeps: DriveProvisionDeps = {
   },
 };
 
-/** Chạy `work` trong hạn tổng; không bao giờ ném. */
+/**
+ * Chạy `work` trong hạn tổng; không bao giờ ném. Không log message / config / url của lỗi: gaxios mang header
+ * Authorization trong đó.
+ */
 async function runBestEffort(
   work: (signal: AbortSignal) => Promise<void>,
   deps: DriveProvisionDeps,
@@ -93,8 +96,11 @@ export async function provisionSpaceFolder(
 }
 
 /**
- * Tạo thư mục Drive cho dự án bên trong `parentFolderId` (thư mục của không gian), best-effort. Trả id thư
- * mục dự án, hoặc `null` khi chưa có `drive.file`, chưa kết nối, Google lỗi hay quá hạn.
+ * Tạo thư mục Drive cho dự án bên trong `parentFolderId` (thư mục của không gian), best-effort. Luồng ở nơi
+ * gọi (`createProject`), khi không gian chưa có `driveFolderId`:
+ * - `provisionSpaceFolder` tạo thư mục không gian;
+ * - ghi có điều kiện `Space.driveFolderId` (chỉ khi vẫn `null`);
+ * - đọc lại `Space.driveFolderId` đã lưu và dùng giá trị đó làm `parentFolderId`.
  */
 export async function provisionProjectFolder(
   userId: string,

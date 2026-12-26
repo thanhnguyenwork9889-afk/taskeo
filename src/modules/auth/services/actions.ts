@@ -13,7 +13,12 @@ import { DRIVE_NOTICE_CODE } from "@/shared/utils/drive-notice";
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
 
-/** Đăng nhập bằng Google. - Demo / cấu hình thiếu → về "/"; không gọi Google. */
+/**
+ * Đăng nhập bằng Google.
+ * - Demo / cấu hình thiếu → về "/"; không gọi Google.
+ * - Ô tick `connectDrive` đúng bằng "on" → xin luôn drive.file trong lượt đăng nhập này (cùng offline +
+ *   consent + include_granted_scopes); ngược lại chỉ xin scope đăng nhập như cũ.
+ */
 export async function signInWithGoogle(formData: FormData) {
   if (!isAuthConfigured()) redirect("/");
   const { signIn } = await import("@/core/auth/auth");
@@ -25,8 +30,9 @@ export async function signInWithGoogle(formData: FormData) {
 }
 
 /**
- * Khuôn chung của các action "kết nối": xin thêm `scopes` cho người dùng đang đăng nhập qua một lượt đăng
- * nhập Google (incremental authorization); events.signIn lưu scope mới vào Account.scope.
+ * Xin thêm `scopes` qua một lượt đăng nhập Google (incremental authorization).
+ * KHÔNG export: trong file "use server" hàm export gọi được từ client, mà scope phải do server quyết.
+ * `redirectTo` từ form chỉ nhận đường dẫn nội bộ.
  */
 async function requestGoogleScopes(formData: FormData, scopes: readonly GoogleScope[]): Promise<void> {
   const user = await getApiUserId();
@@ -44,7 +50,12 @@ async function requestGoogleScopes(formData: FormData, scopes: readonly GoogleSc
   );
 }
 
-/** Xin thêm quyền Google Drive (drive.file) cho người dùng đang đăng nhập (incremental authorization). */
+/**
+ * Xin thêm quyền Google Drive (drive.file) cho người dùng đang đăng nhập (incremental authorization).
+ * - Demo / cấu hình thiếu → về "/"; chưa đăng nhập → "/login"; không gọi Google.
+ * - login_hint = email trong phiên chỉ để Google chọn sẵn đúng tài khoản.
+ * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
+ */
 export async function connectGoogleDrive(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.drive]);
 }
@@ -52,6 +63,10 @@ export async function connectGoogleDrive(formData: FormData) {
 /**
  * Xin thêm quyền Google Calendar (calendar.readonly) cho người dùng đang đăng nhập (incremental
  * authorization).
+ * - Demo / cấu hình thiếu → về "/"; chưa đăng nhập → "/login"; không gọi Google.
+ * - login_hint = email trong phiên chỉ để Google chọn sẵn đúng tài khoản.
+ * - redirectTo lấy từ form nên chỉ nhận đường dẫn nội bộ.
+ * - Không có công tắc ngắt riêng cho Calendar (Google không thu hồi riêng một scope).
  */
 export async function connectGoogleCalendar(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead]);
@@ -65,14 +80,21 @@ export async function connectGoogleGmail(formData: FormData) {
 /**
  * Xin thêm quyền ghi lịch (calendar.events) để đẩy hạn chót công việc lên lịch `primary` (incremental
  * authorization, cùng khuôn `connectGoogleCalendar`, xem `requestGoogleScopes`).
+ * - Xin cả calendar.readonly: nếu người dùng chưa từng bật đọc lịch thì sau lượt này thẻ lịch cũng chạy; nếu
+ *   đã bật thì include_granted_scopes giữ nguyên, không mất quyền đọc.
+ * - Không xin `…/auth/calendar` (toàn quyền) — chỉ cần tạo / sửa / xoá sự kiện.
+ * - `connectGoogleCalendar` vẫn chỉ xin calendar.readonly; người chỉ xem lịch không bị hỏi quyền ghi.
+ * - Thu hồi: như Calendar đọc, `disconnectGoogleDrive` rút mọi quyền Google của app.
  */
 export async function connectGoogleCalendarEvents(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead, GOOGLE_SCOPES.calendarEvents]);
 }
 
 /**
- * Kết quả ngắt kết nối: - "disconnected": đã thu hồi ở Google (hoặc token đã hết hiệu lực / không còn token)
- * và đã xoá DB. - "disconnected-local": token không giải mã được nên chỉ xoá khỏi DB.
+ * Kết quả ngắt kết nối:
+ * - "disconnected": đã thu hồi ở Google (hoặc token đã hết hiệu lực / không còn token) và đã xoá DB.
+ * - "disconnected-local": token không giải mã được nên chỉ xoá khỏi DB; quyền ở Google có thể còn.
+ * - "failed": không đổi được trạng thái (lỗi đọc / ghi DB, Google từ chối, không có Account google).
  */
 type DisconnectOutcome = "disconnected" | "disconnected-local" | "failed";
 
@@ -129,8 +151,11 @@ async function loadGoogleAccount(userId: string) {
 }
 
 /**
- * Thu hồi quyền Google của user rồi xoá token trong Account google; trả `DisconnectOutcome`. - Thu hồi thành
- * công / token đã hết hiệu lực / Account không còn token → xoá DB, "disconnected".
+ * Thu hồi quyền Google của user rồi xoá token trong Account google; trả `DisconnectOutcome`.
+ * - Thu hồi thành công / token đã hết hiệu lực / Account không còn token → xoá DB, "disconnected".
+ * - Có token nhưng không giải mã được (đổi khoá, dữ liệu hỏng) → không thu hồi được ở Google, chỉ xoá khỏi
+ *   DB, "disconnected-local"; người dùng cần tự gỡ quyền của app ở trang tài khoản Google.
+ * - Còn lại → "failed", không đổi DB.
  */
 async function revokeAndClearGoogleTokens(userId: string): Promise<DisconnectOutcome> {
   const loaded = await loadGoogleAccount(userId);
@@ -170,6 +195,12 @@ async function revokeAndClearGoogleTokens(userId: string): Promise<DisconnectOut
 /**
  * Ngắt kết nối Google Drive: thu hồi quyền ở Google (`oauth2.googleapis.com/revoke`) rồi xoá token trong
  * Account.
+ * - Demo / cấu hình thiếu → "/"; chưa đăng nhập → "/login".
+ * - Ưu tiên refresh token, không có thì access token; giải mã ngay trước khi gửi, không log token.
+ * - Thu hồi thành công hoặc token đã hết hiệu lực → xoá token, `scope` còn scope đăng nhập.
+ * - Về trang cũ (`redirectTo`, chỉ đường dẫn nội bộ) kèm `?drive=disconnected` (đã thu hồi),
+ *   `?drive=disconnected-local` (chỉ xoá DB, cần gỡ quyền ở trang tài khoản Google) hoặc
+ *   `?drive=disconnect-failed`.
  */
 export async function disconnectGoogleDrive(formData: FormData) {
   const user = await getApiUserId();

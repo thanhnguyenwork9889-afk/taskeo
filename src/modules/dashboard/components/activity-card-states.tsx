@@ -35,6 +35,14 @@ export function ActivityCardSkeleton() {
   );
 }
 
+export function ActivityChartSkeleton() {
+  return <span aria-hidden className={cx("block h-full w-full rounded-lg", skeletonBlock)} />;
+}
+
+export function ActivityChartUnavailable() {
+  return <p className="flex h-full items-center justify-center text-center text-xs text-muted">Không tải được biểu đồ. Tải lại trang để thử lại.</p>;
+}
+
 interface ActivityCardErrorProps {
   onRetry: () => void;
   retrying: boolean;

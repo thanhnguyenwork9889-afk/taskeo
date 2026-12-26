@@ -216,6 +216,12 @@ async function readCalendarEvents<T extends CalendarEvent>(
 /**
  * Sự kiện trong `window` của lịch `primary`, đã đổi sang `CalendarEvent` cho thẻ "Lịch làm việc hôm nay"
  * (`toTodayCalendarEvents`).
+ * - Chưa có scope `calendar.readonly` → `not_connected`, không gọi `getCalendar` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - Google không trả `items` (hoặc trả thứ không phải mảng) → `ok` với danh sách rỗng: lịch trống là trạng
+ *   thái bình thường, không phải lỗi.
+ * - Lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại và mã
+ *   HTTP (không bao giờ `message` / `config` / URL / token).
  */
 export async function getTodayCalendarEvents(
   userId: string,
@@ -230,7 +236,14 @@ export async function getTodayCalendarEvents(
 /**
  * Sự kiện trong `window` của lịch `primary`, đã đổi sang `CalendarRangeEvent` cho lưới tuần / tháng
  * (`toRangeCalendarEvents`): mỗi sự kiện mang thêm khoảng ngày `date` → `endDate` inclusive hai đầu để
- * `@/modules/calendar/services/calendar-grid` rải vào từng ô ngày.
+ * `@/modules/calendar/services/calendar-grid` rải vào từng ô ngày. Cùng đường code với
+ * `getTodayCalendarEvents` (xem `readCalendarEvents`) nên cùng bất biến:
+ * - Chưa có scope `calendar.readonly` → `not_connected`, không gọi `getCalendar` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - Google không trả `items` (hoặc trả thứ không phải mảng) → `ok` với danh sách rỗng: cửa sổ trống là trạng
+ *   thái bình thường, không phải lỗi.
+ * - Lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại và mã
+ *   HTTP (không bao giờ `message` / `config` / URL / token).
  */
 export async function getCalendarEventsInRange(
   userId: string,

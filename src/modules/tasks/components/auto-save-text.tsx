@@ -22,7 +22,12 @@ interface AutoSaveTextProps {
   save: (value: string) => Promise<WorkspaceActionResult<unknown>>;
 }
 
-/** Ô chữ tự lưu khi rời ô. So sánh sau khi trim nên chỉ khác khoảng trắng thì không gửi. */
+/**
+ * Ô chữ tự lưu khi rời ô. Sau khi gửi:
+ * - Lưu được, hoặc server từ chối → bỏ bản nháp, ô theo `value` (đã tải lại từ server).
+ * - Lỗi thử lại được (`isRetryableSaveFailure`) → giữ chữ, báo dưới ô kèm nút Thử lại.
+ * - Người dùng gõ tiếp trong lúc chờ → chữ đang gõ được giữ, lần rời ô sau sẽ lưu nó.
+ */
 export function AutoSaveText({
   label, labelClassName, inputClassName, value, draftKey, maxLength, required = false, multiline = false, placeholder, save,
 }: AutoSaveTextProps) {

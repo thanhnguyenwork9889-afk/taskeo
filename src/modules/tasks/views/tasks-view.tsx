@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
@@ -41,9 +41,14 @@ function useTaskParam(tasks: Task[]) {
   const target = internalLocation(pathname, searchWithout(params, TASK_QUERY_PARAM));
   const present = values.length > 0;
 
-  const clearParam = useCallback(() => {
-    if (present) window.history.replaceState(null, "", target);
+  // Ref để `clearParam` không đổi tham chiếu theo URL, nếu không mọi dòng của bảng vẽ lại.
+  const latest = useRef({ present, target });
+  useLayoutEffect(() => {
+    latest.current = { present, target };
   }, [present, target]);
+  const clearParam = useCallback(() => {
+    if (latest.current.present) window.history.replaceState(null, "", latest.current.target);
+  }, []);
 
   return { paramId, clearParam };
 }

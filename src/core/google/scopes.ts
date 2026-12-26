@@ -1,8 +1,9 @@
-// Scope theo từng giai đoạn của kế hoạch.
+// Đổi scope phải cập nhật modules/legal/views/privacy-policy.tsx.
 export const GOOGLE_SCOPES = {
   drive: "https://www.googleapis.com/auth/drive.file", // giai đoạn 3
   calendarRead: "https://www.googleapis.com/auth/calendar.readonly", // giai đoạn 4
   calendarEvents: "https://www.googleapis.com/auth/calendar.events", // giai đoạn 4, tuỳ chọn
+  // Chỉ đọc nhãn, không đọc được tiêu đề / nội dung thư; đừng đổi sang scope restricted.
   gmailLabels: "https://www.googleapis.com/auth/gmail.labels",
 } as const;
 

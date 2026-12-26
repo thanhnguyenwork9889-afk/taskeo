@@ -1,4 +1,4 @@
-// Lưới tháng của trang Lịch: 7 cột × 6 hàng cố định = 42 ô (quyết định D4).
+// Lưới tháng của trang Lịch: 7 cột × 6 hàng cố định = 42 ô.
 
 import { CalendarGridFrame, type CalendarGridProps } from "./week-grid";
 

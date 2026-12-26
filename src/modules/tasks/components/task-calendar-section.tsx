@@ -11,8 +11,12 @@ import type { Task } from "@/shared/types";
 import { useWorkspaceActions } from "@/modules/workspace";
 import { taskCalendarControl, type TaskCalendarControl } from "../services/task-calendar-state";
 
-// Công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc. - Configured: `actions.setTaskCalendar`
-// gửi PUT / DELETE `/api/tasks/[id]/calendar`.
+// Công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc.
+// - Configured: `actions.setTaskCalendar` gửi PUT / DELETE `/api/tasks/[id]/calendar`.
+// - Lỗi: provider đã `onError → notify`, ở đây không notify thêm. 403 `calendar_events_not_connected` (token
+//   bị thu hồi / mất scope) → `router.refresh()` để layout đọc lại `getViewer()`, cờ
+//   `calendarEventsConnected` về false và form kết nối hiện ra.
+// - Demo: chỉ đổi cờ cục bộ, không cần quyền / hạn chót.
 
 const SWITCH_LABEL = "Đẩy hạn chót lên Google Calendar";
 const CAPTION = {

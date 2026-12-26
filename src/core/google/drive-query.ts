@@ -13,7 +13,8 @@ export function appPropertyQuery(key: string, value: string): string {
 }
 
 /**
- * Chuỗi `q` tìm thư mục gốc "Taskeo" của app: chưa vào thùng rác và do chính user sở hữu (`'me' in owners`).
+ * Tìm thư mục gốc "Taskeo". Bắt buộc `'me' in owners`: thư mục cùng appProperties do người khác chia sẻ không
+ * được làm gốc.
  */
 export function rootFolderQuery(): string {
   return [

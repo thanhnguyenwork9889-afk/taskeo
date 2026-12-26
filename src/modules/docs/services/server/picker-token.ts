@@ -1,7 +1,7 @@
 import "server-only";
 
-// Phạm vi nạp như `drive-storage.ts`: `./client` (và `googleapis`) chỉ được import động trong
-// `defaultDeps.getAccessToken`, sau khi đã thấy scope `drive.file`.
+// Ngoại lệ DUY NHẤT cho access token rời server (xem route picker-token); không bao giờ log token.
+// `./client` chỉ được import động, sau khi đã thấy scope `drive.file`.
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
 import { hasGoogleScope } from "@/core/google/granted-scopes";
@@ -57,8 +57,13 @@ function toIsoOrNull(expiryDate: number | null | undefined): string | null {
 }
 
 /**
- * Access token ngắn hạn cho Google Picker. - Chưa có scope `drive.file` → `not_connected`, không gọi
- * `getAccessToken` (không nạp `./client`).
+ * Access token ngắn hạn cho Google Picker.
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getAccessToken` (không nạp `./client`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - Token rỗng → `error`, log `EmptyAccessTokenError`.
+ * - Lỗi khác hoặc quá hạn 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại và mã HTTP
+ *   (không bao giờ `message` / `config` / `response` / token).
+ * - Client bỏ request → `error`, không log.
  */
 export async function getPickerAccessToken(
   userId: string,

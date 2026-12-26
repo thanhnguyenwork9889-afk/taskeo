@@ -13,7 +13,9 @@ import {
   RATE_LIMIT_MAX_KEYS,
 } from "@/shared/constants/limits";
 
-// Limiter mức module, theo userId, trong bộ nhớ của từng instance.
+// Route DUY NHẤT đưa access token ra khỏi server, và token mang mọi scope đã cấp: chỉ gọi khi user bấm, luôn
+// `Cache-Control: no-store`, không bao giờ log.
+// Limiter theo userId, trong bộ nhớ của từng instance.
 const limiter = createSlidingWindowLimiter({
   limit: PICKER_TOKEN_RATE_LIMIT,
   windowMs: PICKER_TOKEN_RATE_WINDOW_MS,

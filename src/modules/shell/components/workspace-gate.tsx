@@ -13,6 +13,10 @@ import { WorkspaceLoadError } from "./workspace-load-error";
 
 // Cổng chọn nguồn dữ liệu workspace theo phiên, nằm trong `<Suspense>` của `AppShell`: `use(viewerPromise)`
 // treo khi prerender / lúc chờ phiên → khung chờ.
+// - demo → `DemoWorkspaceProvider` (localStorage).
+// - api → `ApiWorkspaceProvider`: lỗi ghi → `notify`; 401 → `/login`; GET lỗi → `WorkspaceLoadError`.
+// - signed-out → đã bật đăng nhập mà phiên không hợp lệ: về `/login`, trong lúc chờ
+//   chỉ hiện khung chờ, không đọc store nào.
 
 const LOGIN_PATH = "/login";
 

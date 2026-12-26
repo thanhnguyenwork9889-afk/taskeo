@@ -13,8 +13,12 @@ import { calendarEventsQueryOptions } from "../services/calendar-events-query";
 import { calendarTruncated, calendarViewState, type CalendarViewState } from "../services/calendar-events-state";
 import { parseCalendarDateParam, parseCalendarViewParam, type CalendarUrlParams } from "../services/calendar-params";
 
-// Nối dây trang Lịch: URL → cửa sổ ngày → sự kiện → ô lưới. Nó nhận `params` thay vì tự đọc URL lần hai, nhờ
-// vậy `<h1>`, thanh điều hướng và lưới chắc chắn nói về cùng một cửa sổ.
+// Nối dây trang Lịch: URL → cửa sổ ngày → sự kiện → ô lưới. Hai hook tách nhau vì chúng cần hai vòng
+// `<Suspense>` khác nhau:
+// - `useCalendarWindow()` chỉ đọc URL + `useUI()` (context đồng bộ), nên tiêu đề và thanh điều hướng vẽ được
+//   ngay, không chờ gì;
+// - `useCalendarEvents(params)` gọi `useViewer()` (đọc Promise phiên đăng nhập bằng `use()`) nên phải nằm
+//   trong `<Suspense>`; chỉ phần lưới chờ, không phải cả trang.
 
 /** Mảng rỗng dùng chung: để `useMemo` của `byDay` không chạy lại chỉ vì một mảng rỗng mới. */
 const NO_EVENTS: readonly CalendarRangeEvent[] = Object.freeze([]);
@@ -38,7 +42,7 @@ interface CalendarEventsGrid {
   state: CalendarViewState;
   /** Ô ngày của cửa sổ: tuần 7, tháng 42 (`calendarCells`). */
   cells: CalendarCell[];
-  /** Sự kiện theo ngày; ngày trống không có key (nơi vẽ dùng `?? */
+  /** Sự kiện theo ngày; ngày trống không có key (nơi vẽ dùng `?? EMPTY_DAY_EVENTS`). */
   byDay: ReadonlyMap<ISODate, CalendarDayEvents>;
   /**
    * Danh sách đang vẽ bị server cắt ở trần `RANGE_EVENTS_LIMIT`. Chỉ `true` khi lưới đang hiện dữ liệu thật

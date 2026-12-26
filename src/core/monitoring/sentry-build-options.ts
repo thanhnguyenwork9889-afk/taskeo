@@ -1,4 +1,7 @@
-/** Tuỳ chọn `withSentryConfig` cho `next.config.ts`: upload source map khi build và cắt bớt SDK. */
+/**
+ * Không có token → tắt source map (không để `.map` công khai); có token → upload rồi xoá.
+ * Lỗi upload chỉ in tên lỗi: message có thể chứa token.
+ */
 interface SentryBuildEnv extends Readonly<Record<string, string | undefined>> {
   readonly SENTRY_AUTH_TOKEN?: string;
   readonly SENTRY_ORG?: string;

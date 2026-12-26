@@ -28,8 +28,13 @@ class MalformedStorageQuotaError extends Error {
 }
 
 /**
- * Dung lượng Google của user qua Drive `about.get` (`fields=storageQuota`). - Chưa có scope `drive.file` →
- * `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * Dung lượng Google của user qua Drive `about.get` (`fields=storageQuota`).
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - `storageQuota` thiếu / sai (xem `parseStorageQuota`) → `error`, log `MalformedStorageQuotaError`.
+ * - Lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại và mã
+ *   HTTP (không bao giờ `message` / `config` / URL / token).
+ * - Client bỏ request → `error`, không log.
  */
 export async function getDriveStorageQuota(
   userId: string,

@@ -95,7 +95,7 @@ describe("calendarEventsQueryOptions", () => {
     expect(JSON.stringify(here)).toContain("Asia/Ho_Chi_Minh");
   });
 
-  it("view không nằm trong key: cùng from/to với hai cách xem ra cùng key (quyết định D9)", () => {
+  it("view không nằm trong key: cùng from/to với hai cách xem ra cùng key", () => {
     // Cách xem chỉ đổi cách vẽ; cửa sổ đã nằm trong from/to nên tuần ⇄ tháng tự là hai key khác.
     const asWeek = calendarEventsQueryOptions({ ...BASE, view: "week" } as CalendarEventsQueryInput).queryKey;
     const asMonth = calendarEventsQueryOptions({ ...BASE, view: "month" } as CalendarEventsQueryInput).queryKey;

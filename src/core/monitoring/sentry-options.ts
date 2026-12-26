@@ -3,7 +3,7 @@ import type { ExhaustiveDataCollection } from "@sentry/nextjs";
 import type { AppEnv } from "../app";
 import { dropBreadcrumb, filterSentryEvent } from "@/shared/utils/sentry-event-filter";
 
-/** SDK bật mặc định mọi mục nên phải tắt từng mục. */
+/** SDK bật mặc định mọi mục nên phải tắt từng mục; bản SDK mới thêm mục nào thì cũng phải tắt ở đây. */
 const DATA_COLLECTION = {
   userInfo: false,
   cookies: false,
@@ -19,7 +19,7 @@ const DATA_COLLECTION = {
   frameContextLines: 0,
 } satisfies ExhaustiveDataCollection;
 
-/** Danh sách cho phép: chỉ integration bắt / lọc lỗi. */
+/** Danh sách cho phép: integration mới của SDK mặc định bị tắt. */
 const ALLOWED_INTEGRATIONS: ReadonlySet<string> = new Set([
   "EventFilters",
   "FunctionToString",

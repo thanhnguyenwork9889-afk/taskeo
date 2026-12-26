@@ -22,7 +22,9 @@ function isAppEnv(value: string): value is AppEnv {
   return (APP_ENVS as readonly string[]).includes(value);
 }
 
-/** Xác định môi trường, theo thứ tự ưu tiên: 1. NEXT_PUBLIC_APP_ENV (phải là một trong APP_ENVS). 2. */
+/**
+ * NEXT_PUBLIC_APP_ENV → VERCEL_ENV (preview → production, chặt nhất) → NODE_ENV; giá trị sai thì ném lỗi.
+ */
 export function resolveAppEnv(input: { appEnv?: string; vercelEnv?: string; nodeEnv?: string }): AppEnv {
   const { appEnv, vercelEnv, nodeEnv } = input;
   if (appEnv) {
@@ -32,6 +34,7 @@ export function resolveAppEnv(input: { appEnv?: string; vercelEnv?: string; node
     );
   }
   if (vercelEnv) {
+    // `hasOwn`: chặn "__proto__" / "constructor".
     if (Object.hasOwn(VERCEL_ENV_MAP, vercelEnv)) return VERCEL_ENV_MAP[vercelEnv];
     throw new Error(
       `NEXT_PUBLIC_VERCEL_ENV không hợp lệ: "${vercelEnv}". Giá trị hợp lệ: ${Object.keys(VERCEL_ENV_MAP).join(", ")}.`,

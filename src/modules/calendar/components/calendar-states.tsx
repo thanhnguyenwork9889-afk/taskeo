@@ -11,7 +11,7 @@ import { WeekdayHeader } from "./week-grid";
 
 // Các trạng thái phụ của lưới trang Lịch: khung chờ, lỗi + Thử lại, cửa sổ trống, lời mời cấp quyền Calendar.
 
-/** Số ô khung chờ: khớp số ô `calendarCells` trả về (tuần 7, tháng 6×7 cố định — quyết định D4). */
+/** Số ô khung chờ: khớp số ô `calendarCells` trả về (tuần 7, tháng 6×7 cố định). */
 const SKELETON_CELLS = { week: 7, month: 42 } as const;
 
 /** Khối chữ giữa thẻ (lỗi / lời mời), cao bằng khoảng một lưới tuần để trang không co lại. */

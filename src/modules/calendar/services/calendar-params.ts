@@ -3,13 +3,10 @@ import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import type { ISODate } from "@/shared/types";
 import { projectDueDateSchema } from "@/shared/schemas";
 
-// Hai bên cùng gọi hàm này để `<title>` không lệch `<h1>`: với `?view=week&view=month` cả hai đều thấy mảng
-// hai phần tử và cùng về mặc định (dùng `.get()` ở client sẽ chỉ thấy "week" và lệch với server).
-
 /** Đường dẫn trang Lịch. */
 const CALENDAR_PATH = "/calendar";
 
-/** Cách xem khi `?view=` vắng hoặc không đọc được (quyết định D5). */
+/** Cách xem khi `?view=` vắng hoặc không đọc được. */
 const DEFAULT_CALENDAR_VIEW: CalendarView = "week";
 
 /** Ba giá trị `?view=` nhận được; cũng là thứ tự nút Tuần / Tháng trên thanh điều hướng. */
@@ -33,7 +30,10 @@ const TITLE_RANGE_SEPARATOR = " – ";
 
 const ISO_DATE_PARTS = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Giá trị `?view=` → cách xem. Hàm không bao giờ ném và không trả giá trị ngoài hai cách xem. */
+/**
+ * Giá trị `?view=` → cách xem; không bao giờ ném. Server (`generateMetadata`) và client cùng gọi để `<title>`
+ * không lệch `<h1>`: tham số gửi lặp thì cả hai cùng về mặc định.
+ */
 export function parseCalendarViewParam(value: string | string[] | null | undefined): CalendarView {
   const raw = Array.isArray(value) ? (value.length === 1 ? value[0] : undefined) : value;
   if (typeof raw !== "string") return DEFAULT_CALENDAR_VIEW;
@@ -82,8 +82,12 @@ function monthTitle(date: ISODate): string {
 }
 
 /**
- * Tiêu đề trang Lịch cho cả `<title>` tab và `<h1>`. `date` không đọc được (gọi sai, không qua
- * `parseCalendarDateParam`) → tiêu đề của cửa sổ hiện tại, không bao giờ để giá trị thô lọt ra `<title>`.
+ * Tiêu đề trang Lịch cho cả `<title>` tab và `<h1>`. Không đọc đồng hồ nên cùng input luôn ra cùng chuỗi ở
+ * server và client:
+ * - `date === null` → "Lịch tuần này" / "Lịch tháng này";
+ * - tuần → "Tuần 10/11 – 16/11/2026" (vắt qua hai năm: "Tuần 28/12/2026 – 03/01/2027");
+ * - ngày → "Ngày 10/11/2026";
+ * - tháng → "Tháng 11/2026".
  */
 export function calendarPageTitle({ view, date }: CalendarUrlParams): string {
   if (date === null) return CALENDAR_CURRENT_WINDOW_TITLE[view];

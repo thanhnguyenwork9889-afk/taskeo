@@ -20,8 +20,8 @@ interface SessionCallbackInput {
 }
 
 /**
- * Dựng phiên trả về từ callbacks.session. Spread nguyên object sẽ đưa chúng ra client qua /api/auth/session,
- * nên không spread.
+ * Chỉ chọn field cho phép. Không spread: `session` đầu vào có sessionToken, userId, AdapterUser và sẽ lộ qua
+ * /api/auth/session.
  */
 export function sessionWithUserId({ session, user }: SessionCallbackInput): Session {
   const profile = session.user ?? {};

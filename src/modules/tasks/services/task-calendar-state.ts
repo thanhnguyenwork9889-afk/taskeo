@@ -3,8 +3,10 @@ import type { ISODate } from "@/shared/types";
 // Chọn cách hiển thị công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc.
 
 /**
- * - `connect`: configured chưa cấp `calendar.events` → form kết nối thay cho công tắc. - `no_due`:
- * configured, công việc chưa có hạn chót → công tắc bị khoá kèm câu "Đặt hạn chót trước".
+ * - `connect`: configured chưa cấp `calendar.events` → form kết nối thay cho công tắc.
+ * - `no_due`: configured, công việc chưa có hạn chót → công tắc bị khoá kèm câu "Đặt hạn chót trước".
+ * - `pending`: đang chờ server tạo / xoá sự kiện → công tắc bị khoá.
+ * - `ready`: bấm được.
  */
 export type TaskCalendarControl = "connect" | "no_due" | "pending" | "ready";
 

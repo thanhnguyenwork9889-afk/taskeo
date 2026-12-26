@@ -1,6 +1,6 @@
 ---
 name: google-integrator
-description: Tích hợp Google cho app Workspace — đăng nhập Auth.js, scope theo giai đoạn, mã hoá token, Google Drive (giai đoạn 3, Picker) và Google Calendar (giai đoạn 4). Dùng khi sửa src/server/google, src/server/auth, src/core/crypto.ts, src/proxy.ts, src/core/env.ts, hoặc gọi googleapis.
+description: Tích hợp Google cho app Workspace — đăng nhập Auth.js, scope theo giai đoạn, mã hoá token, Google Drive (giai đoạn 3, Picker) và Google Calendar (giai đoạn 4). Dùng khi sửa src/core/google, src/core/auth, src/core/crypto.ts, src/proxy.ts, src/core/env.ts, hoặc gọi googleapis.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 ---

@@ -1,21 +1,26 @@
 // Hàm thuần cho cửa sổ ngày của trang Lịch: tuần 7 ngày bắt đầu thứ Hai, tháng là lưới 6×7 = 42 ngày cố định.
+// Không hàm nào ném:
+// - chuỗi khớp `YYYY-MM-DD` nhưng tràn (`2026-02-30`, `2026-13-01`) → chuẩn hoá theo lệ `Date.UTC`
+//   (`2026-03-02`, `2027-01-01`);
+// - chuỗi không khớp khuôn (`""`, `"hôm nay"`, `"2026-1-1"`, có cả giờ) → hàm trả giá trị trung tính đã ghi ở
+//   JSDoc từng hàm (nguyên chuỗi đầu vào, `0`, hoặc cửa sổ một ngày).
 
 import type { ISODate } from "@/shared/types";
 
-/** Thứ bắt đầu tuần: 1 = thứ Hai (quyết định D7). Mọi nơi khác phải đi qua `startOfWeek`. */
+/** Thứ bắt đầu tuần: 1 = thứ Hai. Mọi nơi khác phải đi qua `startOfWeek`. */
 export const WEEK_START_DAY = 1;
 
 /** Số ngày một tuần. */
 const DAYS_PER_WEEK = 7;
 
-/** Lưới tháng cố định 6 hàng để chiều cao trang không nhảy khi đổi tháng (quyết định D4). */
+/** Lưới tháng cố định 6 hàng để chiều cao trang không nhảy khi đổi tháng. */
 const MONTH_GRID_ROWS = 6;
 
 /** Số ngày một cửa sổ tháng: đúng 42 ô của lưới 6×7. */
 const MONTH_WINDOW_DAYS = MONTH_GRID_ROWS * DAYS_PER_WEEK;
 
 /**
- * Trần số ngày của một cửa sổ, dùng chung với `GET /api/calendar/events` (quyết định D2): đúng bằng cửa sổ
+ * Trần số ngày của một cửa sổ, dùng chung với `GET /api/calendar/events`: đúng bằng cửa sổ
  * tháng, rộng hơn là 400.
  */
 export const CALENDAR_RANGE_MAX_DAYS = MONTH_WINDOW_DAYS;
@@ -101,8 +106,11 @@ function startOfMonth(date: ISODate): ISODate {
 }
 
 /**
- * Cửa sổ ngày để vẽ lịch quanh ngày neo `anchor`: - `day`: đúng một ngày; - `week`: 7 ngày, `from` là thứ Hai
- * của tuần chứa `anchor`.
+ * Cửa sổ ngày để vẽ lịch quanh ngày neo `anchor`:
+ * - `day`: đúng một ngày;
+ * - `week`: 7 ngày, `from` là thứ Hai của tuần chứa `anchor`;
+ * - `month`: đúng 42 ngày (6 hàng cố định), `from` là thứ Hai của tuần chứa ngày 1 của tháng chứa `anchor` —
+ *   nên cửa sổ luôn phủ cả tháng và còn ngày tràn hai đầu.
  */
 export function calendarWindow(view: CalendarView, anchor: ISODate): CalendarWindowRange {
   const normalized = addIsoDays(anchor, 0);

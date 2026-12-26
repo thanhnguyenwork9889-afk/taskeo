@@ -33,7 +33,7 @@ interface TaskTableRowProps {
   onToggle: (id: string) => void;
 }
 
-/** `memo`: bảng có thể tới 2000 dòng, mở ngăn chi tiết hay tick một việc chỉ vẽ lại dòng đổi. */
+/** `memo`: bảng có thể tới 2000 dòng; mọi prop phải giữ tham chiếu ổn định để chỉ dòng đổi vẽ lại. */
 const TaskTableRow = memo(function TaskTableRow({
   task,
   projectName = "—",

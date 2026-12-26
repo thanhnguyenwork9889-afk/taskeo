@@ -13,7 +13,13 @@ const activitySelect = {
   createdAt: true,
 } as const;
 
-/** Hoạt động gần nhất của người dùng, mới nhất trước (`id` phá hoà khi trùng `createdAt`). */
+/**
+ * Hoạt động gần nhất của người dùng, mới nhất trước (`id` phá hoà khi trùng `createdAt`).
+ * - `type` được lọc ngay trong truy vấn (`type ∈ ACTIVITY_TYPES`), nên bản ghi loại lạ không chiếm chỗ trong
+ *   `take`: trả đủ `limit` phần tử ⇔ đã chạm trần (thẻ Hoạt động dựa vào điều này).
+ * - `from` (tuỳ chọn): chỉ lấy bản ghi `createdAt >= from`; không gửi thì không lọc thời gian.
+ * - `activityFromRecord` vẫn chạy làm lưới cuối (map sang `Activity`, bỏ `type` lạ nếu lọt qua).
+ */
 export async function listActivities(
   userId: string,
   { limit, from }: { limit: number; from?: Date },

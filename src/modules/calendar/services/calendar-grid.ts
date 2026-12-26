@@ -33,7 +33,7 @@ Object.freeze(NO_EVENTS);
 
 /**
  * Giá trị dùng chung cho ô không có sự kiện: `eventsByDay` không tạo key cho những ngày này, nên nơi vẽ viết
- * `byDay.get(cell.date) ??
+ * `byDay.get(cell.date) ?? EMPTY_DAY_EVENTS`.
  */
 export const EMPTY_DAY_EVENTS: CalendarDayEvents = Object.freeze({ events: NO_EVENTS, hiddenCount: 0 });
 

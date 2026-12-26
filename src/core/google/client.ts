@@ -27,8 +27,8 @@ function googleTokenContext(userId: string, providerAccountId: string, column: T
 }
 
 /**
- * Ciphertext `refresh_token` mà DB đang giữ theo hiểu biết của một client (đọc lúc tạo, cập nhật sau mỗi lần
- * chính client này ghi thành công).
+ * Ciphertext `refresh_token` mà client này biết DB đang giữ. Chỉ ghi khi DB còn đúng giá trị đó, để không ghi
+ * token / scope trở lại sau khi user đã ngắt hoặc kết nối lại.
  */
 interface RefreshPin {
   refresh: string;
@@ -79,7 +79,7 @@ async function upgradeLegacyTokens(
   if (count > 0 && newRefresh) pin.refresh = newRefresh;
 }
 
-/** Lưu token mới mỗi khi thư viện tự refresh (access token sống khoảng 1 giờ). */
+/** Lưu token mới mỗi khi thư viện tự refresh; ghim theo `pin` (xem `RefreshPin`). */
 async function persistTokens(userId: string, providerAccountId: string, tokens: Credentials, pin: RefreshPin) {
   const newRefresh = tokens.refresh_token
     ? encrypt(tokens.refresh_token, googleTokenContext(userId, providerAccountId, "refresh_token"))
@@ -98,7 +98,10 @@ async function persistTokens(userId: string, providerAccountId: string, tokens: 
   if (count > 0 && newRefresh) pin.refresh = newRefresh;
 }
 
-/** `persistTokens` không bao giờ ném: log chỉ có `userId` và tên lỗi. */
+/**
+ * `persistTokens` không bao giờ ném. Chỉ log `error.name`: message của Prisma / gaxios có thể chứa token hoặc
+ * ciphertext.
+ */
 async function saveRefreshedTokens(
   userId: string,
   providerAccountId: string,
@@ -116,8 +119,9 @@ async function saveRefreshedTokens(
 }
 
 /**
- * Google trả `400 invalid_grant` (người dùng gỡ quyền, đổi mật khẩu, token hết hạn): xoá token trong dòng
- * Account để lần sau người dùng thấy lời mời kết nối thay vì lỗi lặp lại.
+ * `400 invalid_grant` (gỡ quyền, đổi mật khẩu, hết hạn) → xoá token để user thấy lại lời mời kết nối.
+ * So `where` với ciphertext đã đọc (không encrypt lại: IV ngẫu nhiên) để không xoá token user vừa kết nối
+ * lại. Chỉ log `error.name`.
  */
 async function clearRevokedGoogleTokens(
   userId: string,
@@ -194,8 +198,9 @@ export async function getGoogleAuth(userId: string) {
     );
   });
 
-  // google-auth-library 11.3.4 / gaxios 8.3.3: không truyền `transporter` nên AuthClient tạo `new
-  // Gaxios(transporterOptions)` riêng cho client này.
+  // Interceptor luôn ném lại lỗi gốc; chỉ 401 mới refresh (403 thì không, nên không dùng
+  // `forceRefreshOnFailure`).
+  // Nâng google-auth-library / gaxios phải kiểm lại thứ tự interceptor so với retry.
   const encryptedRefreshToken = account.refresh_token;
   const tokenUrl = client.endpoints.oauth2TokenUrl.toString();
   let clearing: Promise<void> | undefined;

@@ -1,6 +1,10 @@
 // Logic thuần quyết định lệnh build trên Vercel: theo `VERCEL_ENV` chọn các bước chạy, in một dòng mô tả và
 // chạy lần lượt, dừng ở bước lỗi đầu tiên.
 
+/**
+ * Chỉ production build từ nhánh main mới migrate; preview không được chạm DB. Thông báo lỗi không chứa giá
+ * trị biến môi trường.
+ */
 export type BuildStep = "check-migrations" | "migrate-deploy" | "next-build";
 
 type BuildEnv = Record<string, string | undefined>;

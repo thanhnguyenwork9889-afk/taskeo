@@ -243,7 +243,9 @@ export async function updateProject(
   return { ok: true, project };
 }
 
-/** Xoá dự án của người dùng; công việc giữ lại với `projectId = null` (`onDelete: SetNull`). */
+/**
+ * Xoá dự án, công việc giữ lại với `projectId = null`. `where` phải có `userId`: id của người khác → `false`.
+ */
 export async function deleteProject(userId: string, id: string): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null; space: { id: string; driveFolderId: string | null } };
   try {

@@ -1,6 +1,9 @@
 /**
- * Chạy `fn` trên từng phần tử với tối đa `limit` việc đang chạy cùng lúc. - Kết quả giữ đúng thứ tự đầu vào
- * (`result[i]` ứng với `items[i]`).
+ * Chạy `fn` trên từng phần tử với tối đa `limit` việc đang chạy cùng lúc.
+ * - Kết quả giữ đúng thứ tự đầu vào (`result[i]` ứng với `items[i]`).
+ * - Một việc reject (hoặc ném đồng bộ) không chặn việc khác: lỗi nằm ở phần tử `rejected`.
+ * - Khi `signal` abort, không mở việc mới.
+ * - `limit` phải là số nguyên >= 1, nếu không Promise trả về reject với RangeError.
  */
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],

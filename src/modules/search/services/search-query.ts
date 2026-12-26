@@ -14,8 +14,10 @@ import {
   fetchSearchTasks,
 } from "./search-api";
 
-// Tuỳ chọn TanStack Query cho hộp thoại tìm kiếm Ctrl+K. Invalidate tiền tố `drive-files` không chạm khoá
-// `["search","files"]`, nên các chỗ ghi file dùng `invalidateDriveFileLists` để làm mới cả hai.
+// Tuỳ chọn TanStack Query cho hộp thoại tìm kiếm Ctrl+K. Tách khỏi hook để test được hai điều kiện khó thấy
+// mà không cần React:
+// - chế độ demo không gửi request nào;
+// - chỉ tải khi hộp thoại đã mở, không nạp sẵn lúc vào app.
 
 /** Dữ liệu đã tải cho hộp thoại đổi chậm; 60 s đủ để mở / đóng liên tục không gọi lại API. */
 export const SEARCH_STALE_TIME_MS = 60_000;

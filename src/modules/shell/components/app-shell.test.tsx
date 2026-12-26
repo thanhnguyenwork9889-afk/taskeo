@@ -73,7 +73,8 @@ function expectSearchDialogOpen(): void {
   expect(dialog).toHaveAttribute("data-open", "true");
 }
 
-// Muốn dọn thật phải clear rồi `updateWorkspace(…)` như `use-search-data.hook.test.tsx`.
+// `localStorage.clear()` không đổi state cấp module của store; muốn dọn thật thì gọi thêm `updateWorkspace(…)`
+// như `use-search-data.hook.test.tsx`.
 
 describe("AppShell · Ctrl+K mở hộp thoại tìm kiếm", () => {
   it("chưa bấm gì thì không có hộp thoại nào", async () => {

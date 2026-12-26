@@ -9,7 +9,10 @@ const INTERNAL_BASE = "http://internal";
 // Ký tự điều khiển (C0 + DEL) và dấu "\" (trình duyệt coi "\" như "/", "/\evil" thành "//evil").
 const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F\\]/;
 
-/** Chỉ nhận đường dẫn nội bộ của app làm đích chuyển hướng sau khi đăng nhập Google. */
+/**
+ * Đầu vào từ client, không tin: URL tuyệt đối, `//host`, `/\host`, ký tự điều khiển, kể cả dạng chỉ lộ sau
+ * khi chuẩn hoá (`/.//evil`) → "/".
+ */
 export function toSafeRedirectPath(value: unknown): string {
   if (typeof value !== "string") return SAFE_FALLBACK;
   if (value.length === 0 || value.length > MAX_REDIRECT_PATH_LENGTH) return SAFE_FALLBACK;

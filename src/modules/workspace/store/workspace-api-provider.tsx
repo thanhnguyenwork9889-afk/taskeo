@@ -139,7 +139,6 @@ async function applyOptimistic(client: QueryClient, { key, update }: NonNullable
   client.setQueryData<Entity[]>(key, (list) => (list ? update(list) : list));
 }
 
-/** Gửi rồi invalidate (cả khi lỗi, để khớp lại server). */
 /** Key (đã băm) được làm mới mà không chờ kết quả. */
 const BACKGROUND_RELOADS: ReadonlySet<string> = new Set(
   [CALENDAR_TODAY_QUERY_KEY, CALENDAR_RANGE_QUERY_KEY, DRIVE_FILE_COUNTS_QUERY_KEY].map((key) => hashKey(key)),

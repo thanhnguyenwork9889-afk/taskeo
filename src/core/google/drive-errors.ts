@@ -1,6 +1,9 @@
 import "server-only";
 
-/** - `not_connected` / `scope_missing`: chưa kết nối / thiếu scope (trạng thái bình thường). */
+/**
+ * `not_connected` / `scope_missing` là trạng thái bình thường.
+ * `decrypt_failed` thường do sai TOKEN_ENCRYPTION_KEY: không coi là chưa kết nối, không xoá token, phải log.
+ */
 type DriveErrorKind =
   | "not_connected"
   | "scope_missing"
@@ -80,7 +83,10 @@ function classify(error: unknown): DriveErrorInfo {
   return { kind: "unknown", name: "UnknownError" };
 }
 
-/** Phân loại lỗi khi gọi Drive / Calendar để log ngắn gọn. */
+/**
+ * Phân loại lỗi Drive / Calendar để log. Không đọc message / config / header / response (chứa token, URL,
+ * body); ngoại lệ duy nhất là chuỗi `data.error`.
+ */
 export function classifyDriveError(error: unknown): DriveErrorInfo {
   try {
     return classify(error);

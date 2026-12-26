@@ -33,7 +33,15 @@ interface DriveFolderLifecycleInput {
 
 type FolderOp = "rename" | "detach";
 
-/** Gọi `files.update` metadata thư mục theo khuôn best-effort của `drive-provision`; không bao giờ ném. 1. */
+/**
+ * Gọi `files.update` metadata thư mục theo khuôn best-effort của `drive-provision`; không bao giờ ném.
+ * - Chưa có scope `drive.file` → bỏ qua, không gọi `getDrive` (không nạp `googleapis`).
+ * - Chạy trong hạn tổng `DRIVE_TOTAL_TIMEOUT_MS`; hết hạn thì huỷ request (signal chuyển tới gaxios).
+ * - 404 / 403 không phải rate limit (thư mục bị xoá vĩnh viễn hoặc không còn cấp cho app) → im lặng.
+ * - Chưa kết nối / token bị thu hồi → im lặng.
+ * - Lỗi khác / quá hạn → log đúng một dòng `{ userId, op, error, status? }` (không id / tên thư mục, không
+ *   message / URL / header / token của lỗi).
+ */
 async function updateFolderBestEffort(
   userId: string,
   folderId: string,

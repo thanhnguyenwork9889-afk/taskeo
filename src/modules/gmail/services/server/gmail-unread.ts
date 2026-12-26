@@ -51,8 +51,11 @@ const defaultDeps: GmailUnreadDeps = {
 type UnreadMailResult = { status: "ok"; unread: number } | { status: "not_connected" } | { status: "error" };
 
 /**
- * Số thư chưa đọc trong INBOX. - Chưa có scope `gmail.labels` → `not_connected`, không gọi `getGmail` (không
- * nạp `googleapis`).
+ * Số thư chưa đọc trong INBOX.
+ * - Chưa có scope `gmail.labels` → `not_connected`, không gọi `getGmail` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.
+ * - Phản hồi không có `messagesUnread` hợp lệ, lỗi khác hoặc quá hạn → `error`, log một dòng (không
+ *   `message`).
  */
 export async function getUnreadMailCount(userId: string, deps: GmailUnreadDeps = defaultDeps): Promise<UnreadMailResult> {
   const outcome = await runWithDeadline(

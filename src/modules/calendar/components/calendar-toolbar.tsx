@@ -12,11 +12,12 @@ const stepButton = cx(secondaryButton, "px-3");
 const viewButton = cx(control, "inline-flex items-center justify-center px-4 text-sm font-medium");
 
 /**
- * Trước / Sau / Hôm nay + chuyển Tuần ⇄ Tháng. - Trước / Sau: `shiftCalendarWindow` cho ngày neo của cửa sổ
- * liền kề (tuần ±7 ngày, tháng ±1 tháng có kẹp ngày cuối tháng), rồi ghi ngày neo đó vào `?date=`; - Hôm nay:
- * `date: null` → URL không có `?date=`, nên tải lại lúc nào cũng ra hôm nay thật của thiết bị (nếu ghi ngày
- * cụ thể, link "Hôm nay" chia sẻ hôm nay sẽ sai vào ngày mai); - Tuần / Tháng: giữ nguyên `date` đang xem,
- * chỉ đổi cách xem.
+ * Trước / Sau / Hôm nay + chuyển Tuần ⇄ Tháng.
+ * - Trước / Sau: `shiftCalendarWindow` cho ngày neo của cửa sổ liền kề (tuần ±7 ngày, tháng ±1 tháng có kẹp
+ *   ngày cuối tháng), rồi ghi ngày neo đó vào `?date=`;
+ * - Hôm nay: `date: null` → URL không có `?date=`, nên tải lại lúc nào cũng ra hôm nay thật của thiết bị (nếu
+ *   ghi ngày cụ thể, link "Hôm nay" chia sẻ hôm nay sẽ sai vào ngày mai);
+ * - Tuần / Tháng: giữ nguyên `date` đang xem, chỉ đổi cách xem.
  */
 export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
   const direction = CALENDAR_DIRECTION_LABEL[view];

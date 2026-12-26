@@ -5,8 +5,13 @@ import { encrypt, encryptOptional, type TokenColumn, type TokenContext } from "@
 import type { GoogleScope } from "@/core/google/scopes";
 
 /**
- * Tham số ủy quyền Google cho đăng nhập giai đoạn 1. - scope: chỉ scope đăng nhập; Drive / Calendar xin thêm
- * sau (incremental authorization), xem core/google/scopes.ts.
+ * Tham số ủy quyền Google cho đăng nhập giai đoạn 1.
+ * - scope: chỉ scope đăng nhập; Drive / Calendar xin thêm sau (incremental authorization), xem
+ *   core/google/scopes.ts.
+ * - access_type=offline: bắt buộc để Google trả refresh token.
+ * - prompt=consent: Google chỉ trả refresh token khi người dùng thấy màn hình đồng ý; ép consent để lần đăng
+ *   nhập lại cũng nhận refresh token mới (tránh token cũ / bị thu hồi).
+ * - include_granted_scopes=true: giữ các scope đã cấp trước đó khi xin thêm.
  */
 export const GOOGLE_AUTHORIZATION_PARAMS = {
   scope: "openid email profile",
@@ -57,7 +62,10 @@ interface ReSignInTokenUpdate {
   scope?: string;
 }
 
-/** Dữ liệu cập nhật bảng Account khi đăng nhập lại bằng Google. Trả null nếu không có gì để lưu. */
+/**
+ * Dữ liệu cập nhật Account khi đăng nhập lại; `null` nếu không có gì để lưu. Key vắng thì không đưa vào, để
+ * không ghi đè refresh token cũ trong DB.
+ */
 export function buildReSignInTokenUpdate(account: Account | null, userId: string): ReSignInTokenUpdate | null {
   if (!account || account.provider !== "google" || !account.access_token) return null;
   const context = (column: TokenColumn): TokenContext => ({

@@ -45,6 +45,7 @@ export function isLegacyPayload(payload: string): boolean {
  */
 export class TokenDecryptError extends Error {
   constructor() {
+    // Message cố định: không chứa payload hay lỗi OpenSSL, không gắn `cause`.
     super("Không giải mã được token Google: sai TOKEN_ENCRYPTION_KEY hoặc dữ liệu hỏng.");
     this.name = "TokenDecryptError";
   }

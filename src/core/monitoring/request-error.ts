@@ -12,7 +12,7 @@ function digestOf(error: unknown): string | undefined {
   return typeof error.digest === "string" ? error.digest : undefined;
 }
 
-/** Không bao giờ reject. */
+/** Không đưa header, cookie, query, hash của request cho SDK. Không bao giờ reject. */
 export async function captureServerRequestError(...[error, request, context]: Args): Promise<void> {
   try {
     if (sentryDsn() === null || isReported(error)) return;

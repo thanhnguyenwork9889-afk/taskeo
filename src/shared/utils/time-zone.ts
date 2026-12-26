@@ -109,7 +109,15 @@ function offsetAt(time: number, timeZone: string): number {
   return wallClockAt(time, timeZone) - Math.floor(time / SECOND) * SECOND;
 }
 
-/** Giờ treo tường (dạng `wallClockAt`) → mốc thật. */
+/**
+ * Giờ treo tường (dạng `wallClockAt`) → mốc thật. Không giả định ngày dài 24 h: quanh mốc chuyển DST offset
+ * lúc nửa đêm khác offset lúc `now`, nên thử đúng hai ứng viên — offset một ngày trước và một ngày sau — rồi
+ * kiểm lại từng cái bằng `wallClockAt`:
+ * - hai ứng viên hợp lệ (giờ treo tường lặp hai lần, vd 00:00 ở America/Havana 01/11): lấy mốc sớm nhất, tức
+ *   lần xảy ra đầu tiên;
+ * - không ứng viên nào hợp lệ (giờ treo tường không tồn tại vì nhảy giờ đúng lúc đó, vd 00:00 ở Asia/Beirut
+ *   29/03): lấy mốc muộn hơn, đó chính là mốc nhảy giờ — đầu ngày thật (01:00).
+ */
 function instantForWallClock(wall: number, timeZone: string): number {
   const before = wall - offsetAt(wall - DAY, timeZone);
   const after = wall - offsetAt(wall + DAY, timeZone);
@@ -161,7 +169,12 @@ export function startOfDayInTimeZone(date: ISODate, timeZone: string): string | 
 
 /**
  * Cửa sổ RFC3339 UTC phủ trọn khoảng ngày `[from, to]` (inclusive hai đầu) theo múi giờ `timeZone`: 00:00
- * ngày `from` → 00:00 của ngày sau `to`.
+ * ngày `from` → 00:00 của ngày sau `to`. Hợp đồng ở các đầu vào lệch:
+ * - `to` trước `from` → coi như `to = from`, tức cửa sổ một ngày; không ném, không trả cửa sổ âm (route kiểm
+ *   `to >= from` và trả 400 trước khi tới đây, nên đây chỉ là lưới an toàn);
+ * - một đầu không đúng dạng `YYYY-MM-DD` → lấy ngày của đầu còn lại; cả hai đầu sai → cửa sổ một ngày của
+ *   `1970-01-01`;
+ * - `timeZone` không dùng được → tính theo `DEFAULT_TIME_ZONE`.
  */
 export function rangeInTimeZone(
   from: ISODate,

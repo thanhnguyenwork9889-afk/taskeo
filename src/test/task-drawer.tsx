@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types";
-import { useWorkspace } from "@/modules/workspace/store/workspace-store";
+import { useWorkspace } from "@/modules/workspace";
 import { TaskDrawer } from "@/modules/tasks/components/task-drawer";
 import type { RenderInShellOptions } from "@/test/render";
 

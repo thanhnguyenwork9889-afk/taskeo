@@ -47,8 +47,10 @@ export function isAuthConfigured(): boolean {
 }
 
 /**
- * Người dùng hiện tại. - Demo (chỉ ở development, không có biến auth nào): người dùng mẫu. - Đã cấu hình:
- * null nếu chưa đăng nhập. - Cấu hình thiếu: trả null (bị chặn) thay vì lặng lẽ rơi về demo.
+ * Người dùng hiện tại.
+ * - Demo (chỉ ở development, không có biến auth nào): người dùng mẫu.
+ * - Đã cấu hình: null nếu chưa đăng nhập.
+ * - Cấu hình thiếu: trả null (bị chặn) thay vì lặng lẽ rơi về demo.
  */
 export async function getViewer(): Promise<Viewer | null> {
   const mode = getAuthMode();
@@ -88,8 +90,9 @@ async function readGoogleConnections(userId: string | undefined): Promise<Google
 type ApiUserResult = { ok: true; userId: string } | { ok: false; status: 401 | 503 };
 
 /**
- * Người dùng hiện tại cho API route. - Demo / cấu hình thiếu hoặc sai: 503 (không có DB, không import Auth.js
- * / Prisma). - Đã cấu hình: 401 nếu chưa đăng nhập hoặc phiên thiếu `user.id`.
+ * Người dùng hiện tại cho API route.
+ * - Demo / cấu hình thiếu hoặc sai: 503 (không có DB, không import Auth.js / Prisma).
+ * - Đã cấu hình: 401 nếu chưa đăng nhập hoặc phiên thiếu `user.id`.
  */
 export async function getApiUserId(): Promise<ApiUserResult> {
   const mode = getAuthMode();

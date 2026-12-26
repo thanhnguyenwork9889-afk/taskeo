@@ -14,6 +14,7 @@ import {
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
+import { indexById } from "@/shared/utils/collections";
 
 const RECENT_LIMIT = 4;
 /** Lấy dư rồi mới lọc theo ô tìm kiếm + cắt 4: nếu chỉ lấy 4 thì tìm kiếm chỉ lọc trong 4 file mới nhất. */
@@ -48,9 +49,11 @@ function DemoRecentDocs() {
     .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
     .slice(0, RECENT_LIMIT);
   if (!recent.length) return <NoRecentDocs />;
+  const projectById = indexById(projects);
+  const spaceById = indexById(spaces);
   return recent.map((file) => {
-    const project = projects.find((p) => p.id === file.projectId)?.name;
-    const space = spaces.find((s) => s.id === file.spaceId)?.name;
+    const project = projectById.get(file.projectId ?? "")?.name;
+    const space = spaceById.get(file.spaceId ?? "")?.name;
     return <FileRow key={file.id} file={file} subtitle={[project, space].filter(Boolean).join(" · ")} demo />;
   });
 }

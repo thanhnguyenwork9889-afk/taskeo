@@ -1,7 +1,7 @@
 import "server-only";
 
-// Ghi sự kiện hạn chót công việc lên lịch `primary`. Nhờ vậy một insert đã tới Google nhưng phản hồi quá hạn,
-// người dùng bấm lại → lần sau gặp đúng id đó (patch-khôi phục / 409) thay vì tạo sự kiện thứ hai.
+// Id sự kiện suy ra xác định từ (userId, taskId) nên gọi lại sau khi quá hạn không tạo sự kiện trùng.
+// Không log tiêu đề công việc, id sự kiện, message / config của lỗi hay token.
 import { createHash } from "node:crypto";
 
 import type { calendar_v3 } from "googleapis";
@@ -250,8 +250,14 @@ async function restoreOrInsertEvent(
 }
 
 /**
- * Đã mất (404 / 410 / `cancelled`) → sang bước dưới. - Với id xác định D = id từ `(userId, taskId)` (xem
- * `restoreOrInsertEvent`): patch-khôi phục D (`status: "confirmed"`).
+ * Tạo hoặc cập nhật sự kiện cả ngày của công việc trên lịch `primary`.
+ * - Có `eventId` đã lưu → patch sự kiện đó. Đã mất (404 / 410 / `cancelled`) → sang bước dưới.
+ * - Với id xác định D = id từ `(userId, taskId)` (xem `restoreOrInsertEvent`): patch-khôi phục D (`status:
+ *   "confirmed"`); mất → `events.insert` với id D; insert 409 → patch-khôi phục D thêm một lần, vẫn không
+ *   được → `error`.
+ * - Mọi request nằm chung một hạn tổng `CALENDAR_WRITE_TOTAL_TIMEOUT_MS`.
+ * - Chưa có scope `calendar.events` / chưa kết nối / token bị thu hồi → `not_connected`, không log.
+ * - Lỗi khác hoặc quá hạn → `error`, log một dòng `{ userId, op, error, status }`.
  */
 export async function upsertTaskCalendarEvent(
   userId: string,

@@ -11,6 +11,7 @@ import type { resolveDriveTarget } from "@/modules/docs/server";
 
 // File Drive gắn vào công việc.
 
+// Quyền: mọi truy vấn TaskFile đi qua Task có `userId`; không đọc / xoá chỉ theo `taskId`.
 type AttachTaskFileResult =
   | { ok: true; file: TaskFileItem }
   | {
@@ -51,8 +52,7 @@ export async function listTaskFiles(userId: string, taskId: string): Promise<Tas
 }
 
 /**
- * Gắn một file Drive vào công việc. Công việc phải thuộc user (`not_found`) và chưa đủ `MAX_FILES_PER_TASK`
- * file (`too_many_files`) — cả hai kiểm trước khi gọi Google. 2.
+ * Gắn một file Drive vào công việc. Kiểm quyền công việc và trần `MAX_FILES_PER_TASK` trước khi gọi Google.
  */
 export async function attachTaskFile(
   userId: string,

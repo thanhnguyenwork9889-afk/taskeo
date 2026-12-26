@@ -11,7 +11,7 @@ const LOGIN_ERRORS: Readonly<Record<string, string>> = {
   OAuthAccountNotLinked: LOGIN_ERROR_LABEL.notLinked,
 };
 
-/** Câu báo ở `/login` ứng với `?error=…`; `null` khi không có lỗi. */
+/** Câu báo cho `?error=…`. Giá trị từ URL không bao giờ được hiện lại; mã lạ hoặc lặp → câu chung. */
 export function loginErrorMessage(value: string | string[] | undefined): string | null {
   if (value === undefined || value === "") return null;
   if (typeof value !== "string" || !Object.hasOwn(LOGIN_ERRORS, value)) return LOGIN_ERROR_LABEL.generic;

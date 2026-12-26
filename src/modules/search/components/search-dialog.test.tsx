@@ -117,7 +117,8 @@ function seedAllGroups(docUrl: string | null = DOC_URL): ApiSeed {
 let openSpy: Mock<WindowOpen>;
 
 beforeEach(() => {
-  // Muốn dọn thật thì phải clear rồi `updateWorkspace(() => state rỗng)` như `use-search-data.hook.test.tsx`.
+  // `localStorage.clear()` không đổi state cấp module của store; muốn dọn thật thì gọi thêm
+  // `updateWorkspace(() => state rỗng)` như `use-search-data.hook.test.tsx`.
   openSpy = vi.fn<WindowOpen>(() => null);
   vi.stubGlobal("open", openSpy);
 });
@@ -158,7 +159,7 @@ function expectActiveOption(input: HTMLElement, index: number) {
 }
 
 describe("SearchDialog · cổng open ở tầng hộp thoại", () => {
-  /** Nên "không gửi request" ở đây không thể xanh một cách rỗng vì hạ tầng render sai. */
+  /** Kiểm cả hộp thoại dùng được, để "không gửi request" không xanh chỉ vì render hỏng. */
   it("configured, open={false}: hộp thoại dùng được nhưng không gửi request nào", async () => {
     const fetchSpy = stubApi(seedAllGroups());
     const user = userEvent.setup();

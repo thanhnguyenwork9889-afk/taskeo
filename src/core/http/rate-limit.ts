@@ -23,8 +23,8 @@ export function createSlidingWindowLimiter(options: SlidingWindowLimiterOptions)
   const hits = new Map<string, number[]>();
   let lastSweep = Number.NEGATIVE_INFINITY;
 
-  // Chỉ chạy khi một khoá MỚI đến lúc bộ nhớ đầy. Khoá cũ nhất thường là khoá đã hết hạn, và khoá đang bị
-  // chặn mà còn gọi lại được đưa về cuối nên khó bị đuổi.
+  // Chỉ chạy khi một khoá MỚI đến lúc bộ nhớ đầy, đuổi khoá cũ nhất. Giới hạn: đếm theo từng instance; tạo
+  // hơn `maxKeys` khoá mới thì khoá cũ bị reset.
   function evictFor(time: number): void {
     if (time - lastSweep >= windowMs) {
       lastSweep = time;

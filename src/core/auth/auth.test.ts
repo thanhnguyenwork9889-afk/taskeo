@@ -64,7 +64,7 @@ describe("trang của Auth.js", () => {
 });
 
 describe("cookie phiên của Auth.js", () => {
-  // Nên cấm khai, hoặc phải sửa cả hai.
+  // Khai ở đây sẽ đổi tên cookie mà `proxy.ts` và `guardSignIn` không biết (AUTH_SESSION_COOKIE_NAMES).
   it("không khai cookies / useSecureCookies tuỳ biến", async () => {
     const { config } = await loadAuthConfig();
 

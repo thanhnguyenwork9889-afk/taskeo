@@ -21,8 +21,9 @@ interface GoogleAccountRow {
 }
 
 /**
- * User của phiên hiện tại, đọc thẳng từ cookie + bảng Session. - Không dùng auth(): @auth/core bắt mọi lỗi
- * adapter và trả null, khiến DB lỗi bị hiểu là "không có phiên" → cho qua → linkAccount vẫn chạy.
+ * User của phiên, đọc thẳng cookie + bảng Session. Không dùng `auth()`: nó nuốt lỗi DB thành "không có phiên"
+ * nên bộ chặn cho qua.
+ * Cố ý không lọc `expires`: Auth.js gắn tài khoản theo phiên mà không kiểm hạn, lọc ở đây là hở bộ chặn.
  */
 export async function readSessionUserId(): Promise<string | null> {
   const store = await cookies();

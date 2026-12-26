@@ -5,8 +5,10 @@ export const AUTH_ENV_VARS = ["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECR
 export type AuthEnvVar = (typeof AUTH_ENV_VARS)[number];
 
 /**
- * - "demo": chỉ khi thiếu toàn bộ biến, appEnv === "development" VÀ bản build không phải production (NODE_ENV
- * !== "production") → dữ liệu mẫu, không đăng nhập.
+ * - "demo": thiếu toàn bộ biến, `appEnv` là development VÀ không phải bản build production; cần cả hai để
+ * build đặt nhầm APP_ENV không mở toang app.
+ * - "configured": đủ biến.
+ * - "misconfigured": thiếu biến ở các trường hợp còn lại → chặn, không bao giờ rơi về demo.
  */
 export type AuthMode = "demo" | "configured" | "misconfigured";
 

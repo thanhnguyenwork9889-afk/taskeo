@@ -92,7 +92,7 @@ describe("searchDialogState", () => {
     expect(searchDialogState({ ...BASE, ...override })).toBe(expected);
   });
 
-  // Ca quan trọng nhất của quyết định D5: một nguồn hỏng không được xoá sạch cả hộp thoại.
+  // Ca quan trọng nhất: một nguồn hỏng không được xoá sạch cả hộp thoại.
   it("một query lỗi mà query khác có dữ liệu → vẫn results", () => {
     const input: SearchDialogStateInput = {
       query: "họp",

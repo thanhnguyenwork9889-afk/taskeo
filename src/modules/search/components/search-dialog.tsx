@@ -30,8 +30,8 @@ import { moveSelection, searchErrorInfo, type SearchDocsGroupState } from "../se
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { useApiSearchResults, useDemoSearchResults, type SearchResultsData } from "../hooks/use-search-data";
 
-// Hộp thoại tìm kiếm Ctrl+K. Nhờ vậy Tab chỉ đi giữa ô nhập và nút X của `Modal` (`trapTab` vẫn có phần tử để
-// bắt) thay vì lội qua từng kết quả.
+// Hộp thoại tìm kiếm Ctrl+K. Kết quả không focus được (↑/↓ đổi `aria-activedescendant`) nên Tab chỉ đi giữa ô
+// nhập và nút X của `Modal`.
 
 /** Tên hiện thay cho tiêu đề rỗng (dữ liệu API / store không luôn đủ). */
 const UNTITLED = "(không có tên)";
@@ -432,7 +432,7 @@ function SearchErrorBlock({ error, onRetry, retrying }: RetryProps) {
   );
 }
 
-/** Lỗi một phần (quyết định D5): nguồn nào tốt vẫn hiện, nguồn hỏng chỉ thêm một dòng. */
+/** Lỗi một phần: nguồn nào tốt vẫn hiện, nguồn hỏng chỉ thêm một dòng. */
 function PartialErrorNotice({ error, onRetry, retrying }: RetryProps) {
   const { message, canRetry } = searchErrorInfo(error);
   return (

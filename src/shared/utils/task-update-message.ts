@@ -14,8 +14,9 @@ interface TaskUpdateMessageContext {
 const MESSAGE_FIELDS = ["title", "description", "status", "priority", "dueDate", "projectId"] as const;
 
 /**
- * Câu mô tả `task_updated` cho một lần sửa công việc (demo và server dùng chung). - Đúng một trường khác
- * `undefined` → câu riêng của trường đó.
+ * Câu mô tả `task_updated` cho một lần sửa công việc (demo và server dùng chung).
+ * - Đúng một trường khác `undefined` → câu riêng của trường đó.
+ * - Không trường nào, từ hai trường trở lên, hoặc đổi dự án mà thiếu tên → câu chung.
  */
 export function taskUpdateMessage(changes: TaskUpdateMessageChanges, ctx: TaskUpdateMessageContext = {}): string {
   const fields = MESSAGE_FIELDS.filter((field) => changes[field] !== undefined);

@@ -9,6 +9,11 @@ export const DRIVE_NOTICE_PARAM = "drive";
 /**
  * Mã `?drive=` mà server gắn vào URL; nguồn duy nhất cho cả bên gắn (callback signIn ở `core/auth`, server
  * action ở `modules/auth`) lẫn bên đọc (`DRIVE_NOTICES` dưới đây).
+ * - `wrongAccount`: callback signIn từ chối vì chọn tài khoản Google khác.
+ * - `disconnected`: ngắt kết nối thành công, đã thu hồi quyền ở Google.
+ * - `disconnectFailed`: ngắt kết nối thất bại, chưa xoá gì.
+ * - `disconnectedLocal`: đã xoá kết nối ở Taskeo nhưng không thu hồi được quyền ở Google (ví dụ token không
+ *   giải mã được), người dùng phải tự gỡ quyền ở trang tài khoản Google.
  */
 export const DRIVE_NOTICE_CODE = {
   wrongAccount: "wrong-account",

@@ -1,8 +1,9 @@
 import type { TaskStatus } from "@/shared/types";
 
 /**
- * Tính `completedAt` mới khi trạng thái công việc (có thể) đổi. - `nextStatus` không có hoặc bằng trạng thái
- * hiện tại → giữ giá trị cũ (kể cả DONE → DONE). - Chuyển sang DONE → `now`.
+ * Tính `completedAt` mới khi trạng thái công việc (có thể) đổi.
+ * - `nextStatus` không có hoặc bằng trạng thái hiện tại → giữ giá trị cũ (kể cả DONE → DONE).
+ * - Chuyển sang DONE → `now`; chuyển khỏi DONE → `null`; giữa hai trạng thái khác DONE → giữ.
  */
 export function completedAtFor<T>(
   currentStatus: TaskStatus,

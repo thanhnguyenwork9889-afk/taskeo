@@ -55,7 +55,17 @@ export const WORKSPACE_QUERY_KEYS = {
   activities: ["workspace", "activities"],
 } as const;
 
-/** Loại thao tác ghi workspace, theo phạm vi dữ liệu bị đổi: - `space` / `project`: sửa (đổi tên, mô tả…). */
+/**
+ * Loại thao tác ghi workspace, theo phạm vi dữ liệu bị đổi:
+ * - `space` / `project`: sửa (đổi tên, mô tả…);
+ * - `space-create` / `project-create`: như trên, thêm số file Drive — bảng đếm đang giữ chưa có id mới nên
+ *   thẻ hiện "–";
+ * - `space-delete`: cascade xoá dự án + công việc, thư mục không còn trong chỉ mục file Drive;
+ * - `project-delete`: công việc rơi về không gian (`SetNull`).
+ * - `task`: tạo / sửa / đổi trạng thái / tick xong / xoá;
+ * - `task-files`: gắn / bỏ gắn file Drive: chỉ đổi `Task.linkedFileIds`, nhưng server ghi `task_updated` nên làm
+ *   mới cả nhật ký hoạt động.
+ */
 export type WorkspaceWriteKind =
   | "space"
   | "space-create"

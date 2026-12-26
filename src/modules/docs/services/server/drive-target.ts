@@ -86,7 +86,12 @@ function toTargetCheck(data: DriveFileData): TargetCheck {
 
 /**
  * Đọc file đích (không bật Shared drives, như các lời gọi Drive khác), mặc định với `DRIVE_TARGET_FIELDS`.
- * Lỗi khác ném tiếp.
+ * Lỗi Google:
+ * - 404 → `invalid_target`, không log.
+ * - 403 có `reason` giới hạn tốc độ / hạn mức (`rateLimitExceeded`, `userRateLimitExceeded`,
+ *   `dailyLimitExceeded`, `quotaExceeded`, `sharingRateLimitExceeded`) → ném tiếp (thành `error`, log như lỗi
+ *   thường kèm `reason`): lỗi tạm thời, file đích không sai.
+ * - 403 còn lại → `invalid_target`, log một dòng gợi ý appId.
  */
 export async function checkTarget(
   drive: DriveFilesClient,
@@ -102,7 +107,14 @@ export async function checkTarget(
 
 /**
  * Quy một id Drive (file Docs / Sheets / Slides, hoặc lối tắt — kể cả lối tắt Taskeo) về file đích để gắn vào
- * công việc. Không phải lối tắt → kiểm trực tiếp.
+ * công việc. Một hạn tổng 10 s cho cả hai lời gọi, theo thứ tự:
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.
+ * - `files.get` với `DRIVE_RESOLVE_FIELDS` (bước `get`): 404 / 403 quyền → `invalid_target` (403 rate limit →
+ *   `error`, xem `checkTarget`).
+ * - Là lối tắt → bản thân lối tắt trong thùng rác (`trashed === true`) → `invalid_target`, không gọi thêm (dù
+ *   file đích còn tốt); rồi `shortcutDetails.targetId` phải khớp `DRIVE_FILE_ID_PATTERN` (thiếu / sai →
+ *   `invalid_target`, không gọi thêm), rồi `checkTarget(targetId)` (bước `target`).
  */
 export async function resolveDriveTarget(
   userId: string,

@@ -118,7 +118,7 @@ export const CALENDAR_DIRECTION_LABEL: Record<CalendarView, { previous: string; 
 };
 
 /**
- * Nhãn 7 cột của lưới lịch, tuần bắt đầu thứ Hai (quyết định D7, trùng `WEEK_START_DAY` của
+ * Nhãn 7 cột của lưới lịch, tuần bắt đầu thứ Hai (trùng `WEEK_START_DAY` của
  * `shared/utils/calendar-window.ts` nên cột 1 luôn là ngày `window.from`).
  */
 export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [

@@ -29,7 +29,16 @@ type DriveListResult =
   | { status: "not_connected" }
   | { status: "error" };
 
-/** Liệt kê file Drive cho từng chuỗi `q` (song song), nối kết quả theo thứ tự `queries`. Không bao giờ ném. */
+/**
+ * Liệt kê file Drive cho từng chuỗi `q` (song song), nối kết quả theo thứ tự `queries`.
+ * - `queries` rỗng → `ok` với `[]`, không kiểm scope, không I/O nào (không có gì để hỏi Google; nơi gọi chỉ
+ *   truyền rỗng khi user chưa có thư mục Drive nào).
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - Lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại và mã
+ *   HTTP (không bao giờ `message` / `config` / URL / token).
+ * - Client bỏ request (`request.signal` qua `withGoogleDeadline`) → `error`, không log.
+ */
 export async function listDriveFiles(
   userId: string,
   queries: string[],
@@ -89,7 +98,10 @@ class DriveFileMissingIdError extends Error {
 
 /**
  * Tạo một Google Doc / Sheet / Slide rỗng trong thư mục `parentId`, trả file (chỉ các trường
- * `DRIVE_FILE_CREATE_FIELDS`). Không bao giờ ném.
+ * `DRIVE_FILE_CREATE_FIELDS`). Cùng khuôn với `listDriveFiles`:
+ * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
+ * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
+ * - Drive không trả `id`, lỗi khác hoặc quá hạn tổng 10 s → `error`, log đúng một dòng an toàn.
  */
 export async function createDriveFile(
   userId: string,

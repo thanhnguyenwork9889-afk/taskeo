@@ -21,7 +21,10 @@ import type {
 } from "./calendar-task-events";
 import { deleteTask, getTask } from "./tasks";
 
-/** Hạn tổng (ms) cho mỗi lời gọi Google best-effort (đồng bộ sau PATCH, xoá công việc / không gian). */
+/**
+ * Hạn tổng (ms) cho mỗi lời gọi Google best-effort. Log trong file này không được có tiêu đề công việc, id sự
+ * kiện hay message lỗi.
+ */
 export const CALENDAR_SYNC_TIMEOUT_MS = 4000;
 
 /** Số sự kiện xoá song song trong một lô khi xoá không gian. */

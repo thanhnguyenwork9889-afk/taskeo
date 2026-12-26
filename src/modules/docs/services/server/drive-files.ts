@@ -71,8 +71,9 @@ function scopedProjects(userId: string) {
 }
 
 /**
- * Chọn phạm vi thư mục theo bộ lọc, chỉ truy vấn đúng phần bộ lọc cần; `null` khi `spaceId` / `projectId`
- * không thuộc user.
+ * Chọn phạm vi thư mục theo bộ lọc; `null` khi `spaceId` / `projectId` không thuộc user.
+ * Index chỉ gồm thư mục của user trong phạm vi; kết quả luôn phải lọc lại theo index, nếu không file nhiều
+ * cha lọt ra ngoài phạm vi.
  */
 async function planDriveQuery(userId: string, params: ListFilesParams): Promise<DrivePlan | null> {
   const { spaceId, projectId, kind, limit, before } = params;

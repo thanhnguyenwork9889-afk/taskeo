@@ -69,7 +69,10 @@ export function validationError(error: z.ZodError): Response {
   return fail(400, VALIDATION_MESSAGE, z.flattenError(error));
 }
 
-/** Đọc body JSON. Body hỏng hoặc rỗng → phản hồi 400 dựng sẵn. */
+/**
+ * Đọc body JSON; hỏng hoặc rỗng → 400. Bắt buộc Content-Type JSON (sai → 415, không đọc body) để chặn form /
+ * text/plain gửi từ trang khác (CSRF).
+ */
 export async function readJson(request: Request): Promise<JsonReadResult> {
   if (!isJsonContentType(request.headers.get("content-type"))) {
     return {

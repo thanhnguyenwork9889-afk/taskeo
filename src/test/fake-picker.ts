@@ -6,7 +6,7 @@ import type { PickerResult } from "@/modules/docs/services/google-picker";
 import { UIContext, type UIContextValue } from "@/shared/components/layout/ui-context";
 import { toISODate } from "@/shared/utils/dates";
 
-// Test cũng phải đặt `window.google = { picker: {} }` (`vi.stubGlobal`) để hook có namespace.
+// Thay `./google-picker` bằng `vi.mock(…, fakeGooglePickerModule)`; test cũng phải đặt `window.google = { picker: {} }` (`vi.stubGlobal`) để hook có namespace.
 
 interface FakePickerState {
   onResult: ((result: PickerResult) => void) | null;

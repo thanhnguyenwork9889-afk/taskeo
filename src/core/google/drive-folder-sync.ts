@@ -74,8 +74,13 @@ async function checkStoredFolder(userId: string, folderId: string, expectedParen
 }
 
 /**
- * Id thư mục Drive của không gian. - Đã có id → kiểm thư mục (`checkStoredFolder`): chưa mất (kể cả lỗi khi
- * đọc trạng thái) → id cũ; đang trong thùng rác mà khôi phục lỗi → `null`.
+ * Id thư mục Drive của không gian.
+ * - Đã có id → kiểm thư mục (`checkStoredFolder`): chưa mất (kể cả lỗi khi đọc trạng thái) → id cũ; đang
+ *   trong thùng rác mà khôi phục lỗi → `null`; mất → xoá id cũ có điều kiện (`driveFolderId: <id cũ>`, không
+ *   xoá id mà request khác vừa ghi).
+ * - Chưa có (hoặc vừa xoá) → tạo bù, ghi có điều kiện (`driveFolderId: null`, không đè id ghi đồng thời) rồi
+ *   đọc lại id đã lưu: request thua cuộc đua dùng thư mục của request thắng (thư mục của nó thành thư mục
+ *   rỗng mồ côi — chấp nhận), để thư mục con luôn nằm trong thư mục mà `Space.driveFolderId` trỏ tới.
  */
 export async function ensureSpaceFolderId(
   userId: string,
@@ -129,7 +134,12 @@ function rereadSpaceFolderId(
 }
 
 /**
- * Id thư mục Drive của dự án (nằm trong thư mục không gian). `project` phải thuộc `space` (nơi gọi đã kiểm).
+ * Id thư mục Drive của dự án (nằm trong thư mục không gian).
+ * - Dự án đã có id → kiểm cùng quy tắc như không gian: chưa mất (kể cả lỗi khi kiểm) → id cũ; mất → xoá id cũ
+ *   có điều kiện (`driveFolderId: <id cũ>`); xoá được đúng một dòng thì tạo bù, không thì không tạo (tránh
+ *   thư mục mồ côi) mà đọc lại: id request khác vừa ghi, hoặc `null` nếu vẫn là id cũ.
+ * - Tạo bù: tạo thư mục dự án trong thư mục không gian vừa bảo đảm, ghi có điều kiện rồi đọc lại — cùng cách
+ *   xử lý cuộc đua như không gian.
  */
 export async function ensureProjectFolderId(
   userId: string,

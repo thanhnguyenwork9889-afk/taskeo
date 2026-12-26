@@ -9,10 +9,7 @@ export interface DailyCount {
   count: number;
 }
 
-/**
- * Độ dài mặc định (số ngày, tính cả hôm nay) của cửa sổ `completionsByDay`. Bên gọi cần dựng lại cùng cửa sổ
- * đó — vd.
- */
+/** Số ngày mặc định của cửa sổ `completionsByDay`, tính cả hôm nay. */
 export const COMPLETION_HISTORY_DAYS = 7;
 
 /** Ngày đầu cửa sổ mà `completionsByDay(..., today, days)` vẽ (cửa sổ gồm cả hôm nay). */

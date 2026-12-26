@@ -24,8 +24,8 @@ function isNextNavigationError(error: unknown): boolean {
 }
 
 /**
- * Đăng xuất. Theo `node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md` ("State and
- * authentication"): đăng xuất phải tải lại toàn trang.
+ * Phải tải lại toàn trang và xoá cache: redirect mềm để máy dùng chung bấm Back thấy lại dữ liệu.
+ * Lỗi khác redirect nghĩa là phiên còn: không được chuyển trang.
  */
 export function useSignOut(onSignedOut?: () => void): () => Promise<void> {
   const queryClient = useQueryClient();

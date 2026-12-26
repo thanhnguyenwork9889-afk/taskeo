@@ -1,5 +1,6 @@
-// Lõi AES-256-GCM thuần cho token Google. Vì sao đuôi `.mts`: repo không đặt `"type": "module"`, nên Node 24
-// chỉ chạy thẳng file TypeScript này dưới dạng ESM (type stripping) khi đuôi là `.mts`.
+// Lõi AES-256-GCM thuần. Không đọc bí mật (khoá do nơi gọi truyền) nên không cần `server-only`; nơi đọc env
+// là crypto.ts.
+// Đuôi `.mts` là bắt buộc: repo không đặt `"type": "module"` mà Node phải chạy thẳng được file này.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 const ALGORITHM = "aes-256-gcm";

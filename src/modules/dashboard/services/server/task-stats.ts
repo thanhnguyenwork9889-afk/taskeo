@@ -5,10 +5,7 @@ import { dueDateToDb } from "@/shared/utils/project-record";
 import type { ISODate } from "@/shared/types";
 import { prisma } from "@/core/db";
 
-/**
- * Số liệu công việc của người dùng cho thẻ Hoạt động, tính bằng truy vấn đếm thay vì tải mọi công việc (trước
- * đây `GET /api/tasks` trả tới `MAX_TASKS_PER_USER` dòng chỉ để đếm ở trình duyệt).
- */
+/** Đếm trong DB thay vì tải mọi công việc về trình duyệt. Mọi truy vấn phải lọc `userId`. */
 export async function taskStats(userId: string, { today, from }: { today: ISODate; from: Date }): Promise<TaskStats> {
   const todayDb = dueDateToDb(today);
   const [byStatus, overdue, recent] = await Promise.all([

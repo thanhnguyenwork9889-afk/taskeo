@@ -30,8 +30,13 @@ export function taskFilesListState({ status, hasData, count }: TaskFilesListInpu
 }
 
 /**
- * Phần gắn file: - `connect`: chưa kết nối Google Drive → lời mời kết nối thay cho ô chọn và nút Picker (danh
- * sách đã gắn và nút bỏ gắn vẫn chạy).
+ * Phần gắn file:
+ * - `connect`: chưa kết nối Google Drive → lời mời kết nối thay cho ô chọn và nút Picker (danh sách đã gắn và
+ *   nút bỏ gắn vẫn chạy).
+ * - `busy`: đang gửi gắn / bỏ gắn → khoá ô chọn và nút Picker.
+ * - `no_space`: công việc không thuộc không gian nào → vẫn mở được Picker, nhưng không có ô danh sách file
+ *   của không gian (không gọi `GET /api/files`).
+ * - `ready`: có cả ô danh sách và nút Picker.
  */
 type TaskFileAttachState = "connect" | "no_space" | "busy" | "ready";
 

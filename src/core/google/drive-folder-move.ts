@@ -133,6 +133,15 @@ function moveOneFile(
 /**
  * Chuyển các file con trực tiếp (không phải thư mục) từ thư mục nguồn sang thư mục đích bằng `files.update
  * addParents/removeParents`, best-effort; không bao giờ ném.
+ * - Chưa có scope `drive.file` → bỏ qua, không gọi `getDrive`.
+ * - Chạy trong hạn tổng; hết hạn thì huỷ request (signal chuyển tới gaxios) và dừng lượt.
+ * - Trước khi list, `files.get` thư mục đích: chỉ chuyển khi là thư mục không gian `spaceId` của app, của
+ *   người dùng, chưa vào thùng rác.
+ * - Chuyển song song `MOVE_CONCURRENCY`. 404 / 403 không phải rate limit ở một file → bỏ qua; lỗi tạm thời →
+ *   tính `failed`, đi tiếp; đạt `MAX_MOVE_FAILURES` thì ngắt mạch.
+ * - Thu hồi / chưa kết nối → dừng lượt, im lặng.
+ * - Chỉ khi có `failed` hoặc lượt dừng sớm → log đúng một dòng `{ userId, op, moved, total, failed, error,
+ *   status? }` (không id / tên / message / token).
  */
 export async function moveDriveFolderFiles(
   userId: string,

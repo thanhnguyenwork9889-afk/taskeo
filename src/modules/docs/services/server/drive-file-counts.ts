@@ -14,8 +14,6 @@ import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/
 import { DRIVE_LIST_FIELDS } from "./google-drive-files";
 import { loadAllFolders, parentBlocks, type FolderSpaceRows, type ParentBlock } from "./drive-files";
 
-// Dùng lại `loadAllFolders` / `parentBlocks` của `drive-files.ts`.
-
 /** Số `files.list` chạy cùng lúc. */
 const COUNT_CONCURRENCY = 5;
 /** Số file mỗi trang (tối đa Drive cho phép). */

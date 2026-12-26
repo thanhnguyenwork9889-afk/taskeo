@@ -24,8 +24,11 @@ export const TARGET_CHECK_TIMEOUT_MS = 5_000;
 export type ShortcutTargetState = "ok" | "missing" | "unknown";
 
 /**
- * Kiểm file đích của nhiều lối tắt. `trashed: true` / 404 / 403 không phải rate limit → `missing`; còn đọc
- * được → `ok`; 403 rate limit / lỗi khác → `unknown`.
+ * Kiểm file đích của nhiều lối tắt. Trả Map đủ mọi id (đã bỏ trùng) → trạng thái:
+ * - Danh sách rỗng → Map rỗng, không kiểm scope, không gọi Drive.
+ * - Chưa có scope / chưa kết nối / token bị thu hồi → mọi id `unknown`, không log.
+ * - Còn lại: `getDrive` một lần, rồi `files.get` `DRIVE_TARGET_STATE_FIELDS` từng id, tối đa
+ *   `TARGET_CHECK_CONCURRENCY` request cùng lúc, cả lần kiểm trong `TARGET_CHECK_TIMEOUT_MS`.
  */
 export async function checkShortcutTargets(
   userId: string,

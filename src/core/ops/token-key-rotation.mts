@@ -1,5 +1,5 @@
-// Logic thuần của script đổi khoá token: kiểm tra môi trường, phân loại từng giá trị, lập kế hoạch mã hoá lại
-// và tóm tắt kết quả.
+// Logic thuần của script đổi khoá token. Không trả / ném message chứa token, khoá, ciphertext hay
+// DATABASE_URL.
 import type { Account, Prisma } from "@prisma/client";
 import { decryptWithKey, encryptWithKey, parseKey, payloadVersion, tokenAad } from "../token-cipher.mts";
 
@@ -76,10 +76,7 @@ export type AccountTable = {
 
 const HOSTNAME_PATTERN = /^[a-z0-9.-]+$/;
 
-/**
- * Tham số query của chuỗi kết nối được chấp nhận (không phân biệt hoa thường): chỉ những tham số Prisma /
- * Neon dùng cho TLS, pool và schema.
- */
+/** Danh sách cho phép: tham số như `host` / `options` đổi được đích ghi thành khác host đã in ra. */
 const ALLOWED_QUERY_PARAMS: ReadonlySet<string> = new Set([
   "sslmode",
   "sslaccept",

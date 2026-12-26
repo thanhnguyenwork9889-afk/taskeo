@@ -26,8 +26,10 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
- * Bảo đảm thư mục Drive `folderId` dùng được để ghi vào: - `files.get(fields: "id,trashed")`: không nằm trong
- * thùng rác → `"ok"`, không gọi `update`.
+ * Bảo đảm thư mục Drive `folderId` dùng được để ghi vào:
+ * - `files.get(fields: "id,trashed")`: không nằm trong thùng rác → `"ok"`, không gọi `update`.
+ * - Trong thùng rác → `files.update { trashed: false }` (xin lại `id,trashed`) → `"ok"`.
+ * - `get` trả 404 → `"gone"`.
  */
 export async function ensureDriveFolderUsable(
   drive: DriveFilesClient,
@@ -111,8 +113,13 @@ async function ensureUsable(
 type FolderUsability = "ok" | "gone" | "not_connected" | "error" | "restore_failed";
 
 /**
- * Bọc `ensureDriveFolderUsable` theo user, best-effort như `drive-provision.ts`: - Chưa có scope `drive.file`
- * → `"not_connected"`, không gọi `getDrive` (không nạp `googleapis`).
+ * Bọc `ensureDriveFolderUsable` theo user, best-effort như `drive-provision.ts`:
+ * - Chưa có scope `drive.file` → `"not_connected"`, không gọi `getDrive` (không nạp `googleapis`).
+ * - Cả chuỗi chạy trong hạn tổng `DRIVE_TOTAL_TIMEOUT_MS` (hoặc `deps.totalTimeoutMs`); hết hạn thì huỷ
+ *   request đang bay.
+ * - Chưa kết nối / thiếu scope / token bị thu hồi → `"not_connected"`, không log.
+ * - Lỗi khác / quá hạn → `"error"` và log đúng một dòng `{ userId, step, ...driveErrorLogFields }` (`step`:
+ *   `"get"`, `"untrash"` hoặc `"reparent"`); riêng lỗi ở bước `"untrash"` → `"restore_failed"`.
  */
 export async function checkDriveFolderUsable(
   userId: string,

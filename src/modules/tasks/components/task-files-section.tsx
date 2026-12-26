@@ -22,8 +22,10 @@ import {
 } from "../services/task-files-state";
 import { usePickTaskFile, useTaskFiles, type PickTaskFile, type TaskFiles } from "../hooks/use-task-files";
 
-// Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured. Gọi `useViewer()` nên phần thân nằm
-// trong `<Suspense>` riêng; drawer đặt key theo id công việc.
+// Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured.
+// - Danh sách: `GET /api/tasks/[id]/files` (đọc DB, nên vẫn xem / bỏ gắn được khi chưa kết nối Drive).
+// - Gắn: ô chọn file Drive của không gian (`GET /api/files?spaceId=`, chỉ khi đã kết nối Drive) và nút Google
+//   Picker; cả hai gửi `POST /api/tasks/[id]/files`.
 
 const TITLE = "Tài liệu liên kết";
 const EMPTY_TEXT = "Chưa gắn tài liệu nào.";

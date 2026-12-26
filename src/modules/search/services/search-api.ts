@@ -9,7 +9,10 @@ import type { NamedOption } from "@/shared/types";
 import { namedOptionsFromBody } from "./named-options";
 
 // Gọi API cho hộp thoại tìm kiếm Ctrl+K ở chế độ configured: `GET /api/tasks` (không lọc), `GET /api/spaces`,
-// `GET /api/projects`, `GET /api/files?limit=100`.
+// `GET /api/projects`, `GET /api/files?limit=100`. Parser của từng nguồn:
+// - `/api/tasks` → `Task[]` đầy đủ (`taskSchema` ở `shared/schemas/`), không phải bản rút gọn.
+// - `/api/spaces`, `/api/projects` → `NamedOption[]` qua `namedOptionsFromBody` (`named-options.ts`).
+// - `/api/files` → `DriveFileItem[]` qua `isDriveFileItem` ở `shared/utils/drive-files.ts`.
 
 const TASKS_PATH = "/api/tasks";
 const SPACES_PATH = "/api/spaces";

@@ -4,6 +4,8 @@
 //   node --env-file=<file env> scripts/rotate-token-key.mjs           (dry-run: chỉ đếm, không ghi)
 //   node --env-file=<file env> scripts/rotate-token-key.mjs --apply --expect-host=<hostname>   (ghi vào DB)
 // --apply bắt buộc kèm --expect-host=<hostname của DATABASE_URL> để tránh ghi nhầm DB.
+// Chạy dry-run trước và đối chiếu host; không in token / khoá / chuỗi kết nối.
+// Exit: 0 sạch, 1 lỗi cấu hình, 2 còn việc.
 
 import { PrismaClient } from "@prisma/client";
 import { errorLabel, formatSummary, rotateAccountTable, rotationExitCode, validateRotationEnv } from "../src/core/ops/token-key-rotation.mts";

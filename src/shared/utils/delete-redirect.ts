@@ -1,6 +1,8 @@
 /**
- * Trạng thái điều hướng khi xoá thực thể từ trang chi tiết. - `idle`: chưa xoá lần nào. - `deleting`: đang
- * gọi DELETE; `href` là đích chụp lúc bật. - `failed`: DELETE báo lỗi.
+ * Trạng thái điều hướng khi xoá thực thể từ trang chi tiết.
+ * - `idle`: chưa xoá lần nào.
+ * - `deleting`: đang gọi DELETE; `href` là đích chụp lúc bật.
+ * - `failed`: DELETE báo lỗi; giữ `href` tới khi người dùng xoá lại (`true` đặt lại).
  */
 export type DeleteRedirectPhase =
   | { kind: "idle" }

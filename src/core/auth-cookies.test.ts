@@ -7,8 +7,8 @@ import { AUTH_SESSION_COOKIE_NAMES } from "./auth-cookies";
 type DefaultCookies = (useSecureCookies: boolean) => { sessionToken: { name: string } };
 
 /**
- * Nên resolve @auth/core từ thư mục của next-auth (đúng bản app chạy), rồi import thẳng file
- * lib/utils/cookie.js.
+ * `lib/utils/cookie` không nằm trong exports map của @auth/core: resolve gói từ thư mục của next-auth (đúng bản
+ * app chạy) rồi import thẳng file.
  */
 async function loadDefaultCookies(): Promise<DefaultCookies> {
   const require = createRequire(import.meta.url);

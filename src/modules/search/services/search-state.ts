@@ -3,8 +3,8 @@ import { normalizeSearchText, SEARCH_GROUP_ORDER, type SearchGroupId } from "@/s
 import { ApiEnvelopeError, isApiTimeoutError } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE } from "@/shared/constants/timeouts";
 
-// Chọn trạng thái cho hộp thoại tìm kiếm Ctrl+K. Thẻ "Hoạt động của tôi" gộp hai query bằng luật AND: thiếu
-// một bên thì số liệu / biểu đồ sai, nên một query hỏng là cả thẻ vào trạng thái lỗi.
+// Chọn trạng thái cho hộp thoại tìm kiếm Ctrl+K. Bốn nguồn độc lập: lỗi một phần vẫn là
+// `results`; chỉ `error` khi mọi query đang bật đều lỗi và không còn dữ liệu.
 
 /** Hộp thoại tìm kiếm đang ở trạng thái nào. */
 export type SearchDialogState = "idle" | "loading" | "error" | "empty" | "results";

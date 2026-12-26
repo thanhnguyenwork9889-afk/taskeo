@@ -7,7 +7,10 @@ type RejectionFactory = (options: { mode: "none" }) => { name: string };
 function isRejectionFactory(value: unknown): value is RejectionFactory {
   return typeof value === "function";
 }
-/** `mode: "none"` chỉ gửi sự kiện. Export này chỉ có ở entry Node nên đọc bằng `Reflect.get`. */
+/**
+ * Mặc định integration này in message + stack ra log; phải giữ `mode: "none"` (chỉ gửi sự kiện). Export chỉ
+ * có ở entry Node nên đọc bằng `Reflect.get`.
+ */
 function quietRejections(options: SentryOptions): SentryOptions {
   const factory: unknown = Reflect.get(Sentry, "onUnhandledRejectionIntegration");
   if (!isRejectionFactory(factory)) return options;

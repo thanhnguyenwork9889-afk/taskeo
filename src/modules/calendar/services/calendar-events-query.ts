@@ -9,7 +9,7 @@ export const CALENDAR_RANGE_STALE_TIME_MS = 5 * 60_000;
 
 export { CALENDAR_RANGE_QUERY_KEY };
 
-/** Phần hai của key: đúng ba thứ phân biệt một cửa sổ lịch với cửa sổ khác (quyết định D9). */
+/** Phần hai của key: đúng ba thứ phân biệt một cửa sổ lịch với cửa sổ khác. */
 interface CalendarRangeKey {
   /** Tên múi giờ IANA của thiết bị. */
   tz: string;

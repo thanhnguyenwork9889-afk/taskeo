@@ -2,7 +2,10 @@ import "server-only";
 
 import { errorCodeOf, matching, NAME_PATTERN } from "@/shared/utils/error-fields";
 
-/** Tóm tắt lỗi để ghi log: chỉ tên / mã lỗi và vị trí trong code. */
+/**
+ * Tóm tắt lỗi để log: chỉ tên / mã lỗi và vị trí trong code. Không bao giờ lấy message / meta / cause thô: có
+ * thể chứa nội dung người dùng và thông tin tài khoản.
+ */
 interface ErrorSummary {
   name: string;
   code?: string;

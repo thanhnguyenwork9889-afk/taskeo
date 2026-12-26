@@ -127,7 +127,7 @@ describe("tìm không dấu", () => {
   });
 });
 
-// Đừng "sửa" cho giống nhau.
+// Từ khoá rỗng → true, ngược với `searchEntries` (có chủ ý).
 describe("matchesQuery", () => {
   it.each([
     ["rỗng", ""],

@@ -16,11 +16,15 @@ import {
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
 import { activityWindowComplete } from "../services/activity-card-state";
-import { ActivityCardError, ActivityCardSkeleton } from "./activity-card-states";
+import { ActivityCardError, ActivityCardSkeleton, ActivityChartSkeleton, ActivityChartUnavailable } from "./activity-card-states";
 import { useActivityCard } from "../hooks/use-activity-card";
 
 /** Tải riêng để recharts không nằm trong JS đầu của trang; khung `h-36` bên ngoài giữ chỗ. */
-const ActivityChart = dynamic(() => import("./activity-chart").then((module) => module.ActivityChart), { ssr: false });
+const ActivityChart = dynamic(
+  // Bắt lỗi tại đây: để ném ra thì mất mạng hay deploy mới (chunk cũ 404) làm sập cả trang.
+  () => import("./activity-chart").then((module) => module.ActivityChart, () => ActivityChartUnavailable),
+  { ssr: false, loading: ActivityChartSkeleton },
+);
 
 /**
  * Thẻ "Hoạt động của tôi": chế độ demo tính số liệu từ store demo trong localStorage, chế độ configured lấy

@@ -104,7 +104,7 @@ export async function createSpace(userId: string, input: CreateSpaceInput): Prom
   return { ok: true, space: spaceFromRecord({ ...record, driveFolderId }) };
 }
 
-/** Sửa không gian của người dùng; trả `null` khi không thấy (id của người khác). */
+/** Sửa không gian. `where` phải có `userId`: id của người khác → P2025 → `null`. */
 export async function updateSpace(
   userId: string,
   id: string,
@@ -129,8 +129,8 @@ export async function updateSpace(
 }
 
 /**
- * Xoá không gian của người dùng; project/task con bị xoá theo cascade trong schema. Trả `false` khi không
- * thấy (id của người khác, `P2025`); lỗi DB khác vẫn ném.
+ * Xoá kèm project / task con (cascade). `where` phải có `userId`: id của người khác → P2025 → `false`; lỗi DB
+ * khác vẫn ném.
  */
 export async function deleteSpace(userId: string, id: string): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null };
