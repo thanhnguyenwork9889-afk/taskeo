@@ -8,9 +8,6 @@ import type { DrivePlacement } from "../hooks/use-drive-placement";
 // Ô chọn không gian / dự án dùng chung cho hộp thoại tạo tài liệu (T017) và gắn file từ Drive (T018).
 // State nằm ở `use-drive-placement.ts`.
 
-/** Khung căn giữa cho trạng thái trước khi có form (chưa có không gian). */
-export const placementStatusClass = "flex flex-col items-center px-2 py-6 text-center";
-
 interface SelectProps {
   value: string;
   onChange: (value: string) => void;
