@@ -21,7 +21,6 @@ const capture = vi.mocked(Sentry.captureException);
 const flush = vi.mocked(Sentry.flush);
 const keepAlive = vi.mocked(after);
 
-/** Chờ promise đã đưa cho `after()`; reject thì test đỏ. */
 async function flushed(): Promise<unknown> {
   return keepAlive.mock.calls[0]?.[0];
 }

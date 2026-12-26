@@ -27,7 +27,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Promise chỉ kết thúc khi `signal` abort (như `fetch` / đọc body thật). */
 function hangUntilAbort(signal: AbortSignal): Promise<never> {
   return new Promise((_resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
@@ -41,7 +40,6 @@ function stubHangingFetch() {
   return fake;
 }
 
-/** Header về ngay, body treo. */
 function stubHangingBody(status: number) {
   const fake = vi.fn(async (_url: string, init: RequestInit) => ({
     ok: status < 400,
@@ -58,7 +56,6 @@ function stubJsonFetch(body: unknown) {
   return fake;
 }
 
-/** Ghi lại kết cục của `promise` mà không chờ nó. */
 function track(promise: Promise<unknown>): { settled: boolean; value?: unknown; error?: unknown } {
   const state: { settled: boolean; value?: unknown; error?: unknown } = { settled: false };
   promise.then(
@@ -68,7 +65,6 @@ function track(promise: Promise<unknown>): { settled: boolean; value?: unknown; 
   return state;
 }
 
-/** Còn treo ngay trước `timeoutMs`, đúng `timeoutMs` thì reject bằng `expected`. */
 async function expectTimeoutAt(promise: Promise<unknown>, timeoutMs: number, expected: object): Promise<void> {
   const state = track(promise);
   await vi.advanceTimersByTimeAsync(timeoutMs - 1);
@@ -122,7 +118,6 @@ describe("withRequestTimeout", () => {
 
   it("signal ngoài abort trước, hẹn giờ nổ khi run chưa kịp reject → vẫn là lý do abort gốc", async () => {
     const outer = new AbortController();
-    // `run` reject chậm, sau cả hạn chờ, bằng lý do abort của signal nhận được (như `fetch`).
     const slowReject = (signal: AbortSignal) =>
       new Promise<never>((_resolve, reject) => setTimeout(() => reject(signal.reason), 2_000));
     const state = track(withRequestTimeout(slowReject, { ...options, signal: outer.signal }));

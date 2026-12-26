@@ -1,21 +1,12 @@
-// Logic thuần của script đổi khoá token (T047): kiểm tra môi trường, phân loại từng giá trị,
-// lập kế hoạch mã hoá lại và tóm tắt kết quả. Phần I/O (argv, tạo PrismaClient, in ra) nằm ở
-// `scripts/rotate-token-key.mjs`; file này chỉ chạm DB qua `AccountTable` truyền vào nên test được
-// bằng bảng giả. Mọi tên cột gửi cho Prisma khai ở đây, vì `tsc` không kiểm file `.mjs`.
-//
-// Ràng buộc giống `token-cipher.mts`: script Node import thẳng file này (type stripping, Node 24),
-// nên đuôi `.mts`, chỉ import `./token-cipher.mts` và `node:*`, không `server-only`, không `@/`,
-// Prisma chỉ được `import type` (bị xoá lúc chạy), không đọc process.env (env truyền vào qua tham số), chỉ dùng cú pháp TS xoá được.
-//
-// An toàn: không hàm nào trả hay ném message chứa token, khoá, ciphertext hay DATABASE_URL đầy đủ;
-// chỉ có số đếm và `host` của database.
+// Logic thuần của script đổi khoá token: kiểm tra môi trường, phân loại từng giá trị, lập kế hoạch mã hoá lại
+// và tóm tắt kết quả.
 import type { Account, Prisma } from "@prisma/client";
 import { decryptWithKey, encryptWithKey, parseKey, payloadVersion, tokenAad } from "../token-cipher.mts";
 
-export const TOKEN_COLUMNS = ["access_token", "refresh_token", "id_token"] as const;
-export type TokenColumn = (typeof TOKEN_COLUMNS)[number];
+const TOKEN_COLUMNS = ["access_token", "refresh_token", "id_token"] as const;
+type TokenColumn = (typeof TOKEN_COLUMNS)[number];
 
-export type CipherKind = "empty" | "current" | "previous" | "undecryptable";
+type CipherKind = "empty" | "current" | "previous" | "undecryptable";
 const CIPHER_KINDS: readonly CipherKind[] = ["empty", "current", "previous", "undecryptable"];
 
 export type RotationKeys = { current: Buffer; previous: Buffer };
@@ -31,15 +22,15 @@ export const ACCOUNT_SELECT = {
 } as const satisfies Prisma.AccountSelect;
 
 /** Thứ tự ổn định theo khoá chính ghép, để phân trang bằng con trỏ. */
-export const ACCOUNT_ORDER: Prisma.AccountOrderByWithRelationInput[] = [{ provider: "asc" }, { providerAccountId: "asc" }];
+const ACCOUNT_ORDER: Prisma.AccountOrderByWithRelationInput[] = [{ provider: "asc" }, { providerAccountId: "asc" }];
 
-/** Số dòng Account đọc mỗi lượt (T086): bảng lớn không bị kéo cả vào bộ nhớ một lần. */
+/** Số dòng Account đọc mỗi lượt: bảng lớn không bị kéo cả vào bộ nhớ một lần. */
 export const ACCOUNT_BATCH_SIZE = 200;
 
-export type AccountKey = Pick<Account, "provider" | "providerAccountId">;
+type AccountKey = Pick<Account, "provider" | "providerAccountId">;
 export type AccountRow = Pick<Account, keyof typeof ACCOUNT_SELECT>;
 
-export type RowPlan = {
+type RowPlan = {
   key: AccountKey;
   /** Ciphertext cũ của các cột sẽ đổi (điều kiện cho UPDATE có điều kiện, chưa gồm khoá chính). */
   where: Partial<Record<TokenColumn, string>>;
@@ -47,11 +38,11 @@ export type RowPlan = {
   data: Partial<Record<TokenColumn, string>>;
 };
 
-export type RotationSummary = {
+type RotationSummary = {
   totalRows: number;
   rowsToRotate: number;
   counts: Record<TokenColumn, Record<CipherKind, number>>;
-  /** Số dòng đã ghi (count > 0). Luôn 0 khi dry-run. */
+  /** Số dòng đã ghi (count > 0). */
   written: number;
   /** Số dòng UPDATE ảnh hưởng 0 dòng vì giá trị đổi giữa chừng (app refresh token). */
   skippedConcurrent: number;
@@ -61,7 +52,10 @@ export type RotationSummary = {
   errorLabels: Record<string, number>;
   /** Số giá trị còn mã hoá bằng khoá cũ sau lần chạy này. */
   remainingPrevious: number;
-  /** Số giá trị còn ở định dạng cũ `v1` (không AAD) sau lần chạy này. 0 → có thể đặt `TOKEN_REJECT_LEGACY_V1=1`. */
+  /**
+   * Số giá trị còn ở định dạng cũ `v1` (không AAD) sau lần chạy này. 0 → có thể đặt
+   * `TOKEN_REJECT_LEGACY_V1=1`.
+   */
   remainingLegacy: number;
 };
 
@@ -83,9 +77,8 @@ export type AccountTable = {
 const HOSTNAME_PATTERN = /^[a-z0-9.-]+$/;
 
 /**
- * Tham số query của chuỗi kết nối được chấp nhận (không phân biệt hoa thường): chỉ những tham số Prisma / Neon dùng
- * cho TLS, pool và schema. Mọi tham số khác (`host`, `hostaddr`, `service`, `options`, `sslrootcert`, …) có thể
- * đổi đích kết nối khác với host đã in, nên bị từ chối (allowlist, T086) thay vì chặn từng tên.
+ * Tham số query của chuỗi kết nối được chấp nhận (không phân biệt hoa thường): chỉ những tham số Prisma /
+ * Neon dùng cho TLS, pool và schema.
  */
 const ALLOWED_QUERY_PARAMS: ReadonlySet<string> = new Set([
   "sslmode",
@@ -119,8 +112,8 @@ function readDatabaseHost(databaseUrl: string): string {
   // Mật khẩu chưa mã hoá % (chứa / ? #) làm URL parser đọc sai host: host phải nằm ngay sau '@' cuối.
   const at = databaseUrl.lastIndexOf("@");
   if (at !== -1) {
-    // Host phải đứng ngay sau "@" cuối và kết thúc ở ranh giới (":", "/", "?", "#" hoặc hết chuỗi):
-    // chỉ so tiền tố thì "u:1/x@ultra/db" (host đọc nhầm là "u") vẫn lọt.
+    // Host phải đứng ngay sau "@" cuối và kết thúc ở ranh giới (":", "/", "?", "#" hoặc hết chuỗi): chỉ so
+    // tiền tố thì "u:1/x@ultra/db" (host đọc nhầm là "u") vẫn lọt.
     const afterAt = databaseUrl.slice(at + 1).toLowerCase();
     const next = afterAt.charAt(dbHost.length);
     if (!afterAt.startsWith(dbHost) || (next !== "" && !":/?#".includes(next))) throw fail();
@@ -150,7 +143,6 @@ export function validateRotationEnv(
   const previousRaw = env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
   if (!currentRaw) throw new Error("Thiếu TOKEN_ENCRYPTION_KEY (khoá mới).");
   const current = parseKey(currentRaw, "TOKEN_ENCRYPTION_KEY");
-  // Không đặt khoá cũ = chỉ nâng định dạng `v1` → `v2` bằng khoá hiện tại (T086), không đổi khoá.
   const previous = previousRaw ? parseKey(previousRaw, "TOKEN_ENCRYPTION_KEY_PREVIOUS") : current;
   if (previousRaw && current.equals(previous)) {
     throw new Error("TOKEN_ENCRYPTION_KEY và TOKEN_ENCRYPTION_KEY_PREVIOUS không được giống nhau.");
@@ -173,7 +165,6 @@ function classifyValue(
 ): { kind: CipherKind; previousPlain: string | null; legacyPlain: string | null } {
   if (!value) return { kind: "empty", previousPlain: null, legacyPlain: null };
   const currentPlain = decryptWithKey(value, keys.current, aad);
-  // `v1` (không AAD) giải được bằng khoá hiện tại: vẫn là "current" nhưng sẽ được nâng lên `v2` (T086).
   if (currentPlain !== null) {
     return { kind: "current", previousPlain: null, legacyPlain: payloadVersion(value) === "v1" ? currentPlain : null };
   }
@@ -183,20 +174,23 @@ function classifyValue(
 }
 
 /**
- * `aad` là AAD của ô đang xét (`tokenAad` theo tài khoản + cột): giá trị `v2` chỉ giải được khi đúng AAD, giá trị
- * `v1` cũ bỏ qua nó. Thiếu `aad` thì `v2` coi như không giải mã được.
+ * `aad` là AAD của ô đang xét (`tokenAad` theo tài khoản + cột): giá trị `v2` chỉ giải được khi đúng AAD, giá
+ * trị `v1` cũ bỏ qua nó.
  */
 export function classify(value: string | null, keys: RotationKeys, aad?: string): CipherKind {
   return classifyValue(value, keys, aad).kind;
 }
 
-/** AAD của một ô token trong bảng Account (cùng định nghĩa với `crypto.ts`: userId + provider + providerAccountId + cột). */
+/**
+ * AAD của một ô token trong bảng Account (cùng định nghĩa với `crypto.ts`: userId + provider +
+ * providerAccountId + cột).
+ */
 export function columnAad(row: Pick<AccountRow, "userId" | "provider" | "providerAccountId">, column: TokenColumn): string {
   return tokenAad({ userId: row.userId, provider: row.provider, providerAccountId: row.providerAccountId, column });
 }
 
 /** Phân loại ba cột của một dòng; giữ plaintext của các cột khoá cũ để mã hoá lại. */
-export function classifyRow(
+function classifyRow(
   row: AccountRow,
   keys: RotationKeys,
 ): {
@@ -229,12 +223,10 @@ export function planRow(
   const where: Partial<Record<TokenColumn, string>> = {};
   const data: Partial<Record<TokenColumn, string>> = {};
   for (const column of TOKEN_COLUMNS) {
-    // Khoá cũ → mã hoá lại bằng khoá mới; `v1` khoá hiện tại → nâng lên `v2` (cùng khoá). Cả hai ghi `v2`.
     const plain = previousPlain[column] ?? legacyPlain[column];
     const old = row[column];
     if (plain === undefined || !old) continue;
     where[column] = old;
-    // Luôn ghi `v2` gắn AAD của ô này (T086), kể cả khi giá trị cũ là `v1`.
     data[column] = encryptWithKey(plain, keys.current, columnAad(row, column));
   }
   const legacyColumns = Object.keys(legacyPlain).length;
@@ -257,9 +249,8 @@ export function errorLabel(error: unknown): string {
 }
 
 /**
- * Duyệt từng dòng; khi `apply` thì gọi `updateRow({ ...khoáChính, ...ciphertextCũ }, dữLiệuMới)` và nhận số
- * dòng bị ảnh hưởng (như `updateMany().count`). Dry-run không gọi `updateRow`. Lỗi của một dòng
- * được đếm vào `failed` rồi tiếp tục dòng khác.
+ * Duyệt từng dòng; khi `apply` thì gọi `updateRow({...khoáChính,...ciphertextCũ }, dữLiệuMới)` và nhận số
+ * dòng bị ảnh hưởng (như `updateMany().count`).
  */
 export async function rotateAccounts(
   rows: readonly AccountRow[],
@@ -352,8 +343,7 @@ function afterKey(last: AccountKey): Prisma.AccountWhereInput {
 
 /**
  * Đọc bảng Account theo lô `ACCOUNT_BATCH_SIZE` dòng (keyset theo khoá chính, sắp theo provider rồi
- * providerAccountId) và chạy `rotateAccounts` từng lô, ghi bằng `updateMany` có điều kiện; trả tổng các lô.
- * Khoá chính không đổi khi ghi, và dòng bị xoá giữa chừng không làm lệch lô sau.
+ * providerAccountId) và chạy `rotateAccounts` từng lô, ghi bằng `updateMany` có điều kiện.
  */
 export async function rotateAccountTable(
   table: AccountTable,

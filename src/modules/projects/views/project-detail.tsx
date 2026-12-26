@@ -11,7 +11,7 @@ import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
 import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { PROJECT_STATUS_LABEL, PROJECT_STATUSES } from "@/shared/constants/labels";
-import type { Project, ProjectStatus, Task, WorkspaceFile } from "@/shared/types/types";
+import type { Project, ProjectStatus, Task, WorkspaceFile } from "@/shared/types";
 import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { AttachDriveDialog } from "../components/attach-drive-dialog";
@@ -58,8 +58,8 @@ export function ProjectDetail() {
   const { id: projectId } = useParams<{ id: string }>();
   const { projects, spaces, tasks, files } = useWorkspace();
   const project = projects.find((p) => p.id === projectId);
-  // Đích chụp lúc bật cờ xoá (sau khi dự án mất thì không còn biết `spaceId`); DELETE lỗi mà dự án đã
-  // mất lúc refetch vẫn chuyển trang thay vì 404 (T96).
+  // Đích chụp lúc bật cờ xoá (sau khi dự án mất thì không còn biết `spaceId`); DELETE lỗi mà dự án đã mất lúc
+  // refetch vẫn chuyển trang thay vì 404.
   const { redirectTo, onDeletingChange } = useDeleteRedirect(project ? `/spaces/${project.spaceId}` : null, Boolean(project));
   if (!project) {
     if (redirectTo) return <ReplaceRoute href={redirectTo} />;
@@ -160,7 +160,7 @@ interface ProjectDocsProps {
   files: WorkspaceFile[];
 }
 
-/** Khối aside "Tài liệu dự án": demo đọc store + hộp thoại dán liên kết; configured hiện file Drive (T034). */
+/** Khối aside "Tài liệu dự án": demo đọc store + hộp thoại dán liên kết; configured hiện file Drive. */
 function ProjectDocsSection({ project, files }: ProjectDocsProps) {
   return (
     <section className={cx(card, "px-5 pb-5 pt-4")}>

@@ -8,8 +8,6 @@ import { ApiWorkspaceProvider } from "./workspace-api-provider";
 import type { WorkspaceActions } from "./workspace-context";
 import { useWorkspace, useWorkspaceActions } from "./workspace-store";
 
-// Quay lại tab thì tải lại dữ liệu đã cũ, trừ khi còn lần ghi đang bay (T132).
-
 const noop = () => undefined;
 
 function Probe({ onActions }: { onActions: (actions: WorkspaceActions) => void }) {
@@ -20,7 +18,6 @@ function Probe({ onActions }: { onActions: (actions: WorkspaceActions) => void }
 }
 
 function renderProvider() {
-  // Như QueryProvider của app: tắt mặc định, workspace tự bật.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   const onActions = vi.fn<(actions: WorkspaceActions) => void>();
   render(

@@ -11,7 +11,7 @@ import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
-import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";
+import type { Project, Space, Task, WorkspaceFile } from "@/shared/types";
 import { isOverdue } from "@/shared/utils/dates";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
@@ -156,7 +156,7 @@ export function SpaceDetail() {
   const { spaces, projects, tasks, files } = useWorkspace();
   const [tab, setTab] = useState<Tab>("projects");
   const space = spaces.find((s) => s.id === spaceId);
-  // Xoá không gian này (kể cả DELETE lỗi mà không gian đã mất lúc refetch): về /spaces thay vì 404 (T96).
+  // Xoá không gian này (kể cả DELETE lỗi mà không gian đã mất lúc refetch): về /spaces thay vì 404.
   const { redirectTo, onDeletingChange } = useDeleteRedirect(space ? SPACES_HREF : null, Boolean(space));
   if (!space) {
     if (redirectTo) return <ReplaceRoute href={redirectTo} />;
@@ -289,7 +289,7 @@ function TasksPanel({ spaceId, projects, tasks }: SpaceContent) {
 const docsCard = cx(card, "px-5 pb-3 pt-4");
 const DOCS_TITLE = "Tài liệu trong không gian";
 
-/** Tab Tài liệu: demo đọc store; configured hiện file Drive của không gian (T034). */
+/** Tab Tài liệu: demo đọc store; configured hiện file Drive của không gian. */
 function DocsPanel(props: SpaceContent) {
   const fallback = (
     <div className={docsCard}>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/calendar-events";
-import type { CalendarRangeEvent } from "@/shared/types/types";
+import type { CalendarRangeEvent } from "@/shared/types";
 import {
   CALENDAR_EVENTS_PATH,
   CalendarEventsRequestError,
@@ -209,9 +209,6 @@ describe("fetchCalendarEvents", () => {
     ["date rỗng", { data: { events: [{ ...EVENT, date: "" }] }, error: null }],
     ["endDate kiểu dd/MM/yyyy", { data: { events: [{ ...EVENT, endDate: "06/12/2026" }] }, error: null }],
     ["endDate là null", { data: { events: [{ ...EVENT, endDate: null }] }, error: null }],
-    // Đúng khuôn `YYYY-MM-DD` nhưng **không phải ngày có thật**: lưới ghép sự kiện vào ô theo
-    // đúng chuỗi này, nên ngày không tồn tại phải bị từ chối ở guard chứ không được chuẩn hoá
-    // âm thầm sang một ngày khác (`2026-02-30` → `2026-03-02`).
     ["date tháng 99 ngày 99", { data: { events: [{ ...EVENT, date: "2026-99-99" }] }, error: null }],
     ["date 30/02", { data: { events: [{ ...EVENT, date: "2026-02-30" }] }, error: null }],
     ["date 29/02 năm không nhuận", { data: { events: [{ ...EVENT, date: "2026-02-29" }] }, error: null }],
@@ -317,7 +314,6 @@ describe("shouldRetryCalendarEvents", () => {
   });
 });
 
-/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
 function hangingFetch() {
   const fake = vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -331,7 +327,7 @@ function hangingFetch() {
 
 const run = (signal?: AbortSignal) => fetchCalendarEvents(WINDOW, signal);
 
-describe("fetchCalendarEvents · hạn chờ (T066)", () => {
+describe("fetchCalendarEvents · hạn chờ", () => {
   afterEach(() => {
     vi.useRealTimers();
   });

@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
-import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
+import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types";
+import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas";
 import { actionOk, API_CAPABILITIES, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/modules/workspace/store/workspace-context";
 import { demoWorkspaceActions, useWorkspace } from "@/modules/workspace/store/workspace-store";
 import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
@@ -14,27 +14,13 @@ import { TaskDrawer } from "./task-drawer";
 import { API_READ_TIMEOUT_MS, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { TaskKanban } from "./task-kanban";
 
-// Chỗ ghi công việc ở trang /tasks (T029 · P6): drawer và kanban gọi `useWorkspaceActions()`.
-// Configured (`workspace: "api"`): mỗi thao tác phải thành đúng request PATCH /api/tasks/<id>;
-// lỗi ghi → `notify` (provider truyền `onError`), màn hình khớp lại server. Drawer ẩn phần tài liệu
-// liên kết cũ (lưu `linkedFileIds`) khi `capabilities.taskFileLinks` tắt, thay bằng `TaskFilesSection`
-// (T033 · P7: GET / POST / DELETE /api/tasks/<id>/files, ô chọn file Drive của không gian), demo giữ nguyên.
-//
-// Công tắc lịch (T030 · P6): configured gửi PUT / DELETE /api/tasks/<id>/calendar, **không** lạc
-// quan (`aria-checked` theo `Task` server trả), khoá khi chưa có hạn chót / đang gửi; chưa cấp
-// `calendar.events` thì thay công tắc bằng form kết nối. Lỗi → provider `notify` đúng một lần.
-//
-// Tên `.hook.test.tsx` (docs/07 "Hai tầng test"): tránh trùng tên gốc với một `.test.ts` sau này.
-// Store demo là state cấp module nạp localStorage một lần → gieo ở `beforeAll`.
-// Đường lỗi chỉ dùng 4xx (403 / 409): 5xx bị retry, test chập chờn.
+// Lỗi → provider `notify` đúng một lần.
 
 vi.mock("next/navigation", () => nextNavigationMock());
-// Picker giả (T033 · R1): nạp script resolve ngay, `openPicker` giữ callback; token đi qua `fakeServer`.
 vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
   const { fakeGooglePickerModule } = await import("@/test/fake-picker");
   return fakeGooglePickerModule(await importActual());
 });
-// Chặn Prisma / next/server lọt vào graph jsdom; luật scope + `redirectTo` test ở `actions.test.ts`.
 vi.mock("@/modules/auth/services/actions", () => ({
   connectGoogleCalendar: vi.fn(),
   connectGoogleCalendarEvents: vi.fn(),
@@ -136,7 +122,6 @@ function readRoute(db: FakeDb, url: string): Response | undefined {
   return undefined;
 }
 
-/** POST / DELETE /api/tasks/t1/files: sửa `db.taskFiles` và `linkedFileIds` như server thật. */
 function taskFileWriteRoute(db: FakeDb, url: string, init: RequestInit): Response | undefined {
   if (url === TASK_FILES_URL && init.method === "POST") {
     const { driveFileId } = JSON.parse(String(init.body)) as { driveFileId: string };
@@ -155,10 +140,6 @@ function taskFileWriteRoute(db: FakeDb, url: string, init: RequestInit): Respons
   return undefined;
 }
 
-/**
- * Server giả: các route GET đọc `db` (workspace, file của công việc, file Drive của không gian), POST / DELETE
- * file của công việc sửa `db`; request ghi khác đi qua `handler`.
- */
 function fakeServer(handler: Handler) {
   const db: FakeDb = { tasks: [{ ...TASK }], taskFiles: [], taskFilesStatus: 200, driveFiles: [], driveFilesStatus: 200 };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -180,7 +161,6 @@ function fakeServer(handler: Handler) {
   return { db, fetchMock, bodies, calls };
 }
 
-/** PATCH /api/tasks/t1 thành công: gộp body vào `db.tasks` rồi trả bản ghi mới. */
 function patchOk(db: FakeDb): Handler {
   return (url, init) => {
     if (url !== "/api/tasks/t1" || init.method !== "PATCH") return undefined;
@@ -204,7 +184,6 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-// Kho bản nháp sống ngoài component: dọn để test sau không thừa hưởng chữ chưa lưu.
 afterEach(clearTaskDrafts);
 
 describe("TaskDrawer · configured", () => {
@@ -282,7 +261,6 @@ describe("TaskDrawer · configured", () => {
   function offlineServer() {
     const network = { offline: false };
     const server = fakeServer((url, init) => patchOk(server.db)(url, init));
-    // Chặn ngay ở `fetch`: `fakeServer` trả GET trước khi gọi handler.
     const respond = server.fetchMock.getMockImplementation();
     if (!respond) throw new Error("fakeServer không có fetch giả");
     server.fetchMock.mockImplementation(async (url, init) => {
@@ -310,7 +288,6 @@ describe("TaskDrawer · configured", () => {
     renderInShell(<Drawer id="t1" />, CONFIGURED);
     expect(await screen.findByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
 
-    // Chỉ bấm vào rồi rời ô thì không gửi: có thể đè giá trị mới hơn từ thiết bị khác.
     const before = server.bodies("PATCH", "/api/tasks/t1").length;
     await user.click(screen.getByLabelText("Mô tả"));
     await user.tab();
@@ -375,7 +352,6 @@ describe("TaskDrawer · configured", () => {
     expect(input).toHaveValue("Một hai");
 
     network.offline = false;
-    // Sang nút Thử lại thì chưa gửi; rời hẳn khỏi ô và nút mới gửi.
     await user.tab();
     expect(within(screen.getByText(/Chưa lưu được/)).getByRole("button", { name: "Thử lại" })).toHaveFocus();
     expect(input).toHaveValue("Một hai");
@@ -403,7 +379,6 @@ describe("TaskDrawer · configured", () => {
 
     release();
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
-    // `saveAndCheck` trả kết quả sau refetch: chờ thêm để `saveText` chạy xong phần sau `await`.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByLabelText("Tên công việc")).toHaveValue("Bản một sửa tiếp");
   });
@@ -429,7 +404,6 @@ describe("TaskDrawer · configured", () => {
     renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
 
     const due = await screen.findByLabelText("Hạn chót");
-    // Chuỗi `onChange` mà Chrome phát khi gõ năm bằng bàn phím vào ô date đã có ngày / tháng.
     for (const value of ["0002-05-01", "0020-05-01", "0202-05-01"]) fireEvent.change(due, { target: { value } });
     expect(due).toHaveValue("0202-05-01");
     fireEvent.change(due, { target: { value: "2026-05-01" } });
@@ -510,7 +484,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(server.bodies("POST", TASK_FILES_URL)).toHaveLength(1);
   });
 
-  it("file đã gắn có lối tắt tới nó đã mất file gốc trong danh sách không gian → nhãn File gốc đã bị xoá, không còn liên kết (T083)", async () => {
+  it("file đã gắn có lối tắt tới nó đã mất file gốc trong danh sách không gian → nhãn File gốc đã bị xoá, không còn liên kết", async () => {
     const server = fakeServer(() => undefined);
     server.db.taskFiles = [LINKED, LINKED_NO_URL];
     server.db.driveFiles = [
@@ -522,11 +496,10 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     await screen.findByText("File gốc đã bị xoá");
     expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
     expect(screen.getAllByText("File gốc đã bị xoá")).toHaveLength(1);
-    // Vẫn bỏ gắn được để dọn.
     expect(screen.getByRole("button", { name: `Bỏ liên kết ${LINKED.name}` })).toBeEnabled();
   });
 
-  it("lối tắt không suy được id đích vẫn có trong ô chọn; chọn thì POST bằng id của chính lối tắt (T079 R13)", async () => {
+  it("lối tắt không suy được id đích vẫn có trong ô chọn; chọn thì POST bằng id của chính lối tắt", async () => {
     const server = fakeServer(() => undefined);
     // Lối tắt có url hỏng nên `driveTargetId` trả null: UI không loại, quyết định thuộc về server.
     server.db.driveFiles = [{ ...driveFile("shortcut_0007", "Lối tắt lạ"), shortcut: true, url: "https://example.invalid/x" }];
@@ -582,14 +555,12 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(2);
   });
 
-  it("GET file của công việc treo → quá hạn hiện khối lỗi + Thử lại, không kẹt khung chờ (T042 · P4)", async () => {
-    // Chỉ hẹn giờ của hạn đọc chạy ngay; mọi `setTimeout` khác giữ nguyên độ trễ.
+  it("GET file của công việc treo → quá hạn hiện khối lỗi + Thử lại, không kẹt khung chờ", async () => {
     const original = globalThis.setTimeout;
     const timeoutSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
       original(run, ms === API_READ_TIMEOUT_MS ? 0 : ms)) as typeof setTimeout);
     try {
       const server = fakeServer(() => undefined);
-      // GET danh sách treo tới khi signal abort rồi reject bằng lý do của signal; request khác qua server giả.
       const hanging = vi.fn((init: RequestInit) => {
         const { signal } = init;
         return new Promise<Response>((_, reject) => {
@@ -603,7 +574,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
       );
       renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
 
-      // Quá hạn phía client không thử lại (T042 · P6) → khối lỗi hiện ngay sau lần gọi đầu.
+      // Quá hạn phía client không thử lại → khối lỗi hiện ngay sau lần gọi đầu.
       const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 3000 });
       const alert = retry.closest("[role=alert]");
       expect(alert).toHaveTextContent("Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.");
@@ -673,7 +644,6 @@ const SWITCH_NAME = "Đẩy hạn chót lên Google Calendar";
 const CALENDAR_URL = "/api/tasks/t1/calendar";
 const CONFIGURED: RenderInShellOptions = { isDemo: false, workspace: "api", calendarEventsConnected: true };
 
-/** PUT / DELETE lịch thành công: đặt `addToCalendar` theo method rồi trả bản ghi mới. */
 function calendarOk(db: FakeDb, gate: Promise<void> = Promise.resolve()): Handler {
   return async (url, init) => {
     if (url !== CALENDAR_URL || (init.method !== "PUT" && init.method !== "DELETE")) return undefined;
@@ -794,7 +764,6 @@ describe("TaskDrawer · configured · lịch", () => {
           <Drawer id="t1" />
         </WorkspaceContext.Provider>
       );
-      // Dữ liệu có sẵn → công tắc treo ở `useViewer()` ngay lượt đầu: cần `act` được await.
       await renderSuspendedInShell(ui, { ...CONFIGURED, workspace: "none" });
       await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));
       await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeDisabled());
@@ -810,13 +779,12 @@ describe("TaskDrawer · configured · lịch", () => {
   });
 });
 
-// F1 (T041 · P2): hai section anh em (lịch / tài liệu) từng cùng `key={task.id}` → React báo
-// "Encountered two children with the same key" mỗi lần drawer render ở configured.
-// TASK_2 phải có dueDate: không có hạn thì công tắc lịch luôn khoá, `waitFor(toBeEnabled)` ở ca 2 sẽ không bao giờ qua.
+// TASK_2 phải có dueDate: không có hạn thì công tắc lịch luôn khoá, `waitFor(toBeEnabled)` ở ca 2 sẽ không
+// bao giờ qua.
 const TASK_2 = { ...TASK, id: "t2", title: "Chốt ngân sách", dueDate: "2026-12-20" };
 const LINKED_T2: TaskFileItem = { ...LINKED, driveFileId: "drivefile_0009", name: "Ngân sách 2027", url: null };
 
-describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
+describe("TaskDrawer · configured · key của section", () => {
   it("render drawer configured không có console.error nào (gồm cảnh báo trùng key)", async () => {
     const errors = vi.spyOn(console, "error");
     try {
@@ -826,7 +794,7 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
 
       expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
       expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
-      // Không dò câu chữ của React (đổi câu thì test xanh giả, T126 · R7): mọi `console.error` đều là lỗi ở drawer này.
+      // Không dò câu chữ của React: mọi `console.error` đều là lỗi ở drawer này.
       expect(errors.mock.calls).toEqual([]);
     } finally {
       errors.mockRestore();
@@ -836,7 +804,8 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
   it("đổi công việc → section lịch remount (công tắc không kẹt theo PUT cũ), section tài liệu hiện file của việc mới", async () => {
     const errors = vi.spyOn(console, "error");
     try {
-      // Cố ý treo PUT lịch của t1 mãi để công tắc t1 kẹt ở "đang gửi"; RTL unmount + unstubGlobals dọn sau test.
+      // Cố ý treo PUT lịch của t1 mãi để công tắc t1 kẹt ở "đang gửi"; RTL unmount + unstubGlobals dọn sau
+      // test.
       const gate = new Promise<void>(() => {});
       const server = fakeServer((url, init) => {
         if (url === "/api/tasks/t2/files" && (init.method ?? "GET") === "GET") return json({ data: { files: [LINKED_T2] }, error: null });
@@ -856,7 +825,7 @@ describe("TaskDrawer · configured · key của section (T041 · F1)", () => {
       expect(screen.queryByRole("link", { name: LINKED.name })).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeEnabled());
       expect(screen.getByLabelText("Tên công việc")).toHaveValue("Chốt ngân sách");
-      // Không dò câu chữ của React (đổi câu thì test xanh giả, T126 · R7): mọi `console.error` đều là lỗi ở drawer này.
+      // Không dò câu chữ của React: mọi `console.error` đều là lỗi ở drawer này.
       expect(errors.mock.calls).toEqual([]);
     } finally {
       errors.mockRestore();
@@ -868,7 +837,6 @@ describe("TaskDrawer · demo", () => {
   it("vẫn có công tắc lịch và phần tài liệu liên kết cũ, không gọi API (không có /api/tasks/*/files)", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    // Công tắc lịch gọi `useViewer()` → treo ngay lượt đầu khi store demo đã sẵn: cần `act` được await.
     await renderSuspendedInShell(<Drawer id="t1" />);
 
     expect(await screen.findByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toBeInTheDocument();
@@ -880,7 +848,6 @@ describe("TaskDrawer · demo", () => {
   it("công tắc lịch không khoá dù chưa có hạn chót, bật / tắt chỉ đổi cờ cục bộ, chú thích nói rõ demo", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    // Công tắc lịch gọi `useViewer()` → treo ngay lượt đầu khi store demo đã sẵn: cần `act` được await.
     await renderSuspendedInShell(<Drawer id="t1" />);
 
     const toggle = await screen.findByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" });
@@ -903,7 +870,7 @@ describe("TaskDrawer · demo", () => {
   });
 });
 
-describe("TaskDrawer · câu mô tả gửi updateTask (T040 · P3)", () => {
+describe("TaskDrawer · câu mô tả gửi updateTask", () => {
   it("đổi dự án / bỏ dự án / ưu tiên gửi đúng câu taskUpdateMessage như trước", async () => {
     vi.stubGlobal("fetch", vi.fn());
     const updateTask = vi.fn(async () => actionOk({ ...TASK } as WorkspaceState["tasks"][number]));
@@ -944,7 +911,7 @@ describe("TaskKanban · configured", () => {
   });
 });
 
-describe("TaskDrawer · xoá công việc (T129 · lỗi 3)", () => {
+describe("TaskDrawer · xoá công việc", () => {
   function deleteOk(db: FakeDb, status = 204): Handler {
     return (url, init) => {
       if (url !== "/api/tasks/t1" || init.method !== "DELETE") return undefined;
@@ -1009,7 +976,6 @@ describe("TaskDrawer · xoá công việc (T129 · lỗi 3)", () => {
   });
 
   it("quá hạn phía client thì hiện câu báo ngay trong hộp thoại", async () => {
-    // Server không trả lời: chỉ huỷ khi hạn ghi của client hết.
     fakeServer((url, init) =>
       init.method === "DELETE"
         ? new Promise<Response>((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)))

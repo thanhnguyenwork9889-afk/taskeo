@@ -2,8 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MisconfiguredAlert } from "./misconfigured-alert";
 
-// Test jsdom cho thông báo chặn ở /login khi cấu hình đăng nhập chưa đủ.
-
 describe("MisconfiguredAlert", () => {
   it("lists missing variable names in development", () => {
     render(<MisconfiguredAlert appEnv="development" missing={["AUTH_SECRET", "DATABASE_URL"]} />);

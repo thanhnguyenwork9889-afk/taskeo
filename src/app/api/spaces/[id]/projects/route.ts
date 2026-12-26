@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { createProjectInputSchema } from "@/shared/schemas/validation";
+import { createProjectInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -14,9 +14,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
-// Thư mục động bắt buộc tên `[id]` (trùng route không gian), nên `params.id` ở đây là id KHÔNG GIAN.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 interface SpaceProjectsRouteContext {
   params: Promise<{ id: string }>;
@@ -31,7 +30,6 @@ function spaceNotFound(): Response {
 
 /** GET /api/spaces/[id]/projects → 200 { data: Project[], error: null } | 404 */
 export async function GET(_request: Request, { params }: SpaceProjectsRouteContext): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -49,8 +47,8 @@ export async function GET(_request: Request, { params }: SpaceProjectsRouteConte
 }
 
 /**
- * POST /api/spaces/[id]/projects { name, description?, status?, dueDate? }
- * → 201 { data: Project, error: null } | 404 không gian lạ | 409 trùng tên hoặc đủ giới hạn.
+ * POST /api/spaces/[id]/projects { name, description?, status?, dueDate? } → 201 { data: Project, error: null
+ * } | 404 không gian lạ | 409 trùng tên hoặc đủ giới hạn.
  */
 export async function POST(request: Request, { params }: SpaceProjectsRouteContext): Promise<Response> {
   try {

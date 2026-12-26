@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Activity } from "@/shared/types/types";
+import type { Activity } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverActivitiesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { listActivities: mocks.listActivities };
@@ -34,10 +33,6 @@ function getRequest(query = ""): Request {
   return new Request(`${URL_BASE}${query}`);
 }
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/dashboard/services/server/activities")` chạy lại nếu
- * route import `@/modules/dashboard/services/server/activities`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
   vi.doMock("@/modules/dashboard/services/server/activities", serverActivitiesModule);

@@ -1,14 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Chạy `getGoogleAuth` với google-auth-library 11 / gaxios 8 **thật** (không mock googleapis) để
- * chứng minh thứ tự interceptor ↔ refresh của thư viện. Hoàn toàn offline: mỗi client nhận
- * `transporter.defaults.fetchImplementation` giả trước request đầu tiên (gaxios đọc
- * `config.fetchImplementation || this.defaults.fetchImplementation` trước khi tự nạp node-fetch);
- * URL lạ thì fetch giả ném, không bao giờ có request mạng thật.
- */
-
 const db = vi.hoisted(() => ({
   account: { findFirst: vi.fn(), updateMany: vi.fn() },
 }));
@@ -33,7 +25,6 @@ function json(status: number, body: unknown): Response {
 
 const API_401 = () => json(401, { error: { code: 401, message: "Invalid Credentials", status: "UNAUTHENTICATED" } });
 
-/** Trả lần lượt các response theo URL; URL khác API_URL / TOKEN_URL thì ném. */
 function fetchStub(responses: { api: (() => Response)[]; token: (() => Response)[] }): FetchStub {
   return vi.fn(async (url: unknown) => {
     const href = String(url).split("?")[0];
@@ -73,7 +64,6 @@ beforeEach(() => {
     providerAccountId: PROVIDER_ACCOUNT_ID,
     access_token: encrypt("ya29.dead-access", ctx("access_token")),
     refresh_token: encryptedRefresh,
-    // Còn hạn 1 giờ trong DB: thư viện không tự refresh trước request.
     expires_at: Math.floor(Date.now() / 1000) + 3600,
   });
   db.account.updateMany.mockResolvedValue({ count: 1 });
@@ -124,7 +114,6 @@ describe("getGoogleAuth với google-auth-library thật (fetch giả, offline)"
     expect(calls(fetch, TOKEN_URL)).toBe(1);
     expect(client.credentials.access_token).toBe("ya29.fresh-access");
     expect(client.credentials.expiry_date).toEqual(expect.any(Number));
-    // Lần gọi lại mang access token mới.
     const retryInit = fetch.mock.calls[2]?.[1] as { headers: Headers };
     expect(new Headers(retryInit.headers).get("authorization")).toBe("Bearer ya29.fresh-access");
   });
@@ -164,7 +153,6 @@ describe("getGoogleAuth với google-auth-library thật (fetch giả, offline)"
     expect((thrown as { status?: number }).status).toBe(401);
     expect(calls(fetch, API_URL)).toBe(2);
     expect(calls(fetch, TOKEN_URL)).toBe(1);
-    // Chỉ persistTokens sau refresh thành công; không có xoá token.
     expect(db.account.updateMany).toHaveBeenCalledTimes(1);
     expect(db.account.updateMany.mock.calls[0]?.[0]).toMatchObject({ where: { refresh_token: encryptedRefresh } });
   });

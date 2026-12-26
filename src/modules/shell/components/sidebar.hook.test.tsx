@@ -8,7 +8,7 @@ import { renderSuspendedInShell } from "@/test/render";
 import { Sidebar } from "./sidebar";
 import { SIGN_OUT_UNSAVED_QUESTION } from "./sign-out-form";
 
-// Topbar (menu tài khoản) ẩn dưới md nên điện thoại chỉ đăng xuất được từ sidebar (T131 · TC06).
+// Topbar (menu tài khoản) ẩn dưới md nên điện thoại chỉ đăng xuất được từ sidebar.
 const hardNavigate = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", async (importOriginal) => {
   const { nextNavigationMock } = await import("@/test/next-navigation");

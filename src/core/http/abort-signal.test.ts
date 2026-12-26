@@ -5,15 +5,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/**
- * Thay `AbortSignal` toàn cục bằng object kế thừa static, không có `any`. Stub không gọi được như hàm/constructor
- * và `instanceof AbortSignal` sai trong các ca dùng stub — chỉ dùng static `any` / `abort` / `timeout`.
- */
 function stubNoAbortSignalAny(): void {
   vi.stubGlobal("AbortSignal", Object.assign(Object.create(AbortSignal), { any: undefined, timeout: AbortSignal.timeout }));
 }
 
-/** Gọi `withEitherSignal` và trả signal gộp mà `run` nhận được. */
 async function combinedOf(a: AbortSignal, b: AbortSignal): Promise<AbortSignal> {
   return withEitherSignal(a, b, async (signal) => signal);
 }

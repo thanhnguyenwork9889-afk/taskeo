@@ -5,7 +5,7 @@ import { useViewer } from "@/shared/components/layout/ui-context";
 import { gmailUnreadQueryOptions } from "../services/gmail-unread-query";
 import { gmailViewState, type GmailViewState } from "../services/gmail-unread-state";
 
-export interface GmailUnread {
+interface GmailUnread {
   state: GmailViewState;
   unread: number;
   error: unknown;
@@ -13,7 +13,10 @@ export interface GmailUnread {
   retrying: boolean;
 }
 
-/** Số thư chưa đọc cho thẻ Tổng quan (chỉ gọi API khi configured + đã cấp Gmail). Dùng `useViewer()` nên phải nằm trong `<Suspense>`. */
+/**
+ * Số thư chưa đọc cho thẻ Tổng quan (chỉ gọi API khi configured + đã cấp Gmail). Dùng `useViewer()` nên phải
+ * nằm trong `<Suspense>`.
+ */
 export function useGmailUnread(): GmailUnread {
   const { isDemo, gmailConnected } = useViewer();
   const result = useQuery(gmailUnreadQueryOptions({ isDemo, gmailConnected }));

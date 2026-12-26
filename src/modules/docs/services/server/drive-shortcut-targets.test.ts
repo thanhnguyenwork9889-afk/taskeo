@@ -73,7 +73,6 @@ function fakeRevokedError() {
   });
 }
 
-/** Promise điều khiển được từ test. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
@@ -357,7 +356,6 @@ describe("checkShortcutTargets — giới hạn song song", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(get).toHaveBeenCalledTimes(5);
 
-    // Xả dần từng request; mỗi lần xong một thì được bắt đầu đúng một request mới.
     let resolved = 0;
     while (resolved < ids.length) {
       const next = pending[resolved];
@@ -454,12 +452,10 @@ describe("checkShortcutTargets — quá hạn", () => {
       queued_2: "unknown",
       never_started: "unknown",
     });
-    // 2 xong ngay + 5 đang bay; id thứ 8 chưa bắt đầu khi hết hạn.
     expect(get).toHaveBeenCalledTimes(7);
     const callsAtDeadline = get.mock.calls.length;
     for (const [, options] of get.mock.calls) expect((options?.signal as AbortSignal).aborted).toBe(true);
 
-    // Kết quả muộn không đổi Map đã trả, không bắt đầu request mới.
     late.resolve({ data: { trashed: true } });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(result.get("slow_1")).toBe("unknown");
@@ -484,7 +480,7 @@ describe("checkShortcutTargets — quá hạn", () => {
   });
 });
 
-describe("request bị client bỏ (T066)", () => {
+describe("request bị client bỏ", () => {
   it("checkShortcutTargets: abort → mọi id unknown, không log", async () => {
     const { drive, get } = fakeDrive(() => new Promise<never>(() => {}));
     const { deps } = fakeDeps(drive);

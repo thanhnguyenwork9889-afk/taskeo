@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AttachFileResponse, DriveFileItem } from "@/shared/types/types";
+import type { AttachFileResponse, DriveFileItem } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { attachFile: mocks.attachFile };
@@ -46,10 +45,6 @@ function postRequest(body: unknown): Request {
   });
 }
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/docs/services/server/drive-files")` chạy lại nếu
- * route import `@/modules/docs/services/server/drive-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
   vi.doMock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);

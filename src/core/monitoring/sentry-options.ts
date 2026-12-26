@@ -1,15 +1,9 @@
-/**
- * Cấu hình `Sentry.init` dùng chung cho Node, Edge và trình duyệt (T062): chỉ theo dõi lỗi.
- * Hàm thuần, không `server-only` vì chạy cả ở client.
- */
+/** Cấu hình `Sentry.init` dùng chung cho Node, Edge và trình duyệt: chỉ theo dõi lỗi. */
 import type { ExhaustiveDataCollection } from "@sentry/nextjs";
 import type { AppEnv } from "../app";
 import { dropBreadcrumb, filterSentryEvent } from "@/shared/utils/sentry-event-filter";
 
-/**
- * SDK bật mặc định mọi mục nên phải tắt từng mục. `satisfies` làm typecheck lỗi khi bản SDK mới
- * thêm mục, để quyết định trước khi nó được thu thập.
- */
+/** SDK bật mặc định mọi mục nên phải tắt từng mục. */
 const DATA_COLLECTION = {
   userInfo: false,
   cookies: false,
@@ -25,10 +19,7 @@ const DATA_COLLECTION = {
   frameContextLines: 0,
 } satisfies ExhaustiveDataCollection;
 
-/**
- * Danh sách cho phép: chỉ integration bắt / lọc lỗi. Tên không có ở đây (phiên, breadcrumb, console,
- * HTTP, tracing, hoặc integration bản SDK sau thêm vào) thì bị bỏ.
- */
+/** Danh sách cho phép: chỉ integration bắt / lọc lỗi. */
 const ALLOWED_INTEGRATIONS: ReadonlySet<string> = new Set([
   "EventFilters",
   "FunctionToString",
@@ -48,13 +39,13 @@ function keepAllowedIntegrations<T extends { name: string }>(integrations: T[]):
   return integrations.filter((integration) => ALLOWED_INTEGRATIONS.has(integration.name));
 }
 
-export interface SentryOptionsInput {
+interface SentryOptionsInput {
   dsn: string | null;
   environment: AppEnv;
   release: string | undefined;
 }
 
-/** Không có DSN → `null`: không khởi tạo SDK. Không đặt khoá tracing nào. */
+/** Không có DSN → `null`: không khởi tạo SDK. */
 export function buildSentryOptions({ dsn, environment, release }: SentryOptionsInput) {
   if (dsn === null) return null;
   return {
@@ -66,7 +57,6 @@ export function buildSentryOptions({ dsn, environment, release }: SentryOptionsI
     dataCollection: DATA_COLLECTION,
     integrations: keepAllowedIntegrations,
     beforeSend: filterSentryEvent,
-    // Mặc định của SDK là "stream", khi đó `beforeSendTransaction` bị bỏ qua.
     traceLifecycle: "static" as const,
     beforeSendTransaction: dropPayload,
     // SDK không có option tắt logs / metrics, nên bỏ ở bước gửi.
@@ -75,9 +65,7 @@ export function buildSentryOptions({ dsn, environment, release }: SentryOptionsI
     beforeBreadcrumb: dropBreadcrumb,
     maxBreadcrumbs: 0,
     sendClientReports: false,
-    // Không để biến SENTRY_SPOTLIGHT thêm integration gửi dữ liệu sau bước lọc.
     spotlight: false,
-    // Chỉ Node / Edge đọc; trình duyệt bỏ qua.
     enableOpenTelemetrySetup: false,
   };
 }

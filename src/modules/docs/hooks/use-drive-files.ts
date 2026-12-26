@@ -3,11 +3,11 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { driveFilesQueryKey } from "@/shared/constants/query-keys";
 import { matchesQuery, useViewer } from "@/shared/components/layout/ui-context";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { fetchDriveFiles, shouldRetryDriveFiles, type DriveFilesParams } from "../services/drive-files-api";
 import { driveFilesViewState } from "../services/drive-files-state";
 
-/** File Drive thật qua `GET /api/files`. Chế độ demo / chưa kết nối Drive → truyền `enabled: false`. */
+/** File Drive thật qua `GET /api/files`. */
 export function useDriveFiles(params: DriveFilesParams, { enabled }: { enabled: boolean }) {
   return useQuery({
     queryKey: driveFilesQueryKey(params),
@@ -18,9 +18,8 @@ export function useDriveFiles(params: DriveFilesParams, { enabled }: { enabled: 
 }
 
 /**
- * Danh sách file Drive cho một màn hình: gọi API (chỉ khi configured + đã kết nối Drive),
- * lọc theo ô tìm kiếm, và chọn trạng thái hiển thị. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
- * `total` = số file API trả về **trước** khi lọc tìm kiếm (số đếm của trang không gian / dự án, T034).
+ * Danh sách file Drive cho một màn hình: gọi API (chỉ khi configured + đã kết nối Drive), lọc theo ô tìm
+ * kiếm, và chọn trạng thái hiển thị. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
  */
 export function useDriveFileList(params: DriveFilesParams, query: string) {
   const { isDemo, driveConnected } = useViewer();
@@ -65,9 +64,8 @@ export function mergeFilePages(pages: readonly (readonly DriveFileItem[])[]): Dr
 }
 
 /**
- * Như `useDriveFileList` nhưng có phân trang bằng con trỏ `before` (T084), cho trang Kho lưu trữ.
- * `params.limit` bắt buộc: là cỡ trang và cũng là ngưỡng để biết còn trang sau hay không. Dùng
- * `useViewer()` nên phải nằm trong `<Suspense>`.
+ * Như `useDriveFileList` nhưng có phân trang bằng con trỏ `before`, cho trang Kho lưu trữ. `params.limit` bắt
+ * buộc: là cỡ trang và cũng là ngưỡng để biết còn trang sau hay không.
  */
 export function useDriveFilePages(params: DriveFilesParams & { limit: number }, query: string) {
   const { isDemo, driveConnected } = useViewer();

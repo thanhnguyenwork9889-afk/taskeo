@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Activity, TaskStats } from "@/shared/types/types";
-import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
+import type { Activity, TaskStats } from "@/shared/types";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas";
 import {
   ACTIVITIES_PATH,
   ActivityCardRequestError,
@@ -122,7 +122,7 @@ describe("taskStatsUrl", () => {
   });
 });
 
-describe("fetchTaskStats (T088)", () => {
+describe("fetchTaskStats", () => {
   it("200 → trả số liệu, gọi đúng URL, Accept JSON và truyền signal", async () => {
     const fake = stubFetch(jsonResponse({ data: STATS, error: null }));
     const controller = new AbortController();
@@ -289,7 +289,6 @@ describe("shouldRetryActivityCard", () => {
   });
 });
 
-/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
 function hangingFetch() {
   const fake = vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -301,7 +300,7 @@ function hangingFetch() {
   return fake;
 }
 
-describe("fetchTaskStats · hạn chờ (T066)", () => {
+describe("fetchTaskStats · hạn chờ", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -339,7 +338,7 @@ describe("fetchTaskStats · hạn chờ (T066)", () => {
 
 const run = (signal?: AbortSignal) => fetchActivities({ limit: 200 }, signal);
 
-describe("fetchActivities · hạn chờ (T066)", () => {
+describe("fetchActivities · hạn chờ", () => {
   afterEach(() => {
     vi.useRealTimers();
   });

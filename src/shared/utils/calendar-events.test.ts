@@ -18,13 +18,12 @@ import {
   toTodayCalendarEvents,
 } from "./calendar-events";
 
-/** Múi giờ truyền tường minh ở mọi test, không dựa vào `process.env.TZ`. */
 const VN = "Asia/Ho_Chi_Minh";
 const NY = "America/New_York";
 
 /**
- * 2026-03-10T02:00:00Z = 09:00 ở Việt Nam (UTC+7). Ca có kỳ vọng giờ New York tự ghi đè `start` / `end`
- * sang mốc 2024 đã qua, để không phụ thuộc luật DST mà tzdata còn có thể đổi.
+ * Ca có kỳ vọng giờ New York tự ghi đè `start` / `end` sang mốc 2024 đã qua, để không phụ thuộc luật DST mà
+ * tzdata còn có thể đổi.
  */
 function timed(overrides: Record<string, unknown> = {}) {
   return {
@@ -89,7 +88,6 @@ describe("toTodayCalendarEvents · sự kiện có giờ", () => {
   });
 
   it("cùng dữ liệu ở hai múi giờ cho hai giờ khác nhau", () => {
-    // 2024-03-12: New York đã sang giờ mùa hè (EDT, UTC-4) → 22:00 ngày 11/03.
     const raw = timed({ start: { dateTime: "2024-03-12T02:00:00Z" }, end: { dateTime: "2024-03-12T03:30:00Z" } });
     const [vn] = toTodayCalendarEvents([raw], { timeZone: VN });
     const [ny] = toTodayCalendarEvents([raw], { timeZone: NY });
@@ -303,8 +301,6 @@ describe("isEventColor", () => {
   });
 });
 
-// --- T021 · toRangeCalendarEvents: thêm khoảng ngày (`date` → `endDate`, inclusive) ---
-
 describe("toRangeCalendarEvents · sự kiện cả ngày", () => {
   it("một ngày: `end.date` exclusive của Google quy về inclusive", () => {
     expect(toRangeCalendarEvents([allDay()], { timeZone: VN })).toEqual([
@@ -445,10 +441,7 @@ describe("toRangeCalendarEvents · sự kiện có giờ", () => {
     expect([late.date, late.endDate, late.end]).toEqual(["2026-03-10", "2026-03-11", "00:01"]);
   });
 
-  // R1: phép lùi một ngày phải so **mốc thật** với mốc bắt đầu ngày ở múi giờ đó, không so
-  // nhãn "HH:mm" — ở ngày chuyển DST nhãn và mốc không còn tương ứng một-một.
   it("zone nhảy giờ đúng 00:00: kết thúc đúng lúc ngày mới bắt đầu thì không phủ ngày mới", () => {
-    // Asia/Beirut 30/03/2025 bắt đầu lúc 01:00 (00:00 không tồn tại) = 2025-03-29T22:00:00Z.
     const raw = timed({
       start: { dateTime: "2025-03-29T20:00:00Z" },
       end: { dateTime: "2025-03-29T22:00:00Z" },
@@ -463,8 +456,6 @@ describe("toRangeCalendarEvents · sự kiện có giờ", () => {
   });
 
   it("zone có nửa đêm lặp hai lần: lần 00:00 thứ hai vẫn thuộc ngày mới", () => {
-    // America/Havana 02/11/2025: ngày bắt đầu ở 04:00Z (00:00 lần đầu); mốc 05:00Z là 00:00
-    // lần hai, tức sự kiện đã phủ 00:00–01:00 của ngày 02/11 nên ô 02/11 phải có nó.
     const raw = timed({
       start: { dateTime: "2025-11-02T03:00:00Z" },
       end: { dateTime: "2025-11-02T05:00:00Z" },
@@ -616,7 +607,6 @@ describe("toRangeCalendarEvents · thứ tự và limit", () => {
   });
 });
 
-/** Sự kiện có giờ 22:00 ngày 10/03 → 09:00 ngày 12/03 (giờ Việt Nam). */
 const LONG_TIMED = {
   id: "long",
   summary: "Triển khai",
@@ -658,7 +648,6 @@ describe("eventOnDay + eventTimeLabel", () => {
   });
 
   it("kết thúc đúng 00:00: ngày cuối thực phủ trọn nên là Cả ngày", () => {
-    // 22:00 ngày 10 → 00:00 ngày 12: ngày cuối là 11.
     const midnight = rangeOf({ ...LONG_TIMED, end: { dateTime: "2026-03-11T17:00:00Z" } });
     expect(midnight.endDate).toBe("2026-03-11");
     expect(eventTimeLabel(eventOnDay(midnight, "2026-03-11"))).toBe("Cả ngày");
@@ -750,7 +739,7 @@ describe("toTodayCalendarEvents · sự kiện kéo nhiều ngày", () => {
   });
 });
 
-describe("htmlLink của sự kiện (T087)", () => {
+describe("htmlLink của sự kiện", () => {
   const GOOD = "https://www.google.com/calendar/event?eid=abc123";
 
   it.each([

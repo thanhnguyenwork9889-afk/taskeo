@@ -1,10 +1,8 @@
-// Helper gộp AbortSignal dùng chung cho các hàm gọi API có hạn chờ phía client (T042).
+// Helper gộp AbortSignal dùng chung cho các hàm gọi API có hạn chờ phía client.
 
 /**
- * Chạy `run` với một signal abort khi `a` hoặc `b` abort (giữ lý do của signal abort trước; signal đã abort sẵn →
- * signal gộp abort ngay). Dùng `AbortSignal.any` nếu có. Nhánh dự phòng gỡ listener khỏi `a` / `b` ngay khi `run`
- * xong (resolve hay reject), để listener không nằm lại trên signal nguồn tới khi GC; signal gộp giữ nguyên trạng
- * thái sau đó. Trả về / ném lại đúng kết quả của `run`.
+ * Chạy `run` với một signal abort khi `a` hoặc `b` abort (giữ lý do của signal abort trước; signal đã abort
+ * sẵn → signal gộp abort ngay).
  */
 export async function withEitherSignal<T>(
   a: AbortSignal,

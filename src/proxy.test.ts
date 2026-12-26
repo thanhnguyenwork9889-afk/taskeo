@@ -83,10 +83,6 @@ describe("proxy: cookie phiên", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------
-// T053: chống CSRF cho các route ghi /api/* (luật ở src/shared/utils/request-guard.ts).
-// ---------------------------------------------------------------------------------------------
-
 type GuardHeaders = { secFetchSite?: string; origin?: string; cookie?: string };
 
 function runApi(mode: AuthMode, method: string, urlPath: string, h: GuardHeaders = {}) {
@@ -150,16 +146,12 @@ describe("proxy: chặn request ghi /api khác nguồn gốc (Origin, không có
   });
 });
 
-// Next 16 dựng `request.nextUrl` từ địa chỉ lắng nghe (`http://localhost:<port>`), không từ Host, khi
-// không bật `trustHostHeader`. Các test dưới giả lập đúng tình huống đó: URL là localhost, còn Host /
-// X-Forwarded-Host là địa chỉ trình duyệt thật sự gọi (IP LAN, reverse proxy).
 describe("proxy: origin của app lấy từ Host / X-Forwarded-Host (nhánh Origin)", () => {
   const LISTEN_URL = "http://localhost:3000/api/tasks";
 
   function runWithHost(headers: Record<string, string>) {
     vi.mocked(getAuthMode).mockReturnValue("configured");
     const request = new NextRequest(LISTEN_URL, { method: "POST", headers });
-    // Chắc rằng NextRequest giữ nguyên header (không tự đặt / bỏ Host) để test thật sự đi qua header.
     expect(request.headers.get("host")).toBe(headers.host ?? null);
     expect(request.headers.get("x-forwarded-host")).toBe(headers["x-forwarded-host"] ?? null);
     expect(request.headers.get("sec-fetch-site")).toBeNull();
@@ -183,7 +175,7 @@ describe("proxy: origin của app lấy từ Host / X-Forwarded-Host (nhánh Ori
     );
   });
 
-  it("Host IPv6 có cổng ([::1]:3000) + Origin cùng IPv6 → cho qua; Origin khác → 403 (T081 RR6)", async () => {
+  it("Host IPv6 có cổng ([::1]:3000) + Origin cùng IPv6 → cho qua; Origin khác → 403", async () => {
     expectPass(runWithHost({ host: "[::1]:3000", origin: "http://[::1]:3000" }));
     await expectCrossOriginRejected(runWithHost({ host: "[::1]:3000", origin: "http://[::1]:4000" }));
     await expectCrossOriginRejected(runWithHost({ host: "[::1]:3000", origin: "http://localhost:3000" }));
@@ -273,7 +265,6 @@ describe("proxy: matcher", () => {
     expect(matches(urlPath)).toBe(false);
   });
 
-  // T090: trình duyệt tải manifest và icon không kèm cookie; qua proxy thì bị chuyển về /login và không cài được.
   it.each(["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png", "/icons/icon.svg"])(
     "%s (manifest / icon PWA) không khớp, nên không bị chuyển về /login",
     (urlPath) => {
@@ -285,7 +276,6 @@ describe("proxy: matcher", () => {
     expect(matches(urlPath)).toBe(true);
   });
 
-  // T081 R9: chỉ `/login` và `/login/…` được bỏ qua, đường dẫn chỉ bắt đầu bằng chữ "login" thì vẫn qua proxy.
   it.each(["/login-x", "/loginfoo", "/login.json", "/favicon-ico"])("%s vẫn khớp (không bị bỏ qua nhầm)", (urlPath) => {
     expect(matches(urlPath)).toBe(true);
   });

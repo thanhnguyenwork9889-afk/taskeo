@@ -7,7 +7,7 @@ import {
   API_WRITE_TIMEOUT_MESSAGE,
   WORKSPACE_WRITE_TIMEOUT_MS,
 } from "@/shared/constants/timeouts";
-import { ACTIVITY_LIST_MAX, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
+import { ACTIVITY_LIST_MAX, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas";
 import {
   createProjectRequest,
   createSpaceRequest,
@@ -31,7 +31,6 @@ import {
   workspaceQueryOptions,
 } from "./workspace-api";
 
-// Hàng dữ liệu như route thật trả: `data` của 4 route GET là mảng trực tiếp; POST / PATCH trả bản ghi.
 const SPACE = {
   id: "s1",
   name: "Marketing",
@@ -77,7 +76,6 @@ function callOf(fetchMock: ReturnType<typeof mockFetch>, index = 0): { url: stri
   return { url: String(url), init: init ?? {} };
 }
 
-/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
 function stubHangingFetch() {
   const fake = vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -186,7 +184,7 @@ describe("workspaceQueryOptions", () => {
     expect(WORKSPACE_STALE_TIME_MS).toBe(60_000);
   });
 
-  it("quay lại tab thì tải lại, trừ khi nơi gọi không cho (T132)", () => {
+  it("quay lại tab thì tải lại, trừ khi nơi gọi không cho", () => {
     expect(workspaceQueryOptions().map((option) => option.refetchOnWindowFocus())).toEqual([true, true, true, true]);
     expect(workspaceQueryOptions(() => false).map((option) => option.refetchOnWindowFocus())).toEqual([false, false, false, false]);
   });
@@ -335,7 +333,7 @@ describe("sendWorkspaceRequest", () => {
   });
 });
 
-describe("hạn chờ (T066)", () => {
+describe("hạn chờ", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -343,7 +341,6 @@ describe("hạn chờ (T066)", () => {
     vi.useRealTimers();
   });
 
-  /** Ghi lại kết cục của `promise` để biết nó đã xong chưa sau mỗi lần đẩy đồng hồ. */
   function track(promise: Promise<unknown>) {
     const outcome: { error?: unknown } = {};
     promise.catch((error: unknown) => {

@@ -148,7 +148,7 @@ describe("attachButtonLabel", () => {
   });
 });
 
-describe("attachOpenErrorMessage — lỗi trước khi gửi gắn (T066)", () => {
+describe("attachOpenErrorMessage — lỗi trước khi gửi gắn", () => {
   it.each([
     ["quá hạn", new CreateDocRequestError("x", 0, API_TIMEOUT_CODE)],
     ["502", new CreateDocRequestError("x", 502)],

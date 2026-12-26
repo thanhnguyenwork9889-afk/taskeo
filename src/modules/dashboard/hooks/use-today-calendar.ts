@@ -3,11 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { deviceTimeZone } from "@/shared/utils/time-zone";
-import type { CalendarDayEvent } from "@/shared/types/types";
+import type { CalendarDayEvent } from "@/shared/types";
 import { todayCalendarQueryOptions } from "../services/today-calendar-query";
 import { todayCalendarViewState, type TodayCalendarViewState } from "../services/today-calendar-state";
 
-export interface TodayCalendarList {
+interface TodayCalendarList {
   state: TodayCalendarViewState;
   events: CalendarDayEvent[];
   error: unknown;
@@ -16,8 +16,8 @@ export interface TodayCalendarList {
 }
 
 /**
- * Sự kiện hôm nay cho thẻ Tổng quan: gọi `GET /api/calendar/today` (chỉ khi configured + đã cấp
- * quyền Calendar) rồi chọn trạng thái hiển thị. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
+ * Sự kiện hôm nay cho thẻ Tổng quan: gọi `GET /api/calendar/today` (chỉ khi configured + đã cấp quyền
+ * Calendar) rồi chọn trạng thái hiển thị. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
  */
 export function useTodayCalendar(): TodayCalendarList {
   const { isDemo, calendarConnected } = useViewer();

@@ -5,11 +5,13 @@ import { AUTH_SESSION_COOKIE_NAMES } from "@/core/auth-cookies";
 import { GOOGLE_PROVIDER, shouldBlockAccountLink } from "@/core/auth/account-link";
 import { DRIVE_NOTICE_CODE, driveNoticeRedirect } from "@/shared/utils/drive-notice";
 
-/** Nơi chuyển về khi người dùng chọn tài khoản Google khác tài khoản đang đăng nhập (`/?drive=wrong-account`). */
+/**
+ * Nơi chuyển về khi người dùng chọn tài khoản Google khác tài khoản đang đăng nhập (`/?drive=wrong-account`).
+ */
 export const WRONG_ACCOUNT_REDIRECT = driveNoticeRedirect(DRIVE_NOTICE_CODE.wrongAccount);
 
 /** Phần `account` của callback `signIn` mà bộ chặn cần. */
-export interface SignInGuardParams {
+interface SignInGuardParams {
   readonly account?: { readonly provider: string; readonly providerAccountId: string } | null;
 }
 
@@ -19,11 +21,8 @@ interface GoogleAccountRow {
 }
 
 /**
- * User của phiên hiện tại, đọc thẳng từ cookie + bảng Session.
- * - Không dùng auth(): @auth/core bắt mọi lỗi adapter và trả null, khiến DB lỗi bị hiểu là
- *   "không có phiên" → cho qua → linkAccount vẫn chạy. Ở đây lỗi DB lan ra.
- * - Không lọc `expires`: Auth.js gắn tài khoản dựa trên phiên mà không kiểm hạn, nên bộ chặn
- *   cũng coi token có trong DB là có phiên.
+ * User của phiên hiện tại, đọc thẳng từ cookie + bảng Session. - Không dùng auth(): @auth/core bắt mọi lỗi
+ * adapter và trả null, khiến DB lỗi bị hiểu là "không có phiên" → cho qua → linkAccount vẫn chạy.
  */
 export async function readSessionUserId(): Promise<string | null> {
   const store = await cookies();
@@ -46,9 +45,8 @@ export function findGoogleAccountsForLink(
 }
 
 /**
- * Callback `signIn` của Auth.js: chạy trước khi ghi DB. Trả WRONG_ACCOUNT_REDIRECT để chặn gắn
- * tài khoản Google thứ hai vào user đang đăng nhập (không ghi gì vào DB); `true` để cho qua.
- * Lỗi truy vấn lan ra → Auth.js báo AccessDenied, không bao giờ thành "cho qua".
+ * Callback `signIn` của Auth.js: chạy trước khi ghi DB. Lỗi truy vấn lan ra → Auth.js báo AccessDenied, không
+ * bao giờ thành "cho qua".
  */
 export async function guardSignIn({ account }: SignInGuardParams): Promise<true | string> {
   if (!account || account.provider !== GOOGLE_PROVIDER) return true;

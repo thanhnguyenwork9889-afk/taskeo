@@ -21,10 +21,7 @@ function withEncryptedTokens(adapter: Adapter): Adapter {
   };
 }
 
-/**
- * Auth.js chỉ ghi bảng Account ở lần đăng nhập đầu (linkAccount). Khi đăng nhập lại với
- * prompt=consent, Google cấp token mới; lưu lại (đã mã hoá) để refresh token không bị cũ.
- */
+/** Auth.js chỉ ghi bảng Account ở lần đăng nhập đầu (linkAccount). */
 async function persistReSignInTokens(account: Account | null, userId: string) {
   const data = buildReSignInTokenUpdate(account, userId);
   if (!account || !data) return;
@@ -49,23 +46,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   session: { strategy: "database" },
   callbacks: {
-    // Chạy trước khi ghi DB: chặn gắn tài khoản Google thứ hai vào user đang đăng nhập (account-link-data.ts).
     signIn: guardSignIn,
-    // Chỉ name/email/image/expires + id; không đưa token, sessionToken hay dữ liệu Account vào phiên (phiên có thể tới client).
     session: sessionWithUserId,
   },
   // `error` cũng về /login: trang lỗi mặc định của Auth.js là tiếng Anh và không có đường quay lại (TC02).
-  // Câu báo theo mã nằm ở modules/auth/services/login-error.ts.
   pages: { signIn: "/login", error: "/login" },
-  // Chỉ thay `error` (auth-logger.ts). Không khai `warn`: bản mặc định chỉ in mã cảnh báo. Không khai
-  // `debug`: Auth.js sẽ gọi nó kể cả khi debug đang tắt, mà tham số debug chứa token.
+  // Chỉ thay `error` (auth-logger.ts). Không khai `debug`: Auth.js sẽ gọi nó kể cả khi debug đang tắt, mà
+  // tham số debug chứa token.
   logger: { error: logAuthError },
-  // Tắt redirect proxy. Phải là "" chứ không bỏ trống: Auth.js sẽ tự đọc AUTH_REDIRECT_PROXY_URL (`??=`),
-  // và một biến còn sót trên môi trường sẽ đưa mã OAuth qua host khác.
+  // Tắt redirect proxy. Phải là "" chứ không bỏ trống: Auth.js sẽ tự đọc AUTH_REDIRECT_PROXY_URL (`??=`), và
+  // một biến còn sót trên môi trường sẽ đưa mã OAuth qua host khác.
   redirectProxyUrl: "",
   providers: [
     Google({
-      // Chỉ scope đăng nhập + offline/consent; lý do xem google-tokens.ts.
       authorization: { params: GOOGLE_AUTHORIZATION_PARAMS },
     }),
   ],

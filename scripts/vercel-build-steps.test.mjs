@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createStepRunner } from "./vercel-build-steps.mjs";
 
-// Ánh xạ bước → hành động của build Vercel (T126 · R11): đi nhầm bước thì build production chạy sai lệnh.
-
 function setup() {
   const deps = {
     runMigrationCheck: vi.fn(() => 0),

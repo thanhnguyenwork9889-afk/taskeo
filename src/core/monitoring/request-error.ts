@@ -1,7 +1,4 @@
-/**
- * Gửi lỗi Next bắt được (`onRequestError`) tới Sentry (T062). Không `server-only`: chạy trong
- * instrumentation của cả Node và Edge.
- */
+/** Gửi lỗi Next bắt được (`onRequestError`) tới Sentry. */
 import * as Sentry from "@sentry/nextjs";
 import type { Instrumentation } from "next";
 import { sentryDsn } from "../env";
@@ -15,11 +12,7 @@ function digestOf(error: unknown): string | undefined {
   return typeof error.digest === "string" ? error.digest : undefined;
 }
 
-/**
- * Không bao giờ reject. Header, cookie, query và hash của request không được đưa cho SDK.
- * `captureRequestError` của SDK chỉ giữ hàm sống khi có `EdgeRuntime`, nên ở đây tự chờ flush: Next
- * `await` hook này ở route handler / action; lỗi render thì không, khi đó `after()` giữ hàm.
- */
+/** Không bao giờ reject. */
 export async function captureServerRequestError(...[error, request, context]: Args): Promise<void> {
   try {
     if (sentryDsn() === null || isReported(error)) return;

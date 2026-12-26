@@ -1,5 +1,5 @@
-// Phần thuần dùng chung server + client cho thẻ Gmail (T096): mã lỗi, liên kết mở Gmail, và đọc số thư chưa đọc từ
-// nhãn INBOX. Không phụ thuộc React / Node.
+// Phần thuần dùng chung server + client cho thẻ Gmail: mã lỗi, liên kết mở Gmail, và đọc số thư chưa đọc từ
+// nhãn INBOX.
 
 /** `error.code` của `GET /api/gmail/unread` khi user chưa cấp `gmail.labels` (hoặc token bị thu hồi). */
 export const GMAIL_NOT_CONNECTED_CODE = "gmail_not_connected";

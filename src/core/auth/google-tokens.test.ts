@@ -11,7 +11,7 @@ import {
   encryptAdapterAccountTokens,
 } from "@/core/auth/google-tokens";
 
-/** Ngữ cảnh AAD mà `google-tokens.ts` phải gắn cho tài khoản Google `g-123` (T086). */
+/** Ngữ cảnh AAD mà `google-tokens.ts` phải gắn cho tài khoản Google `g-123`. */
 const ctx = (column: TokenColumn): TokenContext => ({ userId: "user-1", provider: "google", providerAccountId: "g-123", column });
 
 function adapterAccount(overrides: Partial<AdapterAccount> = {}): AdapterAccount {
@@ -129,7 +129,7 @@ describe("encryptAdapterAccountTokens", () => {
     }
   });
 
-  it("ciphertext của cột này không giải được bằng ngữ cảnh của cột khác hoặc tài khoản khác (T086)", () => {
+  it("ciphertext của cột này không giải được bằng ngữ cảnh của cột khác hoặc tài khoản khác", () => {
     const result = encryptAdapterAccountTokens(adapterAccount());
     expect(() => decrypt(result.access_token as string, ctx("refresh_token"))).toThrow();
     expect(() => decrypt(result.refresh_token as string, { ...ctx("refresh_token"), providerAccountId: "g-999" })).toThrow();

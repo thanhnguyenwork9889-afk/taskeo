@@ -62,7 +62,6 @@ describe("runWithDeadline", () => {
   });
 });
 
-/** `work` treo tới khi signal abort (như một request gaxios). */
 function hang(seen: AbortSignal[] = []) {
   return vi.fn(
     (signal: AbortSignal) =>
@@ -73,7 +72,6 @@ function hang(seen: AbortSignal[] = []) {
   );
 }
 
-/** Ba bước 10 s nối tiếp, mỗi bước qua `runWithDeadline` như service thật. */
 async function threeSteps(works: ReturnType<typeof hang>[]) {
   const outcomes = [];
   for (const work of works) outcomes.push(await runWithDeadline(work, 10_000, "hết hạn"));

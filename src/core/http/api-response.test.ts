@@ -137,7 +137,6 @@ describe("validationError", () => {
 describe("handleUnexpected", () => {
   const SECRET = "Tiêu đề bí mật của nguoi-dung@example.com";
 
-  /** Mọi thứ đã đưa cho console.error, kể cả thuộc tính không liệt kê của Error. */
   function logged(calls: unknown[][]): string {
     return calls
       .flat()

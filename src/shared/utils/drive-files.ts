@@ -1,9 +1,9 @@
-import type { DocKind, DriveFileItem } from "@/shared/types/types";
+import type { DocKind, DriveFileItem } from "@/shared/types";
 import { toDriveFolderName } from "@/shared/utils/drive-folder-name";
-import { DRIVE_FILE_ID_PATTERN, isDriveUrl } from "@/shared/schemas/validation";
+import { DRIVE_FILE_ID_PATTERN, isDriveUrl } from "@/shared/schemas";
 
-// Hàm thuần cho việc liệt kê file Google Drive (T015): dựng chuỗi `q`, ánh xạ file Drive
-// về không gian / dự án theo thư mục cha. Dùng chung cho server và client.
+// Hàm thuần cho việc liệt kê file Google Drive: dựng chuỗi `q`, ánh xạ file Drive về không gian / dự án theo
+// thư mục cha.
 
 /** mimeType Google Drive của từng loại tài liệu. */
 export const DOC_KIND_MIME: Record<DocKind, string> = {
@@ -18,7 +18,7 @@ export const DRIVE_PARENTS_PER_QUERY = 40;
 /** `error.code` của API khi user chưa kết nối Drive / thiếu scope. */
 export const DRIVE_NOT_CONNECTED_CODE = "drive_not_connected";
 
-/** Câu của `error.message` đi kèm mã trên ở mọi route Drive (một nguồn, T126). */
+/** Câu của `error.message` đi kèm mã trên ở mọi route Drive. */
 export const DRIVE_NOT_CONNECTED_MESSAGE = "Bạn chưa kết nối Google Drive";
 
 /** Tên hiển thị khi Drive không trả tên file. */
@@ -36,7 +36,10 @@ export const SHORTCUT_KIND_PROPERTY = "taskeoTargetKind";
 /** `error.code` của API: file đích đã được gắn vào thư mục này. */
 export const ALREADY_ATTACHED_CODE = "already_attached";
 
-/** `error.code` của API: file đích không gắn được (không phải Docs / Sheets / Slides, đã xoá, không truy cập được). */
+/**
+ * `error.code` của API: file đích không gắn được (không phải Docs / Sheets / Slides, đã xoá, không truy cập
+ * được).
+ */
 export const INVALID_TARGET_CODE = "invalid_target";
 
 /** `error.code` của API: server thiếu cấu hình Google Picker. */
@@ -51,16 +54,13 @@ export const DRIVE_SHORTCUT_CREATE_FIELDS = `${DRIVE_FILE_CREATE_FIELDS},shortcu
 /** Trường `files.get` khi đọc file đích trước khi tạo lối tắt. */
 export const DRIVE_TARGET_FIELDS = "id,name,mimeType,trashed,parents";
 
-/**
- * Trường `files.get` khi quy id (file hoặc lối tắt) về file đích lúc gắn file vào công việc (T028).
- * Như `DRIVE_TARGET_FIELDS` nhưng bỏ `parents` (không kiểm thư mục) và thêm thông tin đích của lối tắt.
- */
+/** Trường `files.get` khi quy id (file hoặc lối tắt) về file đích lúc gắn file vào công việc. */
 export const DRIVE_RESOLVE_FIELDS = "id,name,mimeType,trashed,shortcutDetails(targetId,targetMimeType)";
 
-/** Trường `files.get` khi đọc lối tắt trước khi bỏ gắn (T035). */
+/** Trường `files.get` khi đọc lối tắt trước khi bỏ gắn. */
 export const DRIVE_UNLINK_FIELDS = "id,mimeType,parents,trashed";
 
-/** Trường `files.get` khi kiểm file đích của lối tắt còn hay đã xoá (T035). */
+/** Trường `files.get` khi kiểm file đích của lối tắt còn hay đã xoá. */
 export const DRIVE_TARGET_STATE_FIELDS = "id,trashed";
 
 const EDIT_URL_PATH: Record<DocKind, string> = { doc: "document", sheet: "spreadsheets", slide: "presentation" };
@@ -86,8 +86,8 @@ function idFromEditUrl(value: string): string | null {
 }
 
 /**
- * Id file đích của một `DriveFileItem` (T033): file thường → `id`; lối tắt → id trong `url`
- * (server dựng bằng `driveEditUrl`). Không suy được → `null`.
+ * Id file đích của một `DriveFileItem`: file thường → `id`; lối tắt → id trong `url` (server dựng bằng
+ * `driveEditUrl`).
  */
 export function driveTargetId(file: DriveFileItem): string | null {
   if (!file.shortcut) return file.id;
@@ -95,21 +95,21 @@ export function driveTargetId(file: DriveFileItem): string | null {
 }
 
 /** File Drive đọc bằng `DRIVE_UNLINK_FIELDS`. */
-export interface RawUnlinkCandidate {
+interface RawUnlinkCandidate {
   mimeType?: string | null;
   trashed?: boolean | null;
   parents?: readonly string[] | null;
 }
 
-/** Bỏ gắn được (T035): là lối tắt, chưa vào thùng rác và có ít nhất một cha thuộc `allowedParentIds`. */
+/** Bỏ gắn được: là lối tắt, chưa vào thùng rác và có ít nhất một cha thuộc `allowedParentIds`. */
 export function isUnlinkableShortcut(raw: RawUnlinkCandidate, allowedParentIds: ReadonlySet<string>): boolean {
   if (raw.mimeType !== DRIVE_SHORTCUT_MIME || raw.trashed === true) return false;
   return (raw.parents ?? []).some((id) => allowedParentIds.has(id));
 }
 
 /**
- * Đặt `targetMissing: true` cho lối tắt có id đích (`driveTargetId`) trong `missingTargetIds` (T035).
- * Trả mảng mới; item được đặt cờ là bản sao, item khác giữ nguyên; file thường không bao giờ có cờ.
+ * Đặt `targetMissing: true` cho lối tắt có id đích (`driveTargetId`) trong `missingTargetIds`. Trả mảng mới;
+ * item được đặt cờ là bản sao, item khác giữ nguyên; file thường không bao giờ có cờ.
  */
 export function withTargetState(
   items: readonly DriveFileItem[],
@@ -135,10 +135,7 @@ export function docKindFromMime(mime?: string | null): DocKind | null {
   return DOC_KIND_ENTRIES.find(([, value]) => value === mime)?.[0] ?? null;
 }
 
-/**
- * Thoát giá trị đặt trong dấu nháy đơn của chuỗi `q` (Drive API v3).
- * Thoát `\` trước rồi mới tới `'`, để `\` vừa thêm cho `'` không bị nhân đôi.
- */
+/** Thoát giá trị đặt trong dấu nháy đơn của chuỗi `q` (Drive API v3). */
 export function escapeDriveQueryValue(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
@@ -148,8 +145,8 @@ function mimeEquals(mime: string): string {
 }
 
 /**
- * Loại tài liệu, kể cả lối tắt. `q` không lọc được theo `shortcutDetails.targetMimeType`, nên khi có
- * `kind` thì lọc lối tắt qua `appProperties` mà app ghi lúc tạo; nơi gọi vẫn lọc lại theo đích.
+ * Loại tài liệu, kể cả lối tắt. `q` không lọc được theo `shortcutDetails.targetMimeType`, nên khi có `kind`
+ * thì lọc lối tắt qua `appProperties` mà app ghi lúc tạo; nơi gọi vẫn lọc lại theo đích.
  */
 function mimeClause(kind?: DocKind): string {
   if (kind) {
@@ -161,7 +158,10 @@ function mimeClause(kind?: DocKind): string {
   return `(${parts.join(" or ")})`;
 }
 
-/** Chuỗi `q` cho `files.list`: loại tài liệu + chưa vào thùng rác (+ thuộc một trong các thư mục cha, + sửa trước một mốc). */
+/**
+ * Chuỗi `q` cho `files.list`: loại tài liệu + chưa vào thùng rác (+ thuộc một trong các thư mục cha, + sửa
+ * trước một mốc).
+ */
 export function buildDriveFilesQuery({
   kind,
   parentIds = [],
@@ -169,7 +169,7 @@ export function buildDriveFilesQuery({
 }: {
   kind?: DocKind;
   parentIds?: readonly string[];
-  /** Mốc UTC (ISO): chỉ file có `modifiedTime` trước mốc này (con trỏ trang, T084). */
+  /** Mốc UTC (ISO): chỉ file có `modifiedTime` trước mốc này. */
   modifiedBefore?: string;
 }): string {
   const clauses = [mimeClause(kind), "trashed=false"];
@@ -181,13 +181,7 @@ export function buildDriveFilesQuery({
   return clauses.join(" and ");
 }
 
-/**
- * Chuỗi `q` tìm lối tắt (chưa vào thùng rác) tới `targetId`, ở bất kỳ thư mục nào.
- *
- * Cố ý KHÔNG gộp `'<parentId>' in parents`: Drive API trả 400 `Invalid Value` (`reason: "invalid"`,
- * `location: "q"`) khi `shortcutDetails.targetId` đi cùng điều kiện `in parents`. Nơi gọi xin
- * `fields: "files(id,parents)"` rồi tự lọc theo thư mục cha trong code.
- */
+/** Chuỗi `q` tìm lối tắt (chưa vào thùng rác) tới `targetId`, ở bất kỳ thư mục nào. */
 export function buildShortcutLookupQuery(targetId: string): string {
   return [
     mimeEquals(DRIVE_SHORTCUT_MIME),
@@ -212,7 +206,7 @@ export interface FolderOwner {
   projectName: string | null;
 }
 
-export interface FolderProject {
+interface FolderProject {
   id: string;
   name: string;
   driveFolderId: string | null;
@@ -226,7 +220,7 @@ function hasFolder(folderId: string | null): folderId is string {
   return folderId !== null && folderId.trim() !== "";
 }
 
-/** Bảng `driveFolderId` → chủ sở hữu (không gian hoặc dự án). Bỏ qua thư mục chưa có. */
+/** Bảng `driveFolderId` → chủ sở hữu (không gian hoặc dự án). */
 export function buildFolderIndex(spaces: readonly FolderSpace[]): Map<string, FolderOwner> {
   const index = new Map<string, FolderOwner>();
   for (const space of spaces) {
@@ -251,7 +245,7 @@ export interface RawDriveFile {
   shortcutDetails?: { targetId?: string | null; targetMimeType?: string | null } | null;
 }
 
-/** Chỉ giữ các trường đã xin từ Drive (bỏ mọi trường thừa). Không sửa `file`. */
+/** Chỉ giữ các trường đã xin từ Drive (bỏ mọi trường thừa). */
 export function pickRawDriveFile(file: RawDriveFile): RawDriveFile {
   const picked: RawDriveFile = {
     id: file.id,
@@ -272,7 +266,9 @@ interface ResolvedTarget {
   shortcut: boolean;
 }
 
-/** Loại + URL mở file: lối tắt theo file đích (`null` nếu đích không phải 3 loại), file thường theo chính nó. */
+/**
+ * Loại + URL mở file: lối tắt theo file đích (`null` nếu đích không phải 3 loại), file thường theo chính nó.
+ */
 function resolveTarget(raw: RawDriveFile): ResolvedTarget | null {
   if (raw.mimeType === DRIVE_SHORTCUT_MIME) {
     const kind = docKindFromMime(raw.shortcutDetails?.targetMimeType);
@@ -293,9 +289,8 @@ function findOwner(parents: readonly string[], index: ReadonlyMap<string, Folder
 }
 
 /**
- * File Drive → bản ghi phía client. `null` khi thiếu `id` / `modifiedTime` (không xếp được theo
- * thời gian), mimeType lạ (lối tắt: đích không phải 3 loại), hoặc không nằm trong thư mục nào của
- * user. URL không phải Drive → `null`. Lối tắt mở file đích (dựng từ `targetId`, không dùng `webViewLink`).
+ * File Drive → bản ghi phía client. `null` khi thiếu `id` / `modifiedTime` (không xếp được theo thời gian),
+ * mimeType lạ (lối tắt: đích không phải 3 loại), hoặc không nằm trong thư mục nào của user.
  */
 export function toDriveFileItem(raw: RawDriveFile, index: ReadonlyMap<string, FolderOwner>): DriveFileItem | null {
   const target = resolveTarget(raw);
@@ -315,7 +310,9 @@ function isNullableString(value: unknown): boolean {
   return value === null || typeof value === "string";
 }
 
-/** Kiểm hình dạng `DriveFileItem` nhận từ API (client dùng chung). `url` phải null hoặc liên kết Drive HTTPS. */
+/**
+ * Kiểm hình dạng `DriveFileItem` nhận từ API (client dùng chung). `url` phải null hoặc liên kết Drive HTTPS.
+ */
 export function isDriveFileItem(value: unknown): value is DriveFileItem {
   if (!isRecord(value)) return false;
   const { id, name, kind, url, modifiedAt, spaceId, projectId, spaceName, projectName, shortcut, targetMissing } =

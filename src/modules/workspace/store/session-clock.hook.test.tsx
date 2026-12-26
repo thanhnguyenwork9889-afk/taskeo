@@ -17,7 +17,6 @@ it("máy ngủ qua đêm (hẹn giờ chưa nổ) → quay lại tab thì sang n
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
   expect(result.current).toBe(first);
 
-  // `setSystemTime` đổi giờ mà không cho hẹn giờ chạy, như lúc máy ngủ.
   vi.setSystemTime(new Date(2026, 11, 27, 8, 0));
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
   expect(result.current && toISODate(result.current)).toBe("2026-12-27");

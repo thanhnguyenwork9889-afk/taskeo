@@ -1,5 +1,4 @@
-// Hằng và mã lỗi của công việc mà API route cần đọc **tĩnh**. Để ở shared/ vì import tĩnh từ
-// `@/modules/tasks/server` sẽ nạp cả code Prisma, kể cả ở chế độ demo.
+// Hằng và mã lỗi của công việc mà API route cần đọc tĩnh.
 
 /** Mã lỗi 409: công việc chưa có hạn chót nên không bật lịch được. */
 export const NO_DUE_DATE_CODE = "no_due_date";

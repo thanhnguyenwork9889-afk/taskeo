@@ -3,20 +3,14 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DRIVE_FILE_COUNTS_QUERY_KEY } from "@/shared/constants/query-keys";
-import type { WorkspaceState } from "@/shared/types/types";
+import type { WorkspaceState } from "@/shared/types";
 import { ApiWorkspaceProvider } from "./workspace-api-provider";
 import type { WorkspaceActions, WorkspaceCapabilities } from "./workspace-context";
 import { DemoWorkspaceProvider } from "./demo-workspace-provider";
 import { demoWorkspaceActions, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "./workspace-store";
 
-// Hook test của lớp workspace (T029 · P4). Tên `.hook.test.tsx` để không trùng tên gốc với một
-// `.test.ts` sau này (bẫy thứ tự ưu tiên đuôi file, docs/07 "Hai tầng test").
-//
-// Store demo là state **cấp module**: nạp localStorage một lần ở lần đọc đầu tiên rồi giữ trong
-// bộ nhớ suốt file. Vì vậy localStorage được gieo ở `beforeAll`, trước bất kỳ render nào; các ca
-// API không bao giờ chạm store demo (fallback của `useWorkspace` tắt khi có provider).
-// Đường lỗi chỉ dùng 401 / 403 / 409: query đặt `retry: shouldRetryApiQuery` ở từng query nên
-// 5xx sẽ bị thử lại và test chập chờn.
+// Tên `.hook.test.tsx` để không trùng tên gốc với một `.test.ts` sau này (bẫy thứ tự ưu tiên đuôi file,
+// docs/07 "Hai tầng test").
 
 const STORAGE_KEY = "workspace-next:v1";
 
@@ -72,7 +66,6 @@ function json(body: unknown, status = 200): Response {
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response> | undefined;
 
-/** Server giả: 4 route GET đọc từ `db` (đổi được giữa chừng); `handler` xử lý request ghi. */
 function fakeServer(handler: Handler = () => undefined) {
   const db = {
     spaces: [SPACE] as unknown[],
@@ -108,7 +101,6 @@ interface Captured {
   capabilities: WorkspaceCapabilities | null;
 }
 
-/** Hiện state ra DOM và giữ lại actions để test gọi (qua effect: lint cấm sửa prop lúc render). */
 function Probe({ captured }: { captured: Captured }) {
   const state = useWorkspace();
   const actions = useWorkspaceActions();
@@ -373,7 +365,7 @@ describe("ApiWorkspaceProvider: ghi", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it.each(["space", "project"] as const)("tạo %s → số file Drive được tải lại, không giữ thao tác tạo chờ (T130)", async (kind) => {
+  it.each(["space", "project"] as const)("tạo %s → số file Drive được tải lại, không giữ thao tác tạo chờ", async (kind) => {
     const created = kind === "space" ? { ...SPACE, id: "s2", name: "Mới" } : { ...PROJECT, id: "p2", name: "Mới" };
     const { captured, client } = renderApi({
       handler: (_url, init) => (init.method === "POST" ? json({ data: created, error: null }, 201) : undefined),
@@ -384,7 +376,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     const stop = observer.subscribe(() => {});
     await waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
 
-    // Lượt tải lại số đếm treo mãi mà thao tác tạo vẫn xong.
     await act(async () => {
       const actions = actionsOf(captured);
       const result = await (kind === "space" ? actions.createSpace({ name: "Mới" }) : actions.createProject("s1", "Mới"));
@@ -395,7 +386,7 @@ describe("ApiWorkspaceProvider: ghi", () => {
     stop();
   });
 
-  it("tạo không gian khi số file Drive còn tải lần đầu → bỏ lượt cũ, tải lại (T130 · R1)", async () => {
+  it("tạo không gian khi số file Drive còn tải lần đầu → bỏ lượt cũ, tải lại", async () => {
     const { captured, client } = renderApi({
       handler: (_url, init) => (init.method === "POST" ? json({ data: { ...SPACE, id: "s2" }, error: null }, 201) : undefined),
     });
@@ -445,7 +436,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     expect(onError).toHaveBeenCalledWith("Tên dự án đã tồn tại");
     expect(onUnauthorized).not.toHaveBeenCalled();
     await waitFor(() => expect(calls("GET", "/api/projects")).toHaveLength(2));
-    // Bản lạc quan ("Trùng") bị thay bằng dữ liệu server sau khi invalidate.
     expect(await screen.findByText("project:Ra mắt")).toBeInTheDocument();
     expect(screen.queryByText("project:Trùng")).not.toBeInTheDocument();
   });
@@ -483,7 +473,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     });
 
     // PATCH còn treo (chưa gọi `resolvePatch`), nên DONE ở đây chỉ có thể là bản lạc quan.
-    // `findBy`, không `getBy`: notifyManager của TanStack đẩy cập nhật qua `setTimeout(0)`, `act` không xả.
     expect(await screen.findByText("task:Viết kế hoạch:DONE")).toBeInTheDocument();
     await waitFor(() => expect(calls("PATCH", "/api/tasks/t1")).toHaveLength(1));
     expect(calls("GET", "/api/tasks")).toHaveLength(1);
@@ -556,7 +545,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     await act(async () => {
       second = actionsOf(captured).setTaskStatus("t1", "IN_PROGRESS");
     });
-    // Bản lạc quan áp ngay, nhưng PATCH thứ hai chưa được gửi khi PATCH đầu còn treo (R18).
     expect(await screen.findByText("task:Viết kế hoạch:IN_PROGRESS")).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls("PATCH", "/api/tasks/t1")).toHaveLength(1);
@@ -651,7 +639,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     expect(calls("PATCH", "/api/tasks/t1")).toHaveLength(0);
     expect(calls("GET", "/api/tasks")).toHaveLength(2);
 
-    // Bộ đếm không kẹt ở 1: lần ghi sau invalidate ngay khi xong.
     db.tasks = [{ ...TASK, status: "DONE" }];
     await act(async () => {
       result = await actionsOf(captured).setTaskStatus("t1", "DONE");
@@ -717,7 +704,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     const [, init] = calls("PUT", "/api/tasks/t1/calendar")[0];
     expect(init?.body).toBeUndefined();
     expect(new Headers(init?.headers).has("Content-Type")).toBe(false);
-    // Công tắc theo server: PUT còn treo thì cache chưa đổi.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByText("calendar:t1:false")).toBeInTheDocument();
 
@@ -796,7 +782,6 @@ describe("ApiWorkspaceProvider: ghi", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls("PUT", "/api/tasks/t1/calendar")).toHaveLength(0);
 
-    // PUT chạy ngay sau khi PATCH trả về: server lúc đó đã có cả hạn chót lẫn sự kiện.
     db.tasks = [enabled];
     await act(async () => {
       patchResolvers[0](json({ data: { ...TASK, dueDate: "2026-12-20" }, error: null }));

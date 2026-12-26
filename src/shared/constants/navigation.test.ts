@@ -9,7 +9,7 @@ const item = (href: string) => {
 };
 
 describe("NAV_ITEMS", () => {
-  it("mục không lọc của /docs dùng nhãn trong labels.ts (T074)", () => {
+  it("mục không lọc của /docs dùng nhãn trong labels.ts", () => {
     expect(item("/docs").label).toBe(DOCS_LIBRARY_LABEL);
   });
 });

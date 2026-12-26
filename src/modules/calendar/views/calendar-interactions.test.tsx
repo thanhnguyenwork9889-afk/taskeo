@@ -3,9 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { renderSuspendedInShell } from "@/test/render";
 import { CalendarView } from "./calendar-view";
 
-// Tương tác của trang Lịch (T087): chip sự kiện mở Google Calendar, `+N` mở cách xem theo ngày,
-// và chính cách xem theo ngày. `RENDER_NOW` = 2026-12-01 (xem `renderSuspendedInShell`).
-
 const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", async () => {
   const { nextNavigationMock } = await import("@/test/next-navigation");
@@ -108,7 +105,7 @@ describe("+N và cách xem theo ngày", () => {
     stubEvents([]);
     await renderSuspendedInShell(<CalendarView />, CONNECTED);
 
-    // `findByText` ném lỗi khi câu này hiện hai lần (T130 · lỗi 4).
+    // `findByText` ném lỗi khi câu này hiện hai lần.
     expect(await screen.findByText("Không có sự kiện nào trong ngày này.")).toBeInTheDocument();
     const steps = screen.getByRole("navigation", { name: "Đổi cửa sổ lịch" });
     expect(within(steps).getByRole("link", { name: "Ngày trước" })).toHaveAttribute("href", "/calendar?view=day&date=2026-11-30");

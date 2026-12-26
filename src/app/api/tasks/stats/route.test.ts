@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TaskStats } from "@/shared/types/types";
+import type { TaskStats } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),

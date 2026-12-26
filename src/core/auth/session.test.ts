@@ -114,8 +114,6 @@ describe("getViewer", () => {
     expect(mocks.auth).not.toHaveBeenCalled();
   });
 
-  // auth() tạo CSRF token bằng crypto.getRandomValues() khi chưa có cookie; với cacheComponents
-  // giá trị ngẫu nhiên phải nằm sau connection(), nếu không prerender báo blocking-prerender-crypto.
   it("awaits connection() before calling auth in configured mode", async () => {
     mocks.getAuthMode.mockReturnValue("configured");
     const order: string[] = [];

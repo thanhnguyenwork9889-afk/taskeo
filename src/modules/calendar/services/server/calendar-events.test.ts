@@ -7,7 +7,7 @@ import {
   RANGE_EVENTS_PAGE_SIZE,
   TODAY_EVENTS_LIMIT,
 } from "@/shared/utils/calendar-events";
-import type { CalendarEvent, CalendarRangeEvent } from "@/shared/types/types";
+import type { CalendarEvent, CalendarRangeEvent } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   hasGoogleScope: vi.fn(),
@@ -41,7 +41,6 @@ const WINDOW: TodayEventsWindow = {
   timeMax: "2026-12-01T17:00:00Z",
 };
 
-/** Dữ liệu thô kiểu Google: đảo thứ tự, có sự kiện cả ngày và một sự kiện đã huỷ. */
 const RAW_ITEMS = [
   {
     id: "evt-chieu",
@@ -66,12 +65,6 @@ const RAW_ITEMS = [
   { id: "evt-huy", status: "cancelled", start: { dateTime: "2026-12-01T01:00:00Z" } },
 ];
 
-/**
- * Kỳ vọng viết tay cho `RAW_ITEMS` (cố tình **không** gọi lại `toTodayCalendarEvents`, nếu không
- * lỗi map / sắp xếp trong `getTodayCalendarEvents` sẽ tự khớp với chính nó):
- * sự kiện cả ngày lên trước, phần còn lại theo giờ bắt đầu, sự kiện `cancelled` bị bỏ.
- * Giờ là HH:mm theo `WINDOW.timeZone` (UTC+7); màu lấy theo `colorId` (7 = Peacock), vắng thì màu brand.
- */
 const EXPECTED_EVENTS: CalendarEvent[] = [
   {
     id: "evt-ca-ngay",
@@ -115,7 +108,6 @@ function fakeDeps(calendar: CalendarEventsClient, overrides: Partial<CalendarEve
   return { deps, hasCalendarScope, getCalendar };
 }
 
-/** Promise treo mãi, đúng kiểu trả về của `events.list`. */
 function neverResolves(): Promise<EventsListResult> {
   return new Promise<EventsListResult>(() => {});
 }
@@ -143,10 +135,6 @@ function fakeGaxiosError(status: number) {
   });
 }
 
-/**
- * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
- * 400 + `response.data.error = "invalid_grant"` (T026).
- */
 function fakeRevokedError() {
   const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
   return Object.assign(error, {
@@ -175,7 +163,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Đúng một dòng log, đúng thông báo, chỉ các trường an toàn, và tuyệt đối không có token / URL. */
 function expectSafeLog(expectedMessage: string, expected: Record<string, unknown>) {
   expect(errorSpy).toHaveBeenCalledTimes(1);
   const [message, fields] = errorSpy.mock.calls[0] as [string, Record<string, unknown>];
@@ -358,7 +345,6 @@ describe("getTodayCalendarEvents", () => {
     expect(signal?.aborted).toBe(true);
     expect(signal?.reason).toMatchObject({ name: "TimeoutError" });
 
-    // Kết quả muộn bị bỏ qua: không đổi kết quả, không log thêm.
     late.resolve({ data: { items: RAW_ITEMS } });
     await vi.advanceTimersByTimeAsync(0);
     expectSafeSingleLog({ userId: USER, error: "TimeoutError" });
@@ -396,17 +382,12 @@ describe("getTodayCalendarEvents", () => {
   });
 });
 
-/**
- * Cửa sổ rộng 42 ngày (trần `CALENDAR_RANGE_MAX_DAYS`, đúng lưới tháng 11/2026):
- * 26/10/2026 → 06/12/2026 theo giờ VN (UTC+7), nên `timeMax` là 00:00 ngày 07/12 địa phương.
- */
 const RANGE_WINDOW: CalendarWindow = {
   timeZone: "Asia/Ho_Chi_Minh",
   timeMin: "2026-10-25T17:00:00Z",
   timeMax: "2026-12-06T17:00:00Z",
 };
 
-/** Một sự kiện cả ngày kéo dài nhiều ngày (`end.date` exclusive) và một sự kiện có giờ. */
 const RANGE_RAW_ITEMS = [
   {
     id: "evt-hop",
@@ -425,10 +406,6 @@ const RANGE_RAW_ITEMS = [
   },
 ];
 
-/**
- * Kỳ vọng viết tay cho `RANGE_RAW_ITEMS` (không gọi lại `toRangeCalendarEvents`):
- * cả ngày lên trước, giờ theo UTC+7, `endDate` đã quy về inclusive.
- */
 const RANGE_EXPECTED: CalendarRangeEvent[] = [
   {
     id: "evt-nghi",
@@ -605,7 +582,6 @@ describe("getCalendarEventsInRange", () => {
 
     await expect(getCalendarEventsInRange(USER, RANGE_WINDOW, deps)).resolves.toEqual({ status: "error" });
     expect(errorSpy).toHaveBeenCalledTimes(1);
-    // Từng đối số một: không chỉ dòng thông báo mà cả object trường kèm theo.
     const loggedArgs: unknown[] = errorSpy.mock.calls.flat();
     for (const arg of loggedArgs) {
       const text = typeof arg === "string" ? arg : JSON.stringify(arg);
@@ -644,7 +620,6 @@ describe("getCalendarEventsInRange", () => {
     expect(signal?.reason).toMatchObject({ name: "TimeoutError" });
     expect(vi.getTimerCount()).toBe(0);
 
-    // Kết quả muộn bị bỏ qua: không đổi kết quả, không log thêm.
     late.resolve({ data: { items: RANGE_RAW_ITEMS } });
     await vi.advanceTimersByTimeAsync(0);
     expectSafeLog(RANGE_LOG_MESSAGE, { userId: USER, error: "TimeoutError" });
@@ -686,20 +661,17 @@ describe("getCalendarEventsInRange", () => {
   });
 });
 
-/** Sự kiện có giờ (30 phút) bắt đầu `startIso`, nằm trong `RANGE_WINDOW`. */
 function timedItem(id: string, startIso: string) {
   const end = new Date(Date.parse(startIso) + 30 * 60_000).toISOString();
   return { id, summary: id, start: { dateTime: startIso }, end: { dateTime: end } };
 }
 
-/** Một trang phản hồi `events.list`; `nextPageToken` vắng khi không truyền (có thể sai kiểu). */
 function page(items: unknown, nextPageToken?: unknown): EventsListResult {
   const data: Record<string, unknown> = { items };
   if (nextPageToken !== undefined) data.nextPageToken = nextPageToken;
   return { data } as EventsListResult;
 }
 
-/** `count` sự kiện có giờ liên tiếp (cách 1 phút) từ `baseMs`, id `${prefix}-${i}`. */
 function manyItems(prefix: string, count: number, baseMs: number) {
   return Array.from({ length: count }, (_, i) =>
     timedItem(`${prefix}-${i}`, new Date(baseMs + i * 60_000).toISOString()),
@@ -717,14 +689,12 @@ function eventIds(result: Awaited<ReturnType<typeof getCalendarEventsInRange>>) 
 const P1 = timedItem("p1", "2026-11-02T02:00:00Z");
 const P2 = timedItem("p2", "2026-11-20T02:00:00Z");
 
-describe("getCalendarEventsInRange · phân trang (T038)", () => {
+describe("getCalendarEventsInRange · phân trang", () => {
   it("AC1 · 3 trang A → B → hết: đúng pageToken, tham số khác giữ nguyên, cùng signal, gộp đủ", async () => {
     const { calendar, list } = fakeCalendar();
     list
       .mockResolvedValueOnce(page([P1], "tok-A"))
       .mockResolvedValueOnce(page([P2], "tok-B"))
-      // Trang cuối có sự kiện cả ngày sớm hơn mọi trang trước: chỉ lên đầu nếu `toEvents` chạy
-      // một lần trên mảng đã gộp (map từng trang rồi nối thì thứ tự theo trang).
       .mockResolvedValueOnce(
         page([
           timedItem("p3", "2026-12-01T02:00:00Z"),
@@ -829,7 +799,6 @@ describe("getCalendarEventsInRange · phân trang (T038)", () => {
     let n = 0;
     list.mockImplementation(async () => {
       n += 1;
-      // Trang 8 (đã gửi `tok-7`) trả lại `tok-7`.
       const next = `tok-${Math.min(n, RANGE_EVENTS_MAX_PAGES - 1)}`;
       return page([timedItem(`p${n}`, `2026-11-0${n}T02:00:00Z`)], next);
     });
@@ -984,7 +953,7 @@ describe("defaultDeps", () => {
   });
 });
 
-describe("request bị client bỏ (T066)", () => {
+describe("request bị client bỏ", () => {
   it("getTodayCalendarEvents: abort → error, không log", async () => {
     const { calendar, list } = fakeCalendar();
     list.mockReturnValue(neverResolves());

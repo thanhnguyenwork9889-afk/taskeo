@@ -11,10 +11,10 @@ import type { AttachPhase } from "./picker-state";
 
 export { PICKER_INVALID_MESSAGE, type AttachPhase } from "./picker-state";
 
-// Logic thuần cho hộp thoại "Gắn file từ Drive" ở chế độ configured (T018). Tách khỏi component để test không cần jsdom.
+// Logic thuần cho hộp thoại "Gắn file từ Drive" ở chế độ configured.
 
 export type AttachDialogState = CreateDocDialogState;
-export type AttachDialogStateInput = CreateDocDialogStateInput;
+type AttachDialogStateInput = CreateDocDialogStateInput;
 
 /** Cùng luật với hộp thoại tạo tài liệu: chưa kết nối → `connect`, còn lại theo số không gian. */
 export function attachDialogState(input: AttachDialogStateInput): AttachDialogState {
@@ -77,10 +77,7 @@ export function isAttachBusy(phase: AttachPhase): boolean {
   return phase !== "idle";
 }
 
-/**
- * Cho Esc / bấm ngoài / Hủy đóng hộp thoại không. `loading` đóng được (hủy lượt, bỏ kết quả nạp); `picking`
- * thì Picker là iframe đè lên Modal, `attaching` thì yêu cầu đã gửi → không đóng.
- */
+/** Cho Esc / bấm ngoài / Hủy đóng hộp thoại không. */
 export function canDismissAttach(phase: AttachPhase): boolean {
   return phase === "idle" || phase === "loading";
 }

@@ -2,13 +2,10 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/shared/types/types";
+import type { Project } from "@/shared/types";
 import { API_PROJECT, apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
 import { renderInShell } from "@/test/render";
 import { ProjectEditDialog } from "./project-edit-dialog";
-
-// Sửa dự án ở chế độ configured (T029 · R10, R11): lỗi API định tuyến theo `status`, không so câu chữ.
-// 409 trùng tên → gắn vào ô Tên (thêm vào toast của provider); lỗi API khác → chỉ toast.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -59,7 +56,7 @@ describe("ProjectEditDialog · configured", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("dữ liệu tải lại khi hộp thoại đang mở → chỉ gửi trường đã sửa, không ghi đè bản mới (T132)", async () => {
+  it("dữ liệu tải lại khi hộp thoại đang mở → chỉ gửi trường đã sửa, không ghi đè bản mới", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init) =>
       url === "/api/projects/p1" && init.method === "PATCH" ? json({ data: API_PROJECT, error: null }) : undefined,

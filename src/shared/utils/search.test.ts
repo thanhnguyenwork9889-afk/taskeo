@@ -15,20 +15,13 @@ import {
   type SearchGroupId,
 } from "./search";
 
-// Lõi thuần của hộp thoại tìm kiếm Ctrl+K (T023 · P1). Hai luật dễ sai nhất được ghim ở đây:
-//   - từ khoá rỗng → **không** kết quả nào (ngược `matchesQuery` vốn trả `true` khi rỗng; nếu
-//     không palette sẽ đổ cả workspace ra màn hình);
-//   - thứ tự trong nhóm là thứ tự **toàn phần** (tier → title → id) nên không phụ thuộc thứ tự
-//     mảng đầu vào.
-// Test tránh khẳng định thứ tự giữa hai tên chỉ khác dấu: `localeCompare(..., "vi")` phụ thuộc
-// phiên bản ICU của Node.
+// Test tránh khẳng định thứ tự giữa hai tên chỉ khác dấu: `localeCompare(..., "vi")` phụ thuộc phiên bản ICU
+// của Node.
 
-/** Cách chuẩn hoá cũ (T023: chỉ trim + hạ chữ thường, không bỏ dấu), giữ lại để so sánh. */
 function legacyNormalize(value: string): string {
   return value.trim().toLocaleLowerCase("vi");
 }
 
-/** Bỏ dấu độc lập với bản cài đặt: để đối chiếu với `normalizeSearchText`. */
 function stripMarks(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
@@ -49,7 +42,6 @@ function entry(fields: {
   };
 }
 
-/** Xáo trộn tất định (không dùng `Math.random`) để test không mong manh. */
 function shuffled<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -64,7 +56,7 @@ function idsOf(groups: readonly { group: SearchGroupId; items: SearchEntry[] }[]
 }
 
 describe("normalizeSearchText", () => {
-  it("cắt khoảng trắng hai đầu, hạ chữ thường và bỏ dấu tiếng Việt (T058 F1)", () => {
+  it("cắt khoảng trắng hai đầu, hạ chữ thường và bỏ dấu tiếng Việt", () => {
     expect(normalizeSearchText("  Ra Mắt  ")).toBe("ra mat");
     expect(normalizeSearchText("HỌP")).toBe("hop");
     expect(normalizeSearchText("Đặng ĐỨC")).toBe("dang duc");
@@ -93,7 +85,6 @@ describe("normalizeSearchText", () => {
   });
 
   it("chỉ bỏ dấu phạm vi Latin / tiếng Việt: Cyrillic và Nhật giữ nguyên dấu", () => {
-    // "й" = и + U+0306, "が" = か + U+3099: không thuộc khối Combining Diacritical Marks U+0300–U+036F.
     expect(normalizeSearchText("Й")).toBe("й".normalize("NFD"));
     expect(normalizeSearchText("й")).not.toBe("и");
     expect(normalizeSearchText("が")).toBe("が".normalize("NFD"));
@@ -102,7 +93,7 @@ describe("normalizeSearchText", () => {
   });
 });
 
-describe("tìm không dấu (T058 F1)", () => {
+describe("tìm không dấu", () => {
   it("matchesQuery: gõ không dấu khớp chữ có dấu và ngược lại", () => {
     expect(matchesQuery("cong viec", "Công việc")).toBe(true);
     expect(matchesQuery("lo trinh", "Lộ trình")).toBe(true);
@@ -136,10 +127,7 @@ describe("tìm không dấu (T058 F1)", () => {
   });
 });
 
-// `matchesQuery` lọc danh sách của **trang đang mở** (9 file feature gọi nó qua re-export ở
-// `shared/components/layout/ui-context.tsx`). Luật của nó **trái ngược** `searchEntries` một cách có chủ
-// ý: từ khoá rỗng → `true` ("chưa lọc gì thì hiện hết"), còn `searchEntries` trả 0 kết quả (hộp
-// thoại Ctrl+K không được đổ cả workspace ra màn hình). Đừng "sửa" cho giống nhau.
+// Đừng "sửa" cho giống nhau.
 describe("matchesQuery", () => {
   it.each([
     ["rỗng", ""],
@@ -186,8 +174,6 @@ describe("matchesQuery", () => {
   });
 });
 
-// `matchesQuery` chạy mỗi lần render / gõ phím trên mô tả tới 5000 ký tự × 1000 dự án, nên chuẩn hoá
-// field đi qua một cache CÓ TRẦN (số mục + độ dài tối đa của chuỗi được giữ).
 describe("matchesQuery · cache có trần", () => {
   it("kết quả khớp không đổi dù field đã nằm trong cache", () => {
     const field = "Kế hoạch Lộ trình quý";
@@ -197,7 +183,7 @@ describe("matchesQuery · cache có trần", () => {
     }
   });
 
-  it("cache là LRU: mục vừa dùng lại không bị đẩy trước mục cũ hơn (T129 M2)", () => {
+  it("cache là LRU: mục vừa dùng lại không bị đẩy trước mục cũ hơn", () => {
     const hot = "Mục được dùng đi dùng lại";
     matchesQuery("x", hot);
     for (let index = 0; index < MATCH_CACHE_MAX_ENTRIES * 2; index += 1) {
@@ -208,7 +194,7 @@ describe("matchesQuery · cache có trần", () => {
     expect(matchCacheHas("Mục lạnh số 0")).toBe(false);
   });
 
-  it("khoá cache đã trim: biến thể khoảng trắng dùng chung một mục (T129 L3)", () => {
+  it("khoá cache đã trim: biến thể khoảng trắng dùng chung một mục", () => {
     const before = matchCacheSize();
     matchesQuery("x", "  Trim chung khoá A  ");
     matchesQuery("x", "Trim chung khoá A");
@@ -217,8 +203,6 @@ describe("matchesQuery · cache có trần", () => {
     expect(matchCacheHas("Trim chung khoá A")).toBe(true);
   });
 
-  // Chỉ chứng minh trần số mục (size đúng bằng trần sau khi nạp gấp đôi), KHÔNG chứng minh thứ tự
-  // đẩy mục cũ: kết quả khớp luôn được tính lại nên không dò được mục nào bị bỏ nếu không export thêm.
   it("số mục không bao giờ vượt trần", () => {
     for (let index = 0; index < MATCH_CACHE_MAX_ENTRIES * 2; index += 1) {
       matchesQuery("x", `Công việc số ${index}`);
@@ -228,8 +212,6 @@ describe("matchesQuery · cache có trần", () => {
     expect(matchesQuery("cong viec so 0", "Công việc số 0")).toBe(true);
   });
 
-  // Trần tổng ký tự (4_000_000, không export): 900 field × 5000 ký tự = 4,5·10⁶ > trần trong khi
-  // 900 mục < MATCH_CACHE_MAX_ENTRIES, nên chỉ nhánh trần ký tự mới có thể đẩy mục ra (còn ≤ 800).
   it("tổng ký tự vượt trần thì cache bỏ bớt mục dù chưa chạm trần số mục", () => {
     const fieldCount = 900;
     expect(fieldCount).toBeLessThan(MATCH_CACHE_MAX_ENTRIES);
@@ -442,10 +424,7 @@ describe("searchEntries", () => {
   });
 });
 
-// `searchEntries` nhớ bản đã chuẩn hoá của mỗi entry trong một `WeakMap` theo chính object entry
-// (bên gọi `useMemo` mảng entries nên qua các lần gõ vẫn là cùng object). Khoá là object → bản ghi
-// tự biến mất cùng entry, cache không bao giờ phình. Các test dưới giữ cho bộ nhớ đó không bao giờ
-// trả nhầm giữa hai từ khoá hay giữ lại nội dung cũ.
+// Khoá là object → bản ghi tự biến mất cùng entry, cache không bao giờ phình.
 describe("searchEntries · nhớ bản chuẩn hoá giữa các lần gõ", () => {
   it("cùng một mảng entries, nhiều từ khoá khác nhau → mỗi lần vẫn đúng", () => {
     const entries = [
@@ -453,7 +432,6 @@ describe("searchEntries · nhớ bản chuẩn hoá giữa các lần gõ", () =
       entry({ id: "t2", title: "Ra mắt sản phẩm", subtitle: "cần họp trước" }),
       entry({ id: "p1", title: "Dự án HỌP nội bộ", group: "project" }),
     ];
-    // Gõ dần từng ký tự rồi xoá bớt: cùng object entries đi qua nhiều từ khoá liên tiếp.
     expect(idsOf(searchEntries("h", entries), "task")).toEqual(["t1", "t2"]);
     expect(idsOf(searchEntries("họp", entries), "task")).toEqual(["t1", "t2"]);
     expect(idsOf(searchEntries("họp", entries), "project")).toEqual(["p1"]);
@@ -480,7 +458,6 @@ describe("searchEntries · nhớ bản chuẩn hoá giữa các lần gõ", () =
     const fresh = entry({ id: "t1", title: "Ra mắt sản phẩm" });
     expect(idsOf(searchEntries("ra mắt", [fresh]), "task")).toEqual(["t1"]);
     expect(idsOf(searchEntries("họp", [fresh]), "task")).toEqual([]);
-    // Object cũ vẫn khớp từ khoá cũ: hai bản ghi rời nhau, không ghi đè lẫn nhau.
     expect(idsOf(searchEntries("họp", [stale]), "task")).toEqual(["t1"]);
   });
 
@@ -518,9 +495,8 @@ describe("flattenSearchHits", () => {
   });
 });
 
-describe("bỏ dấu và xếp hạng đúng dấu (T129)", () => {
+describe("bỏ dấu và xếp hạng đúng dấu", () => {
   it("L4: dấu kết hợp ngoài U+0300–U+036F sau chữ Latin cũng bị bỏ", () => {
-    // U+1DC4 (Combining Macron-Acute) và U+20D0 (Combining Left Harpoon Above) sau chữ Latin.
     expect(normalizeSearchText("a\u1dc4")).toBe("a");
     expect(normalizeSearchText("e\u20d0")).toBe("e");
     // Chữ không phải Latin giữ nguyên dấu (й không thành и; kết quả ở dạng NFD).

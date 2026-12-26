@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import {
   CreateDocRequestError,
   buildCreateFileBody,

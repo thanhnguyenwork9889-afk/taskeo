@@ -46,11 +46,9 @@ function record(overrides: Partial<SpaceRecord> = {}): SpaceRecord {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // Mặc định Drive không tạo được thư mục (chưa kết nối / thiếu scope).
   provisionSpaceFolder.mockResolvedValue(null);
   renameDriveFolder.mockResolvedValue(undefined);
   detachDriveFolder.mockResolvedValue(undefined);
-  // Mặc định chạy việc nền ngay (như `after()` ngoài request scope) để thấy được lời gọi Drive.
   keepAliveAfterResponse.mockImplementation(async (task: () => Promise<void>) => task());
 });
 
@@ -268,7 +266,6 @@ describe("updateSpace", () => {
     expect(args.where).toEqual({ id: "s1", userId: USER });
     expect(args.data).toEqual({ name: "Đổi tên" });
     expect(Object.keys(args.data)).toEqual(["name"]);
-    // Một lần đọc tên cũ + một update; không đọc lại sau update.
     expect(space.findFirst).toHaveBeenCalledTimes(1);
     expect(space.findFirst.mock.calls[0][0].where).toEqual({ id: "s1", userId: USER });
     expect(space.updateMany).not.toHaveBeenCalled();
@@ -356,7 +353,7 @@ describe("updateSpace · thư mục Drive", () => {
     expect(renameDriveFolder).not.toHaveBeenCalled();
   });
 
-  it("id của người khác (P2025) → null, không rename", async () => {
+  it("id của người khác → null, không rename", async () => {
     space.findFirst.mockResolvedValueOnce(null);
     space.update.mockRejectedValue(prismaError("P2025"));
 
@@ -388,7 +385,7 @@ describe("deleteSpace", () => {
     expect(renameDriveFolder).not.toHaveBeenCalled();
   });
 
-  it("việc Drive không chặn kết quả: trả true trong khi gỡ thư mục còn treo (T126)", async () => {
+  it("việc Drive không chặn kết quả: trả true trong khi gỡ thư mục còn treo", async () => {
     space.delete.mockResolvedValue({ name: "Công việc", driveFolderId: "folder-1" });
     // Việc nền đăng ký nhưng không được chờ: `keepAliveAfterResponse` trả promise treo.
     keepAliveAfterResponse.mockImplementation(() => new Promise<void>(() => undefined));

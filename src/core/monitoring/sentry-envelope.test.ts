@@ -1,7 +1,4 @@
-/**
- * Kiểm envelope thật (T062 R1 / R6): SDK thật, parser thật, transport giả nên không gửi mạng.
- * Parser của SDK đọc cả các dòng của `error.message` thành frame.
- */
+/** Kiểm envelope thật: SDK thật, parser thật, transport giả nên không gửi mạng. */
 import { defaultStackParser } from "@sentry/browser";
 import * as Sentry from "@sentry/nextjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -88,7 +85,6 @@ describe("envelope thật từ SDK Node", () => {
   });
 });
 
-/** Dựng event như SDK trình duyệt: bỏ dòng đầu của stack rồi đọc bằng parser mặc định. */
 function browserFiltered(message: string, stack: string, skipLines: number): string {
   const error = Object.assign(new Error(message), { stack });
   const frames = defaultStackParser(stack, skipLines);

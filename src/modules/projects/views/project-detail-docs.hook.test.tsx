@@ -1,20 +1,16 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { deferred, errorResponse, jsonResponse } from "@/test/fake-picker";
 import { fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { ProjectDetail } from "./project-detail";
 
-// Khối "Tài liệu dự án" + số đếm ở trang dự án (T034 · P2): configured đọc `GET /api/files?projectId=`,
-// demo giữ store + hộp thoại dán liên kết. Tên `.hook.test.tsx` theo quy ước hai tầng test (docs/07).
-
 const params = vi.hoisted(() => ({ id: "p1" }));
 
 vi.mock("next/navigation", () => ({ ...nextNavigationMock(), useParams: () => params }));
-// `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
@@ -40,7 +36,6 @@ const filesResponse = (files: DriveFileItem[]) => jsonResponse({ data: { files }
 type CountEntry = { count: number; capped: boolean };
 const countsResponse = (projects: Record<string, CountEntry>) => jsonResponse({ data: { spaces: {}, projects }, error: null });
 
-/** Server giả: workspace + `/api/files` (danh sách) theo `handler` + `/api/files/counts` theo `counts`. */
 function stubApi(
   handler: () => Response | Promise<Response> = () => filesResponse([PLAN, LINKED]),
   counts: () => Response | Promise<Response> = () => countsResponse({ p1: { count: 2, capped: false } }),
@@ -57,7 +52,6 @@ const countUrls = (api: ReturnType<typeof stubApi>) =>
   api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url === COUNTS_PATH);
 
 const docsSection = () => screen.getByRole("heading", { name: "Tài liệu dự án" }).closest("section") as HTMLElement;
-/** Badge số đếm cạnh tiêu đề khối. */
 const docsBadge = () => screen.getByRole("heading", { name: "Tài liệu dự án" }).nextElementSibling;
 const headerCount = () => screen.getByText(/ tài liệu$/, { selector: "header span" });
 
@@ -67,7 +61,6 @@ describe("ProjectDetail · Tài liệu dự án (configured)", () => {
     const api = stubApi();
     await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
 
-    // Test đầu file trả giá khởi động nguội: 1 giây mặc định không đủ khi chạy cả bộ.
     const plan = await screen.findByRole("link", { name: /Kế hoạch quý/ }, { timeout: 5000 });
     expect(within(plan).getByText("Tài liệu Drive")).toBeInTheDocument();
     expect(within(screen.getByRole("link", { name: /Bảng giá/ })).getByText("Gắn từ Drive")).toBeInTheDocument();
@@ -121,7 +114,7 @@ describe("ProjectDetail · Tài liệu dự án (configured)", () => {
     expect(headerCount()).toHaveTextContent(/^– tài liệu$/);
   });
 
-  it("danh sách 401 → câu hết phiên trong khối, không có nút Thử lại (T126)", async () => {
+  it("danh sách 401 → câu hết phiên trong khối, không có nút Thử lại", async () => {
     params.id = "p1";
     stubApi(() => errorResponse(401, "unauthorized"));
     await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);
@@ -132,7 +125,7 @@ describe("ProjectDetail · Tài liệu dự án (configured)", () => {
     expect(within(alert).queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
   });
 
-  it("danh sách 403 drive_not_connected → lời mời kết nối ngay trong khối (T126)", async () => {
+  it("danh sách 403 drive_not_connected → lời mời kết nối ngay trong khối", async () => {
     params.id = "p1";
     stubApi(() => errorResponse(403, "drive_not_connected"));
     await renderSuspendedInShell(<ProjectDetail />, CONFIGURED);

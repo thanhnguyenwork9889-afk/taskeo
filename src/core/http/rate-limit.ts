@@ -1,10 +1,10 @@
 // Giới hạn tần suất cửa sổ trượt, trong bộ nhớ của một tiến trình (không chia sẻ giữa các instance).
 
-export type RateLimitResult =
+type RateLimitResult =
   | { allowed: true; remaining: number }
   | { allowed: false; retryAfterSeconds: number };
 
-export interface SlidingWindowLimiterOptions {
+interface SlidingWindowLimiterOptions {
   /** Số lần tối đa trong một cửa sổ. */
   limit: number;
   windowMs: number;
@@ -14,21 +14,17 @@ export interface SlidingWindowLimiterOptions {
   now?: () => number;
 }
 
-export interface SlidingWindowLimiter {
+interface SlidingWindowLimiter {
   hit(key: string): RateLimitResult;
 }
 
 export function createSlidingWindowLimiter(options: SlidingWindowLimiterOptions): SlidingWindowLimiter {
   const { limit, windowMs, maxKeys, now = Date.now } = options;
-  // Thứ tự chèn của Map = thứ tự LRU (khoá dùng gần nhất, kể cả lần bị chặn, ở cuối).
   const hits = new Map<string, number[]>();
   let lastSweep = Number.NEGATIVE_INFINITY;
 
-  // Chỉ chạy khi một khoá MỚI đến lúc bộ nhớ đầy. Quét khoá hết hạn tối đa một lần mỗi cửa sổ (O(n)
-  // nhưng hiếm); sau đó đuổi khoá cũ nhất theo LRU (O(1)). Khoá cũ nhất thường là khoá đã hết hạn, và
-  // khoá đang bị chặn mà còn gọi lại được đưa về cuối nên khó bị đuổi. Giới hạn: khi mọi khoá đều
-  // còn sống và kẻ tấn công tạo > maxKeys khoá mới, khoá cũ nhất vẫn bị quên (được reset). Bộ nhớ
-  // chỉ trong một instance, không chia sẻ giữa các instance.
+  // Chỉ chạy khi một khoá MỚI đến lúc bộ nhớ đầy. Khoá cũ nhất thường là khoá đã hết hạn, và khoá đang bị
+  // chặn mà còn gọi lại được đưa về cuối nên khó bị đuổi.
   function evictFor(time: number): void {
     if (time - lastSweep >= windowMs) {
       lastSweep = time;

@@ -8,9 +8,8 @@ import { useOnboardingDismissed } from "../hooks/use-onboarding-dismissed";
 import { completedSteps, ONBOARDING_TIPS, onboardingSteps, type OnboardingStep } from "../services/onboarding-state";
 
 /**
- * Thẻ "Bắt đầu nhanh" cho người dùng mới (T092): hai bước đầu (không gian, công việc) tự đánh dấu xong theo
- * dữ liệu workspace, vài mẹo, và nút "Ẩn hướng dẫn" nhớ ở localStorage của trình duyệt. Chỉ hiện sau khi trình
- * duyệt đọc được trạng thái ẩn (xem `useOnboardingDismissed`), nên không nháy ở lượt render server.
+ * Thẻ "Bắt đầu nhanh" cho người dùng mới: hai bước đầu (không gian, công việc) tự đánh dấu xong theo dữ liệu
+ * workspace, vài mẹo, và nút "Ẩn hướng dẫn" nhớ ở localStorage của trình duyệt.
  */
 export function OnboardingCard() {
   const [dismissed, dismiss] = useOnboardingDismissed();

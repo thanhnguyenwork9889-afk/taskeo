@@ -1,16 +1,14 @@
 /** Chữ của một ô tự lưu chưa được server xác nhận. */
-export interface TextDraft {
+interface TextDraft {
   readonly text: string;
   readonly status: "saving" | "failed";
 }
 
 /**
- * Bản nháp theo ô (TC43). Nằm ngoài component để đóng ngăn chi tiết lúc mất mạng rồi mở lại vẫn còn chữ, và lần
- * lưu về muộn của ngăn cũ vẫn báo được cho ngăn mới. Không dựa vào `Task` trong cache: thao tác ghi sửa cache lạc
- * quan nên khi offline cache đã mang chữ chưa lưu. Chỉ ở bộ nhớ của tab: tải lại trang hay đăng nhập lại bằng Google
- * là hết, nên `guardUnsavedDrafts` để trình duyệt hỏi trước. Đăng xuất thì hỏi trước khi xoá phiên (`SignOutForm`).
+ * Bản nháp theo ô (TC43). Không dựa vào `Task` trong cache: thao tác ghi sửa cache lạc quan nên khi offline
+ * cache đã mang chữ chưa lưu.
  */
-export interface TextDraftStore {
+interface TextDraftStore {
   get(key: string): TextDraft | undefined;
   subscribe(listener: () => void): () => void;
   /** Có bản nháp nào, đang lưu hay đã hỏng. */
@@ -59,15 +57,11 @@ export function createTextDraftStore(): TextDraftStore {
   };
 }
 
-/**
- * Còn bản nháp lưu hỏng thì rời trang phải hỏi lại. Lần ghi đang chạy đã có `useUnloadGuard` của modules/workspace lo.
- * Trả hàm gỡ.
- */
+/** Còn bản nháp lưu hỏng thì rời trang phải hỏi lại. */
 export function guardUnsavedDrafts(store: TextDraftStore, target: Window): () => void {
   const guard = (event: BeforeUnloadEvent) => {
     if (!store.hasFailed()) return;
     event.preventDefault();
-    // Trình duyệt cũ chỉ đọc `returnValue`.
     event.returnValue = true;
   };
   target.addEventListener("beforeunload", guard);
@@ -84,7 +78,10 @@ export function taskDraftKey(field: (typeof TASK_TEXT_FIELDS)[number], taskId: s
   return `${field}-${taskId}`;
 }
 
-/** Bỏ bản nháp của công việc không còn trong `taskIds` (đã xoá ở đây hay ở thiết bị khác): không còn chỗ để lưu. */
+/**
+ * Bỏ bản nháp của công việc không còn trong `taskIds` (đã xoá ở đây hay ở thiết bị khác): không còn chỗ để
+ * lưu.
+ */
 export function pruneTaskDrafts(taskIds: readonly string[]): void {
   const keys = new Set(taskIds.flatMap((id) => TASK_TEXT_FIELDS.map((field) => taskDraftKey(field, id))));
   taskTextDrafts.retain((key) => keys.has(key));

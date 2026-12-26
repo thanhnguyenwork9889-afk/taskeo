@@ -8,7 +8,7 @@ import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { TaskTitleLink } from "@/shared/components/ui/task-title-link";
 import { isOverdue, relativeDayLabel } from "@/shared/utils/dates";
 import { compareTasks } from "@/shared/utils/task-order";
-import type { TaskStatus } from "@/shared/types/types";
+import type { TaskStatus } from "@/shared/types";
 import { useQuickAdd, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 

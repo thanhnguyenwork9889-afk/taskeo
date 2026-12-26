@@ -9,7 +9,7 @@ import { DocIcon } from "@/shared/components/ui/doc-icon";
 import { control, cx, field, secondaryButton } from "@/shared/components/ui/styles";
 import { TARGET_MISSING_LABEL, TARGET_MISSING_TITLE } from "@/shared/constants/labels";
 import { driveTargetId } from "@/shared/utils/drive-files";
-import type { DriveFileItem, Task, TaskFileItem } from "@/shared/types/types";
+import type { DriveFileItem, Task, TaskFileItem } from "@/shared/types";
 
 import {
   canListSpaceDriveFiles,
@@ -22,14 +22,8 @@ import {
 } from "../services/task-files-state";
 import { usePickTaskFile, useTaskFiles, type PickTaskFile, type TaskFiles } from "../hooks/use-task-files";
 
-// Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured (T033 · P7). Demo dùng `LinkedFiles`
-// trong `task-drawer.tsx` (lưu `linkedFileIds`); drawer chọn theo `capabilities.taskFileLinks`.
-// - Danh sách: `GET /api/tasks/[id]/files` (đọc DB, nên vẫn xem / bỏ gắn được khi chưa kết nối Drive).
-// - Gắn: ô chọn file Drive của không gian (`GET /api/files?spaceId=`, chỉ khi đã kết nối Drive) và nút
-//   Google Picker; cả hai gửi `POST /api/tasks/[id]/files`. Chưa kết nối → lời mời kết nối thay chỗ.
-// Gọi `useViewer()` nên phần thân nằm trong `<Suspense>` riêng; drawer đặt key theo id công việc.
-// Lượt gửi từ ô chọn / nút X (`pending`) và lượt Picker (`phase`) loại trừ nhau hai chiều: `busy` gộp cả
-// hai, khoá mọi nút gửi và đặt `aria-busy` cho section (review R1).
+// Phần "Tài liệu liên kết" của drawer công việc ở chế độ configured. Gọi `useViewer()` nên phần thân nằm
+// trong `<Suspense>` riêng; drawer đặt key theo id công việc.
 
 const TITLE = "Tài liệu liên kết";
 const EMPTY_TEXT = "Chưa gắn tài liệu nào.";
@@ -59,7 +53,6 @@ function TaskFilesBody({ task }: TaskFilesSectionProps) {
   const { driveConnected } = useViewer();
   const files = useTaskFiles(task);
   const picker = usePickTaskFile(task);
-  // Danh sách file của không gian dùng cho cả ô chọn lẫn nhãn "File gốc đã bị xoá" của file đã gắn (T083).
   const canList = canListSpaceDriveFiles({ driveConnected, spaceId: task.spaceId });
   const driveFiles = useDriveFiles({ spaceId: task.spaceId ?? undefined }, { enabled: canList });
   const missingIds = missingTargetIds(driveFiles.data ?? []);
@@ -179,7 +172,10 @@ interface AttachControlsProps {
   driveConnected: boolean;
 }
 
-/** Phần gắn file; danh sách file không gian do `TaskFilesBody` truyền vào (bật khi đã kết nối Drive và có không gian). */
+/**
+ * Phần gắn file; danh sách file không gian do `TaskFilesBody` truyền vào (bật khi đã kết nối Drive và có
+ * không gian).
+ */
 function AttachControls({ task, files, picker, driveFiles, canList, busy, driveConnected }: AttachControlsProps) {
   const state = taskFileAttachState({ driveConnected, spaceId: task.spaceId, pending: busy });
   if (state === "connect") return <DriveConnectPrompt title={CONNECT_TITLE} description={CONNECT_DESCRIPTION} />;

@@ -3,8 +3,8 @@ import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/
 import { ApiRequestError } from "./drive-files-api";
 import { SESSION_EXPIRED_MESSAGE } from "./drive-files-state";
 
-// Phần thuần của nút "Bỏ gắn" lối tắt ở khối file theo phạm vi (T035 · P4): chọn câu toast theo lỗi và
-// quyết định có làm mới danh sách không. Theo khuôn `task-files-state.ts` (câu lỗi nằm cạnh feature).
+// Phần thuần của nút "Bỏ gắn" lối tắt ở khối file theo phạm vi: chọn câu toast theo lỗi và quyết định có làm
+// mới danh sách không.
 
 export const UNLINK_ERROR_MESSAGES = {
   notConnected: DRIVE_NOT_CONNECTED_MESSAGE,
@@ -26,9 +26,8 @@ function isUnlinkOutcomeUnknown(error: unknown): boolean {
 }
 
 /**
- * Câu toast khi bỏ gắn lỗi: 403 `drive_not_connected` → chưa kết nối; 404 → đã gỡ rồi; 401 → hết phiên;
- * quá hạn chờ → có thể đã bỏ gắn (máy chủ chậm); 502 → có thể đã bỏ gắn (Drive lỗi / chậm); còn lại (503, lỗi mạng…) → thử lại sau. Không hiện thông điệp kỹ
- * thuật của server.
+ * Câu toast khi bỏ gắn lỗi: 403 `drive_not_connected` → chưa kết nối; 404 → đã gỡ rồi; 401 → hết phiên; quá
+ * hạn chờ → có thể đã bỏ gắn (máy chủ chậm); 502 → có thể đã bỏ gắn (Drive lỗi / chậm).
  */
 export function unlinkErrorMessage(error: unknown): string {
   if (isApiTimeoutError(error)) return UNLINK_ERROR_MESSAGES.timeout;

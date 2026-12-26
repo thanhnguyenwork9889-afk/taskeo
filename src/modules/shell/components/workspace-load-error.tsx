@@ -4,10 +4,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { secondaryButton } from "@/shared/components/ui/styles";
 import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 
-// Khối lỗi khi một GET workspace (`/api/spaces|projects|tasks|activities`) thất bại lúc chưa có dữ
-// liệu (T029 · P5). Chiếm chỗ của cả shell vì sidebar / topbar / trang đều đọc `useWorkspace()`.
-// 401 không tới đây: `ApiWorkspaceProvider` gọi `onUnauthorized` (về `/login`) và hiện khung chờ.
-// Kiểu dáng theo khuôn `activity-card-states.tsx`.
+// Khối lỗi khi một GET workspace (`/api/spaces|projects|tasks|activities`) thất bại lúc chưa có dữ liệu.
 
 interface WorkspaceLoadErrorProps {
   message: string;

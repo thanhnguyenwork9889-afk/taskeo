@@ -1,13 +1,9 @@
-// T066 R1: DB chậm không được ăn vào hạn tổng của bước dọn Google. Route và service thật; chỉ giả
-// phiên, DB (chậm) và lời gọi Google (treo, để đo nó được chờ bao lâu).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runWithDeadline } from "@/core/google/deadline";
-// Nạp sẵn các module mà route import động, để đồng hồ giả không chạy trước khi chúng nạp xong.
 import "@/modules/projects/server";
 import "@/modules/spaces/server";
 import "@/modules/tasks/server";
 
-/** Thời gian mỗi lệnh DB được làm chậm: dài hơn mọi hạn route ngắn (5–10 s). */
 const DB_DELAY_MS = 16_000;
 
 const mocks = vi.hoisted(() => ({
@@ -73,7 +69,6 @@ const taskRecord = {
   files: [],
 };
 
-/** Thời gian (ms) mỗi lời gọi Google được chờ trước khi bị cắt. */
 let waited: Array<[string, number]>;
 
 beforeEach(() => {

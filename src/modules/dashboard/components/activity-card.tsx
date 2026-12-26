@@ -23,10 +23,8 @@ const BRAND = "#7960CE";
 const AXIS = "#667085";
 
 /**
- * Thẻ "Hoạt động của tôi": chế độ demo tính số liệu từ store demo trong localStorage, chế độ
- * configured lấy số liệu thật từ `GET /api/tasks/stats` + `GET /api/activities`.
- * Phần thân gọi `useViewer()` (qua `useActivityCard`) nên phải nằm trong `<Suspense>` riêng
- * (trang Tổng quan không bọc sẵn), cùng cách `today-calendar.tsx` làm.
+ * Thẻ "Hoạt động của tôi": chế độ demo tính số liệu từ store demo trong localStorage, chế độ configured lấy
+ * số liệu thật từ `GET /api/tasks/stats` + `GET /api/activities`.
  */
 export function ActivityCard() {
   return (
@@ -40,9 +38,8 @@ export function ActivityCard() {
 }
 
 /**
- * Gọi `useActivityCard()` **vô điều kiện** rồi rẽ theo `state` (khuôn `TodayCalendarBody` của T020):
- * có vậy `enabled: !isDemo` trong `activity-card-query.ts` mới là thứ thật sự chặn request ở chế độ
- * demo. Rẽ nhánh component trước khi gọi hook thì hook không bao giờ mount và `enabled` thành code chết.
+ * Gọi `useActivityCard()` vô điều kiện rồi rẽ theo `state`: có vậy `enabled: !isDemo` trong
+ * `activity-card-query.ts` mới là thứ thật sự chặn request ở chế độ demo.
  */
 function ActivityCardBody() {
   const { state, stats, activities, limit, error, retry, retrying } = useActivityCard();
@@ -62,8 +59,8 @@ function ActivityCardBody() {
 }
 
 /**
- * Chế độ demo: số liệu từ store demo, không gọi API, có dòng chân nói rõ đây là dữ liệu mẫu.
- * Là nơi **duy nhất** gọi `useWorkspace()`: chế độ configured không được đọc localStorage.
+ * Chế độ demo: số liệu từ store demo, không gọi API, có dòng chân nói rõ đây là dữ liệu mẫu. Là nơi duy nhất
+ * gọi `useWorkspace()`: chế độ configured không được đọc localStorage.
  */
 function DemoActivity() {
   const { tasks, activities } = useWorkspace();
@@ -83,10 +80,7 @@ function DemoActivity() {
 interface ActivityBodyProps {
   summary: TaskSummary;
   history: DailyCount[];
-  /**
-   * Trần hoạt động đã có thể cắt mất đầu cửa sổ → in đúng con số đó trong chú thích mờ.
-   * `null` khi cửa sổ đủ (luôn thế ở chế độ demo) → không hiện chú thích.
-   */
+  /** Trần hoạt động đã có thể cắt mất đầu cửa sổ → in đúng con số đó trong chú thích mờ. */
   truncatedAtLimit: number | null;
 }
 

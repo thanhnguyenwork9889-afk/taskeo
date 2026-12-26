@@ -1,19 +1,9 @@
-// Lõi thuần của hộp thoại tìm kiếm Ctrl+K (T023): chuẩn hoá từ khoá, xếp hạng một kết quả, gom
-// kết quả theo nhóm. Không I/O, không đọc đồng hồ, không bao giờ ném — `title` / `subtitle` của
-// một kết quả có thể rỗng, `undefined` hoặc `null` (dữ liệu API / store không luôn đủ).
-//
-// Hai luật trái ngược nhau phải nhớ:
-//   - `matchesQuery` (lọc trang đang mở; khai ở đây, `shared/components/layout/ui-context.tsx` re-export
-//     dưới đúng tên cũ cho các file của module) trả `true` khi từ khoá rỗng — "chưa lọc gì thì
-//     hiện hết".
-//   - `searchEntries` ở đây trả **0 kết quả** khi từ khoá rỗng — palette không được đổ cả
-//     workspace ra màn hình.
-// Hai bên dùng chung đúng một cách chuẩn hoá khi so khớp: `normalizeSearchText` (hạ chữ thường + bỏ dấu, T058 F1).
+// Lõi thuần của hộp thoại tìm kiếm Ctrl+K: chuẩn hoá từ khoá, xếp hạng một kết quả, gom kết quả theo nhóm.
 
 /** Bốn nhóm kết quả của hộp thoại tìm kiếm. */
 export type SearchGroupId = "task" | "project" | "space" | "doc";
 
-/** Chỗ cần tới khi chọn một kết quả. `none` = không mở được, kèm lý do để `notify`. */
+/** Chỗ cần tới khi chọn một kết quả. */
 export type SearchTarget =
   | { kind: "route"; href: string }
   | { kind: "external"; url: string }
@@ -42,16 +32,10 @@ export const SEARCH_GROUP_ORDER: readonly SearchGroupId[] = ["task", "project", 
 export const SEARCH_GROUP_LIMIT = 5;
 
 /**
- * Cách chuẩn hoá **duy nhất cho so khớp tìm kiếm / lọc** của app (không áp cho so sánh tên trùng
- * ở `workspace-actions.ts`, nơi dấu phải được giữ): bỏ khoảng trắng hai đầu, hạ về chữ thường
- * theo tiếng Việt (`toLocaleLowerCase("vi")` để "HỌP" ↔ "họp", "Đ" ↔ "đ"), rồi **bỏ dấu**
- * (T058 F1): tách NFD, xoá dấu kết hợp, đổi "đ" → "d" (đ không phân rã bằng NFD). Nhờ vậy
- * "cong viec" khớp "Công việc", "dang" khớp "Đặng"; bỏ dấu cả hai phía nên "hop" khớp cả "họp"
- * lẫn "hợp" (chấp nhận được).
- *
- * Phạm vi **chỉ Latin / tiếng Việt**: chỉ xoá dấu kết hợp không chiếm chỗ (`\p{Mn}`)
- * đứng sau một chữ Latin. Dấu của chữ khác (Cyrillic "й", kana "が"…) giữ nguyên, vì bỏ dấu ở đó
- * đổi nghĩa chữ ("й" ≠ "и").
+ * Cách chuẩn hoá duy nhất cho so khớp tìm kiếm / lọc của app (không áp cho so sánh tên trùng ở
+ * `workspace-actions.ts`, nơi dấu phải được giữ): bỏ khoảng trắng hai đầu, hạ về chữ thường theo tiếng Việt
+ * (`toLocaleLowerCase("vi")` để "HỌP" ↔ "họp", "Đ" ↔ "đ"), rồi bỏ dấu: tách NFD, xoá dấu kết hợp, đổi "đ" →
+ * "d" (đ không phân rã bằng NFD).
  */
 export function normalizeSearchText(value: string): string {
   return value
@@ -63,8 +47,8 @@ export function normalizeSearchText(value: string): string {
 }
 
 /**
- * Một chữ Latin kèm một hay nhiều dấu kết hợp không chiếm chỗ (`\p{Mn}`: gồm U+0300–U+036F và các khối
- * mở rộng U+1AB0, U+1DC0, U+20D0, U+FE20); nhóm 1 là chữ gốc (T129 L4).
+ * Một chữ Latin kèm một hay nhiều dấu kết hợp không chiếm chỗ (`\p{Mn}`: gồm U+0300–U+036F và các khối mở
+ * rộng U+1AB0, U+1DC0, U+20D0, U+FE20); nhóm 1 là chữ gốc.
  */
 const LATIN_WITH_MARKS = /(\p{Script=Latin})\p{Mn}+/gu;
 
@@ -82,19 +66,11 @@ function normalizeField(value: string | null | undefined): string {
 export const MATCH_CACHE_MAX_ENTRIES = 2000;
 /** Field dài hơn ngưỡng này không được giữ lại (mô tả tối đa 5000 ký tự vẫn vào cache). */
 export const MATCH_CACHE_MAX_FIELD_LENGTH = 5000;
-/** Tổng số ký tự gốc tối đa được giữ (tối đa khoảng 16 MB cả khoá lẫn giá trị), chống phình RSS kiểu T020. */
 const MATCH_CACHE_MAX_TOTAL_CHARS = 4_000_000;
 
 /**
- * Cache chuỗi gốc → chuỗi đã chuẩn hoá cho `matchesQuery`. `Map` giữ thứ tự chèn nên mục đầu
- * tiên là mục cũ nhất; đầy (theo số mục hoặc tổng ký tự) thì bỏ từ đầu. Có trần cứng ở cả ba chiều:
- * số mục, độ dài mỗi field, tổng ký tự.
- *
- * Đây là cache **LRU** (T129 M2): lần trúng cache chuyển mục về cuối, nên mục bị đẩy là mục lâu
- * nhất không dùng. Khoá là chuỗi **đã trim** (chuẩn hoá cũng trim, nên kết quả như nhau và các
- * biến thể khoảng trắng dùng chung một mục). Tập field của một lượt lọc vượt trần (2000 mục /
- * 4 000 000 ký tự) mà duyệt tuần tự vẫn trượt cache — kết quả luôn đúng, chỉ chậm bằng lúc chưa có cache. Cache là **chung cho cả process** (kể cả khi SSR component
- * client) và chỉ giữ chuỗi làm khoá / giá trị bên trong, không trả ra ngoài.
+ * Cache chuỗi gốc → chuỗi đã chuẩn hoá cho `matchesQuery`. `Map` giữ thứ tự chèn nên mục đầu tiên là mục cũ
+ * nhất; đầy (theo số mục hoặc tổng ký tự) thì bỏ từ đầu.
  */
 const matchFieldCache = new Map<string, string>();
 let matchCacheChars = 0;
@@ -115,7 +91,6 @@ function normalizeFieldCached(value: string | null | undefined): string {
   if (text.length > MATCH_CACHE_MAX_FIELD_LENGTH) return normalizeSearchText(text);
   const cached = matchFieldCache.get(text);
   if (cached !== undefined) {
-    // LRU: xoá rồi chèn lại để mục này thành mới nhất.
     matchFieldCache.delete(text);
     matchFieldCache.set(text, cached);
     return cached;
@@ -132,16 +107,8 @@ function normalizeFieldCached(value: string | null | undefined): string {
 }
 
 /**
- * So khớp không phân biệt hoa thường và dấu tiếng Việt (T058 F1), dùng để lọc danh sách của **trang đang mở**
- * (9 file trong `modules/` gọi nó qua re-export ở `shared/components/layout/ui-context.tsx`).
- *
- * **Luật trái ngược `searchEntries`, có chủ ý:** từ khoá rỗng ở đây trả `true` ("chưa lọc gì thì
- * hiện hết"), còn `searchEntries` trả 0 kết quả (hộp thoại Ctrl+K không được đổ cả workspace ra
- * màn hình). Đừng sửa cho hai bên giống nhau. Khác nữa: ở đây chỉ cần chuỗi **chứa** từ khoá,
- * không xếp hạng đầu / giữa chuỗi.
- *
- * Field vắng hoặc sai kiểu được coi là chuỗi rỗng, không ném. Field được chuẩn hoá qua cache có
- * trần (`normalizeFieldCached`) vì hàm này chạy mỗi lần render / gõ phím trên cả danh sách.
+ * So khớp không phân biệt hoa thường và dấu tiếng Việt, dùng để lọc danh sách của trang đang mở (9 file trong
+ * `modules/` gọi nó qua re-export ở `shared/components/layout/ui-context.tsx`).
  */
 export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
   const needle = normalizeSearchText(query);
@@ -150,9 +117,8 @@ export function matchesQuery(query: string, ...fields: (string | null | undefine
 }
 
 /**
- * Mức khớp của một kết quả, nhỏ hơn là xếp trước:
- * `0` tên khớp từ đầu chuỗi · `1` tên khớp ở giữa · `2` chỉ mô tả khớp · `null` không khớp.
- * Từ khoá rỗng hoặc chỉ khoảng trắng → `null` (không khớp gì cả).
+ * Mức khớp của một kết quả, nhỏ hơn là xếp trước: `0` tên khớp từ đầu chuỗi · `1` tên khớp ở giữa · `2` chỉ
+ * mô tả khớp · `null` không khớp.
  */
 export function searchTier(
   query: string,
@@ -173,7 +139,7 @@ export function searchTier(
 interface NormalizedText {
   title: string;
   subtitle: string;
-  /** Chỉ hạ chữ thường (giữ dấu): để xếp khớp đúng dấu trước khớp không dấu (T129 R7). */
+  /** Chỉ hạ chữ thường (giữ dấu): để xếp khớp đúng dấu trước khớp không dấu. */
   rawTitle: string;
   rawSubtitle: string;
 }
@@ -183,10 +149,7 @@ function lowerField(value: string | null | undefined): string {
   return textField(value).trim().toLocaleLowerCase("vi");
 }
 
-/**
- * Lõi xếp hạng, nhận **từ khoá đã chuẩn hoá** (khác rỗng) và entry **đã chuẩn hoá**.
- * `searchTier` chuẩn hoá tại chỗ (đường chậm, cho chuỗi rời); `searchEntries` đi qua bản có nhớ.
- */
+/** Lõi xếp hạng, nhận từ khoá đã chuẩn hoá (khác rỗng) và entry đã chuẩn hoá. */
 function tierOf(needle: string, text: NormalizedText): number | null {
   const index = text.title.indexOf(needle);
   if (index === 0) return 0;
@@ -194,20 +157,7 @@ function tierOf(needle: string, text: NormalizedText): number | null {
   return text.subtitle.includes(needle) ? 2 : null;
 }
 
-/**
- * Bản đã chuẩn hoá của mỗi entry, nhớ theo **chính object entry**.
- *
- * Vì sao cần: chuẩn hoá (hạ chữ thường qua ICU, rồi NFD + regex bỏ dấu — phần NFD + regex là chi
- * phí chính trên chuỗi tiếng Việt có dấu) không rẻ, mà trần thật của repo là 2000 công
- * việc (mô tả tới 5000 ký tự) + 1000 dự án + 200 không gian ⇒ cỡ 10⁷ ký tự. Không nhớ thì **mỗi
- * ký tự người dùng gõ** chuẩn hoá lại toàn bộ khối đó. (`matchesQuery` không có entry object để làm khoá nên dùng cache
- * `Map` có trần riêng ở trên.)
- *
- * Vì sao `WeakMap` chứ không `Map`: khoá là object entry nên bản ghi tự biến mất cùng entry và
- * cache **không bao giờ phình** (T020 từng bị RSS phình vì một cache `Map` không trần). Bên gọi
- * (`use-search-data.ts`) `useMemo` mảng entries theo dữ liệu, nên qua các lần gõ vẫn là cùng
- * object → trúng nhớ; dữ liệu đổi thì mapper tạo object mới → bản ghi mới, không bao giờ cũ.
- */
+/** Bản đã chuẩn hoá của mỗi entry, nhớ theo chính object entry. */
 const normalizedText = new WeakMap<SearchEntry, NormalizedText>();
 
 /** Bản chuẩn hoá của một entry, tính một lần cho mỗi object. */
@@ -244,8 +194,8 @@ function isAccentExact(rawNeedle: string, tier: number, text: NormalizedText): b
 }
 
 /**
- * Thứ tự **toàn phần** trong một nhóm: `tier` tăng → khớp đúng dấu trước (T129 R7) → `title` theo `localeCompare(..., "vi")` →
- * `id`. Có `id` chốt hạ nên cùng tập kết quả luôn ra cùng dãy, không phụ thuộc thứ tự đầu vào.
+ * Thứ tự toàn phần trong một nhóm: `tier` tăng → khớp đúng dấu trước → `title` theo `localeCompare(...,
+ * "vi")` → `id`.
  */
 function compareHits(a: Hit, b: Hit): number {
   if (a.tier !== b.tier) return a.tier - b.tier;
@@ -260,15 +210,7 @@ function emptyGroups(): SearchGroupResult[] {
   return SEARCH_GROUP_ORDER.map((group) => ({ group, items: [], hiddenCount: 0 }));
 }
 
-/**
- * Lọc + xếp hạng + gom kết quả theo nhóm.
- *
- * **Luôn** trả đúng `SEARCH_GROUP_ORDER.length` nhóm theo thứ tự đó: nhóm không có kết quả vẫn
- * có mặt với `items: []`, `hiddenCount: 0` (giao diện vẫn vẽ được tiêu đề nhóm / lời mời kết nối
- * Drive). Từ khoá rỗng hoặc chỉ khoảng trắng → mọi nhóm rỗng.
- *
- * Không sửa `entries` và không sửa phần tử nào của nó.
- */
+/** Lọc + xếp hạng + gom kết quả theo nhóm. */
 export function searchEntries(
   query: string,
   entries: readonly SearchEntry[],
@@ -298,8 +240,8 @@ export function searchEntries(
 }
 
 /**
- * Dãy phẳng mọi kết quả theo đúng thứ tự nhóm rồi thứ tự trong nhóm — hộp thoại dùng nó làm
- * danh sách để ↑ / ↓ chạy qua, nên chỉ số ở đây là chỉ số đang chọn.
+ * Dãy phẳng mọi kết quả theo đúng thứ tự nhóm rồi thứ tự trong nhóm — hộp thoại dùng nó làm danh sách để ↑ /
+ * ↓ chạy qua, nên chỉ số ở đây là chỉ số đang chọn.
  */
 export function flattenSearchHits(groups: readonly SearchGroupResult[]): SearchEntry[] {
   return groups.flatMap((group) => group.items);

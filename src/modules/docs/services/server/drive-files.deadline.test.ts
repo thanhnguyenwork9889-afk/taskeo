@@ -1,5 +1,3 @@
-// `createFile` với chuỗi thật (kiểm thư mục → tạo file) trong hạn tổng của `POST /api/files` (T066).
-// Chỉ giả DB, scope và client Google.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -19,10 +17,8 @@ import { createFile } from "./drive-files";
 
 const ROUTE_MS = GOOGLE_ROUTE_DEADLINE_MS["POST /api/files"];
 const INPUT = { name: "A", kind: "doc", spaceId: "s1", projectId: "p1" } as const;
-/** Mọi lời gọi Google treo mãi. */
 const hang = () => new Promise<never>(() => {});
 
-/** Chạy `createFile` trong hạn `totalMs`; trả kết quả cùng thời điểm (ms) nó kết thúc. */
 function start(totalMs: number) {
   const startedAt = performance.now();
   return withGoogleDeadline(totalMs, undefined, () => createFile("user-1", INPUT)).then((result) => ({
@@ -55,7 +51,6 @@ describe("createFile trong hạn tổng của request", () => {
       result: { ok: false, reason: "drive_error" },
       elapsedMs: 25_000,
     });
-    // Hai bước kiểm (10 s mỗi bước, fail-open) rồi tạo file chỉ còn 5 s.
     expect(mocks.files.create).toHaveBeenCalledTimes(1);
     expect(mocks.files.create.mock.calls[0]?.[1].signal.aborted).toBe(true);
   });
@@ -69,7 +64,6 @@ describe("createFile trong hạn tổng của request", () => {
   });
 
   it("còn dưới 3 s sau khi kiểm thư mục → drive_error ngay, không gọi tạo file (R4)", async () => {
-    // Hai bước kiểm hết 20 s, còn 2 999 ms.
     const pending = start(22_999);
     await vi.advanceTimersByTimeAsync(60_000);
 

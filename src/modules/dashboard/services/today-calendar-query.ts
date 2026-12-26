@@ -1,10 +1,8 @@
 import { CALENDAR_TODAY_QUERY_KEY } from "@/shared/constants/query-keys";
-import type { CalendarDayEvent, ISODate } from "@/shared/types/types";
+import type { CalendarDayEvent, ISODate } from "@/shared/types";
 import { fetchTodayEvents, shouldRetryTodayCalendar } from "./today-calendar-api";
 
-// Tuỳ chọn TanStack Query cho thẻ "Lịch làm việc hôm nay" (T020). Tách khỏi hook để test được
-// "demo / chưa kết nối Calendar thì không gọi API" mà không cần React.
-// Tiền tố key ở `shared/constants/query-keys.ts`: lớp workspace cũng invalidate nó khi sự kiện hạn chót đổi.
+// Tuỳ chọn TanStack Query cho thẻ "Lịch làm việc hôm nay".
 
 /** Lịch hôm nay ít đổi trong một lượt xem; 5 phút để không gọi lại mỗi lần đổi trang. */
 export const TODAY_CALENDAR_STALE_TIME_MS = 5 * 60_000;

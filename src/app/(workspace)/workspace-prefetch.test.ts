@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
-import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -38,7 +38,7 @@ beforeEach(() => {
   mocks.listActivities.mockResolvedValue([{ id: "a1" }]);
 });
 
-describe("prefetchWorkspace (T089)", () => {
+describe("prefetchWorkspace", () => {
   it("đăng nhập hợp lệ → trạng thái dehydrate có đủ bốn danh sách đúng khoá WORKSPACE_QUERY_KEYS", async () => {
     const state = await prefetchWorkspace();
 

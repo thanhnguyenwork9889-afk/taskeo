@@ -7,14 +7,14 @@ import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
 import { control, cx, dangerButton } from "@/shared/components/ui/styles";
 import { usePending } from "@/shared/hooks/use-pending";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 
 interface TaskDeleteDialogProps {
   task: Task;
   onClose: () => void;
 }
 
-/** Xác nhận xoá công việc; configured còn xoá sự kiện Google Calendar đi kèm (server làm, T030). */
+/** Xác nhận xoá công việc; configured còn xoá sự kiện Google Calendar đi kèm. */
 export function TaskDeleteDialog({ task, onClose }: TaskDeleteDialogProps) {
   const { notify } = useUI();
   const { isDemo } = useViewer();
@@ -31,8 +31,8 @@ export function TaskDeleteDialog({ task, onClose }: TaskDeleteDialogProps) {
         if (active() && actionErrorPlacement(result)) setError(result.message);
         return;
       }
-      // Không phụ thuộc `active()` (như xoá dự án, T029 · R16). Đóng ngăn là việc của trang: nó thấy
-      // công việc đã biến mất, kể cả khi lần xoá báo lỗi nhưng server đã xoá.
+      // Không phụ thuộc `active()`. Đóng ngăn là việc của trang: nó thấy công việc đã biến mất, kể cả khi lần
+      // xoá báo lỗi nhưng server đã xoá.
       notify(`Đã xoá công việc “${task.title}”.`);
     });
 

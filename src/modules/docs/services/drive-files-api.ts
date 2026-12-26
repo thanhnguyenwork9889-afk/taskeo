@@ -1,6 +1,6 @@
 import { isDriveFileItem } from "@/shared/utils/drive-files";
-import type { DocKind, DriveFileItem, UnlinkFileResponse } from "@/shared/types/types";
-import { isDriveUrl } from "@/shared/schemas/validation";
+import type { DocKind, DriveFileItem, UnlinkFileResponse } from "@/shared/types";
+import { isDriveUrl } from "@/shared/schemas";
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import {
   API_READ_TIMEOUT_MESSAGE,
@@ -8,8 +8,7 @@ import {
   GOOGLE_ROUTE_CLIENT_TIMEOUT_MS,
 } from "@/shared/constants/timeouts";
 
-// Gọi `GET /api/files` (T015) và `DELETE /api/files/[id]` (T035) từ trình duyệt. Không import code server: dạng phản hồi
-// `{ data, error }` được kiểm lại ở đây.
+// Gọi `GET /api/files` và `DELETE /api/files/[id]` từ trình duyệt.
 
 const FILES_PATH = "/api/files";
 const FALLBACK_MESSAGE = "Không tải được danh sách tài liệu";
@@ -58,7 +57,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** `url` là chuỗi nhưng không phải Drive → `null` (bản sao); giá trị khác giữ nguyên để `isDriveFileItem` kiểm. */
+/**
+ * `url` là chuỗi nhưng không phải Drive → `null` (bản sao); giá trị khác giữ nguyên để `isDriveFileItem`
+ * kiểm.
+ */
 function withSafeUrl(file: unknown): unknown {
   if (!isRecord(file) || typeof file.url !== "string" || isDriveUrl(file.url)) return file;
   return { ...file, url: null };
@@ -80,7 +82,7 @@ function errorFromBody(body: unknown, status: number, fallback = FALLBACK_MESSAG
   return new ApiRequestError(message, status, code);
 }
 
-/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try {
     return { ok: true, value: await response.json() };
@@ -115,9 +117,8 @@ function unlinkFromBody(body: unknown): UnlinkFileResponse | null {
 }
 
 /**
- * Bỏ gắn một lối tắt khỏi thư mục không gian / dự án (`DELETE /api/files/[id]`, T035).
- * Mã không OK (kèm `code`, ví dụ 403 `drive_not_connected`), JSON hỏng hoặc sai hình dạng → `ApiRequestError`;
- * quá hạn chờ → `ApiEnvelopeError` (lối tắt có thể đã được gỡ).
+ * Bỏ gắn một lối tắt khỏi thư mục không gian / dự án. Mã không OK (kèm `code`, ví dụ 403
+ * `drive_not_connected`), JSON hỏng hoặc sai hình dạng → `ApiRequestError`.
  */
 export function unlinkDriveFile(id: string): Promise<UnlinkFileResponse> {
   const send = async (signal: AbortSignal) => {
@@ -137,8 +138,8 @@ export function unlinkDriveFile(id: string): Promise<UnlinkFileResponse> {
 }
 
 /**
- * Predicate `retry` của TanStack Query: server đã trả lời (`ApiRequestError`, mọi mã) → không thử lại,
- * vì server đã có hạn chờ Drive riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * Predicate `retry` của TanStack Query: server đã trả lời (`ApiRequestError`, mọi mã) → không thử lại, vì
+ * server đã có hạn chờ Drive riêng; quá hạn phía client cũng không.
  */
 export function shouldRetryDriveFiles(failureCount: number, error: unknown): boolean {
   if (error instanceof ApiRequestError || isApiTimeoutError(error)) return false;

@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import type { Activity, TaskStats } from "@/shared/types/types";
-import { ACTIVITY_LIST_MAX, activitySchema } from "@/shared/schemas/validation";
+import type { Activity, TaskStats } from "@/shared/types";
+import { ACTIVITY_LIST_MAX, activitySchema } from "@/shared/schemas";
 
-// Gọi `GET /api/tasks/stats` (từ T088; trước đó `GET /api/tasks` tải mọi công việc) và `GET /api/activities` từ trình duyệt cho thẻ "Hoạt động của tôi" (T022).
 // Không import code server: dạng phản hồi `{ data, error }` được kiểm lại ở đây bằng chính schema của
-// `shared/schemas/validation.ts` (`activitySchema`) và `taskStatsSchema` ở đây, theo khuôn `today-calendar-api.ts`.
-// `data` của `/api/activities` là **mảng trực tiếp**; `data` của `/api/tasks/stats` là một object số liệu.
+// `shared/schemas/index.ts` (`activitySchema`) và `taskStatsSchema` ở đây, theo khuôn
+// `today-calendar-api.ts`.
 
 export const TASK_STATS_PATH = "/api/tasks/stats";
 export const ACTIVITIES_PATH = "/api/activities";
@@ -28,13 +27,10 @@ export class ActivityCardRequestError extends Error {
   }
 }
 
-export interface ActivitiesParams {
+interface ActivitiesParams {
   /** Số hoạt động tối đa muốn lấy (`1`–`ACTIVITY_LIST_MAX`). */
   limit: number;
-  /**
-   * Mốc ISO 8601 **có** múi giờ (`toISOString()` cho `Z`): server chỉ trả bản ghi `createdAt >= from`.
-   * Bỏ trống → không lọc thời gian (như `workspace-api.ts`).
-   */
+  /** Mốc ISO 8601 có múi giờ (`toISOString()` cho `Z`): server chỉ trả bản ghi `createdAt >= from`. */
   from?: string;
 }
 
@@ -63,7 +59,7 @@ function errorFromBody(body: unknown, status: number): ActivityCardRequestError 
   return new ActivityCardRequestError(message, status, code);
 }
 
-/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try {
     return { ok: true, value: await response.json() };
@@ -89,7 +85,9 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
   return withRequestTimeout(send, { timeoutMs: API_READ_TIMEOUT_MS, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
-/** Số liệu công việc: số nguyên không âm, id là chuỗi không rỗng (`recentDoneTaskIds` tối đa trần hoạt động). */
+/**
+ * Số liệu công việc: số nguyên không âm, id là chuỗi không rỗng (`recentDoneTaskIds` tối đa trần hoạt động).
+ */
 const count = z.number().int().min(0);
 const taskStatsSchema: z.ZodType<TaskStats> = z.object({
   total: count,
@@ -100,11 +98,12 @@ const taskStatsSchema: z.ZodType<TaskStats> = z.object({
   recentDoneTaskIds: z.array(z.string().min(1)).max(ACTIVITY_LIST_MAX),
 });
 
-// `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng `modules/dashboard/services/server/activities.ts` đã
-// lọc `type` ngay trong truy vấn (và còn lưới `activityFromRecord`), `message` luôn được `activityFromRecord` điền sẵn.
+// `activitySchema` không có trường nào chặt hơn DB: `type` là enum nhưng
+// `modules/dashboard/services/server/activities.ts` đã lọc `type` ngay trong truy vấn (và còn lưới
+// `activityFromRecord`), `message` luôn được `activityFromRecord` điền sẵn.
 const activityListSchema = activitySchema.array();
 
-export interface TaskStatsParams {
+interface TaskStatsParams {
   /** Hôm nay của thiết bị (`YYYY-MM-DD`): server tính `overdue` theo ngày này. */
   today: string;
   /** Đầu cửa sổ biểu đồ (ISO có múi giờ): server trả `recentDoneTaskIds` từ mốc này. */
@@ -135,9 +134,8 @@ export async function fetchActivities(params: ActivitiesParams, signal?: AbortSi
 }
 
 /**
- * Predicate `retry` của TanStack Query: server đã trả lời (`ActivityCardRequestError`, mọi mã) → không
- * thử lại, vì 401 / 4xx thử lại cũng vậy và 5xx đã là lỗi của server; quá hạn chờ cũng không; chỉ lỗi mạng
- * mới thử lại, tối đa 1 lần.
+ * Predicate `retry` của TanStack Query: server đã trả lời (`ActivityCardRequestError`, mọi mã) → không thử
+ * lại, vì 401 / 4xx thử lại cũng vậy và 5xx đã là lỗi của server; quá hạn chờ cũng không.
  */
 export function shouldRetryActivityCard(failureCount: number, error: unknown): boolean {
   if (error instanceof ActivityCardRequestError || isApiTimeoutError(error)) return false;

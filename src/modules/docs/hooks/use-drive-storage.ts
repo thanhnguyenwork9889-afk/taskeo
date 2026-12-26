@@ -6,8 +6,8 @@ import { driveStorageViewState, storageCanRetry } from "../services/drive-storag
 import { useViewer } from "@/shared/components/layout/ui-context";
 
 /**
- * Dung lượng Google Drive qua `GET /api/drive/storage` cho sidebar. Chỉ gọi API khi configured
- * + đã kết nối Drive (xem `driveStorageQueryOptions`). Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
+ * Dung lượng Google Drive qua `GET /api/drive/storage` cho sidebar. Dùng `useViewer()` nên phải nằm trong
+ * `<Suspense>`.
  */
 export function useDriveStorage() {
   const { isDemo, driveConnected } = useViewer();

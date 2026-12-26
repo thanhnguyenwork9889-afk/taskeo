@@ -18,9 +18,6 @@ import { PICKER_INVALID_MESSAGE } from "@/modules/docs/services/picker-state";
 import { loadPickerScript, PickerLoadError } from "@/modules/docs/services/google-picker";
 import { useDrivePicker, type PickedFile } from "./use-drive-picker";
 
-// Phần Picker dùng chung (T033 · P1): pha `idle → loading → picking → attaching`, `submit` của nơi gọi,
-// `onSuccess` chỉ khi còn mount, lỗi qua `errorMessage`. Hộp thoại gắn file kiểm phần nối với
-// `/api/files/attach` ở `use-attach-doc.hook.test.tsx`; ở đây `submit` là spy, không gọi API nào.
 // Đường lỗi chỉ dùng 401 / 403.
 
 vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
@@ -82,7 +79,7 @@ describe("useDrivePicker", () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it("onError nhận lỗi (có tên file khi lỗi lúc gửi, không có khi lỗi mở Picker); errorMessage không phải chỗ có tác dụng phụ (T079 R8)", async () => {
+  it("onError nhận lỗi (có tên file khi lỗi lúc gửi, không có khi lỗi mở Picker); errorMessage không phải chỗ có tác dụng phụ", async () => {
     const shell = pickerHookShell();
     const onError = vi.fn();
     const hook = renderHook(() => useDrivePicker({ errorMessage: () => "lỗi", onError }), { wrapper: shell.wrapper });
@@ -111,7 +108,6 @@ describe("useDrivePicker", () => {
   it("token không nằm lại trong cache sau khi lấy xong (thành công và lỗi)", async () => {
     const shell = pickerHookShell();
     const hook = renderHook(() => useDrivePicker({ errorMessage: () => "lỗi chung" }), { wrapper: shell.wrapper });
-    // `gcTime: 0` cũng dọn query nhưng chậm một tick; hợp đồng là xoá ngay khi xong → kiểm `removeQueries`.
     const removeSpy = vi.spyOn(shell.queryClient, "removeQueries");
     const removedPickerToken = () =>
       removeSpy.mock.calls.filter(([filters]) => (filters?.queryKey as unknown[] | undefined)?.[0] === "picker-token").length;

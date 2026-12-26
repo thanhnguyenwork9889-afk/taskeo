@@ -17,12 +17,12 @@ Bạn viết code cho app Workspace (Next.js 16.4, React 19.3, Tailwind 4, Zod 4
 
 | Viết gì | Ở đâu |
 |---|---|
-| Route / trang | `src/app/(app)/…/page.tsx`: chỉ import một view qua `@/modules/<nghiệp-vụ>`, không có logic |
+| Route / trang | `src/app/(workspace)/…/page.tsx`: chỉ import một view qua `@/modules/<nghiệp-vụ>`, không có logic |
 | Màn hình của một nghiệp vụ | `src/modules/<nghiệp-vụ>/{views,components,hooks}/` |
 | Component dùng chung, không biết nghiệp vụ | `src/shared/components/ui/` (class Tailwind dùng lại để ở `styles.ts`) |
 | Tính toán, lọc, validate, thay đổi state | `src/modules/<nghiệp-vụ>/services/` (dùng chung 2+ module: `src/shared/utils/`) + `*.test.ts` cạnh nó |
 | Nhãn, màu theo enum | `src/shared/constants/labels.ts` |
-| Schema Zod | `src/shared/schemas/validation.ts` |
+| Schema Zod | `src/shared/schemas/index.ts` |
 
 Chiều import: `app → modules → core, shared`. Module khác chỉ import qua `index.ts` / `server.ts`; code giao diện không import phần server của `core/`. ESLint chặn các vi phạm này.
 

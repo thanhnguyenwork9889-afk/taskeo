@@ -29,7 +29,6 @@ const DB_URL = "postgresql://dbuser:s3cretpass@db.example.neon.tech:5432/app?ssl
 
 const encCurrent = (plain: string) => encryptWithKey(plain, currentKey);
 const encPrevious = (plain: string) => encryptWithKey(plain, previousKey);
-/** Giá trị `v2` đã niêm phong bằng khoá hiện tại cho đúng ô (user-1 / google / tài khoản / cột): không cần làm gì thêm. */
 const sealed = (plain: string, providerAccountId: string, column: "access_token" | "refresh_token" | "id_token") =>
   encryptWithKey(plain, currentKey, columnAad({ userId: "user-1", provider: "google", providerAccountId }, column));
 
@@ -81,7 +80,6 @@ describe("planRow", () => {
     expect(plan!.key).toEqual({ provider: "google", providerAccountId: "acc1" });
     expect(payloadVersion(plan!.data.refresh_token!)).toBe("v2");
     expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad(planRowSource, "refresh_token"))).toBe("refresh-plain");
-    // AAD của ô khác hoặc tài khoản khác thì không giải được.
     expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad(planRowSource, "access_token"))).toBeNull();
     expect(decryptWithKey(plan!.data.refresh_token!, currentKey, columnAad({ ...planRowSource, providerAccountId: "khac" }, "refresh_token"))).toBeNull();
     expect(kinds).toEqual({ access_token: "current", refresh_token: "previous", id_token: "undecryptable" });
@@ -107,7 +105,6 @@ describe("planRow", () => {
   });
 });
 
-/** Lọc theo `where` keyset của `rotateAccountTable` (OR: provider lớn hơn | cùng provider và id lớn hơn). */
 function afterKeyset<T extends { provider: string; providerAccountId: string }>(sorted: T[], where: unknown): T[] {
   if (!where) return sorted;
   const [byProvider, sameProvider] = (where as { OR: { provider: string | { gt: string }; providerAccountId?: { gt: string } }[] }).OR;
@@ -117,7 +114,6 @@ function afterKeyset<T extends { provider: string; providerAccountId: string }>(
   return sorted.filter((r) => r.provider > gtProvider || (r.provider === sameName && r.providerAccountId > gtId));
 }
 
-/** "DB" giả có trạng thái: UPDATE có điều kiện trên mảng rows. */
 function fakeDb(store: AccountRow[]): UpdateRow {
   return async (where, data) => {
     const target = store.find(
@@ -280,8 +276,6 @@ describe("rotateAccounts (edge cases)", () => {
   });
 });
 
-// Lỗi T067: script select `id`, cột không có trên Account (PrismaClientValidationError khi chạy thật).
-// Đối chiếu mọi tên cột mà script gửi cho Prisma với DMMF sinh từ prisma/schema.prisma.
 describe("rotateAccountTable against the real Account model", () => {
   it("the real prisma.account delegate satisfies AccountTable (checked by typecheck)", () => {
     expectTypeOf<PrismaClient["account"]>().toExtend<AccountTable>();
@@ -418,7 +412,7 @@ describe("validateRotationEnv", () => {
   });
 
   it.each(["hostaddr=10.0.0.1", "HOST=evil.example.com", "HostAddr=10.0.0.1"])(
-    "rejects %s in the query (any letter case, host and hostaddr) without printing it (T086)",
+    "rejects %s in the query (any letter case, host and hostaddr) without printing it",
     (override) => {
       const message = messageOf(() =>
         validateRotationEnv({ ...okEnv, DATABASE_URL: `${DB_URL}&${override}&x=s3cretpass` }, []),
@@ -541,7 +535,7 @@ describe("formatSummary", () => {
   });
 });
 
-describe("rotateAccountTable theo lô (T086)", () => {
+describe("rotateAccountTable theo lô", () => {
   function manyRows(count: number): AccountRow[] {
     return Array.from({ length: count }, (_, index) =>
       row({ providerAccountId: `acc-${String(index).padStart(5, "0")}`, access_token: encPrevious(`t${index}`) }),
@@ -594,7 +588,7 @@ describe("rotateAccountTable theo lô (T086)", () => {
   });
 });
 
-describe("nâng định dạng v1 → v2 và cấu hình (T086)", () => {
+describe("nâng định dạng v1 → v2 và cấu hình", () => {
   const legacyRow = () => row({ providerAccountId: "old", access_token: encCurrent("tok-a"), refresh_token: encCurrent("tok-r") });
 
   it("v1 giải được bằng khoá hiện tại vẫn là current nhưng được lên kế hoạch nâng lên v2 cùng khoá", () => {
@@ -649,7 +643,7 @@ describe("nâng định dạng v1 → v2 và cấu hình (T086)", () => {
   });
 });
 
-describe("validateRotationEnv: khoá cũ tuỳ chọn và allowlist query (T086)", () => {
+describe("validateRotationEnv: khoá cũ tuỳ chọn và allowlist query", () => {
   const base = { TOKEN_ENCRYPTION_KEY: currentKey.toString("base64"), DATABASE_URL: DB_URL };
 
   it("không đặt khoá cũ → chế độ chỉ nâng định dạng: previous = current", () => {
@@ -695,7 +689,7 @@ describe("validateRotationEnv: khoá cũ tuỳ chọn và allowlist query (T086)
   });
 });
 
-describe("rotateAccountTable: dòng con trỏ bị xoá giữa hai lô (T086)", () => {
+describe("rotateAccountTable: dòng con trỏ bị xoá giữa hai lô", () => {
   it("keyset không bỏ sót dòng phía sau khi dòng cuối của lô trước biến mất", async () => {
     const total = ACCOUNT_BATCH_SIZE + 50;
     const store: AccountRow[] = Array.from({ length: total }, (_, index) =>
@@ -708,7 +702,6 @@ describe("rotateAccountTable: dòng con trỏ bị xoá giữa hai lô (T086)", 
       const gtId = after ? after[1]!.providerAccountId!.gt : undefined;
       const rows = sorted.filter((r) => gtId === undefined || r.providerAccountId > gtId).slice(0, take);
       batches += 1;
-      // Sau lô đầu, xoá đúng dòng cuối của lô đó (người dùng xoá tài khoản giữa lúc script chạy).
       if (batches === 1) store.splice(store.findIndex((r) => r.providerAccountId === rows[rows.length - 1]!.providerAccountId), 1);
       return rows.map((r) => ({ ...r }));
     });
@@ -717,7 +710,6 @@ describe("rotateAccountTable: dòng con trỏ bị xoá giữa hai lô (T086)", 
 
     const summary = await rotateAccountTable({ findMany, updateMany }, keys, { apply: false });
 
-    // Lô 1 đủ ACCOUNT_BATCH_SIZE dòng (kể cả dòng bị xoá sau đó), lô 2 đủ 50 dòng còn lại: không bỏ sót.
     expect(summary.totalRows).toBe(total);
     expect(summary.counts.access_token.previous).toBe(total);
     expect(findMany).toHaveBeenCalledTimes(2);

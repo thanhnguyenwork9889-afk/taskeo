@@ -6,8 +6,8 @@ import {
   taskActivityTypes,
   type ActivityRecord,
 } from "./activity-record";
-import type { ActivityType, TaskStatus } from "@/shared/types/types";
-import { activitySchema } from "@/shared/schemas/validation";
+import type { ActivityType, TaskStatus } from "@/shared/types";
+import { activitySchema } from "@/shared/schemas";
 
 const CREATED_AT = new Date("2026-11-26T08:30:00.000Z");
 const NOW = new Date("2026-11-26T09:00:00.000Z");

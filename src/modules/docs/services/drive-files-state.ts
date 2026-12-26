@@ -1,9 +1,9 @@
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { ApiRequestError } from "./drive-files-api";
 
 /** Màn hình danh sách file Drive đang ở trạng thái nào. */
-export type DriveFilesViewState = "demo" | "connect" | "loading" | "error" | "empty" | "list";
+type DriveFilesViewState = "demo" | "connect" | "loading" | "error" | "empty" | "list";
 
 export interface DriveFilesStateInput {
   isDemo: boolean;
@@ -22,7 +22,6 @@ function isNotConnectedError(error: unknown): boolean {
 /**
  * Thứ tự ưu tiên: demo (dữ liệu store) → chưa kết nối Drive (theo phiên hoặc API báo 403
  * `drive_not_connected`) → lỗi khi chưa có dữ liệu → đang tải → rỗng → danh sách.
- * Refetch nền lỗi mà còn dữ liệu cũ thì giữ nguyên danh sách / rỗng.
  */
 export function driveFilesViewState(input: DriveFilesStateInput): DriveFilesViewState {
   const { isDemo, driveConnected, status, error, hasData, count } = input;
@@ -34,13 +33,13 @@ export function driveFilesViewState(input: DriveFilesStateInput): DriveFilesView
   return count > 0 ? "list" : "empty";
 }
 
-export interface DriveFilesErrorInfo {
+interface DriveFilesErrorInfo {
   message: string;
   /** Thử lại có thể giúp (lỗi mạng / 5xx); 4xx thì không. */
   canRetry: boolean;
 }
 
-/** Câu hết phiên dùng chung cho khối lỗi danh sách và toast bỏ gắn (T035). */
+/** Câu hết phiên dùng chung cho khối lỗi danh sách và toast bỏ gắn. */
 export const SESSION_EXPIRED_MESSAGE = "Phiên đăng nhập đã hết hạn, hãy tải lại trang để đăng nhập lại.";
 const CLIENT_ERROR_MESSAGE = "Yêu cầu không hợp lệ. Hãy tải lại trang.";
 const TRANSIENT_MESSAGE = "Có thể Google đang bận hoặc mạng chập chờn. Hãy thử lại sau giây lát.";

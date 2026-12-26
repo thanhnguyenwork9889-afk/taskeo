@@ -7,9 +7,8 @@ import {
   eventsByDay,
   type CalendarDayEvents,
 } from "./calendar-grid";
-import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
+import type { CalendarRangeEvent, ISODate } from "@/shared/types";
 
-/** Tuần đã ghim: 30/11/2026 là thứ Hai, 06/12/2026 là Chủ nhật cùng tuần. */
 const WEEK = calendarWindow("week", "2026-12-02");
 /** Tháng 11/2026: ngày 1 là Chủ nhật nên lưới chạy 26/10 → 06/12 (6 + 30 + 6 = 42 ô). */
 const MONTH = calendarWindow("month", "2026-11-15");
@@ -24,7 +23,6 @@ const WEEK_DATES = [
   "2026-12-06",
 ];
 
-/** Sự kiện có khoảng ngày cho test; `endDate` vắng thì bằng `date` (sự kiện một ngày). */
 function makeEvent(fields: { id: string; date: ISODate } & Partial<CalendarRangeEvent>): CalendarRangeEvent {
   const { id, date, endDate, start, end, title, subtitle, color, allDay } = fields;
   const event: CalendarRangeEvent = {
@@ -40,7 +38,6 @@ function makeEvent(fields: { id: string; date: ISODate } & Partial<CalendarRange
   return allDay === undefined ? event : { ...event, allDay };
 }
 
-/** Id các sự kiện của một ô, theo đúng thứ tự `eventsByDay` trả về. */
 function idsOf(byDay: Map<ISODate, CalendarDayEvents>, date: ISODate): string[] {
   return (byDay.get(date) ?? EMPTY_DAY_EVENTS).events.map((event) => event.id);
 }
@@ -92,7 +89,6 @@ describe("calendarCells", () => {
     const inDecember = calendarCells(WEEK, "2026-12-02").map((cell) => cell.inCurrentMonth);
     expect(inDecember).toEqual([false, true, true, true, true, true, true]);
 
-    // Cùng một tuần nhưng neo ở 30/11: chỉ ô 30/11 thuộc "tháng đang xem".
     const inNovember = calendarCells(calendarWindow("week", "2026-11-30"), "2026-12-02");
     expect(inNovember.map((cell) => cell.date)).toEqual(WEEK_DATES);
     expect(inNovember.map((cell) => cell.inCurrentMonth)).toEqual([true, false, false, false, false, false, false]);

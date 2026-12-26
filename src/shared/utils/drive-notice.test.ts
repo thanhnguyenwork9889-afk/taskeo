@@ -16,7 +16,6 @@ describe("driveNoticeFromParams", () => {
     expect(driveNoticeFromParams(new URLSearchParams("drive=wrong-account"))).toBe(WRONG_ACCOUNT_MESSAGE);
   });
 
-  // Phía server (src/modules/auth/services/actions.ts) gắn đúng các chuỗi literal này, không import chéo lớp.
   it("returns the disconnected message for drive=disconnected", () => {
     expect(driveNoticeFromParams(new URLSearchParams("drive=disconnected"))).toBe(DISCONNECTED_MESSAGE);
   });
@@ -25,7 +24,6 @@ describe("driveNoticeFromParams", () => {
     expect(driveNoticeFromParams(new URLSearchParams("drive=disconnect-failed"))).toBe(DISCONNECT_FAILED_MESSAGE);
   });
 
-  // Token không giải mã được: đã xoá ở Taskeo nhưng chưa thu hồi được quyền ở Google (R15).
   it("returns the disconnected-local message for drive=disconnected-local", () => {
     expect(driveNoticeFromParams(new URLSearchParams("drive=disconnected-local"))).toBe(DISCONNECTED_LOCAL_MESSAGE);
   });
@@ -99,8 +97,6 @@ describe("cleanedLocation", () => {
   });
 });
 
-// Guard dùng chung cho mọi chỗ dựng URL nội bộ rồi đưa vào router.replace / push
-// (`cleanedLocation` ở đây và `?task=` của modules/tasks/views/tasks-view.tsx, T023 · R11).
 describe("internalLocation", () => {
   it("keeps a normal pathname and appends the search string", () => {
     expect(internalLocation("/tasks", "?due=overdue")).toBe("/tasks?due=overdue");
@@ -124,8 +120,7 @@ describe("internalLocation", () => {
   });
 });
 
-describe("DRIVE_NOTICE_CODE / driveNoticeRedirect (T126)", () => {
-  // Giá trị literal là hợp đồng với URL đã phát hành (người dùng có thể giữ liên kết cũ): khoá từng mã.
+describe("DRIVE_NOTICE_CODE / driveNoticeRedirect", () => {
   it("giữ nguyên bốn mã đã dùng trên URL", () => {
     expect(DRIVE_NOTICE_CODE).toStrictEqual({
       wrongAccount: "wrong-account",
@@ -146,8 +141,7 @@ describe("DRIVE_NOTICE_CODE / driveNoticeRedirect (T126)", () => {
   });
 });
 
-describe("internalLocation · ký tự điều khiển (T126)", () => {
-  // Trình duyệt bỏ \t \n \r khỏi URL: "/\t/evil.com" sẽ thành "//evil.com" (URL ngoài).
+describe("internalLocation · ký tự điều khiển", () => {
   it.each(["/\t/evil.com", "/\n/evil.com", "/\r/evil.com", "/a\u0000b", "/a\u007fb"])("%j → về /", (pathname) => {
     expect(internalLocation(pathname, "?q=1")).toBe("/?q=1");
   });

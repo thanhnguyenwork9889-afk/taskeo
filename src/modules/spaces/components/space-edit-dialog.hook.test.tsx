@@ -2,13 +2,10 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/shared/types/types";
+import type { Space } from "@/shared/types";
 import { API_SPACE, apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
 import { renderInShell } from "@/test/render";
 import { SpaceEditDialog } from "./space-edit-dialog";
-
-// Sửa không gian ở chế độ configured (T029 · P7): PATCH qua `ApiWorkspaceProvider`, chỉ đóng khi
-// thành công; lỗi API thì hộp thoại giữ nguyên (provider đã `notify`).
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -62,7 +59,7 @@ describe("SpaceEditDialog · configured", () => {
     expect(notify).not.toHaveBeenCalledWith("Đã lưu thay đổi không gian.");
   });
 
-  it("dữ liệu tải lại khi hộp thoại đang mở → chỉ gửi trường đã sửa, không ghi đè bản mới (T132)", async () => {
+  it("dữ liệu tải lại khi hộp thoại đang mở → chỉ gửi trường đã sửa, không ghi đè bản mới", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init) =>
       url === "/api/spaces/s1" && init.method === "PATCH" ? json({ data: API_SPACE, error: null }) : undefined,

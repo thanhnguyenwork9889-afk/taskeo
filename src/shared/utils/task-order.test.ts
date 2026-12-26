@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 import { compareTasks } from "./task-order";
 
 type Item = Pick<Task, "status" | "dueDate" | "priority" | "completedAt"> & { id: string };

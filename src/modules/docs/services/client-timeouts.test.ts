@@ -7,8 +7,6 @@ import { driveFileCountsQueryOptions, fetchDriveFileCounts } from "./drive-file-
 import { fetchDriveFiles, shouldRetryDriveFiles, unlinkDriveFile } from "./drive-files-api";
 import { fetchDriveStorage, shouldRetryDriveStorage } from "./drive-storage-api";
 
-// Mọi `fetch` của module docs có hạn chờ đúng bảng `GOOGLE_ROUTE_CLIENT_TIMEOUT_MS` (T066 · P6a).
-
 const T = GOOGLE_ROUTE_CLIENT_TIMEOUT_MS;
 
 type Call = (signal?: AbortSignal) => Promise<unknown>;
@@ -33,7 +31,7 @@ function hang(signal: AbortSignal | null | undefined): Promise<never> {
   });
 }
 
-/** `headers`: phản hồi không bao giờ đến. `body`: header đến rồi, đọc body thì treo. */
+/** `headers`: phản hồi không bao giờ đến. */
 function stubHanging(stage: "headers" | "body") {
   vi.stubGlobal(
     "fetch",

@@ -5,8 +5,6 @@ import { reportBoundaryError } from "@/core/monitoring/report-client-error";
 import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 import AppError from "./error";
 
-// Test jsdom cho error boundary của nhóm (app) (T026 · P5).
-
 vi.mock("@/core/monitoring/report-client-error", () => ({ reportBoundaryError: vi.fn() }));
 
 const SECRET = "SECRET-xyz";

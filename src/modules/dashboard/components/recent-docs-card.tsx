@@ -16,10 +16,7 @@ import { useWorkspace } from "@/modules/workspace";
 import { card, cx } from "@/shared/components/ui/styles";
 
 const RECENT_LIMIT = 4;
-/**
- * Lấy dư rồi mới lọc theo ô tìm kiếm + cắt 4: nếu chỉ lấy 4 thì tìm kiếm chỉ lọc trong 4 file mới nhất.
- * Giữ cố định (không phụ thuộc `query`) để gõ tìm kiếm không gọi lại API.
- */
+/** Lấy dư rồi mới lọc theo ô tìm kiếm + cắt 4: nếu chỉ lấy 4 thì tìm kiếm chỉ lọc trong 4 file mới nhất. */
 const RECENT_FETCH_LIMIT = 20;
 
 export function RecentDocsCard() {

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 // Không mock next/server: ghim chuỗi lỗi thật của Next khi `after()` gọi ngoài request scope.
-// Test đỏ nghĩa là Next đã đổi chuỗi: cập nhật OUTSIDE_SCOPE_MESSAGE trong after-response.ts.
 vi.mock("server-only", () => ({}));
 
 import { after } from "next/server";

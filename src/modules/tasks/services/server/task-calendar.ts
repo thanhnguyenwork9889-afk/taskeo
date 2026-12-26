@@ -1,34 +1,13 @@
 import "server-only";
 
-// Điều phối DB + Google cho việc đẩy hạn chót công việc lên Google Calendar (T030, T031):
-// bật / tắt sự kiện, đồng bộ sau PATCH công việc, xoá công việc kèm sự kiện. Xoá không gian kèm sự
-// kiện nằm ở `space-calendar.ts` (dùng lại phần xoá theo lô ở đây).
-//
-// Module Google (`@/modules/tasks/services/server/calendar-task-events`) chỉ được import ĐỘNG trong `defaultDeps`,
-// nên route nạp file này (vd. `PATCH /api/tasks/[id]`) không kéo theo module ghi lịch khi không cần.
-// Chỉ import **kiểu** từ module đó (bị xoá lúc compile).
-//
-// Ghi `calendarEventId` luôn có điều kiện trên giá trị đã đọc, để hai request đồng thời không đè id
-// của nhau; request thua đua xoá sự kiện thừa của mình (best-effort).
-//
-// Hạn: bật / tắt (người dùng đang chờ kết quả) dùng hạn mặc định 10 s của module Google; các lời gọi
-// best-effort (đồng bộ sau PATCH, xoá công việc / không gian, xoá / patch bù khi bật) dùng
-// `CALENDAR_SYNC_TIMEOUT_MS` để ghi DB rẻ không kéo đuôi dài. Xoá không gian còn có ngân sách tổng
-// `CALENDAR_BULK_DELETE_BUDGET_MS`: mỗi lời gọi chỉ được chờ tối đa phần ngân sách còn lại, nên phần
-// gọi Google không bao giờ vượt ngân sách.
-//
-// Đồng bộ sau PATCH / xoá công việc: hạn tổng của route chỉ bọc lời gọi Google (`inGooglePhase`), để DB
-// chậm không ăn vào thời gian dọn sự kiện. Bật lịch: xoá bù và patch bù (R8) chạy NGOÀI hạn tổng
-// (`CALENDAR_SYNC_TIMEOUT_MS`): upsert có thể đã dùng hết hạn, mà bỏ thì sự kiện mồ côi / lệch.
-//
-// Log: một dòng `{ userId, taskId | spaceId, op, ... }`; không bao giờ log tiêu đề công việc, id sự
-// kiện hay `message` của lỗi (có thể chứa dữ liệu / chi tiết Prisma). Lỗi Google đã được module Google log.
+// Điều phối DB + Google cho việc đẩy hạn chót công việc lên Google Calendar: bật / tắt sự kiện, đồng bộ sau
+// PATCH công việc, xoá công việc kèm sự kiện.
 import { activityRows, type NewActivityRow } from "@/shared/utils/activity-record";
 import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "../calendar-task-event";
 import { dueDateFromDb } from "@/shared/utils/project-record";
 import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
-import type { Task } from "@/shared/types/types";
-import type { UpdateTaskInput } from "@/shared/schemas/validation";
+import type { Task } from "@/shared/types";
+import type { UpdateTaskInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";
 import {
   outsideGoogleDeadline,
@@ -49,18 +28,17 @@ export const CALENDAR_SYNC_TIMEOUT_MS = 4000;
 export const CALENDAR_BULK_DELETE_CONCURRENCY = 5;
 
 /**
- * Ngân sách tổng (ms) cho việc xoá sự kiện khi xoá không gian. Hạn mỗi lời gọi = min(`CALENDAR_SYNC_TIMEOUT_MS`,
- * phần còn lại), nên tổng không vượt ngân sách; còn dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → bỏ các lô còn lại.
+ * Ngân sách tổng (ms) cho việc xoá sự kiện khi xoá không gian. Hạn mỗi lời gọi =
+ * min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại), nên tổng không vượt ngân sách.
  */
 export const CALENDAR_BULK_DELETE_BUDGET_MS = 8000;
 
-/** Phần ngân sách tối thiểu (ms) để còn bắt đầu một lô xoá (dưới mức này lời gọi Google gần như chắc quá hạn). */
+/**
+ * Phần ngân sách tối thiểu (ms) để còn bắt đầu một lô xoá (dưới mức này lời gọi Google gần như chắc quá hạn).
+ */
 export const CALENDAR_BULK_DELETE_MIN_CALL_MS = 1000;
 
-/**
- * Các thao tác Google mà file này cần; mặc định là `@/modules/tasks/services/server/calendar-task-events`.
- * `timeoutMs` bỏ trống → hạn mặc định của module Google (10 s).
- */
+/** Các thao tác Google mà file này cần; mặc định là `@/modules/tasks/services/server/calendar-task-events`. */
 export interface TaskCalendarDeps {
   upsertEvent(
     userId: string,
@@ -100,11 +78,11 @@ export const defaultDeps: TaskCalendarDeps = {
   },
 };
 
-export type EnableTaskCalendarResult =
+type EnableTaskCalendarResult =
   | { ok: true; task: Task }
   | { ok: false; reason: "not_found" | "no_due_date" | "not_connected" | "error" };
 
-export type DisableTaskCalendarResult = { ok: true; task: Task } | { ok: false; reason: "not_found" | "error" };
+type DisableTaskCalendarResult = { ok: true; task: Task } | { ok: false; reason: "not_found" | "error" };
 
 export type CalendarOp = "enable" | "disable" | "sync" | "delete" | "delete-space";
 
@@ -155,8 +133,8 @@ function calendarActivityRows(userId: string, id: string, message: string): NewA
 }
 
 /**
- * Ghi `calendarEventId = eventId` có điều kiện (id như lúc đọc, còn hạn chót) và, khi ghi được
- * (`count > 0`), một dòng `task_updated` "Bật đồng bộ lịch" — cùng một transaction. Trả `count`.
+ * Ghi `calendarEventId = eventId` có điều kiện (id như lúc đọc, còn hạn chót) và, khi ghi được (`count > 0`),
+ * một dòng `task_updated` "Bật đồng bộ lịch" — cùng một transaction.
  */
 async function writeEnabledEventId(
   userId: string,
@@ -206,10 +184,8 @@ async function deleteEventBestEffort(
 }
 
 /**
- * DB đang trỏ tới `eventId` không? Dùng trước khi xoá bù sau một transaction ném lỗi: lỗi có thể đến sau
- * khi commit đã thành công (đứt kết nối đúng lúc trả lời), khi đó sự kiện là sự kiện sống của công việc,
- * xoá nó sẽ để DB trỏ vào sự kiện đã mất. Đọc lỗi → `false` (không biết thì giữ cách cũ: xoá bù, vì id sự
- * kiện xác định theo công việc nên bật lại sẽ tạo / khôi phục đúng sự kiện đó).
+ * DB đang trỏ tới `eventId` không? Đọc lỗi → `false` (không biết thì giữ cách cũ: xoá bù, vì id sự kiện xác
+ * định theo công việc nên bật lại sẽ tạo / khôi phục đúng sự kiện đó).
  */
 async function dbPointsTo(userId: string, id: string, eventId: string): Promise<boolean> {
   try {
@@ -220,8 +196,7 @@ async function dbPointsTo(userId: string, id: string, eventId: string): Promise<
 }
 
 /**
- * Xoá bù sự kiện vừa ghi khi bật lịch: ngoài hạn tổng của request, hạn `CALENDAR_SYNC_TIMEOUT_MS`, không
- * ném. Không xoá được → log sự kiện có thể mồ côi.
+ * Xoá bù sự kiện vừa ghi khi bật lịch: ngoài hạn tổng của request, hạn `CALENDAR_SYNC_TIMEOUT_MS`, không ném.
  */
 async function deleteCompensatingEvent(
   userId: string,
@@ -237,11 +212,7 @@ async function deleteCompensatingEvent(
   }
 }
 
-/**
- * Thua đua khi ghi id (`count` 0). DB không trỏ tới sự kiện vừa tạo / cập nhật → xoá nó (mồ côi).
- * DB trỏ đúng id đó (request khác đã ghi cùng sự kiện): còn hạn chót → giữ; hạn chót đã bị xoá đồng
- * thời (N2) → xoá sự kiện + bỏ id, trả `"no_due_date"`.
- */
+/** Thua đua khi ghi id (`count` 0). */
 async function resolveLostWrite(
   userId: string,
   id: string,
@@ -263,12 +234,8 @@ async function resolveLostWrite(
 }
 
 /**
- * Sau khi ghi id thành công (R8): body gửi Google dựng từ tên / hạn chót đọc TRƯỚC lời gọi Google; PATCH
- * đồng thời lúc đó bỏ qua đồng bộ (id còn null). Tên / hạn chót đọc lại khác → patch thêm một lần
- * (best-effort, không ném, ngoài hạn tổng của request). Hạn chót đọc lại là null → không làm gì: PATCH đó chạy sau lần ghi id nên
- * tự đồng bộ. Sự kiện mất (`gone`) → bỏ id có điều kiện, trả task đọc lại.
- * Khe còn lại (chấp nhận): một PATCH khác ghi + đồng bộ giữa lúc đọc lại và lúc patch này tới Google →
- * patch này mang giá trị cũ hơn, sự kiện lệch tới lần sửa sau.
+ * Sau khi ghi id thành công: body gửi Google dựng từ tên / hạn chót đọc TRƯỚC lời gọi Google; PATCH đồng thời
+ * lúc đó bỏ qua đồng bộ (id còn null).
  */
 async function patchIfChangedSince(
   userId: string,
@@ -295,16 +262,8 @@ async function patchIfChangedSince(
 }
 
 /**
- * Bật lịch cho công việc: chưa có sự kiện → tạo, đã có → cập nhật (mất rồi → tạo lại).
- * Không có công việc / chưa có hạn chót → lỗi, không gọi Google. Google `not_connected` / `error`
- * → lỗi, DB giữ nguyên. Ghi có điều kiện (`calendarEventId` như lúc đọc, `dueDate` khác null).
- * Thua đua vì hạn chót bị xoá đồng thời → xoá sự kiện vừa ghi (và bỏ id nếu DB trỏ tới nó), trả
- * `no_due_date`. Ghi thành công mà tên / hạn chót đã đổi trong lúc gọi Google → patch thêm (R8).
- * Ghi id và Activity `task_updated` "Bật đồng bộ lịch" trong cùng transaction, chỉ khi ghi được id
- * (`count > 0`; bật lại công việc đang bật vẫn ghi, thua đua thì không). Transaction ném → sự kiện
- * upsert trả về mà KHÁC id DB đang trỏ lúc đọc (tạo mới, hoặc tạo / khôi phục id cố định khi patch id cũ
- * thất bại) bị xoá best-effort rồi ném lại lỗi gốc; upsert trả lại đúng id cũ thì giữ (DB vẫn trỏ tới nó).
- * Trước khi xoá bù, đọc lại DB: nếu đã trỏ tới sự kiện đó (commit thành công nhưng lỗi tới sau) thì không xoá.
+ * Bật lịch cho công việc: chưa có sự kiện → tạo, đã có → cập nhật (mất rồi → tạo lại). Không có công việc /
+ * chưa có hạn chót → lỗi, không gọi Google.
  */
 export async function enableTaskCalendar(
   userId: string,
@@ -342,12 +301,7 @@ export async function enableTaskCalendar(
   return { ok: true, task: synced };
 }
 
-/**
- * Tắt lịch: xoá sự kiện rồi bỏ `calendarEventId` (có điều kiện). Sự kiện đã mất hoặc chưa cấp quyền
- * (token bị thu hồi) → vẫn tắt. Google lỗi khác → `error`, DB giữ nguyên.
- * Bỏ id và Activity `task_updated` "Tắt đồng bộ lịch" trong cùng transaction, chỉ khi bỏ được id
- * (`count > 0`). Chưa có sự kiện → không ghi gì. Lỗi DB ném ra (route trả 500).
- */
+/** Tắt lịch: xoá sự kiện rồi bỏ `calendarEventId` (có điều kiện). Google lỗi khác → `error`, DB giữ nguyên. */
 export async function disableTaskCalendar(
   userId: string,
   id: string,
@@ -404,9 +358,8 @@ async function syncStoredEvent(
 }
 
 /**
- * Đồng bộ sự kiện sau khi PATCH công việc đã ghi xong (best-effort). Chỉ chạy khi công việc đang bật
- * lịch và input đổi `title` / `dueDate`; dùng giá trị đọc lại từ DB. Không bao giờ ném: lỗi bất kỳ
- * → trả `task` gốc + log một dòng an toàn.
+ * Đồng bộ sự kiện sau khi PATCH công việc đã ghi xong (best-effort). Không bao giờ ném: lỗi bất kỳ → trả
+ * `task` gốc + log một dòng an toàn.
  */
 export async function syncTaskCalendarAfterUpdate(
   userId: string,
@@ -426,9 +379,8 @@ export async function syncTaskCalendarAfterUpdate(
 }
 
 /**
- * Xoá công việc rồi xoá sự kiện của nó (best-effort, hạn `CALENDAR_SYNC_TIMEOUT_MS`, không ném).
- * Xoá sự kiện không thành → log sự kiện có thể mồ côi. Kết quả = kết quả `deleteTask`.
- * Lỗi DB vẫn ném như `deleteTask`.
+ * Xoá công việc rồi xoá sự kiện của nó (best-effort, hạn `CALENDAR_SYNC_TIMEOUT_MS`, không ném). Lỗi DB vẫn
+ * ném như `deleteTask`.
  */
 export async function deleteTaskWithCalendarEvent(
   userId: string,
@@ -470,12 +422,7 @@ async function deleteEventQuietly(
   }
 }
 
-/**
- * Xoá các sự kiện theo lô `CALENDAR_BULK_DELETE_CONCURRENCY`, tuần tự giữa các lô. Trước mỗi lô tính phần
- * còn lại = min(phần còn của `CALENDAR_BULK_DELETE_BUDGET_MS`, phần còn của hạn tổng request nếu có —
- * `remainingGoogleDeadlineMs`): dưới `CALENDAR_BULK_DELETE_MIN_CALL_MS` → dừng, phần còn lại tính là `skipped`
- * (không phải `failed`); không thì hạn mỗi lời gọi trong lô = min(`CALENDAR_SYNC_TIMEOUT_MS`, phần còn lại).
- */
+/** Xoá các sự kiện theo lô `CALENDAR_BULK_DELETE_CONCURRENCY`, tuần tự giữa các lô. */
 export async function deleteEventsInChunks(
   userId: string,
   eventIds: readonly string[],

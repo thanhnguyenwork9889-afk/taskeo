@@ -1,14 +1,9 @@
-import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
+import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types";
 import { dayInTimeZone, formatTimeInZone, startOfDayInTimeZone } from "@/shared/utils/time-zone";
 import { addIsoDays, isoDaysBetween } from "@/shared/utils/calendar-window";
 
-// Hàm thuần cho thẻ "Lịch làm việc hôm nay" (T020): đổi sự kiện thô của Google Calendar
-// (`events.list` lịch `primary`) thành `CalendarEvent` mà giao diện đang vẽ. Dùng chung cho
-// server (route API) và client (guard hình dạng, nhãn). Không I/O, không bao giờ ném.
-//
-// T021 thêm `toRangeCalendarEvents` cho lưới tuần / tháng: cùng một `CalendarEvent` nhưng kèm
-// khoảng ngày `date` → `endDate` (**inclusive hai đầu**) để `modules/calendar/services/calendar-grid.ts` rải sự
-// kiện vào từng ô ngày. Hai hàm xuất dùng chung guard, bảng màu và cơ chế xếp thứ tự dưới đây.
+// Hàm thuần cho thẻ "Lịch làm việc hôm nay": đổi sự kiện thô của Google Calendar (`events.list` lịch
+// `primary`) thành `CalendarEvent` mà giao diện đang vẽ. Không I/O, không bao giờ ném.
 
 /** `error.code` của API khi user chưa cấp scope `calendar.readonly`. */
 export const CALENDAR_NOT_CONNECTED_CODE = "calendar_not_connected";
@@ -20,26 +15,18 @@ export const TODAY_EVENTS_LIMIT = 20;
 export const RANGE_EVENTS_PAGE_SIZE = 250;
 
 /**
- * Số trang tối đa đọc theo `nextPageToken` cho một cửa sổ tuần / tháng: chặn vòng lặp vô hạn
- * (Google trả token mãi) và giữ mọi trang trong hạn tổng 10 s của một lần đọc.
+ * Số trang tối đa đọc theo `nextPageToken` cho một cửa sổ tuần / tháng: chặn vòng lặp vô hạn (Google trả
+ * token mãi) và giữ mọi trang trong hạn tổng 10 s của một lần đọc.
  */
 export const RANGE_EVENTS_MAX_PAGES = 8;
 
 /**
- * Trần tổng số sự kiện của một cửa sổ tuần / tháng (= cỡ trang × số trang tối đa = 2000), dùng
- * làm lát cắt mặc định của `toRangeCalendarEvents`. Server không bao giờ đọc quá
- * `RANGE_EVENTS_MAX_PAGES` trang `RANGE_EVENTS_PAGE_SIZE` sự kiện, nên số sự kiện thô không vượt
- * trần này và lát cắt không bỏ gì. Không phải `maxResults` (đó là `RANGE_EVENTS_PAGE_SIZE`).
+ * Trần tổng số sự kiện của một cửa sổ tuần / tháng (= cỡ trang × số trang tối đa = 2000), dùng làm lát cắt
+ * mặc định của `toRangeCalendarEvents`.
  */
 export const RANGE_EVENTS_LIMIT = RANGE_EVENTS_PAGE_SIZE * RANGE_EVENTS_MAX_PAGES;
 
-/**
- * Mặt nạ `fields` cho `events.list`: chỉ xin đúng những gì thẻ dùng.
- * `nextPageToken` và `timeZone` (múi giờ của lịch) ở cấp ngoài phản hồi, phần còn lại nằm trong
- * `items`. Thiếu `nextPageToken` trong mặt nạ thì Google không trả token, và phân trang của cửa
- * sổ tuần / tháng im lặng dừng ở trang đầu.
- * Tên trường khớp `Schema$Events` / `Schema$Event` / `Schema$EventDateTime` (calendar v3).
- */
+/** Mặt nạ `fields` cho `events.list`: chỉ xin đúng những gì thẻ dùng. */
 export const CALENDAR_EVENT_FIELDS =
   "nextPageToken,timeZone,items(id,summary,location,status,colorId,htmlLink,start(dateTime,date),end(dateTime,date))";
 
@@ -56,7 +43,7 @@ export function eventTimeLabel(event: CalendarDayEvent): string {
 }
 
 /** Nhóm thứ tự trong một ngày: cả ngày, rồi sự kiện kết thúc trong ngày, rồi sự kiện có giờ. */
-export function dayEventRank(event: CalendarDayEvent): number {
+function dayEventRank(event: CalendarDayEvent): number {
   if (event.allDay === true) return 0;
   return event.endsToday === true ? 1 : 2;
 }
@@ -82,11 +69,7 @@ export function compareDayEvents(a: CalendarDayEvent, b: CalendarDayEvent): numb
   );
 }
 
-/**
- * Sự kiện nhìn từ ngày `day`. Chỉ sự kiện **có giờ kéo nhiều ngày** bị đổi (bản sao mới): ngày
- * đầu chỉ còn giờ bắt đầu (`end` rỗng), ngày giữa thành "Cả ngày", ngày cuối mang `endsToday` (hoặc "Cả ngày" nếu
- * sự kiện kết thúc đúng nửa đêm cuối ngày đó). Mọi trường hợp khác trả lại chính `event`.
- */
+/** Sự kiện nhìn từ ngày `day`. */
 export function eventOnDay<T extends CalendarRangeEvent>(event: T, day: ISODate): T & CalendarDayEvent {
   const offset = isoDaysBetween(event.date, day);
   const length = isoDaysBetween(event.date, event.endDate);
@@ -102,11 +85,7 @@ export const UNTITLED_EVENT_TITLE = "Sự kiện không có tiêu đề";
 /** Màu viền mặc định (màu brand, cũng là màu của `SAMPLE_EVENTS`). */
 export const DEFAULT_EVENT_COLOR = "#7960CE";
 
-/**
- * 11 `colorId` sự kiện chuẩn của Google → hex. Màu là **xấp xỉ** bảng chuẩn: khớp tuyệt đối
- * thì phải gọi `colors.get` (thêm một request Google mỗi lần tải thẻ, thêm một điểm lỗi),
- * trong khi màu chỉ dùng làm viền trái — quyết định không làm (2026-12-17).
- */
+/** 11 `colorId` sự kiện chuẩn của Google → hex. */
 export const EVENT_COLOR_BY_ID: Record<string, string> = {
   "1": "#7986CB", // Lavender
   "2": "#33B679", // Sage
@@ -125,14 +104,17 @@ export const EVENT_COLOR_BY_ID: Record<string, string> = {
 const EVENT_COLORS: ReadonlySet<string> = new Set([DEFAULT_EVENT_COLOR, ...Object.values(EVENT_COLOR_BY_ID)]);
 
 /**
- * `value` có đúng là một màu trong bảng trên không. Client dùng để kiểm phản hồi
- * `/api/calendar/today`: `color` chảy vào `style` nên không nhận chuỗi lạ, kể cả từ Google.
+ * `value` có đúng là một màu trong bảng trên không. Client dùng để kiểm phản hồi `/api/calendar/today`:
+ * `color` chảy vào `style` nên không nhận chuỗi lạ, kể cả từ Google.
  */
 export function isEventColor(value: unknown): value is string {
   return typeof value === "string" && EVENT_COLORS.has(value);
 }
 
-/** `colorId` của Google → hex trong bảng; không có trong bảng (kể cả tên của `Object.prototype`) → màu mặc định. */
+/**
+ * `colorId` của Google → hex trong bảng; không có trong bảng (kể cả tên của `Object.prototype`) → màu mặc
+ * định.
+ */
 function eventColor(colorId: string): string {
   return Object.hasOwn(EVENT_COLOR_BY_ID, colorId) ? EVENT_COLOR_BY_ID[colorId] : DEFAULT_EVENT_COLOR;
 }
@@ -145,10 +127,7 @@ interface RawEventDateTime {
   date?: string | null;
 }
 
-/**
- * Hình dạng tối thiểu của một sự kiện Google mà `toTodayCalendarEvents` cần. Không có `status`:
- * `toRawCalendarEvent` dùng `status` để loại sự kiện đã huỷ rồi bỏ luôn, không mang theo.
- */
+/** Hình dạng tối thiểu của một sự kiện Google mà `toTodayCalendarEvents` cần. */
 interface RawCalendarEvent {
   id?: string | null;
   summary?: string | null;
@@ -174,8 +153,8 @@ function toRawDateTime(value: unknown): RawEventDateTime | null {
 }
 
 /**
- * Dữ liệu từ mạng → `RawCalendarEvent`. `null` khi: không phải object, đã huỷ,
- * thiếu `id`, hoặc mốc bắt đầu thiếu cả `dateTime` và `date`.
+ * Dữ liệu từ mạng → `RawCalendarEvent`. `null` khi: không phải object, đã huỷ, thiếu `id`, hoặc mốc bắt đầu
+ * thiếu cả `dateTime` và `date`.
  */
 function toRawCalendarEvent(value: unknown): RawCalendarEvent | null {
   if (!isRecord(value)) return null;
@@ -207,13 +186,15 @@ interface SortableEvent<T extends CalendarEvent = CalendarEvent> {
   value: number;
 }
 
-/** Máy chủ Google Calendar mà `htmlLink` được phép trỏ tới: `www.google.com/calendar/…` hoặc `calendar.google.com`. */
+/**
+ * Máy chủ Google Calendar mà `htmlLink` được phép trỏ tới: `www.google.com/calendar/…` hoặc
+ * `calendar.google.com`.
+ */
 const CALENDAR_LINK_HOSTS = ["www.google.com", "calendar.google.com"] as const;
 
 /**
- * `htmlLink` của Google → URL an toàn để đặt vào `href` (T087): chỉ `https:`, đúng máy chủ Google Calendar, không
- * có thông tin đăng nhập trong URL; `www.google.com` còn phải ở dưới `/calendar`. Không hợp lệ → `null`.
- * Trả về `href` đã chuẩn hoá (`URL.href`), không trả lại chuỗi thô.
+ * `htmlLink` của Google → URL an toàn để đặt vào `href`: chỉ `https:`, đúng máy chủ Google Calendar, không có
+ * thông tin đăng nhập trong URL; `www.google.com` còn phải ở dưới `/calendar`.
  */
 export function safeCalendarLink(value: unknown): string | null {
   if (typeof value !== "string" || value.trim() === "") return null;
@@ -267,9 +248,8 @@ function compareDaySortable(a: SortableEvent, b: SortableEvent): number {
 }
 
 /**
- * Khung dùng chung của hai hàm xuất: guard từng phần tử → `toEvent` → xếp theo nhóm rồi theo
- * mốc bắt đầu thật → cắt còn `limit`. `limit` 0 hoặc âm → mảng rỗng. `raw` là dữ liệu từ mạng
- * nên phần tử lạ chỉ bị bỏ, không ném; mọi bước đều tạo mảng mới nên `raw` không bị sửa.
+ * Khung dùng chung của hai hàm xuất: guard từng phần tử → `toEvent` → xếp theo nhóm rồi theo mốc bắt đầu thật
+ * → cắt còn `limit`. `raw` là dữ liệu từ mạng nên phần tử lạ chỉ bị bỏ, không ném.
  */
 function toSortedEvents<T extends CalendarEvent>(
   raw: readonly unknown[],
@@ -289,11 +269,8 @@ function toSortedEvents<T extends CalendarEvent>(
 }
 
 /**
- * Sự kiện thô của Google → danh sách thẻ vẽ được: xếp theo mốc bắt đầu thật (sự kiện cả ngày
- * lên trước), rồi cắt còn `limit`. Có `day` (ngày thẻ đang hiện) thì sự kiện kéo nhiều ngày
- * được đổi theo `eventOnDay`. `limit` vắng hoặc không phải số nguyên (NaN, ∞, 2.5) →
- * `TODAY_EVENTS_LIMIT`; `limit` 0 hoặc âm → mảng rỗng. `raw` là dữ liệu từ mạng nên tự thu hẹp
- * kiểu bằng guard: phần tử lạ chỉ bị bỏ, không ném. Không sửa `raw`.
+ * Sự kiện thô của Google → danh sách thẻ vẽ được: xếp theo mốc bắt đầu thật (sự kiện cả ngày lên trước), rồi
+ * cắt còn `limit`.
  */
 export function toTodayCalendarEvents(
   raw: readonly unknown[],
@@ -325,12 +302,8 @@ function dayRange(date: ISODate, endDate: ISODate | null): DayRange {
 }
 
 /**
- * Khoảng ngày của sự kiện cả ngày. **Đây là chỗ duy nhất trong repo quy `end.date` exclusive
- * của Google về inclusive** (quyết định D3): Google trả sự kiện 10/03 → 12/03 thành
- * `start.date = 2026-03-10`, `end.date = 2026-03-13`, nên `endDate = end.date − 1 ngày`.
- * Thiếu / không đọc được `end.date`, hoặc `end.date` ≤ `start.date` → `endDate = date`.
- * `start.date` không ra được ngày lịch → bỏ sự kiện: `CalendarRangeEvent` phải mang ngày thật
- * để lưới rải được, một chuỗi rác thì không ô nào nhận.
+ * Khoảng ngày của sự kiện cả ngày. `start.date` không ra được ngày lịch → bỏ sự kiện: `CalendarRangeEvent`
+ * phải mang ngày thật để lưới rải được, một chuỗi rác thì không ô nào nhận.
  */
 function allDayRange(raw: RawCalendarEvent): DayRange {
   const date = isoDay(raw.start?.date ?? "");
@@ -340,14 +313,8 @@ function allDayRange(raw: RawCalendarEvent): DayRange {
 }
 
 /**
- * Mốc `endAt` có trùng **đúng mốc bắt đầu** của ngày `endDay` ở `timeZone` không — tức sự kiện
- * kết thúc ngay khi ngày đó bắt đầu nên không phủ một giây nào của nó.
- *
- * So **mốc thật** (`startOfDayInTimeZone`), không so nhãn `formatTimeInZone(...) === "00:00"`:
- * nhãn sai ở hai chỗ. (1) Ngày DST — Asia/Beirut 30/03/2025 bắt đầu lúc nhãn "01:00" vì 00:00
- * không tồn tại, còn America/Havana 02/11/2025 có hai mốc mang nhãn "00:00" mà chỉ mốc đầu là
- * đầu ngày. (2) Nhãn chỉ có phút nên `00:00:30` cũng thành "00:00" dù nó đã phủ ngày mới.
- * Không đọc được mốc nào thì trả `false`: thà để sự kiện phủ thêm một ô còn hơn mất một ô.
+ * Mốc `endAt` có trùng đúng mốc bắt đầu của ngày `endDay` ở `timeZone` không — tức sự kiện kết thúc ngay khi
+ * ngày đó bắt đầu nên không phủ một giây nào của nó.
  */
 function endsWhenDayBegins(endAt: string, endDay: ISODate, timeZone: string): boolean {
   const dayStart = startOfDayInTimeZone(endDay, timeZone);
@@ -355,14 +322,7 @@ function endsWhenDayBegins(endAt: string, endDay: ISODate, timeZone: string): bo
   return Date.parse(endAt) === Date.parse(dayStart);
 }
 
-/**
- * Khoảng ngày của sự kiện có giờ, theo ngày lịch ở `timeZone` (17:30Z đã là hôm sau ở Việt Nam).
- * Mốc kết thúc rơi **đúng lúc ngày kết thúc bắt đầu** thì lùi một ngày: sự kiện 22:00 → 00:00
- * chỉ thuộc ngày hôm nay, không được hiện thêm ở ô hôm sau (xem `endsWhenDayBegins`).
- * Thiếu / không đọc được `end.dateTime` → `endDate = date`; `start.dateTime` không đọc được
- * (hoặc múi giờ không dùng được) → bỏ sự kiện, giống cách `toSortable` bỏ sự kiện có giờ mà
- * không ra được giờ nào.
- */
+/** Khoảng ngày của sự kiện có giờ, theo ngày lịch ở `timeZone` (17:30Z đã là hôm sau ở Việt Nam). */
 function timedRange(raw: RawCalendarEvent, timeZone: string): DayRange {
   const date = dayInTimeZone(raw.start?.dateTime ?? "", timeZone);
   if (date === null) return null;
@@ -405,10 +365,8 @@ function toRangeSortable(raw: RawCalendarEvent, timeZone: string): SortableEvent
 }
 
 /**
- * Sự kiện thô của Google → `CalendarRangeEvent` cho lưới tuần / tháng: y như
- * `toTodayCalendarEvents` (cùng guard, nhãn, màu, thứ tự) nhưng thêm khoảng ngày `date` →
- * `endDate` **inclusive hai đầu**. `limit` vắng hoặc không phải số nguyên →
- * `RANGE_EVENTS_LIMIT`; `limit` 0 hoặc âm → mảng rỗng. Không bao giờ ném, không sửa `raw`.
+ * Sự kiện thô của Google → `CalendarRangeEvent` cho lưới tuần / tháng: y như `toTodayCalendarEvents` (cùng
+ * guard, nhãn, màu, thứ tự) nhưng thêm khoảng ngày `date` → `endDate` inclusive hai đầu.
  */
 export function toRangeCalendarEvents(
   raw: readonly unknown[],

@@ -1,6 +1,6 @@
 import { dueDateFromDb } from "@/shared/utils/project-record";
-import type { Task } from "@/shared/types/types";
-import { prioritySchema, taskStatusSchema } from "@/shared/schemas/validation";
+import type { Task } from "@/shared/types";
+import { prioritySchema, taskStatusSchema } from "@/shared/schemas";
 
 /** Bản ghi công việc từ DB (cấu trúc tương thích model `Task` của Prisma, không phụ thuộc Prisma). */
 export interface TaskRecord {
@@ -21,9 +21,9 @@ export interface TaskRecord {
 }
 
 /**
- * Đổi bản ghi DB → `Task` phía client: mô tả null → "", status / priority lạ → TODO / MEDIUM,
- * hạn theo UTC, mốc thời gian dạng ISO, `addToCalendar` theo `calendarEventId`, `linkedFileIds` theo
- * `files` (giữ thứ tự), bỏ các trường thừa.
+ * Đổi bản ghi DB → `Task` phía client: mô tả null → "", status / priority lạ → TODO / MEDIUM, hạn theo UTC,
+ * mốc thời gian dạng ISO, `addToCalendar` theo `calendarEventId`, `linkedFileIds` theo `files` (giữ thứ tự),
+ * bỏ các trường thừa.
  */
 export function taskFromRecord(record: TaskRecord): Task {
   const statusResult = taskStatusSchema.safeParse(record.status);

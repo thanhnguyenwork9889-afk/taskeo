@@ -77,7 +77,7 @@ describe("captureServerRequestError", () => {
     expect(filterSentryEvent({ tags: tags() }).tags).toEqual(expected);
   });
 
-  it.each(["/(app)/projects/[id]/page", "/api/auth/[...nextauth]/route", "/_not-found/page", "/proxy", "/"])(
+  it.each(["/(workspace)/projects/[id]/page", "/api/auth/[...nextauth]/route", "/_not-found/page", "/proxy", "/"])(
     "uses a route pattern the filter keeps: %s",
     (routePath) => {
       captureServerRequestError(new Error("boom"), request, { ...context, routePath });
@@ -124,7 +124,6 @@ describe("captureServerRequestError", () => {
     expect(settled).toBe(true);
   });
 
-  // Đường render của Next không await hook: `after()` giữ hàm serverless sống.
   it("also hands the flush to after() before the first await", () => {
     void captureServerRequestError(new Error("boom"), request, context);
 

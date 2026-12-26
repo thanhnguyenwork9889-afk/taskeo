@@ -6,21 +6,10 @@ import type { PickerResult } from "@/modules/docs/services/google-picker";
 import { UIContext, type UIContextValue } from "@/shared/components/layout/ui-context";
 import { toISODate } from "@/shared/utils/dates";
 
-// Google Picker giả cho test hook chạy luồng "Chọn từ Google Drive" (T033 · P1). Dùng trong file test:
-//
-//   vi.mock("./google-picker", async (importActual) => {
-//     const { fakeGooglePickerModule } = await import("@/test/fake-picker");
-//     return fakeGooglePickerModule(await importActual());
-//   });
-//
-// `loadPickerScript` resolve ngay; `openPicker` giữ callback `onResult` ở `fakePicker` để test tự bắn kết
-// quả (đã parse), trả `{ dispose }` là spy. Các export khác (`PickerLoadError`, `buildPickerOptions`, …)
-// giữ bản thật. Test cũng phải đặt `window.google = { picker: {} }` (`vi.stubGlobal`) để hook có namespace.
+// Test cũng phải đặt `window.google = { picker: {} }` (`vi.stubGlobal`) để hook có namespace.
 
 interface FakePickerState {
-  /** Callback của Picker mở gần nhất; `null` = chưa mở lần nào kể từ `resetFakePicker()`. */
   onResult: ((result: PickerResult) => void) | null;
-  /** Spy `dispose` của từng Picker đã mở, theo thứ tự. */
   disposers: Mock<() => void>[];
 }
 
@@ -31,7 +20,6 @@ export function resetFakePicker(): void {
   fakePicker.disposers = [];
 }
 
-/** Bắn một kết quả vào Picker đang mở; chưa mở thì ném để test sai lộ ra ngay. */
 export function emitPickerResult(result: PickerResult): void {
   if (!fakePicker.onResult) throw new Error("Picker giả chưa được mở");
   fakePicker.onResult(result);
@@ -75,7 +63,6 @@ export function deferred<T>(): Deferred<T> {
 
 export type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
-/** `fetch` giả theo đường dẫn (khớp tiền tố); đường không khai → 404 để test thấy request lạ. */
 export function stubRoutes(routes: Record<string, FetchHandler>): Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>> {
   const spy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -86,7 +73,6 @@ export function stubRoutes(routes: Record<string, FetchHandler>): Mock<(input: R
   return spy;
 }
 
-/** Các lần gọi `fetch` tới `path` (khớp tiền tố), kèm `init`. */
 export function callsTo(
   spy: Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>,
   path: string,
@@ -100,11 +86,7 @@ export interface PickerHookShell {
   queryClient: QueryClient;
 }
 
-/**
- * Provider tối thiểu cho hook Picker dùng với `renderHook`: `QueryClientProvider` (mỗi lần một client mới,
- * `retry: false`) → `UIContext.Provider` (`notify` là spy; viewer không dùng tới). Hook Picker không gọi
- * `useViewer()` nên không cần `<Suspense>`.
- */
+/** Hook Picker không gọi `useViewer()` nên không cần `<Suspense>`. */
 export function pickerHookShell(): PickerHookShell {
   const notify = vi.fn<(message: string) => void>();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

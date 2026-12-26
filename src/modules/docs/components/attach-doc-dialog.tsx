@@ -20,10 +20,10 @@ import { useAttachDoc, type AttachTarget } from "../hooks/use-attach-doc";
 import { useDrivePlacement } from "../hooks/use-drive-placement";
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePlacementData } from "../hooks/use-placement-data";
-import type { NamedOption, Project } from "@/shared/types/types";
+import type { NamedOption, Project } from "@/shared/types";
 
-// Hộp thoại "Gắn file từ Drive" (T018, chế độ configured): chọn không gian / dự án từ workspace, mở Google Picker,
-// tạo lối tắt Drive tới file đã chọn. Component gọi `useViewer()` → phải nằm trong <Suspense>.
+// Hộp thoại "Gắn file từ Drive": chọn không gian / dự án từ workspace, mở Google Picker, tạo lối tắt Drive
+// tới file đã chọn. Component gọi `useViewer()` → phải nằm trong <Suspense>.
 
 type AttachRequest = Extract<CreateRequest, { kind: "attach" }>;
 
@@ -43,8 +43,6 @@ export function DriveAttachDocDialog({ request, onClose }: DriveAttachDocDialogP
   const dismissible = canDismissAttach(phase);
   const formShown = useKeepForm(state === "ready");
   const view = state === "no_spaces" && formShown ? "ready" : state;
-  // Picker đang mở (iframe đè lên Modal) / đang gửi → không cho Esc / bấm ngoài / Hủy đóng hộp thoại.
-  // Đang nạp script / lấy token → đóng được: hủy lượt trước rồi đóng.
   const close = () => {
     if (!dismissible) return;
     cancel();

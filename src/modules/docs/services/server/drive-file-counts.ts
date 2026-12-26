@@ -6,7 +6,7 @@ import {
   type FolderOwner,
   type RawDriveFile,
 } from "@/shared/utils/drive-files";
-import type { DriveFileCount, DriveFileCounts } from "@/shared/types/types";
+import type { DriveFileCount, DriveFileCounts } from "@/shared/types";
 import { mapWithConcurrency } from "@/shared/utils/concurrency";
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
@@ -15,13 +15,11 @@ import { DRIVE_LIST_FIELDS } from "./google-drive-files";
 import { loadAllFolders, parentBlocks, type FolderSpaceRows, type ParentBlock } from "./drive-files";
 
 // Dùng lại `loadAllFolders` / `parentBlocks` của `drive-files.ts`.
-// Phạm vi nạp như `drive-files.ts`: chỉ `GET /api/files/counts` import động sau khi đã có phiên.
-// `files.list` gọi trực tiếp (không qua `listDriveFiles`) vì cần phân trang và giới hạn đồng thời.
 
 /** Số `files.list` chạy cùng lúc. */
-export const COUNT_CONCURRENCY = 5;
+const COUNT_CONCURRENCY = 5;
 /** Số file mỗi trang (tối đa Drive cho phép). */
-export const COUNT_PAGE_SIZE = 1000;
+const COUNT_PAGE_SIZE = 1000;
 /** Số trang đọc tối đa cho mỗi `q`; còn trang nữa thì kết quả là `capped`. */
 export const COUNT_MAX_PAGES = 2;
 /** Số khối `q` (mỗi khối `DRIVE_PARENTS_PER_QUERY` thư mục) tối đa: 10 × 40 = 400 thư mục. */
@@ -29,13 +27,16 @@ export const COUNT_MAX_QUERIES = 10;
 
 const LOG_MESSAGE = "[google/drive] Không đếm được file Drive";
 
-export type CountFilesResult =
+type CountFilesResult =
   | { ok: true; counts: DriveFileCounts }
   | { ok: false; reason: "drive_not_connected" | "drive_error" };
 
 type Drive = Awaited<ReturnType<DriveProvisionDeps["getDrive"]>>;
 
-/** Một khối `q` cùng thư mục cha của nó (để biết khối nào còn trang dư / lỗi thì không gian / dự án nào bị ảnh hưởng). */
+/**
+ * Một khối `q` cùng thư mục cha của nó (để biết khối nào còn trang dư / lỗi thì không gian / dự án nào bị ảnh
+ * hưởng).
+ */
 type QueryBlock = ParentBlock;
 
 type SpaceRows = FolderSpaceRows;
@@ -125,8 +126,8 @@ interface BlocksOutcome {
 }
 
 /**
- * Khối lỗi riêng lẻ không làm hỏng cả lượt: chỉ ném khi mọi khối lỗi, khi quá hạn tổng (signal đã
- * abort) hoặc khi một khối lỗi thuộc loại "chưa kết nối / thu hồi quyền" (cả lượt cùng hỏng).
+ * Khối lỗi riêng lẻ không làm hỏng cả lượt: chỉ ném khi mọi khối lỗi, khi quá hạn tổng (signal đã abort) hoặc
+ * khi một khối lỗi thuộc loại "chưa kết nối / thu hồi quyền" (cả lượt cùng hỏng).
  */
 async function countBlocks(drive: Drive, blocks: readonly QueryBlock[], signal: AbortSignal): Promise<BlocksOutcome> {
   const results = await mapWithConcurrency(
@@ -154,15 +155,7 @@ async function countBlocks(drive: Drive, blocks: readonly QueryBlock[], signal: 
 
 /**
  * Số file Google Docs / Sheets / Slides (kể cả lối tắt) của từng không gian / dự án, đếm bằng đúng
- * `toDriveFileItem` nên khớp danh sách `GET /api/files`: số của không gian gồm cả file trong dự án
- * của nó. Không kiểm file đích của lối tắt (chỉ đếm). Mỗi khối 40 thư mục một `q`, tối đa
- * `COUNT_MAX_QUERIES` khối, mỗi khối tối đa `COUNT_MAX_PAGES` trang; không gian không nằm trọn
- * trong phần đã truy vấn thành công (vượt số khối, hoặc khối của nó lỗi riêng lẻ) bị bỏ khỏi kết
- * quả, còn trang chưa đọc → `capped: true`. Chỉ khi mọi khối lỗi (hoặc chưa kết nối / thu hồi /
- * quá hạn tổng) mới trả lỗi. Client bỏ request → `drive_error`, không log.
- *
- * Không có thư mục nào → không gọi Google. Lỗi phân loại như `listDriveFiles`; không bao giờ ném
- * (ngoài lỗi Prisma, do route xử lý).
+ * `toDriveFileItem` nên khớp danh sách `GET /api/files`: số của không gian gồm cả file trong dự án của nó.
  */
 export async function countDriveFiles(
   userId: string,

@@ -1,7 +1,7 @@
 import { hashKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { driveFilesQueryKey } from "@/shared/constants/query-keys";
-import type { DriveFileCounts, DriveFileItem } from "@/shared/types/types";
+import type { DriveFileCounts, DriveFileItem } from "@/shared/types";
 import {
   scopedCountLabel,
   SCOPED_FILES_LIMIT,
@@ -38,8 +38,6 @@ describe("scopedDriveFilesParams", () => {
     expect("spaceId" in params).toBe(false);
   });
 
-  // `hashKey` của TanStack sắp khoá object theo thứ tự chữ cái, nên so với bản viết tay ở thứ tự khác:
-  // đỏ nếu hàm thêm / bớt / đổi tên một tham số (khi đó danh sách và số đếm không còn chung khoá làm mới).
   it("khoá query của phạm vi khớp đúng { spaceId | projectId, limit } viết tay ở thứ tự khác", () => {
     const key = (scope: DriveFileScope) => hashKey(driveFilesQueryKey(scopedDriveFilesParams(scope)));
     expect(key(SPACE)).toBe(hashKey(driveFilesQueryKey({ limit: 100, spaceId: "space-1" })));

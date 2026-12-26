@@ -1,13 +1,12 @@
-import type { DriveStorage } from "@/shared/types/types";
+import type { DriveStorage } from "@/shared/types";
 import { fetchDriveStorage, shouldRetryDriveStorage } from "./drive-storage-api";
 
-// Tuỳ chọn TanStack Query cho dung lượng Drive (T016). Tách khỏi hook để test được
-// "demo / chưa kết nối thì không gọi API" mà không cần React.
+// Tuỳ chọn TanStack Query cho dung lượng Drive.
 
 export const DRIVE_STORAGE_QUERY_KEY = ["drive-storage"] as const;
 export const DRIVE_STORAGE_STALE_TIME_MS = 5 * 60_000;
 
-export interface DriveStorageQueryInput {
+interface DriveStorageQueryInput {
   isDemo: boolean;
   driveConnected: boolean;
 }

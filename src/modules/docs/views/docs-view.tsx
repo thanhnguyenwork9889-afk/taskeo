@@ -6,7 +6,7 @@ import { FileText, Plus } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind } from "@/shared/types";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
@@ -17,15 +17,15 @@ import { driveFileSubtitle } from "../services/drive-files-state";
 import { FileRow } from "../components/file-row";
 import { useDriveFilePages } from "../hooks/use-drive-files";
 
-/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm" (T084). */
+/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
 const DOCS_LIMIT = 100;
 const SKELETON_ROWS = 5;
 const listCard = cx(card, "px-5 pb-3 pt-2");
 
 export function DocsView() {
   const { openCreate } = useUI();
-  // getAll (không phải get): `generateMetadata` phía server thấy cả mảng khi `?type=doc&type=sheet`,
-  // nên client cũng phải đưa cả mảng vào parser để <title> không lệch <h1>.
+  // getAll (không phải get): `generateMetadata` phía server thấy cả mảng khi `?type=doc&type=sheet`, nên
+  // client cũng phải đưa cả mảng vào parser để <title> không lệch <h1>.
   const kind = parseDocKindParam(useSearchParams().getAll("type"));
   const title = docsPageTitle(kind);
   const create = () => openCreate({ kind: "doc", docKind: kind ?? undefined });

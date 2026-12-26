@@ -413,7 +413,7 @@ describe("filterSentryEvent with a minified Auth.js error", () => {
   });
 });
 
-describe("debug_meta của source map (T097)", () => {
+describe("debug_meta của source map", () => {
   const FILE = "https://app.example/_next/static/chunks/abc.js";
   const ID = "11111111-2222-4333-8444-555555555555";
   const image = (patch: Record<string, unknown> = {}) => ({ type: "sourcemap", code_file: FILE, debug_id: ID, ...patch });

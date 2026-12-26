@@ -1,10 +1,10 @@
-// Phần thuần của thẻ "Bắt đầu nhanh" ở trang Tổng quan (T092): khoá lưu trạng thái ẩn, các bước kiểm được
-// từ dữ liệu workspace, và các mẹo tĩnh. Không phụ thuộc React / DOM nên test được ở node.
+// Phần thuần của thẻ "Bắt đầu nhanh" ở trang Tổng quan: khoá lưu trạng thái ẩn, các bước kiểm được từ dữ liệu
+// workspace, và các mẹo tĩnh. Không phụ thuộc React / DOM nên test được ở node.
 
 /** Khoá localStorage: có giá trị "1" nghĩa là người dùng đã ẩn thẻ hướng dẫn trên trình duyệt này. */
 export const ONBOARDING_DISMISSED_KEY = "taskeo:onboarding-dismissed";
 
-export type OnboardingStepId = "space" | "task";
+type OnboardingStepId = "space" | "task";
 
 export interface OnboardingStep {
   id: OnboardingStepId;
@@ -15,7 +15,7 @@ export interface OnboardingStep {
   done: boolean;
 }
 
-export interface OnboardingCounts {
+interface OnboardingCounts {
   spaces: number;
   tasks: number;
 }

@@ -7,7 +7,6 @@ function makeKey(): Buffer {
   return randomBytes(KEY_BYTES);
 }
 
-/** Lật bit byte đầu tiên của một phần base64 trong payload, trả payload mới. */
 function tamperPart(payload: string, index: number): string {
   const parts = payload.split(":");
   const flipped = Buffer.from(parts[index] ?? "", "base64");
@@ -28,13 +27,10 @@ describe("token-cipher", () => {
 
   describe("parseKey", () => {
     it("decodes a 32-byte base64 key into a Buffer", () => {
-      // Arrange
       const key = makeKey();
 
-      // Act
       const parsed = parseKey(key.toString("base64"), "TOKEN_ENCRYPTION_KEY");
 
-      // Assert
       expect(Buffer.isBuffer(parsed)).toBe(true);
       expect(parsed.equals(key)).toBe(true);
     });
@@ -45,11 +41,9 @@ describe("token-cipher", () => {
       ["chuỗi rỗng", () => ""],
       ["không phải base64", () => "not-a-key-%%%"],
     ])("ném Error khi khoá sai độ dài (%s), message chỉ chứa tên biến", (_label, build) => {
-      // Arrange
       const raw = build();
       const name = "TOKEN_ENCRYPTION_KEY_PREVIOUS";
 
-      // Act
       let error: unknown;
       try {
         parseKey(raw, name);
@@ -57,7 +51,6 @@ describe("token-cipher", () => {
         error = caught;
       }
 
-      // Assert
       expect(error).toBeInstanceOf(Error);
       const message = (error as Error).message;
       expect(message).toContain(name);
@@ -71,21 +64,16 @@ describe("token-cipher", () => {
       ["ASCII", "ya29.a0AfH6SMB-example-access-token"],
       ["unicode", "Tiếng Việt có dấu ✓ 日本語 🚀"],
     ])("round trip (%s)", (_label, plain) => {
-      // Arrange
       const key = makeKey();
 
-      // Act
       const result = decryptWithKey(encryptWithKey(plain, key), key);
 
-      // Assert
       expect(result).toBe(plain);
     });
 
     it("produces v1:iv:tag:ciphertext with a 12-byte IV and 16-byte tag", () => {
-      // Act
       const parts = encryptWithKey("refresh-token", makeKey()).split(":");
 
-      // Assert
       expect(parts).toHaveLength(4);
       const [prefix, iv, tag, data] = parts;
       expect(prefix).toBe("v1");
@@ -95,22 +83,17 @@ describe("token-cipher", () => {
     });
 
     it("uses a fresh IV for every call", () => {
-      // Arrange
       const key = makeKey();
 
-      // Act
       const first = encryptWithKey("same", key);
       const second = encryptWithKey("same", key);
 
-      // Assert
       expect(first.split(":")[1]).not.toBe(second.split(":")[1]);
     });
 
     it("returns null for a payload encrypted with another key", () => {
-      // Arrange
       const payload = encryptWithKey("token", makeKey());
 
-      // Act + Assert
       expect(decryptWithKey(payload, makeKey())).toBeNull();
     });
 
@@ -119,11 +102,9 @@ describe("token-cipher", () => {
       ["tag", 2],
       ["ciphertext", 3],
     ])("returns null when the %s is tampered", (_label, index) => {
-      // Arrange
       const key = makeKey();
       const tampered = tamperPart(encryptWithKey("token", key), index);
 
-      // Act + Assert
       expect(decryptWithKey(tampered, key)).toBeNull();
     });
   });
@@ -143,7 +124,6 @@ describe("token-cipher", () => {
       ["chuỗi rỗng", ""],
       ["chuỗi rác", "not-a-payload"],
     ])("%s → null, không ném", (_label, payload) => {
-      // Act + Assert
       expect(() => decryptWithKey(payload, key)).not.toThrow();
       expect(decryptWithKey(payload, key)).toBeNull();
     });
@@ -151,20 +131,17 @@ describe("token-cipher", () => {
 
   describe("tương thích định dạng với crypto.ts", () => {
     it("decrypts a payload produced by crypto.encrypt with the same key", () => {
-      // Arrange
       const key = makeKey();
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", key.toString("base64"));
       const payload = encrypt("ya29.legacy-token", { userId: "user-1", provider: "google", providerAccountId: "g-1", column: "access_token" });
 
-      // Act
       const result = decryptWithKey(payload, key, tokenAad({ userId: "user-1", provider: "google", providerAccountId: "g-1", column: "access_token" }));
 
-      // Assert
       expect(result).toBe("ya29.legacy-token");
     });
   });
 
-  describe("parseKey chặt (T086)", () => {
+  describe("parseKey chặt", () => {
     const key = randomBytes(32);
 
     it.each([
@@ -190,7 +167,7 @@ describe("token-cipher", () => {
     });
   });
 
-  describe("định dạng v2 (T086)", () => {
+  describe("định dạng v2", () => {
     const key = randomBytes(32);
 
     it("có AAD → tiền tố v2, không AAD → v1; payloadVersion nhận ra cả hai", () => {

@@ -19,13 +19,6 @@ import {
 } from "./search-query";
 import * as searchQueryModule from "./search-query";
 
-// Đây là chỗ trả nợ phát hiện review của T022: ở thẻ Hoạt động, `enabled: !isDemo` thành code chết
-// vì không test nào khẳng định nó, nên xoá điều kiện demo mà cả bộ test vẫn xanh. Hộp thoại tìm
-// kiếm có **hai** điều kiện phải chắn (demo và "chỉ tải khi đã mở") trên **bốn** nguồn, nên test ở
-// đây đi theo hai hướng: bảng chân lý đủ 8 dòng cho hàm cổng, và một vòng lặp qua đúng danh sách
-// các hàm options — thêm nguồn thứ năm mà quên nối cổng thì vòng lặp đỏ.
-
-/** Hình dạng tối thiểu của một object tuỳ chọn TanStack Query mà test này cần đọc. */
 interface SearchQueryOptionsLike {
   queryKey: readonly unknown[];
   queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
@@ -36,7 +29,6 @@ interface SearchQueryOptionsLike {
 
 type OptionsFactory = (input: { enabled: boolean }) => SearchQueryOptionsLike;
 
-/** `[tên cổng, hàm options, URL route, body hợp lệ, khoá riêng của nguồn]` cho cả bốn nguồn. */
 const QUERY_CASES: [keyof SearchQueryGates, OptionsFactory, string, unknown, readonly unknown[]][] = [
   ["tasks", searchTasksQueryOptions, "/api/tasks", { data: [], error: null }, SEARCH_TASKS_QUERY_KEY],
   ["spaces", searchSpacesQueryOptions, "/api/spaces", { data: [], error: null }, SEARCH_SPACES_QUERY_KEY],
@@ -50,10 +42,6 @@ const QUERY_CASES: [keyof SearchQueryGates, OptionsFactory, string, unknown, rea
   ],
 ];
 
-/**
- * Khoá của **bên khác** đang nằm trong repo. Từ T029 khoá của thẻ Hoạt động (`API_TASKS_QUERY_KEY`)
- * nằm ở `./query-keys` nên import thẳng, không còn phải viết tay giá trị.
- */
 const FOREIGN_KEYS: [string, readonly unknown[]][] = [
   ["thẻ Hoạt động — GET /api/tasks", [...API_TASKS_QUERY_KEY]],
   ["workspace — GET /api/spaces", [...WORKSPACE_QUERY_KEYS.spaces]],
@@ -62,12 +50,10 @@ const FOREIGN_KEYS: [string, readonly unknown[]][] = [
   ["thẻ Tài liệu gần đây — GET /api/files?limit=20", driveFilesQueryKey({ limit: 20 })],
 ];
 
-/** `a` là tiền tố của `b`? (invalidate / so khoá của TanStack chạy theo tiền tố). */
 function isPrefixOf(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length <= b.length && a.every((part, index) => JSON.stringify(part) === JSON.stringify(b[index]));
 }
 
-/** Bộ cổng mà mọi cờ bằng `rest`, trừ `flag` bằng `value`. */
 function gatesWith(flag: keyof SearchQueryGates, value: boolean, rest: boolean): SearchQueryGates {
   const gates: SearchQueryGates = { tasks: rest, spaces: rest, projects: rest, files: rest };
   gates[flag] = value;
@@ -84,7 +70,6 @@ function stubFetch(body: unknown) {
   return fake;
 }
 
-/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
 function stubHangingFetch() {
   const fake = vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -102,8 +87,7 @@ afterEach(() => {
 });
 
 describe("searchQueryGates — bảng chân lý đủ 8 dòng", () => {
-  // Demo không được gửi request nào, và không nguồn nào được tải trước khi hộp thoại mở. Hai điều
-  // kiện nằm trong **cùng một hàm** để không thể quên một trong hai; bảng này là lá chắn của cả hai.
+  // Demo không được gửi request nào, và không nguồn nào được tải trước khi hộp thoại mở.
   it.each<[boolean, boolean, boolean, SearchQueryGates]>([
     [false, false, false, { tasks: false, spaces: false, projects: false, files: false }],
     [false, false, true, { tasks: false, spaces: false, projects: false, files: false }],
@@ -139,9 +123,6 @@ describe("searchQueryGates — bảng chân lý đủ 8 dòng", () => {
 });
 
 describe("cổng phủ đúng từng hàm options", () => {
-  // Nếu sau này thêm nguồn thứ năm (vd. sự kiện lịch) mà quên nối cổng, hai test dưới đỏ: một so
-  // danh sách case với các khoá của `searchQueryGates`, một so với chính các export `*QueryOptions`
-  // của module.
   it("danh sách case khớp đúng các khoá của searchQueryGates", () => {
     const gateKeys = Object.keys(searchQueryGates(CONFIGURED_OPEN)).sort();
     const caseKeys = QUERY_CASES.map(([key]) => key).sort();
@@ -203,10 +184,7 @@ describe("tuỳ chọn chung của bốn nguồn", () => {
 });
 
 describe("queryKey không mang từ khoá người dùng gõ", () => {
-  // Khoá mang từ khoá thì mỗi ký tự gõ là một khoá mới, tức một request mới, mà `/api/tasks` có
-  // thể trả tới 2000 công việc. Lọc làm hoàn toàn trong bộ nhớ nên khoá phải cố định.
-  // Từ khoá thật người dùng có thể gõ (một ký tự như "k" bị bỏ qua: nó là ký tự có thật trong
-  // chuỗi khoá cố định `api-tasks`, nên không phân biệt được gì).
+  // Lọc làm hoàn toàn trong bộ nhớ nên khoá phải cố định.
   const TYPED = ["kế", "kế h", "kế hoạch", "Marketing", "task-1", "'; drop", "files?q="];
 
   it.each(QUERY_CASES)("%s: khoá y nguyên ở hai thời điểm khác nhau", (_key, factory) => {
@@ -236,11 +214,6 @@ describe("queryKey của từng nguồn", () => {
   });
 });
 
-// Lá chắn của phát hiện review R1: bản đầu của T023 **chia** khoá với thẻ Hoạt động và trang
-// `/docs`, và test cũ ở đây còn khẳng định sự trùng đó là chủ ý. Nó là bug: một khoá chỉ giữ được
-// một bản options, nên hai bên khác `queryFn` / `retry` / lớp lỗi thì `instanceof` của cả hai phía
-// bắt chéo thành `false`. Nay khẳng định điều ngược lại — khoá hộp thoại phải **không đụng** khoá
-// nào khác, kể cả theo quan hệ tiền tố (invalidate bên này không được quét bên kia).
 describe("khoá hộp thoại không đụng khoá của bên nào khác", () => {
   it.each(QUERY_CASES)("%s: khác mọi khoá đang có trong repo", (_key, _factory, _url, _body, searchKey) => {
     for (const [name, foreign] of FOREIGN_KEYS) {
@@ -257,13 +230,11 @@ describe("khoá hộp thoại không đụng khoá của bên nào khác", () =>
   });
 });
 
-// Phần nối dây cuối cùng còn thuần được (phát hiện review R2): đổi chỗ hai cờ ở đây là test đỏ.
 describe("searchQueryPlan — mỗi nguồn nối đúng cờ cổng của nó", () => {
   it.each(QUERY_CASES)("%s: queryKey đúng nguồn, enabled lấy đúng cờ cùng tên", (key, _f, _url, _body, expectedKey) => {
     const gates = searchQueryGates({ isDemo: false, open: true, driveConnected: true });
     expect(searchQueryPlan(gates)[key].queryKey).toEqual([...expectedKey]);
     for (const [other] of QUERY_CASES) {
-      // Chỉ cờ `other` bật → chỉ nguồn cùng tên được bật; chỉ cờ `other` tắt → chỉ nguồn đó tắt.
       expect(searchQueryPlan(gatesWith(other, true, false))[key].enabled, `cờ ${other} bật`).toBe(other === key);
       expect(searchQueryPlan(gatesWith(other, false, true))[key].enabled, `cờ ${other} tắt`).toBe(other !== key);
     }

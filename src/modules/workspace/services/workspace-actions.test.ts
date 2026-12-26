@@ -17,7 +17,7 @@ import {
   updateSpace,
   updateTask,
 } from "./workspace-actions";
-import { workspaceStateSchema } from "@/shared/schemas/validation";
+import { workspaceStateSchema } from "@/shared/schemas";
 
 const NOW = new Date(2026, 10, 23, 9, 0);
 
@@ -123,7 +123,6 @@ describe("createSpace", () => {
     const after = createSpace(before, { name: "  Gia đình  " });
     expect(after.spaces).toHaveLength(before.spaces.length + 1);
     expect(before.spaces).toHaveLength(createSeedState(NOW).spaces.length);
-    // Seed có 4 không gian → màu thứ 5 của bảng màu.
     expect(after.spaces.at(-1)).toMatchObject({
       name: "Gia đình",
       description: "Không gian làm việc mới của bạn",

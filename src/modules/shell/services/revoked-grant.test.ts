@@ -75,7 +75,7 @@ describe("forgetDisconnected", () => {
   });
 });
 
-describe("Gmail (T096)", () => {
+describe("Gmail", () => {
   const gmailError = { status: 403, code: GMAIL_NOT_CONNECTED_CODE };
   const WITH_GMAIL = { driveConnected: false, calendarConnected: false, gmailConnected: true };
 

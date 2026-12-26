@@ -50,12 +50,10 @@ function ownedTask(count: number) {
   db.task.findFirst.mockResolvedValue({ _count: { files: count } });
 }
 
-/** Các dòng activity đã ghi (gộp mọi lời gọi `tx.activity.createMany`). */
 function writtenActivities() {
   return tx.activity.createMany.mock.calls.flatMap(([args]) => args.data);
 }
 
-/** Thứ tự gọi (invocationCallOrder) đầu tiên của một mock; Infinity nếu chưa gọi. */
 function order(fn: { mock: { invocationCallOrder: number[] } }): number {
   return fn.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
 }
@@ -248,7 +246,6 @@ describe("attachTaskFile", () => {
 
   it("thành công → create rồi createMany 1 dòng task_updated \"Liên kết <tên Drive>\" trong cùng transaction", async () => {
     ownedTask(0);
-    // Tên lấy từ Drive (khác id client gửi); có dấu và emoji, giữ nguyên.
     resolveTarget.mockResolvedValue({ status: "ok", id: TARGET_ID, name: "Báo cáo 📊", mimeType: DOC_KIND_MIME.sheet });
     tx.taskFile.create.mockResolvedValue({
       driveFileId: TARGET_ID,
@@ -281,7 +278,7 @@ describe("attachTaskFile", () => {
     await expect(attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps)).rejects.toBe(boom);
   });
 
-  it.each(["P2003", "P2002"])("createMany reject %s (P2003: user bị xoá) → ném lại, không ánh xạ thành not_found / already_attached", async (code) => {
+  it.each(["P2003", "P2002"])("createMany reject %s → ném lại, không ánh xạ thành not_found / already_attached", async (code) => {
     ownedTask(0);
     resolvesOk();
     tx.taskFile.create.mockResolvedValue({
@@ -337,7 +334,7 @@ describe("detachTaskFile", () => {
   });
 });
 
-describe("syncTaskFileNames (T082)", () => {
+describe("syncTaskFileNames", () => {
   beforeEach(() => {
     db.taskFile.findMany.mockReset();
     db.taskFile.updateMany.mockReset();

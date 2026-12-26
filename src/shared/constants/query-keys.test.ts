@@ -19,7 +19,7 @@ import {
   SEARCH_TASKS_QUERY_KEY,
 } from "@/modules/search/services/search-query";
 
-/** `a` là tiền tố của `b`? So từng phần tử qua JSON để không phụ thuộc kiểu tham chiếu. */
+/** So từng phần tử qua JSON để không phụ thuộc kiểu tham chiếu. */
 function isPrefixOf(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length <= b.length && a.every((part, index) => JSON.stringify(part) === JSON.stringify(b[index]));
 }
@@ -35,12 +35,6 @@ describe("query keys", () => {
 });
 
 describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm kiếm", () => {
-  // Ca cũ của P5 ở chỗ này khẳng định **sự trùng khoá** là chủ ý: hộp thoại tìm kiếm gọi
-  // `driveFilesQueryKey({ limit: 100 })` để chung một bản cache với trang `/docs`, và
-  // `API_TASKS_QUERY_KEY` được chuyển sang file này để chung cache với thẻ Hoạt động.
-  // Review R1 cho thấy đó là bug: TanStack giữ **một** bản options cho mỗi khoá, nên hai bên khác
-  // `queryFn` / `retry` / lớp lỗi thì fetcher nào chạy là không xác định và `error` chảy sang cả
-  // hai bên (mọi `instanceof` bắt chéo thành `false`). Nay khẳng định điều ngược lại.
   it("khoá của hộp thoại tìm kiếm không trùng khoá nào ở đây", () => {
     const docsFiles = driveFilesQueryKey({ kind: undefined, limit: 100 });
     expect(hashKey(SEARCH_FILES_QUERY_KEY)).not.toBe(hashKey(docsFiles));
@@ -67,11 +61,6 @@ describe("khoá dùng chung ở đây vs khoá riêng của hộp thoại tìm k
 });
 
 describe("driveFilesQueryKey — băm ổn định giữa các dạng tham số", () => {
-  // `hashKey` sắp khoá rồi `JSON.stringify`, nên thuộc tính `undefined` bị bỏ: `/docs` gọi
-  // `{ kind: kind ?? undefined, limit: 100 }` khi chưa chọn loại nào, và ca này chốt cách băm đó
-  // để `{ kind: undefined }` không âm thầm tách thành một bản cache thứ hai. Từ T023 **không còn**
-  // bên nào gọi `{ limit: 100 }` trần (hộp thoại tìm kiếm đã chuyển sang khoá riêng `["search",…]`),
-  // nên đây là ca chốt hành vi của TanStack, không phải chốt việc chia cache giữa hai bên.
   it("{ limit: 100 } băm ra cùng khoá với { kind: undefined, limit: 100 }", () => {
     expect(hashKey(driveFilesQueryKey({ limit: 100 }))).toBe(hashKey(driveFilesQueryKey({ kind: undefined, limit: 100 })));
     expect(hashKey(driveFilesQueryKey({ limit: 100 }))).toBe('["drive-files",{"limit":100}]');
@@ -86,7 +75,7 @@ describe("driveFilesQueryKey — băm ổn định giữa các dạng tham số"
   });
 });
 
-describe("khoá thẻ Hoạt động (T022) chuyển về đây ở T029", () => {
+describe("khoá thẻ Hoạt động chuyển về đây ở T029", () => {
   it("giá trị không đổi", () => {
     expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
     expect(API_ACTIVITIES_QUERY_KEY).toEqual(["api-activities"]);
@@ -141,7 +130,6 @@ describe("WORKSPACE_QUERY_KEYS", () => {
 });
 
 describe("workspaceKeysToInvalidate", () => {
-  /** Các loại ghi mà server ghi Activity (T044: gắn / bỏ gắn file công việc cũng ghi `task_updated`). */
   const LOGGED_KINDS: WorkspaceWriteKind[] = [
     "space",
     "space-create",
@@ -164,7 +152,7 @@ describe("workspaceKeysToInvalidate", () => {
     for (const kind of KINDS) expect(new Set(hashes(kind)).size).toBe(hashes(kind).length);
   });
 
-  it("task-files (T033, T044): công việc + hoạt động của workspace và của thẻ Hoạt động", () => {
+  it("task-files: công việc + hoạt động của workspace và của thẻ Hoạt động", () => {
     expect(workspaceKeysToInvalidate("task-files")).toEqual([
       ["workspace", "tasks"],
       ["workspace", "activities"],
@@ -175,7 +163,7 @@ describe("workspaceKeysToInvalidate", () => {
     expect(has("task-files", API_TASKS_QUERY_KEY)).toBe(true);
   });
 
-  it("task-files (T044): làm mới hai khoá activities vì server ghi task_updated khi gắn / bỏ gắn file", () => {
+  it("task-files: làm mới hai khoá activities vì server ghi task_updated khi gắn / bỏ gắn file", () => {
     expect(has("task-files", WORKSPACE_QUERY_KEYS.activities)).toBe(true);
     expect(has("task-files", API_ACTIVITIES_QUERY_KEY)).toBe(true);
   });
@@ -250,7 +238,7 @@ describe("workspaceKeysToInvalidate", () => {
     }
   });
 
-  it("project-delete: công việc rơi về không gian nên làm mới công việc, không cần khoá không gian workspace; file Drive do provider hẹn tải lại sau (T130)", () => {
+  it("project-delete: công việc rơi về không gian nên làm mới công việc, không cần khoá không gian workspace; file Drive do provider hẹn tải lại sau", () => {
     for (const key of [WORKSPACE_QUERY_KEYS.projects, WORKSPACE_QUERY_KEYS.tasks, API_TASKS_QUERY_KEY, SEARCH_QUERY_KEY_PREFIX]) {
       expect(has("project-delete", key)).toBe(true);
     }
@@ -281,9 +269,7 @@ describe("workspaceKeysToInvalidate", () => {
   });
 });
 
-describe("driveFileListKeys (T037)", () => {
-  // Hộp thoại Ctrl+K giữ khoá riêng `["search","files"]` (T023 · R1), nên invalidate mỗi tiền tố
-  // `drive-files` từng để danh sách Tài liệu của hộp thoại trễ tới 60 s. Nguồn này liệt kê cả hai.
+describe("driveFileListKeys", () => {
   const keys = () => driveFileListKeys() as unknown[][];
 
   it("đúng hai khoá: tiền tố drive-files và khoá file của hộp thoại tìm kiếm", () => {

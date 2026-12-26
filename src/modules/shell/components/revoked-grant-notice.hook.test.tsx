@@ -113,7 +113,7 @@ describe("RevokedGrantNotice", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  describe("kết nối đổi trong phiên (T060 · R7)", () => {
+  describe("kết nối đổi trong phiên", () => {
     const VIEWER_ON: ViewerInfo = {
       name: "Thanh",
       email: "thanh@example.com",

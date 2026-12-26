@@ -10,7 +10,6 @@ import {
   startOfWeek,
 } from "./calendar-window";
 
-/** Tuần đã ghim thứ: 30/11/2026 là thứ Hai, 06/12/2026 là Chủ nhật cùng tuần đó. */
 const MONDAY = "2026-11-30";
 const WEEK_FROM_MONDAY = [
   "2026-11-30",
@@ -40,11 +39,11 @@ describe("isoWeekday", () => {
   });
 
   it("đúng với các ngày đã ghim ở tháng / năm khác", () => {
-    expect(isoWeekday("2026-01-01")).toBe(4); // thứ Năm
-    expect(isoWeekday("2026-01-31")).toBe(6); // thứ Bảy
-    expect(isoWeekday("2026-02-01")).toBe(7); // Chủ nhật
-    expect(isoWeekday("2026-06-01")).toBe(1); // thứ Hai
-    expect(isoWeekday("2028-02-29")).toBe(2); // thứ Ba (năm nhuận)
+    expect(isoWeekday("2026-01-01")).toBe(4);
+    expect(isoWeekday("2026-01-31")).toBe(6);
+    expect(isoWeekday("2026-02-01")).toBe(7);
+    expect(isoWeekday("2026-06-01")).toBe(1);
+    expect(isoWeekday("2028-02-29")).toBe(2);
   });
 
   it("trả 0 cho chuỗi không phải YYYY-MM-DD", () => {
@@ -109,7 +108,6 @@ describe("calendarWindow · tuần", () => {
   });
 });
 
-/** Ngày 1 và ngày cuối của tháng chứa `anchor`, tính độc lập với code đang kiểm. */
 function monthBounds(anchor: string): { first: string; last: string } {
   const [year, month] = anchor.split("-").map(Number);
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -119,13 +117,13 @@ function monthBounds(anchor: string): { first: string; last: string } {
 
 describe("calendarWindow · tháng", () => {
   const anchors = [
-    "2026-11-15", // tháng 11/2026: ngày 1 là Chủ nhật
-    "2026-02-10", // tháng 2/2026: 28 ngày, ngày 1 là Chủ nhật
-    "2026-06-18", // tháng 6/2026: ngày 1 đúng thứ Hai → có một hàng toàn ngày tràn
-    "2026-03-01", // tháng 31 ngày, ngày 1 là Chủ nhật
-    "2028-02-29", // tháng 2 năm nhuận
-    "2026-12-31", // tháng cuối năm
-    "2026-01-01", // tháng đầu năm
+    "2026-11-15",
+    "2026-02-10",
+    "2026-06-18",
+    "2026-03-01",
+    "2028-02-29",
+    "2026-12-31",
+    "2026-01-01",
   ];
 
   it("luôn đúng 42 ngày và bắt đầu từ thứ Hai", () => {
@@ -153,13 +151,10 @@ describe("calendarWindow · tháng", () => {
       from: "2026-10-26",
       to: "2026-12-06",
     });
-    // Tháng 2/2026 bắt đầu Chủ nhật: cửa sổ tràn sang 08/03.
     expect(calendarWindow("month", "2026-02-10").from).toBe("2026-01-26");
     expect(calendarWindow("month", "2026-02-10").to).toBe("2026-03-08");
-    // Tháng 6/2026 bắt đầu đúng thứ Hai: hàng cuối (06–12/07) toàn ngày tràn.
     expect(calendarWindow("month", "2026-06-18").from).toBe("2026-06-01");
     expect(calendarWindow("month", "2026-06-18").to).toBe("2026-07-12");
-    // Tháng 3/2026: 31 ngày, bắt đầu Chủ nhật.
     expect(calendarWindow("month", "2026-03-01").from).toBe("2026-02-23");
     expect(calendarWindow("month", "2026-03-01").to).toBe("2026-04-05");
   });
@@ -326,14 +321,7 @@ describe("đầu vào không hợp lệ không bao giờ ném", () => {
   });
 });
 
-/**
- * Các hàm trên tính bằng `Date.UTC` nên không đọc đồng hồ địa phương. Kiểm bằng cách đổi
- * `process.env.TZ` giữa phiên (Node 24 nhận ngay, có `expect` khẳng định việc đổi có tác dụng
- * — nếu một runtime nào đó cache ICU thì test này đỏ chứ không âm thầm xanh vô nghĩa) rồi chạy
- * lại cùng một bộ dữ liệu: UTC, UTC+14 (Pacific/Kiritimati) và hai múi giờ nhảy DST đúng
- * 00:00 (Asia/Beirut 31/03/2024, America/Santiago 08/09/2024; thêm ngày Beirut lùi giờ 26/10/2024) — chính các ca mà số học ngày đi qua giờ
- * địa phương (`addDays` của `shared/utils/dates.ts`) phải tự xử lý.
- */
+/** Các hàm trên tính bằng `Date.UTC` nên không đọc đồng hồ địa phương. */
 describe("không phụ thuộc TZ của máy chạy test", () => {
   const originalTimeZone = process.env.TZ;
 
@@ -342,7 +330,6 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
     else process.env.TZ = originalTimeZone;
   });
 
-  // Ngày nhảy giờ đem đi dò, kèm ngày trước / sau viết tay (không tính bằng chính hàm đang test).
   const DST_DAYS = [
     { zone: "Asia/Beirut", prev: "2024-03-30", day: "2024-03-31", next: "2024-04-01", hours: 23, startsAt: 1 },
     { zone: "America/Santiago", prev: "2024-09-07", day: "2024-09-08", next: "2024-09-09", hours: 23, startsAt: 1 },
@@ -353,14 +340,12 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
     [day, 1, next] as const,
   ]);
 
-  // Giữ độ phủ: ngày dò không còn là ngày nhảy giờ thì ca này đỏ, không âm thầm xanh.
   it.each(DST_DAYS)("$zone: $day dài $hours giờ", ({ zone, day, next, hours, startsAt }) => {
     process.env.TZ = zone;
     const midnight = (date: string) => {
       const [year, month, dayOfMonth] = date.split("-").map(Number);
       return new Date(year, month - 1, dayOfMonth).getTime();
     };
-    // Nhảy tới đúng 00:00: nửa đêm không tồn tại, ngày bắt đầu lúc 01:00.
     expect(new Date(midnight(day)).getHours()).toBe(startsAt);
     expect((midnight(next) - midnight(day)) / 3_600_000).toBe(hours);
   });
@@ -389,7 +374,7 @@ describe("không phụ thuộc TZ của máy chạy test", () => {
   }
 });
 
-describe("cách xem theo ngày (T087)", () => {
+describe("cách xem theo ngày", () => {
   it("cửa sổ ngày là đúng một ngày: from = to = anchor, kể cả ngày tràn được chuẩn hoá", () => {
     expect(calendarWindow("day", "2026-11-10")).toEqual({ view: "day", anchor: "2026-11-10", from: "2026-11-10", to: "2026-11-10" });
     expect(calendarWindow("day", "2026-02-30")).toMatchObject({ anchor: "2026-03-02", from: "2026-03-02", to: "2026-03-02" });

@@ -467,7 +467,7 @@ describe("moveDriveFolderFiles: song song và lỗi từng file (R9)", () => {
 });
 
 describe("DRIVE_MOVE_RELOAD_DELAYS_MS", () => {
-  it("client tải lại file lần cuối sau khi hạn chuyển file đã hết (T130)", () => {
+  it("client tải lại file lần cuối sau khi hạn chuyển file đã hết", () => {
     expect(Math.max(...DRIVE_MOVE_RELOAD_DELAYS_MS)).toBeGreaterThan(MOVE_TOTAL_TIMEOUT_MS);
   });
 });

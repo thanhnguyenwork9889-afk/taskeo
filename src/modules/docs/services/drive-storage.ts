@@ -1,7 +1,7 @@
-import type { DriveStorage } from "@/shared/types/types";
+import type { DriveStorage } from "@/shared/types";
 
-// Hàm thuần cho dung lượng Google Drive (T016): đọc `storageQuota` của `about.get`,
-// tính phần trăm, mức cảnh báo và định dạng byte kiểu vi-VN. Dùng chung cho server và client.
+// Hàm thuần cho dung lượng Google Drive: đọc `storageQuota` của `about.get`, tính phần trăm, mức cảnh báo và
+// định dạng byte kiểu vi-VN.
 
 /** `storageQuota` thô của Drive `about.get`: số int64 dạng chuỗi, trường có thể vắng. */
 export interface RawStorageQuota {
@@ -18,8 +18,8 @@ export type StorageLevel = "normal" | "warning" | "danger";
 export const STORAGE_USED_LABEL = "Đã dùng";
 
 /** Ngưỡng % (bao gồm) để chuyển sang `warning` / `danger`. */
-export const STORAGE_WARNING_PERCENT = 75;
-export const STORAGE_DANGER_PERCENT = 90;
+const STORAGE_WARNING_PERCENT = 75;
+const STORAGE_DANGER_PERCENT = 90;
 
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 const DIGITS = /^\d+$/;
@@ -45,11 +45,7 @@ function parseLimit(value: string | null | undefined): number | null | undefined
   return parsed === 0 ? null : parsed;
 }
 
-/**
- * `storageQuota` thô → `DriveStorage`. `usage` bắt buộc. `limit` vắng / rỗng → không giới hạn;
- * `limit` = "0" cũng coi là không giới hạn (Google không trả 0 cho tài khoản có giới hạn).
- * `usageInDrive` / `usageInDriveTrash` vắng → 0. Trường có mặt mà sai định dạng → `null`.
- */
+/** `storageQuota` thô → `DriveStorage`. `usage` bắt buộc. */
 export function parseStorageQuota(raw: RawStorageQuota | null | undefined): DriveStorage | null {
   if (!raw || typeof raw.usage !== "string") return null;
   const usage = parseByteString(raw.usage);
@@ -80,10 +76,7 @@ function roundForUnit(value: number): number {
   return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
 }
 
-/**
- * Số byte → chuỗi vi-VN, cơ số 1024, B…TB (vd "1,5 KB", "850 MB", "15 GB").
- * Số âm / NaN / Infinity → "0 B". Làm tròn chạm 1024 thì lên đơn vị kế.
- */
+/** Số byte → chuỗi vi-VN, cơ số 1024, B…TB (vd "1,5 KB", "850 MB", "15 GB"). */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   let unit = 0;

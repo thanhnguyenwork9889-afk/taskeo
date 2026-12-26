@@ -2,11 +2,10 @@
 
 import { RotateCw } from "lucide-react";
 import { cx, field } from "@/shared/components/ui/styles";
-import type { NamedOption } from "@/shared/types/types";
+import type { NamedOption } from "@/shared/types";
 import type { DrivePlacement } from "../hooks/use-drive-placement";
 
-// Ô chọn không gian / dự án dùng chung cho hộp thoại tạo tài liệu (T017) và gắn file từ Drive (T018).
-// State nằm ở `use-drive-placement.ts`.
+// Ô chọn không gian / dự án dùng chung cho hộp thoại tạo tài liệu và gắn file từ Drive.
 
 interface SelectProps {
   value: string;

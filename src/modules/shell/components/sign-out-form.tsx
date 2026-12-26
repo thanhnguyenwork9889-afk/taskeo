@@ -11,7 +11,7 @@ interface SignOutFormProps {
   className?: string;
 }
 
-/** Nút submit của form đăng xuất; khoá trong lúc action chạy để không gửi hai lần (T029 · R22). */
+/** Nút submit của form đăng xuất; khoá trong lúc action chạy để không gửi hai lần. */
 function SignOutButton({ className }: SignOutFormProps) {
   const { pending } = useFormStatus();
   return (
@@ -21,10 +21,9 @@ function SignOutButton({ className }: SignOutFormProps) {
   );
 }
 
-/** Đăng xuất: dùng ở menu tài khoản (topbar) và ở sidebar trên điện thoại, nơi topbar bị ẩn (T131 · TC06). */
+/** Đăng xuất: dùng ở menu tài khoản (topbar) và ở sidebar trên điện thoại, nơi topbar bị ẩn. */
 export function SignOutForm({ className }: SignOutFormProps) {
   const signOut = useSignOut(clearTaskDrafts);
-  // Hỏi trước khi xoá phiên: xoá xong thì chữ không còn chỗ để lưu.
   const confirmAndSignOut = async () => {
     if (hasUnsavedTaskText() && !window.confirm(SIGN_OUT_UNSAVED_QUESTION)) return;
     await signOut();

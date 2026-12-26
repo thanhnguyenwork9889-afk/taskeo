@@ -136,7 +136,7 @@ describe("storageStatusText", () => {
   });
 });
 
-describe("storageCanRetry (T097)", () => {
+describe("storageCanRetry", () => {
   it.each([401, 503])("%i → không hiện nút Thử lại", (status) => {
     expect(storageCanRetry(new DriveStorageRequestError("x", status))).toBe(false);
   });

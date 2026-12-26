@@ -7,15 +7,12 @@ import { connectGoogleCalendar } from "../services/actions";
 import { cx, primaryButton } from "@/shared/components/ui/styles";
 import { currentLocation } from "@/shared/utils/google-status";
 
-// Lời mời cấp quyền Google Calendar (T020, chuyển từ module dashboard ở T021 để trang Lịch làm việc dùng lại).
 // Riêng với `DriveConnectPrompt`: khác scope, khác server action, nên hai file đứng cạnh nhau chứ không gộp.
 
 /** Khối chiếm hết chiều cao còn lại của khung chứa (khung là flex column) rồi canh giữa. */
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";
 const DEFAULT_TITLE = "Kết nối Google Calendar để xem lịch hôm nay";
-// Câu mặc định chỉ đúng với quyền **đọc** (`connectGoogleCalendar` xin calendar.readonly) — dành cho
-// thẻ lịch. Lời mời ghi lịch của drawer công việc (T030, calendar.events) có form và câu riêng ở
-// `modules/tasks/components/task-calendar-section.tsx`, chỉ dùng lại `CalendarConnectButton`.
+// Câu mặc định chỉ đúng với quyền đọc (`connectGoogleCalendar` xin calendar.readonly) — dành cho thẻ lịch.
 const DEFAULT_DESCRIPTION = "Taskeo chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện.";
 
 interface CalendarConnectPromptProps {

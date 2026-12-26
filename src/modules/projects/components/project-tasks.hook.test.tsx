@@ -2,15 +2,13 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import type { Project } from "@/shared/types/types";
+import type { Project } from "@/shared/types";
 import { useWorkspace } from "@/modules/workspace/store/workspace-store";
 import { expireAtOnce, hangUntilAbort } from "@/test/expire-at-once";
 import { renderInShell } from "@/test/render";
 import { ProjectTasks } from "./project-tasks";
 
-// Ô "Thêm công việc mới" theo nhóm trạng thái của trang dự án ở configured (T029 · P6): POST
-// /api/tasks mang `projectId` + `status` của nhóm; ô nhập chỉ xoá khi thành công. Đổi trạng thái ở
-// dòng (`TaskListRow editableStatus`) gửi PATCH { status }. Đường lỗi chỉ dùng 4xx.
+// Đường lỗi chỉ dùng 4xx.
 
 const SPACE = { id: "s1", name: "Marketing", description: "", color: "#2563eb", tint: "#dbeafe", icon: "briefcase", driveFolderId: null };
 const PROJECT: Project = { id: "p1", spaceId: "s1", name: "Ra mắt", description: "", status: "ACTIVE", dueDate: null };
@@ -100,7 +98,7 @@ describe("ProjectTasks · configured", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("chỉ gõ khoảng trắng rồi Enter → báo lỗi đúng ô của nhóm, không gửi (T130)", async () => {
+  it("chỉ gõ khoảng trắng rồi Enter → báo lỗi đúng ô của nhóm, không gửi", async () => {
     const server = fakeServer(201);
     renderInShell(<Harness />, { isDemo: false, workspace: "api" });
 

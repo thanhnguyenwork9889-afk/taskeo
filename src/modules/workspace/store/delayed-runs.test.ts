@@ -3,7 +3,7 @@ import { createDelayedRuns } from "./delayed-runs";
 
 const DELAY_MS = 1_000;
 
-describe("createDelayedRuns (T066)", () => {
+describe("createDelayedRuns", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });

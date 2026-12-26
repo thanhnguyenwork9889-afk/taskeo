@@ -1,6 +1,6 @@
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { formatBytes, formatStorageUsage, type StorageLevel } from "./drive-storage";
-import type { DriveStorage } from "@/shared/types/types";
+import type { DriveStorage } from "@/shared/types";
 import { DriveStorageRequestError } from "./drive-storage-api";
 
 /** Khối dung lượng Drive ở sidebar đang ở trạng thái nào. */
@@ -20,8 +20,8 @@ function isNotConnectedError(error: unknown): boolean {
 }
 
 /**
- * Thứ tự ưu tiên: demo / chưa kết nối Drive (theo phiên hoặc API báo 403 `drive_not_connected`) → ẩn;
- * lỗi khi chưa có dữ liệu → error; đang tải → loading; còn lại (kể cả refetch nền lỗi còn dữ liệu cũ) → ready.
+ * Thứ tự ưu tiên: demo / chưa kết nối Drive (theo phiên hoặc API báo 403 `drive_not_connected`) → ẩn; lỗi khi
+ * chưa có dữ liệu → error; đang tải → loading.
  */
 export function driveStorageViewState(input: DriveStorageStateInput): DriveStorageViewState {
   const { isDemo, driveConnected, status, error, hasData } = input;
@@ -58,23 +58,23 @@ export function storageTooltip(storage: DriveStorage): string {
 }
 
 /**
- * Nút "Thử lại" có ích không: 401 (hết phiên, `SessionGuard` đã xử lý) và 503 (server chưa cấu hình / chưa sẵn
- * sàng) thử lại ngay vẫn y như cũ nên không hiện nút. Lỗi khác (mạng, 5xx, sai hình dạng) thì hiện.
+ * Nút "Thử lại" có ích không: 401 (hết phiên, `SessionGuard` đã xử lý) và 503 (server chưa cấu hình / chưa
+ * sẵn sàng) thử lại ngay vẫn y như cũ nên không hiện nút.
  */
 export function storageCanRetry(error: unknown): boolean {
   if (!(error instanceof DriveStorageRequestError)) return true;
   return error.status !== 401 && error.status !== 503;
 }
 
-export interface DriveStorageStatusInput {
+interface DriveStorageStatusInput {
   state: DriveStorageViewState;
   storage: DriveStorage | null;
   retrying: boolean;
 }
 
 /**
- * Chữ của vùng `role="status"`: đổi nội dung theo trạng thái để trình đọc màn hình đọc kết quả.
- * Đang thử lại sau lỗi → "Đang thử lại…", nên lần thất bại tiếp theo vẫn đổi chữ và được đọc lại.
+ * Chữ của vùng `role="status"`: đổi nội dung theo trạng thái để trình đọc màn hình đọc kết quả. Đang thử lại
+ * sau lỗi → "Đang thử lại…", nên lần thất bại tiếp theo vẫn đổi chữ và được đọc lại.
  */
 export function storageStatusText({ state, storage, retrying }: DriveStorageStatusInput): string {
   if (state === "loading") return "Đang tải dung lượng";

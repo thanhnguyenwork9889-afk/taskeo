@@ -15,7 +15,7 @@ function DevelopmentDetails({ missing }: Pick<MisconfiguredAlertProps, "missing"
   );
 }
 
-/** Thông báo chặn ở /login khi chế độ đăng nhập là "misconfigured". Production không lộ tên biến nào. */
+/** Thông báo chặn ở /login khi chế độ đăng nhập là "misconfigured". */
 export function MisconfiguredAlert({ appEnv, missing }: MisconfiguredAlertProps) {
   return (
     <p role="alert" className="rounded-lg bg-red-50 p-3 text-left text-sm leading-6 text-red-700">

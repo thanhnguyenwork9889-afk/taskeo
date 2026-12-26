@@ -9,11 +9,7 @@ import { hardNavigate } from "@/modules/auth/components/hard-navigate";
 import { SIGN_OUT_FAILED_MESSAGE } from "@/modules/auth/hooks/use-sign-out";
 import { Topbar } from "./topbar";
 
-// Đăng xuất (T029 · R5): sau khi server action xong phải xoá cache TanStack Query và điều hướng
-// **toàn trang** về /login — không để dữ liệu workspace còn trong bộ nhớ cho nút Back
-// (node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md, "State and authentication").
-
-// `use-sign-out` dùng `unstable_rethrow` thật của `next/navigation` để nhận ra lỗi redirect (R17).
+// `use-sign-out` dùng `unstable_rethrow` thật của `next/navigation` để nhận ra lỗi redirect.
 vi.mock("next/navigation", async (importOriginal) => ({ ...(await importOriginal<object>()), ...nextNavigationMock() }));
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
 vi.mock("@/modules/auth/components/hard-navigate", () => ({ hardNavigate: vi.fn() }));
@@ -83,7 +79,6 @@ describe("Topbar · đăng xuất", () => {
     const form = screen.getByRole("button", { name: /Đăng xuất|Đang đăng xuất/ }).closest("form");
     if (!form) throw new Error("thiếu form đăng xuất");
 
-    // Hai lần submit cùng tick (trước khi `useFormStatus` kịp render `pending`): chặn bằng ref.
     fireEvent.submit(form);
     fireEvent.submit(form);
     await waitFor(() => expect(screen.getByRole("button", { name: "Đang đăng xuất…" })).toBeDisabled());

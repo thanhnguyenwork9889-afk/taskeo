@@ -15,9 +15,8 @@ import {
   type PickerResult,
 } from "../services/google-picker";
 
-// Luồng "Chọn từ Google Drive" dùng chung (tách từ `use-attach-doc.ts` ở T033): nạp script + lấy token song
-// song (pha `loading`, hủy được), mở Picker (`picking`), chạy `submit(picked)` của nơi gọi (`attaching`).
-// Nơi gọi quyết định gửi file đi đâu (`POST /api/files/attach`, `POST /api/tasks/[id]/files`, …) và câu lỗi.
+// Luồng "Chọn từ Google Drive" dùng chung: nạp script + lấy token song song (pha `loading`, hủy được), mở
+// Picker (`picking`), chạy `submit(picked)` của nơi gọi (`attaching`).
 
 /** Kiểu tối thiểu của `window.gapi` / `window.google` do `api.js` gắn; khai báo cục bộ, không thêm @types. */
 type PickerWindow = Window & { gapi?: GapiLike; google?: { picker?: PickerNamespace } };
@@ -35,15 +34,16 @@ export type DrivePickerPhase = AttachPhase;
 /** Nguồn lấy token: query client + key của lượt này. */
 interface TokenSource {
   queryClient: QueryClient;
-  /** Key riêng cho từng lượt (có bộ đếm): `fetchQuery` khử trùng theo key nên lượt sau không được nhận promise lượt trước. */
+  /**
+   * Key riêng cho từng lượt (có bộ đếm): `fetchQuery` khử trùng theo key nên lượt sau không được nhận promise
+   * lượt trước.
+   */
   queryKey: readonly unknown[];
 }
 
 /**
  * Token đi qua query cache để `RevokedGrantNotice` (nghe cache) thấy lỗi 403 `drive_not_connected` như mọi
- * query khác. Không giữ token: `gcTime: 0` + xoá query ngay khi xong. Key riêng, không dưới `drive-files`.
- * CẤM persister / devtools giữ lại key `picker-token` (repo hiện không có persister; nếu thêm, phải loại key này
- * khỏi `shouldDehydrateQuery`): giá trị là access token ngắn hạn.
+ * query khác.
  */
 async function fetchTokenViaCache({ queryClient, queryKey }: TokenSource, signal: AbortSignal) {
   try {
@@ -59,10 +59,7 @@ async function fetchTokenViaCache({ queryClient, queryKey }: TokenSource, signal
   }
 }
 
-/**
- * Nạp script + lấy token song song rồi mở Picker. Lượt đã bị hủy (`signal` abort) hoặc đã unmount khi xong phần
- * chờ → không mở, trả `null`. Token có hạn chờ phía client (`fetchPickerToken`).
- */
+/** Nạp script + lấy token song song rồi mở Picker. */
 async function launchPicker(
   tokenSource: TokenSource,
   signal: AbortSignal,
@@ -79,10 +76,7 @@ async function launchPicker(
   return openPicker(ns, buildPickerOptions(token), onResult);
 }
 
-/**
- * Ref cho một lượt chọn: còn mount không, Picker đang mở, fetch token đang chạy. Unmount → `dispose()`
- * Picker, abort fetch; callback đến muộn tự bỏ qua qua `isMounted()`.
- */
+/** Ref cho một lượt chọn: còn mount không, Picker đang mở, fetch token đang chạy. */
 function usePickerSession() {
   const mounted = useRef(false);
   const running = useRef(false);
@@ -128,24 +122,29 @@ function usePickerSession() {
   };
 }
 
-export interface UseDrivePickerOptions {
-  /** Câu tiếng Việt cho lỗi lấy token / nạp Picker (`fileName` thiếu) và lỗi `submit` (`fileName` = file đã chọn). */
+interface UseDrivePickerOptions {
+  /**
+   * Câu tiếng Việt cho lỗi lấy token / nạp Picker (`fileName` thiếu) và lỗi `submit` (`fileName` = file đã
+   * chọn).
+   */
   errorMessage: (error: unknown, fileName?: string) => string;
   /**
-   * Tác dụng phụ khi lượt lỗi (vd. `router.refresh()` khi quyền bị thu hồi); tách khỏi `errorMessage` để hàm tạo
-   * câu thuần. Lỗi lúc gửi file đã chọn chạy cả khi đã unmount (yêu cầu đã đi); lỗi lấy token / nạp Picker của
-   * lượt đã hủy thì bỏ qua.
+   * Tác dụng phụ khi lượt lỗi (vd. `router.refresh()` khi quyền bị thu hồi); tách khỏi `errorMessage` để hàm
+   * tạo câu thuần.
    */
   onError?: (error: unknown, fileName?: string) => void;
 }
 
 /** Gửi file đã chọn; chạy trong pha `attaching`, ném lỗi → hiện `errorMessage(lỗi, picked.name)`. */
-export type DrivePickerSubmit<T> = (picked: PickedFile) => Promise<T>;
+type DrivePickerSubmit<T> = (picked: PickedFile) => Promise<T>;
 
-export interface DrivePicker {
+interface DrivePicker {
   phase: DrivePickerPhase;
   error: string | null;
-  /** Gọi từ sự kiện bấm nút. `onSuccess` chỉ chạy khi còn mount; việc phải làm kể cả đã unmount đặt trong `submit`. */
+  /**
+   * Gọi từ sự kiện bấm nút. `onSuccess` chỉ chạy khi còn mount; việc phải làm kể cả đã unmount đặt trong
+   * `submit`.
+   */
   choose: <T>(submit: DrivePickerSubmit<T>, onSuccess: (result: T, picked: PickedFile) => void) => void;
   /** Hủy lượt đang nạp script / lấy token (pha `loading`): abort fetch, bỏ kết quả nạp, về `idle`. */
   cancel: () => void;

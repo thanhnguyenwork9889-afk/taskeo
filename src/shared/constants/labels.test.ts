@@ -18,11 +18,6 @@ import {
 } from "@/shared/constants/labels";
 import { SEARCH_GROUP_ORDER } from "@/shared/utils/search";
 
-// Nhãn tiếng Việt theo `CalendarView` + nhãn thứ trong tuần (T021 · R2 / R11): chúng từ
-// `modules/calendar/*` chuyển về đây, nên ghim lại đúng chuỗi đang hiện trên giao diện —
-// `calendarPageTitle` ghép `CALENDAR_VIEW_LABEL` vào `<title>` và `<h1>`, đổi chuỗi là đổi
-// tiêu đề trang.
-
 const VIEWS: readonly CalendarView[] = ["day", "week", "month"];
 
 describe("CALENDAR_VIEW_LABEL", () => {
@@ -98,7 +93,7 @@ describe("SEARCH_GROUP_LABEL", () => {
   });
 });
 
-describe("nhãn bỏ gắn / file gốc đã xoá (T035)", () => {
+describe("nhãn bỏ gắn / file gốc đã xoá", () => {
   it("đúng chuỗi hiển thị", () => {
     expect(UNLINK_LABEL).toBe("Bỏ gắn");
     expect(TARGET_MISSING_LABEL).toBe("File gốc đã bị xoá");
@@ -112,7 +107,7 @@ describe("nhãn bỏ gắn / file gốc đã xoá (T035)", () => {
   });
 });
 
-describe("ghi chú lịch bị cắt (T038)", () => {
+describe("ghi chú lịch bị cắt", () => {
   it("ghép đúng số sự kiện vào câu", () => {
     expect(calendarTruncatedNote(2000)).toBe("Lịch quá dày: chỉ hiện tối đa 2000 sự kiện đầu của khoảng này");
     expect(calendarTruncatedNote(250)).toBe("Lịch quá dày: chỉ hiện tối đa 250 sự kiện đầu của khoảng này");
@@ -124,7 +119,7 @@ describe("ghi chú lịch bị cắt (T038)", () => {
   });
 });
 
-describe("câu báo quyền Google bị thu hồi (T060 · R13)", () => {
+describe("câu báo quyền Google bị thu hồi", () => {
   it("có câu riêng cho từng loại, nhắc kết nối lại", () => {
     expect(REVOKED_GRANT_MESSAGE.drive).toContain("Google Drive");
     expect(REVOKED_GRANT_MESSAGE.calendar).toContain("Google Calendar");
@@ -133,7 +128,7 @@ describe("câu báo quyền Google bị thu hồi (T060 · R13)", () => {
   });
 });
 
-describe("tiêu đề tab của các trang (T073)", () => {
+describe("tiêu đề tab của các trang", () => {
   it("mọi tiêu đề có nội dung và không trùng đuôi tên app", () => {
     for (const title of Object.values(PAGE_TITLE)) {
       expect(title.trim()).not.toBe("");

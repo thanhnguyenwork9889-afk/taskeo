@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { taskHref } from "@/shared/constants/task-query-param";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 import { cx } from "./styles";
 
-/** Tên công việc ở danh sách ngoài trang Công việc; bấm vào mở chi tiết ở `/tasks?task=<id>` (T132). */
+/** Tên công việc ở danh sách ngoài trang Công việc; bấm vào mở chi tiết ở `/tasks?task=<id>`. */
 export function TaskTitleLink({ task, className }: { task: Pick<Task, "id" | "title" | "status">; className?: string }) {
   return (
     <Link

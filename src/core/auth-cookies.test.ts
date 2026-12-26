@@ -4,20 +4,18 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { AUTH_SESSION_COOKIE_NAMES } from "./auth-cookies";
 
-/** Phần tối thiểu của `defaultCookies` trong @auth/core mà test cần. */
 type DefaultCookies = (useSecureCookies: boolean) => { sessionToken: { name: string } };
 
 /**
- * `@auth/core/lib/utils/cookie` không nằm trong exports map của @auth/core, và @auth/core chỉ là
- * dependency của next-auth. Nên resolve @auth/core từ thư mục của next-auth (đúng bản app chạy),
- * rồi import thẳng file lib/utils/cookie.js.
+ * Nên resolve @auth/core từ thư mục của next-auth (đúng bản app chạy), rồi import thẳng file
+ * lib/utils/cookie.js.
  */
 async function loadDefaultCookies(): Promise<DefaultCookies> {
   const require = createRequire(import.meta.url);
   const nextAuthEntry = require.resolve("next-auth");
   const coreEntry = require.resolve("@auth/core", { paths: [path.dirname(nextAuthEntry)] });
   const cookieFile = path.join(path.dirname(coreEntry), "lib", "utils", "cookie.js");
-  const mod = (await import(/* @vite-ignore */ pathToFileURL(cookieFile).href)) as {
+  const mod = (await import( pathToFileURL(cookieFile).href)) as {
     defaultCookies: DefaultCookies;
   };
   return mod.defaultCookies;

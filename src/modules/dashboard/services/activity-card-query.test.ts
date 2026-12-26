@@ -1,6 +1,6 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas";
 import { shouldRetryActivityCard } from "./activity-card-api";
 import {
   ACTIVITY_CARD_ACTIVITY_LIMIT,
@@ -21,7 +21,6 @@ const FROM_ENCODED = "2026-12-02T17%3A00%3A00.000Z";
 const STATS_BASE: TaskStatsQueryInput = { isDemo: false, today: TODAY, from: FROM };
 const ACTIVITIES_BASE: ActivitiesQueryInput = { isDemo: false, limit: ACTIVITY_CARD_ACTIVITY_LIMIT, from: FROM };
 
-/** Gộp key thành chuỗi để kiểm có / không có ngày ở bất kỳ phần tử nào (kể cả trong object params). */
 function flattenKey(key: readonly unknown[]): string {
   return JSON.stringify(key);
 }
@@ -59,7 +58,7 @@ describe("activitiesQueryKey", () => {
   });
 });
 
-describe("taskStatsQueryOptions (T088)", () => {
+describe("taskStatsQueryOptions", () => {
   it("demo → không gọi API (enabled false)", () => {
     expect(taskStatsQueryOptions({ ...STATS_BASE, isDemo: true }).enabled).toBe(false);
   });
@@ -139,7 +138,7 @@ describe("activitiesQueryOptions", () => {
     expect(flattenKey(tomorrow)).toContain(FROM_NEXT_DAY);
   });
 
-  // R2 (T039): qua nửa đêm key đổi, giữ dữ liệu cửa sổ cũ thay vì nháy khung chờ.
+  // qua nửa đêm key đổi, giữ dữ liệu cửa sổ cũ thay vì nháy khung chờ.
   it("placeholderData là keepPreviousData", () => {
     expect(activitiesQueryOptions(ACTIVITIES_BASE).placeholderData).toBe(keepPreviousData);
   });

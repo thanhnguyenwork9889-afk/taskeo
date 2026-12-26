@@ -6,11 +6,7 @@ import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { SpacesCard } from "./spaces-card";
 
-// T117: thẻ không gian ở Tổng quan — số tài liệu configured lấy từ Drive qua MỘT request
-// `/api/files/counts`, demo giữ số store; số dự án / công việc không đổi.
-
 vi.mock("next/navigation", () => nextNavigationMock());
-// `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 afterEach(() => {
@@ -19,8 +15,6 @@ afterEach(() => {
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
 const COUNTS_PATH = "/api/files/counts";
-// Lần chờ đầu gồm cả tải workspace, `useViewer` treo rồi mới tới request số đếm; máy tải nặng từng vượt
-// 1 s mặc định của `waitFor` (cả test ~2,9 s). Vẫn dưới hạn 5 s của một test.
 const FIRST_LOAD = { timeout: 4_000 };
 
 const countsResponse = (spaces: Record<string, { count: number; capped: boolean }>) =>

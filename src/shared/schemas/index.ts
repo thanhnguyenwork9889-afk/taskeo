@@ -13,8 +13,8 @@ import {
 } from "@/shared/constants/labels";
 import { MAX_TIME_ZONE_LENGTH } from "@/shared/utils/time-zone";
 
-// Schema dùng chung: kiểm tra dữ liệu đọc từ localStorage (chế độ demo)
-// và sau này kiểm tra input của các API route.
+// Schema dùng chung: kiểm tra dữ liệu đọc từ localStorage (chế độ demo) và sau này kiểm tra input của các API
+// route.
 
 const DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
 
@@ -61,8 +61,7 @@ export const spaceSchema = z.object({
   driveFolderId: z.string().nullable(),
 });
 
-// Input tạo / sửa không gian (API). `.strict()` chặn gán thừa userId, id, driveFolderId, order.
-// Không dùng `.default()`: PATCH chỉ được chứa đúng các trường người dùng gửi lên.
+// Input tạo / sửa không gian (API).
 const spaceInputFields = {
   name,
   description: z.string().trim().max(SPACE_DESCRIPTION_MAX, `Mô tả tối đa ${SPACE_DESCRIPTION_MAX} ký tự`).optional(),
@@ -88,9 +87,8 @@ export const PROJECT_DUE_YEAR_MIN = DUE_YEAR_MIN;
 export const PROJECT_DUE_YEAR_MAX = DUE_YEAR_MAX;
 
 /**
- * Ngày lịch ở input API: chuỗi `YYYY-MM-DD` là ngày có thật, năm 1900–2100 (`isValidCalendarDate`
- * của `dates.ts`, không zod — R24). Dùng chung cho hạn dự án / công việc (`projectDueDateSchema`,
- * thêm `null`) và cho `from` / `to` của `GET /api/calendar/events` (bắt buộc, không nhận `null`).
+ * Dùng chung cho hạn dự án / công việc (`projectDueDateSchema`, thêm `null`) và cho `from` / `to` của `GET
+ * /api/calendar/events` (bắt buộc, không nhận `null`).
  */
 const calendarDateSchema = isoDate.refine(isValidCalendarDate, "Ngày không hợp lệ");
 
@@ -106,7 +104,7 @@ const projectName = z
   .min(1, "Tên không được để trống")
   .max(PROJECT_NAME_MAX, `Tên tối đa ${PROJECT_NAME_MAX} ký tự`);
 
-// Input tạo / sửa dự án (API). Strict chặn spaceId, userId, id, order, driveFolderId; không `.default()`.
+// Input tạo / sửa dự án (API).
 const projectInputFields = {
   name: projectName,
   description: z.string().trim().max(PROJECT_DESCRIPTION_MAX, `Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự`).optional(),
@@ -152,8 +150,7 @@ const taskDescription = z
   .max(TASK_DESCRIPTION_MAX, `Mô tả tối đa ${TASK_DESCRIPTION_MAX} ký tự`)
   .refine(hasNoNul, NUL_MESSAGE);
 
-// Input tạo / sửa công việc (API). Strict chặn userId, id, order, completedAt, calendarEventId,
-// addToCalendar, createdAt, updatedAt; không `.default()`. PATCH không nhận spaceId (đi theo dự án).
+// Input tạo / sửa công việc (API).
 const taskInputFields = {
   title: taskTitle,
   description: taskDescription.optional(),
@@ -177,7 +174,7 @@ function emptyToUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 }
 
-/** Query lọc công việc. Không strict: key lạ (vd tham số chống cache) bị bỏ qua. */
+/** Query lọc công việc. */
 export const listTasksQuerySchema = z.object({
   spaceId: emptyToUndefined(entityIdSchema),
   projectId: emptyToUndefined(entityIdSchema),
@@ -196,8 +193,8 @@ export const ACTIVITY_LIST_DEFAULT = 50;
 export const ACTIVITY_LIST_MAX = 200;
 
 /**
- * `limit` trong query: chỉ gồm chữ số (không dùng `z.coerce`: nó nhận `1e2`, ` 5`, `0x10`),
- * số nguyên 1–`max`. Thiếu hoặc rỗng → `fallback`.
+ * `limit` trong query: chỉ gồm chữ số (không dùng `z.coerce`: nó nhận `1e2`, ` 5`, `0x10`), số nguyên
+ * 1–`max`.
  */
 function queryLimitSchema(max: number, fallback: number) {
   const message = `limit phải là số nguyên từ 1 đến ${max}`;
@@ -215,9 +212,8 @@ function queryLimitSchema(max: number, fallback: number) {
 }
 
 /**
- * Mốc thời gian trong query (T039): ISO 8601 **bắt buộc** có múi giờ (`Z` hoặc `±hh:mm`) và có giây,
- * để server không phải đoán giờ địa phương của ai. `z.iso.datetime` đã chặn ngày không tồn tại
- * (`2026-02-31`), giờ `24`, lệch `+24:00`. Rỗng → `undefined`; hợp lệ → `Date`.
+ * Mốc thời gian trong query: ISO 8601 bắt buộc có múi giờ (`Z` hoặc `±hh:mm`) và có giây, để server không
+ * phải đoán giờ địa phương của ai.
  */
 const queryInstantSchema = emptyToUndefined(
   z.iso
@@ -225,7 +221,7 @@ const queryInstantSchema = emptyToUndefined(
     .transform((value) => new Date(value)),
 );
 
-/** Query đọc nhật ký hoạt động. Không strict: key lạ bị bỏ qua. */
+/** Query đọc nhật ký hoạt động. */
 export const listActivitiesQuerySchema = z.object({
   limit: queryLimitSchema(ACTIVITY_LIST_MAX, ACTIVITY_LIST_DEFAULT),
   /** Chỉ lấy hoạt động có `createdAt >= from`. */
@@ -235,12 +231,9 @@ export const listActivitiesQuerySchema = z.object({
 /** Danh sách key query mà `GET /api/activities` đọc. */
 export const LIST_ACTIVITIES_QUERY_KEYS = ["limit", "from"] as const;
 
-export type ListActivitiesQuery = z.infer<typeof listActivitiesQuerySchema>;
-
 /**
- * Query của `GET /api/tasks/stats` (T088). Cả hai tham số bắt buộc: `today` (`YYYY-MM-DD` có thật, cùng luật
- * hạn dự án) để tính quá hạn theo ngày của thiết bị, `from` (ISO 8601 có múi giờ) là đầu cửa sổ biểu đồ.
- * Không strict: key lạ bị bỏ qua.
+ * Query của `GET /api/tasks/stats`. Cả hai tham số bắt buộc: `today` (`YYYY-MM-DD` có thật, cùng luật hạn dự
+ * án) để tính quá hạn theo ngày của thiết bị, `from` (ISO 8601 có múi giờ) là đầu cửa sổ biểu đồ.
  */
 export const taskStatsQuerySchema = z.object({
   today: calendarDateSchema,
@@ -252,23 +245,18 @@ export const taskStatsQuerySchema = z.object({
 /** Danh sách key query mà `GET /api/tasks/stats` đọc. */
 export const TASK_STATS_QUERY_KEYS = ["today", "from"] as const;
 
-export type TaskStatsQuery = z.infer<typeof taskStatsQuerySchema>;
-
 /** Số file mặc định / tối đa mà `GET /api/files` trả. */
 export const FILE_LIST_DEFAULT = 20;
 export const FILE_LIST_MAX = 100;
 
-/**
- * Con trỏ trang của `GET /api/files` (T084): chỉ lấy file có `modifiedTime` **trước** mốc này (ISO 8601 có múi
- * giờ). Chuẩn hoá về UTC để dựng `q` của Drive; rỗng → `undefined`.
- */
+/** Con trỏ trang của `GET /api/files`: chỉ lấy file có `modifiedTime` trước mốc này (ISO 8601 có múi giờ). */
 const filesBeforeSchema = emptyToUndefined(
   z.iso
     .datetime({ offset: true, message: "before phải là mốc thời gian ISO 8601 có múi giờ" })
     .transform((value) => new Date(value).toISOString()),
 );
 
-/** Query liệt kê file Drive. Không strict: key lạ bị bỏ qua. `spaceId` và `projectId` không dùng cùng lúc. */
+/** Query liệt kê file Drive. */
 export const listFilesQuerySchema = z
   .object({
     spaceId: emptyToUndefined(entityIdSchema),
@@ -285,10 +273,7 @@ export const listFilesQuerySchema = z
 /** Danh sách key query mà `GET /api/files` đọc. */
 export const LIST_FILES_QUERY_KEYS = ["spaceId", "projectId", "kind", "limit", "before"] as const;
 
-export type ListFilesQuery = z.infer<typeof listFilesQuerySchema>;
-
-// Input tạo file Google trống trong thư mục Drive (POST /api/files). Strict chặn driveFolderId, userId...;
-// `projectId` rỗng (giá trị "không chọn dự án" của form) coi như không gửi.
+// Input tạo file Google trống trong thư mục Drive (POST /api/files).
 export const createFileInputSchema = z.strictObject({
   name,
   kind: docKindSchema,
@@ -303,8 +288,7 @@ export const DRIVE_FILE_ID_PATTERN = /^[A-Za-z0-9_-]{10,128}$/;
 
 export const driveFileIdSchema = z.string().regex(DRIVE_FILE_ID_PATTERN, "ID file Drive không hợp lệ");
 
-// Input gắn file Drive có sẵn vào không gian / dự án (POST /api/files/attach). Strict như
-// createFileInputSchema; `projectId` rỗng coi như không gửi.
+// Input gắn file Drive có sẵn vào không gian / dự án (POST /api/files/attach).
 export const attachFileInputSchema = z.strictObject({
   driveFileId: driveFileIdSchema,
   spaceId: entityIdSchema,
@@ -313,26 +297,14 @@ export const attachFileInputSchema = z.strictObject({
 
 export type AttachFileInput = z.infer<typeof attachFileInputSchema>;
 
-// Input gắn file Drive vào công việc (POST /api/tasks/[id]/files, T028). Strict: tên / mimeType
-// lấy từ Drive, không nhận từ client.
+// Input gắn file Drive vào công việc.
 export const attachTaskFileInputSchema = z.strictObject({
   driveFileId: driveFileIdSchema,
 });
 
 export type AttachTaskFileInput = z.infer<typeof attachTaskFileInputSchema>;
 
-/**
- * Query đọc sự kiện lịch trong một khoảng ngày (`GET /api/calendar/events`). Không strict như các
- * schema query khác trong file: key lạ bị bỏ qua, vì route đã lọc trước bằng `queryToObject` +
- * `LIST_CALENDAR_EVENTS_QUERY_KEYS`.
- *
- * `from` / `to` bắt buộc và inclusive hai đầu; khoảng rộng nhất là một lưới tháng
- * (`CALENDAR_RANGE_MAX_DAYS` = 42 ngày inclusive ⇒ `isoDaysBetween` tối đa 41) — quyết định D2.
- * `tz` chỉ bị chặn độ dài — cùng một trần với `normalizeTimeZone` (`MAX_TIME_ZONE_LENGTH` của
- * `shared/utils/time-zone.ts`), nên Zod không bao giờ nhận một tên mà múi giờ đã từ chối vì quá dài.
- * Tên múi giờ sai **không** làm route 400, route tự về `DEFAULT_TIME_ZONE` qua
- * `isSupportedTimeZone` (bất đối xứng có chủ ý, như `GET /api/calendar/today`).
- */
+/** Query đọc sự kiện lịch trong một khoảng ngày (`GET /api/calendar/events`). */
 export const listCalendarEventsQuerySchema = z
   .object({
     from: calendarDateSchema,
@@ -351,14 +323,9 @@ export const listCalendarEventsQuerySchema = z
 /** Danh sách key query mà `GET /api/calendar/events` đọc. */
 export const LIST_CALENDAR_EVENTS_QUERY_KEYS = ["from", "to", "tz"] as const;
 
-export type ListCalendarEventsQuery = z.infer<typeof listCalendarEventsQuerySchema>;
+type QueryObjectResult = { ok: true; value: Record<string, string> } | { ok: false; key: string };
 
-export type QueryObjectResult = { ok: true; value: Record<string, string> } | { ok: false; key: string };
-
-/**
- * Dựng object từ query string, chỉ lấy các key trong `keys` (key khác bỏ qua).
- * Không dùng `Object.fromEntries` vì nó nuốt giá trị lặp: key xuất hiện > 1 lần → `ok: false`.
- */
+/** Dựng object từ query string, chỉ lấy các key trong `keys` (key khác bỏ qua). */
 export function queryToObject(params: URLSearchParams, keys: readonly string[]): QueryObjectResult {
   const value: Record<string, string> = {};
   for (const key of keys) {
@@ -394,25 +361,19 @@ export const taskSchema = z.object({
   updatedAt: z.string(),
 });
 
-// Schema **đọc** dữ liệu từ API (`GET /api/spaces|projects|tasks`). `spaceSchema` / `projectSchema` /
-// `taskSchema` ở trên là schema **ghi / lưu trữ** (localStorage, dữ liệu app tự tạo): `name` / `title`
-// của chúng là schema tên dùng chung (`.trim().min(1).max(SPACE_NAME_MAX)`). Cột Postgres chỉ là
-// `String` không giới hạn (`prisma/schema.prisma`), trần độ dài chỉ được schema input áp lúc **ghi** —
-// bản ghi cũ hoặc tạo bằng đường khác có thể dài hơn hoặc có khoảng trắng hai đầu. Client đọc mà chặt
-// hơn DB thì một hàng "lạ" làm hỏng cả phản hồi, và `.trim()` còn âm thầm sửa dữ liệu. Vì vậy nới
-// **đúng** trường tên về `z.string()`; mọi ràng buộc khác (enum, khuôn ngày, kiểu) giữ nguyên.
+// Schema đọc dữ liệu từ API (`GET /api/spaces|projects|tasks`). Client đọc mà chặt hơn DB thì một hàng "lạ"
+// làm hỏng cả phản hồi, và `.trim()` còn âm thầm sửa dữ liệu.
 export const spaceReadSchema = spaceSchema.extend({ name: z.string() });
 export const projectReadSchema = projectSchema.extend({ name: z.string() });
 export const taskReadSchema = taskSchema.extend({ title: z.string() });
 
-export const fileSchema = z.object({
+const fileSchema = z.object({
   id: z.string(),
   name,
   kind: docKindSchema,
   spaceId: z.string(),
   projectId: z.string().nullable(),
   modifiedAt: z.string(),
-  // Dữ liệu từ localStorage có thể bị sửa: chỉ giữ URL Drive hợp lệ.
   url: z.string().refine(isDriveUrl).nullable(),
 });
 

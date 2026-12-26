@@ -29,7 +29,6 @@ describe("createInFlightWrites", () => {
     const writes = createInFlightWrites();
     writes.begin([TASKS, ACTIVITIES]);
     writes.begin([PROJECTS, ACTIVITIES]);
-    // Dự án xong trước: `projects` khớp lại ngay, `activities` chờ công việc.
     expect(writes.end([PROJECTS, ACTIVITIES])).toEqual([PROJECTS]);
     expect(writes.end([TASKS, ACTIVITIES])).toEqual([TASKS, ACTIVITIES]);
   });

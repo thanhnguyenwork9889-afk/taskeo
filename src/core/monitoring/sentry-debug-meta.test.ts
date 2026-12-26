@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { filterSentryEvent } from "@/shared/utils/sentry-event-filter";
 
 /**
- * Chạy SDK thật (T097): source map chỉ dùng được khi `debug_meta` do SDK gắn (từ debug id mà bản build nhúng) còn
- * lại sau `beforeSend`. Kiểm cả thứ tự của SDK (gắn `debug_meta` trước `beforeSend`) lẫn bộ lọc.
+ * Chạy SDK thật: source map chỉ dùng được khi `debug_meta` do SDK gắn (từ debug id mà bản build nhúng) còn
+ * lại sau `beforeSend`.
  */
 const DEBUG_ID = "11111111-2222-4333-8444-555555555555";
 const globals = globalThis as { _debugIds?: Record<string, string> };

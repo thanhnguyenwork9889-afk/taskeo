@@ -1,11 +1,7 @@
-// Một ô ngày của lưới tuần / tháng (T021 · P11).
-//
-// Thuần trình bày: nhận đúng một ô (`CalendarCell` của `modules/calendar/services/calendar-grid.ts`) và sự kiện đã
-// xếp + đã cắt của ngày đó (`CalendarDayEvents`). Không hook dữ liệu, không đọc đồng hồ —
-// "hôm nay" là `cell.isToday` do domain tính sẵn, "thuộc tháng đang xem" là `cell.inCurrentMonth`.
+// Một ô ngày của lưới tuần / tháng.
 
 import type { CalendarCell, CalendarDayEvents } from "../services/calendar-grid";
-import type { ISODate } from "@/shared/types/types";
+import type { ISODate } from "@/shared/types";
 import { cx } from "@/shared/components/ui/styles";
 import Link from "next/link";
 import { calendarHref } from "../services/calendar-params";
@@ -15,12 +11,8 @@ import { EventChip } from "./event-chip";
 export type CalendarGridSize = "week" | "month";
 
 /**
- * Chiều cao tối thiểu của ô. Ô tháng đủ chỗ cho `CELL_EVENT_LIMIT` chip + dòng `+N` từ `sm`
- * trở lên; trên mobile ô thấp hơn và lưới tự cao thêm theo nội dung (ưu tiên không tràn ngang,
- * không bao giờ cắt mất sự kiện).
- *
- * Export vì khung chờ (`calendar-states.tsx`) vẽ ô giả phải cao đúng bằng ô thật, nếu không lưới
- * giật chiều cao lúc dữ liệu về. Một hằng duy nhất, không hai bản chép phải nhớ sửa cùng nhau.
+ * Chiều cao tối thiểu của ô. Export vì khung chờ (`calendar-states.tsx`) vẽ ô giả phải cao đúng bằng ô thật,
+ * nếu không lưới giật chiều cao lúc dữ liệu về.
  */
 export const CELL_MIN_HEIGHT: Record<CalendarGridSize, string> = {
   week: "min-h-[8rem] sm:min-h-[10rem]",
@@ -68,8 +60,7 @@ export function DayCell({ cell, dayEvents, size = "month" }: DayCellProps) {
       <DayNumber cell={cell} />
       {dayEvents.events.length === 0 ? null : (
         <ul className={cx("min-w-0 space-y-0.5", outside && "opacity-70")}>
-          {/* Key ghép ngày + id: một sự kiện cả ngày nhiều ngày xuất hiện ở nhiều ô với cùng
-              `event.id`, nên `event.id` một mình sẽ trùng trong cây React. */}
+          {/* Key ghép ngày + id: một sự kiện cả ngày nhiều ngày xuất hiện ở nhiều ô với cùng `event.id`, nên `event.id` một mình sẽ trùng trong cây React. */}
           {dayEvents.events.map((event) => (
             <li key={`${cell.date}-${event.id}`} className="min-w-0">
               <EventChip event={event} />
@@ -78,7 +69,6 @@ export function DayCell({ cell, dayEvents, size = "month" }: DayCellProps) {
         </ul>
       )}
       {hidden > 0 ? (
-        // `+N` mở cách xem theo ngày của đúng ngày này (T087), nơi mọi sự kiện được liệt kê.
         <Link
           href={calendarHref({ view: "day", date: cell.date })}
           title={`Còn ${hidden} sự kiện nữa trong ngày — xem cả ngày`}

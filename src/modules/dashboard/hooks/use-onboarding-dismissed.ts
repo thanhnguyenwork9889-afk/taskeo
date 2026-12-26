@@ -4,7 +4,6 @@ import { useCallback, useSyncExternalStore } from "react";
 import { ONBOARDING_DISMISSED_KEY } from "../services/onboarding-state";
 
 // Trạng thái "đã ẩn hướng dẫn" nằm ở localStorage của trình duyệt (không cần DB: chỉ là tuỳ chọn giao diện).
-// Dùng `useSyncExternalStore` để SSR / hydrate cho cùng một kết quả (ẩn) rồi mới đọc giá trị thật, không lệch markup.
 
 const CHANGE_EVENT = "taskeo:onboarding-dismissed-change";
 

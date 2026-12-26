@@ -1,7 +1,7 @@
 import "server-only";
 
-// Phạm vi nạp: như `./drive-folder-lifecycle` — `./client` và `googleapis` KHÔNG được import tĩnh,
-// chỉ `defaultDeps.getDrive` của `./drive-provision` nạp chúng (động) sau khi đã thấy scope `drive.file`.
+// Phạm vi nạp: như `./drive-folder-lifecycle` — `./client` và `googleapis` KHÔNG được import tĩnh, chỉ
+// `defaultDeps.getDrive` của `./drive-provision` nạp chúng (động) sau khi đã thấy scope `drive.file`.
 import { runWithDeadline } from "./deadline";
 import { classifyDriveError, driveErrorLogFields, isDriveFileUnavailable, isSilentDriveError } from "./drive-errors";
 import type { DriveFilesClient } from "./drive-folders";
@@ -18,17 +18,14 @@ const MOVE_LIST_PAGE_SIZE = 100;
 
 /** Số `files.update` chạy cùng lúc. */
 export const MOVE_CONCURRENCY = 5;
-/**
- * Đạt số lỗi tạm thời này thì ngắt mạch: không mở thêm việc mới. Chỉ là XẤP XỈ: với `MOVE_CONCURRENCY`
- * request đang bay, `failed` có thể vượt ngưỡng tối đa `MOVE_CONCURRENCY - 1` lần trước khi các request đó xong.
- */
+/** Đạt số lỗi tạm thời này thì ngắt mạch: không mở thêm việc mới. */
 export const MAX_MOVE_FAILURES = 10;
 /** Hạn tổng cho một lượt chuyển (mặc định; `deps.totalTimeoutMs` ghi đè). */
 export const MOVE_TOTAL_TIMEOUT_MS = 30_000;
 
 const TARGET_FIELDS = "id,mimeType,trashed,ownedByMe,appProperties";
 
-export interface DriveFolderMoveInput {
+interface DriveFolderMoveInput {
   /** Thư mục nguồn (thư mục của dự án sắp bị tách). */
   fromFolderId: string;
   /** Thư mục đích (thư mục của không gian cha). */
@@ -37,7 +34,7 @@ export interface DriveFolderMoveInput {
   spaceId: string;
 }
 
-/** `null` = không đọc được thư mục đích (404 / 403 quyền). Còn lại: đúng là thư mục không gian Taskeo của `spaceId`, của người dùng, chưa vào thùng rác. */
+/** `null` = không đọc được thư mục đích (404 / 403 quyền). */
 async function isManagedSpaceFolder(
   drive: DriveFilesClient,
   toFolderId: string,
@@ -60,7 +57,10 @@ async function isManagedSpaceFolder(
   }
 }
 
-/** Id file con (không phải thư mục, chưa vào thùng rác) trực tiếp trong `fromFolderId`, tối đa `MAX_FILES_PER_MOVE`. */
+/**
+ * Id file con (không phải thư mục, chưa vào thùng rác) trực tiếp trong `fromFolderId`, tối đa
+ * `MAX_FILES_PER_MOVE`.
+ */
 async function listChildFileIds(
   drive: DriveFilesClient,
   fromFolderId: string,
@@ -88,10 +88,7 @@ async function listChildFileIds(
   return ids;
 }
 
-/**
- * Trạng thái dùng chung giữa các worker. Sau `runWithDeadline` `work` có thể còn chạy ngầm (request không
- * tôn trọng signal); worker dừng nhờ `signal.aborted`, và log chỉ dùng snapshot chụp ngay sau `runWithDeadline`.
- */
+/** Trạng thái dùng chung giữa các worker. */
 interface MoveState {
   moved: number;
   total: number;
@@ -103,7 +100,7 @@ interface MoveState {
   skippedTarget: boolean;
   /** `files.get` thư mục đích 404 / 403: file con không được chuyển (thư mục đã đổi tên là dấu vết). */
   targetUnavailable: boolean;
-  /** `files.get` thư mục đích lỗi khác (5xx, rate limit, ...). */
+  /** `files.get` thư mục đích lỗi khác (5xx, rate limit,...). */
   targetCheckFailed: boolean;
   targetCheckError: unknown;
 }
@@ -134,20 +131,8 @@ function moveOneFile(
 }
 
 /**
- * Chuyển các file con trực tiếp (không phải thư mục) từ thư mục nguồn sang thư mục đích bằng
- * `files.update addParents/removeParents`, best-effort; không bao giờ ném. Dùng khi xoá dự án để file
- * không bị ẩn cùng thư mục đã tách.
- *
- * 1. Chưa có scope `drive.file` → bỏ qua, không gọi `getDrive`.
- * 2. Chạy trong hạn tổng; hết hạn thì huỷ request (signal chuyển tới gaxios) và dừng lượt.
- * 3. Trước khi list, `files.get` thư mục đích: chỉ chuyển khi là thư mục không gian `spaceId` của
- *    app, của người dùng, chưa vào thùng rác. Không đạt → 0 update, log `skipped`; 404 / 403 → `target_unavailable`
- *    (vẫn detach, thư mục đổi tên là dấu vết); lỗi khác → `target_check_failed`; thu hồi → im lặng.
- * 4. Chuyển song song `MOVE_CONCURRENCY`. 404 / 403 không phải rate limit ở một file → bỏ qua;
- *    lỗi tạm thời → tính `failed`, đi tiếp; đạt `MAX_MOVE_FAILURES` thì ngắt mạch.
- * 5. Thu hồi / chưa kết nối → dừng lượt, im lặng.
- * 6. Chỉ khi có `failed` hoặc lượt dừng sớm → log đúng một dòng
- *    `{ userId, op, moved, total, failed, error, status? }` (không id / tên / message / token).
+ * Chuyển các file con trực tiếp (không phải thư mục) từ thư mục nguồn sang thư mục đích bằng `files.update
+ * addParents/removeParents`, best-effort; không bao giờ ném.
  */
 export async function moveDriveFolderFiles(
   userId: string,

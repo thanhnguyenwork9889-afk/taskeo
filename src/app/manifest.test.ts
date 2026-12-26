@@ -4,9 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PWA_BACKGROUND_COLOR, PWA_ICON_PATHS, PWA_THEME_COLOR } from "@/shared/constants/pwa";
 import manifest from "./manifest";
 
-// Manifest PWA (T090): các trường trình duyệt đòi để cho phép cài đặt, icon thật sự có mặt đúng kích thước,
-// và màu khớp với màu thương hiệu của giao diện.
-
 const PUBLIC_DIR = path.resolve(import.meta.dirname, "..", "..", "public");
 const GLOBALS_CSS = readFileSync(path.resolve(import.meta.dirname, "globals.css"), "utf8");
 
@@ -14,7 +11,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-/** Rộng × cao đọc từ khối IHDR của PNG (byte 16–23), không cần thư viện ảnh. */
 function pngSize(file: string): { width: number; height: number } {
   const bytes = readFileSync(file);
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");

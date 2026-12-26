@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DRIVE_NOT_CONNECTED_CODE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
-import type { DriveFileItem, PickerTokenResponse } from "@/shared/types/types";
+import type { DriveFileItem, PickerTokenResponse } from "@/shared/types";
 import {
   ATTACH_FILE_PATH,
   PICKER_TOKEN_PATH,

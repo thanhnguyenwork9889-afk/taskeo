@@ -6,14 +6,10 @@ import { reportBoundaryError } from "@/core/monitoring/report-client-error";
 import { ERROR_BOUNDARY_LABELS } from "@/shared/constants/labels";
 import GlobalError from "./global-error";
 
-// Test cho lưới lỗi cuối cùng (T026 · P5). Component tự vẽ `<html>` / `<body>` nên:
-// - markup kiểm bằng `renderToStaticMarkup` (đúng thứ trình duyệt nhận);
-// - bấm nút thì render vào chính `document` (`container: document`): gắn vào <div> mặc định của
-//   Testing Library sẽ ra cảnh báo "<html> cannot be a child of <div>".
+// Test cho lưới lỗi cuối cùng.
 
 vi.mock("./globals.css", () => ({}));
 vi.mock("@/core/monitoring/report-client-error", () => ({ reportBoundaryError: vi.fn() }));
-// `next/font/google` chỉ chạy được qua compiler của Next; ở jsdom thay bằng object cùng dạng.
 vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "font-inter-var", className: "font-inter", style: { fontFamily: "Inter" } }),
 }));

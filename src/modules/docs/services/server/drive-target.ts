@@ -9,8 +9,8 @@ import {
   docKindFromMime,
   toDriveFileName,
 } from "@/shared/utils/drive-files";
-import type { DocKind } from "@/shared/types/types";
-import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
+import type { DocKind } from "@/shared/types";
+import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas";
 
 import { runWithDeadline } from "@/core/google/deadline";
 import {
@@ -28,11 +28,11 @@ const FORBIDDEN_LOG_MESSAGE = "[google/drive] Không đọc được file đích
 
 const HTTP_FORBIDDEN = 403;
 
-export type TargetCheck =
+type TargetCheck =
   | { status: "invalid_target" }
   | { status: "ok"; name: string; kind: DocKind; mimeType: string; parents: string[] };
 
-export type DriveTargetResult =
+type DriveTargetResult =
   | { status: "ok"; id: string; name: string; mimeType: string }
   | { status: "not_connected" }
   | { status: "invalid_target" }
@@ -49,8 +49,8 @@ export function logFields(userId: string, error: unknown) {
 }
 
 /**
- * `files.get` một file với `fields`, quy lỗi Google về `invalid_target` theo luật của `checkTarget`
- * (404 / 403 quyền → `invalid_target`; 403 rate limit và lỗi khác ném tiếp).
+ * `files.get` một file với `fields`, quy lỗi Google về `invalid_target` theo luật của `checkTarget` (404 /
+ * 403 quyền → `invalid_target`; 403 rate limit và lỗi khác ném tiếp).
  */
 async function getFileOrInvalid(
   drive: DriveFilesClient,
@@ -69,7 +69,9 @@ async function getFileOrInvalid(
   }
 }
 
-/** File đích đọc được: chưa vào thùng rác và là Docs / Sheets / Slides; tên chuẩn hoá bằng `toDriveFileName`. */
+/**
+ * File đích đọc được: chưa vào thùng rác và là Docs / Sheets / Slides; tên chuẩn hoá bằng `toDriveFileName`.
+ */
 function toTargetCheck(data: DriveFileData): TargetCheck {
   const kind = docKindFromMime(data.mimeType);
   if (data.trashed === true || kind === null || !data.mimeType) return { status: "invalid_target" };
@@ -83,19 +85,8 @@ function toTargetCheck(data: DriveFileData): TargetCheck {
 }
 
 /**
- * Đọc file đích (không bật Shared drives, như các lời gọi Drive khác), mặc định với
- * `DRIVE_TARGET_FIELDS`. Lỗi Google:
- *
- * - 404 → `invalid_target`, không log.
- * - 403 có `reason` giới hạn tốc độ / hạn mức (`rateLimitExceeded`, `userRateLimitExceeded`,
- *   `dailyLimitExceeded`, `quotaExceeded`, `sharingRateLimitExceeded`) → ném tiếp (thành `error`,
- *   log như lỗi thường kèm `reason`): lỗi tạm thời, file đích không sai.
- * - 403 còn lại → `invalid_target`, log một dòng gợi ý appId. Gồm reason quyền (`forbidden`,
- *   `insufficientFilePermissions`, `appNotAuthorizedToFile`) và cả 403 không đọc được / reason
- *   lạ: với scope `drive.file`, 403 không phải rate limit gần như luôn là file chưa được cấp cho
- *   app (appId Picker sai), nên coi là lỗi quyền.
- *
- * Lỗi khác ném tiếp. File đã vào thùng rác hoặc không phải 3 loại Google → `invalid_target`.
+ * Đọc file đích (không bật Shared drives, như các lời gọi Drive khác), mặc định với `DRIVE_TARGET_FIELDS`.
+ * Lỗi khác ném tiếp.
  */
 export async function checkTarget(
   drive: DriveFilesClient,
@@ -110,22 +101,8 @@ export async function checkTarget(
 }
 
 /**
- * Quy một id Drive (file Docs / Sheets / Slides, hoặc lối tắt — kể cả lối tắt Taskeo) về file đích
- * để gắn vào công việc (T028). Trả id, tên (chuẩn hoá như `checkTarget`) và mimeType thật **của
- * file đích**, lấy từ Drive. Một hạn tổng 10 s cho cả hai lời gọi, theo thứ tự:
- *
- * 1. Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
- * 2. `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.
- * 3. `files.get` với `DRIVE_RESOLVE_FIELDS` (bước `get`): 404 / 403 quyền → `invalid_target`
- *    (403 rate limit → `error`, xem `checkTarget`).
- * 4. Là lối tắt → bản thân lối tắt trong thùng rác (`trashed === true`) → `invalid_target`, không
- *    gọi thêm (dù file đích còn tốt); rồi `shortcutDetails.targetId` phải khớp
- *    `DRIVE_FILE_ID_PATTERN` (thiếu / sai → `invalid_target`, không gọi thêm), rồi `checkTarget(targetId)` (bước `target`).
- *    Không phải lối tắt → kiểm trực tiếp. Đích trong thùng rác / không phải 3 loại → `invalid_target`.
- *
- * Lỗi khác hoặc quá hạn → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại, mã HTTP,
- * `reason` nếu thuộc danh sách cố định, `step` (`get` / `target`) nếu lỗi ở bước gọi Drive (không
- * token / URL / header / message / tên file). Không bao giờ ném.
+ * Quy một id Drive (file Docs / Sheets / Slides, hoặc lối tắt — kể cả lối tắt Taskeo) về file đích để gắn vào
+ * công việc. Không phải lối tắt → kiểm trực tiếp.
  */
 export async function resolveDriveTarget(
   userId: string,
@@ -145,7 +122,6 @@ export async function resolveDriveTarget(
       if (read.status !== "ok") return read;
 
       if (read.data.mimeType === DRIVE_SHORTCUT_MIME) {
-        // Lối tắt đã vào thùng rác: không gắn, dù file đích còn tốt (R6).
         if (read.data.trashed === true) return { status: "invalid_target" };
         const targetId = read.data.shortcutDetails?.targetId;
         if (typeof targetId !== "string" || !DRIVE_FILE_ID_PATTERN.test(targetId)) {

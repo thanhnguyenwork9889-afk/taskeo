@@ -1,10 +1,6 @@
 /**
- * Bộ lọc `beforeSend` của Sentry, dùng chung server và client. Dựng event mới theo danh sách cho
- * phép (cùng luật T051): tên / mã lỗi, vị trí trong code, ngữ cảnh do code đặt, môi trường và phiên
- * bản. Trường không nêu ở đây thì không được gửi đi.
- *
- * Frame cũng là dữ liệu chưa tin cậy: SDK tách frame từ `error.stack`, nên các dòng của
- * `error.message` có thể thành frame. Thà mất frame còn hơn lộ.
+ * Bộ lọc `beforeSend` của Sentry, dùng chung server và client. Dựng event mới theo danh sách cho phép: tên /
+ * mã lỗi, vị trí trong code, ngữ cảnh do code đặt, môi trường và phiên bản.
  */
 import { errorCodeOf, matching, NAME_PATTERN } from "./error-fields";
 
@@ -37,8 +33,8 @@ const ROUTE_SEGMENT = String.raw`(?:[a-z0-9_-]{1,40}|\[{1,2}(?:\.\.\.)?[A-Za-z]{
 const ROUTE_PATTERN = new RegExp(`^/(?:${ROUTE_SEGMENT}(?:/${ROUTE_SEGMENT}){0,11})?$`);
 
 /**
- * Câu tiếng Việt không phân biệt được với tiêu đề công việc bằng mẫu, nên chỉ nhận đúng các chuỗi
- * code truyền cho `keepAliveAfterResponse`. Thêm lời gọi mới thì thêm vào đây.
+ * Câu tiếng Việt không phân biệt được với tiêu đề công việc bằng mẫu, nên chỉ nhận đúng các chuỗi code truyền
+ * cho `keepAliveAfterResponse`.
  */
 const AFTER_RESPONSE_CONTEXTS: ReadonlySet<string> = new Set([
   "Không xoá được token Google đã bị thu hồi",
@@ -117,7 +113,6 @@ function isStackReliable(stack: string, message: string): boolean {
 function linkedValues(value: unknown): unknown[] {
   if (typeof value !== "object" || value === null) return [];
   const errors = asList(read(value, "errors")).slice(0, MAX_CHAIN_NODES);
-  // Object thường chứa Error: SDK lấy message và stack của Error đó.
   const properties = value instanceof Error ? [] : Object.keys(value).map((key) => read(value, key));
   return [read(value, "cause"), ...errors, ...properties.filter((property) => property instanceof Error)];
 }
@@ -213,10 +208,7 @@ function filterFrame(raw: unknown, isFromMessage: (text: string) => boolean): Fi
   });
 }
 
-/**
- * `debug_meta` nối file đã nén với source map đã upload (T097). Chỉ giữ ảnh kiểu `sourcemap` của **đúng các file còn
- * trong frame đã lọc**: `code_file` vì thế đã qua mọi kiểm tra của `filterFrame`, `debug_id` phải có dạng UUID.
- */
+/** `debug_meta` nối file đã nén với source map đã upload. */
 function filterDebugMeta(raw: unknown, exceptions: Fields[]): Fields | undefined {
   const kept = new Set(
     exceptions.flatMap((exception) => asList(asFields(exception.stacktrace).frames).map((frame) => asFields(frame).filename)),
@@ -255,10 +247,7 @@ function filterTags(raw: unknown, originalException: unknown): Fields | undefine
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-/**
- * Hàm kiểm một chuỗi của frame có nằm trong message nào không. Không chắc message kết thúc ở đâu
- * trong stack thì coi mọi chuỗi là của message (bỏ hết frame).
- */
+/** Hàm kiểm một chuỗi của frame có nằm trong message nào không. */
 function messageMatcher(values: unknown[], originalException: unknown): (text: string) => boolean {
   const chain = readErrorChain(originalException);
   if (!chain.reliable) return () => true;
@@ -270,10 +259,7 @@ function messageMatcher(values: unknown[], originalException: unknown): (text: s
   };
 }
 
-/**
- * Lớp lỗi của Auth.js bị nén tên trên bản build (`name` thành vd. "P"), còn `type` là chuỗi cố định.
- * Chỉ áp cho sự kiện của logger Auth.js; lỗi được gửi là phần tử cuối của `values`.
- */
+/** Lớp lỗi của Auth.js bị nén tên trên bản build (`name` thành vd. "P"), còn `type` là chuỗi cố định. */
 function withAuthType(values: Fields[], context: unknown, originalException: unknown): Fields[] {
   const type = matching(asFields(originalException).type, NAME_PATTERN);
   if (context !== "[auth][error]" || type === undefined) return values;
@@ -281,8 +267,8 @@ function withAuthType(values: Fields[], context: unknown, originalException: unk
 }
 
 /**
- * Kiểu trả về giữ nguyên kiểu đầu vào để gán thẳng làm `beforeSend`; thực tế kết quả chỉ là tập con
- * các trường (mọi trường của event Sentry bị bỏ đều là tuỳ chọn).
+ * Kiểu trả về giữ nguyên kiểu đầu vào để gán thẳng làm `beforeSend`; thực tế kết quả chỉ là tập con các
+ * trường (mọi trường của event Sentry bị bỏ đều là tuỳ chọn).
  */
 export function filterSentryEvent<E extends SentryEventLike>(event: E, hint?: SentryHintLike): E {
   const values = asList(asFields(event.exception).values);

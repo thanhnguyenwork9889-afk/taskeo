@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind } from "@/shared/types";
 import { DOCS_LIBRARY_TITLE, docsPageTitle, parseDocKindParam } from "./docs-params";
 
-/**
- * Đầu vào ác ý / ký tự lạ trong `?type=`. Dùng chung cho hai describe bên dưới: parser phải trả
- * `null`, và tiêu đề trang phải vẫn là một trong bốn chuỗi cố định — giá trị thô của người dùng
- * không bao giờ ra tới `<title>`.
- */
 const HOSTILE_TYPE_PARAMS: Array<[label: string, value: string]> = [
   ["thử thoát khỏi thẻ title", "</title><script>alert(1)</script>"],
   ["null byte dính đuôi", "doc\u0000"],
@@ -51,9 +46,6 @@ describe("parseDocKindParam", () => {
     expect(parseDocKindParam(["  doc  "])).toBe("doc");
   });
 
-  // Ghi lại hành vi thật của String.trim(): nó bỏ no-break space (U+00A0) nhưng giữ
-  // zero-width space (U+200B). Vô hại vì đầu ra vẫn là nhãn cố định, nhưng nếu sau này đổi
-  // cách chuẩn hoá thì hai ca này báo ngay.
   it("no-break space bị trim bỏ → vẫn nhận ra loại", () => {
     expect(parseDocKindParam(" doc ")).toBe("doc");
   });

@@ -1,12 +1,6 @@
 /**
- * Chạy `fn` trên từng phần tử với tối đa `limit` việc đang chạy cùng lúc.
- *
- * - Kết quả giữ đúng thứ tự đầu vào (`result[i]` ứng với `items[i]`).
- * - Một việc reject (hoặc ném đồng bộ) không chặn việc khác: lỗi nằm ở phần tử `rejected`.
- * - Khi `signal` abort, không mở việc mới. Việc đang chạy được chờ cho xong
- *   (hàm không huỷ chúng; `fn` tự theo dõi signal nếu cần). Mỗi việc chưa mở
- *   trả `{ status: "rejected", reason: signal.reason }`.
- * - `limit` phải là số nguyên >= 1, nếu không Promise trả về reject với RangeError.
+ * Chạy `fn` trên từng phần tử với tối đa `limit` việc đang chạy cùng lúc. - Kết quả giữ đúng thứ tự đầu vào
+ * (`result[i]` ứng với `items[i]`).
  */
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],

@@ -1,5 +1,3 @@
-// T066 P4b: route GHI có gọi Google chạy trong hạn tổng của đúng route và KHÔNG theo `request.signal`.
-// Dùng `deadline.ts` thật; service giả đứng vào chỗ lời gọi Google.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { remainingGoogleDeadlineMs, runWithDeadline, type DeadlineOutcome, type GooglePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS, type GoogleRouteKey } from "@/shared/constants/timeouts";
@@ -13,7 +11,6 @@ vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: async () => ({ ok: true, userId: "user_1" }) }));
 vi.mock("@/modules/docs/server", () => {
   const callGoogle = <T>(value: T) => async (...args: unknown[]) => {
-    // Service nhận `GooglePhase` (tham số hàm) thì chỉ phần Google nằm trong hạn; không thì cả service.
     const phase = args.find((arg) => typeof arg === "function") as GooglePhase | undefined;
     await (phase ? phase(mocks.google) : mocks.google());
     return value;
@@ -22,7 +19,6 @@ vi.mock("@/modules/docs/server", () => {
 });
 vi.mock("@/modules/tasks/server", () => {
   const callGoogle = <T>(value: T) => async (...args: unknown[]) => {
-    // Service nhận `GooglePhase` (tham số hàm) thì chỉ phần Google nằm trong hạn; không thì cả service.
     const phase = args.find((arg) => typeof arg === "function") as GooglePhase | undefined;
     await (phase ? phase(mocks.google) : mocks.google());
     return value;
@@ -41,7 +37,6 @@ vi.mock("@/modules/tasks/server", () => {
 });
 vi.mock("@/modules/spaces/server", () => {
   const callGoogle = <T>(value: T) => async (...args: unknown[]) => {
-    // Service nhận `GooglePhase` (tham số hàm) thì chỉ phần Google nằm trong hạn; không thì cả service.
     const phase = args.find((arg) => typeof arg === "function") as GooglePhase | undefined;
     await (phase ? phase(mocks.google) : mocks.google());
     return value;
@@ -55,7 +50,6 @@ vi.mock("@/modules/spaces/server", () => {
 });
 vi.mock("@/modules/projects/server", () => {
   const callGoogle = <T>(value: T) => async (...args: unknown[]) => {
-    // Service nhận `GooglePhase` (tham số hàm) thì chỉ phần Google nằm trong hạn; không thì cả service.
     const phase = args.find((arg) => typeof arg === "function") as GooglePhase | undefined;
     await (phase ? phase(mocks.google) : mocks.google());
     return value;

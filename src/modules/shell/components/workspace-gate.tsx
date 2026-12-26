@@ -11,15 +11,8 @@ import {
 import { useUI, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { WorkspaceLoadError } from "./workspace-load-error";
 
-// Cổng chọn nguồn dữ liệu workspace theo phiên (T029 · P5), nằm trong `<Suspense>` của `AppShell`:
-// `use(viewerPromise)` treo khi prerender / lúc chờ phiên → khung chờ. Mọi nhánh chờ trả `pending`
-// (khung chờ vẫn đặt trang vào cây, để Next render được segment trang — T032), trừ khối lỗi.
-//   - demo       → `DemoWorkspaceProvider` (localStorage). **Không** mount provider API, nên demo
-//                  không có request nào tới `/api/spaces|projects|tasks|activities`.
-//   - api        → `ApiWorkspaceProvider`: lỗi ghi → `notify`; 401 → `/login` (luồng T026, như
-//                  `proxy.ts` và `modules/auth/services/actions.ts`); GET lỗi → `WorkspaceLoadError`.
-//   - signed-out → đã bật đăng nhập mà phiên không hợp lệ: về `/login` (thay `SessionGuard` cũ),
-//                  trong lúc chờ chỉ hiện khung chờ, không đọc store nào.
+// Cổng chọn nguồn dữ liệu workspace theo phiên, nằm trong `<Suspense>` của `AppShell`: `use(viewerPromise)`
+// treo khi prerender / lúc chờ phiên → khung chờ.
 
 const LOGIN_PATH = "/login";
 
@@ -55,11 +48,7 @@ interface WorkspaceGateProps {
   viewerPromise: Promise<ViewerInfo | null>;
   /** Khung shell khi đã có workspace (`ShellFrame` + trang). */
   children: ReactNode;
-  /**
-   * Khung chờ khi workspace chưa sẵn sàng: chính trang của segment, không bọc `ShellFrame` (truyền
-   * từ `AppShell`, T032). Không lấy `children` ở đây làm khung chờ được: `children` là cả
-   * `ShellFrame`, render nó ngoài provider thì `useWorkspace()` rơi về store demo toàn cục.
-   */
+  /** Khung chờ khi workspace chưa sẵn sàng: chính trang của segment, không bọc `ShellFrame`. */
   pending: ReactNode;
 }
 

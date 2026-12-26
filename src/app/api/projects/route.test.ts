@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/shared/types/types";
+import type { Project } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -38,10 +38,7 @@ const OTHER_SPACE_PROJECT: Project = {
   dueDate: null,
 };
 
-/**
- * Route không nhận query nên `GET` không khai tham số; Next vẫn truyền `Request`.
- * Gọi qua kiểu này để kiểm tham số lạ không làm route trả 400.
- */
+/** Route không nhận query nên `GET` không khai tham số; Next vẫn truyền `Request`. */
 const getWithRequest = GET as unknown as (request: Request) => Promise<Response>;
 
 beforeEach(() => {
@@ -50,16 +47,6 @@ beforeEach(() => {
   mocks.getApiUserId.mockResolvedValue({ ok: true, userId: "user_1" });
 });
 
-/**
- * `GET` nạp lại từ registry module sạch, kèm **đăng ký lại** mock `@/modules/projects/services/server/projects` để factory
- * chạy đúng một lượt cho lần nạp này — `vi.resetModules()` một mình không đủ: factory của
- * `vi.mock` ở đầu file chỉ chạy **một lần** cho cả file, nên lần nạp sau không gọi lại cờ.
- *
- * Hai ca "không nạp `@/modules/projects/services/server/projects`" phải đi qua đây: với `GET` import tĩnh ở đầu file, khẳng
- * định `serverModuleLoaded` chỉ đúng khi hai ca đó chạy **trước** mọi ca nạp thành công
- * (`vi.clearAllMocks()` của `beforeEach` xoá lịch sử gọi) — đổi chỗ chúng xuống dưới là xanh một
- * cách rỗng. Qua `freshGET` thì đúng bất kể thứ tự test (T023 · R10).
- */
 async function freshGET(): Promise<() => Promise<Response>> {
   vi.resetModules();
   vi.doMock("@/modules/projects/services/server/projects", () => {
@@ -92,8 +79,7 @@ describe("GET /api/projects", () => {
     expect(mocks.listAllProjects).not.toHaveBeenCalled();
   });
 
-  // Chốt hạ cho hai ca trên: cùng cách nạp, nhưng đi hết đường thành công → factory **phải** chạy.
-  // Nếu `freshGET` hỏng (vd. không reset được registry) thì ca này đỏ chứ không âm thầm xanh.
+  // Chốt hạ cho hai ca trên: cùng cách nạp, nhưng đi hết đường thành công → factory phải chạy.
   it("nạp @/modules/projects/services/server/projects đúng một lần khi đã đăng nhập", async () => {
     mocks.listAllProjects.mockResolvedValue([]);
     const response = await (await freshGET())();

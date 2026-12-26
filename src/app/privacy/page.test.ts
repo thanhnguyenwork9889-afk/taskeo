@@ -24,7 +24,6 @@ describe("trang /privacy", () => {
     },
   );
 
-  // Trang viết scope dạng literal, không import phần server của core/; test này giữ cho hai bên khớp nhau.
   it.each(Object.values(GOOGLE_SCOPES))("nêu scope đang khai trong scopes.ts: %s", (scope) => {
     expect(POLICY_SOURCE).toContain(scope.slice(scope.lastIndexOf("/") + 1));
   });

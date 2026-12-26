@@ -23,8 +23,6 @@ describe("createDocDialogState", () => {
   });
 });
 
-// `description` là trường bắt buộc của `NamedOption` từ T023 (dùng chung cache với hộp thoại tìm
-// kiếm); hai hàm dưới chỉ đọc `id`.
 const SPACES = [
   { id: "s1", name: "A", description: "" },
   { id: "s2", name: "B", description: "" },
@@ -133,7 +131,7 @@ describe("resolvePlacement", () => {
   });
 });
 
-describe("isOutcomeUnknown (T066)", () => {
+describe("isOutcomeUnknown", () => {
   it.each([
     ["quá hạn phía client", new RequestError("x", 0, API_TIMEOUT_CODE), true],
     ["502 (gồm server hết hạn tổng)", new RequestError("x", 502), true],

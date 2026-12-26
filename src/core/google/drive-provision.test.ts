@@ -16,7 +16,6 @@ vi.mock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
 vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
 vi.mock("./client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
-/** Đăng ký lại các mock mặc định (sau khi một test tự `vi.doMock` bản riêng). */
 function restoreDefaultModuleMocks() {
   vi.doMock("./granted-scopes", () => ({ hasGoogleScope: mocks.hasGoogleScope }));
   vi.doMock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
@@ -62,7 +61,6 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/** Listener cần gỡ sau mỗi test, kể cả khi test fail trước `flush()`. */
 const pendingCleanups: (() => void)[] = [];
 
 /** Theo dõi unhandledRejection trong một test (vitest cũng báo lỗi, đây là kiểm tra tường minh). */
@@ -97,10 +95,6 @@ function fakeGaxiosError(status: number) {
   });
 }
 
-/**
- * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
- * 400 + `response.data.error = "invalid_grant"` (T026).
- */
 function fakeRevokedError() {
   const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
   return Object.assign(error, {
@@ -154,9 +148,6 @@ describe("hằng số", () => {
 
 describe("defaultDeps (không nạp googleapis khi thiếu scope)", () => {
   it("thiếu drive.file → không nạp ./client lẫn googleapis, trả null, không log", async () => {
-    // `vi.resetModules()` không chạy lại factory của `vi.mock` (đã nạp một lần ở đầu file), nên
-    // đăng ký factory mới bằng `vi.doMock`: factory chỉ chạy khi module thực sự được import, kể cả
-    // import tĩnh trong drive-provision. Cờ `loaded` vì thế phản ánh đúng việc nạp module.
     vi.resetModules();
     const loaded = { googleapis: false, client: false };
     const hasGoogleScope = vi.fn().mockResolvedValue(false);
@@ -187,7 +178,6 @@ describe("defaultDeps (không nạp googleapis khi thiếu scope)", () => {
       expect(googleDrive).not.toHaveBeenCalled();
       expect(errorSpy).not.toHaveBeenCalled();
     } finally {
-      // Trả lại mock mặc định để `defaultDeps.getDrive` (import động) ở các test sau vẫn dùng `mocks`.
       vi.resetModules();
       restoreDefaultModuleMocks();
     }

@@ -1,27 +1,11 @@
-// Logic thuần quyết định lệnh build trên Vercel (T049): theo `VERCEL_ENV` chọn các bước chạy,
-// in một dòng mô tả và chạy lần lượt, dừng ở bước lỗi đầu tiên. Phần I/O (đọc env, đọc thư mục
-// migration, spawn `prisma migrate deploy` / `next build`) nằm ở `scripts/vercel-build.mjs`.
-//
-// Chỉ đúng `VERCEL_ENV === "production"` mới migrate (Neon `main`). Mọi giá trị khác (preview,
-// development, không đặt, sai hoa thường) chỉ `next build`: bản Preview tạo tay (`vercel deploy`) không
-// được áp migration của PR chưa merge. Production còn phải build từ Git, nhánh `main`
-// (`VERCEL_GIT_COMMIT_REF === "main"`), khác thì dừng build: chặn `vercel --prod` từ máy (không có
-// ref) và "Promote to Production" một bản Preview tạo tay hoặc cũ (ref không phải `main`).
-//
-// Ràng buộc giống `token-key-rotation.mts`: script Node import thẳng file này (type stripping,
-// Node 24), nên đuôi `.mts`, không import gì, không `server-only`, không `@/`, không Prisma,
-// không đọc process.env (env truyền vào qua tham số), không child_process (runner truyền vào),
-// chỉ dùng cú pháp TS xoá được.
-//
-// An toàn: không hàm nào trả hay ném message chứa giá trị biến môi trường, trừ `VERCEL_ENV` khi
-// nó là một trong ba giá trị Vercel đã biết. Không in `VERCEL_GIT_COMMIT_REF` (tên nhánh do người
-// đẩy code chọn).
+// Logic thuần quyết định lệnh build trên Vercel: theo `VERCEL_ENV` chọn các bước chạy, in một dòng mô tả và
+// chạy lần lượt, dừng ở bước lỗi đầu tiên.
 
 export type BuildStep = "check-migrations" | "migrate-deploy" | "next-build";
 
-export type BuildEnv = Record<string, string | undefined>;
+type BuildEnv = Record<string, string | undefined>;
 
-export type RunResult = { exitCode: number; failedStep: BuildStep | null };
+type RunResult = { exitCode: number; failedStep: BuildStep | null };
 
 /** Biến production bắt buộc: `DATABASE_URL` cho Prisma Client, `DIRECT_URL` cho `migrate deploy`. */
 const REQUIRED_PRODUCTION_VARS = ["DATABASE_URL", "DIRECT_URL"] as const;
@@ -45,11 +29,7 @@ function isBlank(value: string | undefined): boolean {
   return value === undefined || value.trim() === "";
 }
 
-/**
- * Chọn các bước build. Production không build từ nhánh `main` (`VERCEL_GIT_COMMIT_REF` khác `main`
- * hoặc không đặt), hoặc thiếu (để trống) `DATABASE_URL` / `DIRECT_URL` → ném lỗi trước khi chạy bất
- * kỳ lệnh nào; message chỉ nêu tên biến, không nêu giá trị.
- */
+/** Chọn các bước build. */
 export function planBuild(env: BuildEnv): BuildStep[] {
   if (!isProduction(env)) return ["next-build"];
 
@@ -78,10 +58,7 @@ function displayVercelEnv(value: string | undefined): string {
   return (KNOWN_VERCEL_ENVS as readonly string[]).includes(value) ? value : "(khác)";
 }
 
-/**
- * Dòng in ở đầu build. Không chứa giá trị biến nào ngoài `VERCEL_ENV` đã lọc; nhánh chỉ in dưới dạng
- * hằng `PRODUCTION_BRANCH` khi ref đúng bằng nó.
- */
+/** Dòng in ở đầu build. */
 export function describePlan(env: BuildEnv, steps: readonly BuildStep[]): string {
   const branch =
     env.VERCEL_GIT_COMMIT_REF === PRODUCTION_BRANCH ? `, nhánh ${PRODUCTION_BRANCH}` : "";
@@ -93,10 +70,7 @@ export function describePlan(env: BuildEnv, steps: readonly BuildStep[]): string
   return `${prefix} ${steps.map((step) => STEP_LABELS[step]).join(" → ")}`;
 }
 
-/**
- * Chạy lần lượt từng bước; dừng ở bước đầu tiên trả mã khác 0 (hoặc ném lỗi → mã 1).
- * Các bước sau bước lỗi không bao giờ được gọi.
- */
+/** Chạy lần lượt từng bước; dừng ở bước đầu tiên trả mã khác 0 (hoặc ném lỗi → mã 1). */
 export async function runPlan(
   steps: readonly BuildStep[],
   runStep: (step: BuildStep) => number | Promise<number>,

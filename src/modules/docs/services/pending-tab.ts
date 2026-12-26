@@ -1,8 +1,7 @@
-import { isDriveUrl } from "@/shared/schemas/validation";
+import { isDriveUrl } from "@/shared/schemas";
 
-// Mở tab mới tới file Drive vừa tạo mà không bị chặn popup (T017): mở tab trống ngay trong sự kiện bấm,
-// rồi gán địa chỉ khi API trả về. Không truyền feature "noopener" vì khi đó `window.open` luôn trả `null`;
-// thay vào đó đặt `opener = null` thủ công. Kiểu tối thiểu để test bằng đối tượng giả.
+// Mở tab mới tới file Drive vừa tạo mà không bị chặn popup: mở tab trống ngay trong sự kiện bấm, rồi gán địa
+// chỉ khi API trả về.
 
 /** Phần của `Window` mà tab chờ cần dùng. */
 export interface PendingTab {
@@ -11,11 +10,11 @@ export interface PendingTab {
   close(): void;
 }
 
-export type OpenWindow = (url: string, target: string) => PendingTab | null;
+type OpenWindow = (url: string, target: string) => PendingTab | null;
 
-export type FinishPendingTabResult = "opened" | "blocked" | "no_url";
+type FinishPendingTabResult = "opened" | "blocked" | "no_url";
 
-/** Gọi đồng bộ trong handler bấm (vd. `openPendingTab(window.open.bind(window))`). Bị chặn → `null`. */
+/** Gọi đồng bộ trong handler bấm (vd. `openPendingTab(window.open.bind(window))`). */
 export function openPendingTab(open: OpenWindow): PendingTab | null {
   let tab: PendingTab | null;
   try {
@@ -27,7 +26,6 @@ export function openPendingTab(open: OpenWindow): PendingTab | null {
   try {
     tab.opener = null;
   } catch {
-    // Một số trình duyệt không cho gán; tab vẫn dùng được.
   }
   return tab;
 }
@@ -38,13 +36,12 @@ export function closePendingTab(tab: PendingTab | null): void {
   try {
     tab.close();
   } catch {
-    // Tab đã đóng hoặc không còn truy cập được.
   }
 }
 
 /**
- * Sau khi API trả về: url null / không phải Drive HTTPS → đóng tab, `no_url`; không có tab (bị chặn) → `blocked`
- * (giao diện hiện liên kết); còn lại chuyển tab tới file → `opened`. Gán địa chỉ ném lỗi → cố đóng tab, `blocked`.
+ * Sau khi API trả về: url null / không phải Drive HTTPS → đóng tab, `no_url`; không có tab (bị chặn) →
+ * `blocked` (giao diện hiện liên kết); còn lại chuyển tab tới file → `opened`.
  */
 export function finishPendingTab(tab: PendingTab | null, url: string | null): FinishPendingTabResult {
   if (!url || !isDriveUrl(url)) {

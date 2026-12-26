@@ -20,7 +20,7 @@ import {
   SHORTCUT_KIND_PROPERTY,
   buildShortcutLookupQuery,
 } from "@/shared/utils/drive-files";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind } from "@/shared/types";
 
 import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "@/core/google/drive-provision";
 import { attachDriveShortcut } from "./drive-shortcuts";
@@ -94,10 +94,6 @@ function fakeGaxiosError(status: number, reason?: string) {
 
 const input = { targetId: TARGET, parentId: PARENT };
 
-/**
- * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
- * 400 + `response.data.error = "invalid_grant"` (T026).
- */
 function fakeRevokedError() {
   const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
   return Object.assign(error, {
@@ -464,7 +460,7 @@ describe("attachDriveShortcut — lỗi khác", () => {
   });
 });
 
-describe("attachDriveShortcut khi hạn tổng sắp hết (T066)", () => {
+describe("attachDriveShortcut khi hạn tổng sắp hết", () => {
   async function attachWithBudget(totalMs: number) {
     vi.useFakeTimers();
     const fake = fakeDrive();

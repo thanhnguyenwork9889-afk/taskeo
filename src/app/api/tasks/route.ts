@@ -4,7 +4,7 @@ import {
   LIST_TASKS_QUERY_KEYS,
   listTasksQuerySchema,
   queryToObject,
-} from "@/shared/schemas/validation";
+} from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import {
   duplicateQueryKeyMessage,
@@ -24,12 +24,10 @@ const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const SPACE_MISMATCH_MESSAGE = "Không gian không khớp với dự án";
 
 /**
- * GET /api/tasks?spaceId=&projectId=&status=
- * → 200 { data: Task[], error: null } | 400 query sai hoặc key lặp | 401 | 503.
- * Lọc theo không gian / dự án không có hoặc của người khác → 200 [].
+ * GET /api/tasks?spaceId=&projectId=&status= → 200 { data: Task[], error: null } | 400 query sai hoặc key lặp
+ * | 401 | 503.
  */
 export async function GET(request: Request): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -49,9 +47,8 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 /**
- * POST /api/tasks { title, description?, status?, priority?, dueDate?, spaceId?, projectId? }
- * → 201 { data: Task, error: null } | 400 input sai, dự án / không gian lạ hoặc không khớp
- * | 401 | 409 đủ giới hạn | 503.
+ * POST /api/tasks { title, description?, status?, priority?, dueDate?, spaceId?, projectId? } → 201 { data:
+ * Task, error: null } | 400 input sai, dự án / không gian lạ hoặc không khớp | 401 | 409 đủ giới hạn | 503.
  */
 export async function POST(request: Request): Promise<Response> {
   try {

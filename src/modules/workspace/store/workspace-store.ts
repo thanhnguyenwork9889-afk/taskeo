@@ -4,8 +4,8 @@ import { useContext, useSyncExternalStore } from "react";
 import { createSeedState } from "../services/seed";
 import { toISODate } from "@/shared/utils/dates";
 import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
-import type { Task, WorkspaceState } from "@/shared/types/types";
-import { workspaceStateSchema } from "@/shared/schemas/validation";
+import type { Task, WorkspaceState } from "@/shared/types";
+import { workspaceStateSchema } from "@/shared/schemas";
 import {
   createFile,
   createProject,
@@ -33,13 +33,6 @@ import {
 } from "./workspace-context";
 
 // Store phía client cho chế độ demo: giữ state trong bộ nhớ và lưu vào localStorage.
-// Từ T029, màn hình đọc qua `useWorkspace()` / ghi qua `useWorkspaceActions()`: có provider
-// (`DemoWorkspaceProvider` / `ApiWorkspaceProvider`) thì đọc context, chưa có thì rơi về store này.
-// `updateWorkspace(recipe)` chỉ còn dùng cho thao tác demo (`demoWorkspaceActions`) và test.
-//
-// Fallback khi không có provider (đọc / ghi thẳng store này) **chỉ dành cho test và chế độ demo**.
-// Ở configured, mọi màn hình phải nằm trong `ApiWorkspaceProvider` (AppShell): component đặt ngoài
-// provider sẽ im lặng hiện dữ liệu mẫu từ localStorage thay vì dữ liệu server (R12).
 
 const STORAGE_KEY = "workspace-next:v1";
 
@@ -47,7 +40,7 @@ let state: WorkspaceState | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
-/** Đọc từ localStorage. Dữ liệu không hợp lệ được sao lưu sang key khác trước khi dùng dữ liệu mẫu. */
+/** Đọc từ localStorage. */
 function load(): WorkspaceState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -66,7 +59,6 @@ function persist(next: WorkspaceState) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Không lưu được (chế độ ẩn danh, hết dung lượng): vẫn chạy trong bộ nhớ.
   }
 }
 
@@ -118,14 +110,14 @@ const subscribeNothing = () => () => {};
 const getNull = (): null => null;
 
 /**
- * Store toàn cục chỉ khi `enabled`; tắt thì không đăng ký, không đọc localStorage (configured có
- * provider API thì không được nạp dữ liệu mẫu vào bộ nhớ).
+ * Store toàn cục chỉ khi `enabled`; tắt thì không đăng ký, không đọc localStorage (configured có provider API
+ * thì không được nạp dữ liệu mẫu vào bộ nhớ).
  */
 function useGlobalWorkspaceState(enabled: boolean): WorkspaceState | null {
   return useSyncExternalStore(enabled ? subscribe : subscribeNothing, enabled ? getSnapshot : getNull, getServerSnapshot);
 }
 
-/** State workspace: từ provider nếu có, không thì từ store demo toàn cục. Dùng sau khi dữ liệu đã sẵn sàng. */
+/** State workspace: từ provider nếu có, không thì từ store demo toàn cục. */
 export function useWorkspace(): WorkspaceState {
   const context = useContext(WorkspaceContext);
   const global = useGlobalWorkspaceState(context === null);
@@ -144,7 +136,8 @@ export function useWorkspaceCapabilities(): WorkspaceCapabilities {
   return useContext(WorkspaceContext)?.capabilities ?? DEMO_CAPABILITIES;
 }
 
-// ---------- Thao tác ghi ở chế độ demo: recipe của modules/workspace/services/workspace-actions chạy trên store ----------
+// ---------- Thao tác ghi ở chế độ demo: recipe của modules/workspace/services/workspace-actions chạy trên
+// store ----------
 
 const ok = actionOk;
 const fail = actionFailure;
@@ -161,7 +154,7 @@ function applyDemo(recipe: (current: WorkspaceState) => WorkspaceState): { befor
   return { before, after };
 }
 
-/** Bản ghi mới: các hàm create* thêm vào **cuối** mảng; mảng không dài ra = không tạo gì. */
+/** Bản ghi mới: các hàm create* thêm vào cuối mảng; mảng không dài ra = không tạo gì. */
 function appended<T>(before: readonly T[], after: readonly T[]): T | undefined {
   return after.length > before.length ? after[after.length - 1] : undefined;
 }
@@ -201,7 +194,6 @@ const demoProjectActions: Pick<WorkspaceActions, "createProject" | "updateProjec
     const { before, after } = applyDemo((s) => updateProject(s, id, changes));
     const project = after.projects.find((p) => p.id === id);
     if (!project) return fail(MSG.projectNotFound);
-    // `updateProject` trả lại đúng state cũ khi tên mới trùng dự án khác cùng không gian.
     return after === before ? duplicateProject() : ok(project);
   },
   async deleteProject(id) {
@@ -232,7 +224,6 @@ const demoTaskAndFileActions: Pick<WorkspaceActions, DemoTaskActionNames> = {
     applyDemo((s) => deleteTask(s, id));
     return ok(undefined);
   },
-  // Demo không gọi Google: chỉ lưu cờ, không đòi hạn chót (khoá "chưa có hạn chót" chỉ ở configured).
   async setTaskCalendar(id, enabled) {
     const message = enabled ? TASK_CALENDAR_ACTIVITY_MESSAGE.enabled : TASK_CALENDAR_ACTIVITY_MESSAGE.disabled;
     return demoTaskResult(id, (s) => updateTask(s, id, { addToCalendar: enabled }, message, new Date()));
@@ -245,11 +236,7 @@ const demoTaskAndFileActions: Pick<WorkspaceActions, DemoTaskActionNames> = {
   },
 };
 
-/**
- * Thao tác của chế độ demo, ràng vào store toàn cục (một object cố định → tham chiếu ổn định).
- * `new Date()` lấy ở lúc gọi, như các chỗ gọi `updateWorkspace` trước T029. Tên dự án trùng trả
- * `status: 409` như API.
- */
+/** Thao tác của chế độ demo, ràng vào store toàn cục (một object cố định → tham chiếu ổn định). */
 export const demoWorkspaceActions: WorkspaceActions = { ...demoSpaceActions, ...demoProjectActions, ...demoTaskAndFileActions };
 
 // ---------- "Bây giờ" của phiên: cố định để render ổn định, tự cập nhật lúc nửa đêm ----------
@@ -275,7 +262,7 @@ function refreshClock() {
   scheduleMidnight();
 }
 
-/** Máy ngủ qua đêm thì hẹn giờ nửa đêm có thể nổ trễ: quay lại tab mà đã sang ngày khác thì cập nhật ngay (T132). */
+/** Máy ngủ qua đêm thì hẹn giờ nửa đêm có thể nổ trễ: quay lại tab mà đã sang ngày khác thì cập nhật ngay. */
 function refreshClockIfNewDay() {
   if (document.visibilityState !== "visible" || !sessionNow) return;
   if (toISODate(sessionNow) !== toISODate(new Date())) refreshClock();

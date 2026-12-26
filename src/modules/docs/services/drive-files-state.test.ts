@@ -70,7 +70,7 @@ describe("driveFileSubtitle", () => {
   });
 });
 
-describe("danh sách file quá hạn (T066)", () => {
+describe("danh sách file quá hạn", () => {
   const timeout = new ApiEnvelopeError("x", 0, "timeout");
 
   it("chưa có dữ liệu → khối lỗi, có Thử lại", () => {

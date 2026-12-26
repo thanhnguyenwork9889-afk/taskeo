@@ -33,7 +33,8 @@ export const DETACHED_FOLDER_SUFFIX = " (đã xoá khỏi Taskeo)";
 
 /**
  * Tên thư mục "đã xoá": chuẩn hoá bằng `toDriveFolderName` (rỗng → tên mặc định theo `kind`), cắt phần tên
- * theo code point (không cắt đôi emoji) để tổng kể cả hậu tố không quá `DRIVE_FOLDER_NAME_MAX`, rồi nối hậu tố.
+ * theo code point (không cắt đôi emoji) để tổng kể cả hậu tố không quá `DRIVE_FOLDER_NAME_MAX`, rồi nối hậu
+ * tố.
  */
 export function toDetachedDriveFolderName(raw: string, kind: DriveFolderKind): string {
   const base = toDriveFolderName(raw, defaultDriveFolderName(kind));

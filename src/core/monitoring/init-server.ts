@@ -1,7 +1,4 @@
-/**
- * Khởi tạo Sentry phía server (T062). Tách khỏi `init.ts` để import cả namespace không lọt vào
- * bundle client.
- */
+/** Khởi tạo Sentry phía server. */
 import * as Sentry from "@sentry/nextjs";
 import { initMonitoring, type SentryOptions } from "./init";
 
@@ -10,10 +7,7 @@ type RejectionFactory = (options: { mode: "none" }) => { name: string };
 function isRejectionFactory(value: unknown): value is RejectionFactory {
   return typeof value === "function";
 }
-/**
- * Mặc định `OnUnhandledRejection` in cả message và stack ra log, trái T051. `mode: "none"` chỉ gửi
- * sự kiện. Export này chỉ có ở entry Node nên đọc bằng `Reflect.get`.
- */
+/** `mode: "none"` chỉ gửi sự kiện. Export này chỉ có ở entry Node nên đọc bằng `Reflect.get`. */
 function quietRejections(options: SentryOptions): SentryOptions {
   const factory: unknown = Reflect.get(Sentry, "onUnhandledRejectionIntegration");
   if (!isRejectionFactory(factory)) return options;

@@ -1,4 +1,4 @@
-// Public API phía server của module tasks. Client không import file này.
+// Public API phía server của module tasks.
 import "server-only";
 
 export {

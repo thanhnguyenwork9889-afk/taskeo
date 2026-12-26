@@ -19,9 +19,6 @@ import { PICKER_INVALID_MESSAGE } from "@/modules/docs/services/attach-doc-state
 import { SEARCH_FILES_QUERY_KEY } from "@/modules/search/services/search-query";
 import { useAttachDoc, type AttachTarget } from "./use-attach-doc";
 
-// Test giữ hành vi của `useAttachDoc` (T033 · P1): viết và chạy xanh **trên code cũ** trước khi tách phần
-// Picker sang `use-drive-picker.ts`, để lần tách không có gì đổi mà không ai thấy. Picker là bản giả
-// (`@/test/fake-picker`): test tự bắn kết quả đã parse; `fetch` giả trả token và kết quả gắn.
 // Đường lỗi chỉ dùng 401 / 403 (docs/07, "Hai tầng test").
 
 vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
@@ -61,7 +58,6 @@ function setup() {
   return { ...shell, ...hook, invalidate, onDone };
 }
 
-/** Bấm chọn và chờ Picker mở (`picking`). */
 async function openPicker(result: ReturnType<typeof setup>["result"]) {
   act(() => result.current.choose(TARGET));
   await waitFor(() => expect(result.current.phase).toBe("picking"));
@@ -97,7 +93,6 @@ describe("useAttachDoc", () => {
     expect(posts[0]?.method).toBe("POST");
     expect(JSON.parse(String(posts[0]?.body))).toEqual({ driveFileId: PICKED.id, spaceId: "s1", projectId: "p1" });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["drive-files"] });
-    // T037: danh sách Tài liệu của Ctrl+K (khoá riêng) cũng được làm mới; ba nguồn tìm kiếm khác thì không.
     for (const key of DRIVE_LIST_KEYS) expect(isInvalidated(queryClient, key)).toBe(true);
     for (const key of OTHER_SEARCH_KEYS) expect(isInvalidated(queryClient, key)).toBe(false);
     expect(notify).toHaveBeenCalledWith("Đã gắn “Kế hoạch quý”");

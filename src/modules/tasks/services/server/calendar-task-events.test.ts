@@ -44,7 +44,6 @@ const BODY: TaskCalendarEventBody = {
   extendedProperties: { private: { taskeoTaskId: TASK_ID } },
 };
 
-/** Byte cố định thay cho băm `(userId, taskId)` để id xác định D có thể dự đoán trong test. */
 const FIXED_BYTES = Uint8Array.from({ length: CALENDAR_EVENT_ID_BYTES }, (_, i) => i * 7);
 const FIXED_ID = calendarEventIdFromBytes(FIXED_BYTES);
 
@@ -120,7 +119,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Đúng một dòng log, chỉ `{ userId, op, error, status? }`, không có title / token / URL. */
 function expectSafeSingleLog(expected: Record<string, unknown>) {
   expect(errorSpy).toHaveBeenCalledTimes(1);
   const [message, fields] = errorSpy.mock.calls[0] as [string, Record<string, unknown>];
@@ -282,7 +280,6 @@ describe("upsertTaskCalendarEvent", () => {
       stored.set(requestBody?.id ?? "", "confirmed");
       return neverResolves<InsertResult>();
     });
-    // Nguồn byte thật (băm) để chứng minh id giống nhau giữa hai lần gọi độc lập.
     const { deps } = fakeDeps(calendar, { eventIdBytes: defaultDeps.eventIdBytes, totalTimeoutMs: 50 });
 
     const first = upsertTaskCalendarEvent(USER, null, BODY, deps);

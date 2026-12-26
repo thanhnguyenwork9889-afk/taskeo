@@ -15,9 +15,6 @@ import { ApiWorkspaceProvider, WORKSPACE_WRITE_RECHECK_DELAY_MS } from "./worksp
 import type { WorkspaceActionResult, WorkspaceActions } from "./workspace-context";
 import { useWorkspace, useWorkspaceActions } from "./workspace-store";
 
-// Hạn chờ của thao tác ghi configured (T066 · P8). Trang tải bằng timer thật (`findBy` của
-// testing-library không đẩy được fake timers của vitest), rồi mới bật fake timers trước khi ghi.
-
 const SPACE = { id: "s1", name: "Marketing", description: "", color: "#2563eb", tint: "#dbeafe", icon: "briefcase", driveFolderId: null };
 const PROJECT = { id: "p1", spaceId: "s1", name: "Ra mắt", description: "", status: "ACTIVE", dueDate: null };
 const TASK = {
@@ -43,7 +40,6 @@ const LIST_URL = {
   activities: "/api/activities?limit=200",
 } as const;
 
-/** `fetch` treo tới khi bị huỷ, như `fetch` thật. */
 function hang(init: RequestInit): Promise<Response> {
   return new Promise((_resolve, reject) => {
     init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
@@ -54,7 +50,6 @@ function json(data: unknown): Response {
   return new Response(JSON.stringify({ data, error: null }), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
-/** GET trả dữ liệu cố định (treo khi `server.hangReads`); request ghi treo, hoặc trả `server.writeStatus` khi `server.hangWrites = false`. */
 function fakeServer() {
   const lists: Record<string, unknown[]> = {
     [LIST_URL.spaces]: [SPACE],
@@ -105,7 +100,6 @@ async function setup() {
   return { ...server, actions, onError, client, unmount };
 }
 
-/** Gọi thao tác ghi; `outcome.result` có giá trị khi thao tác đã xong. */
 async function start(write: () => Promise<WorkspaceActionResult<unknown>>) {
   const outcome: { result?: WorkspaceActionResult<unknown> } = {};
   await act(async () => {
@@ -147,14 +141,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** `true` khi trình duyệt sẽ hỏi lại trước khi tải lại / đóng tab. */
 function blocksUnload(): boolean {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
 
-describe("ApiWorkspaceProvider: rời trang khi đang lưu (T129 · lỗi 1)", () => {
+describe("ApiWorkspaceProvider: rời trang khi đang lưu", () => {
   it("chỉ chặn rời trang trong lúc còn lần ghi chưa xong, kể cả lần còn xếp hàng", async () => {
     const { actions } = await setup();
     expect(blocksUnload()).toBe(false);
@@ -178,7 +171,7 @@ describe("ApiWorkspaceProvider: rời trang khi đang lưu (T129 · lỗi 1)", (
   });
 });
 
-describe("ApiWorkspaceProvider: xoá công việc (T129)", () => {
+describe("ApiWorkspaceProvider: xoá công việc", () => {
   it("DELETE xếp sau lần PATCH đang chờ của cùng công việc", async () => {
     const { actions, count } = await setup();
     await start(() => actions().updateTask("t1", { priority: "HIGH" }, "Đổi ưu tiên"));
@@ -233,7 +226,6 @@ describe("ApiWorkspaceProvider: xoá công việc (T129)", () => {
 
   it("lịch Google tải chậm không giữ thao tác ghi chờ", async () => {
     const { actions, client } = await setup();
-    // Đã có dữ liệu, lượt tải lại thì treo.
     const queryFn = vi.fn<() => Promise<string>>(() => new Promise(() => {})).mockResolvedValueOnce("cũ");
     const unsubscribe = new QueryObserver(client, { queryKey: [...CALENDAR_TODAY_QUERY_KEY], queryFn }).subscribe(() => {});
     await advance(1);
@@ -269,10 +261,8 @@ describe("ApiWorkspaceProvider: ghi quá hạn", () => {
 
     await advance(1);
     expect(onError).toHaveBeenCalledWith(API_WRITE_TIMEOUT_MESSAGE);
-    // Ghi cùng thực thể đi tuần tự: lần sau giờ mới được gửi. Thao tác tạo không xếp hàng.
     expect(count(method, url)).toBe(2);
 
-    // Lần sau cũng quá hạn (tạo: cùng lúc; còn lại: sau thêm một hạn) → cả hai xong, dữ liệu tải lại.
     await advance(WORKSPACE_WRITE_TIMEOUT_MS);
     expect(first.result).toEqual(TIMED_OUT);
     expect(second.result).toEqual(TIMED_OUT);
@@ -297,7 +287,6 @@ describe("ApiWorkspaceProvider: ghi quá hạn", () => {
     await advance(1);
     expect(outcome.result).toEqual(TIMED_OUT);
     await advance(WORKSPACE_WRITE_TIMEOUT_MS);
-    // Lượt tải lại đầu + một lượt kiểm lại sau hạn hoãn, không hơn.
     expect(count("GET", LIST_URL.spaces)).toBe(3);
   });
 
@@ -315,10 +304,9 @@ describe("ApiWorkspaceProvider: ghi quá hạn", () => {
     expect(count("GET", LIST_URL.tasks)).toBe(3);
   });
 
-  describe("xoá dự án: server chuyển file Drive ở nền → tải lại file ở các mốc hẹn (T130)", () => {
+  describe("xoá dự án: server chuyển file Drive ở nền → tải lại file ở các mốc hẹn", () => {
     const [FIRST_MS, LAST_MS] = DRIVE_MOVE_RELOAD_DELAYS_MS;
 
-    /** Query số file đang hiện; `read` đếm số lần tải. */
     function observeCounts(client: QueryClient, read: () => Promise<unknown>) {
       const queryFn = vi.fn(read);
       const unsubscribe = new QueryObserver(client, { queryKey: [...DRIVE_FILE_COUNTS_QUERY_KEY], queryFn }).subscribe(() => {});
@@ -352,7 +340,6 @@ describe("ApiWorkspaceProvider: ghi quá hạn", () => {
       unsubscribe();
     });
 
-    /** Danh sách hai trang; trang sau tải mất `nextPageMs`. */
     function observePages(client: QueryClient, nextPageMs: number) {
       const queryFn = vi.fn(({ pageParam }: { pageParam: number }) =>
         pageParam === 0 ? Promise.resolve(0) : new Promise<number>((resolve) => setTimeout(() => resolve(pageParam), nextPageMs)),

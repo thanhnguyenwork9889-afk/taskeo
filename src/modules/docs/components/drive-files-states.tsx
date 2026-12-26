@@ -4,9 +4,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { driveFilesErrorInfo } from "../services/drive-files-state";
 
-// Các trạng thái phụ của danh sách file Drive (T015): mời kết nối, đang tải, lỗi.
-// Chỉ vẽ phần nội dung; khung (card) do nơi dùng quyết định.
-// `DriveConnectPrompt` đã chuyển sang `modules/auth` (T017); re-export để chỗ dùng cũ không đổi.
+// Các trạng thái phụ của danh sách file Drive: mời kết nối, đang tải, lỗi.
 
 export { DriveConnectPrompt } from "@/modules/auth";
 
@@ -64,7 +62,7 @@ interface LoadMoreFilesProps {
   failed: boolean;
 }
 
-/** Nút tải trang file kế tiếp (T084); lỗi hiện câu ngắn ngay trên nút, danh sách đã có giữ nguyên. */
+/** Nút tải trang file kế tiếp; lỗi hiện câu ngắn ngay trên nút, danh sách đã có giữ nguyên. */
 export function LoadMoreFiles({ onLoad, loading, failed }: LoadMoreFilesProps) {
   return (
     <div className="flex flex-col items-center gap-2 pt-3">

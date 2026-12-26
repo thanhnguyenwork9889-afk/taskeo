@@ -13,7 +13,7 @@ vi.mock("googleapis", () => ({ google: { drive: mocks.googleDrive } }));
 vi.mock("@/core/google/client", () => ({ getGoogleAuth: mocks.getGoogleAuth }));
 
 import { DOC_KIND_MIME, DRIVE_FILE_CREATE_FIELDS, DRIVE_SHORTCUT_MIME } from "@/shared/utils/drive-files";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind } from "@/shared/types";
 
 import { DRIVE_LIST_FIELDS, createDriveFile, listDriveFiles } from "./google-drive-files";
 import { DRIVE_TOTAL_TIMEOUT_MS, type DriveProvisionDeps } from "@/core/google/drive-provision";
@@ -95,10 +95,6 @@ function fakeGaxiosError(status: number) {
   });
 }
 
-/**
- * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
- * 400 + `response.data.error = "invalid_grant"` (T026).
- */
 function fakeRevokedError() {
   const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
   return Object.assign(error, {
@@ -257,7 +253,6 @@ describe("listDriveFiles", () => {
     expect(list.mock.calls[1]?.[0].q).toBe(Q2);
     expect(list.mock.calls[0]?.[1].signal).toBe(list.mock.calls[1]?.[1].signal);
 
-    // Trả ngược thứ tự: kết quả vẫn theo thứ tự queries.
     second.resolve({ data: { files: [file("b1", { parents: ["b"] })] } });
     first.resolve({ data: { files: [file("a1"), file("a2")] } });
 
@@ -591,7 +586,7 @@ describe("createDriveFile với defaultDeps", () => {
   });
 });
 
-describe("request bị client bỏ (T066)", () => {
+describe("request bị client bỏ", () => {
   it("listDriveFiles: abort → error, không log", async () => {
     const { drive, list } = fakeDrive();
     list.mockReturnValue(new Promise<never>(() => {}));

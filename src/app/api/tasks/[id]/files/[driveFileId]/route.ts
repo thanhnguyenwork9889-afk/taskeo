@@ -1,4 +1,4 @@
-import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
+import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { fail, handleUnexpected, isValidRouteId, unauthorized, unavailable } from "@/core/http/api-response";
 
@@ -15,9 +15,8 @@ function notFound(): Response {
 }
 
 /**
- * DELETE /api/tasks/[id]/files/[driveFileId]
- * → 204 (body rỗng; chỉ xoá dòng TaskFile, không đụng Drive)
- * | 401 | 404 công việc không có / của người khác / file chưa gắn / id sai (không phân biệt) | 503.
+ * DELETE /api/tasks/[id]/files/[driveFileId] → 204 (body rỗng; chỉ xoá dòng TaskFile, không đụng Drive) | 401
+ * | 404 công việc không có / của người khác / file chưa gắn / id sai (không phân biệt) | 503.
  */
 export async function DELETE(_request: Request, { params }: TaskFileRouteContext): Promise<Response> {
   try {

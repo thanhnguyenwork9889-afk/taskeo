@@ -4,16 +4,10 @@ import { Suspense, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { UIContext, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
 import { toISODate } from "@/shared/utils/dates";
-import type { Activity, ISODate } from "@/shared/types/types";
+import type { Activity, ISODate } from "@/shared/types";
 import { RENDER_NOW } from "@/test/render";
 import { activityWindowFrom } from "@/modules/dashboard/services/activity-card-state";
 import { useActivityCard } from "./use-activity-card";
-
-// Chỗ nối `useUI().today` → `activityWindowFrom` → `activitiesQueryOptions({ from })` của hook thẻ
-// "Hoạt động của tôi" (T039 · R1), và việc giữ dữ liệu cũ khi `today` đổi lúc nửa đêm (R2).
-// Không dùng `renderInShell` vì cần đổi `today` của `UIContext` giữa hai lượt render; provider dựng
-// đúng thứ tự của `app-shell.tsx`: QueryClient → UIContext → Suspense. Hook không chạm router.
-// Tên `.hook.test.tsx`: docs/07 "Hai tầng test".
 
 const TODAY: ISODate = toISODate(RENDER_NOW);
 const NEXT_DAY: ISODate = toISODate(new Date(RENDER_NOW.getTime() + 24 * 60 * 60 * 1000));
@@ -39,10 +33,6 @@ function httpError(status: number): Response {
   });
 }
 
-/**
- * `/api/tasks/stats…` → số liệu rỗng; `/api/activities…` → `activities(url)` (có thể treo bằng promise;
- * reject bằng `httpError(status)` thì trả mã lỗi đó).
- */
 function stubFetch(activities: (url: string) => Promise<Activity[]>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -78,7 +68,6 @@ function Probe() {
   );
 }
 
-/** Dựng provider một lần; `rerender(today)` đổi `today` mà giữ nguyên QueryClient và viewer. */
 async function renderProbe(today: ISODate, isDemo: boolean) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   const viewer: ViewerInfo = {
@@ -153,9 +142,9 @@ describe("useActivityCard · from theo today", () => {
 
     view.rerender(NEXT_DAY);
     await waitFor(() => expect(server.activityUrls()).toEqual([expectedActivitiesUrl(TODAY), expectedActivitiesUrl(NEXT_DAY)]));
-    // Request cửa sổ mới còn treo: không nháy khung chờ, vẫn hiện số của cửa sổ cũ.
     expect(probeText()).toBe("ready:a1");
-    // Số liệu công việc (server tính `overdue` theo `today`) cũng tải lại theo ngày mới; không bao giờ tải cả danh sách.
+    // Số liệu công việc (server tính `overdue` theo `today`) cũng tải lại theo ngày mới; không bao giờ tải cả
+    // danh sách.
     await waitFor(() => expect(server.statsUrls()).toHaveLength(2));
     expect(server.statsUrls()[0]).toContain(`today=${TODAY}`);
     expect(server.statsUrls()[1]).toContain(`today=${NEXT_DAY}`);
@@ -165,7 +154,6 @@ describe("useActivityCard · from theo today", () => {
     await waitFor(() => expect(probeText()).toBe("ready:a2"));
   });
 
-  // Hành vi đã đúng từ T039 (R2: key mới lỗi thì TanStack bỏ placeholder) nhưng chưa có test khoá lại (T126).
   it("today đổi, request cửa sổ mới trả 401 → bỏ dữ liệu cũ, thẻ hiện lỗi (không giữ số cũ mãi)", async () => {
     const server = stubFetch((url) =>
       url === expectedActivitiesUrl(TODAY) ? Promise.resolve([activity("a1")]) : Promise.reject(httpError(401)),

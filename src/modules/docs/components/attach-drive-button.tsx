@@ -9,14 +9,11 @@ import { attachEntryAction } from "../services/attach-entry";
 interface AttachDriveButtonProps {
   spaceId?: string;
   projectId?: string;
-  /** Chế độ demo: mở hộp thoại dán liên kết của nơi gọi. Không truyền → nút ẩn ở demo. */
+  /** Chế độ demo: mở hộp thoại dán liên kết của nơi gọi. */
   onDemoAttach?: () => void;
 }
 
-/**
- * Nút "Gắn file từ Drive" (T018). Configured → hộp thoại Google Picker qua `openCreate({ kind: "attach" })`;
- * demo → `onDemoAttach` hoặc ẩn. `useViewer()` có thể suspend nên nút tự bọc <Suspense>.
- */
+/** Nút "Gắn file từ Drive". `useViewer()` có thể suspend nên nút tự bọc <Suspense>. */
 export function AttachDriveButton(props: AttachDriveButtonProps) {
   return (
     <Suspense fallback={null}>

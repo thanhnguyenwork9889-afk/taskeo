@@ -1,19 +1,14 @@
 import { DRIVE_NOTICE_LABEL } from "@/shared/constants/labels";
 
 /**
- * Tham số URL server gắn để báo kết quả thao tác Google Drive:
- * callback signIn khi từ chối tài khoản Google (T011), action ngắt kết nối Drive (T012).
+ * Tham số URL server gắn để báo kết quả thao tác Google Drive: callback signIn khi từ chối tài khoản Google,
+ * action ngắt kết nối Drive.
  */
 export const DRIVE_NOTICE_PARAM = "drive";
 
 /**
- * Mã `?drive=` mà server gắn vào URL; nguồn duy nhất cho cả bên gắn (callback signIn ở `core/auth`,
- * server action ở `modules/auth`) lẫn bên đọc (`DRIVE_NOTICES` dưới đây).
- * - `wrongAccount`: callback signIn từ chối vì chọn tài khoản Google khác (T011).
- * - `disconnected`: ngắt kết nối thành công, đã thu hồi quyền ở Google (T012).
- * - `disconnectFailed`: ngắt kết nối thất bại, chưa xoá gì (T012).
- * - `disconnectedLocal`: đã xoá kết nối ở Taskeo nhưng không thu hồi được quyền ở Google
- *   (ví dụ token không giải mã được), người dùng phải tự gỡ quyền ở trang tài khoản Google (T012).
+ * Mã `?drive=` mà server gắn vào URL; nguồn duy nhất cho cả bên gắn (callback signIn ở `core/auth`, server
+ * action ở `modules/auth`) lẫn bên đọc (`DRIVE_NOTICES` dưới đây).
  */
 export const DRIVE_NOTICE_CODE = {
   wrongAccount: "wrong-account",
@@ -22,7 +17,7 @@ export const DRIVE_NOTICE_CODE = {
   disconnectedLocal: "disconnected-local",
 } as const;
 
-export type DriveNoticeCode = (typeof DRIVE_NOTICE_CODE)[keyof typeof DRIVE_NOTICE_CODE];
+type DriveNoticeCode = (typeof DRIVE_NOTICE_CODE)[keyof typeof DRIVE_NOTICE_CODE];
 
 /** Câu thông báo (`DRIVE_NOTICE_LABEL`) theo từng mã. */
 const DRIVE_NOTICES: Readonly<Record<DriveNoticeCode, string>> = {
@@ -38,7 +33,7 @@ export function driveNoticeRedirect(code: DriveNoticeCode): string {
 }
 
 /** Đủ cho cả URLSearchParams lẫn ReadonlyURLSearchParams của next/navigation. */
-export interface ReadableSearchParams {
+interface ReadableSearchParams {
   get(name: string): string | null;
   toString(): string;
 }
@@ -50,7 +45,7 @@ export function driveNoticeFromParams(params: Pick<ReadableSearchParams, "get">)
   return DRIVE_NOTICES[value as DriveNoticeCode];
 }
 
-/** Query string mới không còn `key`: "" khi rỗng, ngược lại bắt đầu bằng "?". Không sửa `params`. */
+/** Query string mới không còn `key`: "" khi rỗng, ngược lại bắt đầu bằng "?". */
 export function searchWithout(params: ReadableSearchParams, key: string): string {
   const next = new URLSearchParams(params.toString());
   next.delete(key);
@@ -58,27 +53,21 @@ export function searchWithout(params: ReadableSearchParams, key: string): string
   return query ? `?${query}` : "";
 }
 
-/**
- * Đường dẫn nội bộ để `router.replace` sau khi bỏ tham số `drive`: `pathname` + query còn lại.
- * Nếu `pathname` không bắt đầu bằng "/" hoặc bắt đầu bằng "//" hay "/\" (có thể bị hiểu là URL ngoài),
- * trả về "/" + query còn lại thay vì `pathname`. Luôn trả chuỗi bắt đầu bằng đúng một "/". Không sửa `params`.
- */
+/** Đường dẫn nội bộ để `router.replace` sau khi bỏ tham số `drive`: `pathname` + query còn lại. */
 export function cleanedLocation(pathname: string, params: ReadableSearchParams): string {
   return internalLocation(pathname, searchWithout(params, DRIVE_NOTICE_PARAM));
 }
 
 /**
- * `pathname` (đã qua guard) + `search` cho sẵn ("" hoặc chuỗi bắt đầu bằng "?") → đường dẫn nội bộ
- * an toàn để đưa vào `router.replace` / `router.push`. Luôn bắt đầu bằng đúng một "/".
- *
- * Mọi chỗ dựng URL nội bộ từ `usePathname()` đều phải đi qua đây để cùng một luật phòng vệ:
- * `cleanedLocation` (bỏ `?drive=`) và `modules/tasks/views/tasks-view.tsx` (bỏ `?task=`, T023).
+ * `pathname` (đã qua guard) + `search` cho sẵn ("" hoặc chuỗi bắt đầu bằng "?") → đường dẫn nội bộ an toàn để
+ * đưa vào `router.replace` / `router.push`.
  */
 export function internalLocation(pathname: string, search: string): string {
   return `${isSafeInternalPath(pathname) ? pathname : "/"}${search}`;
 }
 
-// Ký tự điều khiển (C0 + DEL): trình duyệt bỏ "\t", "\n", "\r" khỏi URL, nên "/\t/evil.com" thành "//evil.com".
+// Ký tự điều khiển (C0 + DEL): trình duyệt bỏ "\t", "\n", "\r" khỏi URL, nên "/\t/evil.com" thành
+// "//evil.com".
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
 function isSafeInternalPath(pathname: string): boolean {

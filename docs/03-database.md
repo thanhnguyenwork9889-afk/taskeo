@@ -96,7 +96,7 @@ Branch `dev` dùng chung giữa mọi nhánh và worktree ở máy: migration ph
 
 File: `prisma/schema.prisma`. Migration: `prisma/migrations/` (commit vào repo). Prisma client dùng chung ở `src/core/db.ts` (giữ một instance duy nhất khi hot reload).
 
-Mô hình dữ liệu: **Không gian → Dự án → Công việc**. Enum trong `src/shared/types/types.ts` trùng với enum Prisma.
+Mô hình dữ liệu: **Không gian → Dự án → Công việc**. Enum trong `src/shared/types/index.ts` trùng với enum Prisma.
 
 ## Khác với bản kế hoạch
 

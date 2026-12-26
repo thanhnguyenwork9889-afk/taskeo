@@ -7,18 +7,12 @@ import { currentLocation } from "@/shared/utils/google-status";
 import { useViewer } from "@/shared/components/layout/ui-context";
 import { control as controlClass, cx } from "@/shared/components/ui/styles";
 import { CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "../services/calendar-task-event";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 import { useWorkspaceActions } from "@/modules/workspace";
 import { taskCalendarControl, type TaskCalendarControl } from "../services/task-calendar-state";
 
-// Công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc (T030 · P6).
-// - Configured: `actions.setTaskCalendar` gửi PUT / DELETE `/api/tasks/[id]/calendar`. Không lạc quan:
-//   `aria-checked` luôn là `task.addToCalendar` của server, công tắc khoá trong lúc chờ.
-// - Lỗi: provider đã `onError → notify`, ở đây **không** notify thêm. 403
-//   `calendar_events_not_connected` (token bị thu hồi / mất scope) → `router.refresh()` để layout đọc
-//   lại `getViewer()`, cờ `calendarEventsConnected` về false và form kết nối hiện ra.
-// - Demo: chỉ đổi cờ cục bộ, không cần quyền / hạn chót.
-// Gọi `useViewer()` nên phần thân nằm trong `<Suspense>` riêng (phần còn lại của drawer không chờ).
+// Công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc. - Configured: `actions.setTaskCalendar`
+// gửi PUT / DELETE `/api/tasks/[id]/calendar`.
 
 const SWITCH_LABEL = "Đẩy hạn chót lên Google Calendar";
 const CAPTION = {
@@ -53,8 +47,7 @@ function TaskCalendarBody({ task }: TaskCalendarSectionProps) {
 
   if (state === "connect") return <TaskCalendarConnect />;
 
-  // Lỗi API đã thành `result` (provider bắt). Action vẫn ném (lỗi lập trình) thì `finally` mở khoá
-  // công tắc và lỗi lan tiếp như `usePending`, không nuốt.
+  // Lỗi API đã thành `result` (provider bắt).
   const toggle = async () => {
     setPending(true);
     try {

@@ -3,9 +3,8 @@ import { prisma } from "@/core/db";
 import { GOOGLE_SCOPES, hasScope, parseScopes, type GoogleScope } from "./scopes";
 
 /**
- * Thứ tự chọn Account Google khi một user có nhiều dòng (ví dụ chọn nhầm tài khoản lúc kết nối):
- * luôn lấy tài khoản liên kết đầu tiên, tức tài khoản đăng nhập gốc. Dùng chung cho đọc scope
- * và đọc token (client.ts) để hai bên không bao giờ đọc từ hai dòng khác nhau.
+ * Thứ tự chọn Account Google khi một user có nhiều dòng (ví dụ chọn nhầm tài khoản lúc kết nối): luôn lấy tài
+ * khoản liên kết đầu tiên, tức tài khoản đăng nhập gốc.
  */
 export const GOOGLE_ACCOUNT_ORDER = { createdAt: "asc" } as const;
 
@@ -57,10 +56,9 @@ export interface GoogleConnections {
 }
 
 /**
- * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly), ghi lịch (calendar.events) và Gmail (gmail.labels) hay chưa,
- * đọc `Account.scope` **một lần**: getViewer() cần mọi cờ ở mỗi lần render layout, gọi
- * hasGoogleScope từng lượt sẽ thành nhiều truy vấn Account cho cùng một dữ liệu.
- * So khớp nguyên scope: scope `…/auth/calendar` (toàn quyền, Taskeo không xin) không bật cờ nào.
+ * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly), ghi lịch (calendar.events) và Gmail (gmail.labels)
+ * hay chưa, đọc `Account.scope` một lần: getViewer() cần mọi cờ ở mỗi lần render layout, gọi hasGoogleScope
+ * từng lượt sẽ thành nhiều truy vấn Account cho cùng một dữ liệu.
  */
 export async function getGoogleConnections(userId: string): Promise<GoogleConnections> {
   const granted = await readGrantedScopeString(userId);

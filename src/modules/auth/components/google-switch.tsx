@@ -15,7 +15,10 @@ interface GoogleSwitchProps {
   gmailConnected: boolean;
 }
 
-/** Icon theo quyền đang có; chỉ có Calendar thì dùng icon lịch cho khớp nhãn (giống thẻ "Lịch làm việc hôm nay"). */
+/**
+ * Icon theo quyền đang có; chỉ có Calendar thì dùng icon lịch cho khớp nhãn (giống thẻ "Lịch làm việc hôm
+ * nay").
+ */
 const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {
   drive: HardDrive,
   calendar: CalendarDays,
@@ -26,12 +29,7 @@ const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {
   all: HardDrive,
 };
 
-/**
- * Công tắc Google ở sidebar. Tắt → bật: submit `connectGoogleDrive` (xin quyền drive.file) — lời mời
- * Calendar nằm ở thẻ lịch, không chuyển vào đây. Bật → tắt: mở hộp xác nhận rồi submit
- * `disconnectGoogleDrive` (thu hồi **mọi** quyền Google), nên công tắc bật khi đã cấp Drive *hoặc* Calendar:
- * người chỉ bật Calendar cũng phải rút lại được ngay trong app. Cả hai quay lại trang hiện tại qua `redirectTo`.
- */
+/** Công tắc Google ở sidebar. */
 export function GoogleSwitch({ driveConnected, calendarConnected, gmailConnected }: GoogleSwitchProps) {
   const pathname = usePathname();
   const redirectTo = currentLocation(pathname, useSearchParams().toString());
@@ -73,10 +71,7 @@ interface SwitchRowProps {
   onClick?: () => void;
 }
 
-/**
- * Một hàng bấm được (≥ 44px): icon + tên quyền + trạng thái, công tắc ở bên phải.
- * Tên truy cập lấy từ tên quyền, mô tả lấy từ chữ trạng thái → trình đọc màn hình nghe cả hai.
- */
+/** Một hàng bấm được (≥ 44px): icon + tên quyền + trạng thái, công tắc ở bên phải. */
 function SwitchRow({ row, type, disabled, statusLabel, onClick }: SwitchRowProps) {
   const nameId = useId();
   const statusId = useId();
@@ -118,10 +113,7 @@ function SwitchRow({ row, type, disabled, statusLabel, onClick }: SwitchRowProps
   );
 }
 
-/**
- * Form bọc cả Modal để mọi phần bên trong đọc được `useFormStatus`.
- * Khi action xong (thành công hay thất bại, kể cả redirect) → đóng hộp để thông báo `?drive=` không bị lớp phủ che.
- */
+/** Form bọc cả Modal để mọi phần bên trong đọc được `useFormStatus`. */
 function DisconnectDialog({ kind, redirectTo, onClose }: { kind: GoogleSwitchKind; redirectTo: string; onClose: () => void }) {
   return (
     <form action={disconnectGoogleDrive}>

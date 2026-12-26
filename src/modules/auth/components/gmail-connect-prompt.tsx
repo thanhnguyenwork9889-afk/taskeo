@@ -7,7 +7,7 @@ import { connectGoogleGmail } from "../services/actions";
 import { cx, primaryButton } from "@/shared/components/ui/styles";
 import { currentLocation } from "@/shared/utils/google-status";
 
-// Lời mời cấp quyền Gmail (T096), cùng khuôn `CalendarConnectPrompt`: khác scope, khác server action.
+// Lời mời cấp quyền Gmail, cùng khuôn `CalendarConnectPrompt`: khác scope, khác server action.
 
 const DEFAULT_TITLE = "Kết nối Gmail để xem số thư chưa đọc";
 const DEFAULT_DESCRIPTION = "Taskeo chỉ đọc số thư chưa đọc của hộp thư đến (gmail.labels), không đọc tiêu đề hay nội dung thư.";

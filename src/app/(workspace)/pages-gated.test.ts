@@ -3,22 +3,16 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// Rào cho T032, làm chặt ở T078 (dòng sheet T106). Khung chờ của `AppShell` chính là trang (để Next
-// render được segment trang khi kiểm tra instant navigation), nên một trang trong `(app)` có nội dung
-// client nằm **ngoài** `PageGate` sẽ chạy nội dung đó ngoài `UIContext` / workspace lúc SSR và lỗi.
-//
-// Kiểm bằng cách đọc cây cú pháp TypeScript (không import trang thật vào node: sẽ kéo cả cây feature
-// — react-query, server action… — chỉ để xem JSX). Dùng AST thay cho regex nên không còn lọt khi:
-// import có `as`, import mà không dùng, JSX nằm trong component phụ, hai khối `<PageGate>` rời nhau,
-// `generateMetadata` khai sau component, hay not-found / error kéo context của shell qua import gián tiếp.
-
 const APP_GROUP_DIR = path.resolve(import.meta.dirname);
 const SRC_DIR = path.resolve(APP_GROUP_DIR, "..", "..");
 
 const PAGE_GATE_MODULE = "@/shared/components/layout/page-gate";
 const REQUEST_TIME_MARKER_MODULE = "@/shared/components/layout/request-time-marker";
 const FEATURE_MODULE = /^@\/(?:features|modules)\//;
-/** Hook / context chỉ có khi shell đã sẵn sàng; file trong slot `children` mà không có `PageGate` không được dùng. */
+/**
+ * Hook / context chỉ có khi shell đã sẵn sàng; file trong slot `children` mà không có `PageGate` không được
+ * dùng.
+ */
 const SHELL_CONTEXT_MODULE = /^@\/(?:shared\/components\/layout\/ui-context|modules\/workspace)(?:\/|$)/;
 
 function parse(code: string, fileName = "page.tsx"): ts.SourceFile {
@@ -30,7 +24,6 @@ function visit(node: ts.Node, callback: (node: ts.Node) => void): void {
   ts.forEachChild(node, (child) => visit(child, callback));
 }
 
-/** Tên local → module cho mọi import (có `as`, default, namespace); bỏ `import type`. */
 function importedNames(sf: ts.SourceFile): Map<string, string> {
   const names = new Map<string, string>();
   for (const statement of sf.statements) {
@@ -56,7 +49,6 @@ function tagNameOf(node: ts.Node): string | null {
   return null;
 }
 
-/** Mọi chỗ dùng `<Tên …>` trong file (phần tử có mở / đóng và phần tử tự đóng). */
 function jsxUsages(sf: ts.SourceFile, name: string): ts.Node[] {
   const usages: ts.Node[] = [];
   visit(sf, (node) => {
@@ -65,7 +57,6 @@ function jsxUsages(sf: ts.SourceFile, name: string): ts.Node[] {
   return usages;
 }
 
-/** `node` nằm trong (cháu của) một `<gate>…</gate>` không? */
 function isInside(node: ts.Node, gate: string): boolean {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (ts.isJsxElement(parent) && tagNameOf(parent) === gate) return true;
@@ -82,10 +73,6 @@ export interface GateViolation {
   name: string;
 }
 
-/**
- * Component feature (nhập từ `@/modules/…`, kể cả `as`) phải được dùng ít nhất một lần và mọi lần dùng
- * (ở bất kỳ component nào trong file, không chỉ `export default`) phải nằm trong `<PageGate>`.
- */
 export function gateViolations(code: string): GateViolation[] {
   const sf = parse(code);
   const gateNames = localNamesFrom(sf, (moduleName) => moduleName === PAGE_GATE_MODULE);
@@ -109,7 +96,6 @@ function featureCount(code: string): number {
   return localNamesFrom(sf, (moduleName) => FEATURE_MODULE.test(moduleName)).filter((name) => /^[A-Z]/.test(name)).length;
 }
 
-/** `generateMetadata` (khai ở đâu trong file cũng được: hàm, `const`, trước hay sau component). */
 function generateMetadataNode(sf: ts.SourceFile): ts.Node | null {
   let found: ts.Node | null = null;
   visit(sf, (node) => {
@@ -129,7 +115,6 @@ export function readsSearchParamsInMetadata(code: string): boolean {
   return reads;
 }
 
-/** Khai tiêu đề tab: `export const metadata` hoặc `export async function generateMetadata`. */
 export function declaresTitle(code: string): boolean {
   const sf = parse(code);
   const exported = (node: ts.Node) =>
@@ -146,7 +131,6 @@ export function declaresTitle(code: string): boolean {
   });
 }
 
-/** Marker đặt **ngoài** mọi `<PageGate>` (cạnh nó), không lồng bên trong. */
 export function markerPlacementOk(code: string): boolean {
   const sf = parse(code);
   const gateNames = localNamesFrom(sf, (moduleName) => moduleName === PAGE_GATE_MODULE);
@@ -156,7 +140,6 @@ export function markerPlacementOk(code: string): boolean {
   return usages.length > 0 && usages.every((usage) => !isInside(usage, gateNames[0]));
 }
 
-/** Đường dẫn thật của một specifier nội bộ (`@/…` hoặc tương đối); `null` nếu là package ngoài / không tìm thấy. */
 function resolveInternal(specifier: string, fromFile: string): string | null {
   let base: string;
   if (specifier.startsWith("@/")) base = path.join(SRC_DIR, specifier.slice(2));
@@ -180,10 +163,6 @@ function moduleSpecifiers(code: string): string[] {
   return specifiers;
 }
 
-/**
- * Chuỗi import từ `entry` tới context của shell (`ui-context` / `@/modules/workspace`), đi theo cả import
- * gián tiếp qua file nội bộ; `null` nếu không chạm tới. File test bị bỏ qua.
- */
 export function shellContextChain(entry: string): string[] | null {
   const seen = new Set<string>();
   const walk = (file: string, trail: string[]): string[] | null => {
@@ -211,7 +190,7 @@ function source(file: string): string {
   return readFileSync(path.join(APP_GROUP_DIR, file), "utf8");
 }
 
-describe("các trang trong (app)", () => {
+describe("các trang trong (workspace)", () => {
   it("tìm thấy đủ bảy trang (danh sách đổi thì xem lại rào này)", () => {
     expect(pageFiles()).toEqual([
       path.join("calendar", "page.tsx"),
@@ -262,7 +241,6 @@ describe("các trang trong (app)", () => {
   );
 });
 
-// Tự kiểm các hàm phân tích bằng mã mẫu: mỗi ca là một lỗ hổng của bản regex cũ.
 describe("phân tích AST của rào PageGate", () => {
   const HEADER = `import { PageGate } from "${PAGE_GATE_MODULE}";\n`;
 
@@ -326,7 +304,6 @@ describe("phân tích AST của rào PageGate", () => {
     const sidebar = path.join(SRC_DIR, "modules", "shell", "components", "sidebar.tsx");
     const direct = shellContextChain(sidebar);
     expect(direct).not.toBeNull();
-    // `app-shell.tsx` chỉ kéo context qua các component con (không import trực tiếp từ đây).
     const indirect = shellContextChain(path.join(SRC_DIR, "modules", "shell", "components", "app-shell.tsx"));
     expect(indirect?.length).toBeGreaterThan(0);
   });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dueDateFromDb, dueDateToDb, projectFromRecord, type ProjectRecord } from "./project-record";
-import { projectSchema } from "@/shared/schemas/validation";
+import { projectSchema } from "@/shared/schemas";
 
 const FULL_RECORD: ProjectRecord = {
   id: "pr_1",

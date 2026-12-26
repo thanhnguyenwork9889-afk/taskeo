@@ -6,7 +6,7 @@ import { LayoutGrid, List, Plus } from "lucide-react";
 import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "../services/task-filters";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 import { compareTasks } from "@/shared/utils/task-order";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
@@ -23,40 +23,27 @@ const VIEWS: { id: View; label: string; icon: typeof List }[] = [
   { id: "kanban", label: "Kanban", icon: LayoutGrid },
 ];
 
-/**
- * `?due=overdue` (từ thông báo) đặt bộ lọc ban đầu; đổi URL thì tạo lại bộ lọc.
- *
- * `?task=` **không** được đưa vào `key`: mỗi lần hộp thoại tìm kiếm mở một công việc,
- * `TasksBoard` sẽ remount và xoá sạch bộ lọc người dùng đang đặt. Tham số đó xử lý bằng
- * `useTaskParam` bên trong, không remount gì.
- */
+/** `?due=overdue` (từ thông báo) đặt bộ lọc ban đầu; đổi URL thì tạo lại bộ lọc. */
 export function TasksView() {
   const due = useSearchParams().get("due") === "overdue" ? "overdue" : "";
   return <TasksBoard key={due} initialDue={due} />;
 }
 
 /**
- * Đồng bộ `?task=<id>` (hộp thoại tìm kiếm Ctrl+K, T023) với drawer chi tiết.
- *
- * Trả `paramId` (id cần mở, chỉ khi công việc đó có trong dữ liệu đang hiển thị — ngược lại
- * `null`, không phải lỗi) và `clearParam()` để xoá tham số khỏi URL. Phải xoá khi đóng drawer:
- * để tham số lại thì chọn **đúng** công việc đó lần nữa từ hộp thoại sẽ không mở lại được
- * (URL không đổi → `paramId` không đổi → không có gì kích hoạt mở drawer).
+ * Đồng bộ `?task=<id>` với drawer chi tiết. Trả `paramId` (id cần mở, chỉ khi công việc đó có trong dữ liệu
+ * đang hiển thị — ngược lại `null`, không phải lỗi) và `clearParam()` để xoá tham số khỏi URL.
  */
 function useTaskParam(tasks: Task[]) {
   const params = useSearchParams();
   const pathname = usePathname();
   const values = params.getAll(TASK_QUERY_PARAM);
   const paramId = selectedTaskId(parseTaskParam(values), tasks);
-  // `pathname` đi qua `internalLocation` (guard `isSafeInternalPath` của drive-notice.ts): cùng
-  // một luật cho mọi URL nội bộ đưa vào router, không dựa vào việc Next đã chuẩn hoá đường dẫn.
   const target = internalLocation(pathname, searchWithout(params, TASK_QUERY_PARAM));
   const present = values.length > 0;
 
   return {
     paramId,
     clearParam: () => {
-      // Không dùng `router.replace`: nó gọi server, mất mạng thì Next tải lại cả trang và mất chữ chưa lưu (T131 · TC43).
       if (present) window.history.replaceState(null, "", target);
     },
   };
@@ -68,15 +55,10 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const [view, setView] = useState<View>("list");
   const [filters, setFilters] = useState<TaskFilters>({ ...EMPTY_FILTERS, due: initialDue });
   const { paramId, clearParam } = useTaskParam(tasks);
-  // Vào trang sẵn có `?task=<id>` thì drawer mở ngay từ lượt render đầu.
   const [selectedId, setSelectedId] = useState<string | null>(paramId);
   const trigger = useRef<HTMLElement | null>(null);
-  // Mốc trả focus khi không có phần tử kích hoạt: xem `close()`.
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // `?task=<id>` đổi → mở drawer công việc đó (mẫu "điều chỉnh state khi dữ liệu đổi" ngay trong
-  // lúc render, không qua useEffect). Phải theo dõi cả lượt đổi về `null` (lúc `clearParam` xoá
-  // tham số), nếu không chọn lại **đúng** công việc đó từ hộp thoại tìm kiếm sẽ không mở lại được.
   const [syncedParamId, setSyncedParamId] = useState<string | null>(paramId);
   if (paramId !== syncedParamId) {
     setSyncedParamId(paramId);
@@ -89,30 +71,20 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const open = (id: string) => {
     trigger.current = document.activeElement as HTMLElement | null;
     setSelectedId(id);
-    // Mở công việc khác bằng chuột: bỏ `?task=` cũ để URL không nói một việc mà drawer hiện việc khác.
     clearParam();
   };
   const close = () => {
     setSelectedId(null);
-    // Drawer mở từ `?task=` (đường của hộp thoại tìm kiếm Ctrl+K) không có phần tử kích hoạt nào
-    // trên trang này, và phần tử chụp được lúc mở bằng chuột có thể đã rời DOM (đổi bộ lọc, đổi
-    // chế độ xem, công việc bị xoá). Cả hai trường hợp `focus()` rơi về `<body>` → trả focus về
-    // tiêu đề trang, mốc ổn định đầu vùng nội dung (T023 · R8).
     const back = trigger.current?.isConnected ? trigger.current : heading.current;
     back?.focus();
-    // Quên phần tử cũ: lượt mở sau có thể đến từ `?task=` (công việc khác), lúc đó trả focus về
-    // hàng của công việc **trước** là sai chỗ. Gán trong handler, không gán lúc render.
     trigger.current = null;
     clearParam();
   };
-  // Công việc đang mở biến mất khỏi dữ liệu (vừa xoá): đóng ngăn. Chạy sau khi hàng đã rời DOM; chỉ
-  // lấy focus khi nó đã rơi về `<body>`, không giật khỏi chỗ người dùng đang đứng (T129 · lỗi 3).
   const [goneId, setGoneId] = useState<string | null>(null);
   if (selectedId !== null && !selected) {
     setSelectedId(null);
     setGoneId(selectedId);
   }
-  // `<Activity>` (cacheComponents) chạy lại effect khi trang hiện lại: mỗi lần biến mất chỉ xử lý một lần.
   const handledGoneId = useRef<string | null>(null);
   const onSelectedGone = useEffectEvent((id: string) => {
     if (handledGoneId.current === id) return;

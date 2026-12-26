@@ -8,13 +8,12 @@ import {
   driveTargetId,
 } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "./task-files";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 
-// Logic thuần cho phần "Tài liệu liên kết" trong drawer công việc ở chế độ configured (T033 · P5).
-// Tách khỏi component để test ở project `node`; phần nối dây test ở tầng jsdom.
+// Logic thuần cho phần "Tài liệu liên kết" trong drawer công việc ở chế độ configured.
 
 /** Ô danh sách file đã gắn đang ở trạng thái nào. */
-export type TaskFilesListState = "loading" | "error" | "empty" | "list";
+type TaskFilesListState = "loading" | "error" | "empty" | "list";
 
 export interface TaskFilesListInput {
   status: "pending" | "error" | "success";
@@ -23,10 +22,7 @@ export interface TaskFilesListInput {
   count: number;
 }
 
-/**
- * Thứ tự: lỗi khi chưa có dữ liệu → đang tải → rỗng → danh sách. Refetch nền lỗi mà còn dữ liệu cũ thì
- * giữ nguyên danh sách / rỗng. Không có nhánh "chưa kết nối Drive": GET chỉ đọc DB.
- */
+/** Thứ tự: lỗi khi chưa có dữ liệu → đang tải → rỗng → danh sách. */
 export function taskFilesListState({ status, hasData, count }: TaskFilesListInput): TaskFilesListState {
   if (status === "error" && !hasData) return "error";
   if (status === "pending") return "loading";
@@ -34,15 +30,10 @@ export function taskFilesListState({ status, hasData, count }: TaskFilesListInpu
 }
 
 /**
- * Phần gắn file:
- * - `connect`: chưa kết nối Google Drive → lời mời kết nối thay cho ô chọn và nút Picker (danh sách đã gắn
- *   và nút bỏ gắn vẫn chạy).
- * - `busy`: đang gửi gắn / bỏ gắn → khoá ô chọn và nút Picker.
- * - `no_space`: công việc không thuộc không gian nào → **vẫn** mở được Picker, nhưng không có ô danh sách
- *   file của không gian (không gọi `GET /api/files`).
- * - `ready`: có cả ô danh sách và nút Picker.
+ * Phần gắn file: - `connect`: chưa kết nối Google Drive → lời mời kết nối thay cho ô chọn và nút Picker (danh
+ * sách đã gắn và nút bỏ gắn vẫn chạy).
  */
-export type TaskFileAttachState = "connect" | "no_space" | "busy" | "ready";
+type TaskFileAttachState = "connect" | "no_space" | "busy" | "ready";
 
 export interface TaskFileAttachInput {
   /** `ViewerInfo.driveConnected`. */
@@ -54,9 +45,8 @@ export interface TaskFileAttachInput {
 }
 
 /**
- * Thứ tự ưu tiên: chưa kết nối → đang gửi → không có không gian → sẵn sàng. `busy` đứng trước `no_space`
- * vì Picker (dùng được cả khi không có không gian) cũng phải bị khoá khi đang gửi. Có hiện ô danh sách hay
- * không thì hỏi `canListSpaceDriveFiles`, không suy từ trạng thái này.
+ * Thứ tự ưu tiên: chưa kết nối → đang gửi → không có không gian → sẵn sàng. `busy` đứng trước `no_space` vì
+ * Picker (dùng được cả khi không có không gian) cũng phải bị khoá khi đang gửi.
  */
 export function taskFileAttachState({ driveConnected, spaceId, pending }: TaskFileAttachInput): TaskFileAttachState {
   if (!driveConnected) return "connect";
@@ -69,19 +59,12 @@ export function canPickTaskFile(state: TaskFileAttachState): boolean {
   return state === "ready" || state === "no_space";
 }
 
-/**
- * Có tải / hiện ô danh sách file Drive của không gian không (dùng cho `enabled` của `useDriveFiles`).
- * Không phụ thuộc `pending`: đang gửi thì ô vẫn hiện, chỉ bị khoá.
- */
+/** Có tải / hiện ô danh sách file Drive của không gian không (dùng cho `enabled` của `useDriveFiles`). */
 export function canListSpaceDriveFiles({ driveConnected, spaceId }: Pick<TaskFileAttachInput, "driveConnected" | "spaceId">): boolean {
   return driveConnected && spaceId !== null;
 }
 
-/**
- * File Drive của không gian chưa gắn vào công việc, giữ thứ tự. So bằng `driveTargetId` (lối tắt → id file
- * đích); không suy được id đích → vẫn liệt kê, server trả 409 nếu đã gắn. Lối tắt có file gốc đã bị xoá
- * (`targetMissing`) bị bỏ: server sẽ từ chối với `invalid_target`. Không sửa input.
- */
+/** File Drive của không gian chưa gắn vào công việc, giữ thứ tự. */
 export function linkableDriveFiles(driveFiles: readonly DriveFileItem[], attachedIds: Iterable<string>): DriveFileItem[] {
   const attached = new Set(attachedIds);
   return driveFiles.filter((file) => {
@@ -93,8 +76,7 @@ export function linkableDriveFiles(driveFiles: readonly DriveFileItem[], attache
 
 /**
  * Id file đích đã mất (thùng rác / bị xoá) suy từ danh sách file Drive của không gian: lối tắt mang
- * `targetMissing` thì `driveTargetId` của nó là file đích (T083). Không gọi thêm Google, nên chỉ phát hiện
- * được file đã gắn mà không gian còn giữ lối tắt tới nó trong danh sách vừa tải. Không sửa input.
+ * `targetMissing` thì `driveTargetId` của nó là file đích.
  */
 export function missingTargetIds(driveFiles: readonly DriveFileItem[]): ReadonlySet<string> {
   const ids = new Set<string>();
@@ -169,9 +151,8 @@ function notFoundMessage(code: string | undefined, op: TaskFileOp): string {
 }
 
 /**
- * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn. Quá hạn chờ phía client
- * có câu riêng cho từng thao tác: tải danh sách (thử lại sau), gắn (có thể đã gắn), bỏ gắn (có thể đã bỏ
- * gắn). Status 0 không có code quá hạn (lỗi mạng) → câu chung.
+ * Câu theo status / code; `null` → câu chung của thao tác. 502 chỉ có nghĩa khi gắn. Status 0 không có code
+ * quá hạn (lỗi mạng) → câu chung.
  */
 function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFileErrorContext): string | null {
   const { status, code } = error;
@@ -187,10 +168,7 @@ function requestErrorMessage(error: ApiEnvelopeError, { op, fileName }: TaskFile
   return op === "attach" && status === 502 ? MESSAGES.drive : null;
 }
 
-/**
- * Câu tiếng Việt cho lỗi khi tải / gắn / bỏ gắn file của công việc (và khi nạp Picker / lấy token).
- * Không bao giờ lộ message kỹ thuật, số mã HTTP hay mã lỗi.
- */
+/** Câu tiếng Việt cho lỗi khi tải / gắn / bỏ gắn file của công việc (và khi nạp Picker / lấy token). */
 export function taskFileErrorMessage(error: unknown, context: TaskFileErrorContext): string {
   if (error instanceof PickerLoadError) return MESSAGES.scriptLoadFailed;
   const message = error instanceof ApiEnvelopeError ? requestErrorMessage(error, context) : null;

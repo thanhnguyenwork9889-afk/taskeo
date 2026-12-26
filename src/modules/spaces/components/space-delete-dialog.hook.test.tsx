@@ -1,17 +1,15 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/shared/types/types";
+import type { Space } from "@/shared/types";
 import { API_SPACE, fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { errorResponse, jsonResponse } from "@/test/fake-picker";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { SpaceDeleteDialog } from "./space-delete-dialog";
 
-// T036 · P6: ở configured, xoá không gian giữ thư mục Google Drive và đổi tên nó; hộp thoại báo trước
-// điều đó. Demo không có Drive nên không có câu này. Hộp thoại gọi `useViewer()` → suspend lượt đầu.
+// Demo không có Drive nên không có câu này.
 
 vi.mock("next/navigation", () => nextNavigationMock());
-// `DriveConnectPrompt` (qua `@/modules/docs`) import tĩnh server action → chặn Prisma khỏi graph jsdom.
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 afterEach(() => {
@@ -34,7 +32,7 @@ const countsResponse = (spaces: Record<string, { count: number; capped: boolean 
 
 const docsItem = () => screen.getAllByRole("listitem").find((li) => /tài liệu/.test(li.textContent ?? ""));
 
-describe("SpaceDeleteDialog · thư mục Drive (T036)", () => {
+describe("SpaceDeleteDialog · thư mục Drive", () => {
   it("configured: nói thư mục Drive được giữ lại và đổi tên “<tên> (đã xoá khỏi Taskeo)”", async () => {
     fakeWorkspaceApi(() => undefined);
     await renderDelete({ isDemo: false });
@@ -53,7 +51,7 @@ describe("SpaceDeleteDialog · thư mục Drive (T036)", () => {
   });
 });
 
-describe("SpaceDeleteDialog · số tài liệu và câu chữ Drive (T117 · T119)", () => {
+describe("SpaceDeleteDialog · số tài liệu và câu chữ Drive", () => {
   it("configured: số tài liệu lấy từ /api/files/counts (3), không phải số store (0); một request", async () => {
     const api = fakeWorkspaceApi((url) => (url === COUNTS_PATH ? countsResponse({ s1: { count: 3, capped: false } }) : undefined));
     await renderDelete({ isDemo: false });

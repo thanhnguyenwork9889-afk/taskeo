@@ -1,22 +1,22 @@
 import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
 /** Các cờ quyền Google của phiên hiện tại. */
-export type GoogleFlags = Pick<ViewerInfo, "driveConnected" | "calendarConnected" | "gmailConnected">;
+type GoogleFlags = Pick<ViewerInfo, "driveConnected" | "calendarConnected" | "gmailConnected">;
 
 /** Sidebar hiển thị gì cho Google: ẩn (demo), công tắc tắt (chưa cấp quyền nào), hoặc công tắc bật. */
-export type GoogleStatus = "hidden" | "connect" | "connected";
+type GoogleStatus = "hidden" | "connect" | "connected";
 
 /**
- * Công tắc ở sidebar đi theo **mọi** quyền Google: chỉ cần Drive, Calendar *hoặc* Gmail đã cấp là "đã kết nối",
- * vì đó là đường duy nhất trong app để rút lại đồng ý — người chỉ bật Calendar (hay Gmail) từ thẻ riêng cũng phải ngắt được.
- * Khối dung lượng Drive thì đọc riêng `viewer.driveConnected`: nó gọi Drive API, không liên quan Calendar.
+ * Công tắc ở sidebar đi theo mọi quyền Google: chỉ cần Drive, Calendar *hoặc* Gmail đã cấp là "đã kết nối",
+ * vì đó là đường duy nhất trong app để rút lại đồng ý — người chỉ bật Calendar (hay Gmail) từ thẻ riêng cũng
+ * phải ngắt được.
  */
 export function googleStatus(viewer: Pick<ViewerInfo, "isDemo"> & GoogleFlags): GoogleStatus {
   if (viewer.isDemo) return "hidden";
   return viewer.driveConnected || viewer.calendarConnected || viewer.gmailConnected ? "connected" : "connect";
 }
 
-/** Quyền nào quyết định tên hàng + icon. Chưa cấp gì → "drive": nút vẫn là nút kết nối Drive như cũ. */
+/** Quyền nào quyết định tên hàng + icon. */
 export type GoogleSwitchKind = "drive" | "calendar" | "both" | "gmail" | "drive-gmail" | "calendar-gmail" | "all";
 
 const SWITCH_NAME: Record<GoogleSwitchKind, string> = {
@@ -54,7 +54,7 @@ export function googleSwitchRow(flags: GoogleFlags): GoogleSwitchRow {
   return { kind, name: SWITCH_NAME[kind], connected, status: connected ? "Đã kết nối" : "Chưa kết nối" };
 }
 
-export interface GoogleDisconnectCopy {
+interface GoogleDisconnectCopy {
   title: string;
   /** Liệt kê quyền đang có, để hộp xác nhận nói đúng thứ sắp bị thu hồi. */
   granted: string;
@@ -75,10 +75,7 @@ export function googleDisconnectCopy(kind: GoogleSwitchKind): GoogleDisconnectCo
   return DISCONNECT_COPY[kind];
 }
 
-/**
- * Đường dẫn trang hiện tại (path + query) để server action quay lại sau khi xong.
- * `search` có thể rỗng, có hoặc không có "?" ở đầu (vd. `URLSearchParams.toString()`); "?" thừa bị bỏ.
- */
+/** Đường dẫn trang hiện tại (path + query) để server action quay lại sau khi xong. */
 export function currentLocation(pathname: string, search: string): string {
   const query = search.trim().replace(/^\?/, "");
   return query ? `${pathname}?${query}` : pathname;

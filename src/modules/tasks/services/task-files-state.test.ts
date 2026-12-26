@@ -10,7 +10,7 @@ import {
 } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/modules/tasks/services/task-files";
 import { RATE_LIMITED_CODE } from "@/shared/constants/limits";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import {
   canListSpaceDriveFiles,
   canPickTaskFile,
@@ -136,7 +136,7 @@ describe("linkableDriveFiles", () => {
 describe("taskFileErrorMessage", () => {
   const err = (status: number, code?: string) => new ApiEnvelopeError("Thông điệp kỹ thuật", status, code);
 
-  it("201 nhưng phản hồi sai hình dạng khi gắn → nói đã gắn, không báo \"không gắn được\" (T079 R7)", () => {
+  it("201 nhưng phản hồi sai hình dạng khi gắn → nói đã gắn, không báo \"không gắn được\"", () => {
     const malformed = err(201);
     const message = taskFileErrorMessage(malformed, { op: "attach" });
     expect(message).toMatch(/đã được gắn/);
@@ -220,7 +220,7 @@ describe("taskFileErrorMessage", () => {
     expect(taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "attach" })).toMatch(/có thể đã được gắn/);
   });
 
-  it("quá hạn khi bỏ gắn: không nói có thể đã gắn, nói danh sách đang được tải lại (T066)", () => {
+  it("quá hạn khi bỏ gắn: không nói có thể đã gắn, nói danh sách đang được tải lại", () => {
     const message = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "detach" });
     expect(message).not.toMatch(/đã được gắn/);
     expect(message).toMatch(/có thể đã được bỏ gắn/);
@@ -236,13 +236,13 @@ describe("taskFileErrorMessage", () => {
     expect(taskFileErrorMessage(err(0), { op: "attach" })).toBe(taskFileErrorMessage(new Error("x"), { op: "attach" }));
   });
 
-  it("quá hạn khi tải danh sách (T042): câu riêng, không nói gắn / bỏ gắn", () => {
+  it("quá hạn khi tải danh sách: câu riêng, không nói gắn / bỏ gắn", () => {
     expect(taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "load" })).toBe(
       "Tải tài liệu liên kết quá lâu. Thử lại sau giây lát.",
     );
   });
 
-  it("quá hạn khi gắn / bỏ gắn giữ câu cũ, khác câu quá hạn khi tải (T042)", () => {
+  it("quá hạn khi gắn / bỏ gắn giữ câu cũ, khác câu quá hạn khi tải", () => {
     const loadTimeout = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "load" });
     const attachTimeout = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "attach" });
     const detachTimeout = taskFileErrorMessage(err(0, API_TIMEOUT_CODE), { op: "detach" });
@@ -252,7 +252,7 @@ describe("taskFileErrorMessage", () => {
     expect(detachTimeout).not.toBe(loadTimeout);
   });
 
-  it("tải với status 0 không có code → câu chung khi tải (T042)", () => {
+  it("tải với status 0 không có code → câu chung khi tải", () => {
     expect(taskFileErrorMessage(err(0), { op: "load" })).toBe(
       "Không tải được tài liệu liên kết. Kiểm tra kết nối mạng rồi thử lại.",
     );
@@ -273,7 +273,7 @@ describe("taskFileOpenErrorMessage", () => {
   });
 });
 
-describe("missingTargetIds (T083)", () => {
+describe("missingTargetIds", () => {
   const target = (n: number) => `target-file-id-0000${n}`;
   const shortcut = (id: string, targetId: string | null, targetMissing?: boolean): DriveFileItem => ({
     id,

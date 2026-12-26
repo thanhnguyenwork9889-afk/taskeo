@@ -1,8 +1,8 @@
 import { addDays, isOverdue } from "@/shared/utils/dates";
 import { normalizeSearchText } from "@/shared/utils/search";
-import type { ISODate, Priority, Project, Space, Task, TaskStatus } from "@/shared/types/types";
+import type { ISODate, Priority, Project, Space, Task, TaskStatus } from "@/shared/types";
 
-export type DueFilter = "" | "today" | "tomorrow" | "overdue" | "none";
+type DueFilter = "" | "today" | "tomorrow" | "overdue" | "none";
 
 export interface TaskFilters {
   spaceId: string;

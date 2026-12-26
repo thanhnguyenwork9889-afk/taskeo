@@ -6,24 +6,17 @@ import { control, cx, secondaryButton } from "@/shared/components/ui/styles";
 import { calendarHref, CALENDAR_VIEWS } from "../services/calendar-params";
 import type { CalendarWindowParams } from "../hooks/use-calendar-events";
 
-// Thanh điều hướng trang Lịch (T021 · P12). **Mọi nút là `<Link>`**, không `onClick` đổi state:
-// cửa sổ đang xem nằm hết trong URL nên mỗi nút chỉ là một đường dẫn khác — chia sẻ được, tải
-// lại được, mở tab mới được, và nút Lùi của trình duyệt quay về đúng cửa sổ trước.
-//
-// Thuần trình bày (không hook dữ liệu, không đọc đồng hồ): nhận cửa sổ đang xem từ
-// `useCalendarWindow()` ở `calendar-view.tsx`.
+// Thanh điều hướng trang Lịch.
 
 const stepButton = cx(secondaryButton, "px-3");
 const viewButton = cx(control, "inline-flex items-center justify-center px-4 text-sm font-medium");
 
 /**
- * Trước / Sau / Hôm nay + chuyển Tuần ⇄ Tháng.
- *
- * - Trước / Sau: `shiftCalendarWindow` cho ngày neo của cửa sổ liền kề (tuần ±7 ngày, tháng ±1
- *   tháng có kẹp ngày cuối tháng), rồi ghi ngày neo đó vào `?date=`;
- * - Hôm nay: `date: null` → URL **không** có `?date=`, nên tải lại lúc nào cũng ra hôm nay thật
- *   của thiết bị (nếu ghi ngày cụ thể, link "Hôm nay" chia sẻ hôm nay sẽ sai vào ngày mai);
- * - Tuần / Tháng: giữ nguyên `date` đang xem, chỉ đổi cách xem.
+ * Trước / Sau / Hôm nay + chuyển Tuần ⇄ Tháng. - Trước / Sau: `shiftCalendarWindow` cho ngày neo của cửa sổ
+ * liền kề (tuần ±7 ngày, tháng ±1 tháng có kẹp ngày cuối tháng), rồi ghi ngày neo đó vào `?date=`; - Hôm nay:
+ * `date: null` → URL không có `?date=`, nên tải lại lúc nào cũng ra hôm nay thật của thiết bị (nếu ghi ngày
+ * cụ thể, link "Hôm nay" chia sẻ hôm nay sẽ sai vào ngày mai); - Tuần / Tháng: giữ nguyên `date` đang xem,
+ * chỉ đổi cách xem.
  */
 export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
   const direction = CALENDAR_DIRECTION_LABEL[view];
@@ -49,8 +42,8 @@ export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
             <Link
               key={item}
               href={calendarHref({ view: item, date })}
-              // `"true"`, không phải `"page"`: thanh điều hướng bên đã đánh dấu "Lịch làm việc" là
-              // trang hiện tại, mà một trang chỉ nên có đúng một `aria-current="page"`.
+              // `"true"`, không phải `"page"`: thanh điều hướng bên đã đánh dấu "Lịch làm việc" là trang hiện
+              // tại, mà một trang chỉ nên có đúng một `aria-current="page"`.
               aria-current={active ? "true" : undefined}
               className={cx(viewButton, active ? "bg-brand font-semibold text-white" : "text-[#65517F] hover:bg-brand-faint")}
             >

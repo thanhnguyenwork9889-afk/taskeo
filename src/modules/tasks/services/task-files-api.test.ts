@@ -8,7 +8,7 @@ import {
 } from "@/shared/constants/timeouts";
 import { ALREADY_ATTACHED_CODE } from "@/shared/utils/drive-files";
 import { TOO_MANY_FILES_CODE } from "@/modules/tasks/services/task-files";
-import type { TaskFileItem } from "@/shared/types/types";
+import type { TaskFileItem } from "@/shared/types";
 import {
   deleteTaskFile,
   fetchTaskFiles,
@@ -37,7 +37,6 @@ function stubFetch(response: Response) {
   return fake;
 }
 
-/** fetch giả treo cho tới khi signal huỷ, rồi reject bằng lý do huỷ (như trình duyệt). */
 function stubHangingFetch() {
   const fake = vi.fn<FetchFn>(
     (_input, init) =>
@@ -62,7 +61,6 @@ async function rejection(promise: Promise<unknown>): Promise<ApiEnvelopeError> {
   throw new Error("expected rejection");
 }
 
-/** fetch giả trả header ngay nhưng đọc body treo cho tới khi signal huỷ. */
 function stubHangingBody(status: number) {
   vi.stubGlobal(
     "fetch",
@@ -115,7 +113,6 @@ describe("isTaskFileItem", () => {
     expect(isTaskFileItem(noName)).toBe(false);
     expect(isTaskFileItem({ ...FILE, kind: "pdf" })).toBe(false);
     expect(isTaskFileItem({ ...FILE, driveFileId: "  " })).toBe(false);
-    // T079 R12: id phải khớp DRIVE_FILE_ID_PATTERN (không có ký tự đường dẫn, 10–128 ký tự).
     for (const driveFileId of ["f1", "a/b/c/d/e/f/g", "../../etc/passwd", "id có dấu cách 123", "x".repeat(129)]) {
       expect(isTaskFileItem({ ...FILE, driveFileId })).toBe(false);
     }
@@ -178,7 +175,7 @@ describe("fetchTaskFiles", () => {
   });
 });
 
-describe("fetchTaskFiles hạn chờ (T066)", () => {
+describe("fetchTaskFiles hạn chờ", () => {
   it("fetch treo → quá hạn đúng API_READ_TIMEOUT_MS", async () => {
     stubHangingFetch();
     await expectTimeoutAt(() => fetchTaskFiles("t1"), API_READ_TIMEOUT_MS);
@@ -266,7 +263,7 @@ describe("deleteTaskFile", () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("fetch treo → quá hạn đúng API_WRITE_TIMEOUT_MS (review R3)", async () => {
+  it("fetch treo → quá hạn đúng API_WRITE_TIMEOUT_MS", async () => {
     stubHangingFetch();
     await expectTimeoutAt(() => deleteTaskFile("t1", "file-id-0001"), API_WRITE_TIMEOUT_MS);
   });

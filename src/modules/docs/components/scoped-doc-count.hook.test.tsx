@@ -6,8 +6,6 @@ import { UIContext, type ViewerInfo } from "@/shared/components/layout/ui-contex
 import { driveFileCountsQueryOptions } from "../services/drive-file-counts-api";
 import { ScopedDocCount } from "./scoped-doc-count";
 
-// T060 · R13: `enabled: false` vẫn trả data đã cache → ngắt kết nối rồi phải về "–", không giữ số cũ.
-
 const VIEWER_ON: ViewerInfo = {
   name: "Thanh",
   email: "thanh@example.com",

@@ -3,7 +3,6 @@ import { summarizeAuthError, summarizeError } from "./error-summary";
 
 const SECRET = "bi-mat@example.com";
 
-/** Frame thật của V8 luôn có `:dòng:cột` ở cuối. */
 const FRAME = /^\s*at .+:\d+:\d+\)?$/;
 
 function expectNoSecret(value: unknown): void {
@@ -188,7 +187,6 @@ describe("summarizeError: giá trị không phải Error", () => {
 });
 
 describe("summarizeAuthError", () => {
-  /** Dựng tay đúng dạng AuthError của Auth.js, không import thư viện. */
   function authError(type: unknown, cause?: unknown): Error {
     const error = new Error(`auth ${SECRET}`, cause === undefined ? undefined : { cause });
     return Object.assign(error, { type });

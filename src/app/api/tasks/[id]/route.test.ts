@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTasksModule = vi.hoisted(() => () => {
   mocks.serverImported();
   return {
@@ -91,7 +90,6 @@ function expectNoServerCall(): void {
 
 type RouteModule = typeof import("./route");
 
-/** Handler import tĩnh; test 401 / 503 truyền `await freshRoute()` thay vào. */
 const STATIC_ROUTE: RouteModule = { GET, PATCH, DELETE };
 
 const CALLS = [
@@ -100,13 +98,7 @@ const CALLS = [
   ["DELETE", (id: string, route: RouteModule) => route.DELETE(deleteRequest(), context(id))],
 ] as const;
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/tasks")` /
- * `vi.mock("@/modules/tasks/services/server/task-calendar")` chạy lại nếu route (tĩnh hoặc động) import module đó, nên
- * `serverImported` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<RouteModule> {
-  // resetModules không xoá kết quả mock đã cache ("mock:*"); doMock đăng ký lại và xoá cache đó.
   vi.resetModules();
   vi.doMock("@/modules/tasks/services/server/tasks", serverTasksModule);
   vi.doMock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);
@@ -117,7 +109,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.getApiUserId.mockResolvedValue({ ok: true, userId: "user_1" });
-  // Mặc định sync trả nguyên công việc nhận được; ca riêng đổi kết quả để phân biệt.
   mocks.syncTaskCalendarAfterUpdate.mockImplementation(async (_userId: string, task: Task) => task);
 });
 

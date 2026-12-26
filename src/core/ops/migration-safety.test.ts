@@ -69,13 +69,11 @@ describe("migration-safety", () => {
       ['ALTER TABLE "Task" SET SCHEMA "archive";', "set_schema"],
       ['ALTER TYPE "Priority" SET SCHEMA "archive";', "set_schema"],
       ['ALTER INDEX "Task_userId_idx" SET SCHEMA "archive";', "set_schema"],
-      // R22: ALTER INDEX nhận cả tên bảng → chỉ miễn khi tên giống tên index / constraint của Prisma.
       ['ALTER INDEX "Task" RENAME TO "Task2";', "rename"],
       ['ALTER INDEX IF EXISTS "Task" RENAME TO "Task2";', "rename"],
       ["ALTER INDEX task_idx RENAME TO t2;", "rename"],
       ['ALTER INDEX "Task_idx_old" RENAME TO "x_idx";', "rename"],
       ['DO $$ BEGIN ALTER INDEX "Task" RENAME TO "Task2"; END $$;', "rename"],
-      // R23: DROP theo danh sách cho phép.
       ['DROP OWNED BY "app";', "drop_other"],
       ['DROP COLLATION "c" CASCADE;', "drop_other"],
       ['ALTER TYPE "Addr" DROP ATTRIBUTE "zip" CASCADE;', "drop_other"],
@@ -84,12 +82,10 @@ describe("migration-safety", () => {
       ['DROP ROLE "r";', "drop_other"],
       ['ALTER TABLE "Task" DROP IF EXISTS "note";', "drop_column"],
       ['MERGE INTO "T" USING "S" ON "T"."id" = "S"."id" WHEN MATCHED THEN DELETE;', "delete"],
-      // R26: định danh có nháy dính liền từ khoá.
       ['ALTER TABLE "T"DROP "a";', "drop_column"],
       ['ALTER TABLE "T" ALTER COLUMN "a"TYPE INT;', "alter_column_type"],
       ['ALTER TABLE "T" ALTER"a" SET NOT NULL;', "set_not_null"],
       ['ALTER TABLE "public"."T"DROP COLUMN "a";', "drop_column"],
-      // R17: `--` kết thúc ở `\r` (như Postgres).
       ['-- init\rDROP TABLE "Task";', "drop_table"],
     ];
 
@@ -487,7 +483,6 @@ describe("migration-safety", () => {
       expect(result.problems.map((problem) => problem.reason)).toEqual(["marker_invalid"]);
     });
 
-    // R9 (T126): đánh dấu cho một loại không cho qua loại khác trong cùng file.
     it("đánh dấu drop_column KHÔNG cho qua DROP TABLE cùng file → kind_not_covered, chỉ liệt kê câu chưa được phép", () => {
       const result = checkMigrations([{ name: "m1", sql: mark("drop_column", `${drop}\nDROP TABLE "Old";`) }]);
       expect(result.ok).toBe(false);
@@ -580,7 +575,6 @@ describe("migration-safety", () => {
     });
   });
 
-  // T126 · R28–R32: các cách lách / làm chậm bộ quét mà review T049 nêu.
   describe("thân hàm / DO viết bằng chuỗi '…' (R28)", () => {
     it.each([
       ["CREATE FUNCTION … AS '…'", `CREATE FUNCTION f() RETURNS void AS 'DROP TABLE "X"' LANGUAGE sql;`],
@@ -645,8 +639,6 @@ describe("migration-safety", () => {
   });
 
   describe("đầu vào lớn không làm chậm bậc hai (R29)", () => {
-    // Bản cũ (chuẩn hoá cả tiền tố mỗi lần gặp `$$` sau AS; regex `.*` backtrack) mất ~5 s và ~1,3 s cho hai ca
-    // dưới; bản đã sửa ~60 ms và ~15 ms. 1,5 s đủ rộng cho máy chậm mà vẫn đỏ với bản cũ ở ca `$$`.
     const BUDGET_MS = 1500;
     function timed(sql: string): number {
       const start = performance.now();

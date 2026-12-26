@@ -42,14 +42,14 @@ describe("greeting theo giờ Việt Nam (TC29)", () => {
   });
 
   it.each([
-    ["2026-12-22T17:00:00Z", "Chào buổi sáng"], // 00:00
-    ["2026-12-23T03:59:00Z", "Chào buổi sáng"], // 10:59
-    ["2026-12-23T04:00:00Z", "Chào buổi trưa"], // 11:00
-    ["2026-12-23T06:59:00Z", "Chào buổi trưa"], // 13:59
-    ["2026-12-23T07:00:00Z", "Chào buổi chiều"], // 14:00
-    ["2026-12-23T10:59:00Z", "Chào buổi chiều"], // 17:59
-    ["2026-12-23T11:00:00Z", "Chào buổi tối"], // 18:00
-    ["2026-12-23T16:59:00Z", "Chào buổi tối"], // 23:59
+    ["2026-12-22T17:00:00Z", "Chào buổi sáng"],
+    ["2026-12-23T03:59:00Z", "Chào buổi sáng"],
+    ["2026-12-23T04:00:00Z", "Chào buổi trưa"],
+    ["2026-12-23T06:59:00Z", "Chào buổi trưa"],
+    ["2026-12-23T07:00:00Z", "Chào buổi chiều"],
+    ["2026-12-23T10:59:00Z", "Chào buổi chiều"],
+    ["2026-12-23T11:00:00Z", "Chào buổi tối"],
+    ["2026-12-23T16:59:00Z", "Chào buổi tối"],
   ])("%s → %s", (instant, expected) => {
     expect(greeting(new Date(instant))).toBe(expected);
   });
@@ -78,7 +78,6 @@ describe("hạn hôm nay lúc khuya giờ Việt Nam (TC25)", () => {
   });
 });
 
-// Ô ngày có bản nháp (T029 · R1): chỉ ghi khi bản nháp là ngày đầy đủ, hợp lệ, khác giá trị hiện tại.
 describe("dueDateDraftCommit", () => {
   it("ghi ngày đầy đủ, có thật, năm 1900–2100 khác giá trị hiện tại", () => {
     expect(dueDateDraftCommit("2026-05-01", null)).toEqual({ value: "2026-05-01" });
@@ -135,8 +134,7 @@ describe("isValidCalendarDate (dates, không zod — T029 · R24)", () => {
   });
 });
 
-
-describe("startOfLocalDayIso (T039)", () => {
+describe("startOfLocalDayIso", () => {
   const originalTz = process.env.TZ;
 
   afterEach(() => {
@@ -165,7 +163,6 @@ describe("startOfLocalDayIso (T039)", () => {
 
   it("uses the machine time zone: Asia/Ho_Chi_Minh (UTC+7)", () => {
     process.env.TZ = "Asia/Ho_Chi_Minh";
-    // Chặn việc đổi TZ lúc chạy không có hiệu lực (khi đó test dưới xanh/đỏ vô nghĩa).
     expect(new Date(2026, 11, 3).getTimezoneOffset()).toBe(-420);
     expect(startOfLocalDayIso("2026-12-03")).toBe("2026-12-02T17:00:00.000Z");
   });
@@ -173,7 +170,6 @@ describe("startOfLocalDayIso (T039)", () => {
   it("uses the machine time zone: America/New_York on the DST switch day", () => {
     process.env.TZ = "America/New_York";
     expect(new Date(2024, 2, 10).getTimezoneOffset()).toBe(300);
-    // 2024-03-10 đổi sang giờ mùa hè lúc 02:00; nửa đêm vẫn là EST (UTC-5).
     expect(startOfLocalDayIso("2024-03-10")).toBe("2024-03-10T05:00:00.000Z");
     expect(startOfLocalDayIso("2024-03-11")).toBe("2024-03-11T04:00:00.000Z");
   });
@@ -181,7 +177,6 @@ describe("startOfLocalDayIso (T039)", () => {
   it("uses the machine time zone: America/New_York on the DST fall-back day", () => {
     process.env.TZ = "America/New_York";
     expect(new Date(2024, 10, 3).getTimezoneOffset()).toBe(240);
-    // 2024-11-03 quay về giờ chuẩn lúc 02:00; nửa đêm vẫn là EDT (UTC-4).
     expect(startOfLocalDayIso("2024-11-03")).toBe("2024-11-03T04:00:00.000Z");
     expect(startOfLocalDayIso("2024-11-04")).toBe("2024-11-04T05:00:00.000Z");
   });

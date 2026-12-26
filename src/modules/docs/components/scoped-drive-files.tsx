@@ -5,7 +5,7 @@ import { FileText, Link2Off, Plus, SearchX, type LucideIcon } from "lucide-react
 import { useUI } from "@/shared/components/layout/ui-context";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { UNLINK_LABEL, unlinkAriaLabel } from "@/shared/constants/labels";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { AttachDriveButton } from "./attach-drive-button";
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "./drive-files-states";
 import { FileRow } from "./file-row";
@@ -13,11 +13,10 @@ import { SCOPED_FILES_LIMIT, SCOPED_FILES_SKELETON_ROWS, scopedDriveFilesParams,
 import { useDriveFilePages } from "../hooks/use-drive-files";
 import { useUnlinkDriveFile } from "../hooks/use-unlink-drive-file";
 
-// Khối file Drive theo phạm vi không gian / dự án (T034), chỉ dùng ở chế độ configured
-// (nơi gọi tự rẽ nhánh demo). Không tự vẽ card: trang không gian và aside trang dự án đã có card.
+// Khối file Drive theo phạm vi không gian / dự án, chỉ dùng ở chế độ configured (nơi gọi tự rẽ nhánh demo).
 
 /** `panel`: nút nằm một hàng phía trên danh sách (card rộng); `aside`: nút xếp dọc dưới danh sách (cột hẹp). */
-export type ScopedDriveFilesLayout = "panel" | "aside";
+type ScopedDriveFilesLayout = "panel" | "aside";
 
 interface ActionsProps {
   /** Không gian chọn sẵn trong hộp thoại (id DB). */
@@ -58,7 +57,7 @@ function ScopedDriveFilesActions({ spaceId, projectId, layout = "panel" }: Actio
   );
 }
 
-/** Chỉ phần danh sách (6 trạng thái). Tự bọc `<Suspense>` vì `useViewer()` có thể treo. */
+/** Chỉ phần danh sách (6 trạng thái). */
 function ScopedDriveFileList({ scope }: { scope: DriveFileScope }) {
   return (
     <Suspense fallback={<DriveFilesSkeleton rows={SCOPED_FILES_SKELETON_ROWS} />}>
@@ -98,7 +97,7 @@ interface UnlinkButtonProps {
   onUnlink: (file: DriveFileItem) => void;
 }
 
-/** Nút icon "Bỏ gắn" cạnh dòng lối tắt (T035); không hỏi xác nhận vì lối tắt vào thùng rác Drive. */
+/** Nút icon "Bỏ gắn" cạnh dòng lối tắt; không hỏi xác nhận vì lối tắt vào thùng rác Drive. */
 function UnlinkButton({ file, pending, onUnlink }: UnlinkButtonProps) {
   return (
     <button
@@ -138,7 +137,7 @@ function ScopedDriveFilesEmpty({ scope, searching }: { scope: DriveFileScope; se
   return <EmptyBlock icon={searching ? SearchX : FileText} {...copy} />;
 }
 
-/** Bản nhẹ của `EmptyState` để đặt **trong** card có sẵn (EmptyState tự vẽ card riêng). */
+/** Bản nhẹ của `EmptyState` để đặt trong card có sẵn (EmptyState tự vẽ card riêng). */
 function EmptyBlock({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
   return (
     <div className="flex flex-col items-center border-t border-line-soft px-4 py-8 text-center">

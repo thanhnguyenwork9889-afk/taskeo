@@ -17,20 +17,8 @@ import {
 } from "../services/search-state";
 import { useViewer } from "@/shared/components/layout/ui-context";
 
-// Dữ liệu cho hộp thoại tìm kiếm Ctrl+K (T023 · P8): nối nguồn dữ liệu (store demo / `/api/*`) với
-// các hàm thuần lọc - xếp hạng (`shared/utils/search.ts`) và chọn trạng thái (`search-state.ts`).
-//
-// **Hai hook tách biệt, có chủ ý.** `useDemoSearchResults` không hề gọi `useQuery`: ở chế độ demo
-// không có đường nào dẫn tới một request, kể cả khi một cờ cổng bị tính sai. Đây là lớp chắn thứ
-// hai bên cạnh `searchQueryGates` (lớp thứ nhất, có bảng chân lý 8 dòng ở `search-query.test.ts`)
-// — đúng chỗ T022 từng bị bắt lỗi. Vì hook phải gọi vô điều kiện, bên dùng (P9) chọn hook bằng
-// cách render **hai component khác nhau** theo `isDemo`, không gọi hai hook trong một component.
-//
-// Cả hai trả cùng kiểu `SearchResultsData` để phần hiển thị danh sách kết quả viết một lần.
-//
-// Từ khoá người dùng gõ **chỉ** đi vào `searchEntries` (lọc trong bộ nhớ), không bao giờ vào
-// `queryKey` — gõ một ký tự không được sinh ra một request. Mọi phép lọc / gom nhóm nằm trong
-// `useMemo` vì hộp thoại render lại theo từng ký tự.
+// Dữ liệu cho hộp thoại tìm kiếm Ctrl+K: nối nguồn dữ liệu (store demo / `/api/*`) với các hàm thuần lọc -
+// xếp hạng (`shared/utils/search.ts`) và chọn trạng thái (`search-state.ts`).
 
 /** Kết quả tìm kiếm đã sẵn sàng hiển thị; giống nhau ở cả hai chế độ. */
 export interface SearchResultsData {
@@ -66,8 +54,8 @@ export interface SearchQuerySnapshots {
 }
 
 function queryState(enabled: boolean, snapshot: SearchQuerySnapshot): SearchQueryState {
-  // `hasData` là `data !== undefined`, nên **mảng rỗng vẫn tính là đã có dữ liệu**: tải xong mà
-  // không khớp gì phải ra "không có kết quả", chứ không kẹt ở khung chờ.
+  // `hasData` là `data !== undefined`, nên mảng rỗng vẫn tính là đã có dữ liệu: tải xong mà không khớp gì
+  // phải ra "không có kết quả", chứ không kẹt ở khung chờ.
   return {
     enabled,
     status: snapshot.status,
@@ -78,9 +66,8 @@ function queryState(enabled: boolean, snapshot: SearchQuerySnapshot): SearchQuer
 }
 
 /**
- * Bốn `useQuery` + bốn cờ cổng → `SearchQueryStates` theo `SearchGroupId` cho `searchDialogState`
- * và `pickSearchError`. Tách thuần để test được chỗ dễ sai âm thầm: tên nguồn (`files`) khác tên
- * nhóm (`doc`), đổi chỗ hai cờ thì không có gì báo.
+ * Bốn `useQuery` + bốn cờ cổng → `SearchQueryStates` theo `SearchGroupId` cho `searchDialogState` và
+ * `pickSearchError`.
  */
 export function searchQueryStates(gates: SearchQueryGates, snapshots: SearchQuerySnapshots): SearchQueryStates {
   return {
@@ -103,7 +90,6 @@ const DEMO_QUERY_STATES: SearchQueryStates = searchQueryStates(
 );
 
 function noop(): void {
-  // Chế độ demo đọc store trong bộ nhớ: không có request nào để thử lại.
 }
 
 /** Gom nhóm + dãy phẳng cho một tập kết quả; `entries` phải ổn định giữa các lần render. */
@@ -114,13 +100,13 @@ function useSearchGroups(query: string, entries: SearchEntry[]): { groups: Searc
 }
 
 /**
- * Kết quả tìm kiếm ở **chế độ demo**: chỉ đọc store demo, không gọi `useQuery`, không gửi request
- * nào. Nhóm Tài liệu dùng file mẫu của store nên luôn `ready` (không có lời mời kết nối Drive).
+ * Kết quả tìm kiếm ở chế độ demo: chỉ đọc store demo, không gọi `useQuery`, không gửi request nào. Nhóm Tài
+ * liệu dùng file mẫu của store nên luôn `ready` (không có lời mời kết nối Drive).
  */
 export function useDemoSearchResults(query: string): SearchResultsData {
   const workspace = useWorkspace();
-  // `useWorkspace()` trả đúng một object cho tới lần ghi tiếp theo, nên memo chỉ chạy lại khi
-  // dữ liệu thật đổi, không chạy theo từng ký tự gõ vào.
+  // `useWorkspace()` trả đúng một object cho tới lần ghi tiếp theo, nên memo chỉ chạy lại khi dữ liệu thật
+  // đổi, không chạy theo từng ký tự gõ vào.
   const entries = useMemo(() => searchEntriesFromWorkspace(workspace), [workspace]);
   const { groups, hits } = useSearchGroups(query, entries);
   return {
@@ -135,28 +121,22 @@ export function useDemoSearchResults(query: string): SearchResultsData {
 }
 
 /**
- * Kết quả tìm kiếm ở **chế độ configured**: bốn query theo cổng `searchQueryGates` (chưa mở hộp
- * thoại → không nguồn nào tải; chưa kết nối Drive → chỉ bỏ nhóm Tài liệu), lọc trong bộ nhớ.
- *
- * Dùng `useViewer()` nên component gọi hook này phải nằm trong `<Suspense>`.
+ * Kết quả tìm kiếm ở chế độ configured: bốn query theo cổng `searchQueryGates` (chưa mở hộp thoại → không
+ * nguồn nào tải; chưa kết nối Drive → chỉ bỏ nhóm Tài liệu), lọc trong bộ nhớ.
  */
 export function useApiSearchResults(query: string, { open }: { open: boolean }): SearchResultsData {
   const { isDemo, driveConnected } = useViewer();
   const gates = searchQueryGates({ isDemo, open, driveConnected });
-  // Cặp **cờ ↔ options** do `searchQueryPlan` nối (hàm thuần, có test), nên ở đây không còn chỗ
-  // nào viết tay `enabled` (phát hiện review R2 của T023).
-  // Nhưng cặp **dòng `useQuery` ↔ nguồn** ngay dưới thì ESLint và `tsc` không giữ: đổi chỗ
-  // `plan.projects` ↔ `plan.spaces` vẫn biên dịch được (cùng kiểu `NamedOption[]`) và cả bộ test
-  // node vẫn xanh (đột biến M1 của T024). Thứ giữ nó là `use-search-data.hook.test.tsx`, ca "mỗi nguồn
-  // ra đúng nhóm của nó" — sửa bốn dòng này thì chạy project `jsdom` trước khi tin.
+  // Cặp cờ ↔ options do `searchQueryPlan` nối (hàm thuần, có test), nên ở đây không còn chỗ nào viết tay
+  // `enabled`.
   const plan = searchQueryPlan(gates);
   const tasks = useQuery(plan.tasks);
   const projects = useQuery(plan.projects);
   const spaces = useQuery(plan.spaces);
   const files = useQuery(plan.files);
-  // Ngắt kết nối Drive thì **bỏ hẳn** dữ liệu file, không chỉ tắt query: `useQuery` vẫn trả bản
-  // trong cache sau khi `enabled` thành `false` (cho tới hết `gcTime`), nên nếu không lọc ở đây thì
-  // nhóm Tài liệu vừa hiện lời mời kết nối vừa liệt kê tên file cũ, và Enter vẫn mở được chúng.
+  // Ngắt kết nối Drive thì bỏ hẳn dữ liệu file, không chỉ tắt query: `useQuery` vẫn trả bản trong cache sau
+  // khi `enabled` thành `false` (cho tới hết `gcTime`), nên nếu không lọc ở đây thì nhóm Tài liệu vừa hiện
+  // lời mời kết nối vừa liệt kê tên file cũ, và Enter vẫn mở được chúng.
   const entries = useMemo(
     () =>
       searchEntriesFromApi({
@@ -169,8 +149,6 @@ export function useApiSearchResults(query: string, { open }: { open: boolean }):
   );
   const { groups, hits } = useSearchGroups(query, entries);
   const queries = searchQueryStates(gates, { tasks, projects, spaces, files });
-  // Thử lại **chỉ** các nguồn đang bật: `refetch()` không xét `enabled`, gọi thẳng là gửi request
-  // ở chế độ demo / lúc hộp thoại đã đóng.
   const retry = () => {
     if (gates.tasks) void tasks.refetch();
     if (gates.projects) void projects.refetch();

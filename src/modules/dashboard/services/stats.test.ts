@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Activity, Task } from "@/shared/types/types";
+import type { Activity, Task } from "@/shared/types";
 import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
@@ -9,9 +9,8 @@ import {
   summaryFromCounts,
 } from "./stats";
 
-// Ghim bất biến mà thẻ "Hoạt động của tôi" dựa vào: `completionWindowStart` phải trả đúng ngày đầu
-// cửa sổ mà `completionsByDay` vẽ. Thẻ dùng chính hàm này để biết trần hoạt động có cắt mất đầu
-// cửa sổ hay không, nên hai bên lệch nhau là cảnh báo sai mà không có gì báo.
+// Ghim bất biến mà thẻ "Hoạt động của tôi" dựa vào: `completionWindowStart` phải trả đúng ngày đầu cửa sổ mà
+// `completionsByDay` vẽ.
 
 const TODAY = "2026-12-01";
 
@@ -40,13 +39,13 @@ function done(id: string, createdAt: string, entityId: string | null = id): Acti
   return { id: `a-${id}-${createdAt}`, type: "task_done", entityId, message: "Hoàn thành", createdAt };
 }
 
-describe("completionsByDayFromDoneIds (T088)", () => {
+describe("completionsByDayFromDoneIds", () => {
   const activities = [
     done("t1", "2026-12-01T09:00:00"),
     done("t2", "2026-12-01T10:00:00"),
-    done("t1", "2026-12-01T11:00:00"), // cùng việc, cùng ngày: chỉ tính một lần
-    done("t3", "2026-11-30T09:00:00"), // đã mở lại (không còn DONE): bỏ
-    done("legacy", "2026-11-29T09:00:00", null), // không gắn việc: tính nguyên
+    done("t1", "2026-12-01T11:00:00"),
+    done("t3", "2026-11-30T09:00:00"),
+    done("legacy", "2026-11-29T09:00:00", null),
   ];
 
   it("chỉ tính việc còn nằm trong tập DONE, mỗi việc một lần mỗi ngày, bản ghi không gắn việc vẫn tính", () => {
@@ -69,7 +68,7 @@ describe("completionsByDayFromDoneIds (T088)", () => {
   });
 });
 
-describe("summaryFromCounts (T088)", () => {
+describe("summaryFromCounts", () => {
   it("thêm phần trăm làm tròn, giữ nguyên các số đếm và không mang trường lạ", () => {
     const summary = summaryFromCounts({ total: 3, done: 1, todo: 1, inProgress: 1, overdue: 1, recentDoneTaskIds: ["x"] } as never);
     expect(summary).toEqual({ total: 3, done: 1, todo: 1, inProgress: 1, overdue: 1, percent: 33 });

@@ -1,7 +1,7 @@
 import "server-only";
 
-// Phạm vi nạp như `drive-provision.ts`: chỉ `import type` từ googleapis; `./client` và `googleapis`
-// chỉ được import động trong `defaultDeps.getDrive`, sau khi đã thấy scope `drive.file`.
+// Phạm vi nạp như `drive-provision.ts`: chỉ `import type` từ googleapis; `./client` và `googleapis` chỉ được
+// import động trong `defaultDeps.getDrive`, sau khi đã thấy scope `drive.file`.
 import { runWithDeadline } from "./deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "./drive-errors";
 import { ensureRootFolder, type DriveFilesClient, type DriveRequestOptions } from "./drive-folders";
@@ -14,8 +14,8 @@ const RESTORED_FOLDER_FIELDS = "id,trashed,parents";
 const REPARENT_FIELDS = "id";
 
 /**
- * Thư mục cha đúng của thư mục vừa khôi phục (T085): thư mục gốc "Taskeo" của app (tìm, chưa có thì tạo)
- * cho thư mục không gian, hoặc một thư mục cụ thể (thư mục không gian) cho thư mục dự án.
+ * Thư mục cha đúng của thư mục vừa khôi phục: thư mục gốc "Taskeo" của app (tìm, chưa có thì tạo) cho thư mục
+ * không gian, hoặc một thư mục cụ thể (thư mục không gian) cho thư mục dự án.
  */
 export type ExpectedParent = { kind: "root" } | { kind: "folder"; id: string };
 
@@ -26,19 +26,8 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
- * Bảo đảm thư mục Drive `folderId` dùng được để ghi vào (T036):
- *
- * - `files.get(fields: "id,trashed")`: không nằm trong thùng rác → `"ok"`, không gọi `update`.
- * - Trong thùng rác → `files.update { trashed: false }` (xin lại `id,trashed`) → `"ok"`. Thư mục
- *   con bị trash theo cha cũng khôi phục được: Drive chuyển nó ra gốc "Drive của tôi" (nằm ngoài
- *   "Taskeo"), giữ id (kiểm tay T043). Có `expectedParent` (T085) thì sau khi khôi phục đưa nó về lại đúng
- *   thư mục cha (`addParents` / `removeParents`); đưa về không được → lỗi lan ra như mọi lỗi Drive (nơi gọi
- *   fail-open dùng id cũ, thư mục vẫn dùng được, chỉ nằm sai chỗ). Phòng hờ (chưa gặp thật): phản hồi vẫn `trashed: true` →
- *   `"gone"` để nơi gọi tạo thư mục mới thay vì ghi vào thùng rác.
- * - `get` trả 404 → `"gone"`. Chỉ 404: 403 (rate limit / quyền) không đủ để kết luận thư mục mất,
- *   nên lan ra như mọi lỗi khác (kể cả lỗi của `update`) cho nơi gọi xử lý.
- *
- * `signal` đã huỷ → ném trước khi gọi Drive; huỷ giữa chừng → không gọi `update`.
+ * Bảo đảm thư mục Drive `folderId` dùng được để ghi vào: - `files.get(fields: "id,trashed")`: không nằm trong
+ * thùng rác → `"ok"`, không gọi `update`.
  */
 export async function ensureDriveFolderUsable(
   drive: DriveFilesClient,
@@ -55,8 +44,8 @@ function expectedParentId(drive: DriveFilesClient, expected: ExpectedParent, sig
 }
 
 /**
- * Thư mục vừa khôi phục: nếu `parents` chưa có thư mục cha đúng thì chuyển nó vào đó và bỏ các cha cũ
- * (thường là gốc "Drive của tôi" mà Drive đã đặt). Đã có cha đúng → không gọi `update`.
+ * Thư mục vừa khôi phục: nếu `parents` chưa có thư mục cha đúng thì chuyển nó vào đó và bỏ các cha cũ (thường
+ * là gốc "Drive của tôi" mà Drive đã đặt).
  */
 async function reparentRestored(
   drive: DriveFilesClient,
@@ -113,26 +102,17 @@ async function ensureUsable(
 }
 
 /**
- * `ok`: dùng được (còn sống hoặc vừa khôi phục, kể cả thư mục con bị trash theo cha: Drive chuyển
- * nó ra gốc "Drive của tôi") · `gone`: 404, hoặc (phòng hờ, chưa gặp thật) khôi phục xong vẫn
- * `trashed: true` · `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi ·
- * `error`: lỗi khác hoặc quá hạn (chưa biết thư mục có đang trong thùng rác không) ·
- * `restore_failed`: **biết** thư mục đang trong thùng rác nhưng khôi phục (`update`) lỗi / quá hạn, nên
- * ghi file vào nó sẽ thành file vô hình (T126).
+ * `ok`: dùng được (còn sống hoặc vừa khôi phục, kể cả thư mục con bị trash theo cha: Drive chuyển nó ra gốc
+ * "Drive của tôi") · `gone`: 404, hoặc (phòng hờ, chưa gặp thật) khôi phục xong vẫn `trashed: true` ·
+ * `not_connected`: chưa có scope `drive.file` / chưa kết nối / token bị thu hồi · `error`: lỗi khác hoặc quá
+ * hạn (chưa biết thư mục có đang trong thùng rác không) · `restore_failed`: biết thư mục đang trong thùng rác
+ * nhưng khôi phục (`update`) lỗi / quá hạn, nên ghi file vào nó sẽ thành file vô hình.
  */
-export type FolderUsability = "ok" | "gone" | "not_connected" | "error" | "restore_failed";
+type FolderUsability = "ok" | "gone" | "not_connected" | "error" | "restore_failed";
 
 /**
- * Bọc `ensureDriveFolderUsable` theo user, best-effort như `drive-provision.ts`:
- *
- * - Chưa có scope `drive.file` → `"not_connected"`, không gọi `getDrive` (không nạp `googleapis`).
- * - Cả chuỗi chạy trong hạn tổng `DRIVE_TOTAL_TIMEOUT_MS` (hoặc `deps.totalTimeoutMs`); hết hạn thì
- *   huỷ request đang bay.
- * - Chưa kết nối / thiếu scope / token bị thu hồi → `"not_connected"`, không log.
- * - Lỗi khác / quá hạn → `"error"` và log đúng một dòng `{ userId, step, ...driveErrorLogFields }`
- *   (`step`: `"get"`, `"untrash"` hoặc `"reparent"`); riêng lỗi ở bước `"untrash"` → `"restore_failed"`. Không log `message` / URL / header / token / id thư mục.
- *
- * Không bao giờ ném.
+ * Bọc `ensureDriveFolderUsable` theo user, best-effort như `drive-provision.ts`: - Chưa có scope `drive.file`
+ * → `"not_connected"`, không gọi `getDrive` (không nạp `googleapis`).
  */
 export async function checkDriveFolderUsable(
   userId: string,
@@ -140,7 +120,6 @@ export async function checkDriveFolderUsable(
   deps: DriveProvisionDeps = defaultDeps,
   expectedParent?: ExpectedParent,
 ): Promise<FolderUsability> {
-  // Object thay cho biến `let`: các closure gán `phase.step`, còn TypeScript không thu hẹp kiểu thành "get".
   const phase: { step: "get" | "untrash" | "reparent" } = { step: "get" };
   const outcome = await runWithDeadline<FolderUsability>(
     async (signal) => {

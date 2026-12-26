@@ -114,12 +114,11 @@ describe("ensureDriveFolderUsable", () => {
     expect(options).toEqual({ signal });
   });
 
-  describe("expectedParent (T085)", () => {
+  describe("expectedParent", () => {
     const ROOT = "root-folder-id-001";
     const SPACE_FOLDER = "space-folder-id-01";
     const MY_DRIVE = "my-drive-root-id01";
 
-    /** Drive giả: `get` trả thư mục trong thùng rác; lần `update` đầu (khôi phục) trả `parents`; `list` trả gốc Taskeo. */
     function trashedDrive(restoredParents: string[] | undefined) {
       const fake = fakeDrive(
         async () => ({ data: { id: FOLDER, trashed: true } }),

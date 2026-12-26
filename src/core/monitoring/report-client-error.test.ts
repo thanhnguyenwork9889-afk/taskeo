@@ -48,7 +48,6 @@ describe("reportBoundaryError", () => {
     ]);
   });
 
-  /** Tag sai mẫu bị bộ lọc bỏ âm thầm. */
   it.each(["app-error", "global-error"] as const)("sets tags that survive the event filter for %s", (boundary) => {
     reportBoundaryError(Object.assign(new Error("x"), { digest: "1234567890" }), boundary);
 

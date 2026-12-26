@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTaskCalendarModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return {
@@ -64,10 +63,6 @@ function expectNoServerCall(): void {
   expect(mocks.disableTaskCalendar).not.toHaveBeenCalled();
 }
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/tasks/services/server/task-calendar")` chạy lại nếu
- * route import `@/modules/tasks/services/server/task-calendar`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<RouteModule> {
   vi.resetModules();
   vi.doMock("@/modules/tasks/services/server/task-calendar", serverTaskCalendarModule);

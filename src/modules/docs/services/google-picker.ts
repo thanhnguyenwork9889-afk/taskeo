@@ -1,8 +1,8 @@
 import { DOC_KIND_MIME, docKindFromMime, DRIVE_FILE_UNNAMED } from "@/shared/utils/drive-files";
-import type { DocKind, PickerTokenResponse } from "@/shared/types/types";
-import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas/validation";
+import type { DocKind, PickerTokenResponse } from "@/shared/types";
+import { DRIVE_FILE_ID_PATTERN } from "@/shared/schemas";
 
-// Nạp và mở Google Picker (T018). Hàm thuần + kiểu tối thiểu viết tay cho `gapi` / `google.picker`
+// Nạp và mở Google Picker.
 // (không thêm @types); `document` / `gapi` truyền vào để test không cần jsdom.
 
 /** Script Google API client; chỉ nạp khi người dùng bấm "Chọn từ Google Drive". */
@@ -137,8 +137,8 @@ async function loadOnce<S extends ScriptElementLike>(deps: LoadPickerScriptDeps<
 }
 
 /**
- * Nạp `api.js` (nếu `gapi` chưa có) đúng một lần rồi `gapi.load("picker")`. Gọi đồng thời dùng chung một
- * promise. Lỗi / quá hạn → `PickerLoadError` (`script_load_failed`), xoá ghi nhớ và gỡ script để thử lại được.
+ * Nạp `api.js` (nếu `gapi` chưa có) đúng một lần rồi `gapi.load("picker")`. Lỗi / quá hạn → `PickerLoadError`
+ * (`script_load_failed`), xoá ghi nhớ và gỡ script để thử lại được.
  */
 export function loadPickerScript<S extends ScriptElementLike>(deps: LoadPickerScriptDeps<S>): Promise<void> {
   const { doc, timeoutMs = PICKER_LOAD_TIMEOUT_MS, cache = moduleCache } = deps;
@@ -163,7 +163,7 @@ export interface PickerOptions {
   locale: string;
 }
 
-/** Token từ `GET /api/drive/picker-token` → cấu hình Picker. Không sửa `token`. */
+/** Token từ `GET /api/drive/picker-token` → cấu hình Picker. */
 export function buildPickerOptions(token: PickerTokenResponse): PickerOptions {
   return {
     oauthToken: token.accessToken,
@@ -225,8 +225,8 @@ function parsePickedDoc(docs: unknown): PickerResult {
 }
 
 /**
- * Dữ liệu callback Picker (khoá chuỗi `action`, `docs[0].id/name/mimeType`) → kết quả. `picked` sai
- * (không có file, ID sai mẫu, không phải Docs / Sheets / Slides) → `invalid`; `loaded` / lạ → `ignore`.
+ * Dữ liệu callback Picker (khoá chuỗi `action`, `docs[0].id/name/mimeType`) → kết quả. `picked` sai (không có
+ * file, ID sai mẫu, không phải Docs / Sheets / Slides) → `invalid`; `loaded` / lạ → `ignore`.
  */
 export function parsePickerResult(data: unknown): PickerResult {
   if (!isRecord(data)) return { type: "ignore" };

@@ -3,16 +3,6 @@ import { ApiEnvelopeError } from "@/core/http/api-envelope";
 import type { SearchQueryGates } from "@/modules/search/services/search-query";
 import { searchQueryStates, type SearchQuerySnapshot, type SearchQuerySnapshots } from "./use-search-data";
 
-// `use-search-data.ts` là hook React nên file này (project `node`, `environment: "node"`) chỉ kiểm
-// mảnh **thuần** của nó: ánh xạ bốn `useQuery` sang `SearchQueryStates` theo `SearchGroupId`. Phần
-// nối dây và phần chạy thật của hook nằm ở `use-search-data.hook.test.tsx` (project `jsdom`, T024).
-// Hậu tố `.hook` ở tên file kia là **bắt buộc**, không phải trang trí: trùng tên gốc với file này
-// thì `tsc` loại bản `.tsx` **im lặng** (thứ tự ưu tiên đuôi file) và nó không được kiểm kiểu nữa.
-// Mảnh thuần ở đây vẫn đáng kiểm riêng vì hai chỗ dễ sai âm thầm:
-//   - tên nguồn (`files`) khác tên nhóm (`doc`) → đổi chỗ hai cờ là bug không ai thấy;
-//   - `hasData` phải là `data !== undefined`, nên **mảng rỗng vẫn là "đã có dữ liệu"** (nếu không
-//     thì tải xong mà 0 kết quả sẽ kẹt ở "đang tải" thay vì "không có kết quả").
-
 const PENDING: SearchQuerySnapshot = { status: "pending", error: null, data: undefined };
 
 function snapshots(override: Partial<SearchQuerySnapshots> = {}): SearchQuerySnapshots {
@@ -44,7 +34,7 @@ describe("searchQueryStates", () => {
     expect(states.doc.hasData).toBe(false);
   });
 
-  it("`isFetching` của đúng nguồn thành `fetching` của đúng nhóm (T129 F2)", () => {
+  it("`isFetching` của đúng nguồn thành `fetching` của đúng nhóm", () => {
     const states = searchQueryStates(
       gates(),
       snapshots({ files: { status: "success", error: null, data: [], isFetching: true } }),

@@ -16,8 +16,6 @@ import { API_READ_TIMEOUT_MESSAGE, API_TIMEOUT_CODE } from "@/shared/constants/t
 
 const SUCCESS: SearchQueryState = { enabled: true, status: "success", error: null, hasData: true };
 const PENDING: SearchQueryState = { enabled: true, status: "pending", error: null, hasData: false };
-/** Query bị cổng `searchQueryGates` tắt (demo, hộp thoại chưa mở, chưa kết nối Drive). */
-/** Đã có dữ liệu nhưng đang refetch nền (T129 F2). */
 const REFETCHING: SearchQueryState = { enabled: true, status: "success", error: null, hasData: true, fetching: true };
 const OFF: SearchQueryState = { enabled: false, status: "pending", error: null, hasData: false };
 
@@ -94,7 +92,7 @@ describe("searchDialogState", () => {
     expect(searchDialogState({ ...BASE, ...override })).toBe(expected);
   });
 
-  // Ca quan trọng nhất của quyết định D5: một nguồn hỏng **không** được xoá sạch cả hộp thoại.
+  // Ca quan trọng nhất của quyết định D5: một nguồn hỏng không được xoá sạch cả hộp thoại.
   it("một query lỗi mà query khác có dữ liệu → vẫn results", () => {
     const input: SearchDialogStateInput = {
       query: "họp",
@@ -113,7 +111,7 @@ describe("searchDialogState", () => {
     expect(searchDialogState(input)).toBe("loading");
   });
 
-  it("refetch nền chưa khớp gì → loading, không nói 'không có kết quả' (T129 F2)", () => {
+  it("refetch nền chưa khớp gì → loading, không nói 'không có kết quả'", () => {
     const input = { ...BASE, queries: queries({ doc: REFETCHING }), resultCount: 0 };
     expect(searchDialogState(input)).toBe("loading");
   });
@@ -192,8 +190,6 @@ describe("pickSearchError", () => {
     expect(pickSearchError(queries({ task: { enabled: true, status: "success", error: SERVER, hasData: true } }))).toBeUndefined();
   });
 
-  // 403 `drive_not_connected` là lời mời kết nối (xem `searchDocsGroupState`), không phải lỗi để
-  // hiện trong khối lỗi chung của hộp thoại.
   it("403 drive_not_connected không bao giờ được đem ra hiển thị", () => {
     expect(pickSearchError(queries({ doc: errored(NOT_CONNECTED) }))).toBeUndefined();
     expect(pickSearchError(queries({ task: errored(SERVER), doc: errored(NOT_CONNECTED) }))).toBe(SERVER);
@@ -296,7 +292,7 @@ describe("moveSelection", () => {
   });
 });
 
-describe("searchErrorInfo · quá hạn (T066)", () => {
+describe("searchErrorInfo · quá hạn", () => {
   it("quá hạn → nói máy chủ phản hồi quá lâu, thử lại được, không báo sai định dạng", () => {
     const info = searchErrorInfo(new ApiEnvelopeError(API_READ_TIMEOUT_MESSAGE, 0, API_TIMEOUT_CODE));
     expect(info).toEqual({ message: "Máy chủ phản hồi quá lâu. Hãy thử lại sau giây lát.", canRetry: true });

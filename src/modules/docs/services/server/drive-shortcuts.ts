@@ -51,22 +51,8 @@ export class DriveShortcutMissingIdError extends Error {
 }
 
 /**
- * Gắn file Google Docs / Sheets / Slides có sẵn (user chọn qua Google Picker) vào thư mục
- * `parentId` bằng một lối tắt Drive, trả lối tắt vừa tạo (chỉ các trường `DRIVE_SHORTCUT_CREATE_FIELDS`).
- * Một hạn tổng 10 s, theo thứ tự:
- *
- * 1. Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
- * 2. `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
- * 3. Đích 404 / 403 do quyền, đã vào thùng rác hoặc không phải 3 loại Google → `invalid_target`
- *    (403 do rate limit / hạn mức → `error`, xem `checkTarget`).
- * 4. Đích đã nằm trong thư mục, hoặc đã có lối tắt tới nó trong thư mục → `already_attached`
- *    (tìm lối tắt theo `targetId` rồi lọc `parents` trong code, tối đa `SHORTCUT_LOOKUP_PAGE_SIZE`).
- * 5. Tạo lối tắt (gắn `appProperties.taskeoTargetKind` để lọc theo loại); thiếu `id` → `error`.
- *    Hạn của bước gắn (10 s) hoặc hạn tổng của request còn dưới `MIN_CREATE_FILE_BUDGET_MS` → `error`, không gọi tạo.
- *
- * Lỗi khác hoặc quá hạn → `error`, log đúng một dòng gồm `userId`, tên lỗi đã phân loại, mã HTTP,
- * `reason` nếu thuộc danh sách cố định, `step` (`get` / `lookup` / `create`) nếu lỗi ở bước gọi Drive (không token / URL / header / message / tên file). Không bao giờ ném. Kiểm-rồi-tạo không nguyên tử: hai
- * request đồng thời có thể tạo hai lối tắt.
+ * Gắn file Google Docs / Sheets / Slides có sẵn (user chọn qua Google Picker) vào thư mục `parentId` bằng một
+ * lối tắt Drive, trả lối tắt vừa tạo (chỉ các trường `DRIVE_SHORTCUT_CREATE_FIELDS`).
  */
 export async function attachDriveShortcut(
   userId: string,
@@ -91,7 +77,6 @@ export async function attachDriveShortcut(
       signal.throwIfAborted();
 
       step = "lookup";
-      // Drive trả 400 nếu gộp `shortcutDetails.targetId` với `in parents` trong `q`: lọc thư mục ở đây.
       const existing = await drive.files.list(
         {
           q: buildShortcutLookupQuery(targetId),
@@ -153,20 +138,8 @@ export interface DriveUnlinkInput {
 }
 
 /**
- * Bỏ gắn (T035): chuyển lối tắt `fileId` vào thùng rác Drive (`trashed: true`, không xoá vĩnh viễn;
- * file đích không đổi). Một hạn tổng 10 s, theo thứ tự:
- *
- * 1. Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
- * 2. `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.
- * 3. `files.get` với `DRIVE_UNLINK_FIELDS` (bước `get`): 404 / 403 không phải rate limit → `not_found`,
- *    không log. Không phải lối tắt, đã vào thùng rác hoặc không có cha nào trong `allowedParentIds`
- *    → `not_found` (`isUnlinkableShortcut`). Mọi nhánh `not_found` không gọi `update`.
- * 4. `files.update` `{ trashed: true }` (bước `update`): 404 / 403 không phải rate limit (lối tắt
- *    biến mất hoặc mất quyền giữa get và update) → `not_found`, không log, như bước `get`.
- *
- * Lỗi khác (kể cả 403 rate limit ở `get` hay `update`) hoặc quá hạn → `error`, log đúng một dòng gồm
- * `userId`, tên lỗi đã phân loại, mã HTTP, `reason` nếu thuộc danh sách cố định, `step` nếu lỗi ở
- * bước gọi Drive (không token / URL / header / message / tên file / id file). Không bao giờ ném.
+ * Bỏ gắn: chuyển lối tắt `fileId` vào thùng rác Drive (`trashed: true`, không xoá vĩnh viễn; file đích không
+ * đổi).
  */
 export async function unlinkDriveShortcut(
   userId: string,
@@ -196,7 +169,6 @@ export async function unlinkDriveShortcut(
       try {
         await drive.files.update({ fileId, requestBody: { trashed: true }, fields: "id" }, { signal });
       } catch (error) {
-        // Lối tắt biến mất / mất quyền giữa get và update: cùng luật với bước get.
         if (isDriveFileUnavailable(error)) return { status: "not_found" };
         throw error;
       }

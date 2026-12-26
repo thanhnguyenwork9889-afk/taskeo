@@ -24,21 +24,8 @@ export const TARGET_CHECK_TIMEOUT_MS = 5_000;
 export type ShortcutTargetState = "ok" | "missing" | "unknown";
 
 /**
- * Kiểm file đích của nhiều lối tắt (T035). Trả Map đủ mọi id (đã bỏ trùng) → trạng thái:
- *
- * - Danh sách rỗng → Map rỗng, không kiểm scope, không gọi Drive.
- * - Chưa có scope / chưa kết nối / token bị thu hồi → mọi id `unknown`, không log.
- * - Còn lại: `getDrive` một lần, rồi `files.get` `DRIVE_TARGET_STATE_FIELDS` từng id, tối đa
- *   `TARGET_CHECK_CONCURRENCY` request cùng lúc, cả lần kiểm trong `TARGET_CHECK_TIMEOUT_MS`.
- *   `trashed: true` / 404 / 403 không phải rate limit → `missing`; còn đọc được → `ok`;
- *   403 rate limit / lỗi khác → `unknown`. Hết hạn → huỷ request đang bay, id chưa xong → `unknown`.
- *
- * Có lỗi bất thường (lỗi từng id, lỗi chung hoặc quá hạn) thì log đúng một dòng: số id `unknown` và
- * trường an toàn của lỗi đầu tiên (không token / URL / tên file / id). Riêng khi có đích trả 403
- * (vẫn `missing`), log thêm đúng một dòng `{ userId, forbidden: n }` (chỉ số lượng): sai appId Google
- * Picker / OAuth client làm mọi đích 403, dòng này giúp phân biệt với file bị xoá thật (404 /
- * thùng rác không log). Client bỏ request → id chưa xong là `unknown`, không log vì việc bỏ.
- * Không bao giờ ném.
+ * Kiểm file đích của nhiều lối tắt. `trashed: true` / 404 / 403 không phải rate limit → `missing`; còn đọc
+ * được → `ok`; 403 rate limit / lỗi khác → `unknown`.
  */
 export async function checkShortcutTargets(
   userId: string,

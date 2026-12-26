@@ -4,21 +4,21 @@ import { checkDriveFolderUsable, type ExpectedParent } from "@/core/google/drive
 import { provisionProjectFolder, provisionSpaceFolder } from "@/core/google/drive-provision";
 
 /**
- * Cấu hình log cho phần Drive: `prefix` đứng đầu thông điệp (ví dụ `"[projects]"`), `context` gộp
- * thêm vào object log (ví dụ `projectId` của dự án vừa tạo). Log luôn có `userId`, `spaceId`.
+ * Cấu hình log cho phần Drive: `prefix` đứng đầu thông điệp (ví dụ `"[projects]"`), `context` gộp thêm vào
+ * object log (ví dụ `projectId` của dự án vừa tạo).
  */
-export interface DriveFolderLog {
+interface DriveFolderLog {
   prefix: string;
   context?: Record<string, string>;
 }
 
-export interface SpaceFolderTarget {
+interface SpaceFolderTarget {
   id: string;
   name: string;
   driveFolderId: string | null;
 }
 
-export interface ProjectFolderTarget {
+interface ProjectFolderTarget {
   id: string;
   name: string;
   driveFolderId: string | null;
@@ -32,9 +32,8 @@ function logDriveDbError(message: string, logContext: LogContext, error: unknown
 }
 
 /**
- * Chạy một lệnh ghi id thư mục Drive best-effort: lỗi chỉ log an toàn
- * (`"<prefix> Không lưu được driveFolderId"`), không ném. Trả số dòng đã ghi (`count` của `updateMany`),
- * hoặc `null` khi lỗi.
+ * Chạy một lệnh ghi id thư mục Drive best-effort: lỗi chỉ log an toàn (`"<prefix> Không lưu được
+ * driveFolderId"`), không ném.
  */
 export async function saveDriveFolderId(
   write: () => Promise<{ count: number }>,
@@ -49,11 +48,7 @@ export async function saveDriveFolderId(
   }
 }
 
-/**
- * Đọc lại id đã lưu; lỗi → log an toàn, `null`. `goneId` (id cũ vừa kiểm là `"gone"`): đọc lại vẫn
- * ra đúng id đó nghĩa là bước xoá id cũ đã lỗi (ghi có điều kiện không khớp) → `null`, không trả
- * về thư mục đã biết là mất.
- */
+/** Đọc lại id đã lưu; lỗi → log an toàn, `null`. */
 async function rereadDriveFolderId(
   read: () => Promise<{ driveFolderId: string | null } | null>,
   message: string,
@@ -72,15 +67,6 @@ async function rereadDriveFolderId(
 /** Kết quả kiểm thư mục đã lưu cho `ensure*FolderId`: dùng id cũ, tạo bù, hay dừng (`null`). */
 type StoredFolderVerdict = "use" | "recreate" | "stop";
 
-/**
- * Kiểm id thư mục đã lưu (T036) qua `checkDriveFolderUsable` (không ném):
- * - `"gone"` (404 / phòng hờ: khôi phục xong vẫn trong thùng rác) → `"recreate"`: xoá id cũ rồi tạo thư mục mới.
- * - `"restore_failed"` (thư mục đang trong thùng rác, khôi phục lỗi 5xx / quá hạn; T126) → `"stop"`: dùng id cũ
- *   thì file ghi vào sẽ vô hình, tạo thư mục mới thì bỏ rơi thư mục cũ; nơi gọi trả `null` (người dùng thử lại).
- * - Còn lại → `"use"` như trước T036: `"ok"` (còn sống / vừa khôi phục), `"not_connected"` (chưa có scope, không
- *   gọi Google) và `"error"` (lỗi ở bước đọc trạng thái, 5xx / quá hạn / rate limit thoáng qua, đã log) —
- *   fail-open, để lỗi tạm thời không làm mất thư mục hay biến lệnh ghi thành 502.
- */
 async function checkStoredFolder(userId: string, folderId: string, expectedParent: ExpectedParent): Promise<StoredFolderVerdict> {
   const usability = await checkDriveFolderUsable(userId, folderId, undefined, expectedParent);
   if (usability === "gone") return "recreate";
@@ -88,20 +74,8 @@ async function checkStoredFolder(userId: string, folderId: string, expectedParen
 }
 
 /**
- * Id thư mục Drive của không gian.
- *
- * - Đã có id → kiểm thư mục (`checkStoredFolder`): chưa mất (kể cả lỗi khi đọc trạng thái) → id cũ; đang trong thùng rác mà khôi phục lỗi → `null`; mất →
- *   xoá id cũ **có điều kiện** (`driveFolderId: <id cũ>`, không xoá id mà request khác vừa ghi).
- *   Xoá được đúng một dòng → đi tiếp đường tạo bù bên dưới. Không xoá được (0 dòng: request khác đã đổi id
- *   trước; hoặc lỗi DB) → **không tạo thư mục** (sẽ thành thư mục mồ côi) mà đọc lại id đang lưu: id của
- *   request kia, hoặc `null` nếu vẫn là id cũ đã mất.
- * - Chưa có (hoặc vừa xoá) → tạo bù, ghi có điều kiện (`driveFolderId: null`, không đè id ghi đồng
- *   thời) rồi đọc lại id đã lưu: request thua cuộc đua dùng thư mục của request thắng (thư mục của
- *   nó thành thư mục rỗng mồ côi — chấp nhận), để thư mục con luôn nằm trong thư mục mà
- *   `Space.driveFolderId` trỏ tới.
- *
- * `null` khi không tạo được, đọc lại lỗi / vẫn ra id đã mất hoặc không gian đã bị xoá. Không bao
- * giờ ném.
+ * Id thư mục Drive của không gian. - Đã có id → kiểm thư mục (`checkStoredFolder`): chưa mất (kể cả lỗi khi
+ * đọc trạng thái) → id cũ; đang trong thùng rác mà khôi phục lỗi → `null`.
  */
 export async function ensureSpaceFolderId(
   userId: string,
@@ -155,20 +129,7 @@ function rereadSpaceFolderId(
 }
 
 /**
- * Id thư mục Drive của dự án (nằm trong thư mục không gian). Luôn bảo đảm thư mục không gian
- * **trước** qua `ensureSpaceFolderId` (kiểm / khôi phục / tạo bù; khôi phục thư mục cha cũng kéo
- * thư mục con ra khỏi thùng rác) — `null` thì dừng, không kiểm thư mục dự án. Ngoại lệ: kiểm thư mục
- * không gian lỗi (fail-open → id cũ) mà nó vẫn trong thùng rác thì bước dưới khôi phục riêng thư
- * mục dự án → Drive đưa nó ra gốc "Drive của tôi" (ngoài "Taskeo"), id giữ nguyên.
- *
- * - Dự án đã có id → kiểm cùng quy tắc như không gian: chưa mất (kể cả lỗi khi kiểm) → id cũ; mất
- *   → xoá id cũ có điều kiện (`driveFolderId: <id cũ>`); xoá được đúng một dòng thì tạo bù, không thì
- *   không tạo (tránh thư mục mồ côi) mà đọc lại: id request khác vừa ghi, hoặc `null` nếu vẫn là id cũ.
- * - Tạo bù: tạo thư mục dự án trong thư mục không gian vừa bảo đảm, ghi có điều kiện rồi đọc lại —
- *   cùng cách xử lý cuộc đua như không gian.
- *
- * `project` phải thuộc `space` (nơi gọi đã kiểm). `null` khi bất kỳ bước nào không thành; không
- * bao giờ ném.
+ * Id thư mục Drive của dự án (nằm trong thư mục không gian). `project` phải thuộc `space` (nơi gọi đã kiểm).
  */
 export async function ensureProjectFolderId(
   userId: string,

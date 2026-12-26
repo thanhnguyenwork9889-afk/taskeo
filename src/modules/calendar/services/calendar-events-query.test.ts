@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CalendarRangeEvent } from "@/shared/types/types";
+import type { CalendarRangeEvent } from "@/shared/types";
 import { shouldRetryCalendarEvents } from "./calendar-events-api";
 import {
   CALENDAR_RANGE_QUERY_KEY,
@@ -97,7 +97,6 @@ describe("calendarEventsQueryOptions", () => {
 
   it("view không nằm trong key: cùng from/to với hai cách xem ra cùng key (quyết định D9)", () => {
     // Cách xem chỉ đổi cách vẽ; cửa sổ đã nằm trong from/to nên tuần ⇄ tháng tự là hai key khác.
-    // Thừa `view` trong input (người gọi ở P12 có sẵn biến đó) cũng không được lọt vào key.
     const asWeek = calendarEventsQueryOptions({ ...BASE, view: "week" } as CalendarEventsQueryInput).queryKey;
     const asMonth = calendarEventsQueryOptions({ ...BASE, view: "month" } as CalendarEventsQueryInput).queryKey;
     expect(asMonth).toEqual(asWeek);

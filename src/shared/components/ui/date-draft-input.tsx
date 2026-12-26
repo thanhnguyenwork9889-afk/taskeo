@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import { dueDateDraftCommit } from "@/shared/utils/dates";
-import type { ISODate } from "@/shared/types/types";
+import type { ISODate } from "@/shared/types";
 
 type NativeProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue" | "onChange" | "onBlur">;
 
@@ -13,15 +13,10 @@ interface DateDraftInputProps extends NativeProps {
   onCommit: (value: ISODate | null) => Promise<boolean> | void;
 }
 
-/**
- * Ô `type="date"` có bản nháp (T029 · R1). Gõ năm bằng bàn phím cho `onChange` ra 0002 / 0020 / 0202:
- * chỉ gọi `onCommit` khi bản nháp là ngày đầy đủ, hợp lệ (`dueDateDraftCommit`), khác giá trị đang
- * lưu. Rời ô mà bản nháp vẫn dở thì trả về giá trị đang lưu (kể cả khi chưa có ngày: ô trống lại).
- */
+/** Ô `type="date"` có bản nháp. */
 export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps) {
   const [draft, setDraft] = useState(value ?? "");
   const [synced, setSynced] = useState(value);
-  // Giá trị đang lưu mới nhất, đọc được sau `await` (closure của lần render cũ đã cũ).
   const latest = useRef(value);
   useEffect(() => {
     latest.current = value;
@@ -32,7 +27,6 @@ export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps
     setDraft(value ?? "");
   }
 
-  // Giá trị đang gửi: rời ô ngay sau `onChange` (trước khi `value` kịp đổi) không gửi lại lần nữa.
   const inFlight = useRef<ISODate | null | undefined>(undefined);
 
   const commit = async (next: string, incomplete = false) => {
@@ -60,8 +54,8 @@ export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps
           void commit(next);
           return;
         }
-        // Ngày gõ dở: `value` là "" nên khi chưa có ngày đang lưu, `draft` cũng "" và React không
-        // chạm DOM — ô vẫn hiện ngày dở. Xoá phần dở trực tiếp trên DOM (R21).
+        // Ngày gõ dở: `value` là "" nên khi chưa có ngày đang lưu, `draft` cũng "" và React không chạm DOM —
+        // ô vẫn hiện ngày dở.
         if (validity.badInput) input.value = "";
         if (next !== (latest.current ?? "")) setDraft(latest.current ?? "");
       }}

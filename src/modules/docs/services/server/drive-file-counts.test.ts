@@ -43,7 +43,6 @@ function raw(id: string, parent: string, extra: Partial<RawDriveFile> = {}): Raw
   return { id, name: id, mimeType: DOC, modifiedTime: "2026-11-26T08:00:00.000Z", parents: [parent], ...extra };
 }
 
-/** Drive giả: `pagesByQuery(q)` là các trang file; có trang kế thì trả `nextPageToken`. */
 function makeDrive(pagesByQuery: (q: string) => RawDriveFile[][], delayMs = 0) {
   let inFlight = 0;
   let maxInFlight = 0;
@@ -91,7 +90,7 @@ describe("countDriveFiles — đếm", () => {
         raw("c", "f-p1"),
         raw("d", "f-s2"),
         raw("dup", "f-s2"),
-        raw("dup", "f-s2"), // trùng id → đếm một lần
+        raw("dup", "f-s2"),
         raw("noTime", "f-s1", { modifiedTime: null }),
         raw("odd", "f-s1", { mimeType: "image/png" }),
         raw("outside", "f-other"),
@@ -229,7 +228,6 @@ describe("countDriveFiles — quyền", () => {
 });
 
 describe("countDriveFiles — khối lỗi riêng lẻ", () => {
-  /** Hai khối: khối 1 = "big" + 39 không gian đệm, khối 2 = "tail" (project "tp" cùng khối). */
   function twoBlockSpaces(): SpaceRow[] {
     return [
       { id: "big", name: "Lớn", driveFolderId: "f-big", projects: [] },
@@ -308,7 +306,7 @@ describe("countDriveFiles — lỗi", () => {
   });
 });
 
-describe("request bị client bỏ (T066)", () => {
+describe("request bị client bỏ", () => {
   it("countDriveFiles: abort → drive_error, không log", async () => {
     const fake = makeDrive(() => [[]]);
     fake.list.mockReturnValue(new Promise<never>(() => {}));

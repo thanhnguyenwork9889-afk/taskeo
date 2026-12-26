@@ -1,4 +1,4 @@
-// Public API phía server của module docs. Client không import file này.
+// Public API phía server của module docs.
 import "server-only";
 
 export { attachFile, createFile, listFiles, unlinkFile } from "./services/server/drive-files";

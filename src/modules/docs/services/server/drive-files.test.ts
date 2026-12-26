@@ -7,7 +7,7 @@ import {
   toDriveFileName,
   type RawDriveFile,
 } from "@/shared/utils/drive-files";
-import { FILE_LIST_MAX } from "@/shared/schemas/validation";
+import { FILE_LIST_MAX } from "@/shared/schemas";
 import { runWithDeadline, withGoogleDeadline } from "@/core/google/deadline";
 
 const db = vi.hoisted(() => ({
@@ -23,7 +23,6 @@ vi.mock("@/modules/docs/services/server/google-drive-files", () => ({ listDriveF
 const checkShortcutTargets = vi.hoisted(() => vi.fn());
 const unlinkDriveShortcut = vi.hoisted(() => vi.fn());
 
-// Module thật nạp googleapis; test chỉ cần biết hàm mặc định có được gọi không.
 vi.mock("@/modules/docs/services/server/drive-shortcut-targets", () => ({ checkShortcutTargets }));
 vi.mock("@/modules/docs/services/server/drive-shortcuts", () => ({ attachDriveShortcut: vi.fn(), unlinkDriveShortcut }));
 vi.mock("@/core/google/drive-provision", () => ({
@@ -82,7 +81,6 @@ function raw(id: string, parent: string, modifiedTime: string, overrides: Partia
   };
 }
 
-/** Dữ liệu DB giả của user; các mock Prisma bên dưới đọc từ đây. */
 let fixture: SpaceRow[] = SPACES;
 
 beforeEach(() => {
@@ -183,7 +181,7 @@ describe("listFiles — không lọc (gần đây)", () => {
     expect(listDriveFiles.mock.calls[0][1][0]).not.toContain("in parents");
   });
 
-  it("before (T084): mỗi q thêm điều kiện modifiedTime, có phạm vi hay không", async () => {
+  it("before: mỗi q thêm điều kiện modifiedTime, có phạm vi hay không", async () => {
     const before = "2026-12-01T03:00:00.000Z";
     await listFiles(USER, { limit: 4, before });
     expect(listDriveFiles).toHaveBeenLastCalledWith(USER, [buildDriveFilesQuery({ modifiedBefore: before })], FILE_LIST_MAX);
@@ -427,10 +425,6 @@ describe("listFiles — kết quả Drive", () => {
   });
 });
 
-/**
- * `ensure*` giả như bản thật khi thư mục đã lưu còn dùng được: trả id đã lưu, chưa có → id mới.
- * Ca thùng rác / đã mất ghi đè bằng `mockResolvedValue`.
- */
 function passthroughEnsure(): Pick<CreateFileDeps, "ensureSpaceFolderId" | "ensureProjectFolderId"> {
   return {
     ensureSpaceFolderId: vi.fn<CreateFileDeps["ensureSpaceFolderId"]>(
@@ -616,7 +610,7 @@ describe("createFile", () => {
     expect(deps.createDriveFile).not.toHaveBeenCalled();
   });
 
-  it("thư mục không gian đã lưu nhưng đã mất → ensureSpaceFolderId tạo bù, file vào id mới (T036)", async () => {
+  it("thư mục không gian đã lưu nhưng đã mất → ensureSpaceFolderId tạo bù, file vào id mới", async () => {
     const deps = makeDeps({
       ensureSpaceFolderId: vi.fn().mockResolvedValue("f-recreated-space"),
       createDriveFile: driveOk({ parents: ["f-recreated-space"] }),
@@ -629,7 +623,7 @@ describe("createFile", () => {
     expect(result).toMatchObject({ ok: true, file: { spaceId: "s1", projectId: null } });
   });
 
-  it("thư mục dự án đã lưu nhưng đã mất → ensureProjectFolderId tạo bù, file vào id mới (T036)", async () => {
+  it("thư mục dự án đã lưu nhưng đã mất → ensureProjectFolderId tạo bù, file vào id mới", async () => {
     const deps = makeDeps({
       ensureProjectFolderId: vi.fn().mockResolvedValue("f-recreated-project"),
       createDriveFile: driveOk({ parents: ["f-recreated-project"] }),
@@ -904,7 +898,7 @@ describe("attachFile", () => {
     expect(deps.attachShortcut).not.toHaveBeenCalled();
   });
 
-  it("thư mục không gian đã lưu nhưng đã mất → tạo bù, gắn vào id mới (T036)", async () => {
+  it("thư mục không gian đã lưu nhưng đã mất → tạo bù, gắn vào id mới", async () => {
     const deps = makeDeps({
       ensureSpaceFolderId: vi.fn().mockResolvedValue("f-recreated-space"),
       attachShortcut: attachOk({ parents: ["f-recreated-space"] }),
@@ -917,7 +911,7 @@ describe("attachFile", () => {
     expect(result).toMatchObject({ ok: true, file: { spaceId: "s1", projectId: null, shortcut: true } });
   });
 
-  it("thư mục dự án đã lưu nhưng đã mất → tạo bù, gắn vào id mới (T036)", async () => {
+  it("thư mục dự án đã lưu nhưng đã mất → tạo bù, gắn vào id mới", async () => {
     const deps = makeDeps({
       ensureProjectFolderId: vi.fn().mockResolvedValue("f-recreated-project"),
       attachShortcut: attachOk({ parents: ["f-recreated-project"] }),
@@ -1002,7 +996,7 @@ describe("attachFile", () => {
   });
 });
 
-describe("listFiles — kiểm file đích của lối tắt (T035)", () => {
+describe("listFiles — kiểm file đích của lối tắt", () => {
   const T_OK = "targetOk000001";
   const T_MISSING = "targetMissing01";
   const T_UNKNOWN = "targetUnknown01";
@@ -1117,7 +1111,7 @@ describe("listFiles — kiểm file đích của lối tắt (T035)", () => {
     expect(result).toMatchObject({ ok: true, files: [{ id: "sc-missing", targetMissing: true }] });
   });
 
-  it("không lọc: cũng kiểm đích của lối tắt và đặt targetMissing (T083)", async () => {
+  it("không lọc: cũng kiểm đích của lối tắt và đặt targetMissing", async () => {
     listDriveFiles.mockResolvedValue({
       status: "ok",
       files: [shortcut("sc-missing", "f-s1", T_MISSING), shortcut("sc-ok", "f-s1", T_OK)],
@@ -1216,7 +1210,7 @@ describe("listFiles — kiểm file đích của lối tắt (T035)", () => {
   });
 });
 
-describe("unlinkFile (T035)", () => {
+describe("unlinkFile", () => {
   const FILE_ID = "1AbCdEfGhIjKlMnOpQrStUv";
 
   function makeDeps(status: "ok" | "not_found" | "not_connected" | "error" = "ok") {
@@ -1279,7 +1273,7 @@ describe("unlinkFile (T035)", () => {
   });
 });
 
-describe("createFile · bước thư mục vượt hạn tổng (T066)", () => {
+describe("createFile · bước thư mục vượt hạn tổng", () => {
   it("drive_error đúng 25 s, không gọi createDriveFile", async () => {
     vi.useFakeTimers();
     space.findFirst.mockResolvedValue({ id: "s1", name: "S", driveFolderId: null });

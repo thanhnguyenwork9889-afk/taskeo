@@ -1,5 +1,5 @@
 import { PRIORITIES } from "@/shared/constants/labels";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 
 type OrderedTask = Pick<Task, "status" | "dueDate" | "priority" | "completedAt">;
 
@@ -12,8 +12,8 @@ function compareText(a: string, b: string): number {
 }
 
 /**
- * Thứ tự công việc (T132), dùng cho `Array.sort` / `toSorted`: việc chưa xong trước, hạn gần nhất trước (không hạn
- * cuối), cùng hạn thì ưu tiên cao trước. Việc đã xong: vừa xong gần đây nhất trước. Bằng nhau trả 0 nên giữ thứ tự cũ.
+ * Thứ tự công việc, dùng cho `Array.sort` / `toSorted`: việc chưa xong trước, hạn gần nhất trước (không hạn
+ * cuối), cùng hạn thì ưu tiên cao trước. Bằng nhau trả 0 nên giữ thứ tự cũ.
  */
 export function compareTasks(a: OrderedTask, b: OrderedTask): number {
   const aDone = a.status === "DONE";

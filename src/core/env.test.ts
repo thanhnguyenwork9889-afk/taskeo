@@ -14,10 +14,8 @@ import {
 
 describe("resolveAuthMode", () => {
   it.each(APP_ENVS)("returns configured in %s when no auth variable is missing", (appEnv) => {
-    // Act
     const result = resolveAuthMode(appEnv, [], "production");
 
-    // Assert
     expect(result).toBe("configured");
   });
 
@@ -25,49 +23,37 @@ describe("resolveAuthMode", () => {
     ["development", "demo"],
     ["production", "misconfigured"],
   ] as const)("in %s returns %s when every auth variable is missing (non-production build)", (appEnv, expected) => {
-    // Arrange
     const missing = [...AUTH_ENV_VARS];
 
-    // Act
     const result = resolveAuthMode(appEnv, missing, "development");
 
-    // Assert
     expect(result).toBe(expected);
   });
 
   it("returns misconfigured in development when every auth variable is missing but the build is production", () => {
-    // Arrange
     const missing = [...AUTH_ENV_VARS];
 
-    // Act
     const result = resolveAuthMode("development", missing, "production");
 
-    // Assert
     expect(result).toBe("misconfigured");
   });
 
   it.each(["development", "test", undefined])(
     "returns demo in development when every auth variable is missing and NODE_ENV is %s",
     (nodeEnv) => {
-      // Arrange
       const missing = [...AUTH_ENV_VARS];
 
-      // Act
       const result = resolveAuthMode("development", missing, nodeEnv);
 
-      // Assert
       expect(result).toBe("demo");
     },
   );
 
   it.each(APP_ENVS)("returns misconfigured in %s when only some auth variables are missing", (appEnv) => {
-    // Arrange
     const missing: AuthEnvVar[] = ["AUTH_SECRET", "TOKEN_ENCRYPTION_KEY"];
 
-    // Act
     const result = resolveAuthMode(appEnv, missing, "development");
 
-    // Assert
     expect(result).toBe("misconfigured");
   });
 });
@@ -82,61 +68,49 @@ describe("getAuthMode (reads process.env)", () => {
   }
 
   it("returns configured when all auth variables are set", () => {
-    // Arrange
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     stubAuthVars((name) => `test-${name}`);
 
-    // Act
     const result = getAuthMode();
 
-    // Assert
     expect(result).toBe("configured");
   });
 
   it("returns configured when all auth variables are set but TOKEN_ENCRYPTION_KEY_PREVIOUS is not", () => {
-    // Arrange
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", undefined);
     stubAuthVars((name) => `test-${name}`);
 
-    // Act
     const result = getAuthMode();
 
-    // Assert
     expect(AUTH_ENV_VARS).toHaveLength(5);
     expect(AUTH_ENV_VARS).not.toContain("TOKEN_ENCRYPTION_KEY_PREVIOUS");
     expect(result).toBe("configured");
   });
 
   it("returns demo when no auth variable is set, NODE_ENV=development and APP_ENV=development", () => {
-    // Arrange
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     stubAuthVars(() => "");
 
-    // Act
     const result = getAuthMode();
 
-    // Assert
     expect(result).toBe("demo");
   });
 
   it("returns misconfigured when no auth variable is set, APP_ENV=development but NODE_ENV=production", () => {
-    // Arrange
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     stubAuthVars(() => "");
 
-    // Act
     const result = getAuthMode();
 
-    // Assert
     expect(result).toBe("misconfigured");
   });
 });
@@ -153,29 +127,23 @@ describe("readPickerConfig", () => {
   });
 
   it("returns developerKey and appId when both variables are set", () => {
-    // Act
     const result = readPickerConfig(FULL);
 
-    // Assert
     expect(result).toEqual({ developerKey: "picker-key", appId: "123456789012" });
   });
 
   it("trims surrounding whitespace", () => {
-    // Act
     const result = readPickerConfig({
       GOOGLE_PICKER_API_KEY: "  picker-key\n",
       GOOGLE_CLOUD_PROJECT_NUMBER: "\t123456789012 ",
     });
 
-    // Assert
     expect(result).toEqual({ developerKey: "picker-key", appId: "123456789012" });
   });
 
   it.each(PICKER_ENV_VARS)("returns null when %s is missing", (name) => {
-    // Arrange
     const env: Record<string, string | undefined> = { ...FULL, [name]: undefined };
 
-    // Act / Assert
     expect(readPickerConfig(env)).toBeNull();
   });
 
@@ -196,14 +164,11 @@ describe("readPickerConfig", () => {
   });
 
   it("reads process.env by default", () => {
-    // Arrange
     vi.stubEnv("GOOGLE_PICKER_API_KEY", "env-key");
     vi.stubEnv("GOOGLE_CLOUD_PROJECT_NUMBER", "42");
 
-    // Act
     const result = readPickerConfig();
 
-    // Assert
     expect(result).toEqual({ developerKey: "env-key", appId: "42" });
   });
 });
@@ -271,13 +236,11 @@ describe("getAuthMode with and without a Sentry DSN", () => {
     ["configured", "production", "test-value"],
     ["misconfigured", "production", ""],
   ] as const)("stays %s whether or not the DSN is set", (expected, environment, authValue) => {
-    // Arrange
     vi.stubEnv("NODE_ENV", environment);
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", environment);
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     for (const name of AUTH_ENV_VARS) vi.stubEnv(name, authValue);
 
-    // Act / Assert
     for (const dsn of [undefined, VALID_DSN, "not a url"]) {
       vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", dsn);
       expect(getAuthMode()).toBe(expected);

@@ -18,7 +18,6 @@ vi.mock("@/core/auth/google-tokens", () => ({
   encryptAdapterAccountTokens: vi.fn(),
 }));
 
-// Nạp lại module cho từng ca để kết quả không phụ thuộc thứ tự chạy.
 async function loadAuthConfig() {
   await import("./auth");
   const { logAuthError } = await import("./auth-logger");
@@ -46,8 +45,6 @@ describe("cấu hình log của NextAuth", () => {
 });
 
 describe("redirect proxy của Auth.js", () => {
-  // Auth.js tự đọc AUTH_REDIRECT_PROXY_URL khi config để trống (`??=`), nên phải chốt "" để một biến
-  // còn sót trên môi trường không đưa mã OAuth qua host khác.
   it("chốt redirectProxyUrl là chuỗi rỗng kể cả khi biến môi trường được đặt", async () => {
     vi.stubEnv("AUTH_REDIRECT_PROXY_URL", "https://other.example/api/auth");
 
@@ -67,9 +64,7 @@ describe("trang của Auth.js", () => {
 });
 
 describe("cookie phiên của Auth.js", () => {
-  // `proxy.ts` và `guardSignIn` đọc tên cookie từ `AUTH_SESSION_COOKIE_NAMES` (khoá với `defaultCookies` ở
-  // auth-cookies.test.ts). Khai `cookies` / `useSecureCookies` ở đây sẽ đổi tên cookie mà hai nơi kia không biết:
-  // proxy thấy "chưa đăng nhập", guard thấy "không có phiên" (cho qua). Nên cấm khai, hoặc phải sửa cả hai.
+  // Nên cấm khai, hoặc phải sửa cả hai.
   it("không khai cookies / useSecureCookies tuỳ biến", async () => {
     const { config } = await loadAuthConfig();
 

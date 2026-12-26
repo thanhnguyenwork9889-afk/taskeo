@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ISODate, Task } from "@/shared/types/types";
+import type { ISODate, Task } from "@/shared/types";
 import {
   NOTIFICATION_GROUP_PREVIEW,
   buildNotifications,

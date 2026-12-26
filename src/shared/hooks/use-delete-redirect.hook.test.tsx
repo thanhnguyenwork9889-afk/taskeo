@@ -2,8 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useDeleteRedirect } from "./use-delete-redirect";
 
-// Hook gọi thẳng: "false tới cùng lượt render với việc thực thể mất" khó dựng qua giao diện.
-
 interface Props {
   target: string | null;
   exists: boolean;
@@ -39,11 +37,9 @@ describe("useDeleteRedirect", () => {
   it("false tới khi thực thể còn, refetch trễ có kiểm soát, rồi mới mất → điều hướng", async () => {
     const { result, rerender } = setup({ target: "/spaces/s1", exists: true });
     act(() => result.current.onDeletingChange(true));
-    // Hộp thoại nhận ok:false (refetch xong trong cache) nhưng React chưa render lần gỡ thực thể.
     vi.useFakeTimers();
     act(() => result.current.onDeletingChange(false));
     expect(result.current.redirectTo).toBeNull();
-    // Refetch trễ lâu tuỳ ý: không timer nào được phép đưa pha về idle trong lúc chờ.
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(result.current.redirectTo).toBeNull();
     rerender({ target: null, exists: false });

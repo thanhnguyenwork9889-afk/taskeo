@@ -32,8 +32,8 @@ interface SidebarProps {
 export function Sidebar({ open, onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  // Cùng parser với tiêu đề tab và <h1> của /docs: `?type=` rác hoặc lặp coi là không lọc, nên mục
-  // "Kho lưu trữ" vẫn sáng. Chỉ /docs có `?type=`; trang khác không xét.
+  // Cùng parser với tiêu đề tab và <h1> của /docs: `?type=` rác hoặc lặp coi là không lọc, nên mục "Kho lưu
+  // trữ" vẫn sáng.
   const type = pathname === "/docs" ? parseDocKindParam(searchParams.getAll("type")) : null;
   const { spaces } = useWorkspace();
   const { openCreate } = useUI();
@@ -42,7 +42,6 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
     <aside
       className={cx(
         "fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#ECECF2] bg-white px-5 py-8 transition-transform lg:translate-x-0",
-        // Khi đóng trên màn nhỏ: invisible để các link không nhận focus bằng Tab.
         open ? "translate-x-0" : "-translate-x-full max-lg:invisible",
       )}
     >
@@ -155,7 +154,7 @@ function SessionStatus() {
       )}
       {/* Khối dung lượng gọi Drive API nên chỉ theo drive.file, không theo công tắc. */}
       {viewer.driveConnected && <DriveStorageMeter />}
-      {/* Dưới md menu tài khoản của topbar bị ẩn: đây là đường đăng xuất duy nhất trên điện thoại (T131 · TC06). */}
+      {/* Dưới md menu tài khoản của topbar bị ẩn: đây là đường đăng xuất duy nhất trên điện thoại. */}
       {!viewer.isDemo && (
         <div className="border-t border-[#ECECF2] px-2 pt-3 md:hidden">
           <p className="truncate text-xs text-muted">{viewer.email ?? viewer.name}</p>

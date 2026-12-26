@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Test route qua hàm server THẬT (`getPickerAccessToken` + `drive-errors`): chỉ mock các cạnh
-// (phiên, scope đã cấp, `./client`). Auth giả mô phỏng google-auth-library: còn access_token trong
-// bộ nhớ thì trả luôn (token đã chết), chỉ khi bị buộc refresh mới gặp 400 invalid_grant.
-
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
   getApiUserId: vi.fn(),

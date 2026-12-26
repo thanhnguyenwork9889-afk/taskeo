@@ -33,8 +33,8 @@ import {
   withTargetState,
   type FolderSpace,
 } from "./drive-files";
-import type { DocKind, DriveFileItem } from "@/shared/types/types";
-import { isDriveUrl } from "@/shared/schemas/validation";
+import type { DocKind, DriveFileItem } from "@/shared/types";
+import { isDriveUrl } from "@/shared/schemas";
 
 const DOC_MIME = "application/vnd.google-apps.document";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
@@ -152,7 +152,6 @@ describe("escapeDriveQueryValue", () => {
   });
 
   it("thoát \\ trước ' (không thoát hai lần)", () => {
-    // Đầu vào: \'  → \\\'
     expect(escapeDriveQueryValue("\\'")).toBe("\\\\\\'");
     expect(escapeDriveQueryValue("'\\")).toBe("\\'\\\\");
   });
@@ -160,7 +159,6 @@ describe("escapeDriveQueryValue", () => {
   it("không thể thoát khỏi chuỗi bằng ' or ...", () => {
     const out = escapeDriveQueryValue("x' or trashed=true or name='y");
     expect(out).toBe("x\\' or trashed=true or name=\\'y");
-    // Mọi ' đều có \ đứng trước.
     expect(/(^|[^\\])'/.test(out)).toBe(false);
   });
 });
@@ -186,7 +184,7 @@ describe("buildDriveFilesQuery", () => {
     expect(buildDriveFilesQuery({})).toContain(`or mimeType='${SHORTCUT_MIME}')`);
   });
 
-  it("adds a modifiedTime cursor after the other clauses (T084)", () => {
+  it("adds a modifiedTime cursor after the other clauses", () => {
     expect(buildDriveFilesQuery({ modifiedBefore: "2026-12-01T03:00:00.000Z" })).toBe(
       `${ALL_KINDS} and trashed=false and modifiedTime < '2026-12-01T03:00:00.000Z'`,
     );
@@ -531,7 +529,7 @@ describe("isDriveFileItem", () => {
     expect(isDriveFileItem({ ...valid, projectId: "p1", projectName: "Luận văn" })).toBe(true);
   });
 
-  it("accepts targetMissing true / false / absent / undefined (T035)", () => {
+  it("accepts targetMissing true / false / absent / undefined", () => {
     expect(isDriveFileItem({ ...valid, shortcut: true, targetMissing: true })).toBe(true);
     expect(isDriveFileItem({ ...valid, shortcut: true, targetMissing: false })).toBe(true);
     expect(isDriveFileItem({ ...valid, targetMissing: undefined })).toBe(true);

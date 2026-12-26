@@ -59,8 +59,6 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { query, setQuery, openCreate, openSearch } = useUI();
   const [panel, setPanel] = useState<Panel>(null);
 
-  // Chỉ còn Esc đóng panel đang mở. Ctrl+K từ T023 mở hộp thoại tìm kiếm (listener ở `AppShell`),
-  // không còn focus vào ô lọc dưới đây nữa.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setPanel(null);
@@ -86,7 +84,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           placeholder="Lọc trên trang này..."
           className="min-h-11 w-full min-w-0 max-w-[360px] bg-transparent text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
         />
-        {/* Ô trên chỉ lọc trang đang mở; nút này mở hộp thoại tìm cả workspace (T023). */}
+        {/* Ô trên chỉ lọc trang đang mở; nút này mở hộp thoại tìm cả workspace. */}
         <button
           type="button"
           onClick={openSearch}
@@ -169,7 +167,7 @@ export function MobileHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
             placeholder="Lọc trên trang này..."
             className={field}
           />
-          {/* Đường mở hộp thoại tìm cả workspace trên mobile: Ctrl+K không tồn tại trên điện thoại (T023 · D6). */}
+          {/* Đường mở hộp thoại tìm cả workspace trên mobile: Ctrl+K không tồn tại trên điện thoại. */}
           <button type="button" onClick={openSearch} className={cx(control, "mt-2 flex w-full items-center gap-2 px-1 text-sm text-brand-ink")}>
             <Search className="h-4 w-4 shrink-0" aria-hidden />
             Tìm toàn workspace

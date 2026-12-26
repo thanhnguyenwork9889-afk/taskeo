@@ -16,7 +16,7 @@ describe("buildSentryOptions", () => {
     vi.unstubAllEnvs();
   });
 
-  // SDK đọc `options.debug ?? SENTRY_DEBUG`: phải đặt `false` rõ ràng, log debug có message lỗi.
+  // SDK đọc `options.debug ??
   it("keeps SDK debug logging off even when SENTRY_DEBUG is set", () => {
     vi.stubEnv("SENTRY_DEBUG", "1");
 
@@ -68,7 +68,6 @@ describe("buildSentryOptions", () => {
       maxBreadcrumbs: 0,
       sendClientReports: false,
       enableOpenTelemetrySetup: false,
-      // beforeSendTransaction chỉ chạy ở chế độ "static".
       traceLifecycle: "static",
     });
   });

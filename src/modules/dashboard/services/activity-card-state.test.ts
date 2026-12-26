@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, toISODate } from "@/shared/utils/dates";
 import { completionWindowStart } from "@/modules/dashboard/services/stats";
-import type { Activity } from "@/shared/types/types";
+import type { Activity } from "@/shared/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 import {
   activityCardErrorInfo,
@@ -138,15 +138,12 @@ function activity(id: string, createdAt: string): Activity {
   return { id, type: "task_created", entityId: null, message: `Hoạt động ${id}`, createdAt };
 }
 
-/** 12:00 giờ địa phương để `toISODate` không lệch ngày vì múi giờ. */
 function at(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day, 12).toISOString();
 }
 
 describe("activityWindowComplete", () => {
-  // Server đã lọc `createdAt >= from` (đầu cửa sổ), nên mọi phần tử đều nằm trong cửa sổ: chạm trần
-  // nghĩa là các ngày cũ hơn trong cửa sổ có thể đã bị cắt, bất kể bản ghi cũ nhất rơi vào ngày nào.
 
   it("danh sách rỗng → đủ", () => {
     expect(activityWindowComplete([], 200)).toBe(true);
@@ -159,7 +156,6 @@ describe("activityWindowComplete", () => {
   });
 
   it("length === limit → chưa đủ, kể cả khi bản ghi cũ nhất trước đầu cửa sổ cũ (logic cũ coi là đủ)", () => {
-    // Ca đột biến: logic cũ so ngày cũ nhất với đầu cửa sổ và trả `true` ở đây → bỏ sót cảnh báo.
     const list = [activity("a", at("2026-11-30")), activity("b", at("2026-11-20"))];
     expect(activityWindowComplete(list, 2)).toBe(false);
   });

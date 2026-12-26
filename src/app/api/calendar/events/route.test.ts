@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
 import { DEFAULT_TIME_ZONE, rangeInTimeZone } from "@/shared/utils/time-zone";
-import type { CalendarRangeEvent } from "@/shared/types/types";
+import type { CalendarRangeEvent } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverCalendarEventsModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { getCalendarEventsInRange: mocks.getCalendarEventsInRange };
@@ -55,28 +54,17 @@ const EVENTS: CalendarRangeEvent[] = [
   },
 ];
 
-/** Lưới tháng 11/2026: 42 ngày từ thứ Hai 26/10 đến Chủ nhật 06/12 — đúng trần `CALENDAR_RANGE_MAX_DAYS`. */
 const MONTH_FROM = "2026-10-26";
 const MONTH_TO = "2026-12-06";
 
-/** Tuần 04/03 → 10/03/2024 ở New York **vắt qua mốc giờ mùa hè** (10/03): hai đầu lệch offset khác nhau. */
 const DST_WEEK_FROM = "2024-03-04";
 const DST_WEEK_TO = "2024-03-10";
 const DST_WEEK_ZONE = "America/New_York";
 
-/**
- * Mốc "bây giờ" cố định cho cả file. Route **không** đọc đồng hồ (cửa sổ đến từ `?from=` / `?to=`),
- * nhưng đóng băng `Date` để test không bao giờ phụ thuộc lúc chạy — xem ca "không phụ thuộc đồng hồ".
- * Chỉ giả `Date`: `setTimeout` giả có thể làm treo phần đọc body của `Response`.
- */
 const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
 
 const VALIDATION_MESSAGE = "Dữ liệu gửi lên không hợp lệ";
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/calendar/services/server/calendar-events")` chạy
- * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
   vi.doMock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
@@ -87,7 +75,6 @@ function request(query = ""): Request {
   return new Request(`https://taskeo.test/api/calendar/events${query}`);
 }
 
-/** `?from=&to=&tz=` cho một cửa sổ; `tz` rỗng thì không gửi. */
 function rangeQuery(from: string, to: string, tz = ""): string {
   const search = new URLSearchParams({ from, to });
   if (tz) search.set("tz", tz);
@@ -178,7 +165,6 @@ describe("GET /api/calendar/events — kết quả", () => {
     const response = await GET(request(rangeQuery(MONTH_FROM, MONTH_TO, DEFAULT_TIME_ZONE)));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: { events: EVENTS, truncated: false }, error: null });
-    // Ghim thẳng cửa sổ: Asia/Ho_Chi_Minh là +07 cố định, 00:00 26/10 → 00:00 07/12.
     expect(mocks.getCalendarEventsInRange).toHaveBeenCalledWith("user_1", {
       timeZone: DEFAULT_TIME_ZONE,
       timeMin: "2026-10-25T17:00:00Z",
@@ -193,7 +179,6 @@ describe("GET /api/calendar/events — kết quả", () => {
   it("cửa sổ tuần ở múi giờ khác vắt qua mốc giờ mùa hè: hai đầu lệch offset khác nhau", async () => {
     const response = await GET(request(rangeQuery(DST_WEEK_FROM, DST_WEEK_TO, DST_WEEK_ZONE)));
     expect(response.status).toBe(200);
-    // 00:00 04/03 còn là EST (-05) → 05:00Z; 00:00 11/03 đã là EDT (-04) → 04:00Z.
     expect(mocks.getCalendarEventsInRange).toHaveBeenCalledWith("user_1", {
       timeZone: DST_WEEK_ZONE,
       timeMin: "2024-03-04T05:00:00Z",

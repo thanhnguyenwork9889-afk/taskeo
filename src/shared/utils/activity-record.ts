@@ -1,6 +1,6 @@
 import { ACTIVITY_MESSAGE } from "@/shared/constants/labels";
-import type { Activity, ActivityType, TaskStatus } from "@/shared/types/types";
-import { activityTypeSchema } from "@/shared/schemas/validation";
+import type { Activity, ActivityType, TaskStatus } from "@/shared/types";
+import { activityTypeSchema } from "@/shared/schemas";
 
 /** Bản ghi hoạt động từ DB (cấu trúc tương thích model `Activity` của Prisma, không phụ thuộc Prisma). */
 export interface ActivityRecord {
@@ -31,8 +31,7 @@ function truncateCodePoints(text: string, max: number): string {
 
 /**
  * Ghép `prefix` + `name` thành một câu không vượt `ACTIVITY_MESSAGE_MAX` code point: tên quá dài thì cắt ở
- * **tên** và thêm "…", để phần đầu câu ("Liên kết …") luôn còn và người đọc thấy tên bị cắt. Nếu để quá dài,
- * lúc đọc (`messageFromMeta`) câu bị cắt đuôi im lặng, không dấu hiệu. Tên giữ nguyên, không trim.
+ * tên và thêm "…", để phần đầu câu ("Liên kết …") luôn còn và người đọc thấy tên bị cắt.
  */
 export function fitActivityMessage(prefix: string, name: string): string {
   const room = ACTIVITY_MESSAGE_MAX - Array.from(prefix).length;
@@ -42,8 +41,8 @@ export function fitActivityMessage(prefix: string, name: string): string {
 }
 
 /**
- * Lấy `meta.message` nếu meta là object (không phải mảng) và message là chuỗi có nội dung,
- * cắt còn tối đa `ACTIVITY_MESSAGE_MAX` ký tự.
+ * Lấy `meta.message` nếu meta là object (không phải mảng) và message là chuỗi có nội dung, cắt còn tối đa
+ * `ACTIVITY_MESSAGE_MAX` ký tự.
  */
 function messageFromMeta(meta: unknown): string | null {
   if (typeof meta !== "object" || meta === null || Array.isArray(meta)) return null;
@@ -53,8 +52,8 @@ function messageFromMeta(meta: unknown): string | null {
 }
 
 /**
- * Đổi bản ghi DB → `Activity` phía client: type lạ → null, `meta.message` thiếu / sai kiểu / rỗng
- * → câu mặc định theo type, mốc thời gian dạng ISO, chỉ giữ 5 trường (không lộ meta / userId).
+ * Đổi bản ghi DB → `Activity` phía client: type lạ → null, `meta.message` thiếu / sai kiểu / rỗng → câu mặc
+ * định theo type, mốc thời gian dạng ISO, chỉ giữ 5 trường (không lộ meta / userId).
  */
 export function activityFromRecord(record: ActivityRecord): Activity | null {
   const typeResult = activityTypeSchema.safeParse(record.type);
@@ -69,23 +68,14 @@ export function activityFromRecord(record: ActivityRecord): Activity | null {
   };
 }
 
-/**
- * Các loại hoạt động cần ghi cho một thay đổi công việc.
- * `previous` null = tạo mới: `task_created` (+ `task_done` nếu tạo sẵn DONE).
- * Sửa: `task_done` khi chuyển từ khác DONE sang DONE, ngoài ra không ghi gì.
- */
+/** Các loại hoạt động cần ghi cho một thay đổi công việc. */
 export function taskActivityTypes(previous: TaskStatus | null, next: TaskStatus | undefined): ActivityType[] {
   const becomesDone = next === "DONE" && previous !== "DONE";
   if (previous === null) return becomesDone ? ["task_created", "task_done"] : ["task_created"];
   return becomesDone ? ["task_done"] : [];
 }
 
-/**
- * Dựng các dòng activity (mỗi type một dòng, cùng `createdAt = now`, giữ thứ tự `types`) để ghi xuống DB.
- * `meta.message` = `messages[type]` nếu khác `undefined` (kể cả chuỗi rỗng), ngược lại câu mặc định theo type;
- * cắt còn tối đa `ACTIVITY_MESSAGE_MAX` code point (tên dự án / file dài) ngay khi ghi, không chỉ khi đọc.
- * Không sửa `types` hay `messages`.
- */
+/** Dựng các dòng activity (mỗi type một dòng, cùng `createdAt = now`, giữ thứ tự `types`) để ghi xuống DB. */
 export function activityRows(
   userId: string,
   entityId: string,

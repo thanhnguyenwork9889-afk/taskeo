@@ -1,4 +1,4 @@
-import type { ISODate, Task } from "@/shared/types/types";
+import type { ISODate, Task } from "@/shared/types";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -13,15 +13,12 @@ export function addDays(date: ISODate, days: number): ISODate {
 }
 
 /** Đổi YYYY-MM-DD thành Date lúc 12:00 để tránh lệch ngày do múi giờ. */
-export function parseISODate(date: ISODate): Date {
+function parseISODate(date: ISODate): Date {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day, 12);
 }
 
-/**
- * 0 giờ (giờ máy) của ngày YYYY-MM-DD, đổi ra mốc UTC dạng ISO 8601 (`…Z`).
- * Dùng làm `?from=` để server lọc đúng ngày theo lịch của người dùng (T039).
- */
+/** 0 giờ (giờ máy) của ngày YYYY-MM-DD, đổi ra mốc UTC dạng ISO 8601 (`…Z`). */
 export function startOfLocalDayIso(date: ISODate): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day, 0, 0, 0, 0).toISOString();
@@ -33,28 +30,23 @@ export const DUE_YEAR_MAX = 2100;
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-/** true khi `YYYY-MM-DD` là ngày có thật (chặn 2026-02-31): đổi sang Date UTC rồi đổi ngược phải ra đúng chuỗi. */
+/**
+ * true khi `YYYY-MM-DD` là ngày có thật (chặn 2026-02-31): đổi sang Date UTC rồi đổi ngược phải ra đúng
+ * chuỗi.
+ */
 function isRealIsoDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-/**
- * true khi `value` là ngày API nhận (`YYYY-MM-DD` có thật, năm 1900–2100). Không dùng zod (R24) để
- * mọi nơi dùng `dates` (cả ô ngày ở client) không kéo zod theo; `validation.ts` dựng schema từ hàm này.
- */
+/** true khi `value` là ngày API nhận (`YYYY-MM-DD` có thật, năm 1900–2100). */
 export function isValidCalendarDate(value: string): value is ISODate {
   if (!ISO_DATE_PATTERN.test(value) || !isRealIsoDate(value)) return false;
   const year = Number(value.slice(0, 4));
   return year >= DUE_YEAR_MIN && year <= DUE_YEAR_MAX;
 }
 
-/**
- * Giá trị cần ghi từ bản nháp của ô ngày, hoặc `null` nếu chưa ghi (T029 · R1). Gõ năm bằng bàn phím
- * sinh `0002-…`, `0020-…`: chỉ ghi khi bản nháp là ngày API nhận (`isValidCalendarDate`) và khác
- * `current`. Ô rỗng ghi `{ value: null }` (xoá hạn) — trừ khi trình duyệt báo ngày đang gõ dở
- * (`incomplete`, tức `validity.badInput`: ô date trả `""` cả khi mới điền một phần).
- */
+/** Giá trị cần ghi từ bản nháp của ô ngày, hoặc `null` nếu chưa ghi. */
 export function dueDateDraftCommit(
   draft: string,
   current: ISODate | null,

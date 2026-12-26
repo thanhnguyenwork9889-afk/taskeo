@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { SPACE_ICONS, SPACE_ICON_LABEL, SPACE_PALETTE, tintForColor } from "@/shared/constants/labels";
-import type { SpaceIcon as SpaceIconId } from "@/shared/types/types";
+import type { SpaceIcon as SpaceIconId } from "@/shared/types";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { cx } from "@/shared/components/ui/styles";
 

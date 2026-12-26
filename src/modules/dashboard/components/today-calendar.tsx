@@ -7,15 +7,14 @@ import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { eventTimeLabel } from "@/shared/utils/calendar-events";
 import { formatLongToday } from "@/shared/utils/dates";
 import { SAMPLE_EVENTS } from "@/modules/workspace";
-import type { CalendarDayEvent } from "@/shared/types/types";
+import type { CalendarDayEvent } from "@/shared/types";
 import { card, cx } from "@/shared/components/ui/styles";
 import { CalendarConnectPrompt, TodayCalendarError, TodayCalendarSkeleton } from "./today-calendar-states";
 import { useTodayCalendar } from "../hooks/use-today-calendar";
 
 /**
- * Cột giờ: sự kiện cả ngày và ngày cuối của sự kiện nhiều ngày in một nhãn (`eventTimeLabel`:
- * "Cả ngày" / "đến HH:mm"). Sự kiện có giờ còn lại in giờ bắt đầu,
- * còn dòng giờ kết thúc chỉ hiện khi Google trả `end` (thiếu `end` là ca hợp lệ).
+ * Cột giờ: sự kiện cả ngày và ngày cuối của sự kiện nhiều ngày in một nhãn (`eventTimeLabel`: "Cả ngày" /
+ * "đến HH:mm").
  */
 function EventTime({ event }: { event: CalendarDayEvent }) {
   if (event.allDay || event.endsToday) {
@@ -29,7 +28,7 @@ function EventTime({ event }: { event: CalendarDayEvent }) {
   );
 }
 
-export function EventList({ events }: { events: CalendarDayEvent[] }) {
+function EventList({ events }: { events: CalendarDayEvent[] }) {
   if (!events.length) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
@@ -59,11 +58,7 @@ export function EventList({ events }: { events: CalendarDayEvent[] }) {
   );
 }
 
-/**
- * Lịch hôm nay: chế độ demo hiện dữ liệu mẫu, chế độ configured lấy sự kiện thật từ Google Calendar.
- * Phần thân gọi `useViewer()` nên nằm trong `<Suspense>` riêng (trang Tổng quan không bọc sẵn),
- * cùng cách `recent-docs-card.tsx` làm.
- */
+/** Lịch hôm nay: chế độ demo hiện dữ liệu mẫu, chế độ configured lấy sự kiện thật từ Google Calendar. */
 export function TodayCalendar() {
   const { now } = useUI();
   return (
@@ -83,7 +78,6 @@ function TodayCalendarBody() {
   if (state === "connect") return <CalendarConnectPrompt />;
   if (state === "loading") return <TodayCalendarSkeleton />;
   if (state === "error") return <TodayCalendarError onRetry={retry} retrying={retrying} error={error} />;
-  // "empty" → EventList tự vẽ khối "Lịch trống hôm nay".
   return <EventList events={state === "list" ? events : []} />;
 }
 

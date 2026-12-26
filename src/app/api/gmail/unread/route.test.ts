@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/gmail";
 
-// Route qua hàm server THẬT (`getUnreadMailCount` + `drive-errors`): chỉ mock các cạnh (phiên, scope đã cấp,
-// `./client`, `googleapis`). Giống `calendar/today/route.revoked.test.ts`: chứng minh `invalid_grant` đi hết đường → 403.
-
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
   getApiUserId: vi.fn(),

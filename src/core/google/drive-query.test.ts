@@ -8,7 +8,6 @@ import {
 import { escapeDriveQueryValue as domainEscape } from "@/shared/utils/drive-files";
 
 describe("escapeDriveQueryValue", () => {
-  // Test đầy đủ ở src/shared/utils/drive-files.test.ts; ở đây chỉ kiểm tra re-export.
   it("re-exports the domain function", () => {
     expect(escapeDriveQueryValue).toBe(domainEscape);
   });

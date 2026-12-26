@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiEnvelopeError, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
-import type { TaskFileItem } from "@/shared/types/types";
+import type { TaskFileItem } from "@/shared/types";
 import { fetchTaskFiles } from "./task-files-api";
 import { taskFilesQueryKey, taskFilesQueryOptions } from "./task-files-query";
 

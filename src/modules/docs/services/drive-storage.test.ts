@@ -8,7 +8,7 @@ import {
   storagePercent,
   type RawStorageQuota,
 } from "./drive-storage";
-import type { DriveStorage } from "@/shared/types/types";
+import type { DriveStorage } from "@/shared/types";
 
 const GB = 1024 ** 3;
 

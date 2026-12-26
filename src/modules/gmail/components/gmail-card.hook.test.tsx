@@ -8,7 +8,7 @@ import { jsonResponse, errorResponse } from "@/test/fake-picker";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { GmailCard } from "./gmail-card";
 
-// Thẻ Gmail ở Tổng quan (T096): demo / chưa kết nối / đang tải / lỗi / số thư, và nút mở Gmail.
+// Thẻ Gmail ở Tổng quan: demo / chưa kết nối / đang tải / lỗi / số thư, và nút mở Gmail.
 
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), connectGoogleGmail: vi.fn() }));

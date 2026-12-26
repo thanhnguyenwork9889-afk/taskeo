@@ -68,10 +68,6 @@ function fakeGaxiosError(status: number) {
   });
 }
 
-/**
- * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
- * 400 + `response.data.error = "invalid_grant"` (T026).
- */
 function fakeRevokedError() {
   const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
   return Object.assign(error, {
@@ -295,14 +291,11 @@ describe("getDriveStorageQuota với defaultDeps", () => {
   });
 
   it("getGoogleAuth ném TokenDecryptError (đổi TOKEN_ENCRYPTION_KEY) → error (không not_connected), log kind decrypt_failed, không token", async () => {
-    // Arrange
     mocks.hasGoogleScope.mockResolvedValue(true);
     mocks.getGoogleAuth.mockRejectedValue(new TokenDecryptError());
 
-    // Act
     const result = await getDriveStorageQuota(USER);
 
-    // Assert
     expect(result).toEqual({ status: "error" });
     expect(mocks.googleDrive).not.toHaveBeenCalled();
     expectSafeSingleLog({
@@ -314,7 +307,7 @@ describe("getDriveStorageQuota với defaultDeps", () => {
   });
 });
 
-describe("request bị client bỏ (T066)", () => {
+describe("request bị client bỏ", () => {
   it("getDriveStorageQuota: abort → error, không log", async () => {
     const { drive, get } = fakeDrive();
     get.mockReturnValue(new Promise<never>(() => {}));

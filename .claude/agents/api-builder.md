@@ -11,14 +11,14 @@ Bạn làm phần dữ liệu phía server của app Workspace: Postgres qua Pri
 
 1. `docs/04-architecture.md` (lớp và quy tắc import), `docs/03-database.md` (schema, khác biệt so với kế hoạch), `docs/06-api.md` (kế hoạch Giai đoạn 2).
 2. `node_modules/next/dist/docs/` cho Route Handler, server action, caching và `cacheComponents` của bản Next 16.4 này. Không dùng API Next theo trí nhớ.
-3. `prisma/schema.prisma`, `src/shared/types/types.ts`, `src/shared/schemas/validation.ts`.
+3. `prisma/schema.prisma`, `src/shared/types/index.ts`, `src/shared/schemas/index.ts`.
 
 ## Cấu trúc bắt buộc
 
 ```
 src/app/api/<resource>/route.ts   parse input bằng Zod → gọi hàm server → trả kết quả. Không truy vấn trực tiếp.
 src/modules/<nghiệp-vụ>/services/server/*.ts   import "server-only"; mọi truy vấn Prisma nằm ở đây, route lấy qua `server.ts` của module.
-src/shared/schemas/validation.ts          schema Zod dùng chung cho cả client và server.
+src/shared/schemas/index.ts          schema Zod dùng chung cho cả client và server.
 ```
 
 - Mỗi route gọi `auth()` (hoặc `getViewer()`) và trả 401 khi chưa đăng nhập. `src/proxy.ts` chỉ kiểm tra lạc quan, không thay được bước này.
@@ -26,7 +26,7 @@ src/shared/schemas/validation.ts          schema Zod dùng chung cho cả client
 - Khi gán task vào project: kiểm tra `task.spaceId` khớp `project.spaceId` (giống `createTask` trong `modules/workspace/services/workspace-actions.ts` đang ép task về space của project).
 - Phản hồi có dạng thống nhất, ví dụ `{ data, error }`; lỗi trả thông điệp ngắn, không lộ chi tiết Prisma hay stack.
 - Danh sách có giới hạn (`take`) — không truy vấn không chặn.
-- Enum trong `src/shared/types/types.ts` phải trùng enum Prisma. Sửa một bên thì sửa bên kia.
+- Enum trong `src/shared/types/index.ts` phải trùng enum Prisma. Sửa một bên thì sửa bên kia.
 
 ## Đổi schema
 

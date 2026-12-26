@@ -107,7 +107,7 @@ describe("currentLocation", () => {
   });
 });
 
-describe("Gmail (T096)", () => {
+describe("Gmail", () => {
   const off = { driveConnected: false, calendarConnected: false, gmailConnected: false };
 
   it("chỉ cấp Gmail cũng là 'đã kết nối' để ngắt được", () => {

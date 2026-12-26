@@ -1,22 +1,6 @@
-// Hàm thuần cho cửa sổ ngày của trang Lịch (T021): tuần 7 ngày bắt đầu thứ Hai, tháng là
-// lưới 6×7 = 42 ngày cố định. Chỉ làm số học trên chuỗi YYYY-MM-DD, không I/O, không đọc
-// đồng hồ.
-//
-// Vì sao tự tính bằng `Date.UTC` thay vì dùng `addDays` / `parseISODate` của `shared/utils/dates.ts`:
-// hai hàm đó đi qua `new Date(year, month, day)` tức giờ **địa phương**, nên kết quả gắn với
-// `TZ` của máy chạy (máy dev, CI, server) và với các mốc chuyển DST của múi giờ đó. Cửa sổ lịch
-// phải là cùng một dãy ngày ở mọi máy, nên ở đây mọi phép tính đi qua `Date.UTC` và các getter
-// `getUTC*` — không có chỗ nào đọc múi giờ địa phương. `shared/utils/time-zone.ts` mới là nơi lo
-// chuyện đổi cửa sổ ngày này thành mốc thật theo múi giờ thiết bị.
-//
-// Hợp đồng đầu vào: các hàm nhận `ISODate` đã validate ở biên (`listCalendarEventsQuerySchema`
-// cho route, `parseCalendarDateParam` cho URL). Không hàm nào ném:
-// - chuỗi khớp `YYYY-MM-DD` nhưng tràn (`2026-02-30`, `2026-13-01`) → **chuẩn hoá** theo lệ
-//   `Date.UTC` (`2026-03-02`, `2027-01-01`);
-// - chuỗi không khớp khuôn (`""`, `"hôm nay"`, `"2026-1-1"`, có cả giờ) → hàm trả giá trị
-//   trung tính đã ghi ở JSDoc từng hàm (nguyên chuỗi đầu vào, `0`, hoặc cửa sổ một ngày).
+// Hàm thuần cho cửa sổ ngày của trang Lịch: tuần 7 ngày bắt đầu thứ Hai, tháng là lưới 6×7 = 42 ngày cố định.
 
-import type { ISODate } from "@/shared/types/types";
+import type { ISODate } from "@/shared/types";
 
 /** Thứ bắt đầu tuần: 1 = thứ Hai (quyết định D7). Mọi nơi khác phải đi qua `startOfWeek`. */
 export const WEEK_START_DAY = 1;
@@ -31,15 +15,15 @@ const MONTH_GRID_ROWS = 6;
 const MONTH_WINDOW_DAYS = MONTH_GRID_ROWS * DAYS_PER_WEEK;
 
 /**
- * Trần số ngày của một cửa sổ, dùng chung với `GET /api/calendar/events` (quyết định D2):
- * đúng bằng cửa sổ tháng, rộng hơn là 400.
+ * Trần số ngày của một cửa sổ, dùng chung với `GET /api/calendar/events` (quyết định D2): đúng bằng cửa sổ
+ * tháng, rộng hơn là 400.
  */
 export const CALENDAR_RANGE_MAX_DAYS = MONTH_WINDOW_DAYS;
 
 /** Cách xem lịch: theo ngày, tuần hoặc tháng. */
 export type CalendarView = "day" | "week" | "month";
 
-/** Khoảng ngày đang xem; `from` và `to` **inclusive cả hai đầu**. */
+/** Khoảng ngày đang xem; `from` và `to` inclusive cả hai đầu. */
 export interface CalendarWindowRange {
   view: CalendarView;
   /** Ngày neo (đã chuẩn hoá): quyết định tuần / tháng nào đang xem. */
@@ -55,8 +39,8 @@ const DAY_MS = 86_400_000;
 const pad = (value: number, length = 2) => String(value).padStart(length, "0");
 
 /**
- * Mốc UTC 00:00 từ các phần ngày (`monthIndex` 0-based như `Date.UTC`).
- * `Date.UTC` dịch năm 0–99 sang 1900–1999, nên năm hai chữ số được đặt lại cho đúng.
+ * Mốc UTC 00:00 từ các phần ngày (`monthIndex` 0-based như `Date.UTC`). `Date.UTC` dịch năm 0–99 sang
+ * 1900–1999, nên năm hai chữ số được đặt lại cho đúng.
  */
 function utcTimeFromParts(year: number, monthIndex: number, day: number): number {
   const time = Date.UTC(year, monthIndex, day);
@@ -80,9 +64,8 @@ function isoFromUtcTime(time: number): ISODate {
 }
 
 /**
- * Ngày ISO cách `date` đúng `days` ngày (âm là lùi), tính bằng `Date.UTC` nên 1 ngày luôn là
- * 24 h và không chạm giờ địa phương.
- * `date` không đọc được, hoặc `days` không hữu hạn / ra ngoài tầm `Date` → trả nguyên `date`.
+ * Ngày ISO cách `date` đúng `days` ngày (âm là lùi), tính bằng `Date.UTC` nên 1 ngày luôn là 24 h và không
+ * chạm giờ địa phương.
  */
 export function addIsoDays(date: ISODate, days: number): ISODate {
   const time = utcTime(date);
@@ -93,20 +76,16 @@ export function addIsoDays(date: ISODate, days: number): ISODate {
 }
 
 /**
- * Thứ của một ngày theo lệ ISO-8601: 1 = thứ Hai … 7 = Chủ nhật.
- * `date` không đọc được → `0` (không phải thứ nào).
+ * Thứ của một ngày theo lệ ISO-8601: 1 = thứ Hai … 7 = Chủ nhật. `date` không đọc được → `0` (không phải thứ
+ * nào).
  */
 export function isoWeekday(date: ISODate): number {
   const time = utcTime(date);
   if (Number.isNaN(time)) return 0;
-  // `getUTCDay()` đánh 0 = Chủ nhật, dịch về 1 = thứ Hai … 7 = Chủ nhật.
   return ((new Date(time).getUTCDay() + 6) % DAYS_PER_WEEK) + 1;
 }
 
-/**
- * Thứ Hai của tuần chứa `date` (`WEEK_START_DAY`). Chủ nhật **lùi 6 ngày** chứ không tiến 1.
- * `date` không đọc được → trả nguyên `date`.
- */
+/** Thứ Hai của tuần chứa `date` (`WEEK_START_DAY`). */
 export function startOfWeek(date: ISODate): ISODate {
   const weekday = isoWeekday(date);
   if (weekday === 0) return date;
@@ -122,15 +101,8 @@ function startOfMonth(date: ISODate): ISODate {
 }
 
 /**
- * Cửa sổ ngày để vẽ lịch quanh ngày neo `anchor`:
- * - `day`: đúng một ngày (`from === to === anchor`; T087);
- * - `week`: 7 ngày, `from` là thứ Hai của tuần chứa `anchor`;
- * - `month`: **đúng 42 ngày** (6 hàng cố định), `from` là thứ Hai của tuần chứa ngày 1 của
- *   tháng chứa `anchor` — nên cửa sổ luôn phủ cả tháng và còn ngày tràn hai đầu.
- *
- * `anchor` trong kết quả là chuỗi đã chuẩn hoá. `anchor` không đọc được → cửa sổ một ngày
- * (`from === to === anchor`) thay vì ném: biên đã lọc trước, và cửa sổ suy biến vẫn vẽ / gọi
- * API được mà không vượt `CALENDAR_RANGE_MAX_DAYS`.
+ * Cửa sổ ngày để vẽ lịch quanh ngày neo `anchor`: - `day`: đúng một ngày; - `week`: 7 ngày, `from` là thứ Hai
+ * của tuần chứa `anchor`.
  */
 export function calendarWindow(view: CalendarView, anchor: ISODate): CalendarWindowRange {
   const normalized = addIsoDays(anchor, 0);
@@ -142,8 +114,8 @@ export function calendarWindow(view: CalendarView, anchor: ISODate): CalendarWin
 }
 
 /**
- * Ngày cách `date` đúng `months` tháng, **kẹp về ngày cuối tháng đích**: 31/01 + 1 tháng →
- * 28/02 (29/02 năm nhuận), 31/03 + 1 tháng → 30/04. `date` không đọc được → trả nguyên `date`.
+ * Ngày cách `date` đúng `months` tháng, kẹp về ngày cuối tháng đích: 31/01 + 1 tháng → 28/02 (29/02 năm
+ * nhuận), 31/03 + 1 tháng → 30/04.
  */
 function addIsoMonths(date: ISODate, months: number): ISODate {
   const time = utcTime(date);
@@ -151,15 +123,13 @@ function addIsoMonths(date: ISODate, months: number): ISODate {
   const value = new Date(time);
   const year = value.getUTCFullYear();
   const monthIndex = value.getUTCMonth() + months;
-  // Ngày 0 của tháng sau = ngày cuối của tháng đích (`Date.UTC` tự cuốn tháng tràn qua năm).
   const lastDay = new Date(utcTimeFromParts(year, monthIndex + 1, 0)).getUTCDate();
   return isoFromUtcTime(utcTimeFromParts(year, monthIndex, Math.min(value.getUTCDate(), lastDay)));
 }
 
 /**
- * Cửa sổ liền trước (`-1`) hoặc liền sau (`1`): `day` dịch neo 1 ngày, `week` dịch neo 7 ngày, `month` dịch neo một
- * tháng có kẹp ngày cuối tháng. Luôn trả cửa sổ tính lại qua `calendarWindow`, không sửa
- * `window` đưa vào.
+ * Cửa sổ liền trước (`-1`) hoặc liền sau (`1`): `day` dịch neo 1 ngày, `week` dịch neo 7 ngày, `month` dịch
+ * neo một tháng có kẹp ngày cuối tháng.
  */
 export function shiftCalendarWindow(window: CalendarWindowRange, direction: 1 | -1): CalendarWindowRange {
   const anchor =
@@ -169,10 +139,7 @@ export function shiftCalendarWindow(window: CalendarWindowRange, direction: 1 | 
   return calendarWindow(window.view, anchor);
 }
 
-/**
- * Số ngày giữa hai mốc: `from === to` → `0`, một tuần inclusive → `6`, cửa sổ tháng → `41`.
- * Âm khi `to` trước `from`. Một trong hai mốc không đọc được → `0`.
- */
+/** Số ngày giữa hai mốc: `from === to` → `0`, một tuần inclusive → `6`, cửa sổ tháng → `41`. */
 export function isoDaysBetween(from: ISODate, to: ISODate): number {
   const start = utcTime(from);
   const end = utcTime(to);

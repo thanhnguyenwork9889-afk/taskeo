@@ -10,10 +10,7 @@ import { invalidatePlacementOnMissing } from "../services/placement-lists";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { useDrivePicker } from "./use-drive-picker";
 
-// Luồng "Chọn từ Google Drive" của hộp thoại gắn file (T018, configured). Phần Picker (nạp script, token,
-// pha, hủy, unmount) ở `use-drive-picker.ts` (tách ở T033); ở đây chỉ còn việc gửi file đã chọn tới
-// `POST /api/files/attach` (tạo lối tắt), làm mới mọi danh sách file Drive (kể cả Ctrl+K, T037), báo và đóng
-// hộp thoại.
+// Luồng "Chọn từ Google Drive" của hộp thoại gắn file.
 
 /** Không gian / dự án ghi lại lúc bấm nút; `projectId` rỗng = không gắn dự án. */
 export interface AttachTarget {
@@ -26,7 +23,7 @@ interface UseAttachDocOptions {
   onDone: () => void;
 }
 
-export interface AttachDoc {
+interface AttachDoc {
   phase: AttachPhase;
   error: string | null;
   /** Gọi từ sự kiện bấm nút; `target` là lựa chọn lúc bấm, không đổi theo ô sau đó. */
@@ -53,7 +50,6 @@ export function useAttachDoc({ onDone }: UseAttachDocOptions): AttachDoc {
           if (isOutcomeUnknown(error)) void invalidateDriveFileLists(queryClient);
           throw error;
         });
-        // Lối tắt đã tạo: làm mới danh sách kể cả khi hộp thoại đã bị gỡ.
         void invalidateDriveFileLists(queryClient);
         return file;
       },

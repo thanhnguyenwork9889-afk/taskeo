@@ -9,11 +9,6 @@ import {
   parseCalendarViewParam,
 } from "./calendar-params";
 
-/**
- * Đầu vào ác ý / ký tự lạ trong `?view=` và `?date=`: parser phải về mặc định, tiêu đề phải vẫn
- * là một trong các chuỗi cố định, và `calendarHref` phải encode — giá trị thô của người dùng
- * không bao giờ ra tới `<title>` hay tới một tham số thứ hai trong URL.
- */
 const HOSTILE_PARAMS: Array<[label: string, value: string]> = [
   ["thử thoát khỏi thẻ title", "</title><script>alert(1)</script>"],
   ["null byte dính đuôi", "2026-11-10\u0000"],
@@ -22,13 +17,10 @@ const HOSTILE_PARAMS: Array<[label: string, value: string]> = [
   ["thử chèn thêm tham số", "2026-11-10&view=month"],
 ];
 
-/** Ngày neo dùng xuyên suốt: thứ Ba 10/11/2026, nằm trong tuần 09/11 – 15/11/2026. */
 const ANCHOR = "2026-11-10";
 
-/** Tiêu đề của tuần chứa `ANCHOR`. */
 const ANCHOR_WEEK_TITLE = "Tuần 09/11 – 15/11/2026";
 
-/** Truy vấn `?x=` của một href, đọc đúng cách client đọc (`useSearchParams().getAll`). */
 function hrefParams(href: string, key: string): string[] {
   return new URL(href, "http://x").searchParams.getAll(key);
 }
@@ -131,12 +123,10 @@ describe("calendarPageTitle", () => {
   });
 
   it("tuần vắt qua hai tháng trong cùng năm: tháng đủ rõ nên chỉ đuôi mới có năm", () => {
-    // Thứ Hai 30/11/2026 → Chủ nhật 06/12/2026.
     expect(calendarPageTitle({ view: "week", date: "2026-12-02" })).toBe("Tuần 30/11 – 06/12/2026");
   });
 
   it("tuần vắt qua hai năm: cả hai đầu đều nêu năm để không đọc nhầm", () => {
-    // Thứ Hai 28/12/2026 → Chủ nhật 03/01/2027.
     expect(calendarPageTitle({ view: "week", date: "2026-12-30" })).toBe("Tuần 28/12/2026 – 03/01/2027");
     expect(calendarPageTitle({ view: "week", date: "2027-01-01" })).toBe("Tuần 28/12/2026 – 03/01/2027");
   });
@@ -178,12 +168,6 @@ describe("calendarPageTitle", () => {
   );
 });
 
-/**
- * Bất biến chống lệch `<title>` / `<h1>` (quyết định D5): `generateMetadata` ở server nhận
- * `?view=` / `?date=` dạng `string | string[]`, còn view ở client nhận `string[]` từ
- * `useSearchParams().getAll`. Cùng một URL phải ra **cùng một tiêu đề** ở hai bên, nên hai dạng
- * đầu vào (chuỗi và mảng một phần tử) không được cho kết quả khác nhau — kể cả khi URL rác.
- */
 describe("bất biến server / client: cùng URL ra cùng tiêu đề", () => {
   const titleFromRaw = (view: string | string[], date: string | string[]) =>
     calendarPageTitle({ view: parseCalendarViewParam(view), date: parseCalendarDateParam(date) });

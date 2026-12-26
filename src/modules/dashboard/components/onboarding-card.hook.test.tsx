@@ -8,9 +8,6 @@ import { resetOnboardingSessionForTest } from "../hooks/use-onboarding-dismissed
 import { ONBOARDING_DISMISSED_KEY } from "../services/onboarding-state";
 import { OnboardingCard } from "./onboarding-card";
 
-// Thẻ "Bắt đầu nhanh" (T092): bước tự đánh dấu theo dữ liệu workspace, nút mở hộp thoại tạo, và việc ẩn nhớ ở
-// localStorage. Dùng workspace API giả để có workspace trống / có dữ liệu.
-
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 

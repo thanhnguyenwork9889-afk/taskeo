@@ -4,7 +4,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSuspendedInShell } from "@/test/render";
 import { TasksView } from "./tasks-view";
 
-// Xoá công việc từ drawer ở trang /tasks (T129 · lỗi 3): drawer đóng, focus về tiêu đề trang chứ không rơi về <body>.
 const location = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", async () => {
   const { nextNavigationMock: mock } = await import("@/test/next-navigation");
@@ -38,10 +37,6 @@ const json = (data: unknown) => new Response(JSON.stringify({ data, error: null 
 
 const OTHER = { ...TASK, id: "t2", title: "Gửi báo giá" };
 
-/**
- * Server giả: DELETE bỏ công việc (`deleteStatus` khác 204 → vẫn bỏ nhưng trả lỗi), các GET trả dữ liệu hiện tại;
- * có thể giữ GET nhật ký sau khi xoá. PATCH giả lập "đã bị xoá ở tab khác": bỏ công việc, giữ GET công việc.
- */
 function stubServer({ tasks: initial = [TASK], holdActivitiesAfterDelete = false, deleteStatus = 204 } = {}) {
   let tasks = initial;
   let deleted = false;

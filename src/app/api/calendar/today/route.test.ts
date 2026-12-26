@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
 import { DEFAULT_TIME_ZONE, dayRangeInTimeZone } from "@/shared/utils/time-zone";
-import type { CalendarEvent } from "@/shared/types/types";
+import type { CalendarEvent } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverCalendarEventsModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { getTodayCalendarEvents: mocks.getTodayCalendarEvents };
@@ -36,23 +35,10 @@ const EVENTS: CalendarEvent[] = [
   { id: "ev_1", start: "09:00", end: "09:30", title: "Họp nhóm", subtitle: "Phòng A", color: "#039BE5" },
 ];
 
-/** Múi giờ khác `DEFAULT_TIME_ZONE` đủ nhiều để cửa sổ ngày không trùng nhau. */
 const OTHER_TIME_ZONE = "America/New_York";
 
-/**
- * Mốc "bây giờ" cố định cho cả file. Route gọi `new Date()` lúc chạy còn test tính cửa sổ mong
- * đợi lúc assert: nếu nửa đêm (theo múi giờ đang kiểm) rơi vào khoảng giữa hai lần đó thì test đỏ
- * ngẫu nhiên và không tái hiện được, nên đóng băng đồng hồ rồi so với chính mốc này.
- * 12:00 UTC ngày 15/06/2026 là giữa ngày ở mọi múi giờ dùng trong file — `DEFAULT_TIME_ZONE`
- * 19:00, `America/New_York` 08:00, `Etc/GMT+7` 05:00, `UTC` 12:00 — nên không ca nào nằm sát mốc
- * chuyển ngày, và cách xa hai mốc chuyển giờ mùa hè của New York (tháng 3 và tháng 11).
- */
 const FIXED_NOW = new Date("2026-06-15T12:00:00.000Z");
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/calendar/services/server/calendar-events")` chạy
- * lại nếu route import module đó, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
   vi.doMock("@/modules/calendar/services/server/calendar-events", serverCalendarEventsModule);
@@ -69,8 +55,6 @@ function expectedWindow(timeZone: string): { timeZone: string; timeMin: string; 
 }
 
 beforeEach(() => {
-  // Chỉ giả `Date`: route và `dayRangeInTimeZone` không dùng timer, mà `setTimeout` giả thì có thể
-  // làm treo phần đọc body của `Response`.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(FIXED_NOW);
   vi.clearAllMocks();

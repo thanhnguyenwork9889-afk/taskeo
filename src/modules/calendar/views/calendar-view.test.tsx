@@ -8,13 +8,6 @@ import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
-// Nối dây dòng ghi chú "Lịch quá dày" của trang Lịch (T038 · P4): cờ `truncated` của
-// `GET /api/calendar/events` đi qua query → `useCalendarEvents` → `CalendarBody`. Phần chọn khi
-// nào hiện (theo trạng thái lưới) đã tách thành `calendarTruncated` và test ở
-// `calendar-events-state.test.ts`; ở đây chỉ kiểm dây có nối thật.
-//
-// `RENDER_NOW` = 2026-12-01, URL giả không có `?view=` / `?date=` → tuần 30/11 – 06/12.
-
 const EVENT = {
   id: "e1",
   start: "09:00",
@@ -40,7 +33,7 @@ function stubEvents(data: Record<string, unknown>) {
 
 const CONNECTED = { isDemo: false, calendarConnected: true } as const;
 
-describe("CalendarView · ghi chú lịch bị cắt (T038)", () => {
+describe("CalendarView · ghi chú lịch bị cắt", () => {
   it("truncated: true → hiện dòng ghi chú dưới lưới", async () => {
     stubEvents({ events: [EVENT], truncated: true });
     await renderSuspendedInShell(<CalendarView />, CONNECTED);
@@ -73,7 +66,7 @@ describe("CalendarView · ghi chú lịch bị cắt (T038)", () => {
   });
 });
 
-describe("CalendarView · đọc lịch quá hạn (T066)", () => {
+describe("CalendarView · đọc lịch quá hạn", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -91,7 +84,6 @@ describe("CalendarView · đọc lịch quá hạn (T066)", () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await act(() => vi.advanceTimersByTimeAsync(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/calendar/events"]));
     expect(await screen.findByRole("button", { name: "Thử lại" })).toBeEnabled();
-    // Quá `retryDelay` mặc định (1 s): predicate cho thử lại thì đã có request thứ hai.
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

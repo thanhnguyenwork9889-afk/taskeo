@@ -133,7 +133,6 @@ describe("keepAliveAfterResponse contexts in src", () => {
   const sources = readdirSync(srcDir, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith("after-response.ts"))
     .map((file) => readFileSync(join(srcDir, file), "utf8"));
-  // Đối số cuối là chuỗi ngay trước dấu `)` đóng lời gọi.
   const contexts = sources.flatMap((source) =>
     source
       .split(/\bkeepAliveAfterResponse\(/)

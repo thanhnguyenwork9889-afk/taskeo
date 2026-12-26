@@ -66,7 +66,6 @@ describe("buildTaskCalendarEvent", () => {
 
 describe("calendarEventIdFromBytes", () => {
   it("mã hoá base32hex chữ thường, không đệm", () => {
-    // 0x00 0x44 0x32 0x14 0xc7 = 00000 00001 00010 00011 00100 00101 00110 00111
     expect(calendarEventIdFromBytes(Uint8Array.from([0x00, 0x44, 0x32, 0x14, 0xc7]))).toBe("01234567");
     expect(calendarEventIdFromBytes(Uint8Array.from([0xff, 0xff, 0xff, 0xff, 0xff]))).toBe("vvvvvvvv");
   });

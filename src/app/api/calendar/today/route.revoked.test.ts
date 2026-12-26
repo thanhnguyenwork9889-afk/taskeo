@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Test route qua hàm server THẬT (`getTodayCalendarEvents` + `drive-errors`): chỉ mock các cạnh
-// (phiên, scope đã cấp, `./client`, `googleapis`). Khác `route.test.ts` (mock cả hàm server),
-// test này chứng minh Google `400 invalid_grant` đi hết đường route → 403, không phải 502.
-
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
   getApiUserId: vi.fn(),
@@ -25,7 +21,6 @@ const SECRET_TOKEN = "1//SECRET-REFRESH-TOKEN";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REQUEST_URL = "http://localhost/api/calendar/today?tz=Asia/Ho_Chi_Minh";
 
-/** Hình dạng GaxiosError thật khi google-auth-library refresh bằng token đã bị thu hồi. */
 function gaxiosError(status: number, data: unknown): Error {
   const error = new Error(status === 400 ? "invalid_grant" : `Request failed with status code ${status}`);
   error.name = "GaxiosError";

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ACTIVITY_LIST_MAX } from "@/shared/schemas/validation";
+import { ACTIVITY_LIST_MAX } from "@/shared/schemas";
 
 const db = vi.hoisted(() => ({
   task: { groupBy: vi.fn(), count: vi.fn(), findMany: vi.fn() },
@@ -19,7 +19,7 @@ beforeEach(() => {
   db.task.findMany.mockResolvedValue([]);
 });
 
-describe("taskStats (T088)", () => {
+describe("taskStats", () => {
   it("không có công việc → mọi số 0, không có id hoàn thành gần đây", async () => {
     await expect(taskStats(USER, { today: "2026-12-01", from: FROM })).resolves.toEqual({
       total: 0,

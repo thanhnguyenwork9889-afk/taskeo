@@ -2,10 +2,8 @@ import "server-only";
 import { GOOGLE_SIGN_IN_GRANTED_SCOPE } from "./scopes";
 
 /**
- * Thu hồi quyền Google bằng `fetch` trực tiếp, không dùng `OAuth2Client.revokeToken` của thư viện:
- * thư viện gắn token vào query string và lỗi gaxios mang `config.url`, nên token dễ lọt vào log.
- * Lưu ý: Google không thu hồi riêng một scope; thu hồi một token sẽ huỷ mọi quyền của app trên
- * tài khoản Google đó (kể cả refresh token).
+ * Thu hồi quyền Google bằng `fetch` trực tiếp, không dùng `OAuth2Client.revokeToken` của thư viện: thư viện
+ * gắn token vào query string và lỗi gaxios mang `config.url`, nên token dễ lọt vào log.
  */
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
@@ -30,17 +28,14 @@ export interface DisconnectedAccountUpdate {
 }
 
 /**
- * Chọn token để thu hồi: refresh token trước (thu hồi nó huỷ cả access token), không có thì
- * access token, không có gì thì null (không cần gọi Google).
- *
- * Nhận và trả giá trị **đã mã hoá** đúng như cột trong DB; người gọi tự `decrypt()` token được
- * chọn ngay trước khi gửi, để bản rõ chỉ tồn tại trong phạm vi hẹp nhất. Chuỗi rỗng coi như không có.
+ * Chọn token để thu hồi: refresh token trước (thu hồi nó huỷ cả access token), không có thì access token,
+ * không có gì thì null (không cần gọi Google).
  */
 export function selectRevokeToken(account: StoredGoogleTokens): string | null {
   return selectRevokeTokenColumn(account)?.encrypted ?? null;
 }
 
-/** Như `selectRevokeToken` nhưng kèm tên cột, để giải mã đúng ngữ cảnh AAD của cột đó (T086). */
+/** Như `selectRevokeToken` nhưng kèm tên cột, để giải mã đúng ngữ cảnh AAD của cột đó. */
 export function selectRevokeTokenColumn(
   account: StoredGoogleTokens,
 ): { column: "refresh_token" | "access_token"; encrypted: string } | null {
@@ -55,9 +50,8 @@ function isInvalidTokenBody(body: unknown): boolean {
 }
 
 /**
- * Phân loại phản hồi của endpoint revoke:
- * 200 → `revoked`; 400 kèm `error: "invalid_token"` (token đã hết hạn / đã bị thu hồi) →
- * `already-invalid`; mọi trường hợp khác → `failed`.
+ * Phân loại phản hồi của endpoint revoke: 200 → `revoked`; 400 kèm `error: "invalid_token"` (token đã hết hạn
+ * / đã bị thu hồi) → `already-invalid`; mọi trường hợp khác → `failed`.
  */
 export function classifyRevokeResponse(status: number, body: unknown): RevokeResult {
   if (status === HTTP_OK) return "revoked";
@@ -79,7 +73,6 @@ async function discardBody(response: Response): Promise<null> {
   try {
     await response.body?.cancel();
   } catch {
-    // Bỏ qua: body đã đóng hoặc không huỷ được.
   }
   return null;
 }
@@ -90,9 +83,7 @@ function errorName(error: unknown): string {
 }
 
 /**
- * Gọi Google để thu hồi `token` (bản rõ). Token chỉ nằm trong body form, không ở URL.
- * Không bao giờ ném: lỗi mạng, timeout, phản hồi lạ đều trả `failed`.
- * Log chỉ ghi status HTTP hoặc tên lỗi, không ghi token, body hay message của lỗi fetch.
+ * Gọi Google để thu hồi `token` (bản rõ). Không bao giờ ném: lỗi mạng, timeout, phản hồi lạ đều trả `failed`.
  */
 export async function revokeGoogleToken(
   token: string,
@@ -120,10 +111,7 @@ export async function revokeGoogleToken(
   }
 }
 
-/**
- * Dữ liệu cập nhật Account sau khi ngắt kết nối: xoá token, `scope` chỉ còn scope đăng nhập.
- * Giữ nguyên `id_token` và các trường khác. Trả object mới mỗi lần gọi.
- */
+/** Dữ liệu cập nhật Account sau khi ngắt kết nối: xoá token, `scope` chỉ còn scope đăng nhập. */
 export function buildDisconnectedAccountUpdate(): DisconnectedAccountUpdate {
   return {
     access_token: null,

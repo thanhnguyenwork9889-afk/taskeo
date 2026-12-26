@@ -8,8 +8,8 @@ import { DocIcon } from "@/shared/components/ui/doc-icon";
 import { formatDateTime } from "@/shared/utils/dates";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import { taskFileLinkMessage, taskFileUnlinkMessage, taskUpdateMessage } from "@/shared/utils/task-update-message";
-import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/shared/types/types";
-import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas/validation";
+import type { Priority, Task, TaskStatus, WorkspaceFile } from "@/shared/types";
+import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas";
 import { type TaskChanges, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "@/modules/workspace";
 import { card, control, cx, field } from "@/shared/components/ui/styles";
 import { taskDraftKey } from "../services/text-drafts";
@@ -39,9 +39,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
     panel.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // Có hộp thoại đang mở thì Esc thuộc về hộp thoại đó.
       if (document.querySelector('[aria-modal="true"]')) return;
-      // Blur trước để onBlur của ô đang sửa kịp lưu thay đổi.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       onCloseRef.current();
     };
@@ -155,7 +153,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             </label>
           </div>
 
-          {/* Key riêng cho từng section anh em (T041 · F1): vẫn remount khi đổi công việc, không trùng key. */}
+          {/* Key riêng cho từng section anh em: vẫn remount khi đổi công việc, không trùng key. */}
           <TaskCalendarSection key={`calendar-${task.id}`} task={task} />
           {capabilities.taskFileLinks ? (
             <LinkedFiles task={task} files={files} save={save} />

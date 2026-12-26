@@ -1,8 +1,7 @@
 import "server-only";
 
 // Phạm vi nạp: như `./drive-provision` — chỉ được nạp từ module server mà route import động ở chế độ
-// `configured`. `./client` và `googleapis` KHÔNG được import tĩnh: chỉ `defaultDeps.getDrive` của
-// `./drive-provision` nạp chúng (động), sau khi đã thấy scope `drive.file`.
+// `configured`.
 import type { drive_v3 } from "googleapis";
 
 import {
@@ -24,7 +23,7 @@ import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "./
 
 const LOG_MESSAGE = "[google/drive] Không đồng bộ được thư mục Drive";
 
-export interface DriveFolderLifecycleInput {
+interface DriveFolderLifecycleInput {
   /** Id thư mục Drive đã lưu (`Space.driveFolderId` / `Project.driveFolderId`). */
   folderId: string;
   /** Tên không gian / dự án (chưa chuẩn hoá). */
@@ -34,16 +33,7 @@ export interface DriveFolderLifecycleInput {
 
 type FolderOp = "rename" | "detach";
 
-/**
- * Gọi `files.update` metadata thư mục theo khuôn best-effort của `drive-provision`; không bao giờ ném.
- *
- * 1. Chưa có scope `drive.file` → bỏ qua, không gọi `getDrive` (không nạp `googleapis`).
- * 2. Chạy trong hạn tổng `DRIVE_TOTAL_TIMEOUT_MS`; hết hạn thì huỷ request (signal chuyển tới gaxios).
- * 3. 404 / 403 không phải rate limit (thư mục bị xoá vĩnh viễn hoặc không còn cấp cho app) → im lặng.
- * 4. Chưa kết nối / token bị thu hồi → im lặng.
- * 5. Lỗi khác / quá hạn → log đúng một dòng `{ userId, op, error, status? }` (không id / tên thư mục,
- *    không message / URL / header / token của lỗi).
- */
+/** Gọi `files.update` metadata thư mục theo khuôn best-effort của `drive-provision`; không bao giờ ném. 1. */
 async function updateFolderBestEffort(
   userId: string,
   folderId: string,
@@ -73,10 +63,8 @@ async function updateFolderBestEffort(
 }
 
 /**
- * Đổi tên thư mục Drive của không gian / dự án theo tên mới trong Taskeo, best-effort.
- * Tên được chuẩn hoá bằng `toDriveFolderName` (rỗng → tên mặc định theo `kind`).
- * Thư mục không còn (404) / không còn cấp cho app (403 quyền), chưa kết nối, thiếu scope → bỏ qua
- * im lặng. Lỗi khác / quá hạn → một dòng log an toàn. Không bao giờ ném.
+ * Đổi tên thư mục Drive của không gian / dự án theo tên mới trong Taskeo, best-effort. Lỗi khác / quá hạn →
+ * một dòng log an toàn.
  */
 export async function renameDriveFolder(
   userId: string,
@@ -93,11 +81,10 @@ export async function renameDriveFolder(
 }
 
 /**
- * Tách thư mục Drive khỏi Taskeo khi không gian / dự án bị xoá, best-effort: **giữ** thư mục (không
- * chuyển vào thùng rác, không xoá, không đụng nội dung), đổi tên thành `"<tên> (đã xoá khỏi Taskeo)"`
- * (`toDetachedDriveFolderName`) và gỡ các khoá `taskeoRole` / `taskeoSpaceId` / `taskeoProjectId`
- * trong `appProperties` (Drive v3 xoá khoá được đặt `null`), để app không còn nhận ra nó.
- * Cùng luật lỗi với `renameDriveFolder`. Không bao giờ ném.
+ * Tách thư mục Drive khỏi Taskeo khi không gian / dự án bị xoá, best-effort: giữ thư mục (không chuyển vào
+ * thùng rác, không xoá, không đụng nội dung), đổi tên thành `"<tên> (đã xoá khỏi Taskeo)"`
+ * (`toDetachedDriveFolderName`) và gỡ các khoá `taskeoRole` / `taskeoSpaceId` / `taskeoProjectId` trong
+ * `appProperties` (Drive v3 xoá khoá được đặt `null`), để app không còn nhận ra nó.
  */
 export async function detachDriveFolder(
   userId: string,

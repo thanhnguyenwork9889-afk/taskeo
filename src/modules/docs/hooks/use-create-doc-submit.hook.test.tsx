@@ -1,15 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { DRIVE_LIST_KEYS, isInvalidated, OTHER_SEARCH_KEYS, seedDriveListCache } from "@/test/drive-file-list-cache";
 import { pickerHookShell } from "@/test/fake-picker";
 import { CreateDocRequestError, type CreateFileBody } from "@/modules/docs/services/create-doc-api";
 import type { PendingTab } from "@/modules/docs/services/pending-tab";
 import { useCreateDocSubmit, type CreateFileMutation } from "./use-create-doc-submit";
 
-// Luồng gửi của hộp thoại tạo tài liệu (T037 · P2): tạo thành công → làm mới mọi danh sách file Drive, kể cả
-// `["search","files"]` của Ctrl+K; tạo lỗi → không làm mới gì. Mutation là object giả chỉ có `mutateAsync`;
-// `window.open` trả tab giả. Tên `.hook.test.tsx` theo quy ước docs/07; đường lỗi dùng 401.
+// Tên `.hook.test.tsx` theo quy ước docs/07; đường lỗi dùng 401.
 
 const BODY: CreateFileBody = { name: "Kế hoạch quý", kind: "doc", spaceId: "s1" };
 const CREATED_FILE: DriveFileItem = {
@@ -40,7 +38,7 @@ function setup(mutateAsync: (body: CreateFileBody) => Promise<DriveFileItem>) {
   return { ...shell, ...hook, tab, onDone };
 }
 
-describe("useCreateDocSubmit (T037)", () => {
+describe("useCreateDocSubmit", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

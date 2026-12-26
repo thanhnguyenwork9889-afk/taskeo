@@ -8,13 +8,10 @@ import { renderInShell } from "@/test/render";
 import type { CreateRequest } from "@/shared/components/layout/ui-context";
 import { CreateDialog } from "./create-dialog";
 
-// Hộp thoại tạo mới ở chế độ configured (T029 · P7): gọi `useWorkspaceActions()` của
-// `ApiWorkspaceProvider`, chờ kết quả, chỉ đóng / điều hướng khi thành công. Tên `.hook.test.tsx`
-// để không trùng tên gốc với một `.test.ts` (bẫy đuôi file, docs/07 "Hai tầng test").
+// Tên `.hook.test.tsx` để không trùng tên gốc với một `.test.ts` (bẫy đuôi file, docs/07 "Hai tầng test").
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
-// `create-dialog` → hộp thoại Drive → `drive-connect-prompt` import tĩnh server action.
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), signOutAction: vi.fn() }));
 
 afterEach(() => {
@@ -57,7 +54,7 @@ describe("CreateDialog · configured", () => {
     expect(notify).toHaveBeenCalledWith("Đã tạo mới.");
   });
 
-  it("tạo công việc gửi kèm hạn chót và ưu tiên đã chọn (T132)", async () => {
+  it("tạo công việc gửi kèm hạn chót và ưu tiên đã chọn", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init) =>
       url === "/api/tasks" && init.method === "POST" ? apiError("Dừng ở đây", 409) : undefined,
@@ -142,7 +139,6 @@ describe("CreateDialog · configured", () => {
       db.spaces = [...db.spaces, NEW_SPACE];
       return new Promise<Response>((resolve) => (release = resolve));
     });
-    // Chỉ gỡ hộp thoại, provider vẫn mount (như khi người dùng rời trang mà app shell còn đó).
     const onClose = vi.fn();
     let hide = () => {};
     function Host() {
@@ -158,7 +154,6 @@ describe("CreateDialog · configured", () => {
     act(() => hide());
     release(json({ data: NEW_SPACE, error: null }, 201));
 
-    // Provider refetch sau POST rồi mới trả kết quả: chờ refetch xong, thêm một nhịp cho `run` chạy tiếp.
     const spaceGets = () => api.fetchMock.mock.calls.filter(([u, i]) => u === "/api/spaces" && (i?.method ?? "GET") === "GET");
     await waitFor(() => expect(spaceGets().length).toBeGreaterThan(1));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
@@ -203,7 +198,7 @@ describe("CreateDialog · configured", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("trùng tên dự án rồi đổi sang không gian khác → lỗi tắt (T130)", async () => {
+  it("trùng tên dự án rồi đổi sang không gian khác → lỗi tắt", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi();
     api.db.spaces = [API_SPACE, { ...API_SPACE, id: "s2", name: "Bán hàng" }];
@@ -233,7 +228,7 @@ describe("CreateDialog · configured", () => {
     expect(screen.queryByRole("button", { name: "Tạo mới" })).not.toBeInTheDocument();
   });
 
-  it("chưa có không gian → bấm Tạo không gian mở form không gian; Hủy trả focus về nút mở (T133)", async () => {
+  it("chưa có không gian → bấm Tạo không gian mở form không gian; Hủy trả focus về nút mở", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi();
     api.db.spaces = [];
@@ -261,7 +256,7 @@ describe("CreateDialog · configured", () => {
     expect(screen.getByRole("button", { name: "Mở" })).toHaveFocus();
   });
 
-  it("không gian xuất hiện khi thông báo đang mở → hiện form chọn sẵn, Hủy trả focus về nút mở (T133)", async () => {
+  it("không gian xuất hiện khi thông báo đang mở → hiện form chọn sẵn, Hủy trả focus về nút mở", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi();
     const { spaces } = api.db;
@@ -287,7 +282,7 @@ describe("CreateDialog · configured", () => {
     expect(screen.getByRole("button", { name: "Mở" })).toHaveFocus();
   });
 
-  it("đang gõ mà không gian cuối bị xoá ở nơi khác → giữ form và tên đã gõ (T133)", async () => {
+  it("đang gõ mà không gian cuối bị xoá ở nơi khác → giữ form và tên đã gõ", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi();
     const { queryClient } = renderCreate("task");

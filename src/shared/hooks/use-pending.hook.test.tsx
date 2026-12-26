@@ -2,10 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { usePending, type IsActive } from "./use-pending";
 
-// `usePending` gọi thẳng (T029 · R15): test qua hộp thoại không đỏ được khi bỏ ref guard, vì nút đã
-// `disabled` sau lần render đầu. Ở đây gọi `run` hai lần **trong cùng một tick**, trước khi
-// `pending` kịp render — chỉ ref chặn được lần thứ hai.
-
 function deferred() {
   let resolve: () => void = () => {};
   const promise = new Promise<void>((done) => (resolve = done));

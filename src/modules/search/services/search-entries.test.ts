@@ -13,19 +13,10 @@ import {
   taskSearchEntry,
   workspaceFileSearchEntry,
 } from "@/modules/search/services/search-entries";
-import type { DriveFileItem, Space, Task, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
+import type { DriveFileItem, Space, Task, WorkspaceFile, WorkspaceState } from "@/shared/types";
 
-// Mapper dữ liệu nghiệp vụ → `SearchEntry` (T023 · P2). Ba luật dễ sai nhất được ghim ở đây:
-//   - `id` phải đi qua `encodeURIComponent`: id có khoảng trắng / `/` / `?` / `#` mà nối thẳng
-//     vào href sẽ vỡ đường dẫn hoặc đẻ thêm tham số;
-//   - file chỉ mở được khi `url` là liên kết Drive **https**; mọi trường hợp khác là `none`
-//     kèm lý do đọc được (mọi file mẫu ở chế độ demo đều `url: null`);
-//   - mô tả rỗng → **không có khoá** `subtitle` (chứ không phải `subtitle: ""`).
-
-/** Gốc giả để đọc href bằng `URL` — href do mapper sinh ra luôn là đường dẫn tương đối. */
 const ORIGIN = "https://taskeo.test";
 
-/** id chứa đủ các ký tự làm vỡ đường dẫn / query nếu quên encode. */
 const TRICKY_ID = "a b/c?d#e&f";
 
 function task(fields: Partial<Task> & Pick<Task, "id" | "title">): Task {
@@ -331,8 +322,6 @@ describe("searchEntriesFromWorkspace", () => {
 });
 
 describe("searchEntriesFromApi", () => {
-  // Không gian / dự án từ API có hình dạng `NamedOption` của `modules/docs/services/create-doc-api.ts`;
-  // phần thuần này không phụ thuộc module docs nên test dùng đúng object literal mà bên gọi sẽ truyền vào.
   const source = {
     tasks: [task({ id: "t-1", title: "Hoàn thiện landing page", description: "Bản desktop" })],
     projects: [{ id: "pj-1", name: "Website redesign", description: "Trải nghiệm mới" }],
@@ -360,7 +349,7 @@ describe("searchEntriesFromApi", () => {
   });
 });
 
-describe("nối với lõi tìm kiếm (P1)", () => {
+describe("nối với lõi tìm kiếm", () => {
   const entries = searchEntriesFromWorkspace({
     tasks: [task({ id: "t-1", title: "Hoàn thiện landing page" })],
     projects: [{ id: "pj-1", name: "Landing page mới", description: "" }],

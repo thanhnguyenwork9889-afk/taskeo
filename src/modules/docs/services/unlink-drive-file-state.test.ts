@@ -53,7 +53,7 @@ describe("unlinkErrorRefreshesList", () => {
   });
 });
 
-describe("bỏ gắn quá hạn (T066)", () => {
+describe("bỏ gắn quá hạn", () => {
   const timeout = new ApiEnvelopeError("x", 0, API_TIMEOUT_CODE);
 
   it("câu nói file có thể đã được bỏ gắn và danh sách đang tải lại", () => {
@@ -67,7 +67,7 @@ describe("bỏ gắn quá hạn (T066)", () => {
   });
 });
 
-describe("bỏ gắn nhận 502: kết quả chưa rõ (T066)", () => {
+describe("bỏ gắn nhận 502: kết quả chưa rõ", () => {
   const badGateway = new ApiRequestError("Google lỗi chi tiết", 502, "drive_error");
 
   it("câu riêng: Drive lỗi / chậm, file có thể đã được bỏ gắn, không lộ thông điệp server", () => {

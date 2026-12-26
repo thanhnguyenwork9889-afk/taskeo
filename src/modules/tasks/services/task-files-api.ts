@@ -7,14 +7,11 @@ import {
   API_WRITE_TIMEOUT_MS,
   GOOGLE_ROUTE_CLIENT_TIMEOUT_MS,
 } from "@/shared/constants/timeouts";
-import type { TaskFileItem } from "@/shared/types/types";
-import { DRIVE_FILE_ID_PATTERN, isDriveUrl } from "@/shared/schemas/validation";
+import type { TaskFileItem } from "@/shared/types";
+import { DRIVE_FILE_ID_PATTERN, isDriveUrl } from "@/shared/schemas";
 
-// Gọi API file Drive gắn vào công việc (T028) cho drawer ở chế độ configured (T033):
-// `GET/POST /api/tasks/[id]/files`, `DELETE /api/tasks/[id]/files/[driveFileId]`.
-// Mọi lỗi là `ApiEnvelopeError` (status + `error.code`), cùng lớp với `requestJson` và Picker token,
-// để `taskFileErrorMessage` chỉ phải bắt một lớp. Hạn chờ lấy từ `shared/constants/timeouts` (T066); quá hạn →
-// status 0, code `API_TIMEOUT_CODE` (xem `isApiTimeoutError`).
+// Gọi API file Drive gắn vào công việc cho drawer ở chế độ configured: `GET/POST /api/tasks/[id]/files`,
+// `DELETE /api/tasks/[id]/files/[driveFileId]`.
 
 /** Đường dẫn `/api/tasks/<id>/files` (id được encode). */
 export function taskFilesPath(taskId: string): string {
@@ -59,17 +56,14 @@ function fileFromBody(body: unknown): TaskFileItem | null {
 }
 
 /**
- * File Drive đã gắn vào công việc (`GET /api/tasks/[id]/files`, mới gắn nhất trước). `signal` (của query) abort →
- * ném lại lỗi abort gốc (không đổi thành lỗi quá hạn).
+ * File Drive đã gắn vào công việc (`GET /api/tasks/[id]/files`, mới gắn nhất trước). `signal` (của query)
+ * abort → ném lại lỗi abort gốc (không đổi thành lỗi quá hạn).
  */
 export async function fetchTaskFiles(taskId: string, signal?: AbortSignal): Promise<TaskFileItem[]> {
   return requestJson(taskFilesPath(taskId), { signal }, filesFromBody, { timeoutMs: API_READ_TIMEOUT_MS });
 }
 
-/**
- * Gắn file vào công việc (`POST /api/tasks/[id]/files { driveFileId }`, 201 `{ data: { file } }`).
- * Quá hạn thì file có thể đã được gắn.
- */
+/** Gắn file vào công việc (`POST /api/tasks/[id]/files { driveFileId }`, 201 `{ data: { file } }`). */
 export async function postTaskFile(taskId: string, driveFileId: string): Promise<TaskFileItem> {
   const init: RequestInit = {
     method: "POST",
@@ -90,9 +84,8 @@ async function errorFromResponse(response: Response): Promise<ApiEnvelopeError> 
 }
 
 /**
- * Bỏ gắn file (`DELETE /api/tasks/[id]/files/[driveFileId]`, 204 body rỗng). Gọi `fetch` trực tiếp vì
- * `requestJson` coi body rỗng là phản hồi sai hình dạng. Lỗi → `ApiEnvelopeError` như các hàm khác; hạn chờ
- * bọc cả đọc body lỗi (treo thì nút không bị khoá mãi, review R3).
+ * Bỏ gắn file (`DELETE /api/tasks/[id]/files/[driveFileId]`, 204 body rỗng). Lỗi → `ApiEnvelopeError` như các
+ * hàm khác; hạn chờ bọc cả đọc body lỗi.
  */
 export async function deleteTaskFile(taskId: string, driveFileId: string): Promise<void> {
   const url = `${taskFilesPath(taskId)}/${encodeURIComponent(driveFileId)}`;

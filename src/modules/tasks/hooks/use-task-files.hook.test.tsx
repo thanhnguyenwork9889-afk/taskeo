@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ATTACH_FILE_PATH, PICKER_TOKEN_PATH } from "@/modules/docs/services/attach-doc-api";
 import type { PickedFile } from "@/modules/docs/hooks/use-drive-picker";
 import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS, API_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import type { Task, TaskFileItem } from "@/shared/types/types";
+import type { Task, TaskFileItem } from "@/shared/types";
 import {
   callsTo,
   deferred,
@@ -21,8 +21,6 @@ import { expireAtOnce } from "@/test/expire-at-once";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { usePickTaskFile, useTaskFiles } from "./use-task-files";
 
-// Hook gắn / bỏ gắn file Drive của công việc (T033 · P6): `useTaskFiles` (danh sách + attach / detach) và
-// `usePickTaskFile` (Google Picker → `POST /api/tasks/[id]/files`, không bao giờ `/api/files/attach`).
 // Picker và `fetch` là bản giả; đường lỗi chỉ dùng 401 / 403 (docs/07, "Hai tầng test").
 
 vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
@@ -58,9 +56,7 @@ const PICKED: PickedFile = { type: "picked", id: FILE.driveFileId, name: FILE.na
 const NOT_CONNECTED_MESSAGE = "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
 const TASK_FILES_KEY = { queryKey: ["task-files", "t1"] };
 const WORKSPACE_TASKS_KEY = { queryKey: ["workspace", "tasks"] };
-/** Hạn chờ refetch nhỏ cho ca GET treo (không dùng fake timers, docs/07). */
 const SHORT_WAIT_MS = 20;
-/** Hạn chờ rất dài: nhả khoá trong `waitFor` (1 s) chỉ có thể do không chờ khoá workspace. */
 const LONG_WAIT_MS = 60_000;
 
 interface TaskFilesRoutes {
@@ -69,7 +65,6 @@ interface TaskFilesRoutes {
   get?: FetchHandler;
 }
 
-/** `GET` trả danh sách rỗng; `POST` / `DELETE` theo tham số (mặc định thành công). */
 function taskFilesRoutes({ post, del, get }: TaskFilesRoutes = {}) {
   const byMethod: FetchHandler = (url, init) => {
     if (init?.method === "POST") return post ? post(url, init) : jsonResponse({ data: { file: FILE } }, 201);
@@ -93,7 +88,6 @@ function setupFiles() {
   return { ...shell, ...hook, invalidate };
 }
 
-/** GET lần đầu trả `first`; các lần sau chờ `later` (deferred) để test thấy thời điểm dữ liệu mới về. */
 function getThenDeferred(first: TaskFileItem[]) {
   const later = deferred<Response>();
   let count = 0;
@@ -109,7 +103,6 @@ interface Snapshot {
   data: TaskFileItem[] | undefined;
 }
 
-/** Lần render đầu tiên mà `busy` về false sau khi đã true. */
 function firstSettled(snapshots: Snapshot[]): Snapshot | undefined {
   const start = snapshots.findIndex((snapshot) => snapshot.busy);
   return start < 0 ? undefined : snapshots.slice(start).find((snapshot) => !snapshot.busy);
@@ -123,13 +116,11 @@ function setupPicker() {
   return { ...shell, ...hook, invalidate, onAttached };
 }
 
-/** fetch giả treo tới khi signal abort (như trình duyệt). */
 const hang: FetchHandler = (_url, init) =>
   new Promise<Response>((_resolve, reject) => {
     init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
   });
 
-/** Cho hẹn giờ đúng `ms` chạy ngay (không dùng fake timers, docs/07); `afterEach` gỡ. */
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -303,7 +294,6 @@ describe("useTaskFiles", () => {
 
     await waitFor(() => expect(result.current.pending).toBe(false));
     expect(ok).toBe(true);
-    // Có thể gửi lượt mới ngay (ref `running` cũng đã nhả).
     await act(async () => {
       expect(await result.current.detach(FILE)).toBe(true);
     });
@@ -363,7 +353,7 @@ describe("useTaskFiles", () => {
   });
 });
 
-describe("useTaskFiles quá hạn (T066)", () => {
+describe("useTaskFiles quá hạn", () => {
   const ATTACH_TIMEOUT =
     "Gắn file quá lâu. File có thể đã được gắn — hãy xem lại danh sách tài liệu liên kết trước khi thử lại.";
   const DETACH_TIMEOUT = "Bỏ gắn file quá lâu. File có thể đã được bỏ gắn — danh sách đang được tải lại.";
@@ -521,7 +511,7 @@ describe("usePickTaskFile", () => {
   const OPEN_FAILED =
     "Không mở được Google Drive vì phản hồi quá lâu hoặc đang lỗi. Chưa có file nào được gắn — hãy thử lại.";
 
-  it("lấy token quá hạn → chưa có file nào được gắn, 0 POST (T066)", async () => {
+  it("lấy token quá hạn → chưa có file nào được gắn, 0 POST", async () => {
     const fetchSpy = stubRoutes({ [PICKER_TOKEN_PATH]: hang });
     const { result } = setupPicker();
     expireAtOnce(GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/drive/picker-token"]);
@@ -533,7 +523,7 @@ describe("usePickTaskFile", () => {
     expect(postsTo(fetchSpy)).toHaveLength(0);
   });
 
-  it("lấy token 502 → chưa có file nào được gắn, 0 POST (T066)", async () => {
+  it("lấy token 502 → chưa có file nào được gắn, 0 POST", async () => {
     const fetchSpy = stubRoutes({ [PICKER_TOKEN_PATH]: () => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502) });
     const { result } = setupPicker();
 
@@ -543,7 +533,7 @@ describe("usePickTaskFile", () => {
     expect(postsTo(fetchSpy)).toHaveLength(0);
   });
 
-  it("POST 502 sau khi chọn file → vẫn báo file có thể đã được gắn (T066)", async () => {
+  it("POST 502 sau khi chọn file → vẫn báo file có thể đã được gắn", async () => {
     taskFilesRoutes({ post: () => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502) });
     const { result } = setupPicker();
 

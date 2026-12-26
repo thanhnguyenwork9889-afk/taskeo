@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WorkspaceState } from "@/shared/types/types";
+import type { WorkspaceState } from "@/shared/types";
 import { createdHref, createPlanFor, type CreateFormValues } from "./create-plan";
 
 const STATE: WorkspaceState = {
@@ -49,7 +49,7 @@ describe("createPlanFor", () => {
     });
   });
 
-  it("công việc mang hạn chót và ưu tiên đã chọn (T132)", () => {
+  it("công việc mang hạn chót và ưu tiên đã chọn", () => {
     expect(createPlanFor("task", { ...VALUES, dueDate: "2026-12-31", priority: "HIGH" }, STATE)).toMatchObject({
       kind: "task",
       input: { dueDate: "2026-12-31", priority: "HIGH" },

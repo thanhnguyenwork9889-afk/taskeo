@@ -13,10 +13,9 @@ interface ScopedDocCountProps {
 }
 
 /**
- * Số đếm tài liệu của một không gian / dự án ở badge / thẻ thống kê (T034, T117): demo → `demo` (store),
- * configured → số file Drive từ MỘT request `GET /api/files/counts` dùng chung cho mọi chỗ hiện số
- * ("–" khi đang tải / lỗi / chưa kết nối / thiếu; "N+" khi chạm trần). `useViewer()` có thể treo nên tự bọc
- * `<Suspense fallback="–">`.
+ * Số đếm tài liệu của một không gian / dự án ở badge / thẻ thống kê: demo → `demo` (store), configured → số
+ * file Drive từ MỘT request `GET /api/files/counts` dùng chung cho mọi chỗ hiện số ("–" khi đang tải / lỗi /
+ * chưa kết nối / thiếu; "N+" khi chạm trần).
  */
 export function ScopedDocCount(props: ScopedDocCountProps) {
   return (
@@ -37,6 +36,5 @@ function DriveCountText({ scope, enabled }: { scope: DriveFileScope; enabled: bo
     enabled,
     select: (counts) => scopedCountLabel(counts, scope),
   });
-  // `enabled: false` vẫn trả data đã cache: ngắt kết nối thì không hiện số cũ.
   return enabled ? (data ?? NO_COUNT) : NO_COUNT;
 }

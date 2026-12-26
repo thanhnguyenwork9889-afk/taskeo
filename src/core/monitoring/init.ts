@@ -1,7 +1,4 @@
-/**
- * Khởi tạo Sentry (T062), phần dùng chung và phía trình duyệt: không `server-only`. Chỉ import đích
- * danh: `import * as Sentry` ở đây làm cả SDK (replay, feedback…) vào bundle client.
- */
+/** Khởi tạo Sentry, phần dùng chung và phía trình duyệt: không `server-only`. */
 import { init } from "@sentry/nextjs";
 import { getAppEnv } from "../app";
 import { sentryDsn, sentryRelease } from "../env";

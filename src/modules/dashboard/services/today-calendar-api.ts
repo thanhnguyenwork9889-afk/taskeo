@@ -1,10 +1,9 @@
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { isEventColor } from "@/shared/utils/calendar-events";
-import type { CalendarDayEvent } from "@/shared/types/types";
+import type { CalendarDayEvent } from "@/shared/types";
 
-// Gọi `GET /api/calendar/today` từ trình duyệt (T020). Không import code server: dạng phản hồi
-// `{ data, error }` được kiểm lại ở đây, theo khuôn `modules/docs/services/drive-files-api.ts`.
+// Gọi `GET /api/calendar/today` từ trình duyệt.
 
 export const CALENDAR_TODAY_PATH = "/api/calendar/today";
 const FALLBACK_MESSAGE = "Không tải được lịch hôm nay";
@@ -24,7 +23,7 @@ export class CalendarRequestError extends Error {
   }
 }
 
-export interface TodayCalendarParams {
+interface TodayCalendarParams {
   /** Tên múi giờ IANA của thiết bị; rỗng → không gửi, server dùng mặc định. */
   tz: string;
 }
@@ -41,8 +40,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * 5 trường chuỗi bắt buộc, `allDay` nếu có phải boolean, và `color` phải là một màu trong bảng
- * của `shared/utils/calendar-events`: `color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ.
+ * 5 trường chuỗi bắt buộc, `allDay` nếu có phải boolean, và `color` phải là một màu trong bảng của
+ * `shared/utils/calendar-events`: `color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ.
  */
 function isCalendarEvent(value: unknown): value is CalendarDayEvent {
   if (!isRecord(value)) return false;
@@ -69,7 +68,7 @@ function errorFromBody(body: unknown, status: number): CalendarRequestError {
   return new CalendarRequestError(message, status, code);
 }
 
-/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try {
     return { ok: true, value: await response.json() };
@@ -80,8 +79,8 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
 }
 
 /**
- * Tải sự kiện hôm nay qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `CalendarRequestError`;
- * quá hạn chờ → lỗi `isApiTimeoutError` (xem `withRequestTimeout`).
+ * Tải sự kiện hôm nay qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `CalendarRequestError`; quá hạn
+ * chờ → lỗi `isApiTimeoutError` (xem `withRequestTimeout`).
  */
 export async function fetchTodayEvents(params: TodayCalendarParams, signal?: AbortSignal): Promise<CalendarDayEvent[]> {
   const send = async (requestSignal: AbortSignal): Promise<CalendarDayEvent[]> => {
@@ -101,7 +100,7 @@ export async function fetchTodayEvents(params: TodayCalendarParams, signal?: Abo
 
 /**
  * Predicate `retry` của TanStack Query: server đã trả lời (`CalendarRequestError`, mọi mã) → không thử lại,
- * vì server đã có hạn chờ Google riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * vì server đã có hạn chờ Google riêng; quá hạn phía client cũng không.
  */
 export function shouldRetryTodayCalendar(failureCount: number, error: unknown): boolean {
   if (error instanceof CalendarRequestError || isApiTimeoutError(error)) return false;

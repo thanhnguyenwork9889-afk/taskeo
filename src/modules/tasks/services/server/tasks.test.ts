@@ -104,7 +104,6 @@ function expectAllWhereHaveUserId(): void {
   }
 }
 
-/** Các dòng activity đã ghi (gộp mọi lời gọi `tx.activity.createMany`). */
 function activityRowsWritten(): Array<Record<string, unknown>> {
   return tx.activity.createMany.mock.calls.flatMap(([args]) => args.data);
 }
@@ -516,7 +515,6 @@ describe("createTask", () => {
 });
 
 describe("updateTask", () => {
-  /** Hiện trạng đọc trước khi sửa; mặc định khác giá trị các test gửi lên để trường nào cũng tính là "có đổi". */
   const CURRENT_DEFAULTS = {
     status: "TODO",
     completedAt: null,
@@ -787,7 +785,6 @@ describe("updateTask", () => {
       expectAllWhereHaveUserId();
     });
 
-    // Trước T040: sửa trường khác status không ghi gì. Nay mỗi PATCH có ghi DB → đúng 1 task_updated.
     it.each([
       ["title", { title: "Đã sửa" }, "Cập nhật tên công việc"],
       ["description", { description: "Mô tả mới" }, "Cập nhật mô tả"],
@@ -883,10 +880,10 @@ describe("updateTask", () => {
 
     it("status bị PATCH khác đổi giữa chừng (count 0) → đọc lại, tính lại; bên thua đã DONE nên không ghi task_done nữa", async () => {
       task.findFirst
-        .mockResolvedValueOnce({ status: "TODO", completedAt: null }) // lần 1: đọc hiện trạng
-        .mockResolvedValueOnce({ status: "DONE" }) // sau count 0: status đã bị đổi
-        .mockResolvedValueOnce({ status: "DONE", completedAt: NOW }) // lần 2: đọc hiện trạng
-        .mockResolvedValueOnce(record({ status: "DONE" })); // getTask
+        .mockResolvedValueOnce({ status: "TODO", completedAt: null })
+        .mockResolvedValueOnce({ status: "DONE" })
+        .mockResolvedValueOnce({ status: "DONE", completedAt: NOW })
+        .mockResolvedValueOnce(record({ status: "DONE" }));
       tx.task.updateMany.mockResolvedValueOnce({ count: 0 });
 
       const result = await updateTask(USER, "t1", { status: "DONE" }, NOW);
@@ -924,8 +921,6 @@ describe("updateTask", () => {
       expect(tx.activity.createMany).not.toHaveBeenCalled();
     });
 
-    // Mock `$transaction` không rollback thật: chỉ kiểm được lỗi ném lại từ trong callback (Prisma rollback
-    // khi callback ném — đã kiểm trên DB thật ở T008) và không đọc lại công việc.
     it.each([
       ["status DONE", { status: "DONE" }],
       ["chỉ title", { title: "Đã sửa" }],

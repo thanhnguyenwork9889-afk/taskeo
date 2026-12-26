@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import type { Activity, TaskStats } from "@/shared/types/types";
+import type { Activity, TaskStats } from "@/shared/types";
 import { ACTIVITY_CARD_ACTIVITY_LIMIT, activitiesQueryOptions, taskStatsQueryOptions } from "../services/activity-card-query";
 import {
   activityCardViewState,
@@ -11,7 +11,7 @@ import {
   type ActivityCardViewState,
 } from "../services/activity-card-state";
 
-export interface ActivityCardData {
+interface ActivityCardData {
   state: ActivityCardViewState;
   /** Số liệu công việc do server đếm; `null` khi chưa có (demo / đang tải / lỗi). */
   stats: TaskStats | null;
@@ -25,8 +25,7 @@ export interface ActivityCardData {
 
 /**
  * Số liệu cho thẻ "Hoạt động của tôi": gọi `GET /api/tasks/stats` + `GET /api/activities?from=` (chỉ khi
- * configured) rồi gộp hai query thành một trạng thái hiển thị. Số liệu công việc do server đếm (T088), thẻ chỉ
- * cần `summaryFromCounts` / `completionsByDayFromDoneIds`. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
+ * configured) rồi gộp hai query thành một trạng thái hiển thị.
  */
 export function useActivityCard(): ActivityCardData {
   const { isDemo } = useViewer();

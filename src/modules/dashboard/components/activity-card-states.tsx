@@ -4,9 +4,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { activityCardErrorInfo } from "../services/activity-card-state";
 
-// Các trạng thái phụ của thẻ "Hoạt động của tôi" (T022): đang tải, lỗi.
-// Chỉ vẽ phần **thân**; khung (card) và tiêu đề <h2> do `activity-card.tsx` giữ —
-// theo khuôn `today-calendar-states.tsx`.
+// Các trạng thái phụ của thẻ "Hoạt động của tôi": đang tải, lỗi.
 
 /** Khối chiếm hết chiều cao còn lại của thẻ (thẻ là flex column) rồi canh giữa. */
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";
@@ -15,10 +13,8 @@ const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-c
 const skeletonBlock = "animate-pulse rounded bg-brand-faint";
 
 /**
- * Khung chờ: các mảng giả xếp đúng bố cục thân thẻ (dòng "% hoàn thành" + "x/y việc", thanh tiến
- * trình, lưới 2×2 ô số liệu, nhãn "Hoàn thành 7 ngày qua", khối biểu đồ `h-36`). Dùng lại đúng
- * các lớp giãn cách của `ActivityCard` để tổng chiều cao xấp xỉ thân thật, tránh nhảy layout.
- * `flex-1` như `ActivityCardError`: thẻ là flex column nên thiếu nó khung chờ sẽ thấp hơn thân thật.
+ * Khung chờ: các mảng giả xếp đúng bố cục thân thẻ (dòng "% hoàn thành" + "x/y việc", thanh tiến trình, lưới
+ * 2×2 ô số liệu, nhãn "Hoàn thành 7 ngày qua", khối biểu đồ `h-36`).
  */
 export function ActivityCardSkeleton() {
   return (

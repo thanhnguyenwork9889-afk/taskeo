@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sessionWithUserId } from "./session-callback";
 
-// Hình dạng thật Auth.js truyền vào callbacks.session với strategy "database":
-// session = { ...AdapterSession, user: AdapterUser }, user = AdapterUser.
 function makeInput() {
   const user = {
     id: "user-1",

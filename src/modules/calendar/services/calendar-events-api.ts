@@ -1,15 +1,10 @@
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { isEventColor, safeCalendarLink } from "@/shared/utils/calendar-events";
-import type { CalendarRangeEvent, ISODate } from "@/shared/types/types";
-import { projectDueDateSchema } from "@/shared/schemas/validation";
+import type { CalendarRangeEvent, ISODate } from "@/shared/types";
+import { projectDueDateSchema } from "@/shared/schemas";
 
-// Gọi `GET /api/calendar/events` từ trình duyệt (T021). Không import code server: dạng phản hồi
-// `{ data, error }` được kiểm lại ở đây, theo khuôn `modules/dashboard/services/today-calendar-api.ts`.
-//
-// `CalendarEventsRequestError` là bản chép của `CalendarRequestError` bên `modules/dashboard`
-// chứ không import chéo module (quyết định D8, theo tiền lệ đã ghi trong `today-calendar-state.ts`):
-// hai lớp dữ liệu gọi hai route khác nhau và được phép tiến hoá riêng.
+// Gọi `GET /api/calendar/events` từ trình duyệt.
 
 export const CALENDAR_EVENTS_PATH = "/api/calendar/events";
 const FALLBACK_MESSAGE = "Không tải được lịch";
@@ -29,7 +24,7 @@ export class CalendarEventsRequestError extends Error {
   }
 }
 
-export interface CalendarEventsParams {
+interface CalendarEventsParams {
   /** Ngày đầu cửa sổ (inclusive), `YYYY-MM-DD`. */
   from: ISODate;
   /** Ngày cuối cửa sổ (inclusive), `YYYY-MM-DD`. */
@@ -51,23 +46,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Ngày lịch trong phản hồi: đúng khuôn `YYYY-MM-DD` **và là ngày có thật** (`2026-99-99`,
- * `2026-02-30`, `2026-02-29` đều bị từ chối; `2028-02-29` thì không). Lưới ghép sự kiện vào ô
- * theo đúng chuỗi này và chuẩn hoá bằng `Date.UTC`, nên nếu chỉ kiểm khuôn thì một ngày không
- * tồn tại sẽ lặng lẽ trôi sang ngày khác thay vì bị bắt là phản hồi sai hình dạng.
- *
- * Dùng lại `projectDueDateSchema` như `calendar-params.ts`: cùng regex, cùng phép kiểm ngày có
- * thật, cùng khoảng năm 1900–2100 (`isRealIsoDate` không export). Nó nhận thêm `null` nên phải
- * chặn kiểu chuỗi trước.
+ * Ngày lịch trong phản hồi: đúng khuôn `YYYY-MM-DD` và là ngày có thật (`2026-99-99`, `2026-02-30`,
+ * `2026-02-29` đều bị từ chối; `2028-02-29` thì không).
  */
 function isIsoDate(value: unknown): value is ISODate {
   return typeof value === "string" && projectDueDateSchema.safeParse(value).success;
 }
 
 /**
- * 5 trường chuỗi bắt buộc của `CalendarEvent`, `allDay` nếu có phải boolean, `color` phải là một
- * màu trong bảng của `shared/utils/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không
- * nhận chuỗi lạ), và `date` / `endDate` phải đúng `YYYY-MM-DD`.
+ * 5 trường chuỗi bắt buộc của `CalendarEvent`, `allDay` nếu có phải boolean, `color` phải là một màu trong
+ * bảng của `shared/utils/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ),
+ * và `date` / `endDate` phải đúng `YYYY-MM-DD`.
  */
 function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {
   if (!isRecord(value)) return false;
@@ -76,14 +65,14 @@ function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {
   if (!isEventColor(value.color)) return false;
   if (!isIsoDate(value.date) || !isIsoDate(value.endDate)) return false;
   if (value.endsAtMidnight !== undefined && typeof value.endsAtMidnight !== "boolean") return false;
-  // `htmlLink` đi thẳng vào `href`: phải là URL Google Calendar an toàn, không nhận chuỗi lạ (T087).
+  // `htmlLink` đi thẳng vào `href`: phải là URL Google Calendar an toàn, không nhận chuỗi lạ.
   if (value.htmlLink !== undefined && (typeof value.htmlLink !== "string" || safeCalendarLink(value.htmlLink) === null)) return false;
   return value.allDay === undefined || typeof value.allDay === "boolean";
 }
 
 /**
- * Một lần đọc cửa sổ lịch (T038). Kiểu riêng của feature, không import từ server: phản hồi được
- * kiểm lại ở đây nên hình dạng phía trình duyệt là thứ đã qua guard.
+ * Một lần đọc cửa sổ lịch. Kiểu riêng của feature, không import từ server: phản hồi được kiểm lại ở đây nên
+ * hình dạng phía trình duyệt là thứ đã qua guard.
  */
 export interface CalendarEventsPage {
   events: CalendarRangeEvent[];
@@ -92,8 +81,8 @@ export interface CalendarEventsPage {
 }
 
 /**
- * `truncated` vắng → `false` (server trước T038 không gửi trường này); có mặt mà không phải boolean
- * (kể cả `null`, `"true"`) → `null` = phản hồi sai hình dạng.
+ * `truncated` vắng → `false`; có mặt mà không phải boolean (kể cả `null`, `"true"`) → `null` = phản hồi sai
+ * hình dạng.
  */
 function truncatedFromData(data: Record<string, unknown>): boolean | null {
   if (data.truncated === undefined) return false;
@@ -101,8 +90,8 @@ function truncatedFromData(data: Record<string, unknown>): boolean | null {
 }
 
 /**
- * `{ data: { events: CalendarRangeEvent[], truncated?: boolean } }` → một trang; một phần tử sai
- * hoặc `truncated` sai kiểu → cả phản hồi sai (`null`).
+ * `{ data: { events: CalendarRangeEvent[], truncated?: boolean } }` → một trang; một phần tử sai hoặc
+ * `truncated` sai kiểu → cả phản hồi sai (`null`).
  */
 function pageFromBody(body: unknown): CalendarEventsPage | null {
   if (!isRecord(body) || !isRecord(body.data)) return null;
@@ -121,7 +110,7 @@ function errorFromBody(body: unknown, status: number): CalendarEventsRequestErro
   return new CalendarEventsRequestError(message, status, code);
 }
 
-/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try {
     return { ok: true, value: await response.json() };
@@ -132,8 +121,8 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
 }
 
 /**
- * Tải sự kiện trong một cửa sổ ngày qua API, kèm cờ `truncated`. Mã không OK, JSON hỏng hoặc sai
- * hình dạng → `CalendarEventsRequestError`; quá hạn chờ → lỗi `isApiTimeoutError` (xem `withRequestTimeout`).
+ * Tải sự kiện trong một cửa sổ ngày qua API, kèm cờ `truncated`. Mã không OK, JSON hỏng hoặc sai hình dạng →
+ * `CalendarEventsRequestError`.
  */
 export async function fetchCalendarEvents(
   params: CalendarEventsParams,
@@ -155,9 +144,8 @@ export async function fetchCalendarEvents(
 }
 
 /**
- * Predicate `retry` của TanStack Query: server đã trả lời (`CalendarEventsRequestError`, mọi mã) →
- * không thử lại, vì server đã có hạn chờ Google riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới
- * thử lại, tối đa 1 lần.
+ * Predicate `retry` của TanStack Query: server đã trả lời (`CalendarEventsRequestError`, mọi mã) → không thử
+ * lại, vì server đã có hạn chờ Google riêng; quá hạn phía client cũng không.
  */
 export function shouldRetryCalendarEvents(failureCount: number, error: unknown): boolean {
   if (error instanceof CalendarEventsRequestError || isApiTimeoutError(error)) return false;

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { storageLevel, storagePercent } from "../services/drive-storage";
-import type { DriveStorage } from "@/shared/types/types";
+import type { DriveStorage } from "@/shared/types";
 import { control, cx } from "@/shared/components/ui/styles";
 import { storageBarClass, storageBarWidth, storageStatusText, storageTooltip, type DriveStorageViewState } from "../services/drive-storage-state";
 import { useDriveStorage } from "../hooks/use-drive-storage";
@@ -10,17 +10,16 @@ import { useDriveStorage } from "../hooks/use-drive-storage";
 const TITLE = "Dung lượng Google";
 
 /**
- * Khung tối thiểu 58px (`min-h`, nên chữ phóng to thì khung giãn thay vì cắt chữ) cho mọi trạng thái (py-1 + 50px nội dung: tiêu đề 16 + dòng số 16 + thanh 6 + 2 khoảng 6),
- * nên đổi loading → error / ready (có hay không thanh) không làm sidebar nhảy. Nút Thử lại 44px nằm gọn trong 50px.
+ * Khung tối thiểu 58px (`min-h`, nên chữ phóng to thì khung giãn thay vì cắt chữ) cho mọi trạng thái (py-1 +
+ * 50px nội dung: tiêu đề 16 + dòng số 16 + thanh 6 + 2 khoảng 6), nên đổi loading → error / ready (có hay
+ * không thanh) không làm sidebar nhảy.
  */
 const METER_BOX = "flex min-h-[58px] flex-col justify-center gap-1.5 px-2 py-1 text-xs text-[#737380]";
 const SKELETON = "animate-pulse rounded bg-[#E6E6EE]";
 
 /**
- * Khối dung lượng Google ở sidebar, dưới công tắc Google Drive (T016). Ẩn ở chế độ demo / chưa kết nối.
- * `usage` của Google gồm cả Gmail + Photos nên tiêu đề ghi "Dung lượng Google". Phải nằm trong `<Suspense>`.
- * Dòng chữ giữa là vùng `role="status"` luôn nằm cùng chỗ trong cây, nên kết quả tải / thử lại được đọc;
- * thanh tiến độ nằm ngoài vùng đó để không bị đọc lại.
+ * Khối dung lượng Google ở sidebar, dưới công tắc Google Drive. `usage` của Google gồm cả Gmail + Photos nên
+ * tiêu đề ghi "Dung lượng Google".
  */
 export function DriveStorageMeter() {
   const { state, storage, retry, retrying, canRetry } = useDriveStorage();

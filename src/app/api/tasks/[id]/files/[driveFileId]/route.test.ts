@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverTaskFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { detachTaskFile: mocks.detachTaskFile };

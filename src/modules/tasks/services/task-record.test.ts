@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { taskFromRecord, type TaskRecord } from "./task-record";
-import { taskSchema } from "@/shared/schemas/validation";
+import { taskSchema } from "@/shared/schemas";
 
 const FULL_RECORD: TaskRecord = {
   id: "t_1",

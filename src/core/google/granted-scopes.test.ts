@@ -151,8 +151,6 @@ describe("getGoogleConnections", () => {
     await expect(getGoogleConnections(USER)).resolves.toMatchObject({ calendarConnected: false });
   });
 
-  // Scope `…/auth/calendar` (toàn quyền lịch) bao trùm calendar.events về mặt quyền, nhưng Taskeo
-  // không bao giờ xin nó; so khớp nguyên scope để cờ chỉ bật khi đúng scope đã xin.
   it("scope calendar đầy đủ (…/auth/calendar) không bật calendarEventsConnected", async () => {
     mockScope(`${BASE} ${CALENDAR_FULL}`);
     await expect(getGoogleConnections(USER)).resolves.toEqual(NONE);

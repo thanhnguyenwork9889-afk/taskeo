@@ -7,10 +7,7 @@ import { expireAtOnce, hangUntilAbort } from "@/test/expire-at-once";
 import { RENDER_NOW, renderInShell } from "@/test/render";
 import { MyTasksCard } from "./my-tasks-card";
 
-// Form "Thêm nhanh" của thẻ Công việc của tôi ở configured (T029 · P6): POST /api/tasks, chờ kết
-// quả, chỉ xoá ô nhập khi thành công; đang gửi thì Enter lần nữa không gửi thêm. Lỗi ghi → `notify`
-// (provider), ô nhập giữ nguyên chữ để người dùng thử lại. Đường lỗi chỉ dùng 4xx.
-// Tên `.hook.test.tsx`: docs/07 "Hai tầng test".
+// Lỗi ghi → `notify` (provider), ô nhập giữ nguyên chữ để người dùng thử lại.
 
 const SPACE = { id: "s1", name: "Marketing", description: "", color: "#2563eb", tint: "#dbeafe", icon: "briefcase", driveFolderId: null };
 const CREATED = {
@@ -33,7 +30,6 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-/** GET 4 route workspace; POST /api/tasks trả `postResponse()` (có thể treo bằng promise). */
 function fakeServer(postResponse: (init: RequestInit) => Promise<Response>) {
   const tasks: unknown[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -72,7 +68,6 @@ describe("MyTasksCard · thêm nhanh ở configured", () => {
     await waitFor(() => expect(server.posts()).toHaveLength(1));
     expect(server.posts()[0]).toEqual({ title: "Gọi khách hàng", spaceId: "s1", dueDate: toISODate(RENDER_NOW) });
 
-    // POST còn treo: chữ vẫn còn, Enter lần nữa không gửi thêm.
     expect(input).toHaveValue("Gọi khách hàng");
     await userEvent.type(input, "{Enter}");
     expect(server.posts()).toHaveLength(1);
@@ -82,7 +77,7 @@ describe("MyTasksCard · thêm nhanh ở configured", () => {
     expect(await screen.findByText("Gọi khách hàng")).toBeInTheDocument();
   });
 
-  it("chỉ gõ khoảng trắng rồi Enter → báo lỗi dưới ô, không gửi; gõ tiếp thì lỗi tắt (T130)", async () => {
+  it("chỉ gõ khoảng trắng rồi Enter → báo lỗi dưới ô, không gửi; gõ tiếp thì lỗi tắt", async () => {
     const server = fakeServer(async () => json({ data: CREATED, error: null }, 201));
     renderInShell(<MyTasksCard />, { isDemo: false, workspace: "api" });
 

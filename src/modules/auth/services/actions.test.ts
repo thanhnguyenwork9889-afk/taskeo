@@ -368,7 +368,6 @@ function storedAccount(overrides: Partial<StoredAccount> = {}): StoredAccount {
   };
 }
 
-/** Chạy action, trả đích redirect (redirect giả ném "NEXT_REDIRECT:<url>"). */
 async function runDisconnect(...args: [redirectTo?: string]): Promise<string> {
   const redirectTo = args.length === 0 ? "/docs" : args[0];
   try {

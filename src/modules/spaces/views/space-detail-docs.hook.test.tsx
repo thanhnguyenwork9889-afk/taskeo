@@ -1,20 +1,16 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { deferred, errorResponse, jsonResponse } from "@/test/fake-picker";
 import { fakeWorkspaceApi } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { SpaceDetail } from "./space-detail";
 
-// Tab Tài liệu + số đếm tài liệu ở trang không gian (T034 · P2): configured đọc `GET /api/files?spaceId=`,
-// demo giữ store. Tên `.hook.test.tsx` theo quy ước hai tầng test (docs/07).
-
 const params = vi.hoisted(() => ({ id: "s1" }));
 
 vi.mock("next/navigation", () => ({ ...nextNavigationMock(), useParams: () => params }));
-// `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const CONFIGURED: RenderInShellOptions = { isDemo: false, driveConnected: true, workspace: "api" };
@@ -42,7 +38,6 @@ const countsResponse = (spaces: Record<string, CountEntry>, projects: Record<str
   jsonResponse({ data: { spaces, projects }, error: null });
 const DEFAULT_COUNTS = () => countsResponse({ s1: { count: 2, capped: false } }, { p1: { count: 1, capped: false } });
 
-/** Server giả: 4 route workspace + `/api/files` (danh sách) theo `handler` + `/api/files/counts` theo `counts`. */
 function stubApi(
   handler: () => Response | Promise<Response> = () => filesResponse([PLAN, LOOSE]),
   counts: () => Response | Promise<Response> = DEFAULT_COUNTS,
@@ -53,7 +48,6 @@ function stubApi(
   });
 }
 
-/** URL danh sách `/api/files?…` (không tính `/api/files/counts`). */
 function fileUrls(api: ReturnType<typeof stubApi>): string[] {
   return api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(`${FILES_PATH}?`));
 }
@@ -62,7 +56,6 @@ const countUrls = (api: ReturnType<typeof stubApi>) =>
   api.fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url === COUNTS_PATH);
 
 const docsTab = () => screen.getByRole("tab", { name: /Tài liệu/ });
-/** Ô số của thẻ thống kê "Tài liệu" (dòng ngay dưới hàng nhãn + icon). */
 const docsStat = () => {
   const stats = screen.getByRole("region", { name: "Tổng hợp không gian" });
   return within(stats).getByText("Tài liệu", { selector: "p" }).parentElement?.nextElementSibling;
@@ -152,7 +145,7 @@ describe("SpaceDetail · Tài liệu (configured)", () => {
   });
 });
 
-describe("SpaceDetail · số tài liệu trên thẻ dự án (T117)", () => {
+describe("SpaceDetail · số tài liệu trên thẻ dự án", () => {
   const projectCard = () => screen.getByRole("link", { name: /Ra mắt/ });
 
   it("configured: thẻ dự án hiện số file Drive của dự án (3) từ counts, không phải số store; một request counts", async () => {

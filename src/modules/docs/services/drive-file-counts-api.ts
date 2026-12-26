@@ -2,13 +2,12 @@ import { queryOptions } from "@tanstack/react-query";
 import { isRecord, requestJson, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { DRIVE_FILE_COUNTS_QUERY_KEY } from "@/shared/constants/query-keys";
 import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import type { DriveFileCount, DriveFileCounts } from "@/shared/types/types";
+import type { DriveFileCount, DriveFileCounts } from "@/shared/types";
 
-// Số file Drive của mọi không gian / dự án qua MỘT request `GET /api/files/counts` (T117). Dùng cho
-// badge / thẻ thống kê / hộp thoại xoá; danh sách file vẫn đi qua `GET /api/files` (`use-drive-files`).
+// Số file Drive của mọi không gian / dự án qua MỘT request `GET /api/files/counts`.
 
 export const DRIVE_FILE_COUNTS_PATH = "/api/files/counts";
-export const DRIVE_FILE_COUNTS_STALE_MS = 60_000;
+const DRIVE_FILE_COUNTS_STALE_MS = 60_000;
 
 function countFromValue(value: unknown): DriveFileCount | null {
   if (!isRecord(value)) return null;
@@ -37,7 +36,10 @@ function countsFromBody(body: unknown): DriveFileCounts | null {
   return spaces && projects ? { spaces, projects } : null;
 }
 
-/** Tải số file của mọi không gian / dự án. Lỗi → `ApiEnvelopeError` (status + `code`, ví dụ 403 `drive_not_connected`). */
+/**
+ * Tải số file của mọi không gian / dự án. Lỗi → `ApiEnvelopeError` (status + `code`, ví dụ 403
+ * `drive_not_connected`).
+ */
 export function fetchDriveFileCounts(signal?: AbortSignal): Promise<DriveFileCounts> {
   return requestJson(DRIVE_FILE_COUNTS_PATH, { signal }, countsFromBody, {
     timeoutMs: GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["GET /api/files/counts"],

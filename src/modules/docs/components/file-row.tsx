@@ -6,8 +6,8 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { DocIcon } from "@/shared/components/ui/doc-icon";
 import { timeAgo } from "@/shared/utils/dates";
 import { ATTACHED_LABEL, ATTACHED_TITLE, TARGET_MISSING_LABEL, TARGET_MISSING_TITLE } from "@/shared/constants/labels";
-import type { WorkspaceFile } from "@/shared/types/types";
-import { isDriveUrl } from "@/shared/schemas/validation";
+import type { WorkspaceFile } from "@/shared/types";
+import { isDriveUrl } from "@/shared/schemas";
 import { control, cx } from "@/shared/components/ui/styles";
 
 interface FileRowProps {
@@ -16,7 +16,7 @@ interface FileRowProps {
   subtitle: string;
   /** Dữ liệu mẫu: bấm file chưa có url thì báo đây là tài liệu mẫu. */
   demo?: boolean;
-  /** Nút đặt **cạnh** dòng (không lồng trong `<a>` / `<button>`), ví dụ "Bỏ gắn" (T035). */
+  /** Nút đặt cạnh dòng (không lồng trong `<a>` / `<button>`), ví dụ "Bỏ gắn". */
   action?: ReactNode;
 }
 
@@ -32,7 +32,7 @@ function AttachedBadge() {
   );
 }
 
-/** Thay `AttachedBadge` khi file đích của lối tắt đã xoá / mất quyền (T035). */
+/** Thay `AttachedBadge` khi file đích của lối tắt đã xoá / mất quyền. */
 function TargetMissingBadge() {
   return (
     <span title={TARGET_MISSING_TITLE} className="shrink-0 rounded-md bg-red-50 px-2 py-0.5 text-xs text-red-700">
@@ -49,11 +49,7 @@ const rowBase = "flex w-full items-center gap-3 py-3 text-left";
 const rowBorder = "border-t border-line-soft";
 const rowLayout = cx(rowBase, rowBorder);
 
-/**
- * Một dòng tài liệu. File có url Drive hợp lệ thì mở Google trong tab mới.
- * Không có url (hoặc file đích đã mất): demo → nút báo tài liệu mẫu; dữ liệu thật → dòng không bấm được.
- * Có `action`: viền chuyển ra khung ngoài, dòng chiếm phần còn lại, nút nằm cạnh; không có thì markup như cũ.
- */
+/** Một dòng tài liệu. */
 export function FileRow({ action, ...props }: FileRowProps) {
   if (action === undefined || action === null) return <FileRowMain {...props} layout={rowLayout} />;
   return (
@@ -67,7 +63,6 @@ export function FileRow({ action, ...props }: FileRowProps) {
 /** Thân dòng (liên kết / nút demo / dòng tĩnh) với class bố cục do `FileRow` chọn. */
 function FileRowMain({ file, subtitle, demo = false, layout }: Omit<FileRowProps, "action"> & { layout: string }) {
   const { notify, now } = useUI();
-  // Kiểm tra lại ngay trước khi render href, phòng dữ liệu không đi qua schema. File đích đã mất → không link.
   const safeUrl = !file.targetMissing && file.url && isDriveUrl(file.url) ? file.url : null;
   const className = cx(control, layout, "hover:bg-brand-faint");
   const content = (

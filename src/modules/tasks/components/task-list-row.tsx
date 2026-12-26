@@ -5,7 +5,7 @@ import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badg
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { TaskTitleLink } from "@/shared/components/ui/task-title-link";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
-import type { Task, TaskStatus } from "@/shared/types/types";
+import type { Task, TaskStatus } from "@/shared/types";
 import { useWorkspaceActions } from "@/modules/workspace";
 import { control, cx } from "@/shared/components/ui/styles";
 

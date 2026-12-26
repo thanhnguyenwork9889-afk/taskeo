@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSeedState } from "@/modules/workspace/services/seed";
 import { completionsByDay, summarizeTasks } from "@/modules/dashboard/services/stats";
 import { EMPTY_FILTERS, filterTasks } from "./task-filters";
-import { driveUrlSchema } from "@/shared/schemas/validation";
+import { driveUrlSchema } from "@/shared/schemas";
 import { toggleTaskDone } from "@/modules/workspace/services/workspace-actions";
 
 const NOW = new Date(2026, 10, 23, 9, 0);
@@ -25,7 +25,7 @@ describe("filterTasks", () => {
     expect(result.map((t) => t.id)).toEqual(["t-103"]);
   });
 
-  it("matches without Vietnamese diacritics, in both directions (T058 R1)", () => {
+  it("matches without Vietnamese diacritics, in both directions", () => {
     const accented = filterTasks(state.tasks, { ...EMPTY_FILTERS, search: "xu hướng" }, context);
     expect(accented.map((t) => t.id)).toEqual(["t-103"]);
     const plain = filterTasks(state.tasks, { ...EMPTY_FILTERS, search: "xu huong" }, context);
@@ -44,10 +44,10 @@ describe("stats", () => {
   });
 
   it("counts a task toggled done twice once, and drops reopened tasks", () => {
-    let next = toggleTaskDone(state, "t-2", NOW); // done
-    next = toggleTaskDone(next, "t-2", NOW); // reopened
+    let next = toggleTaskDone(state, "t-2", NOW);
+    next = toggleTaskDone(next, "t-2", NOW);
     expect(completionsByDay(next.activities, next.tasks, TODAY).at(-1)?.count).toBe(7);
-    next = toggleTaskDone(next, "t-2", NOW); // done again
+    next = toggleTaskDone(next, "t-2", NOW);
     expect(completionsByDay(next.activities, next.tasks, TODAY).at(-1)?.count).toBe(8);
   });
 

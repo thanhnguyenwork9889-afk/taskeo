@@ -4,22 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { dehydrate, QueryClient, type DehydratedState } from "@tanstack/react-query";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
-import type { WorkspaceState } from "@/shared/types/types";
+import type { WorkspaceState } from "@/shared/types";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { useWorkspace } from "@/modules/workspace/store/workspace-store";
 import { AppShell } from "./app-shell";
 import { PageGate } from "@/shared/components/layout/page-gate";
 import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
-// Cổng workspace của `AppShell` (T029 · P5): `use(viewerPromise)` → demo / api / signed-out.
-// Render **`AppShell` thật** (như `app-shell.test.tsx`) để kiểm đúng thứ tự lớp QueryProvider →
-// UIContext → Suspense → WorkspaceGate; con của shell là `Probe` đọc `useWorkspace()`, bọc trong
-// `PageGate` như mọi `page.tsx` trong `(app)` (T032). `SLOT` đứng ngoài cổng, ở đúng chỗ Next đặt
-// ranh giới kiểm tra instant navigation: nó phải có mặt cả khi shell còn ở khung chờ.
-// Sidebar / Topbar / MobileNav / SearchDialog bị thay bằng bản giả vì cùng lý do ở file kia
-// (kéo server action, Prisma vào jsdom). Đường lỗi chỉ dùng 401 / 403 (docs/07 "Hai tầng test").
-//
-// Store demo là state cấp module, nạp localStorage một lần: gieo ở `beforeAll`.
+// `SLOT` đứng ngoài cổng, ở đúng chỗ Next đặt ranh giới kiểm tra instant navigation: nó phải có mặt cả khi
+// shell còn ở khung chờ.
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
@@ -65,7 +58,6 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-/** `status` theo đường dẫn GET; route không nêu trả danh sách rỗng (spaces trả `API_SPACE`). */
 type StatusMap = Partial<Record<string, number>>;
 
 function fakeFetch(statusFor: () => StatusMap = () => ({})) {
@@ -126,7 +118,6 @@ async function renderShell(
   return result;
 }
 
-/** Trạng thái mà `prefetchWorkspace` của server gửi xuống: bốn danh sách đã `dehydrate`. */
 function prefetchedState(spaces: unknown[] = [API_SPACE]): DehydratedState {
   const client = new QueryClient();
   client.setQueryData(WORKSPACE_QUERY_KEYS.spaces, spaces);
@@ -211,7 +202,7 @@ describe("AppShell · configured", () => {
   });
 });
 
-describe("AppShell · dữ liệu server tải trước (T089)", () => {
+describe("AppShell · dữ liệu server tải trước", () => {
   it("có trạng thái tải trước → trang có dữ liệu ngay, không request nào tới 4 route workspace", async () => {
     const fetchMock = fakeFetch();
     await renderShell(Promise.resolve(viewer(false)), <PageSegment />, Promise.resolve(prefetchedState()));

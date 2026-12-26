@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { mergeFilePages, nextFilesCursor } from "./use-drive-files";
 
 function file(id: string, modifiedAt: string): DriveFileItem {
@@ -17,7 +17,7 @@ function file(id: string, modifiedAt: string): DriveFileItem {
   };
 }
 
-describe("nextFilesCursor (T084)", () => {
+describe("nextFilesCursor", () => {
   it("trang đầy limit → con trỏ là modifiedAt của file cuối", () => {
     const page = [file("a", "2026-12-03T00:00:00.000Z"), file("b", "2026-12-02T00:00:00.000Z")];
     expect(nextFilesCursor(page, 2)).toBe("2026-12-02T00:00:00.000Z");
@@ -29,7 +29,7 @@ describe("nextFilesCursor (T084)", () => {
   });
 });
 
-describe("mergeFilePages (T084)", () => {
+describe("mergeFilePages", () => {
   it("nối các trang theo thứ tự và bỏ file trùng id ở ranh giới trang, giữ bản đầu", () => {
     const first = file("b", "2026-12-02T00:00:00.000Z");
     const merged = mergeFilePages([

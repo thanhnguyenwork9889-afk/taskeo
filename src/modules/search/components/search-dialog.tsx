@@ -30,23 +30,8 @@ import { moveSelection, searchErrorInfo, type SearchDocsGroupState } from "../se
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { useApiSearchResults, useDemoSearchResults, type SearchResultsData } from "../hooks/use-search-data";
 
-// Hộp thoại tìm kiếm Ctrl+K (T023 · P9). Mọi logic đã nằm ở lớp dưới: lọc / xếp hạng
-// (`shared/utils/search.ts`), đích nhảy tới (`modules/search/services/search-entries.ts`), chọn trạng thái
-// (`search-state.ts`), nguồn dữ liệu (`use-search-data.ts`), id DOM + câu nhắc
-// (`search-dialog-parts.ts`) — mỗi mảnh có `.test.ts` riêng ở project `node`. File này chỉ vẽ, và
-// phần vẽ đó có test component ở `search-dialog.test.tsx` (project `jsdom`, T024 · P5): bàn phím,
-// đích nhảy tới, Esc trả focus, lời mời kết nối Drive — những thứ chỉ thấy khi render thật.
-//
-// **Hai nhánh component riêng** cho demo / configured: mỗi nhánh gọi **một** hook dữ liệu vô điều
-// kiện, nên ở chế độ demo không có đường nào dẫn tới `useQuery` (lớp chắn thứ hai bên cạnh
-// `searchQueryGates`). Nhánh configured gọi `useViewer()` nên có thể suspend → `<Suspense>` ngay
-// trong `Modal` (P10 còn bọc thêm một lớp ở `AppShell`). Từ khoá là state của `SearchDialog`, tức
-// **ngoài** boundary, và `fallback` vẽ lại đúng `SearchInput` đó: lúc suspend vẫn có khung hộp
-// thoại + ô nhập gõ được, chữ đã gõ không mất khi dữ liệu về.
-//
-// **Bàn phím.** Kết quả **không** focus được (`role="option"`, không `tabindex`): ↑ / ↓ chỉ đổi
-// `aria-activedescendant`, Enter mở kết quả đang chọn. Nhờ vậy Tab chỉ đi giữa ô nhập và nút X của
-// `Modal` (`trapTab` vẫn có phần tử để bắt) thay vì lội qua từng kết quả. Esc do `Modal` xử lý.
+// Hộp thoại tìm kiếm Ctrl+K. Nhờ vậy Tab chỉ đi giữa ô nhập và nút X của `Modal` (`trapTab` vẫn có phần tử để
+// bắt) thay vì lội qua từng kết quả.
 
 /** Tên hiện thay cho tiêu đề rỗng (dữ liệu API / store không luôn đủ). */
 const UNTITLED = "(không có tên)";
@@ -63,29 +48,22 @@ const groupHeading = "px-2 pb-1 pt-3 text-xs font-medium uppercase tracking-wide
 const blockClass = "flex flex-col items-center px-4 py-8 text-center";
 const inlineAlert = "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800";
 
-export interface SearchDialogProps {
+interface SearchDialogProps {
   /**
-   * Hộp thoại đang mở hay không — đi thẳng vào cổng `searchQueryGates`: `false` thì không nguồn nào
-   * được tải. `AppShell` **vẫn** mount có điều kiện (hai lớp chắn), nên prop này chỉ nhận `true`
-   * trong luồng hiện tại; nó có mặt để cổng `open` không thành code chết (phát hiện review R2).
+   * Hộp thoại đang mở hay không — đi thẳng vào cổng `searchQueryGates`: `false` thì không nguồn nào được tải.
    */
   open: boolean;
-  /** Đóng hộp thoại (P10: `AppShell` đặt `searchOpen = false`). */
   onClose: () => void;
 }
 
 /**
- * Hộp thoại tìm kiếm cho cả workspace. Bên dùng mount có điều kiện (mount = mở) **và** truyền
- * `open`: nhánh configured chuyển cờ đó cho `useApiSearchResults`, nên hộp thoại đóng thì không có
- * query nào bật.
- *
- * Từ khoá là state cục bộ của hộp thoại, **không** phải `useUI().query` — ô lọc ở topbar vẫn lọc
- * trang đang mở như trước.
+ * Hộp thoại tìm kiếm cho cả workspace. Bên dùng mount có điều kiện (mount = mở) và truyền `open`: nhánh
+ * configured chuyển cờ đó cho `useApiSearchResults`, nên hộp thoại đóng thì không có query nào bật.
  */
 export function SearchDialog({ open, onClose }: SearchDialogProps) {
   const [query, setQuery] = useState("");
   // Vị trí con trỏ nằm ngoài boundary: ô nhập của fallback và ô nhập thật là hai node khác nhau, nên khi
-  // `<Suspense>` nhả, ô mới đọc lại vị trí này để con trỏ không nhảy về cuối chuỗi (T097).
+  // `<Suspense>` nhả, ô mới đọc lại vị trí này để con trỏ không nhảy về cuối chuỗi.
   const [caret] = useState<CaretStore>(createCaretStore);
   return (
     <Modal title="Tìm kiếm" size="lg" onClose={onClose}>
@@ -96,7 +74,10 @@ export function SearchDialog({ open, onClose }: SearchDialogProps) {
   );
 }
 
-/** Nơi giữ vị trí con trỏ của ô nhập ngoài `<Suspense>`; đọc / ghi qua hàm để component con không sửa ref của cha. */
+/**
+ * Nơi giữ vị trí con trỏ của ô nhập ngoài `<Suspense>`; đọc / ghi qua hàm để component con không sửa ref của
+ * cha.
+ */
 interface CaretStore {
   get: () => number | null;
   set: (position: number | null) => void;
@@ -130,9 +111,8 @@ function SearchLoadingBody({ query, onQueryChange, caret }: Omit<SearchBranchPro
 }
 
 /**
- * Chưa có kết quả nào để mở nên Enter không làm gì — nhưng vẫn phải nhường phím cho bộ gõ:
- * `preventDefault()` lúc IME đang soạn sẽ chặn Enter chốt chuỗi tiếng Việt đang gõ dở.
- * Cùng luật với `onKeyDown` của danh sách kết quả.
+ * Chưa có kết quả nào để mở nên Enter không làm gì — nhưng vẫn phải nhường phím cho bộ gõ: `preventDefault()`
+ * lúc IME đang soạn sẽ chặn Enter chốt chuỗi tiếng Việt đang gõ dở.
  */
 function preventSubmit(event: KeyboardEvent<HTMLInputElement>) {
   if (event.nativeEvent.isComposing) return;
@@ -168,12 +148,8 @@ function ApiSearchBody({ open, query, onQueryChange, onClose, caret }: SearchBra
 }
 
 /**
- * Kết quả đang chọn trong dãy phẳng. `-1` = chưa chọn gì (danh sách rỗng), khi đó Enter không làm
- * gì.
- *
- * State lưu **khoá của kết quả** chứ không lưu chỉ số: danh sách đổi theo từng ký tự gõ vào nên
- * một chỉ số cũ sẽ trỏ sang dòng khác. Khoá không còn trong danh sách → rơi về dòng đầu, nên
- * không cần effect nào để đặt lại state (và kết quả đang chọn không bị mất khi dữ liệu tải lại).
+ * Kết quả đang chọn trong dãy phẳng. State lưu khoá của kết quả chứ không lưu chỉ số: danh sách đổi theo từng
+ * ký tự gõ vào nên một chỉ số cũ sẽ trỏ sang dòng khác.
  */
 function useSelectedHit(hits: readonly SearchEntry[]) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -195,15 +171,8 @@ interface SearchDialogBodyProps extends Omit<SearchBranchProps, "open"> {
 }
 
 /**
- * Mở một kết quả rồi đóng hộp thoại: `route` → điều hướng trong app, `external` → tab mới,
- * `none` → chỉ `notify` lý do.
- *
- * `"noopener,noreferrer"` là `windowFeatures` của `window.open` (ngăn cách bằng **dấu phẩy**), khác
- * cú pháp `rel="noopener noreferrer"` của thẻ `<a>` ở `create-doc-dialog.tsx` (ngăn cách bằng
- * khoảng trắng) — hai API khác nhau. Theo spec thì `noreferrer` đã kéo theo `noopener`; ghi cả hai
- * cho tường minh.
- * **Không bao giờ im lặng**: ở chế độ demo mọi file mẫu đều chưa có liên kết Drive, Enter "chết"
- * là lỗi.
+ * Mở một kết quả rồi đóng hộp thoại: `route` → điều hướng trong app, `external` → tab mới, `none` → chỉ
+ * `notify` lý do.
  */
 function useOpenEntry(onClose: () => void) {
   const { notify } = useUI();
@@ -227,8 +196,8 @@ function SearchDialogBody({ query, onQueryChange, data, onClose, caret }: Search
   const openEntry = useOpenEntry(onClose);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Bộ gõ tiếng Việt: Enter / ↑ / ↓ lúc IME đang soạn là thao tác **của bộ gõ** (chốt chuỗi, chọn
-    // từ gợi ý), không phải của hộp thoại — bắt nó là điều hướng đi giữa lúc còn gõ dở.
+    // Bộ gõ tiếng Việt: Enter / ↑ / ↓ lúc IME đang soạn là thao tác của bộ gõ (chốt chuỗi, chọn từ gợi ý),
+    // không phải của hộp thoại — bắt nó là điều hướng đi giữa lúc còn gõ dở.
     if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -269,13 +238,11 @@ interface SearchInputProps {
 
 function SearchInput({ query, onQueryChange, onKeyDown, caret, expanded, activeIndex }: SearchInputProps) {
   const input = useRef<HTMLInputElement>(null);
-  // Mount mà đã có vị trí con trỏ (ô vừa thay cho ô của fallback) → đặt lại đúng chỗ, trước khi vẽ.
   useLayoutEffect(() => {
     const element = input.current;
     const position = caret.get();
     if (element && position !== null) element.setSelectionRange(position, position);
   }, [caret]);
-  // Icon đặt **ngoài** ô nhập (như ô tìm kiếm ở topbar): không chồng class padding của `field`.
   return (
     <div className="flex items-center gap-3">
       <Search className="h-5 w-5 shrink-0 text-muted" aria-hidden />
@@ -287,8 +254,6 @@ function SearchInput({ query, onQueryChange, onKeyDown, caret, expanded, activeI
         autoComplete="off"
         aria-label="Từ khoá tìm kiếm"
         aria-expanded={expanded}
-        // Chỉ trỏ khi danh sách thật có trong DOM: `#search-dialog-results` chỉ tồn tại ở trạng
-        // thái `results`, `aria-controls` treo là thứ trình đọc màn hình đọc sai.
         aria-controls={expanded ? SEARCH_LISTBOX_ID : undefined}
         aria-activedescendant={searchActiveOptionId(activeIndex)}
         aria-autocomplete="list"
@@ -376,8 +341,8 @@ interface SearchOptionProps {
 }
 
 /**
- * Một kết quả. Cố ý **không** focus được (không `<button>` / `<a>`, không `tabindex`): bàn phím đi
- * qua `aria-activedescendant` của ô nhập, chuột thì bấm trực tiếp.
+ * Một kết quả. Cố ý không focus được (không `<button>` / `<a>`, không `tabindex`): bàn phím đi qua
+ * `aria-activedescendant` của ô nhập, chuột thì bấm trực tiếp.
  */
 function SearchOption({ entry, index, selected, onPick, onHover }: SearchOptionProps) {
   const Icon = GROUP_ICON[entry.group];
@@ -479,7 +444,7 @@ function PartialErrorNotice({ error, onRetry, retrying }: RetryProps) {
   );
 }
 
-/** Riêng nhóm Tài liệu: chưa kết nối Drive là **lời mời**, không phải lỗi. */
+/** Riêng nhóm Tài liệu: chưa kết nối Drive là lời mời, không phải lỗi. */
 function DocsGroupNotice({ state }: { state: SearchDocsGroupState }) {
   if (state === "ready") return null;
   return (

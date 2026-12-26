@@ -1,20 +1,13 @@
-// Hàm thuần cho việc đẩy hạn chót công việc lên Google Calendar (T030): dựng body sự kiện cả ngày,
-// mã lỗi dùng chung giữa route và client, id sự kiện theo quy tắc Google.
-// Không import `googleapis`: kiểu body khai theo cấu trúc, đủ để gán vào `calendar_v3.Schema$Event`
-// ở `services/server/calendar-task-events.ts`. Không I/O, không đọc đồng hồ, không đọc nguồn ngẫu nhiên toàn cục.
-//
-// Sự kiện cả ngày theo ngày của `dueDate` (YYYY-MM-DD, cùng quy ước `dueDateToDb` / `dueDateFromDb`),
-// không gửi `timeZone`. `end.date` là **exclusive** theo Google nên bằng hạn chót + 1 ngày.
+// Hàm thuần cho việc đẩy hạn chót công việc lên Google Calendar: dựng body sự kiện cả ngày, mã lỗi dùng chung
+// giữa route và client, id sự kiện theo quy tắc Google.
 
 import { addIsoDays } from "@/shared/utils/calendar-window";
-import type { ISODate, Task } from "@/shared/types/types";
+import type { ISODate, Task } from "@/shared/types";
 import { NO_DUE_DATE_CODE, CALENDAR_EVENTS_NOT_CONNECTED_CODE } from "@/shared/constants/task-codes";
 export { NO_DUE_DATE_CODE, CALENDAR_EVENTS_NOT_CONNECTED_CODE };
 
-
-
 /** Phần công việc cần để dựng sự kiện; `dueDate` đã được kiểm khác `null` ở lớp gọi. */
-export interface TaskCalendarEventSource {
+interface TaskCalendarEventSource {
   id: Task["id"];
   title: Task["title"];
   dueDate: ISODate;
@@ -56,15 +49,7 @@ export function isCalendarEventId(value: string): boolean {
   return value.length >= EVENT_ID_MIN_LENGTH && value.length <= EVENT_ID_MAX_LENGTH && EVENT_ID_PATTERN.test(value);
 }
 
-/**
- * Mã hoá `bytes` thành id sự kiện base32hex chữ thường, không đệm. Server tự đặt id cho
- * `events.insert`: Google từ chối (409) khi **cùng một id** bị gửi lại (kể cả id của sự kiện đã
- * xoá). Server suy ra byte **xác định** từ `(userId, taskId)` (SHA-256, `CALENDAR_EVENT_ID_BYTES`
- * byte đầu) nên mỗi công việc có đúng một id: insert đã tới Google nhưng phản hồi quá hạn, người
- * dùng bấm lại sẽ gặp lại chính sự kiện đó thay vì tạo sự kiện thứ hai. Nguồn byte do lớp gọi tiêm
- * vào; hàm này thuần, không băm, không đọc nguồn ngẫu nhiên.
- * Trả `null` khi số byte cho id ngoài khoảng 5–1024 ký tự (dưới 3 byte hoặc trên 640 byte).
- */
+/** Mã hoá `bytes` thành id sự kiện base32hex chữ thường, không đệm. */
 export function calendarEventIdFromBytes(bytes: Readonly<Uint8Array>): string | null {
   let id = "";
   let buffer = 0;

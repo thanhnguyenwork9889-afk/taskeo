@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
 import { ApiRequestError, driveFilesUrl, fetchDriveFiles, shouldRetryDriveFiles, unlinkDriveFile } from "./drive-files-api";
 
@@ -41,7 +41,7 @@ async function rejection(promise: Promise<unknown>): Promise<ApiRequestError> {
 }
 
 describe("driveFilesUrl", () => {
-  it("thêm before ở cuối, bỏ qua before rỗng (T084)", () => {
+  it("thêm before ở cuối, bỏ qua before rỗng", () => {
     expect(driveFilesUrl({ limit: 10, before: "2026-12-01T03:00:00.000Z" })).toBe("/api/files?limit=10&before=2026-12-01T03%3A00%3A00.000Z");
     expect(driveFilesUrl({ before: "  " })).toBe("/api/files");
   });
@@ -183,7 +183,7 @@ describe("shouldRetryDriveFiles", () => {
   });
 });
 
-describe("unlinkDriveFile (T035)", () => {
+describe("unlinkDriveFile", () => {
   it("200 → { id }, gọi DELETE /api/files/<id> với id đã mã hoá", async () => {
     const fake = stubFetch(jsonResponse({ data: { id: "a/b c" }, error: null }));
     await expect(unlinkDriveFile("a/b c")).resolves.toEqual({ id: "a/b c" });

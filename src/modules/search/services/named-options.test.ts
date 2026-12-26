@@ -7,8 +7,6 @@ describe("namedOptionsFromBody", () => {
     expect(namedOptionsFromBody(body)).toEqual([{ id: "s1", name: "Marketing", description: "Nhóm marketing" }]);
   });
 
-  // `description` có mặt vì hộp thoại tìm kiếm (T023) tìm cả theo mô tả; một hàng thiếu / sai kiểu
-  // mô tả **không** được làm cả phản hồi thành sai hình dạng.
   it("description thiếu / null / sai kiểu → chuỗi rỗng, phản hồi vẫn hợp lệ", () => {
     const data = [
       { id: "s1", name: "A" },

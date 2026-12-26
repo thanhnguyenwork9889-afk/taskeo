@@ -1,10 +1,10 @@
 import { API_TIMEOUT_CODE } from "@/shared/constants/timeouts";
 import { isApiTimeoutError } from "@/core/http/api-envelope";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import type { NamedOption } from "@/shared/types/types";
+import type { NamedOption } from "@/shared/types";
 import { CreateDocRequestError } from "./create-doc-api";
 
-// Logic thuần cho hộp thoại tạo tài liệu ở chế độ configured (T017). Tách khỏi component để test không cần jsdom.
+// Logic thuần cho hộp thoại tạo tài liệu ở chế độ configured.
 
 export type CreateDocDialogState = "connect" | "no_spaces" | "ready";
 
@@ -20,8 +20,8 @@ export function createDocDialogState({ driveConnected, spaceCount }: CreateDocDi
 }
 
 /**
- * Không gian chọn sẵn: ID yêu cầu có trong danh sách → giữ; không (không gian vừa bị xoá, hoặc
- * không yêu cầu) → không gian đầu tiên; danh sách rỗng → `""`.
+ * Không gian chọn sẵn: ID yêu cầu có trong danh sách → giữ; không (không gian vừa bị xoá, hoặc không yêu cầu)
+ * → không gian đầu tiên; danh sách rỗng → `""`.
  */
 export function initialSpaceId(requested: string | undefined, spaces: readonly NamedOption[]): string {
   const match = spaces.find((space) => space.id === requested);
@@ -34,9 +34,9 @@ export function initialProjectId(requested: string | undefined, projects: readon
 }
 
 /** Lựa chọn bị mất (bị xoá ở tab / máy khác): phải báo cho người dùng, không đổi âm thầm. */
-export type LostPlacement = "space" | "project" | null;
+type LostPlacement = "space" | "project" | null;
 
-export interface ResolvePlacementInput<P> {
+interface ResolvePlacementInput<P> {
   spaces: readonly NamedOption[];
   projects: readonly P[];
   /** Không gian người dùng / nơi mở hộp thoại muốn; rỗng = không yêu cầu. */

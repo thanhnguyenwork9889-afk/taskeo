@@ -1,7 +1,7 @@
 import { RANGE_EVENTS_LIMIT } from "@/shared/utils/calendar-events";
 import type { CalendarView } from "@/shared/utils/calendar-window";
 import type { SearchGroupId } from "@/shared/utils/search";
-import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/shared/types/types";
+import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/shared/types";
 
 export const TASK_STATUSES: readonly TaskStatus[] = ["TODO", "IN_PROGRESS", "PAUSED", "DONE"];
 export const PRIORITIES: readonly Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -74,13 +74,12 @@ export const DOC_KIND_LABEL: Record<DocKind, string> = {
   slide: "Trình chiếu",
 };
 
-/** Nhãn lối tắt Drive (file gốc nằm chỗ khác, được gắn vào thư mục Taskeo) — T018. */
 export const ATTACHED_LABEL = "Đã gắn";
-/** Câu báo sau khi bỏ gắn file Drive khỏi công việc (T033): "Đã bỏ gắn “tên”". */
+/** Câu báo sau khi bỏ gắn file Drive khỏi công việc: "Đã bỏ gắn “tên”". */
 export const DETACHED_LABEL = "Đã bỏ gắn";
 export const ATTACHED_TITLE = "Lối tắt tới file gốc trên Drive, được gắn vào thư mục Taskeo";
 
-/** Nút gỡ lối tắt khỏi thư mục không gian / dự án (T035); lối tắt vào thùng rác Drive, file gốc không đổi. */
+/** Nút gỡ lối tắt khỏi thư mục không gian / dự án; lối tắt vào thùng rác Drive, file gốc không đổi. */
 export const UNLINK_LABEL = "Bỏ gắn";
 /** `aria-label` của nút bỏ gắn trên một dòng file. */
 export function unlinkAriaLabel(name: string): string {
@@ -90,7 +89,7 @@ export function unlinkAriaLabel(name: string): string {
 export function unlinkedMessage(name: string): string {
   return `${DETACHED_LABEL} “${name}”`;
 }
-/** Nhãn thay "Đã gắn" khi file đích của lối tắt không còn mở được (T035). */
+/** Nhãn thay "Đã gắn" khi file đích của lối tắt không còn mở được. */
 export const TARGET_MISSING_LABEL = "File gốc đã bị xoá";
 export const TARGET_MISSING_TITLE =
   "File gốc trên Drive đã bị xoá, vào thùng rác hoặc bạn không còn quyền mở. Bỏ gắn để dọn lối tắt này.";
@@ -102,8 +101,8 @@ export const DOC_KIND_STYLE: Record<DocKind, string> = {
 };
 
 /**
- * Nhãn tiếng Việt của cách xem lịch (T021): nút Tuần / Tháng trên thanh điều hướng, tiền tố
- * tiêu đề trang ("Tuần 10/11 – 16/11/2026") và nhãn khung chờ đều dùng chung một bảng này.
+ * Nhãn tiếng Việt của cách xem lịch: nút Tuần / Tháng trên thanh điều hướng, tiền tố tiêu đề trang ("Tuần
+ * 10/11 – 16/11/2026") và nhãn khung chờ đều dùng chung một bảng này.
  */
 export const CALENDAR_VIEW_LABEL: Record<CalendarView, string> = {
   day: "Ngày",
@@ -119,12 +118,8 @@ export const CALENDAR_DIRECTION_LABEL: Record<CalendarView, { previous: string; 
 };
 
 /**
- * Nhãn 7 cột của lưới lịch, **tuần bắt đầu thứ Hai** (quyết định D7, trùng `WEEK_START_DAY` của
+ * Nhãn 7 cột của lưới lịch, tuần bắt đầu thứ Hai (quyết định D7, trùng `WEEK_START_DAY` của
  * `shared/utils/calendar-window.ts` nên cột 1 luôn là ngày `window.from`).
- *
- * `short` hiện trên màn hình (ô chỉ rộng ~50 px ở mobile 390 px nên "Thứ Hai" sẽ vỡ), `full`
- * nằm trong `sr-only` để trình đọc màn hình đọc đủ. Không dùng `<abbr title>`: nhiều trình đọc
- * bỏ qua `title`, còn `sr-only` thì luôn được đọc.
  */
 export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
   { short: "T2", full: "Thứ Hai" },
@@ -136,11 +131,7 @@ export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
   { short: "CN", full: "Chủ nhật" },
 ];
 
-/**
- * Ghi chú dưới lưới trang Lịch khi server đã đọc tới trần `limit` sự kiện mà Google vẫn còn trang
- * (T038, cờ `truncated` của `GET /api/calendar/events`). Lịch xếp theo giờ bắt đầu nên phần bị
- * bỏ là các ngày **cuối** cửa sổ.
- */
+/** Lịch xếp theo giờ bắt đầu nên phần bị bỏ là các ngày cuối cửa sổ. */
 export function calendarTruncatedNote(limit: number): string {
   return `Lịch quá dày: chỉ hiện tối đa ${limit} sự kiện đầu của khoảng này`;
 }
@@ -148,7 +139,7 @@ export function calendarTruncatedNote(limit: number): string {
 /** Câu hiện trên trang Lịch, số lấy từ trần chung `RANGE_EVENTS_LIMIT` của `shared/utils/calendar-events`. */
 export const CALENDAR_TRUNCATED_NOTE = calendarTruncatedNote(RANGE_EVENTS_LIMIT);
 
-/** Tiêu đề 4 nhóm kết quả của hộp thoại tìm kiếm Ctrl+K (T023), theo `SEARCH_GROUP_ORDER`. */
+/** Tiêu đề 4 nhóm kết quả của hộp thoại tìm kiếm Ctrl+K, theo `SEARCH_GROUP_ORDER`. */
 export const SEARCH_GROUP_LABEL: Record<SearchGroupId, string> = {
   task: "Công việc",
   project: "Dự án",
@@ -156,21 +147,20 @@ export const SEARCH_GROUP_LABEL: Record<SearchGroupId, string> = {
   doc: "Tài liệu",
 };
 
-/** Chữ của màn hình lỗi render (`app/(app)/error.tsx` và `app/global-error.tsx`, T026). */
 export const ERROR_BOUNDARY_LABELS = {
   title: "Đã có lỗi xảy ra",
   description: "Trang này gặp sự cố khi hiển thị. Hãy thử lại; nếu vẫn lỗi, tải lại trang.",
   retry: "Thử lại",
 } as const;
 
-/** Câu toast khi API báo quyền Google đã bị thu hồi (T95c), theo loại quyền. */
+/** Câu toast khi API báo quyền Google đã bị thu hồi, theo loại quyền. */
 export const REVOKED_GRANT_MESSAGE: Record<"drive" | "calendar" | "gmail", string> = {
   drive: "Quyền Google Drive đã bị thu hồi. Hãy kết nối lại Google Drive để tiếp tục dùng tài liệu.",
   calendar: "Quyền Google Calendar đã bị thu hồi. Hãy kết nối lại Google Calendar để tiếp tục dùng lịch.",
   gmail: "Quyền Gmail đã bị thu hồi. Hãy kết nối lại Gmail để xem số thư chưa đọc.",
 };
 
-export interface SpacePaletteEntry {
+interface SpacePaletteEntry {
   /** Màu chính (hex). */
   color: string;
   /** Màu nền nhạt (hex). */
@@ -188,7 +178,7 @@ export const SPACE_PALETTE: readonly SpacePaletteEntry[] = [
   { color: "#D0708A", tint: "#FBEDF1", label: "Hồng" },
 ];
 
-/** Id icon của không gian (giao diện tự ánh xạ id → icon). Phần tử đầu là mặc định. */
+/** Id icon của không gian (giao diện tự ánh xạ id → icon). */
 export const SPACE_ICONS = [
   "folder",
   "briefcase",
@@ -224,12 +214,8 @@ export function tintForColor(color: string): string {
 }
 
 /**
- * Câu thông báo theo mã `?drive=` (T011 / T012; mã ở `DRIVE_NOTICE_CODE`, `shared/utils/drive-notice.ts`).
- *
- * Ba câu cuối nói "quyền Google" chứ không nêu tên Drive: từ T020 người chỉ cấp `calendar.readonly`
- * cũng ngắt kết nối được, và một câu ghi cứng "Google Drive" sẽ khiến họ tưởng nhắc tới quyền mình
- * chưa từng cấp. Nguy nhất ở `disconnectedLocal`, nơi câu này là thứ duy nhất dẫn họ ra trang
- * Google để gỡ phần đồng ý còn treo.
+ * Nguy nhất ở `disconnectedLocal`, nơi câu này là thứ duy nhất dẫn họ ra trang Google để gỡ phần đồng ý còn
+ * treo.
  */
 export const DRIVE_NOTICE_LABEL = {
   wrongAccount: "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.",
@@ -248,8 +234,8 @@ export const LOGIN_ERROR_LABEL = {
 } as const;
 
 /**
- * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do
- * `title.template` của root layout thêm. `/docs` và `/calendar` tự dựng từ `?type=` / `?view=`.
+ * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do `title.template`
+ * của root layout thêm.
  */
 /** Tên mục "không lọc theo loại" của trang /docs: nhãn ở sidebar và tiêu đề tab. */
 export const DOCS_LIBRARY_LABEL = "Kho lưu trữ";
@@ -264,7 +250,7 @@ export const PAGE_TITLE = {
   notFound: "Không tìm thấy trang",
 } as const;
 
-/** Tiêu đề nhóm trong chuông thông báo hạn chót (T094). */
+/** Tiêu đề nhóm trong chuông thông báo hạn chót. */
 export const NOTIFICATION_GROUP_LABEL = {
   overdue: "Quá hạn",
   today: "Hạn hôm nay",

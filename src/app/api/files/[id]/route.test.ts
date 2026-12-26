@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import type { UnlinkFileResponse } from "@/shared/types/types";
+import type { UnlinkFileResponse } from "@/shared/types";
 
 const mocks = vi.hoisted(() => ({
   getApiUserId: vi.fn(),
@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { unlinkFile: mocks.unlinkFile };

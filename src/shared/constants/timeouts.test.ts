@@ -12,11 +12,10 @@ import {
   type GoogleRouteKey,
 } from "./timeouts";
 
-// Hạn chờ thống nhất (T066): bảng hạn theo route phải khớp nhau giữa server và client.
+// Hạn chờ thống nhất: bảng hạn theo route phải khớp nhau giữa server và client.
 
 const ROUTE_KEYS = Object.keys(GOOGLE_ROUTE_DEADLINE_MS) as GoogleRouteKey[];
 
-/** Route ghi mà client gọi qua `sendWorkspaceRequest`. */
 const WORKSPACE_WRITE_ROUTE = /^(POST|PUT|PATCH|DELETE) \/api\/(tasks\/\[id\](\/calendar)?$|spaces|projects)/;
 
 describe("hằng số hạn chờ", () => {

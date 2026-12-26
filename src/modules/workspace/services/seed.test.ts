@@ -2,21 +2,20 @@ import { describe, expect, it } from "vitest";
 import { isEventColor } from "@/shared/utils/calendar-events";
 import { addIsoDays, isoDaysBetween, isoWeekday, startOfWeek } from "@/shared/utils/calendar-window";
 import { SAMPLE_EVENTS, sampleRangeEvents } from "./seed";
-import type { ISODate } from "@/shared/types/types";
+import type { ISODate } from "@/shared/types";
 
-/** Vài ngày neo phủ đủ 7 thứ, biên tháng, biên năm và ngày 29/02 của năm nhuận. */
 const ANCHORS: ISODate[] = [
-  "2026-03-09", // thứ Hai
-  "2026-03-10", // thứ Ba
-  "2026-03-11", // thứ Tư
-  "2026-03-12", // thứ Năm
-  "2026-03-13", // thứ Sáu
-  "2026-03-14", // thứ Bảy
-  "2026-03-15", // Chủ nhật
-  "2026-04-01", // biên tháng (tuần vắt qua 31/03)
-  "2026-02-28", // biên tháng ngược lại
-  "2027-01-01", // biên năm
-  "2028-02-29", // năm nhuận
+  "2026-03-09",
+  "2026-03-10",
+  "2026-03-11",
+  "2026-03-12",
+  "2026-03-13",
+  "2026-03-14",
+  "2026-03-15",
+  "2026-04-01",
+  "2026-02-28",
+  "2027-01-01",
+  "2028-02-29",
 ];
 
 describe("sampleRangeEvents", () => {

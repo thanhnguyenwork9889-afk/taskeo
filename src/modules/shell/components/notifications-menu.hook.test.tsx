@@ -10,8 +10,6 @@ import { resetNotificationsSeenForTest } from "../hooks/use-notifications-seen";
 import { NOTIFICATIONS_SEEN_KEY } from "../services/notifications";
 import { NotificationsMenu } from "./notifications-menu";
 
-// Chuông thông báo hạn chót (T094): nhóm quá hạn / hôm nay / ngày mai, chấm báo theo "đã xem", liên kết.
-
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
@@ -89,7 +87,6 @@ describe("NotificationsMenu", () => {
     expect(window.localStorage.getItem(NOTIFICATIONS_SEEN_KEY)).toContain("overdue:1");
 
     first.unmount();
-    // Lần mở sau với đúng danh sách cũ: không báo.
     await renderSuspendedInShell(<Harness />, CONFIGURED);
     await screen.findByRole("button", { name: "Thông báo" }, FIRST_LOAD);
     await act(async () => undefined);

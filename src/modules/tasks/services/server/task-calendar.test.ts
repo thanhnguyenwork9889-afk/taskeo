@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 
 const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
   // Không có `activity` trên `db`: ghi activity phải đi qua `tx` trong `$transaction`.
   db: { task: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() }, $transaction: vi.fn() },
-  // `tx.task.updateMany` chuyển tiếp sang `db.task.updateMany` (đặt ở beforeEach), để các kiểm tra cũ trên
-  // `task.updateMany` (tham số, số lần, thứ tự) vẫn đúng; kiểm "ghi trong tx" bằng `tx.task.updateMany`.
   tx: { task: { updateMany: vi.fn() }, activity: { createMany: vi.fn() } },
   getTask: vi.fn(),
   deleteTask: vi.fn(),
   deleteSpace: vi.fn(),
-  // Module Google giả: chỉ nhóm "deps mặc định" được phép chạm tới (kiểm ở afterEach).
   google: {
     defaultDeps: { marker: "google-default-deps" },
     upsertTaskCalendarEvent: vi.fn(),
@@ -22,7 +19,6 @@ const { db, tx, getTask, deleteTask, deleteSpace, google } = vi.hoisted(() => ({
 vi.mock("@/core/db", () => ({ prisma: db }));
 vi.mock("@/modules/tasks/services/server/tasks", () => ({ getTask, deleteTask, MAX_TASKS_PER_USER: 2000 }));
 vi.mock("@/modules/spaces/services/server/spaces", () => ({ deleteSpace }));
-// Việc nền của `after()`: chạy ngay; `backgroundTasks` giữ promise để test chờ được việc xoá sự kiện (T126).
 const backgroundTasks: Promise<void>[] = [];
 vi.mock("@/core/google/after-response", () => ({
   keepAliveAfterResponse: (task: () => Promise<void>) => {
@@ -46,7 +42,6 @@ import {
 } from "./task-calendar";
 import { deleteSpaceWithCalendarEvents as deleteSpaceInBackground } from "@/modules/spaces/services/server/space-calendar";
 
-/** Xoá không gian rồi chờ việc nền xoá sự kiện xong (route thật không chờ; test cần thấy kết quả). */
 async function deleteSpaceWithCalendarEvents(...args: Parameters<typeof deleteSpaceInBackground>) {
   const result = await deleteSpaceInBackground(...args);
   await Promise.all(backgroundTasks.splice(0));
@@ -121,7 +116,6 @@ function expectAllWhereHaveUserId(): void {
   }
 }
 
-/** Không dòng log nào chứa tiêu đề công việc. */
 function expectLogsWithoutTitle(...spies: Array<ReturnType<typeof vi.spyOn>>): void {
   for (const spy of spies) {
     for (const call of spy.mock.calls) expect(JSON.stringify(call)).not.toContain(TITLE);
@@ -498,7 +492,7 @@ describe("enableTaskCalendar", () => {
   });
 });
 
-describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
+describe("enableTaskCalendar ghi activity task_updated", () => {
   function arrangeWin(deps: ReturnType<typeof makeDeps>, existing: string | null = null): void {
     task.findFirst.mockResolvedValue(row({ calendarEventId: existing }));
     deps.upsertEvent.mockResolvedValue({ kind: "ok", eventId: existing ?? NEW_EVENT });
@@ -610,12 +604,12 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
     expect(errorSpy.mock.calls[0][1]).toEqual({ userId: USER, taskId: ID, op: "enable", error: "Error" });
   });
 
-  it("transaction ném nhưng DB đã trỏ tới sự kiện vừa tạo (commit thành công, lỗi tới sau) → KHÔNG xoá bù, ném lại (T126)", async () => {
+  it("transaction ném nhưng DB đã trỏ tới sự kiện vừa tạo (commit thành công, lỗi tới sau) → KHÔNG xoá bù, ném lại", async () => {
     const deps = makeDeps();
     arrangeWin(deps);
     const failure = new Error("connection reset");
     db.$transaction.mockRejectedValue(failure);
-    // Lần đọc đầu (source): chưa có sự kiện. Lần đọc lại sau lỗi: DB đã trỏ tới NEW_EVENT.
+    // Lần đọc lại sau lỗi: DB đã trỏ tới NEW_EVENT.
     task.findFirst.mockResolvedValueOnce(row({ calendarEventId: null })).mockResolvedValueOnce({ calendarEventId: NEW_EVENT });
 
     await expect(enableTaskCalendar(USER, ID, deps)).rejects.toBe(failure);
@@ -623,7 +617,7 @@ describe("enableTaskCalendar ghi activity task_updated (T044)", () => {
     expect(deps.deleteEvent).not.toHaveBeenCalled();
   });
 
-  it("transaction ném và đọc lại DB cũng lỗi → không biết commit hay chưa, giữ cách cũ: xoá bù rồi ném lỗi gốc (T126)", async () => {
+  it("transaction ném và đọc lại DB cũng lỗi → không biết commit hay chưa, giữ cách cũ: xoá bù rồi ném lỗi gốc", async () => {
     const deps = makeDeps();
     arrangeWin(deps);
     const failure = new Error("db down");
@@ -751,8 +745,8 @@ describe("disableTaskCalendar", () => {
   });
 });
 
-describe("disableTaskCalendar · transaction lỗi sau khi Google đã xoá (T126)", () => {
-  // Cửa sổ đã biết: Google xoá xong mà DB lỗi → 500, DB còn id. Thử lại tự lành vì xoá sự kiện đã mất = `gone` = thành công.
+describe("disableTaskCalendar · transaction lỗi sau khi Google đã xoá", () => {
+  // Cửa sổ đã biết: Google xoá xong mà DB lỗi → 500, DB còn id.
   it("lần 1 transaction ném (id vẫn ở DB) → ném; lần 2 Google trả gone → tắt thành công, id bỏ", async () => {
     const deps = makeDeps();
     task.findFirst.mockResolvedValue({ calendarEventId: OLD_EVENT });
@@ -771,7 +765,7 @@ describe("disableTaskCalendar · transaction lỗi sau khi Google đã xoá (T12
   });
 });
 
-describe("disableTaskCalendar ghi activity task_updated (T044)", () => {
+describe("disableTaskCalendar ghi activity task_updated", () => {
   it.each(["ok", "gone", "not_connected"] as const)(
     "có id, delete %s, count > 0 → bỏ id + 1 dòng \"Tắt đồng bộ lịch\" trong cùng transaction",
     async (kind) => {
@@ -1109,7 +1103,6 @@ describe("deleteSpaceWithCalendarEvents", () => {
     return Array.from({ length: count }, (_, i) => ({ id: `t${i}`, calendarEventId: `event${i}` }));
   }
 
-  /** Deps có đồng hồ giả: mỗi lời gọi xoá sự kiện "tốn" `costMs`. */
   function depsWithClock(costMs = 0) {
     let clock = 0;
     const deps = { ...makeDeps(), now: vi.fn(() => clock) };
@@ -1185,7 +1178,6 @@ describe("deleteSpaceWithCalendarEvents", () => {
   });
 
   it("vượt ngân sách → dừng gọi Google, log một dòng số còn lại (không id sự kiện)", async () => {
-    // Mỗi lời gọi tốn 1 s: lô 1 → 5 s, lô 2 → 10 s ≥ 8 s → lô 3 (2 sự kiện) bị bỏ.
     const deps = depsWithClock(1000);
     task.findMany.mockResolvedValue(eventRows(12));
     deleteSpace.mockResolvedValue(true);
@@ -1206,7 +1198,6 @@ describe("deleteSpaceWithCalendarEvents", () => {
   });
 
   it("hạn mỗi lời gọi = min(hạn đồng bộ, ngân sách còn lại): tổng không vượt ngân sách", async () => {
-    // Mỗi lời gọi tốn 0,5 s: lô 1 ở 0 s (hạn 4 s), lô 2 ở 2,5 s (còn 5,5 s → hạn 4 s), lô 3 ở 5 s (còn 3 s → hạn 3 s).
     const deps = depsWithClock(500);
     task.findMany.mockResolvedValue(eventRows(12));
     deleteSpace.mockResolvedValue(true);
@@ -1219,7 +1210,6 @@ describe("deleteSpaceWithCalendarEvents", () => {
   });
 
   it(`ngân sách còn dưới ${CALENDAR_BULK_DELETE_MIN_CALL_MS} ms → không bắt đầu lô mới`, async () => {
-    // Mỗi lời gọi tốn 1,5 s: lô 1 xong ở 7,5 s, còn 0,5 s → lô 2 (2 sự kiện) bị bỏ.
     const deps = depsWithClock(1500);
     task.findMany.mockResolvedValue(eventRows(7));
     deleteSpace.mockResolvedValue(true);
@@ -1411,7 +1401,7 @@ describe("xoá bù khi bật lịch (R3)", () => {
   });
 });
 
-describe("patch bù R8 khi bật lịch chạy ngoài hạn tổng (T066)", () => {
+describe("patch bù R8 khi bật lịch chạy ngoài hạn tổng", () => {
   it("hạn tổng đã hết → vẫn patch tên mới", async () => {
     const deps = makeDeps();
     const reread = makeTask({ title: "Tên mới", addToCalendar: true });
@@ -1420,7 +1410,6 @@ describe("patch bù R8 khi bật lịch chạy ngoài hạn tổng (T066)", () =
     task.updateMany.mockResolvedValue({ count: 1 });
     getTask.mockResolvedValue(reread);
     const outcomes: boolean[] = [];
-    // Như lời gọi Google thật: đi qua `runWithDeadline`, hạn tổng đã hết thì không gọi gì.
     deps.patchEvent.mockImplementation(async () => {
       const outcome = await runWithDeadline(async () => true, SYNC_TIMEOUT, "quá hạn");
       outcomes.push(outcome.ok);

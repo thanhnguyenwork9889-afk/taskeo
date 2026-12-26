@@ -8,9 +8,6 @@ import { deferred, errorResponse, fakePicker, jsonResponse, PICKER_TOKEN_BODY, r
 import { renderSuspendedInShell } from "@/test/render";
 import { RevokedGrantNotice } from "./revoked-grant-notice";
 
-// Toast "quyền Google bị thu hồi" cho đường Picker (T060 · P8): token lấy qua query cache nên
-// `RevokedGrantNotice` thấy lỗi 403 như mọi query khác, dùng chung tập "đã báo" (không toast đôi).
-
 vi.mock("@/modules/docs/services/google-picker", async (importActual) => {
   const { fakeGooglePickerModule } = await import("@/test/fake-picker");
   return fakeGooglePickerModule(await importActual());

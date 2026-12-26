@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import { DUE_FILTER_LABEL, type TaskFilters } from "../services/task-filters";
-import type { Project, Space } from "@/shared/types/types";
+import type { Project, Space } from "@/shared/types";
 import { card, cx, field } from "@/shared/components/ui/styles";
 
 interface TaskFiltersBarProps {
@@ -13,7 +13,7 @@ interface TaskFiltersBarProps {
   projects: Project[];
 }
 
-// Điện thoại: hai ô một hàng; năm ô chung hàng thì mỗi ô chỉ còn đọc được một chữ cái (T130 · lỗi 5).
+// Điện thoại: hai ô một hàng; năm ô chung hàng thì mỗi ô chỉ còn đọc được một chữ cái.
 const selectClass = cx(field, "w-auto min-w-[calc(50%-0.375rem)] max-w-full flex-1 sm:min-w-28 md:max-w-44");
 
 export function TaskFiltersBar({ filters, onChange, spaces, projects }: TaskFiltersBarProps) {

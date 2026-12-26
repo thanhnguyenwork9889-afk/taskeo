@@ -20,7 +20,6 @@ function seededClient(): QueryClient {
   return client;
 }
 
-/** Promise đã settle chưa (resolve hay reject đều tính), đo sau khi xả hàng đợi microtask. */
 async function isSettled(promise: Promise<unknown>): Promise<boolean> {
   let settled = false;
   const mark = () => {
@@ -31,7 +30,6 @@ async function isSettled(promise: Promise<unknown>): Promise<boolean> {
   return settled;
 }
 
-/** Hai khoá mà helper truyền cho `invalidateQueries` (tiền tố drive-files và khoá riêng của Ctrl+K). */
 const DRIVE_PREFIX_HASH = hashKey(DRIVE_FILES_QUERY_KEY);
 const SEARCH_FILES_HASH = hashKey(SEARCH_FILES_QUERY_KEY);
 
@@ -50,14 +48,13 @@ function gatedClient() {
   });
   const release = (hash: string) => {
     const open = releases.get(hash);
-    // Truyền nhầm hash thì ném, không im lặng bỏ qua (khi đó test chờ mãi hoặc xanh nhầm).
     if (!open) throw new Error(`không có cổng cho khoá ${hash}`);
     open();
   };
   return { client, spy, release };
 }
 
-describe("invalidateDriveFileLists (T037)", () => {
+describe("invalidateDriveFileLists", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -74,7 +71,7 @@ describe("invalidateDriveFileLists (T037)", () => {
     for (const key of UNTOUCHED) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
   });
 
-  it.each(REFRESHED)("GET gửi trước lượt ghi còn đang chạy (%j) → huỷ và tải lại, không dùng lại (T066)", async (...key) => {
+  it.each(REFRESHED)("GET gửi trước lượt ghi còn đang chạy (%j) → huỷ và tải lại, không dùng lại", async (...key) => {
     const client = new QueryClient();
     const releases: ((files: string[]) => void)[] = [];
     const queryFn = () => new Promise<string[]>((resolve) => releases.push(resolve));

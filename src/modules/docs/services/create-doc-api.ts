@@ -1,16 +1,11 @@
 import { isDriveFileItem } from "@/shared/utils/drive-files";
-import type { DocKind, DriveFileItem } from "@/shared/types/types";
-import { isDriveUrl } from "@/shared/schemas/validation";
+import type { DocKind, DriveFileItem } from "@/shared/types";
+import { isDriveUrl } from "@/shared/schemas";
 import { isRecord, requestJson } from "@/core/http/api-envelope";
 import { GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
-// Gọi API cho hộp thoại tạo tài liệu ở chế độ configured (T017): `POST /api/files`
-// (không gian / dự án lấy từ workspace). Code client không import
-// `server/` hay phần server của `core/`, nên đây là bản gọn theo khuôn `drive-storage-api.ts`.
-//
-// T023 chuyển phần gọi API dùng chung (`requestJson`, lớp lỗi) sang
-// `api-envelope.ts` và re-export ở đây dưới **đúng tên cũ**, nên T017 / T018 không phải sửa gì.
-// `CreateDocRequestError` vẫn là **một lớp duy nhất** (chỉ đổi chỗ khai) để `instanceof` còn đúng.
+// Gọi API cho hộp thoại tạo tài liệu ở chế độ configured: `POST /api/files` (không gian / dự án lấy từ
+// workspace).
 export {
   ApiEnvelopeError as CreateDocRequestError,
   requestJson,
@@ -36,7 +31,10 @@ export interface CreateFileBody {
   projectId?: string;
 }
 
-/** `url` là chuỗi nhưng không phải Drive → `null` (bản sao); giá trị khác giữ nguyên để `isDriveFileItem` kiểm. */
+/**
+ * `url` là chuỗi nhưng không phải Drive → `null` (bản sao); giá trị khác giữ nguyên để `isDriveFileItem`
+ * kiểm.
+ */
 export function withSafeUrl(file: unknown): unknown {
   if (!isRecord(file) || typeof file.url !== "string" || isDriveUrl(file.url)) return file;
   return { ...file, url: null };
@@ -44,7 +42,7 @@ export function withSafeUrl(file: unknown): unknown {
 
 /**
  * `{ data: { file } }` → file (url không phải Drive → `null`); sai hình dạng (kể cả thiếu / sai kiểu
- * `shortcut`) → `null`. Dùng chung cho `POST /api/files` và `POST /api/files/attach`.
+ * `shortcut`) → `null`.
  */
 export function fileFromBody(body: unknown): DriveFileItem | null {
   if (!isRecord(body) || !isRecord(body.data)) return null;
@@ -52,10 +50,7 @@ export function fileFromBody(body: unknown): DriveFileItem | null {
   return isDriveFileItem(file) ? file : null;
 }
 
-/**
- * Tạo file Google trống trong thư mục Drive (`POST /api/files`, 201 `{ data: { file } }`). Quá hạn chờ
- * → `CreateDocRequestError` status 0, code `API_TIMEOUT_CODE` (file có thể đã được tạo).
- */
+/** Tạo file Google trống trong thư mục Drive (`POST /api/files`, 201 `{ data: { file } }`). */
 export function postDriveFile(body: CreateFileBody): Promise<DriveFileItem> {
   const init: RequestInit = {
     method: "POST",
@@ -65,7 +60,7 @@ export function postDriveFile(body: CreateFileBody): Promise<DriveFileItem> {
   return requestJson(FILES_PATH, init, fileFromBody, { timeoutMs: GOOGLE_ROUTE_CLIENT_TIMEOUT_MS["POST /api/files"] });
 }
 
-/** Giá trị form → body API: trim tên, bỏ `projectId` rỗng. Không sửa `values`. */
+/** Giá trị form → body API: trim tên, bỏ `projectId` rỗng. */
 export function buildCreateFileBody(values: CreateFileFormValues): CreateFileBody {
   const base = { name: values.name.trim(), kind: values.kind, spaceId: values.spaceId };
   const projectId = values.projectId.trim();

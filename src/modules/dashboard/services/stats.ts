@@ -1,5 +1,5 @@
 import { addDays, isOverdue, toISODate } from "@/shared/utils/dates";
-import type { Activity, ISODate, Task } from "@/shared/types/types";
+import type { Activity, ISODate, Task } from "@/shared/types";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -10,26 +10,17 @@ export interface DailyCount {
 }
 
 /**
- * Độ dài mặc định (số ngày, tính cả hôm nay) của cửa sổ `completionsByDay`.
- * Bên gọi cần dựng lại cùng cửa sổ đó — vd. thẻ "Hoạt động của tôi" tính ngày đầu cửa sổ để
- * cảnh báo trần hoạt động — phải dùng hằng này thay vì chép số 7.
+ * Độ dài mặc định (số ngày, tính cả hôm nay) của cửa sổ `completionsByDay`. Bên gọi cần dựng lại cùng cửa sổ
+ * đó — vd.
  */
 export const COMPLETION_HISTORY_DAYS = 7;
 
-/**
- * Ngày đầu cửa sổ mà `completionsByDay(..., today, days)` vẽ (cửa sổ gồm cả hôm nay).
- * Bên gọi cần cùng cửa sổ đó phải gọi hàm này thay vì chép lại phép tính: giữ một nguồn duy nhất
- * nên không thể lệch với biểu đồ thật.
- */
+/** Ngày đầu cửa sổ mà `completionsByDay(..., today, days)` vẽ (cửa sổ gồm cả hôm nay). */
 export function completionWindowStart(today: ISODate, days = COMPLETION_HISTORY_DAYS): ISODate {
   return addDays(today, -(days - 1));
 }
 
-/**
- * Số công việc hoàn thành mỗi ngày trong `days` ngày gần nhất (tính cả hôm nay).
- * Mỗi công việc chỉ tính một lần mỗi ngày, và bỏ những việc đã bị mở lại (không còn DONE).
- * Bản ghi không gắn công việc (entityId null, dữ liệu lịch sử) được tính nguyên.
- */
+/** Số công việc hoàn thành mỗi ngày trong `days` ngày gần nhất (tính cả hôm nay). */
 export function completionsByDay(
   activities: Activity[],
   tasks: Task[],
@@ -40,11 +31,7 @@ export function completionsByDay(
   return completionsByDayFromDoneIds(activities, doneIds, today, days);
 }
 
-/**
- * Như `completionsByDay` nhưng nhận sẵn tập id các việc đang `DONE` (chế độ configured: `recentDoneTaskIds` của
- * `GET /api/tasks/stats`, T088, nên không cần tải từng công việc). Việc có hoạt động `task_done` mà không nằm
- * trong tập (đã mở lại) bị bỏ.
- */
+/** Việc có hoạt động `task_done` mà không nằm trong tập (đã mở lại) bị bỏ. */
 export function completionsByDayFromDoneIds(
   activities: Activity[],
   doneIds: ReadonlySet<string>,
@@ -91,7 +78,6 @@ export function summarizeTasks(tasks: Task[], today: ISODate): TaskSummary {
   });
 }
 
-/** Thêm `percent` vào các số đã đếm sẵn (chế độ configured nhận chúng từ `GET /api/tasks/stats`, T088). */
 export function summaryFromCounts(counts: Omit<TaskSummary, "percent">): TaskSummary {
   const { total, done, todo, inProgress, overdue } = counts;
   return { total, done, todo, inProgress, overdue, percent: total ? Math.round((done / total) * 100) : 0 };

@@ -1,5 +1,5 @@
-// Kiểu dữ liệu phía client. Giá trị enum trùng với prisma/schema.prisma để sau này
-// đổi nguồn dữ liệu từ localStorage sang API mà không phải sửa giao diện.
+// Kiểu dữ liệu phía client. Giá trị enum trùng với prisma/schema.prisma để sau này đổi nguồn dữ liệu từ
+// localStorage sang API mà không phải sửa giao diện.
 
 import type { SPACE_ICONS } from "@/shared/constants/labels";
 
@@ -74,15 +74,15 @@ export interface CalendarEvent {
   title: string;
   subtitle: string;
   color: string;
-  /** `true` khi là sự kiện cả ngày (`start` là nhãn, `end` rỗng). Tuỳ chọn: dữ liệu mẫu không có. */
+  /** `true` khi là sự kiện cả ngày (`start` là nhãn, `end` rỗng). */
   allDay?: boolean;
-  /** Liên kết mở sự kiện trên Google Calendar (T087); chỉ có khi là URL https của Google Calendar. Dữ liệu mẫu không có. */
+  /** Liên kết mở sự kiện trên Google Calendar; chỉ có khi là URL https của Google Calendar. */
   htmlLink?: string;
 }
 
 /**
- * Sự kiện nhìn từ **một ngày** (một ô lưới, thẻ "hôm nay"): bản sao do `eventOnDay` tạo, không
- * phải object sự kiện dùng chung. Ngày giữa của sự kiện nhiều ngày thì mang `allDay: true`.
+ * Sự kiện nhìn từ một ngày (một ô lưới, thẻ "hôm nay"): bản sao do `eventOnDay` tạo, không phải object sự
+ * kiện dùng chung.
  */
 export interface CalendarDayEvent extends CalendarEvent {
   /** `true` ở ngày cuối của sự kiện có giờ kéo nhiều ngày: hiện giờ kết thúc ("đến HH:mm"). */
@@ -90,9 +90,8 @@ export interface CalendarDayEvent extends CalendarEvent {
 }
 
 /**
- * Sự kiện kèm khoảng ngày nó phủ, cho lưới tuần / tháng (T021). `endDate` **inclusive**: sự
- * kiện cả ngày 3 ngày có `endDate` là ngày cuối thật, không phải mốc exclusive của Google.
- * Kế thừa `CalendarEvent` nên thẻ Tổng quan, `SAMPLE_EVENTS` và `TodayEventsResponse` không đổi.
+ * Sự kiện kèm khoảng ngày nó phủ, cho lưới tuần / tháng. `endDate` inclusive: sự kiện cả ngày 3 ngày có
+ * `endDate` là ngày cuối thật, không phải mốc exclusive của Google.
  */
 export interface CalendarRangeEvent extends CalendarEvent {
   date: ISODate;
@@ -123,16 +122,15 @@ export interface DriveFileItem {
   projectId: string | null;
   spaceName: string;
   projectName: string | null;
-  /** `true` khi là lối tắt Drive do Taskeo tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích. */
-  shortcut: boolean;
   /**
-   * `true` khi file đích của lối tắt đã bị xoá / vào thùng rác / không còn truy cập được (T035).
-   * Chỉ có ở lối tắt trong danh sách theo phạm vi (`spaceId` / `projectId`); không kiểm được → không có.
+   * `true` khi là lối tắt Drive do Taskeo tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích.
    */
+  shortcut: boolean;
+  /** `true` khi file đích của lối tắt đã bị xoá / vào thùng rác / không còn truy cập được. */
   targetMissing?: boolean;
 }
 
-/** File Google Docs / Sheets / Slides đã gắn vào một công việc (bảng `TaskFile`, T028). */
+/** File Google Docs / Sheets / Slides đã gắn vào một công việc. */
 export interface TaskFileItem {
   /** Id file đích trên Drive (không bao giờ là id lối tắt). */
   driveFileId: string;
@@ -154,21 +152,13 @@ export interface AttachTaskFileResponse {
   file: TaskFileItem;
 }
 
-/** Phần `data` của `GET /api/files`. */
-export interface ListFilesResponse {
-  files: DriveFileItem[];
-}
-
 /** Số file của một không gian / dự án; `capped: true` khi còn trang chưa đọc (số thật ≥ `count`). */
 export interface DriveFileCount {
   count: number;
   capped: boolean;
 }
 
-/**
- * Phần `data` của `GET /api/files/counts`. Số của không gian gồm cả file trong dự án của nó. Không
- * gian không đếm được (quá trần truy vấn) vắng mặt trong `spaces` và dự án của nó vắng trong `projects`.
- */
+/** Phần `data` của `GET /api/files/counts`. */
 export interface DriveFileCounts {
   spaces: Record<string, DriveFileCount>;
   projects: Record<string, DriveFileCount>;
@@ -184,7 +174,7 @@ export interface AttachFileResponse {
   file: DriveFileItem;
 }
 
-/** Phần `data` của `DELETE /api/files/[id]` (T035): id lối tắt đã bỏ gắn. */
+/** Phần `data` của `DELETE /api/files/[id]`: id lối tắt đã bỏ gắn. */
 export interface UnlinkFileResponse {
   id: string;
 }
@@ -200,7 +190,7 @@ export interface PickerTokenResponse {
   appId: string;
 }
 
-/** Dung lượng Google (byte) từ Drive `about.get` → `storageQuota`. `limit` null = không giới hạn. */
+/** Dung lượng Google (byte) từ Drive `about.get` → `storageQuota`. */
 export interface DriveStorage {
   usage: number;
   limit: number | null;
@@ -222,8 +212,8 @@ export interface TodayEventsResponse {
 export interface RangeEventsResponse {
   events: CalendarRangeEvent[];
   /**
-   * `true` khi cửa sổ có nhiều sự kiện hơn trần `RANGE_EVENTS_LIMIT` và danh sách bị cắt ở đuôi
-   * (giữ các sự kiện sớm nhất); `false` khi `events` là đủ cả cửa sổ.
+   * `true` khi cửa sổ có nhiều sự kiện hơn trần `RANGE_EVENTS_LIMIT` và danh sách bị cắt ở đuôi (giữ các sự
+   * kiện sớm nhất); `false` khi `events` là đủ cả cửa sổ.
    */
   truncated: boolean;
 }
@@ -235,12 +225,7 @@ export interface NamedOption {
   description: string;
 }
 
-/**
- * Số liệu công việc cho thẻ "Hoạt động của tôi" (`GET /api/tasks/stats`, T088): đếm theo trạng thái ở server
- * thay vì tải mọi công việc. `overdue` tính theo `today` client gửi lên (cùng định nghĩa `isOverdue`: chưa xong
- * và hạn trước hôm nay). `recentDoneTaskIds` là id các việc đang `DONE` hoàn thành từ `from` trở lại đây, để
- * biểu đồ bỏ những việc đã mở lại.
- */
+/** Số liệu công việc cho thẻ "Hoạt động của tôi": đếm theo trạng thái ở server thay vì tải mọi công việc. */
 export interface TaskStats {
   total: number;
   done: number;

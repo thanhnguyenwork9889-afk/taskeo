@@ -5,10 +5,8 @@ import { actionErrorPlacement } from "../services/action-error";
 import { WORKSPACE_ACTION_MESSAGE, type WorkspaceActionResult } from "../store/workspace-context";
 
 /**
- * State của các ô "Thêm nhanh" công việc; mỗi ô một `key`, giữ ở component cha nên chữ và dòng lỗi
- * còn nguyên khi ô bị gỡ tạm (thu gọn nhóm). Mỗi lúc chỉ gửi một lần. Chỉ xoá ô khi tạo thành công.
- * Lỗi mà hộp thoại hiện tại chỗ (`actionErrorPlacement`, gồm ghi quá hạn) ở lại dưới ô tới khi người
- * dùng sửa ô hoặc gửi lại, để Enter lần nữa không tạo trùng mà không hay biết (T066).
+ * State của các ô "Thêm nhanh" công việc; mỗi ô một `key`, giữ ở component cha nên chữ và dòng lỗi còn nguyên
+ * khi ô bị gỡ tạm (thu gọn nhóm).
  */
 export function useQuickAdd<K extends string>() {
   const [drafts, setDrafts] = useState<Partial<Record<K, string>>>({});
@@ -23,7 +21,7 @@ export function useQuickAdd<K extends string>() {
     setError(key, "");
   };
 
-  /** `create` nhận tiêu đề đã cắt khoảng trắng; tiêu đề trống thì báo dưới ô, không gọi. Trả `true` khi đã tạo xong. */
+  /** `create` nhận tiêu đề đã cắt khoảng trắng; tiêu đề trống thì báo dưới ô, không gọi. */
   const submit = async (key: K, create: (title: string) => Promise<WorkspaceActionResult<unknown>>): Promise<boolean> => {
     const title = drafts[key]?.trim();
     if (adding !== null) return false;

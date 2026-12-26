@@ -72,7 +72,7 @@ function DemoEntry() {
   );
 }
 
-/** Câu báo của lượt đăng nhập vừa hỏng. Chỉ đọc phiên khi có lỗi để biết có cần đường quay lại app không. */
+/** Câu báo của lượt đăng nhập vừa hỏng. */
 async function LoginError({ searchParams }: LoginAuthPanelProps) {
   const message = loginErrorMessage((await searchParams)[LOGIN_ERROR_PARAM]);
   if (message === null) return null;
@@ -87,8 +87,8 @@ export function LoginAuthPanelFallback() {
 }
 
 /**
- * Chế độ đăng nhập đọc biến môi trường lúc chạy (giống proxy.ts), nên phải render theo từng request
- * thay vì bị đóng băng lúc build. Đặt trong <Suspense> để phần còn lại của trang vẫn prerender.
+ * Chế độ đăng nhập đọc biến môi trường lúc chạy (giống proxy.ts), nên phải render theo từng request thay vì
+ * bị đóng băng lúc build.
  */
 export async function LoginAuthPanel({ searchParams }: LoginAuthPanelProps) {
   await connection();

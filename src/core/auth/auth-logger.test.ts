@@ -61,7 +61,6 @@ function createFakeAdapter() {
   return { adapter, getSessionAndUser };
 }
 
-/** Chạy `Auth` thật. Config dựng mới mỗi lần vì `setLogger` ghi ngược vào object config. */
 async function requestSession(logger?: AuthConfig["logger"]) {
   const { adapter, getSessionAndUser } = createFakeAdapter();
   const request = new Request("http://localhost:3000/api/auth/session", {
@@ -113,7 +112,6 @@ describe("logAuthError qua @auth/core thật", () => {
     for (const [error] of logger.mock.calls) expect(isReported(error)).toBe(true);
   });
 
-  // Đối chứng: nếu test này đỏ thì các khẳng định "không chứa" ở trên không còn chứng minh được gì.
   it("đối chứng: logger mặc định của Auth.js làm lộ cả bốn giá trị", async () => {
     const output = await requestSession();
 
@@ -182,7 +180,6 @@ describe("logAuthError với lỗi do người gọi", () => {
     },
   );
 
-  // Qua `@auth/core` thật để chắc nhận diện đúng `type` của SDK.
   it.each([
     ["MissingCSRF", new Request("http://localhost:3000/api/auth/signout", { method: "POST" })],
     ["UnknownAction", new Request("http://localhost:3000/api/auth/khong-co")],

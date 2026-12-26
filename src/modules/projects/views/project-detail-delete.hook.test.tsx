@@ -7,8 +7,6 @@ import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
 import { ProjectDetail } from "./project-detail";
 
-// Xoá dự án **từ trang chi tiết** (T029 · R16). Thành công thì dự án biến khỏi state trước khi
-// `await deleteProject` trả về → `ProjectDetail` (`useDeleteRedirect`) render `null`, hộp thoại unmount.
 // Điều hướng + toast vẫn phải xảy ra; test hộp thoại render riêng không bắt được ca này.
 
 const params = vi.hoisted(() => ({ id: "p1" }));
@@ -45,7 +43,6 @@ function deferred() {
 
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Server giả: sau DELETE, mỗi GET refetch trả về ở một tick khác nhau (dự án vắng mặt trong list). */
 function apiWithStaggeredRefetch() {
   let deleted = false;
   const api = fakeWorkspaceApi((url, init, db) => {
@@ -54,8 +51,6 @@ function apiWithStaggeredRefetch() {
     deleted = true;
     return new Response(null, { status: 204 });
   });
-  // Danh sách dự án về trước, các list khác về sau: trang kịp commit (hộp thoại unmount) trước khi
-  // `deleteProject` trả kết quả — đúng ca R16.
   const delays: Record<string, number> = { "/api/projects": 1, "/api/spaces": 20, "/api/tasks": 30 };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const response = await api.fetchMock(input, init);
@@ -141,7 +136,6 @@ describe("ProjectDetail · xoá dự án", () => {
 
     await confirmDelete();
     await waitFor(() => expect(api.calls("DELETE", "/api/projects/p1")).toHaveLength(1));
-    // Refetch chưa về: thực thể còn, chưa điều hướng, chưa 404.
     expect(router.replace).not.toHaveBeenCalled();
     expect(notFoundSpy).not.toHaveBeenCalled();
 
@@ -178,7 +172,6 @@ describe("ProjectDetail · xoá dự án", () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền xoá dự án"));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
 
-    // Tab khác xoá thực thể; lần refetch kế tiếp không còn thấy nó.
     api.db.projects = [];
     await queryClient.invalidateQueries();
 

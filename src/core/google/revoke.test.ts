@@ -34,7 +34,7 @@ function stringifyArg(arg: unknown): string {
   }
 }
 
-describe("selectRevokeTokenColumn (T086)", () => {
+describe("selectRevokeTokenColumn", () => {
   it("refresh token trước, kèm đúng tên cột; không có thì access token; không có gì thì null", () => {
     expect(selectRevokeTokenColumn({ refresh_token: "r", access_token: "a" })).toEqual({ column: "refresh_token", encrypted: "r" });
     expect(selectRevokeTokenColumn({ refresh_token: null, access_token: "a" })).toEqual({ column: "access_token", encrypted: "a" });

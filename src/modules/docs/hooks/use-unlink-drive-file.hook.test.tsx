@@ -9,10 +9,6 @@ import { deferred, errorResponse, jsonResponse, pickerHookShell, stubRoutes, typ
 import { UNLINK_ERROR_MESSAGES } from "@/modules/docs/services/unlink-drive-file-state";
 import { useUnlinkDriveFile } from "./use-unlink-drive-file";
 
-// Bỏ gắn lối tắt (T037 · P2): thành công, hoặc 404 (lỗi thuộc `unlinkErrorRefreshesList`) → làm mới mọi
-// danh sách file Drive kể cả `["search","files"]` của Ctrl+K; nút giữ khoá (`pendingIds`) tới khi lượt làm
-// mới xong. 404 dùng được ở đây dù docs/07 chỉ cho 401 / 403: mutation không retry (chỉ query mới retry).
-
 const FILE = { id: "shortcut_0001", name: "Kế hoạch quý" };
 const FILE_PATH = `/api/files/${FILE.id}`;
 
@@ -27,7 +23,7 @@ function setup(handler: FetchHandler) {
 const ok = () => jsonResponse({ data: { id: FILE.id } });
 const gone = () => jsonResponse({ error: { message: "không còn", code: "not_found" } }, 404);
 
-describe("useUnlinkDriveFile (T037)", () => {
+describe("useUnlinkDriveFile", () => {
   it("bỏ gắn thành công → drive-files và search/files bị invalidate, ba nguồn tìm kiếm khác không", async () => {
     const { result, queryClient, notify } = setup(ok);
 
@@ -69,7 +65,7 @@ describe("useUnlinkDriveFile (T037)", () => {
     vi.useRealTimers();
   });
 
-  it("502 → báo có thể đã bỏ gắn và làm mới mọi danh sách file (T066)", async () => {
+  it("502 → báo có thể đã bỏ gắn và làm mới mọi danh sách file", async () => {
     const { result, queryClient, notify } = setup(() => jsonResponse({ error: { message: "Google lỗi", code: "drive_error" } }, 502));
 
     act(() => result.current.unlink(FILE));
@@ -90,8 +86,6 @@ describe("useUnlinkDriveFile (T037)", () => {
     for (const key of [...DRIVE_LIST_KEYS, ...OTHER_SEARCH_KEYS]) expect(isInvalidated(queryClient, key)).toBe(false);
   });
 
-  // Chặn từng khoá một (so đúng hash khoá helper truyền — tiền tố `["drive-files"]` và `["search","files"]`):
-  // bản chỉ chờ một trong hai lượt làm mới sẽ hết pending sớm ở biến thể chặn khoá còn lại.
   it.each<[string, string, FetchHandler, QueryKey]>([
     ["thành công", "drive-files", ok, DRIVE_FILES_QUERY_KEY],
     ["thành công", "search/files", ok, SEARCH_FILES_QUERY_KEY],
@@ -113,8 +107,6 @@ describe("useUnlinkDriveFile (T037)", () => {
     await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
     // Chỉ chờ lượt bị chặn tới cổng — không đòi khoá kia xong trước, để không ràng buộc gọi song song.
     await waitFor(() => expect(blockedReached).toBe(true));
-    // Một nhịp macrotask: notifyManager của TanStack báo thay đổi `useMutationState` qua `setTimeout(0)`,
-    // nên mutation không chờ lượt bị chặn sẽ kịp hết pending và lộ ra ở dòng dưới (xả microtask là không đủ).
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(result.current.pendingIds).toEqual([FILE.id]);
 

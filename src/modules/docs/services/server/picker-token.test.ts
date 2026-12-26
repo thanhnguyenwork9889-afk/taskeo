@@ -47,10 +47,6 @@ function loggedText(spy: ReturnType<typeof vi.spyOn>): string {
   return JSON.stringify(spy.mock.calls);
 }
 
-/**
- * Lỗi gaxios thật khi Google từ chối refresh token (người dùng gỡ quyền / token hết hạn):
- * 400 + `response.data.error = "invalid_grant"` (T026).
- */
 function fakeRevokedError() {
   const error = new Error(`invalid_grant ${SECRET_TOKEN}`);
   return Object.assign(error, {
@@ -80,14 +76,11 @@ describe("getPickerAccessToken", () => {
   });
 
   it("returns not_connected without fetching a token when drive.file is not granted", async () => {
-    // Arrange
     const { deps, hasDriveScope, getAccessToken } = fakeDeps();
     hasDriveScope.mockResolvedValue(false);
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "not_connected" });
     expect(hasDriveScope).toHaveBeenCalledWith(USER);
     expect(getAccessToken).not.toHaveBeenCalled();
@@ -95,13 +88,10 @@ describe("getPickerAccessToken", () => {
   });
 
   it("returns the token with an ISO expiresAt from expiry_date", async () => {
-    // Arrange
     const { deps, getAccessToken } = fakeDeps();
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({
       status: "ok",
       accessToken: SECRET_TOKEN,
@@ -111,80 +101,62 @@ describe("getPickerAccessToken", () => {
   });
 
   it.each([null, undefined])("returns expiresAt null when expiry_date is %s", async (expiryDate) => {
-    // Arrange
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockResolvedValue({ token: SECRET_TOKEN, expiryDate }),
     });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "ok", accessToken: SECRET_TOKEN, expiresAt: null });
   });
 
   it("returns expiresAt null when expiry_date is not a valid timestamp", async () => {
-    // Arrange
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockResolvedValue({ token: SECRET_TOKEN, expiryDate: Number.NaN }),
     });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "ok", accessToken: SECRET_TOKEN, expiresAt: null });
   });
 
   it.each(["", null, undefined])("returns error when the token is %j", async (token) => {
-    // Arrange
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockResolvedValue({ token, expiryDate: EXPIRY_MS }),
     });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "error" });
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, error: "EmptyAccessTokenError" });
   });
 
   it("returns not_connected without logging on GoogleNotConnectedError", async () => {
-    // Arrange
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockRejectedValue(namedError("GoogleNotConnectedError")),
     });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "not_connected" });
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("returns not_connected without logging when the refresh token is revoked (400 invalid_grant)", async () => {
-    // Arrange
     const { deps } = fakeDeps({ getAccessToken: vi.fn().mockRejectedValue(fakeRevokedError()) });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "not_connected" });
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("logs one line without the token when the refresh fails with a Google error", async () => {
-    // Arrange
     const { deps } = fakeDeps({ getAccessToken: vi.fn().mockRejectedValue(fakeGaxiosError(400)) });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "error" });
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, error: "GaxiosError", status: 400 });
@@ -192,46 +164,37 @@ describe("getPickerAccessToken", () => {
   });
 
   it("logs only the error name for an unknown error carrying the token in its message", async () => {
-    // Arrange
     const { deps } = fakeDeps({ getAccessToken: vi.fn().mockRejectedValue(namedError("Error")) });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "error" });
     expect(errorSpy.mock.calls[0]?.[1]).toEqual({ userId: USER, error: "Error" });
     expect(loggedText(errorSpy)).not.toContain(SECRET_TOKEN);
   });
 
   it("returns error when the scope check itself fails", async () => {
-    // Arrange
     const { deps, getAccessToken } = fakeDeps({
       hasDriveScope: vi.fn().mockRejectedValue(namedError("PrismaClientKnownRequestError")),
     });
 
-    // Act
     const result = await getPickerAccessToken(USER, deps);
 
-    // Assert
     expect(result).toEqual({ status: "error" });
     expect(getAccessToken).not.toHaveBeenCalled();
     expect(loggedText(errorSpy)).not.toContain(SECRET_TOKEN);
   });
 
   it("returns error with a TimeoutError log when the token takes longer than the deadline", async () => {
-    // Arrange
     vi.useFakeTimers();
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockReturnValue(new Promise(() => {})),
     });
 
-    // Act
     const pending = getPickerAccessToken(USER, deps);
     await vi.advanceTimersByTimeAsync(PICKER_TOKEN_TIMEOUT_MS);
     const result = await pending;
 
-    // Assert
     expect(PICKER_TOKEN_TIMEOUT_MS).toBe(10_000);
     expect(result).toEqual({ status: "error" });
     expect(errorSpy).toHaveBeenCalledTimes(1);
@@ -239,37 +202,30 @@ describe("getPickerAccessToken", () => {
   });
 
   it("honours a custom deadline from deps", async () => {
-    // Arrange
     vi.useFakeTimers();
     const { deps } = fakeDeps({
       getAccessToken: vi.fn().mockReturnValue(new Promise(() => {})),
       totalTimeoutMs: 50,
     });
 
-    // Act
     const pending = getPickerAccessToken(USER, deps);
     await vi.advanceTimersByTimeAsync(50);
 
-    // Assert
     expect(await pending).toEqual({ status: "error" });
   });
 
   describe("default deps", () => {
     it("checks drive.file and never loads the client when the scope is missing", async () => {
-      // Arrange
       mocks.hasGoogleScope.mockResolvedValue(false);
 
-      // Act
       const result = await getPickerAccessToken(USER);
 
-      // Assert
       expect(result).toEqual({ status: "not_connected" });
       expect(mocks.hasGoogleScope).toHaveBeenCalledWith(USER, GOOGLE_SCOPES.drive);
       expect(mocks.getGoogleAuth).not.toHaveBeenCalled();
     });
 
     it("gets the token from getGoogleAuth(userId).getAccessToken() and reads expiry_date", async () => {
-      // Arrange
       mocks.hasGoogleScope.mockResolvedValue(true);
       const getAccessToken = vi.fn().mockResolvedValue({ token: SECRET_TOKEN });
       mocks.getGoogleAuth.mockResolvedValue({
@@ -278,10 +234,8 @@ describe("getPickerAccessToken", () => {
         credentials: { expiry_date: EXPIRY_MS },
       });
 
-      // Act
       const result = await getPickerAccessToken(USER);
 
-      // Assert
       expect(mocks.getGoogleAuth).toHaveBeenCalledWith(USER);
       expect(getAccessToken).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
@@ -292,7 +246,6 @@ describe("getPickerAccessToken", () => {
     });
 
     it("drops the cached access_token and expiry_date before getAccessToken so Google must refresh", async () => {
-      // Arrange
       mocks.hasGoogleScope.mockResolvedValue(true);
       const farFuture = Date.now() + 3_600_000;
       const auth = {
@@ -312,17 +265,14 @@ describe("getPickerAccessToken", () => {
       };
       mocks.getGoogleAuth.mockResolvedValue(auth);
 
-      // Act
       const result = await getPickerAccessToken(USER);
 
-      // Assert
       expect(auth.setCredentials).toHaveBeenCalledTimes(1);
       expect(auth.getAccessToken).toHaveBeenCalledTimes(1);
       expect(result.status).toBe("ok");
     });
 
     it("returns not_connected without logging when the forced refresh gets 400 invalid_grant", async () => {
-      // Arrange
       mocks.hasGoogleScope.mockResolvedValue(true);
       mocks.getGoogleAuth.mockResolvedValue({
         credentials: { access_token: "ya29.CACHED", expiry_date: Date.now() + 3_600_000 },
@@ -330,17 +280,15 @@ describe("getPickerAccessToken", () => {
         getAccessToken: vi.fn().mockRejectedValue(fakeRevokedError()),
       });
 
-      // Act
       const result = await getPickerAccessToken(USER);
 
-      // Assert
       expect(result).toEqual({ status: "not_connected" });
       expect(errorSpy).not.toHaveBeenCalled();
     });
   });
 });
 
-describe("request bị client bỏ (T066)", () => {
+describe("request bị client bỏ", () => {
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });

@@ -1,14 +1,5 @@
-/**
- * Tuỳ chọn `withSentryConfig` cho `next.config.ts` (T097): upload source map khi build và cắt bớt SDK.
- * Hàm thuần, không import gì của app (next.config nạp file này trước khi có alias `@/`).
- *
- * - **Không có `SENTRY_AUTH_TOKEN`** (máy local, CI, người tự host không dùng Sentry): tắt hẳn source map, nên bản
- *   build không sinh `.map` công khai và không gọi mạng tới Sentry.
- * - **Có token** (build Production trên Vercel): sinh source map, upload, rồi **xoá** khỏi bản deploy.
- * - Upload lỗi (token sai, Sentry sập) chỉ cảnh báo, không làm build Production đỏ; chỉ in tên lỗi vì message có thể
- *   chứa URL / token.
- */
-export interface SentryBuildEnv extends Readonly<Record<string, string | undefined>> {
+/** Tuỳ chọn `withSentryConfig` cho `next.config.ts`: upload source map khi build và cắt bớt SDK. */
+interface SentryBuildEnv extends Readonly<Record<string, string | undefined>> {
   readonly SENTRY_AUTH_TOKEN?: string;
   readonly SENTRY_ORG?: string;
   readonly SENTRY_PROJECT?: string;
@@ -24,7 +15,6 @@ export function sentryBuildOptions(env: SentryBuildEnv) {
     org: env.SENTRY_ORG?.trim() || DEFAULT_ORG,
     project: env.SENTRY_PROJECT?.trim() || DEFAULT_PROJECT,
     authToken,
-    // Không gửi số liệu dùng plugin cho Sentry.
     telemetry: false,
     silent: authToken === undefined,
     sourcemaps:
@@ -34,7 +24,6 @@ export function sentryBuildOptions(env: SentryBuildEnv) {
     },
     // App chỉ theo dõi lỗi: bỏ mã tracing và log gỡ lỗi của SDK.
     bundleSizeOptimizations: { excludeDebugStatements: true, excludeTracing: true },
-    // Không tự bọc / đo mã server, không nhúng danh sách route vào bundle client.
     buildTimeInstrumentation: false,
     routeManifestInjection: false as const,
   };

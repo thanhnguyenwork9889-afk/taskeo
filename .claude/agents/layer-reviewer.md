@@ -20,7 +20,7 @@ Chạy `git status` và `git diff` (cộng `git diff --cached`; nếu được g
 5. **Chế độ chạy.** Thay đổi không làm hỏng chế độ `demo`; chế độ `misconfigured` vẫn chặn truy cập.
 6. **Test.** Hàm thuần mới/sửa có test tương ứng trong `*.test.ts`.
 7. **Next.js.** Dùng API Next khớp với `node_modules/next/dist/docs/` (bản 16.4: `proxy.ts`, `cacheComponents`, `instant`…), không dùng API cũ/đã đổi tên. Khi nghi ngờ, mở tài liệu ra kiểm tra trước khi báo.
-8. **Đồng bộ.** Enum `shared/types/types.ts` khớp `prisma/schema.prisma`. Biến môi trường mới có trong `core/env.ts`, `.env.example`, `docs/01-environment.md`. Route mới có trong `docs/06-api.md`. Scope Google mới có trong `docs/02-google-cloud.md`.
+8. **Đồng bộ.** Enum `shared/types/index.ts` khớp `prisma/schema.prisma`. Biến môi trường mới có trong `core/env.ts`, `.env.example`, `docs/01-environment.md`. Route mới có trong `docs/06-api.md`. Scope Google mới có trong `docs/02-google-cloud.md`.
 9. **Nhãn tiếng Việt.** Chữ hiển thị theo enum lấy từ `shared/constants/labels.ts`, không viết cứng rải rác.
 10. **Kích thước.** Hàm > 50 dòng, file > 800 dòng, lồng > 4 cấp, `console.log` còn sót.
 

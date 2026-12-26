@@ -47,7 +47,7 @@ import {
   spaceSchema,
   updateSpaceInputSchema,
   workspaceStateSchema,
-} from "./validation";
+} from "./index";
 
 const NOW = new Date(2026, 10, 23, 9, 0);
 
@@ -505,7 +505,6 @@ describe("listTasksQuerySchema", () => {
   });
 
   // Zod 4: `z.preprocess` trả undefined vẫn giữ khoá → `{ spaceId: undefined }` (không phải `{}`).
-  // Giá trị vẫn là undefined nên bộ lọc coi như không gửi; chỉ không strict-equal `{}`.
   it("treats an empty spaceId as undefined", () => {
     const parsed = listTasksQuerySchema.parse({ spaceId: "" });
     expect(parsed).toEqual({});
@@ -642,7 +641,7 @@ describe("listActivitiesQuerySchema", () => {
     expect(query).toEqual({ limit: "10" });
   });
 
-  it("leaves from undefined when not sent or empty (T039)", () => {
+  it("leaves from undefined when not sent or empty", () => {
     expect(listActivitiesQuerySchema.parse({}).from).toBeUndefined();
     expect(listActivitiesQuerySchema.parse({ from: "" }).from).toBeUndefined();
     expect(listActivitiesQuerySchema.parse({ limit: "200", from: "" })).toEqual({ limit: 200, from: undefined });
@@ -682,7 +681,7 @@ describe("listActivitiesQuerySchema", () => {
     }
   });
 
-  it("reads from via queryToObject, decoding %2B as + (T039)", () => {
+  it("reads from via queryToObject, decoding %2B as +", () => {
     const result = queryToObject(
       new URLSearchParams("limit=200&from=2026-12-03T00:00:00%2B07:00"),
       LIST_ACTIVITIES_QUERY_KEYS,
@@ -696,7 +695,7 @@ describe("listActivitiesQuerySchema", () => {
     }
   });
 
-  it("reports a duplicate from key (T039)", () => {
+  it("reports a duplicate from key", () => {
     const result = queryToObject(
       new URLSearchParams("from=2026-12-03T00:00:00Z&from=2026-12-04T00:00:00Z"),
       LIST_ACTIVITIES_QUERY_KEYS,
@@ -716,7 +715,7 @@ describe("listFilesQuerySchema", () => {
     expect(listFilesQuerySchema.parse({})).toEqual({ limit: FILE_LIST_DEFAULT });
   });
 
-  it("before (T084): chuẩn hoá về UTC, rỗng coi như không gửi", () => {
+  it("before: chuẩn hoá về UTC, rỗng coi như không gửi", () => {
     expect(listFilesQuerySchema.parse({ before: "2026-12-01T10:00:00+07:00" }).before).toBe("2026-12-01T03:00:00.000Z");
     expect(listFilesQuerySchema.parse({ before: "2026-12-01T03:00:00.250Z" }).before).toBe("2026-12-01T03:00:00.250Z");
     expect(listFilesQuerySchema.parse({ before: "" }).before).toBeUndefined();
@@ -981,7 +980,6 @@ describe("listCalendarEventsQuerySchema", () => {
   });
 
   it("accepts a window of exactly CALENDAR_RANGE_MAX_DAYS days (inclusive)", () => {
-    // Lưới tháng: 42 ô inclusive ⇒ isoDaysBetween === 41.
     const from = "2026-01-01";
     const to = addIsoDays(from, CALENDAR_RANGE_MAX_DAYS - 1);
     expect(isoDaysBetween(from, to)).toBe(41);
@@ -1045,8 +1043,8 @@ describe("listCalendarEventsQuerySchema", () => {
     expect(listCalendarEventsQuerySchema.parse({ ...VALID, tz: "Asia/Ho_Chi_Minh" }).tz).toBe("Asia/Ho_Chi_Minh");
   });
 
-  // Tên múi giờ không được kiểm ở schema: route tự về `DEFAULT_TIME_ZONE` qua `isSupportedTimeZone`,
-  // `tz` sai không bao giờ gây 400 (bất đối xứng có chủ ý của T020 / T021).
+  // Tên múi giờ không được kiểm ở schema: route tự về `DEFAULT_TIME_ZONE` qua `isSupportedTimeZone`, `tz` sai
+  // không bao giờ gây 400.
   it("accepts a nonsense time zone name", () => {
     expect(listCalendarEventsQuerySchema.parse({ ...VALID, tz: "Mars/Olympus" }).tz).toBe("Mars/Olympus");
   });
@@ -1056,8 +1054,6 @@ describe("listCalendarEventsQuerySchema", () => {
     expect(issues({ ...VALID, tz: "z".repeat(65) }).paths).toEqual(["tz"]);
   });
 
-  // Như `listTasksQuerySchema` / `listFilesQuerySchema`: không strict, key lạ bị bỏ qua
-  // (route đã lọc trước bằng `queryToObject` + `LIST_CALENDAR_EVENTS_QUERY_KEYS`).
   it("ignores unknown keys", () => {
     expect(listCalendarEventsQuerySchema.parse({ ...VALID, view: "month", _: "1" })).toEqual(VALID);
   });
@@ -1079,7 +1075,7 @@ describe("listCalendarEventsQuerySchema", () => {
   });
 });
 
-describe("taskStatsQuerySchema (T088)", () => {
+describe("taskStatsQuerySchema", () => {
   it("khoá query là today, from", () => {
     expect(TASK_STATS_QUERY_KEYS).toEqual(["today", "from"]);
   });

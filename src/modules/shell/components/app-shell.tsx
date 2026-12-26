@@ -21,7 +21,10 @@ import { WorkspaceGate } from "./workspace-gate";
 
 const TOAST_MS = 3500;
 
-/** `?drive=<mã>` (wrong-account từ callback signIn, disconnected / disconnect-failed từ ngắt kết nối Drive…) → hiện thông báo rồi bỏ tham số khỏi URL. */
+/**
+ * `?drive=<mã>` (wrong-account từ callback signIn, disconnected / disconnect-failed từ ngắt kết nối Drive…) →
+ * hiện thông báo rồi bỏ tham số khỏi URL.
+ */
 function DriveNotice() {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -56,16 +59,12 @@ interface ShellFrameProps {
   onCloseSearch: () => void;
 }
 
-/**
- * Phần shell đọc workspace (sidebar, topbar, trang, hộp thoại tạo mới / tìm kiếm). Chỉ render
- * **bên trong** `WorkspaceGate`, tức đã có provider và `useWorkspace()` đọc đúng nguồn của phiên.
- */
+/** Phần shell đọc workspace (sidebar, topbar, trang, hộp thoại tạo mới / tìm kiếm). */
 function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onCloseSearch }: ShellFrameProps) {
   const { setQuery } = useUI();
   const [menuOpen, setMenuOpen] = useState(false);
   usePruneTaskDrafts();
 
-  // Menu mobile: Esc để đóng.
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -96,15 +95,7 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
       </div>
       <MobileNav onNavigate={() => setQuery("")} />
       {createRequest && <CreateDialog request={createRequest} onClose={onCloseCreate} />}
-      {/*
-        Hai lớp chắn cho "chỉ gọi API khi đã mở": mount **có điều kiện** ở đây, và cờ `open`
-        truyền xuống cổng `searchQueryGates` của hộp thoại. <Suspense> ở đây là **phòng xa**:
-        boundary thật nằm **bên trong** `SearchDialog` (trong `Modal`, quanh phần gọi
-        `useViewer()`), nên lúc chờ viewer thì khung hộp thoại vẫn hiện và fallback ngoài này
-        không được dùng — ca `search-dialog.test.tsx` "vẫn có ô nhập gõ được, và chữ đã gõ còn
-        nguyên khi phiên về" khẳng định đúng điều đó. Giữ lớp ngoài để một `useViewer()` thêm
-        vào ngoài `Modal` không làm cả shell trắng.
-      */}
+      {/* Hai lớp chắn cho "chỉ gọi API khi đã mở": mount có điều kiện ở đây, và cờ `open` truyền xuống cổng `searchQueryGates` của hộp thoại. */}
       {searchOpen && (
         <Suspense fallback={null}>
           <SearchDialog open={searchOpen} onClose={onCloseSearch} />
@@ -114,16 +105,8 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
   );
 }
 
-/** Ctrl+K / Cmd+K ở mọi trang trong (app) mở hộp thoại tìm kiếm. */
+/** Ctrl+K / Cmd+K ở mọi trang trong (workspace) mở hộp thoại tìm kiếm. */
 function useSearchHotkey(openSearch: () => void) {
-  // `preventDefault` kể cả khi không mở gì, để trình duyệt không nhảy vào ô tìm kiếm của nó
-  // (Firefox) và kéo focus ra khỏi hộp thoại đang mở. Đang có hộp thoại thì **không** mở thêm: hai
-  // `Modal` xếp lớp là hai `aria-modal` cùng lúc, trùng `id="modal-title"`, và Esc đóng cả hai rồi
-  // focus rơi về `<body>`.
-  //
-  // Hỏi DOM chứ không liệt kê state của từng hộp thoại: repo có 10 chỗ render `<Modal>`, trong đó
-  // sáu cái nằm ở các module khác và `google-switch.tsx` với state cục bộ mà `AppShell` không thấy được
-  // (vòng review lại bắt đúng chỗ này — bản đầu chỉ biết hộp thoại tạo mới và chính nó).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isSearchShortcut(event)) return;
@@ -149,8 +132,8 @@ function useToast(): [string, (message: string) => void] {
 interface AppShellProps {
   viewerPromise: Promise<ViewerInfo | null>;
   /**
-   * Trạng thái TanStack Query của workspace do server tải trước (`prefetchWorkspace`, T089); `null` = không có
-   * (demo, chưa đăng nhập, lỗi): client tự tải như trước. Vắng prop thì như `null`.
+   * Trạng thái TanStack Query của workspace do server tải trước; `null` = không có (demo, chưa đăng nhập,
+   * lỗi): client tự tải như trước.
    */
   workspaceStatePromise?: Promise<DehydratedState | null>;
   children: ReactNode;
@@ -158,18 +141,16 @@ interface AppShellProps {
 
 const NO_WORKSPACE_STATE: Promise<DehydratedState | null> = Promise.resolve(null);
 
-/** Nạp trạng thái đã tải trước vào QueryClient trước khi `ApiWorkspaceProvider` render (treo như `use(viewerPromise)`). */
+/**
+ * Nạp trạng thái đã tải trước vào QueryClient trước khi `ApiWorkspaceProvider` render (treo như
+ * `use(viewerPromise)`).
+ */
 function WorkspaceHydration({ statePromise, children }: { statePromise: Promise<DehydratedState | null>; children: ReactNode }) {
   const state = use(statePromise);
   return <HydrationBoundary state={state}>{children}</HydrationBoundary>;
 }
 
-/**
- * Thứ tự lớp (T029 · P5): `QueryProvider` ngoài cùng → `UIContext` → `<Suspense>` (khung chờ khi
- * chờ phiên / prerender) → `WorkspaceHydration` (T089: nạp dữ liệu server tải trước) → `WorkspaceGate` (chọn provider demo / API theo phiên) → `ShellFrame`
- * (bọc trang trong `ShellReadyContext` để `PageGate` của trang hiện nội dung — T032).
- * Thông báo `?drive=` và toast nằm ngoài cổng: không đọc workspace, và vẫn hiện khi cổng đang chờ.
- */
+/** Thông báo `?drive=` và toast nằm ngoài cổng: không đọc workspace, và vẫn hiện khi cổng đang chờ. */
 export function AppShell({ viewerPromise, workspaceStatePromise = NO_WORKSPACE_STATE, children }: AppShellProps) {
   const now = useSessionStart();
   const [query, setQuery] = useState("");
@@ -180,12 +161,6 @@ export function AppShell({ viewerPromise, workspaceStatePromise = NO_WORKSPACE_S
   const openSearch = useCallback(() => setSearchOpen(true), []);
   useSearchHotkey(openSearch);
 
-  // Khung chờ (chưa có mốc giờ phiên khi render ở server / hydrate, đang chờ `viewerPromise`, store
-  // demo chưa nạp, API workspace đang tải lần đầu hoặc đang chuyển về `/login`) **chính là trang**,
-  // render ngoài `ShellFrame` (T032). Next chèn ranh giới kiểm tra instant navigation vào slot
-  // `children`; nếu khung chờ thay mất `children` thì segment trang bị báo "dropped". Ở đây chưa có
-  // `ShellReadyContext`, nên `PageGate` trong trang tự hiện chữ chờ. Chuyển sang `ShellFrame` thì
-  // cây trang mount lại một lần — vô hại vì lúc chờ `PageGate` chưa render nội dung nào có state.
   const pending = children;
 
   const value = useMemo<UIContextValue | null>(

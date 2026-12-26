@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { DOC_KIND_MIME, DRIVE_FILE_UNNAMED } from "@/shared/utils/drive-files";
-import type { PickerTokenResponse } from "@/shared/types/types";
+import type { PickerTokenResponse } from "@/shared/types";
 import {
   PICKER_SCRIPT_ID,
   PICKER_SCRIPT_URL,

@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverPickerTokenModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { getPickerAccessToken: mocks.getPickerAccessToken };
@@ -47,7 +46,6 @@ function expectNoStore(response: Response): void {
   expect(response.headers.get("Cache-Control")).toBe("no-store");
 }
 
-/** Mọi lần gọi console.* trong test, nối thành chuỗi để dò token. */
 function consoleOutput(): string {
   const calls = [console.error, console.warn, console.log, console.info].flatMap(
     (fn) => vi.mocked(fn).mock.calls,

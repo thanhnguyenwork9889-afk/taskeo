@@ -1,5 +1,5 @@
-import type { ISODate, Project } from "@/shared/types/types";
-import { projectStatusSchema } from "@/shared/schemas/validation";
+import type { ISODate, Project } from "@/shared/types";
+import { projectStatusSchema } from "@/shared/schemas";
 
 /** Bản ghi dự án từ DB (cấu trúc tương thích model `Project` của Prisma, không phụ thuộc Prisma). */
 export interface ProjectRecord {

@@ -2,19 +2,16 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DRIVE_FILES_QUERY_KEY } from "@/shared/constants/query-keys";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import { callsTo, deferred, errorResponse, jsonResponse, stubRoutes, type FetchHandler } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render";
 import { ScopedDriveFiles } from "./scoped-drive-files";
 import type { DriveFileScope } from "@/modules/docs/services/scoped-drive-files-state";
 
-// Khối file Drive theo phạm vi (T034 · P1): đúng URL theo phạm vi, 6 trạng thái, nút Tạo / Gắn,
-// và invalidate `DRIVE_FILES_QUERY_KEY` làm mới khối.
 // Tên `.hook.test.tsx` để không trùng tên gốc với `scoped-drive-files-state.test.ts` (docs/07).
 
 vi.mock("next/navigation", () => nextNavigationMock());
-// `DriveConnectPrompt` import tĩnh server action → chặn Prisma / `next/server` khỏi graph jsdom.
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const FILES_PATH = "/api/files";
@@ -54,7 +51,6 @@ function fileUrls(spy: ReturnType<typeof stubFiles>): string[] {
   return spy.mock.calls.map(([input]) => String(input)).filter((url) => url.startsWith(FILES_PATH));
 }
 
-/** Khối danh sách như trang không gian / dự án sẽ đặt. */
 function renderBlock(scope: DriveFileScope, options: RenderInShellOptions = {}) {
   const projectId = scope.kind === "project" ? scope.projectId : undefined;
   return renderSuspendedInShell(
@@ -65,8 +61,7 @@ function renderBlock(scope: DriveFileScope, options: RenderInShellOptions = {}) 
   );
 }
 
-describe("ScopedDriveFiles · phân trang (T084)", () => {
-  /** Trang đầy `limit` (100) file, file cuối có `modifiedAt` làm con trỏ. */
+describe("ScopedDriveFiles · phân trang", () => {
   function fullPage(prefix: string, firstDay: number): DriveFileItem[] {
     return Array.from({ length: 100 }, (_, index) =>
       driveFile({
@@ -95,7 +90,6 @@ describe("ScopedDriveFiles · phân trang (T084)", () => {
     const cursor = new URL(urls[1], "http://localhost").searchParams.get("before");
     expect(cursor).toBe(first[first.length - 1].modifiedAt);
     expect(screen.getByRole("link", { name: /a tài liệu 0/ })).toBeInTheDocument();
-    // Trang sau chưa đầy 100 → hết nút.
     expect(screen.queryByRole("button", { name: "Tải thêm" })).not.toBeInTheDocument();
   });
 
@@ -190,14 +184,10 @@ describe("ScopedDriveFiles · trạng thái", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Phiên đăng nhập đã hết hạn");
-    // 4xx không cho thử lại (driveFilesErrorInfo); nút Thử lại kiểm ở ca dưới.
     expect(within(alert).queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
   });
 
   it("lỗi máy chủ → Thử lại gọi lại API rồi hiện danh sách", async () => {
-    // Ngoại lệ có chủ đích với luật "chỉ 401 / 403": mọi 4xx đều ẩn nút Thử lại nên không 4xx nào
-    // phủ được nhánh này, còn `shouldRetryDriveFiles` không bao giờ thử lại `ApiRequestError`
-    // (server đã trả lời, xem drive-files-api.test.ts) nên 502 ở query này không bị retry ngầm.
     let calls = 0;
     const spy = stubFiles(() => {
       calls += 1;
@@ -281,13 +271,10 @@ describe("ScopedDriveFiles · làm mới", () => {
   });
 });
 
-// T035 · P4: nút "Bỏ gắn" cho lối tắt, nhãn file gốc đã xoá. 404 dùng ở đây là có chủ đích: mutation
-// không retry, và 404 là mã server trả khi lối tắt đã được gỡ.
-describe("ScopedDriveFiles · bỏ gắn lối tắt (T035)", () => {
+describe("ScopedDriveFiles · bỏ gắn lối tắt", () => {
   const SHORTCUT_PATH = `${FILES_PATH}/${LOOSE.id}`;
   const unlinkButton = (name: string) => screen.queryByRole("button", { name: `Bỏ gắn ${name}` });
 
-  /** GET danh sách theo `listHandler`, DELETE theo `deleteHandler`. */
   function stubUnlink(deleteHandler: FetchHandler, listHandler: FetchHandler = () => filesResponse(FILES)) {
     return stubFiles((url, init) => (init?.method === "DELETE" ? deleteHandler(url, init) : listHandler(url, init)));
   }
@@ -332,7 +319,6 @@ describe("ScopedDriveFiles · bỏ gắn lối tắt (T035)", () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith(`Đã bỏ gắn “${LOOSE.name}”`));
     await waitFor(() => expect(lists(spy)).toHaveLength(2));
-    // Refetch chưa xong → mutation vẫn pending, nút vẫn khoá (R1: không cho bấm lần hai ra 404).
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });

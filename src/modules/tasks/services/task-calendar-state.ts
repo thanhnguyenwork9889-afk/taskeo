@@ -1,13 +1,10 @@
-import type { ISODate } from "@/shared/types/types";
+import type { ISODate } from "@/shared/types";
 
-// Chọn cách hiển thị công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc (T030 · P6).
-// Hàm thuần để test ở project `node`; phần nối dây (form, request, toast) test ở `task-drawer.hook.test.tsx`.
+// Chọn cách hiển thị công tắc "Đẩy hạn chót lên Google Calendar" trong drawer công việc.
 
 /**
- * - `connect`: configured chưa cấp `calendar.events` → form kết nối thay cho công tắc.
- * - `no_due`: configured, công việc chưa có hạn chót → công tắc bị khoá kèm câu "Đặt hạn chót trước".
- * - `pending`: đang chờ server tạo / xoá sự kiện → công tắc bị khoá.
- * - `ready`: bấm được.
+ * - `connect`: configured chưa cấp `calendar.events` → form kết nối thay cho công tắc. - `no_due`:
+ * configured, công việc chưa có hạn chót → công tắc bị khoá kèm câu "Đặt hạn chót trước".
  */
 export type TaskCalendarControl = "connect" | "no_due" | "pending" | "ready";
 
@@ -21,9 +18,8 @@ export interface TaskCalendarControlInput {
 }
 
 /**
- * Thứ tự ưu tiên: demo luôn `ready` (chỉ lưu cờ cục bộ, không cần quyền / hạn chót — quyết định đã
- * chốt: khoá "chưa có hạn chót" chỉ áp ở configured) → chưa cấp quyền → chưa có hạn chót → đang gửi.
- * Chưa cấp quyền đứng trước chưa có hạn chót: đặt hạn chót xong vẫn phải kết nối, nên mời kết nối trước.
+ * Thứ tự ưu tiên: demo luôn `ready` (chỉ lưu cờ cục bộ, không cần quyền / hạn chót — quyết định đã chốt: khoá
+ * "chưa có hạn chót" chỉ áp ở configured) → chưa cấp quyền → chưa có hạn chót → đang gửi.
  */
 export function taskCalendarControl({ isDemo, eventsConnected, dueDate, pending }: TaskCalendarControlInput): TaskCalendarControl {
   if (isDemo) return "ready";

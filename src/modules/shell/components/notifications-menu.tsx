@@ -18,9 +18,8 @@ interface NotificationsMenuProps {
 }
 
 /**
- * Chuông thông báo hạn chót (T094): quá hạn / hạn hôm nay / hạn ngày mai, tính từ công việc đang có (xem
- * `services/notifications.ts`). Chấm báo hiện khi danh sách khác lần người dùng mở chuông gần nhất; mở panel là
- * đã xem. Mỗi nhóm kèm vài việc đầu (liên kết mở thẳng drawer) và liên kết "Xem tất cả" tới danh sách đã lọc.
+ * Chuông thông báo hạn chót: quá hạn / hạn hôm nay / hạn ngày mai, tính từ công việc đang có (xem
+ * `services/notifications.ts`).
  */
 export function NotificationsMenu({ open, onToggle, onClose }: NotificationsMenuProps) {
   const { tasks } = useWorkspace();

@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRecord } from "@/shared/utils/project-record";
 
-// Lệnh ghi của createProject chỉ được gọi qua `tx` trong `$transaction`; `db.project` không có
-// `create`, nên gọi nhầm `prisma.project.create` (ngoài transaction) thì test hỏng.
 const {
   db,
   tx,
@@ -42,10 +40,8 @@ const {
 vi.mock("@/core/db", () => ({ prisma: db }));
 vi.mock("@/core/google/drive-provision", () => ({ provisionSpaceFolder, provisionProjectFolder }));
 vi.mock("@/core/google/drive-folder-lifecycle", () => ({ renameDriveFolder, detachDriveFolder }));
-// `ensureSpaceFolderId` (drive-folder-sync, không mock) kiểm thư mục đã lưu qua module này.
 vi.mock("@/core/google/drive-folder-trash", () => ({ checkDriveFolderUsable }));
 vi.mock("@/core/google/drive-folder-move", () => ({ moveDriveFolderFiles }));
-// Giữ lại task để test tự chạy; không chạy thì không có việc Drive nào xảy ra.
 vi.mock("@/core/google/after-response", () => ({ keepAliveAfterResponse }));
 
 import {
@@ -457,7 +453,6 @@ describe("createProject", () => {
     const CREATED = { id: "new", spaceId: SPACE, name: "Mới", description: "", status: "ACTIVE", dueDate: null };
     const SPACE_WITH_FOLDER = { id: SPACE, name: "Không gian", driveFolderId: "f-space" };
 
-    /** Không gian chưa có thư mục: lần đọc đầu (findOwnedSpace) trả SPACE_ROW, lần đọc lại trả `reread`. */
     function arrangeFolderless(reread: unknown): void {
       arrangeCreate(0);
       space.findFirst.mockReset();
@@ -498,7 +493,6 @@ describe("createProject", () => {
       expect(tx.activity.createMany.mock.invocationCallOrder[0]).toBeLessThan(
         provisionProjectFolder.mock.invocationCallOrder[0],
       );
-      // provisionProjectFolder trả null (mặc định) → không ghi project.
       expect(project.updateMany).not.toHaveBeenCalled();
     });
 
@@ -690,22 +684,21 @@ describe("createProject", () => {
 
 describe("updateProject", () => {
   /**
-   * Bản ghi đọc trước của `updateProject`. `updateProject` chỉ chọn `{ spaceId, name }`; mock vẫn
-   * có thể trả `driveFolderId` để chứng minh id đọc trước không được dùng.
+   * `updateProject` chỉ chọn `{ spaceId, name }`; mock vẫn có thể trả `driveFolderId` để chứng minh id đọc
+   * trước không được dùng.
    */
   function current(overrides: { name?: string; driveFolderId?: string | null } = {}) {
     return { spaceId: SPACE, name: "Dự án", ...overrides };
   }
 
-  /** `driveFolderId` của lần đọc lại sau update nằm trong `updated` (mặc định `null`). */
   function arrangeUpdate(
     updated: Partial<ProjectRecord> & { driveFolderId?: string | null } = {},
     before: { name?: string; driveFolderId?: string | null } = {},
   ): void {
     project.findFirst
-      .mockResolvedValueOnce(current(before)) // đọc dự án
-      .mockResolvedValueOnce(null) // kiểm trùng tên (nếu có)
-      .mockResolvedValue({ driveFolderId: null, ...record(updated) }); // đọc lại
+      .mockResolvedValueOnce(current(before))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ driveFolderId: null, ...record(updated) });
     project.updateMany.mockResolvedValue({ count: 1 });
   }
 
@@ -914,7 +907,6 @@ describe("deleteProject", () => {
     return { name, driveFolderId, space: { id: SPACE, driveFolderId: spaceFolderId } };
   }
 
-  /** Task đã đăng ký với keepAliveAfterResponse (đúng 1 lần). */
   function registeredTask(): () => Promise<void> {
     expect(keepAliveAfterResponse).toHaveBeenCalledTimes(1);
     return keepAliveAfterResponse.mock.calls[0][0];
@@ -941,7 +933,6 @@ describe("deleteProject", () => {
     project.delete.mockResolvedValue(deleted("folder-p1", "folder-s1"));
     let release!: () => void;
     moveDriveFolderFiles.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
-    // after() thật chạy task ngay và trả promise của nó: nếu deleteProject await thì sẽ treo ở đây.
     let done!: Promise<void>;
     keepAliveAfterResponse.mockImplementation((task: () => Promise<void>) => (done = task()));
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient, type UseMutationResult } from "@tanstack/react-query";
-import type { DriveFileItem } from "@/shared/types/types";
+import type { DriveFileItem } from "@/shared/types";
 import type { CreateFileBody } from "../services/create-doc-api";
 import { createDocErrorMessage, isOutcomeUnknown } from "../services/create-doc-state";
 import { invalidateDriveFileLists } from "../services/invalidate-drive-files";
@@ -10,7 +10,7 @@ import { closePendingTab, finishPendingTab, openPendingTab } from "../services/p
 import { invalidatePlacementOnMissing } from "../services/placement-lists";
 import { useUI } from "@/shared/components/layout/ui-context";
 
-// Luồng gửi của hộp thoại tạo tài liệu (T017): mở tab chờ, gọi API, chuyển tab / báo đã tạo / báo lỗi.
+// Luồng gửi của hộp thoại tạo tài liệu: mở tab chờ, gọi API, chuyển tab / báo đã tạo / báo lỗi.
 
 export type CreateFileMutation = UseMutationResult<DriveFileItem, Error, CreateFileBody>;
 
@@ -46,7 +46,6 @@ export function useCreateDocSubmit({ mutation, onDone }: UseCreateDocSubmitOptio
       setError(createDocErrorMessage(caught));
       return;
     }
-    // Mọi danh sách file Drive, kể cả của hộp thoại Ctrl+K (T037).
     void invalidateDriveFileLists(queryClient);
     const outcome = finishPendingTab(tab, file.url);
     if (outcome === "opened") {

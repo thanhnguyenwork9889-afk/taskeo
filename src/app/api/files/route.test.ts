@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CreateFileResponse, DriveFileItem } from "@/shared/types/types";
-import { SPACE_NAME_MAX } from "@/shared/schemas/validation";
+import type { CreateFileResponse, DriveFileItem } from "@/shared/types";
+import { SPACE_NAME_MAX } from "@/shared/schemas";
 
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
@@ -13,14 +13,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/core/auth/session", () => ({ getApiUserId: mocks.getApiUserId }));
-// Factory đặt tên để `freshRoute` đăng ký lại bằng `vi.doMock` (xoá kết quả mock đã cache).
 const serverDriveFilesModule = vi.hoisted(() => () => {
   mocks.serverModuleLoaded();
   return { listFiles: mocks.listFiles, createFile: mocks.createFile };
 });
 
 vi.mock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
-// Đồng bộ tên file đã gắn (T082) chạm DB: giả để không nạp Prisma thật.
+// Đồng bộ tên file đã gắn chạm DB: giả để không nạp Prisma thật.
 vi.mock("@/modules/tasks/server", () => ({ syncTaskFileNames: mocks.syncTaskFileNames }));
 
 import { GET, POST } from "./route";
@@ -53,10 +52,6 @@ function getRequest(query = ""): Request {
   return new Request(`${URL_BASE}${query}`);
 }
 
-/**
- * Nạp lại route với module cache sạch: factory `vi.mock("@/modules/docs/services/server/drive-files")` chạy lại nếu
- * route import `@/modules/docs/services/server/drive-files`, nên `serverModuleLoaded` phản ánh đúng lần gọi này.
- */
 async function freshRoute(): Promise<typeof import("./route")> {
   vi.resetModules();
   vi.doMock("@/modules/docs/services/server/drive-files", serverDriveFilesModule);
@@ -155,7 +150,7 @@ describe("GET /api/files — query", () => {
     expect(mocks.listFiles).toHaveBeenCalledWith("user_1", { spaceId: "sp_1", kind: "sheet", limit: 100 });
   });
 
-  it("truyền before (đã chuẩn hoá UTC) cho hàm server; before sai → 400, không gọi Google (T084)", async () => {
+  it("truyền before (đã chuẩn hoá UTC) cho hàm server; before sai → 400, không gọi Google", async () => {
     await GET(getRequest("?before=2026-12-01T10:00:00%2B07:00&limit=10"));
     expect(mocks.listFiles).toHaveBeenCalledWith("user_1", { limit: 10, before: "2026-12-01T03:00:00.000Z" });
 
@@ -192,7 +187,7 @@ describe("GET /api/files — kết quả", () => {
     ]);
   });
 
-  it("đồng bộ tên file đã gắn theo danh sách vừa đọc, chỉ gửi file thật (không gửi lối tắt) và bỏ trường thừa (T082)", async () => {
+  it("đồng bộ tên file đã gắn theo danh sách vừa đọc, chỉ gửi file thật (không gửi lối tắt) và bỏ trường thừa", async () => {
     const shortcut: DriveFileItem = { ...FILE, id: "shortcut_1", name: "Lối tắt", shortcut: true };
     mocks.listFiles.mockResolvedValue({ ok: true, files: [FILE, shortcut] });
     const response = await GET(getRequest());

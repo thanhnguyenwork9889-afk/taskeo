@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "@/shared/components/ui/modal";
-import type { DocKind, NamedOption, Project } from "@/shared/types/types";
-import { SPACE_NAME_MAX } from "@/shared/schemas/validation";
+import type { DocKind, NamedOption, Project } from "@/shared/types";
+import { SPACE_NAME_MAX } from "@/shared/schemas";
 import { control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFileFormValues } from "../services/create-doc-api";
 import { createDocDialogState, type CreateDocDialogState } from "../services/create-doc-state";
@@ -18,8 +18,8 @@ import { useDrivePlacement } from "../hooks/use-drive-placement";
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePlacementData } from "../hooks/use-placement-data";
 
-// Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive (T017, chế độ configured). Không gian / dự án
-// lấy từ workspace (`use-placement-data.ts`). Component gọi `useViewer()` → phải nằm trong <Suspense>.
+// Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive. Component gọi `useViewer()` → phải nằm trong
+// <Suspense>.
 
 type DocRequest = Extract<CreateRequest, { kind: "doc" }>;
 
@@ -40,7 +40,6 @@ export function DriveCreateDocDialog({ request, onClose }: DriveCreateDocDialogP
   const busy = mutation.isPending;
   const formShown = useKeepForm(state === "ready");
   const view = state === "no_spaces" && formShown ? "ready" : state;
-  // Modal / Hủy: không đóng khi đang gửi. Sau khi tạo xong dùng `onClose` gốc.
   const close = () => {
     if (!busy) onClose();
   };
@@ -110,7 +109,6 @@ function CreateDocForm({ request, spaces, projects, mutation, onCancel, onDone }
     event.preventDefault();
     const body = buildCreateFileBody(values);
     if (!body.name || !body.spaceId || busy) return;
-    // Gọi đồng bộ trong sự kiện: `submit` mở tab chờ trước mọi `await`.
     void submit(body);
   };
 
@@ -175,7 +173,9 @@ function FormActions({ busy, blocked, onCancel }: FormActionsProps) {
   );
 }
 
-/** Đã tạo nhưng không mở được tab (popup bị chặn) hoặc không có liên kết: giữ hộp thoại, hiện liên kết nếu có. */
+/**
+ * Đã tạo nhưng không mở được tab (popup bị chặn) hoặc không có liên kết: giữ hộp thoại, hiện liên kết nếu có.
+ */
 function CreatedNotice({ file, onClose }: { file: CreatedFile; onClose: () => void }) {
   return (
     <div role="status" className="space-y-4">

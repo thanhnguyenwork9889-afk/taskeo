@@ -1,11 +1,9 @@
-import type { TaskFileItem } from "@/shared/types/types";
+import type { TaskFileItem } from "@/shared/types";
 import { DRIVE_FILE_UNNAMED, docKindFromMime, driveEditUrl } from "@/shared/utils/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task-codes";
 export { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE };
 
-// Hàm thuần cho file gắn vào công việc (T028): đổi dòng `TaskFile` từ DB → `TaskFileItem` phía client.
-
-
+// Hàm thuần cho file gắn vào công việc: đổi dòng `TaskFile` từ DB → `TaskFileItem` phía client.
 
 /** Dòng `TaskFile` từ DB (tương thích model Prisma, không phụ thuộc Prisma). */
 export interface TaskFileRecord {
@@ -31,7 +29,7 @@ export function taskFileItemFromRecord(record: TaskFileRecord): TaskFileItem | n
   };
 }
 
-/** Đổi danh sách dòng `TaskFile`, bỏ dòng mimeType lạ, giữ thứ tự. Không sửa `records`. */
+/** Đổi danh sách dòng `TaskFile`, bỏ dòng mimeType lạ, giữ thứ tự. */
 export function taskFileItemsFromRecords(records: readonly TaskFileRecord[]): TaskFileItem[] {
   return records.map(taskFileItemFromRecord).filter((item) => item !== null);
 }

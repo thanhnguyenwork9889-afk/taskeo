@@ -11,8 +11,8 @@ import {
 } from "@/modules/workspace";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
-import type { Project, WorkspaceState } from "@/shared/types/types";
-import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/shared/schemas/validation";
+import type { Project, WorkspaceState } from "@/shared/types";
+import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/shared/schemas";
 import { usePending } from "@/shared/hooks/use-pending";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
@@ -53,7 +53,6 @@ function useProjectEdit(project: Project, onClose: () => void) {
   const { notify } = useUI();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
-  // So với bản lúc mở: dữ liệu có thể tự tải lại khi hộp thoại đang mở, so với bản mới sẽ ghi đè trường không sửa (T132).
   const [opened] = useState(project);
   const [draft, setDraft] = useState<Draft>({ name: project.name, description: project.description });
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -67,7 +66,6 @@ function useProjectEdit(project: Project, onClose: () => void) {
       return;
     }
     // Lỗi API: provider đã `notify`; 409 trùng tên gắn thêm vào ô Tên (`actionErrorPlacement`).
-    // Hộp thoại giữ nguyên để sửa rồi lưu lại. Kết quả về sau khi đã unmount → không làm gì.
     void run(async (active) => {
       const saved = await actions.updateProject(project.id, result.data);
       if (!active()) return;

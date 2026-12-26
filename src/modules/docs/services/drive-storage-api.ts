@@ -1,9 +1,9 @@
-import type { DriveStorage } from "@/shared/types/types";
+import type { DriveStorage } from "@/shared/types";
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
-// Gọi `GET /api/drive/storage` từ trình duyệt (T016). Code client không import
-// `server/` hay phần server của `core/`, nên đây là bản gọn theo khuôn `modules/docs/services/drive-files-api.ts`.
+// Gọi `GET /api/drive/storage` từ trình duyệt. Code client không import `server/` hay phần server của
+// `core/`, nên đây là bản gọn theo khuôn `modules/docs/services/drive-files-api.ts`.
 
 export const DRIVE_STORAGE_PATH = "/api/drive/storage";
 const FALLBACK_MESSAGE = "Không tải được dung lượng";
@@ -55,7 +55,7 @@ function errorFromBody(body: unknown, status: number): DriveStorageRequestError 
   return new DriveStorageRequestError(message, status, code);
 }
 
-/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try {
     return { ok: true, value: await response.json() };
@@ -66,8 +66,8 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
 }
 
 /**
- * Tải dung lượng Drive qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `DriveStorageRequestError`;
- * quá hạn chờ → `ApiEnvelopeError` (`isApiTimeoutError`).
+ * Tải dung lượng Drive qua API. Mã không OK, JSON hỏng hoặc sai hình dạng → `DriveStorageRequestError`; quá
+ * hạn chờ → `ApiEnvelopeError` (`isApiTimeoutError`).
  */
 export function fetchDriveStorage(signal?: AbortSignal): Promise<DriveStorage> {
   const send = async (combined: AbortSignal) => {
@@ -83,8 +83,8 @@ export function fetchDriveStorage(signal?: AbortSignal): Promise<DriveStorage> {
 }
 
 /**
- * Predicate `retry` của TanStack Query: server đã trả lời (`DriveStorageRequestError`, mọi mã) → không thử lại,
- * vì server đã có hạn chờ Drive riêng; quá hạn phía client cũng không; chỉ lỗi mạng mới thử lại, tối đa 1 lần.
+ * Predicate `retry` của TanStack Query: server đã trả lời (`DriveStorageRequestError`, mọi mã) → không thử
+ * lại, vì server đã có hạn chờ Drive riêng; quá hạn phía client cũng không.
  */
 export function shouldRetryDriveStorage(failureCount: number, error: unknown): boolean {
   if (error instanceof DriveStorageRequestError || isApiTimeoutError(error)) return false;

@@ -7,10 +7,9 @@ import {
   taskUpdateMessage,
   type TaskUpdateMessageChanges,
 } from "./task-update-message";
-import type { Task } from "@/shared/types/types";
+import type { Task } from "@/shared/types";
 import { ACTIVITY_MESSAGE_MAX, activityFromRecord } from "./activity-record";
 
-/** Câu sau khi đi qua đường đọc của server (`activityFromRecord`). */
 function messageAfterRead(message: string): string | undefined {
   return activityFromRecord({ id: "a1", type: "task_updated", entityId: "t1", meta: { message }, createdAt: new Date(0) })?.message;
 }
@@ -131,7 +130,7 @@ describe("taskFileLinkMessage / taskFileUnlinkMessage", () => {
   });
 });
 
-describe("taskFileLinkMessage / taskFileUnlinkMessage · tên rất dài (T126)", () => {
+describe("taskFileLinkMessage / taskFileUnlinkMessage · tên rất dài", () => {
   const LONG = "Đ".repeat(200);
 
   it.each([
@@ -143,7 +142,6 @@ describe("taskFileLinkMessage / taskFileUnlinkMessage · tên rất dài (T126)"
     expect(Array.from(message)).toHaveLength(ACTIVITY_MESSAGE_MAX);
     expect(message.startsWith(prefix)).toBe(true);
     expect(message.endsWith("…")).toBe(true);
-    // Qua `activityFromRecord` (cắt đuôi ở 200) không mất thêm ký tự nào.
     expect(messageAfterRead(message)).toBe(message);
   });
 

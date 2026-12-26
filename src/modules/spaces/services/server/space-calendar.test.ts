@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// T126: xoá không gian trả lời ngay; việc gỡ thư mục Drive và xoá sự kiện lịch chạy nền, song song nhau.
-
 const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
   deleteSpace: vi.fn(),
@@ -31,9 +29,7 @@ beforeEach(() => {
   mocks.keepAliveAfterResponse.mockImplementation(async (task: () => Promise<void>) => task());
 });
 
-// Phần logic xoá theo lô / ngân sách được test ở `task-calendar.test.ts` (việc nền chạy ngay). Ở đây chỉ kiểm
-// phần của T126: việc xoá sự kiện là việc nền, không chặn kết quả.
-describe("deleteSpaceWithCalendarEvents · việc nền (T126)", () => {
+describe("deleteSpaceWithCalendarEvents · việc nền", () => {
   it("xoá sự kiện ở việc nền: trả true ngay cả khi việc nền còn treo", async () => {
     mocks.findMany.mockResolvedValue([{ id: "t1", calendarEventId: "e1" }]);
     mocks.keepAliveAfterResponse.mockImplementation(() => new Promise<void>(() => undefined));

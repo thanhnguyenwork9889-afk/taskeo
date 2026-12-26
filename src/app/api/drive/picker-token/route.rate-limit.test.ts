@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Limiter nằm ở mức module: mỗi test nạp lại route (vi.resetModules) để có limiter mới.
-
 const mocks = vi.hoisted(() => ({
   connection: vi.fn(async () => undefined),
   getApiUserId: vi.fn(),

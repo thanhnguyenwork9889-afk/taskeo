@@ -4,7 +4,6 @@ import * as cryptoModule from "./crypto";
 import { TokenDecryptError, type TokenContext } from "./crypto";
 import { decryptWithKey, encryptWithKey, tokenAad } from "./token-cipher.mts";
 
-/** Ngữ cảnh mặc định của các test: một token refresh của một tài khoản Google. */
 const CTX: TokenContext = { userId: "user-1", provider: "google", providerAccountId: "acc-1", column: "refresh_token" };
 const encrypt = (plain: string, context: TokenContext = CTX) => cryptoModule.encrypt(plain, context);
 const decrypt = (payload: string, context: TokenContext = CTX) => cryptoModule.decrypt(payload, context);
@@ -16,7 +15,6 @@ function makeKey(): string {
   return randomBytes(32).toString("base64");
 }
 
-/** Lật bit byte đầu tiên của một phần base64 trong payload, trả payload mới. */
 function tamperPart(payload: string, index: number): string {
   const parts = payload.split(":");
   const bytes = Buffer.from(parts[index] ?? "", "base64");
@@ -28,7 +26,6 @@ function tamperPart(payload: string, index: number): string {
 describe("crypto", () => {
   beforeEach(() => {
     vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
-    // Không để khoá cũ của môi trường chạy test ảnh hưởng: mặc định "không đặt".
     vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", undefined);
   });
 
@@ -38,37 +35,28 @@ describe("crypto", () => {
 
   describe("round trip", () => {
     it("decrypts back to the original ASCII string", () => {
-      // Arrange
       const plain = "ya29.a0AfH6SMB-example-access-token";
 
-      // Act
       const result = decrypt(encrypt(plain));
 
-      // Assert
       expect(result).toBe(plain);
     });
 
     it("decrypts back to the original unicode string", () => {
-      // Arrange
       const plain = "Tiếng Việt có dấu ✓ 日本語 🚀";
 
-      // Act
       const result = decrypt(encrypt(plain));
 
-      // Assert
       expect(result).toBe(plain);
     });
   });
 
   describe("payload format", () => {
     it("produces v2:iv:tag:ciphertext with a 12-byte IV and 16-byte tag", () => {
-      // Arrange
       const plain = "refresh-token";
 
-      // Act
       const parts = encrypt(plain).split(":");
 
-      // Assert
       expect(parts).toHaveLength(4);
       const [prefix, iv, tag, data] = parts;
       expect(prefix).toBe("v2");
@@ -78,25 +66,19 @@ describe("crypto", () => {
     });
 
     it("does not contain the plaintext", () => {
-      // Arrange
       const plain = "secret-token-value";
 
-      // Act
       const payload = encrypt(plain);
 
-      // Assert
       expect(payload).not.toContain(plain);
     });
 
     it("produces different payloads with different IVs for the same plaintext", () => {
-      // Arrange
       const plain = "same-token";
 
-      // Act
       const first = encrypt(plain);
       const second = encrypt(plain);
 
-      // Assert
       expect(first).not.toBe(second);
       expect(first.split(":")[1]).not.toBe(second.split(":")[1]);
     });
@@ -104,139 +86,108 @@ describe("crypto", () => {
 
   describe("tamper detection", () => {
     it("throws when the ciphertext is modified", () => {
-      // Arrange
       const tampered = tamperPart(encrypt("token"), 3);
 
-      // Act + Assert
       expect(() => decrypt(tampered)).toThrow();
     });
 
     it("throws when the auth tag is modified", () => {
-      // Arrange
       const tampered = tamperPart(encrypt("token"), 2);
 
-      // Act + Assert
       expect(() => decrypt(tampered)).toThrow();
     });
 
     it("throws when the IV is modified", () => {
-      // Arrange
       const tampered = tamperPart(encrypt("token"), 1);
 
-      // Act + Assert
       expect(() => decrypt(tampered)).toThrow();
     });
   });
 
   describe("malformed payload", () => {
     it("throws when the v1 prefix is missing", () => {
-      // Arrange
       const [, iv, tag, data] = encrypt("token").split(":");
       const withoutPrefix = [iv, tag, data].join(":");
 
-      // Act + Assert
       expect(() => decrypt(withoutPrefix)).toThrow(TokenDecryptError);
     });
 
     it("throws when the prefix is an unknown version", () => {
-      // Arrange
       const payload = encrypt("token").replace(/^v2:/, "v9:");
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the IV has the wrong length", () => {
-      // Arrange
       const [prefix, , tag, data] = encrypt("token").split(":");
       const payload = [prefix, randomBytes(16).toString("base64"), tag, data].join(":");
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the tag has the wrong length", () => {
-      // Arrange
       const [prefix, iv, , data] = encrypt("token").split(":");
       const payload = [prefix, iv, randomBytes(8).toString("base64"), data].join(":");
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the ciphertext part is empty", () => {
-      // Arrange
       const [prefix, iv, tag] = encrypt("token").split(":");
       const payload = [prefix, iv, tag, ""].join(":");
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws when the ciphertext part is missing", () => {
-      // Arrange
       const [prefix, iv, tag] = encrypt("token").split(":");
       const payload = [prefix, iv, tag].join(":");
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(TokenDecryptError);
     });
 
     it("throws for an empty payload", () => {
-      // Act + Assert
       expect(() => decrypt("")).toThrow(TokenDecryptError);
     });
   });
 
   describe("key handling", () => {
     it("throws on encrypt when the key is not configured", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
 
-      // Act + Assert
       expect(() => encrypt("token")).toThrow(/chưa được cấu hình/);
     });
 
     it("throws on decrypt when the key is not configured", () => {
-      // Arrange
       const payload = encrypt("token");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(/chưa được cấu hình/);
     });
 
     it("throws when the key is shorter than 32 bytes", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(16).toString("base64"));
 
-      // Act + Assert
       expect(() => encrypt("token")).toThrow(/32 byte/);
     });
 
     it("throws when the key is longer than 32 bytes", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(64).toString("base64"));
 
-      // Act + Assert
       expect(() => encrypt("token")).toThrow(/32 byte/);
     });
 
     it("cannot decrypt a payload encrypted with a different key", () => {
-      // Arrange
       const payload = encrypt("token");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow();
     });
 
     it("does not include the key value in error messages", () => {
-      // Arrange
       const shortKey = randomBytes(16).toString("base64");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", shortKey);
 
-      // Act
       let message = "";
       try {
         encrypt("token");
@@ -244,7 +195,6 @@ describe("crypto", () => {
         message = error instanceof Error ? error.message : String(error);
       }
 
-      // Assert
       expect(message).not.toBe("");
       expect(message).not.toContain(shortKey);
     });
@@ -266,62 +216,48 @@ describe("crypto", () => {
     }
 
     it("payload mã hoá bằng khoá hiện tại → giải mã được khi có khoá cũ", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", makeKey());
       const payload = encrypt("ya29.current");
 
-      // Act
       const result = decrypt(payload);
 
-      // Assert
       expect(result).toBe("ya29.current");
     });
 
     it("payload mã hoá bằng khoá cũ → giải mã được khi KEY=mới, PREVIOUS=cũ", () => {
-      // Arrange
       const oldKey = makeKey();
       const payload = encryptWithKey("ya29.old", keyBuffer(oldKey));
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", oldKey);
 
-      // Act
       const result = decrypt(payload);
 
-      // Assert
       expect(result).toBe("ya29.old");
     });
 
     it("payload mã hoá bằng khoá thứ ba → TokenDecryptError", () => {
-      // Arrange
       const payload = encryptWithKey("ya29.third", keyBuffer(makeKey()));
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", makeKey());
 
-      // Act
       const error = catchError(() => decrypt(payload));
 
-      // Assert
       expect(error).toBeInstanceOf(TokenDecryptError);
     });
 
     it("payload sai định dạng → TokenDecryptError dù có khoá cũ", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", makeKey());
 
-      // Act + Assert
       expect(() => decrypt("not-a-payload")).toThrow(TokenDecryptError);
     });
 
     it("encrypt khi có cả hai khoá → chỉ khoá hiện tại giải mã được", () => {
-      // Arrange
       const currentKey = makeKey();
       const previousKey = makeKey();
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", currentKey);
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", previousKey);
 
-      // Act
       const payload = encrypt("refresh-token");
 
-      // Assert
       expect(decryptWithKey(payload, keyBuffer(currentKey), tokenAad(CTX))).toBe("refresh-token");
       expect(decryptWithKey(payload, keyBuffer(previousKey), tokenAad(CTX))).toBeNull();
     });
@@ -330,12 +266,10 @@ describe("crypto", () => {
       ["không đặt", undefined],
       ["chuỗi rỗng", ""],
     ])("PREVIOUS %s → hành vi như trước", (_label, value) => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", value);
       const payload = encrypt("token");
       const foreign = encryptWithKey("token", keyBuffer(makeKey()));
 
-      // Act + Assert
       expect(decrypt(payload)).toBe("token");
       expect(() => decrypt(foreign)).toThrow(TokenDecryptError);
     });
@@ -347,15 +281,12 @@ describe("crypto", () => {
     ])(
       "PREVIOUS sai dạng (%s) → Error cấu hình, không phải TokenDecryptError, message không chứa giá trị",
       (_label, build) => {
-        // Arrange
         const badPrevious = build();
         const payload = encrypt("token");
         vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", badPrevious);
 
-        // Act
         const error = catchError(() => decrypt(payload));
 
-        // Assert
         expect(error).toBeInstanceOf(Error);
         expect(error).not.toBeInstanceOf(TokenDecryptError);
         expect((error as Error).name).toBe("Error");
@@ -366,48 +297,38 @@ describe("crypto", () => {
     );
 
     it("PREVIOUS sai dạng → ném ngay cả khi payload giải được bằng khoá hiện tại (fail loud)", () => {
-      // Arrange
       const payload = encrypt("token");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", randomBytes(16).toString("base64"));
 
-      // Act + Assert
       expect(() => decrypt(payload)).toThrow(/TOKEN_ENCRYPTION_KEY_PREVIOUS/);
     });
 
     it("PREVIOUS sai dạng không ảnh hưởng encrypt (chỉ dùng khoá hiện tại)", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", randomBytes(16).toString("base64"));
 
-      // Act
       const payload = encrypt("token");
 
-      // Assert
       expect(payload.startsWith("v2:")).toBe(true);
     });
 
     it("thiếu khoá hiện tại vẫn là lỗi cấu hình dù có khoá cũ", () => {
-      // Arrange
       const oldKey = makeKey();
       const payload = encryptWithKey("token", keyBuffer(oldKey));
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", oldKey);
 
-      // Act
       const error = catchError(() => decrypt(payload));
 
-      // Assert
       expect(error).not.toBeInstanceOf(TokenDecryptError);
       expect((error as Error).message).toMatch(/chưa được cấu hình/);
     });
 
     it("PREVIOUS trùng KEY vẫn chạy", () => {
-      // Arrange
       const key = makeKey();
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", key);
       vi.stubEnv("TOKEN_ENCRYPTION_KEY_PREVIOUS", key);
       const foreign = encryptWithKey("token", keyBuffer(makeKey()));
 
-      // Act + Assert
       expect(decrypt(encrypt("token"))).toBe("token");
       expect(() => decrypt(foreign)).toThrow(TokenDecryptError);
     });
@@ -430,7 +351,6 @@ describe("crypto", () => {
       expect((error as Error).name).toBe("TokenDecryptError");
     }
 
-    /** Message cố định: không chứa payload, phần nào của payload, hay message của OpenSSL. */
     function expectNoPayloadInMessage(error: unknown, payload: string) {
       const message = (error as Error).message;
       expect(message).not.toBe("");
@@ -443,38 +363,29 @@ describe("crypto", () => {
     }
 
     it("payload mã hoá bằng khoá khác → TokenDecryptError, message không chứa payload", () => {
-      // Arrange
       const payload = encrypt("ya29.secret-token");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", makeKey());
 
-      // Act
       const error = catchDecrypt(payload);
 
-      // Assert
       expectTokenDecryptError(error);
       expectNoPayloadInMessage(error, payload);
     });
 
     it("auth tag bị sửa → TokenDecryptError", () => {
-      // Arrange
       const tampered = tamperPart(encrypt("token"), 2);
 
-      // Act
       const error = catchDecrypt(tampered);
 
-      // Assert
       expectTokenDecryptError(error);
       expectNoPayloadInMessage(error, tampered);
     });
 
     it("ciphertext bị sửa → TokenDecryptError", () => {
-      // Arrange
       const tampered = tamperPart(encrypt("token"), 3);
 
-      // Act
       const error = catchDecrypt(tampered);
 
-      // Assert
       expectTokenDecryptError(error);
       expectNoPayloadInMessage(error, tampered);
     });
@@ -485,40 +396,31 @@ describe("crypto", () => {
       ["chuỗi rỗng", () => ""],
       ["chuỗi rác", () => "not-a-payload"],
     ])("payload sai định dạng (%s) → TokenDecryptError, message không chứa payload", (_label, build) => {
-      // Arrange
       const payload = build();
 
-      // Act
       const error = catchDecrypt(payload);
 
-      // Assert
       expectTokenDecryptError(error);
       expectNoPayloadInMessage(error, payload);
     });
 
     it("thiếu khoá khi giải mã vẫn là lỗi cấu hình cũ, không phải TokenDecryptError", () => {
-      // Arrange
       const payload = encrypt("token");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
 
-      // Act
       const error = catchDecrypt(payload);
 
-      // Assert
       expect(error).not.toBeInstanceOf(TokenDecryptError);
       expect((error as Error).name).toBe("Error");
       expect((error as Error).message).toMatch(/chưa được cấu hình/);
     });
 
     it("khoá sai độ dài khi giải mã vẫn là lỗi cấu hình cũ, không phải TokenDecryptError", () => {
-      // Arrange
       const payload = encrypt("token");
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(16).toString("base64"));
 
-      // Act
       const error = catchDecrypt(payload);
 
-      // Assert
       expect(error).not.toBeInstanceOf(TokenDecryptError);
       expect((error as Error).message).toMatch(/32 byte/);
     });
@@ -530,39 +432,31 @@ describe("crypto", () => {
       ["undefined", undefined],
       ["empty string", ""],
     ])("returns null for %s", (_label, value) => {
-      // Act
       const result = encryptOptional(value);
 
-      // Assert
       expect(result).toBeNull();
     });
 
     it("returns null for empty input even when the key is not configured", () => {
-      // Arrange
       vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
 
-      // Act
       const result = encryptOptional(null);
 
-      // Assert
       expect(result).toBeNull();
     });
 
     it("encrypts a non-empty value into a decryptable payload", () => {
-      // Arrange
       const plain = "refresh-token";
 
-      // Act
       const result = encryptOptional(plain);
 
-      // Assert
       expect(result).not.toBeNull();
       expect(result?.startsWith("v2:")).toBe(true);
       expect(decrypt(result ?? "")).toBe(plain);
     });
   });
 
-  describe("định dạng v2 gắn ngữ cảnh AAD (T086)", () => {
+  describe("định dạng v2 gắn ngữ cảnh AAD", () => {
     it("ciphertext chép sang tài khoản khác, cột khác hoặc nhà cung cấp khác thì không giải được", () => {
       const payload = encrypt("secret");
 
@@ -614,7 +508,7 @@ describe("crypto", () => {
     });
   });
 
-  describe("userId trong AAD và cờ từ chối v1 (T086)", () => {
+  describe("userId trong AAD và cờ từ chối v1", () => {
     it("đổi chủ sở hữu dòng Account (userId khác) thì không giải được", () => {
       const payload = encrypt("secret");
       expect(() => decrypt(payload, { ...CTX, userId: "user-ke-tan-cong" })).toThrow(TokenDecryptError);

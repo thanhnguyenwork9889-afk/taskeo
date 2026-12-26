@@ -24,7 +24,7 @@ Bạn làm phần nhạy cảm nhất của app Workspace: đăng nhập Google 
 
 ## Test
 
-Logic thuần (parse scope, map sự kiện Calendar / file Drive sang kiểu trong `src/shared/types/types.ts`, như `kindFromDriveUrl`) đặt ở `services/` của module (hoặc `src/shared/utils/`) và viết test trước. Không gọi API Google thật trong test.
+Logic thuần (parse scope, map sự kiện Calendar / file Drive sang kiểu trong `src/shared/types/index.ts`, như `kindFromDriveUrl`) đặt ở `services/` của module (hoặc `src/shared/utils/`) và viết test trước. Không gọi API Google thật trong test.
 
 ## Khi xong
 

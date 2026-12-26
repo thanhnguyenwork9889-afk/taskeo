@@ -13,8 +13,8 @@ export function refetchPlacementLists(client: QueryClient, filters: { stale?: bo
 }
 
 /**
- * Gửi nhận 404 = không gian / dự án đã chọn có thể không còn → làm mới để ô chọn đúng. Trừ
- * `invalid_target`: 404 đó nói về file được chọn, không phải chỗ đặt.
+ * Gửi nhận 404 = không gian / dự án đã chọn có thể không còn → làm mới để ô chọn đúng. Trừ `invalid_target`:
+ * 404 đó nói về file được chọn, không phải chỗ đặt.
  */
 export function invalidatePlacementOnMissing(client: QueryClient, error: unknown): void {
   if (!(error instanceof CreateDocRequestError) || error.status !== 404 || error.code === INVALID_TARGET_CODE) return;

@@ -11,8 +11,6 @@ import {
 import { isApiTimeoutError, shouldRetryApiQuery } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MS, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
 
-// Hàng dữ liệu như từng route thật trả (`data` của /api/tasks, /api/spaces, /api/projects là mảng
-// trực tiếp; /api/files bọc trong `{ files }`).
 const TASK: Record<string, unknown> = {
   id: "t1",
   spaceId: "s1",
@@ -71,7 +69,6 @@ function stubFetch(response: Response) {
   return fake;
 }
 
-/** `fetch` treo tới khi signal nó nhận bị huỷ (như `fetch` thật). */
 function stubHangingFetch() {
   const fake = vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -108,8 +105,6 @@ const URL_CASES: [string, Fetcher, string, unknown][] = [
 ];
 
 describe("đường gọi của bốn nguồn tìm kiếm", () => {
-  // Một vòng lặp phủ cả bốn hàm: URL, `Accept: application/json`, và
-  // danh sách rỗng → `[]` (không ném). Thêm nguồn thứ năm mà quên dòng ở đây là thiếu phủ.
   it.each(URL_CASES)("%s gọi đúng URL kèm Accept, data rỗng → []", async (_name, fetcher, url, body) => {
     const fake = stubFetch(jsonResponse(body));
     await expect(fetcher()).resolves.toEqual([]);
@@ -134,7 +129,6 @@ describe("đường gọi của bốn nguồn tìm kiếm", () => {
   });
 });
 
-/** Các body sai hình dạng dựng từ một phần tử đúng của chính route đó. */
 function malformedBodies(valid: Record<string, unknown>): [string, unknown][] {
   return [
     ["body không phải object", [valid]],
@@ -321,7 +315,6 @@ describe("lỗi từ máy chủ", () => {
   });
 });
 
-/** `fetch` treo tới khi signal của nó abort, như trình duyệt: reject bằng `signal.reason`. */
 function hangingFetch() {
   const fake = vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -333,7 +326,7 @@ function hangingFetch() {
   return fake;
 }
 
-describe("tìm kiếm · hạn chờ (T066)", () => {
+describe("tìm kiếm · hạn chờ", () => {
   afterEach(() => {
     vi.useRealTimers();
   });

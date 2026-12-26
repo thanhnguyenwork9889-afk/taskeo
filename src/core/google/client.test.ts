@@ -25,7 +25,6 @@ const fake = vi.hoisted(() => {
   }
   class FakeOAuth2 implements FakeOAuth2Instance {
     handlers = new Map<string, (tokens: Record<string, unknown>) => void>();
-    // Giống gaxios 8: mỗi client có Gaxios riêng, interceptors là Set.
     transporter = {
       interceptors: { request: new Set<FakeInterceptor>(), response: new Set<FakeInterceptor>() },
     };
@@ -58,7 +57,6 @@ import { buildDisconnectedAccountUpdate } from "./revoke";
 
 const USER = "user-1";
 const PROVIDER_ACCOUNT_ID = "google-sub-123";
-/** Ngữ cảnh AAD của token Google đã lưu (T086). */
 const ctx = (column: TokenColumn): TokenContext => ({ userId: USER, provider: "google", providerAccountId: PROVIDER_ACCOUNT_ID, column });
 const ACCESS = "ya29.access-plain";
 const REFRESH = "1//refresh-plain";
@@ -78,7 +76,6 @@ function tokensHandler(): TokensHandler {
 
 function accountRow(overrides: Record<string, unknown> = {}, userId: string = USER) {
   const providerAccountId = typeof overrides.providerAccountId === "string" ? overrides.providerAccountId : PROVIDER_ACCOUNT_ID;
-  // Token đã lưu gắn AAD của đúng tài khoản + cột (T086): tài khoản khác thì ciphertext khác ngữ cảnh.
   const context = (column: TokenColumn): TokenContext => ({ userId, provider: "google", providerAccountId, column });
   return {
     providerAccountId,
@@ -127,18 +124,15 @@ describe("getGoogleAuth", () => {
   });
 
   it("refresh_token mã hoá bằng khoá khác (đổi TOKEN_ENCRYPTION_KEY) → ném TokenDecryptError, không ghi DB", async () => {
-    // Arrange
     const row = accountRow();
     vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
     db.account.findFirst.mockResolvedValue(row);
 
-    // Act
     const error: unknown = await getGoogleAuth(USER).then(
       () => undefined,
       (reason: unknown) => reason,
     );
 
-    // Assert
     expect(error).toBeInstanceOf(TokenDecryptError);
     expect((error as Error).name).toBe("TokenDecryptError");
     expect((error as Error).message).not.toContain(row.refresh_token);
@@ -233,7 +227,7 @@ describe("getGoogleAuth", () => {
   });
 });
 
-describe("nâng token v1 lên v2 khi dùng (T086)", () => {
+describe("nâng token v1 lên v2 khi dùng", () => {
   function legacyRow() {
     const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? "", "base64");
     return {
@@ -323,7 +317,6 @@ describe("sự kiện tokens", () => {
     await vi.waitFor(() => expect(db.account.updateMany).toHaveBeenCalledTimes(1));
 
     const { where, data } = lastUpdateArgs();
-    // Ghim theo ciphertext refresh_token đã đọc (T086): ngắt kết nối / kết nối lại giữa chừng thì không ghi.
     expect(where).toEqual({
       provider: "google",
       providerAccountId: PROVIDER_ACCOUNT_ID,
@@ -364,7 +357,7 @@ describe("sự kiện tokens", () => {
     expect(data.scope).toBe("openid email profile");
   });
 
-  it("refresh_token xoay vòng: lần ghi sau ghim theo ciphertext mới ghi thành công, không theo bản đã đọc lúc đầu (T086)", async () => {
+  it("refresh_token xoay vòng: lần ghi sau ghim theo ciphertext mới ghi thành công, không theo bản đã đọc lúc đầu", async () => {
     await getGoogleAuth(USER);
 
     tokensHandler()({ refresh_token: "1//rotated", access_token: "ya29.one", expiry_date: 1_900_000_000_000 });
@@ -510,7 +503,6 @@ function invalidGrant(): Error {
 }
 
 describe("token bị thu hồi (invalid_grant qua interceptor)", () => {
-  /** Bản mã hoá refresh_token của dòng Account mà findFirst trả về (đặt lại mỗi test). */
   const STORED = { encryptedRefresh: "" };
 
   function rejected(): RejectedHandler {

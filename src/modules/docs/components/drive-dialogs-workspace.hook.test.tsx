@@ -18,8 +18,6 @@ vi.mock("../services/google-picker", async (importActual) => {
   return fakeGooglePickerModule(await importActual());
 });
 
-// Hai hộp thoại Drive ở chế độ configured lấy không gian / dự án từ `useWorkspace()`, không gọi riêng API.
-
 const CONFIGURED = { isDemo: false, driveConnected: true, workspace: "api" } as const;
 const SECOND_SPACE = { ...API_SPACE, id: "s2", name: "Sales" };
 const SECOND_PROJECT = { ...API_PROJECT, id: "p2", spaceId: "s2", name: "Chốt đơn" };
@@ -41,7 +39,7 @@ const urls = (api: ReturnType<typeof fakeWorkspaceApi>) => api.fetchMock.mock.ca
 const select = (name: string) => screen.getByRole<HTMLSelectElement>("combobox", { name });
 const optionNames = (name: string) => [...select(name).options].map((option) => option.textContent);
 
-/** Mở hộp thoại **sau khi** workspace đã tải và quá `staleTime` 60 s (timer giả phải bật trước khi mount). */
+/** Mở hộp thoại sau khi workspace đã tải và quá `staleTime` 60 s (timer giả phải bật trước khi mount). */
 async function openAfterStale(dialog: ReactElement, api: ReturnType<typeof fakeWorkspaceApi>, driveConnected: boolean) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   function Opener() {
@@ -130,7 +128,6 @@ const REFRESH_FAILED = /Không làm mới được danh sách không gian \/ d�
 
 type Rendered = Awaited<ReturnType<typeof renderSuspendedInShell>>;
 
-/** Tải lại không gian + dự án như một lần làm mới nền. */
 async function reload({ queryClient }: Rendered) {
   await act(async () => {
     for (const queryKey of [WORKSPACE_QUERY_KEYS.spaces, WORKSPACE_QUERY_KEYS.projects]) await queryClient.invalidateQueries({ queryKey });
@@ -224,7 +221,6 @@ describe.each(DIALOGS)("hộp thoại %s — danh sách đổi khi đang mở", 
   });
 });
 
-/** `/api/files` hoặc `/api/files/attach` trả 404; token Picker hợp lệ. */
 function goneTargetApi() {
   resetFakePicker();
   vi.stubGlobal("google", { picker: {} });
