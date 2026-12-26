@@ -5,6 +5,7 @@ import type {
   Activity,
   ActivityType,
   DocKind,
+  Priority,
   Project,
   Space,
   SpaceIcon,
@@ -28,6 +29,7 @@ export interface NewTaskInput {
   spaceId: string | null;
   projectId?: string | null;
   status?: TaskStatus;
+  priority?: Priority;
   dueDate?: string | null;
 }
 
@@ -44,7 +46,7 @@ export function createTask(state: WorkspaceState, input: NewTaskInput, now: Date
     projectId: project?.id ?? null,
     description: "",
     status,
-    priority: "MEDIUM",
+    priority: input.priority ?? "MEDIUM",
     dueDate: input.dueDate ?? null,
     completedAt: completedAtFor("TODO", null, status, now.toISOString()),
     addToCalendar: false,

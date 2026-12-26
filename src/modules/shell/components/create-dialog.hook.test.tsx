@@ -30,7 +30,7 @@ const NEW_SPACE = {
   driveFolderId: null,
 };
 
-function renderCreate(kind: "space" | "project") {
+function renderCreate(kind: "space" | "project" | "task") {
   const onClose = vi.fn();
   const request = kind === "space" ? { kind } : { kind, spaceId: "s1" };
   const result = renderInShell(<CreateDialog request={request} onClose={onClose} />, { isDemo: false, workspace: "api" });
@@ -54,6 +54,22 @@ describe("CreateDialog · configured", () => {
     expect(api.calls("POST", "/api/spaces")).toEqual([expect.objectContaining({ name: "Cá nhân" })]);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith("Đã tạo mới.");
+  });
+
+  it("tạo công việc gửi kèm hạn chót và ưu tiên đã chọn (T132)", async () => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi((url, init) =>
+      url === "/api/tasks" && init.method === "POST" ? apiError("Dừng ở đây", 409) : undefined,
+    );
+    renderCreate("task");
+
+    await user.type(await screen.findByRole("textbox", { name: "Tên" }), "Nộp báo cáo");
+    await user.type(screen.getByLabelText("Hạn chót"), "2026-12-31");
+    await user.selectOptions(screen.getByLabelText("Ưu tiên"), "HIGH");
+    await user.click(screen.getByRole("button", { name: "Tạo mới" }));
+
+    await waitFor(() => expect(api.calls("POST", "/api/tasks")).toHaveLength(1));
+    expect(api.calls("POST", "/api/tasks")[0]).toMatchObject({ title: "Nộp báo cáo", dueDate: "2026-12-31", priority: "HIGH" });
   });
 
   it("tạo dự án bị 409 → notify câu lỗi của API, hộp thoại còn mở, không điều hướng", async () => {

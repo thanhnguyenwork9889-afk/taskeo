@@ -7,6 +7,7 @@ const STALE_TIME_MS = 60_000;
 
 function createQueryClient(): QueryClient {
   return new QueryClient({
+    // Tải lại khi quay lại tab bật riêng ở query cần (workspace, thẻ Hoạt động, lịch: T132), không bật cho danh sách Drive.
     defaultOptions: { queries: { staleTime: STALE_TIME_MS, refetchOnWindowFocus: false } },
   });
 }

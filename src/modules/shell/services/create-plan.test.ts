@@ -18,6 +18,8 @@ const VALUES: CreateFormValues = {
   docKind: "sheet",
   description: "Mô tả",
   style: { color: "#16a34a", icon: "book" },
+  dueDate: "",
+  priority: "MEDIUM",
 };
 
 describe("createPlanFor", () => {
@@ -43,8 +45,19 @@ describe("createPlanFor", () => {
   it("công việc → projectId rỗng thành null, dueDate null", () => {
     expect(createPlanFor("task", VALUES, STATE)).toEqual({
       kind: "task",
-      input: { title: "Mới", spaceId: "s1", projectId: null, dueDate: null },
+      input: { title: "Mới", spaceId: "s1", projectId: null, dueDate: null, priority: "MEDIUM" },
     });
+  });
+
+  it("công việc mang hạn chót và ưu tiên đã chọn (T132)", () => {
+    expect(createPlanFor("task", { ...VALUES, dueDate: "2026-12-31", priority: "HIGH" }, STATE)).toMatchObject({
+      kind: "task",
+      input: { dueDate: "2026-12-31", priority: "HIGH" },
+    });
+  });
+
+  it.each(["0002-01-01", "2026-02-31"])("hạn chót không hợp lệ (%s) → lỗi, không tạo", (dueDate) => {
+    expect(createPlanFor("task", { ...VALUES, dueDate }, STATE)).toEqual({ kind: "error", field: "form", message: "Hạn chót không hợp lệ." });
   });
 
   it("công việc trong dự án giữ projectId", () => {

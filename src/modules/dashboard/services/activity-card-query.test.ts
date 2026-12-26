@@ -86,6 +86,7 @@ describe("taskStatsQueryOptions (T088)", () => {
   it("staleTime là 60 s, retry là shouldRetryActivityCard, giữ dữ liệu cũ khi key đổi", () => {
     const options = taskStatsQueryOptions(STATS_BASE);
     expect(options.staleTime).toBe(60_000);
+    expect(options.refetchOnWindowFocus).toBe(true);
     expect(options.retry).toBe(shouldRetryActivityCard);
     expect(options.placeholderData).toBe(keepPreviousData);
   });
@@ -146,6 +147,7 @@ describe("activitiesQueryOptions", () => {
   it("staleTime là 60 s, retry là shouldRetryActivityCard", () => {
     const options = activitiesQueryOptions(ACTIVITIES_BASE);
     expect(options.staleTime).toBe(60_000);
+    expect(options.refetchOnWindowFocus).toBe(true);
     expect(options.retry).toBe(shouldRetryActivityCard);
   });
 

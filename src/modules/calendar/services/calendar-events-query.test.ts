@@ -109,6 +109,7 @@ describe("calendarEventsQueryOptions", () => {
   it("staleTime 5 phút, retry dùng shouldRetryCalendarEvents", () => {
     const options = calendarEventsQueryOptions(BASE);
     expect(options.staleTime).toBe(300_000);
+    expect(options.refetchOnWindowFocus).toBe(true);
     expect(CALENDAR_RANGE_STALE_TIME_MS).toBe(300_000);
     expect(options.retry).toBe(shouldRetryCalendarEvents);
   });

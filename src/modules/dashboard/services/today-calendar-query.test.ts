@@ -80,6 +80,7 @@ describe("todayCalendarQueryOptions", () => {
   it("staleTime 5 phút, retry dùng shouldRetryTodayCalendar", () => {
     const options = todayCalendarQueryOptions(BASE);
     expect(options.staleTime).toBe(300_000);
+    expect(options.refetchOnWindowFocus).toBe(true);
     expect(TODAY_CALENDAR_STALE_TIME_MS).toBe(300_000);
     expect(options.retry).toBe(shouldRetryTodayCalendar);
   });

@@ -2,6 +2,7 @@
 
 import { useContext, useSyncExternalStore } from "react";
 import { createSeedState } from "../services/seed";
+import { toISODate } from "@/shared/utils/dates";
 import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
 import type { Task, WorkspaceState } from "@/shared/types/types";
 import { workspaceStateSchema } from "@/shared/schemas/validation";
@@ -265,19 +266,32 @@ function msUntilNextMidnight(from: Date): number {
 
 function scheduleMidnight() {
   clearTimeout(midnightTimer);
-  midnightTimer = setTimeout(() => {
-    sessionNow = new Date();
-    clockListeners.forEach((listener) => listener());
-    scheduleMidnight();
-  }, msUntilNextMidnight(new Date()));
+  midnightTimer = setTimeout(refreshClock, msUntilNextMidnight(new Date()));
+}
+
+function refreshClock() {
+  sessionNow = new Date();
+  clockListeners.forEach((listener) => listener());
+  scheduleMidnight();
+}
+
+/** Máy ngủ qua đêm thì hẹn giờ nửa đêm có thể nổ trễ: quay lại tab mà đã sang ngày khác thì cập nhật ngay (T132). */
+function refreshClockIfNewDay() {
+  if (document.visibilityState !== "visible" || !sessionNow) return;
+  if (toISODate(sessionNow) !== toISODate(new Date())) refreshClock();
 }
 
 function subscribeClock(listener: () => void) {
-  if (clockListeners.size === 0) scheduleMidnight();
+  if (clockListeners.size === 0) {
+    scheduleMidnight();
+    document.addEventListener("visibilitychange", refreshClockIfNewDay);
+  }
   clockListeners.add(listener);
   return () => {
     clockListeners.delete(listener);
-    if (clockListeners.size === 0) clearTimeout(midnightTimer);
+    if (clockListeners.size > 0) return;
+    clearTimeout(midnightTimer);
+    document.removeEventListener("visibilitychange", refreshClockIfNewDay);
   };
 }
 

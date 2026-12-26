@@ -6,7 +6,7 @@ import { useWorkspace } from "@/modules/workspace";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { control, cx } from "@/shared/components/ui/styles";
 import { NOTIFICATION_GROUP_LABEL } from "@/shared/constants/labels";
-import { TASK_QUERY_PARAM } from "@/shared/constants/task-query-param";
+import { taskHref } from "@/shared/constants/task-query-param";
 import { formatDayMonth } from "@/shared/utils/dates";
 import { useNotificationsSeen } from "../hooks/use-notifications-seen";
 import { buildNotifications, notificationCount, notificationSignature } from "../services/notifications";
@@ -64,7 +64,7 @@ export function NotificationsMenu({ open, onToggle, onClose }: NotificationsMenu
                     {group.items.map((item) => (
                       <li key={item.id}>
                         <Link
-                          href={`/tasks?${TASK_QUERY_PARAM}=${encodeURIComponent(item.id)}`}
+                          href={taskHref(item.id)}
                           onClick={onClose}
                           className={cx(control, "flex items-center justify-between gap-3 px-1 text-sm hover:bg-brand-faint")}
                         >

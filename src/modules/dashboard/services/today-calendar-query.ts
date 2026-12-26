@@ -33,6 +33,7 @@ export function todayCalendarQueryOptions({ isDemo, calendarConnected, timeZone,
       fetchTodayEvents({ tz: timeZone }, signal),
     retry: shouldRetryTodayCalendar,
     staleTime: TODAY_CALENDAR_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
     enabled: !isDemo && calendarConnected,
   };
 }

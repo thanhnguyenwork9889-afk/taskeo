@@ -57,6 +57,7 @@ export function taskStatsQueryOptions({ isDemo, today, from }: TaskStatsQueryInp
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<TaskStats> => fetchTaskStats({ today, from }, signal),
     retry: shouldRetryActivityCard,
     staleTime: ACTIVITY_CARD_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
     // Qua nửa đêm `today` / `from` đổi → key mới: giữ số liệu cũ trong lúc tải để thẻ không nháy khung chờ.
     placeholderData: keepPreviousData,
     enabled: !isDemo,
@@ -79,6 +80,7 @@ export function activitiesQueryOptions({ isDemo, limit, from }: ActivitiesQueryI
     queryFn: ({ signal }: { signal: AbortSignal }): Promise<Activity[]> => fetchActivities({ limit, from }, signal),
     retry: shouldRetryActivityCard,
     staleTime: ACTIVITY_CARD_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
     // Qua nửa đêm `from` đổi → key mới. Giữ dữ liệu của cửa sổ cũ (status "success",
     // `isPlaceholderData`) trong lúc tải cửa sổ mới, để thẻ không nháy khung chờ (T039 · R2).
     // Key mới lỗi thì TanStack bỏ placeholder → `data` undefined → thẻ hiện lỗi như thường.
