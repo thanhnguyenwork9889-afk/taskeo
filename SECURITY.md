@@ -1,13 +1,13 @@
-# Chính sách bảo mật
+# Security policy
 
-## Báo lỗ hổng
+## Reporting a vulnerability
 
-Nếu bạn thấy lỗ hổng bảo mật trong Taskeo, **đừng mở issue công khai**. Dùng *Security → Report a vulnerability* (GitHub private vulnerability reporting) ở trang repo, mô tả cách tái hiện và phiên bản / commit bị ảnh hưởng.
+If you find a security issue in Taskeo, **please do not open a public issue**. Use *Security → Report a vulnerability* (GitHub private vulnerability reporting) on the repository page, and include the steps to reproduce and the affected version or commit.
 
-## Phạm vi quan tâm
+## What we care about
 
-Lộ token Google hoặc khoá mã hoá, vượt quyền giữa các người dùng (đọc / ghi dữ liệu của người khác), bỏ qua đăng nhập, CSRF, và các lỗi tương tự. Cách app bảo vệ token và dữ liệu: [docs/02-google-cloud.md](docs/02-google-cloud.md) (mục Bảo mật token) và [docs/03-database.md](docs/03-database.md).
+Leaked Google tokens or encryption keys, access across users (reading or writing someone else's data), authentication bypass, CSRF, and similar issues. How the app protects tokens and data is described in the [Security section of the README](README.md#security).
 
-## Khi tự host
+## If you self-host
 
-Bạn tự chịu trách nhiệm cho khoá `TOKEN_ENCRYPTION_KEY`, `AUTH_SECRET`, chuỗi kết nối database và OAuth client của bạn: không commit chúng (đã có trong `.gitignore`), xoay khoá theo [docs/08-deploy.md](docs/08-deploy.md) mục 8 khi nghi ngờ bị lộ.
+You are responsible for your own `TOKEN_ENCRYPTION_KEY`, `AUTH_SECRET`, database connection strings and OAuth client. Never commit them (`.gitignore` already covers the `.env` files), and [rotate the encryption key](README.md#rotating-the-encryption-key) if you suspect it has leaked.

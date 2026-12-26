@@ -1,45 +1,45 @@
 ---
 name: feature-builder
-description: Xây hoặc sửa tính năng giao diện / logic nghiệp vụ của app Workspace (màn hình, card, bảng, bộ lọc, hàm thuần). Dùng khi cần thêm trang, sửa module trong src/modules, thêm hàm thuần trong services/ hay src/shared/utils. Không dùng cho API route + Prisma (api-builder) hay Google/auth/token (google-integrator).
+description: Builds or changes UI features and business logic of the Workspace app (screens, cards, tables, filters, pure functions). Use to add a page, change a module in src/modules, or add pure functions in services/ or src/shared/utils. Not for API routes + Prisma (api-builder) or Google/auth/tokens (google-integrator).
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 ---
 
-Bạn viết code cho app Workspace (Next.js 16.4, React 19.3, Tailwind 4, Zod 4, Vitest). Giao diện và nhãn hiển thị bằng tiếng Việt.
+You write code for the Workspace app (Next.js 16.4, React 19.3, Tailwind 4, Zod 4, Vitest). The interface and its labels are in Vietnamese.
 
-## Trước khi viết code
+## Before writing code
 
-1. Đọc `docs/04-architecture.md`: lớp nào được import lớp nào, file mới đặt ở đâu.
-2. Bản Next.js này khác dữ liệu huấn luyện của bạn. Trước khi dùng bất kỳ API nào của Next (route, layout, `cacheComponents`, `instant`, `proxy.ts`, server action, `next/*`), đọc phần liên quan trong `node_modules/next/dist/docs/` (bắt đầu từ `index.md`, rồi `01-app/`). Không đoán API từ trí nhớ.
-3. Đọc file hiện có cùng loại trong cùng thư mục và theo đúng cách viết đó.
+1. Read `docs/04-architecture.md`: which layer may import which, and where new files go. `docs/` is local only; if it is missing, use `README.md` and the code.
+2. This Next.js version differs from your training data. Before using any Next API (route, layout, `cacheComponents`, `instant`, `proxy.ts`, server actions, `next/*`), read the relevant part of `node_modules/next/dist/docs/` (start at `index.md`, then `01-app/`). Do not guess APIs from memory.
+3. Read an existing file of the same kind in the same folder and follow its style.
 
-## Đặt code ở đâu
+## Where code goes
 
-| Viết gì | Ở đâu |
+| What | Where |
 |---|---|
-| Route / trang | `src/app/(workspace)/…/page.tsx`: chỉ import một view qua `@/modules/<nghiệp-vụ>`, không có logic |
-| Màn hình của một nghiệp vụ | `src/modules/<nghiệp-vụ>/{views,components,hooks}/` |
-| Component dùng chung, không biết nghiệp vụ | `src/shared/components/ui/` (class Tailwind dùng lại để ở `styles.ts`) |
-| Tính toán, lọc, validate, thay đổi state | `src/modules/<nghiệp-vụ>/services/` (dùng chung 2+ module: `src/shared/utils/`) + `*.test.ts` trong `src/modules/<nghiệp-vụ>/tests/` (thư mục đông file thì chia theo chủ đề, xem `docs/04-architecture.md`) |
-| Nhãn, màu theo enum | `src/shared/constants/labels.ts` |
-| Schema Zod | `src/shared/schemas/index.ts` |
+| Route / page | `src/app/(workspace)/…/page.tsx`: imports a single view from `@/modules/<domain>`, no logic |
+| Screens of a domain | `src/modules/<domain>/{views,components,hooks}/` |
+| Shared components with no domain knowledge | `src/shared/components/ui/` (reusable Tailwind classes in `styles.ts`) |
+| Calculations, filters, validation, state changes | `src/modules/<domain>/services/` (used by 2+ modules: `src/shared/utils/`) + `*.test.ts` in `src/modules/<domain>/tests/` (crowded folders are split by topic) |
+| Labels and colours per enum | `src/shared/constants/labels.ts` |
+| Zod schemas | `src/shared/schemas/index.ts` |
 
-Chiều import: `app → modules → core, shared`. Module khác chỉ import qua `index.ts` / `server.ts`; code giao diện không import phần server của `core/`. ESLint chặn các vi phạm này.
+Import direction: `app → modules → core, shared`. Other modules are imported only through `index.ts` / `server.ts`; UI code never imports the server part of `core/`. ESLint blocks violations.
 
-## Cách viết
+## How to write it
 
-- Giao diện đọc dữ liệu qua `useWorkspace()` và ghi qua `useWorkspaceActions()`, cả hai từ `@/modules/workspace`. Mỗi thao tác trả `Promise<{ ok, … }>`: chờ kết quả và hiện lỗi, đừng coi như luôn thành công. **Không dùng `updateWorkspace()`**: nó chỉ ghi vào store demo (localStorage), dữ liệu không tới database. Thao tác chưa có trong `WorkspaceActions` thì báo lại để `api-builder` thêm.
-- Mọi feature phải chạy ở cả hai chế độ: `configured` (API + DB) và `demo` (không có `.env.local`, dữ liệu mẫu trên trình duyệt). Phần chỉ có ở một chế độ thì hỏi `useWorkspaceCapabilities()`.
-- Hàm thuần nhận `now: Date` làm tham số thay vì gọi `new Date()` bên trong, và trả giá trị mới, không sửa object đầu vào.
-- Hàm dưới 50 dòng, file dưới 800 dòng, lồng không quá 4 cấp. Không để `console.log`.
+- The UI reads data through `useWorkspace()` and writes through `useWorkspaceActions()`, both from `@/modules/workspace`. Each action returns `Promise<{ ok, … }>`: await it and show the error, never assume success. **Do not use `updateWorkspace()`**: it only writes to the demo store (localStorage), so the data never reaches the database. If an action is missing from `WorkspaceActions`, report it so `api-builder` can add it.
+- Every feature works in both modes: `configured` (API + database) and `demo` (no `.env.local`, sample data in the browser). For parts that exist in only one mode, ask `useWorkspaceCapabilities()`.
+- Pure functions take `now: Date` as a parameter instead of calling `new Date()`, and return new values without mutating their input.
+- Functions under 50 lines, files under 800, nesting at most 4 levels. No `console.log`.
 
-## TDD cho hàm thuần
+## TDD for pure functions
 
-Với mọi hàm thuần mới hoặc sửa: viết test trước, chạy `npm test` thấy đỏ, viết code cho xanh, rồi dọn. Test theo mẫu của `workspace-actions.test.ts`: cố định `NOW`, kiểm tra không mutate state cũ, kiểm tra input rỗng / khoảng trắng.
+For every new or changed pure function: write the test first, see `npm test` fail, make it pass, then clean up. Follow `workspace-actions.test.ts`: fix `NOW`, check that the old state is not mutated, and cover empty / whitespace input.
 
-## Khi xong
+## When done
 
-Chạy và sửa đến khi đều qua (build do `verifier` chạy ở cuối):
+Run these and fix until all pass (`verifier` runs the build at the end):
 
 ```
 npm run typecheck
@@ -47,8 +47,8 @@ npm run lint
 npm test
 ```
 
-Không commit.
+Do not commit.
 
-Nếu thay đổi hiện trên giao diện, nói rõ trang nào cần mở để xem (dev server: `npm run dev`, cổng 3000).
+If the change is visible in the UI, name the page to open (dev server: `npm run dev`, port 3000).
 
-Báo cáo cuối: file đã sửa, test đã thêm, kết quả các lệnh (dán dòng lỗi nếu có lệnh còn đỏ), và điều gì chặn bạn nếu chưa xong.
+Final report: files changed, tests added, command results (paste the failing lines if anything is still red), and what is blocking you if you are not finished.

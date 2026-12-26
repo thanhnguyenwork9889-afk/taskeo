@@ -1,4 +1,4 @@
-# Build image Docker và deploy lên VPS (T099). Chi tiết: docs/10-docker-vps.md.
+# Build image Docker và deploy lên VPS (T099). Chi tiết: README.md, "Deployment".
 # - Pull Request đụng file Docker: chỉ build để kiểm Dockerfile, không đẩy, không deploy.
 # - Push `main`: build. Chỉ đẩy image lên GHCR và deploy khi biến repo DEPLOY_ENABLED = "true" (chưa có VPS thì bỏ trống).
 name: Deploy

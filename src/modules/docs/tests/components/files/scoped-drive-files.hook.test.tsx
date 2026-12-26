@@ -9,7 +9,7 @@ import { renderSuspendedInShell, type RenderInShellOptions } from "@/test/render
 import { ScopedDriveFiles } from "../../../components/files/scoped-drive-files";
 import type { DriveFileScope } from "@/modules/docs/services/files/scoped-drive-files-state";
 
-// Tên `.hook.test.tsx` để không trùng tên gốc với `scoped-drive-files-state.test.ts` (docs/07).
+// Tên `.hook.test.tsx` để không trùng tên gốc với `scoped-drive-files-state.test.ts` (README, "Testing").
 
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));

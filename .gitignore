@@ -43,5 +43,8 @@ yarn-error.log*
 next-env.d.ts
 .idea/
 
+# Internal docs (task records, numbered guides): kept on disk only. Public documentation is README.md.
+/docs/
+
 # Cấu hình rclone cho backup (chứa khoá truy cập kho ngoài)
 /rclone/

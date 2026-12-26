@@ -1,5 +1,5 @@
 // PreToolUse hook (Bash | PowerShell): bắt hỏi người dùng trước khi ghi vào main / master.
-// Quy tắc: docs/07-workflow.md. main chỉ nhận code qua PR release develop → main, người dùng tự bấm Merge trên GitHub;
+// Quy tắc: .claude/skills/task/SKILL.md. main chỉ nhận code qua PR release develop → main, người dùng tự bấm Merge trên GitHub;
 // gh pr merge / gh api …/merge cũng bị hỏi lại. develop: merge và push thường được phép, chỉ hỏi khi ghi đè (force) hoặc xoá.
 // Nguyên tắc: nghi ngờ thì hỏi (false positive chỉ tốn một lần bấm, false negative thì không sửa được).
 import { execFileSync } from "node:child_process";
@@ -243,7 +243,7 @@ async function main() {
 
   const cwd = input.cwd || process.cwd();
   const reason = findViolation(command, branchAt(cwd), cwd);
-  if (reason) ask(`Nhánh được bảo vệ: ${reason}. Theo docs/07-workflow.md chỉ làm khi người dùng cho phép.`);
+  if (reason) ask(`Nhánh được bảo vệ: ${reason}. Theo .claude/skills/task/SKILL.md chỉ làm khi người dùng cho phép.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

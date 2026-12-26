@@ -63,7 +63,7 @@ services:
     networks:
       - internal
 
-  # Backup mỗi ngày vào volume db-backups (docs/10-docker-vps.md mục Backup).
+  # Backup mỗi ngày vào volume db-backups (README.md, "Docker and Traefik").
   backup:
     build:
       context: .

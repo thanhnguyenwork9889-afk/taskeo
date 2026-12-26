@@ -21,7 +21,7 @@ import { expireAtOnce } from "@/test/expire-at-once";
 import { mockRouter, nextNavigationMock } from "@/test/next-navigation";
 import { usePickTaskFile, useTaskFiles } from "../../hooks/use-task-files";
 
-// Picker và `fetch` là bản giả; đường lỗi chỉ dùng 401 / 403 (docs/07, "Hai tầng test").
+// Picker và `fetch` là bản giả; đường lỗi chỉ dùng 401 / 403 (README, "Testing").
 
 vi.mock("@/modules/docs/services/attach/google-picker", async (importActual) => {
   const { fakeGooglePickerModule } = await import("@/test/fake-picker");

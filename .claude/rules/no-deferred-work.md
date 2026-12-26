@@ -1,8 +1,8 @@
-# Không chừa việc để sau
+# No deferred work
 
-Mỗi nhiệm vụ (một dòng sheet = một task) phải giải quyết **hết** mọi việc nó gặp, ngay trong task đó. Luật này áp dụng cho mọi nhiệm vụ của repo và thắng các quy tắc chung cho phép hoãn (ví dụ "LOW: tuỳ chọn", "MEDIUM: sửa nếu được").
+Every task (one sheet row = one task) must resolve **everything** it runs into, inside that same task. This rule applies to every task in this repo and overrides general rules that allow deferring (such as "LOW: optional" or "MEDIUM: fix when possible").
 
-- Sửa **mọi** phát hiện review, kể cả MEDIUM và LOW. Chỉ được bỏ khi phát hiện **sai** (không tái hiện được), ghi rõ bằng chứng.
-- Lỗi, thiếu test, tài liệu lệch, cảnh báo của công cụ phát hiện trong lúc làm → làm luôn trong task này, dù ban đầu không nằm trong kế hoạch. Cập nhật mục 1 và 2 của file nhiệm vụ cho khớp.
-- Không viết mục "Việc để sau", không ghi "Để sau: …" vào file nhiệm vụ, PR hay sheet, không tách phần còn lại thành dòng sheet hay task mới.
-- Không làm được (cần người dùng thao tác, thiếu quyền, chờ thứ chưa tồn tại) hoặc việc phát sinh đổi hẳn hướng / quy mô của task → **dừng và hỏi** ngay. Task chưa được `done` khi còn việc đó, trừ khi người dùng nói rõ trong chat là bỏ; khi đó ghi "bỏ theo người dùng (ngày): lý do".
+- Fix **every** review finding, including MEDIUM and LOW. A finding may be dropped only when it is **wrong** (cannot be reproduced); record the evidence.
+- Bugs, missing tests, outdated docs and tool warnings discovered along the way are fixed in this task, even if they were not in the plan. Update sections 1 and 2 of the task file to match.
+- Do not write a "follow-ups" section, do not put "later: …" in a task file, PR or sheet, and do not split leftovers into a new sheet row or task.
+- If something cannot be done (it needs the user, a permission is missing, it waits on something that does not exist yet), or it would change the direction or size of the task → **stop and ask** right away. A task is not `done` while such an item is open, unless the user says in chat to drop it; then record "dropped by the user (date): reason".

@@ -1,5 +1,5 @@
 # CI (T093): chạy cùng bộ kiểm với máy local cho mọi Pull Request vào develop / main và mỗi lần đẩy lên develop.
-# Không deploy: Vercel tự deploy nhánh `main` (vercel.json); `develop` không có Preview (docs/08-deploy.md).
+# Không deploy: Vercel tự deploy nhánh `main` (vercel.json); `develop` không có Preview (README.md).
 # Không dùng secret nào: bản build chạy ở chế độ demo (không biến môi trường), không chạm database.
 name: CI
 
@@ -43,7 +43,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # Chặn migration phá dữ liệu chưa đánh dấu (docs/03-database.md); không cần database.
+      # Chặn migration phá dữ liệu chưa đánh dấu (README.md, "Database migrations"); không cần database.
       - name: Kiểm migration
         run: npm run db:check
 

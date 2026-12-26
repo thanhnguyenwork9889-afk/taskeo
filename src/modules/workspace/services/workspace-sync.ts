@@ -33,7 +33,7 @@ const TASKS_PATH = "/api/tasks";
 
 const SPACE_PATCH_KEYS = ["description", "color", "icon"] as const;
 const PROJECT_PATCH_KEYS = ["description", "status", "dueDate"] as const;
-// `updateTaskInputSchema` không nhận `addToCalendar` / `linkedFileIds` (docs 06): bật / tắt lịch đi qua route
+// `updateTaskInputSchema` không nhận `addToCalendar` / `linkedFileIds`: bật / tắt lịch đi qua route
 // riêng `PUT` / `DELETE /api/tasks/[id]/calendar` (`setTaskCalendarRequest`), file liên kết chưa có API.
 const TASK_PATCH_KEYS = ["description", "status", "priority", "dueDate", "projectId"] as const;
 const TASK_CREATE_KEYS = ["spaceId", "projectId", "status", "priority", "dueDate"] as const;

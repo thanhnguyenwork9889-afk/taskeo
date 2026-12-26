@@ -19,7 +19,7 @@ import { PICKER_INVALID_MESSAGE } from "@/modules/docs/services/attach/attach-do
 import { SEARCH_FILES_QUERY_KEY } from "@/modules/search/services/search-query";
 import { useAttachDoc, type AttachTarget } from "../../../hooks/attach/use-attach-doc";
 
-// Đường lỗi chỉ dùng 401 / 403 (docs/07, "Hai tầng test").
+// Đường lỗi chỉ dùng 401 / 403 (README, "Testing").
 
 vi.mock("@/modules/docs/services/attach/google-picker", async (importActual) => {
   const { fakeGooglePickerModule } = await import("@/test/fake-picker");

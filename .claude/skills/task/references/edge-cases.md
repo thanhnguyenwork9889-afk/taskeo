@@ -1,42 +1,46 @@
-# /task — tình huống lạ ở bước merge
+# /task — unusual situations while merging
 
-Chỉ đọc khi bước 7 không chạy thẳng. Nguyên tắc chung: không force, không xoá thứ không phải của nhiệm vụ này; không chắc thì dừng và hỏi.
+Read this only when step 7 does not go straight through. General principle: never force, never delete what does not belong to this task; when unsure, stop and ask.
 
-## `develop` đang mở ở worktree khác
+## Switching to an old commit that still tracks `docs/`
 
-`git switch develop` bị từ chối. Tìm thư mục đang giữ nó:
+Up to T135, `docs/` was in git; since T136 it is ignored and lives only on disk. Checking out an older commit (an old branch, or `main` before the first release after T136) **silently overwrites** the local `docs/`, and moving on to a newer commit deletes it. The same happens to any clone or worktree that is still on an older commit when it pulls or merges `develop`. Copy `docs/` outside the repo first and put it back afterwards, or use `git show <commit>:<path>` / a separate worktree instead of switching.
+
+## `develop` is open in another worktree
+
+`git switch develop` is refused. Find the folder that holds it:
 
 ```bash
 W=$(git for-each-ref --format='%(worktreepath)' refs/heads/develop)
 echo "$W"; [ -n "$W" ] && git -C "$W" status --porcelain
 ```
 
-Ở các lệnh sau dùng **đường dẫn vừa in ra**, không dùng `$W`: mỗi lần gọi shell là một phiên mới, biến rỗng làm `git -C ""` chạy ngay tại thư mục hiện tại mà không báo lỗi, và hook cũng không đọc được biến.
+In later commands use **the path that was printed**, not `$W`: every shell call is a new session, an empty variable makes `git -C ""` run silently in the current folder, and the hook cannot read variables.
 
-- Lệnh `status` thoát 0 và không in gì → chạy merge và push tại đó bằng `git -C "<đường dẫn>" …`.
-- Có thay đổi chưa commit → không đụng vào; hỏi người dùng.
-- Lệnh lỗi (thư mục không truy cập được) không có nghĩa là sạch. Hỏi người dùng thư mục đó còn không. Không chạy `git worktree prune`: nó bỏ đăng ký mọi worktree đang không truy cập được, kể cả trên ổ chưa gắn.
+- `status` exits 0 and prints nothing → merge and push there with `git -C "<path>" …`.
+- Uncommitted changes → leave it alone; ask the user.
+- The command fails (folder not reachable) → that does not mean clean. Ask whether the folder still exists. Do not run `git worktree prune`: it unregisters every worktree that is unreachable right now, including those on unmounted drives.
 
-## Push `develop` bị từ chối
+## Pushing `develop` is rejected
 
-- **non-fast-forward** (phiên khác vừa push): `git fetch origin`. Kiểm `git log --first-parent --oneline origin/develop..develop` chỉ có đúng merge commit vừa tạo, rồi bỏ nó bằng `git reset --keep origin/develop`, quay lại nhánh nhiệm vụ và làm lại bước 7 từ mục 1 (gộp `develop` mới, kiểm lại). Có commit khác → dừng, hỏi.
-- **Luật của GitHub** (bắt buộc PR hoặc status check): không tìm cách vượt. Bỏ merge commit ở máy như trên, push nhánh nhiệm vụ (`git push -u origin <nhánh>`), đưa người dùng link `https://github.com/<owner/repo>/compare/develop...<nhánh>?expand=1`, nhắc kiểm dòng `base: develop` và chọn *Create a merge commit*. Merge xong thì cập nhật `develop` ở máy và xoá nhánh.
+- **non-fast-forward** (another session just pushed): `git fetch origin`. Check that `git log --first-parent --oneline origin/develop..develop` shows only the merge commit you just made, drop it with `git reset --keep origin/develop`, go back to the task branch and redo step 7 from item 1 (bring in the new `develop`, check again). Other commits → stop, ask.
+- **GitHub rules** (PR or status check required): do not look for a way around. Drop the local merge commit as above, push the task branch (`git push -u origin <branch>`), and give the user the link `https://github.com/<owner/repo>/compare/develop...<branch>?expand=1`, reminding them to check `base: develop` and choose *Create a merge commit*. After the merge, update local `develop` and delete the branch.
 
-## Gộp `origin/develop` vào nhánh bị xung đột
+## Conflicts when bringing `origin/develop` into the branch
 
-`git diff --name-only --diff-filter=U`. Chỉ có `docs/tasks/README.md` → giữ dòng của cả hai bên. File khác → giải khi hiểu rõ ý của cả hai bên, rồi chạy bộ kiểm **đủ**; không chắc → `git merge --abort`, hỏi.
+`git diff --name-only --diff-filter=U`. Resolve only when you understand the intent of both sides, then run the **full** checks; unsure → `git merge --abort`, ask.
 
-Trùng mã nhiệm vụ với phiên khác: bên chưa merge đổi sang mã mới (tên nhánh, tên file, README).
+Same task code as another session: the side that is not merged yet takes a new code (branch name, file name, index row).
 
-## Hỏng sau khi đã push `develop`
+## Something breaks after `develop` was pushed
 
-Sửa tiếp bằng commit mới trên một nhánh cùng mã rồi merge lại. Cần gỡ gấp → `git revert -m 1 <merge commit>` trên nhánh đó. Không reset `develop` đã push.
+Fix forward with a new commit on a branch with the same code, then merge again. Need it out urgently → `git revert -m 1 <merge commit>` on that branch. Never reset a pushed `develop`.
 
-## Xoá nhánh không được
+## The branch cannot be deleted
 
-- `git branch -d` báo chưa merge: kiểm `git merge-base --is-ancestor <nhánh> origin/develop`. Không phải tổ tiên → còn commit chưa merge, xem lại; không dùng `-D` khi chưa hỏi.
-- Nhánh đang mở ở một worktree riêng → hỏi trước khi `git worktree remove`. Báo "locked" → khoá có chủ ý, không tự mở.
+- `git branch -d` says it is not merged: check `git merge-base --is-ancestor <branch> origin/develop`. Not an ancestor → there are unmerged commits, look again; do not use `-D` without asking.
+- The branch is open in its own worktree → ask before `git worktree remove`. "locked" → it was locked on purpose, do not unlock it yourself.
 
-## PR còn mở từ luồng cũ, hoặc người dùng muốn xem PR trước
+## A PR is still open, or the user wants to see one first
 
-PR vào `develop` do người dùng mở thì để người dùng merge. Muốn sửa thì sửa trên chính nhánh đó rồi push nhánh. PR lỡ merge vào `main` → báo ngay: production đã deploy mọi thứ có trong đó, kể cả migration. Người dùng chọn mở PR `main` → `develop` để đồng bộ lại, hoặc revert trên `main`; Claude không tự làm gì trên `main`.
+A PR into `develop` opened by the user is merged by the user. To change it, fix that same branch and push the branch. A PR merged into `main` by mistake → report it at once: production has deployed everything in it, migrations included. The user chooses between a PR `main` → `develop` to resync, or a revert on `main`; Claude does nothing on `main` by itself.

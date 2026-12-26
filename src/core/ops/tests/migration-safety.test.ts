@@ -555,7 +555,7 @@ describe("migration-safety", () => {
       expect(text).toContain("20260102000000_no_reason");
       expect(text).toContain('DROP TABLE "Old"');
       expect(text).toContain("-- taskeo:allow-destructive drop_column, truncate, drop_table: <lý do>");
-      expect(text).toContain("docs/03-database.md");
+      expect(text).toContain("README.md");
       expect(text).toMatch(/xoá cột/i);
       expect(text).toMatch(/sai cú pháp/i);
     });

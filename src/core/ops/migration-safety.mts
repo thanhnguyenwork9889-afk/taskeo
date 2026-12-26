@@ -590,7 +590,7 @@ export function formatProblems(result: MigrationCheckResult): string[] {
     `Nếu đây là bước "xoá sau" có chủ ý, thêm vào migration.sql (trước khi nó được áp ở bất kỳ đâu) một dòng nêu tên đúng các loại được phép:`,
     `  ${ALLOW_MARKER} ${[...kinds].join(", ")}: <lý do>`,
     "Loại không nêu tên vẫn bị chặn; `all` thay cho danh sách là cho qua mọi loại (hạn chế dùng).",
-    "Quy tắc thêm trước, xoá sau: docs/03-database.md (mục \"Thêm trước, xoá sau\").",
+    "Quy tắc thêm trước, xoá sau: README.md (mục \"Database migrations\").",
   );
   return lines;
 }

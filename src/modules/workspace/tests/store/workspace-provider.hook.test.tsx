@@ -10,7 +10,7 @@ import { DemoWorkspaceProvider } from "../../store/demo-workspace-provider";
 import { demoWorkspaceActions, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities } from "../../store/workspace-store";
 
 // Tên `.hook.test.tsx` để không trùng tên gốc với một `.test.ts` sau này (bẫy thứ tự ưu tiên đuôi file,
-// docs/07 "Hai tầng test").
+// README "Testing").
 
 const STORAGE_KEY = "workspace-next:v1";
 

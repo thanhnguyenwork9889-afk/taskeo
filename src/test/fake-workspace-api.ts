@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-// Đường lỗi chỉ dùng 4xx (docs/07 "Hai tầng test").
+// Đường lỗi chỉ dùng 4xx (README "Testing").
 
 export const API_SPACE = {
   id: "s1",
