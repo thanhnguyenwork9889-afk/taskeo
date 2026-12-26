@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/shared/components/ui/modal";
 import { SpaceStylePicker, type SpaceStyle } from "@/shared/components/ui/space-style-picker";
 import { DEFAULT_SPACE_ICON, PRIORITIES, PRIORITY_LABEL, SPACE_PALETTE } from "@/shared/constants/labels";
+import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePending } from "@/shared/hooks/use-pending";
 import type { DocKind, Priority, Project, Space } from "@/shared/types/types";
 import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates";
@@ -21,6 +22,7 @@ import { control, cx, field, primaryButton } from "@/shared/components/ui/styles
 import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "../services/create-plan";
 import { DriveAttachDocDialog, DriveCreateDocDialog, DocKindField } from "@/modules/docs";
 
+import { NoSpacesNotice } from "@/shared/components/layout/no-spaces-notice";
 import { useUI, useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 
 /** Các loại tạo qua form store; "attach" có hộp thoại riêng, không qua form này. */
@@ -39,6 +41,13 @@ const NOTES: Record<StoreKind, string> = {
   space: "Chế độ demo: không tạo thư mục Google Drive. Khi đã kết nối Drive, thư mục được tạo cùng không gian.",
   project: "Chế độ demo: không tạo thư mục Google Drive. Khi đã kết nối Drive, dự án có thư mục con trong thư mục không gian.",
   doc: "Chế độ demo: chưa tạo tệp trên Google Drive.",
+};
+
+/** Vì sao cần không gian, hiện thay form khi chưa có không gian nào. */
+const NO_SPACES_NOTES: Record<Exclude<StoreKind, "space">, string> = {
+  task: "Công việc luôn thuộc về một không gian. Hãy tạo không gian trước, rồi quay lại tạo công việc.",
+  project: "Dự án luôn nằm trong một không gian. Hãy tạo không gian trước, rồi quay lại tạo dự án.",
+  doc: "Tài liệu luôn nằm trong một không gian. Hãy tạo không gian trước, rồi quay lại tạo tài liệu.",
 };
 
 /** Màu mặc định giống `createSpace` khi không truyền màu, để ô chọn hiện đúng màu sẽ được lưu. */
@@ -120,18 +129,19 @@ function AttachBranch({ request, onClose }: { request: Extract<CreateRequest, { 
   return <DriveAttachDocDialog request={request} onClose={onClose} />;
 }
 
+type Pending = ReturnType<typeof usePending>;
+
 interface CreateError {
   field: "name" | "form";
   message: string;
 }
 
-/** Gửi form tạo mới: trạng thái đang gửi, lỗi hiện tại chỗ, và điều hướng khi xong (xem `StoreCreateDialog`). */
-function useCreateSubmit(kind: StoreKind, values: CreateFormValues, onClose: () => void) {
+/** Gửi form tạo mới: trạng thái đang gửi, lỗi hiện tại chỗ, và điều hướng khi xong (xem `StoreCreateForm`). */
+function useCreateSubmit(kind: StoreKind, values: CreateFormValues, { pending, run }: Pending, onClose: () => void) {
   const workspace = useWorkspace();
   const actions = useWorkspaceActions();
   const { notify } = useUI();
   const router = useRouter();
-  const { pending, run } = usePending();
   const [error, setError] = useState<CreateError | null>(null);
 
   const submit = (event: FormEvent) => {
@@ -160,7 +170,31 @@ function useCreateSubmit(kind: StoreKind, values: CreateFormValues, onClose: () 
 
   const clearNameError = () => setError((current) => (current?.field === "name" ? null : current));
 
-  return { submit, pending, error, clearNameError };
+  return { submit, error, clearNameError };
+}
+
+/**
+ * Chưa có không gian nào thì chỉ loại "space" có form; loại khác hiện lời mời tạo không gian (T133).
+ * Hai trạng thái chung một `Modal`: không gian xuất hiện khi đang mở thì vẫn trả focus đúng nút mở.
+ */
+function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
+  const { spaces } = useWorkspace();
+  const submission = usePending();
+  const formShown = useKeepForm(request.kind === "space" || spaces.length > 0);
+  return (
+    <Modal title={TITLES[request.kind]} onClose={onClose} dismissible={!submission.pending}>
+      {request.kind === "space" || formShown ? (
+        <StoreCreateForm request={request} submission={submission} onClose={onClose} />
+      ) : (
+        <NoSpacesNotice description={NO_SPACES_NOTES[request.kind]} onClose={onClose} />
+      )}
+    </Modal>
+  );
+}
+
+interface StoreCreateFormProps extends StoreCreateDialogProps {
+  /** Trạng thái gửi, giữ ở hộp thoại vì `Modal` cần biết để khoá đóng. */
+  submission: Pending;
 }
 
 /**
@@ -170,13 +204,14 @@ function useCreateSubmit(kind: StoreKind, values: CreateFormValues, onClose: () 
  * (tên trống / trùng dưới ô Tên). Sửa ô Tên hoặc đổi không gian thì lỗi của ô đó tắt. Đang gửi thì Hủy / Esc /
  * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
  */
-function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
+function StoreCreateForm({ request, submission, onClose }: StoreCreateFormProps) {
   const { spaces, projects } = useWorkspace();
   // Ghi chú "Chế độ demo: …" chỉ đúng khi đang ghi vào store trình duyệt (demo).
   const { demoFiles: isDemoStore } = useWorkspaceCapabilities();
   const form = useCreateForm(request, spaces, projects);
   const { values } = form;
-  const { submit, pending, error, clearNameError } = useCreateSubmit(request.kind, values, onClose);
+  const { pending } = submission;
+  const { submit, error, clearNameError } = useCreateSubmit(request.kind, values, submission, onClose);
 
   const changeTitle = (title: string) => {
     form.setTitle(title);
@@ -189,19 +224,17 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
   };
 
   return (
-    <Modal title={TITLES[request.kind]} onClose={onClose} dismissible={!pending}>
-      <form onSubmit={submit} className="space-y-5">
-        <TitleField kind={request.kind} value={values.title} onChange={changeTitle} error={error?.field === "name" ? error.message : undefined} />
-        <KindFields kind={request.kind} form={form} spaces={spaces} projects={projects} onSpaceChange={changeSpace} />
-        {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
-        {error?.field === "form" && (
-          <p role="alert" className="text-sm text-red-700">
-            {error.message}
-          </p>
-        )}
-        <DialogActions onCancel={onClose} pending={pending} />
-      </form>
-    </Modal>
+    <form onSubmit={submit} className="space-y-5">
+      <TitleField kind={request.kind} value={values.title} onChange={changeTitle} error={error?.field === "name" ? error.message : undefined} />
+      <KindFields kind={request.kind} form={form} spaces={spaces} projects={projects} onSpaceChange={changeSpace} />
+      {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
+      {error?.field === "form" && (
+        <p role="alert" className="text-sm text-red-700">
+          {error.message}
+        </p>
+      )}
+      <DialogActions onCancel={onClose} pending={pending} />
+    </form>
   );
 }
 

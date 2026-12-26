@@ -10,10 +10,12 @@ import { buildCreateFileBody, postDriveFile, type CreateFileBody, type CreateFil
 import { createDocDialogState, type CreateDocDialogState } from "../services/create-doc-state";
 import { DocKindField } from "./doc-kind-field";
 import { DriveConnectPrompt } from "@/modules/auth";
-import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
+import { DrivePlacementFields, PlacementRefreshError } from "./drive-placement-fields";
+import { NoSpacesNotice } from "@/shared/components/layout/no-spaces-notice";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useCreateDocSubmit, type CreatedFile, type CreateFileMutation } from "../hooks/use-create-doc-submit";
-import { useDrivePlacement, useKeepForm } from "../hooks/use-drive-placement";
+import { useDrivePlacement } from "../hooks/use-drive-placement";
+import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePlacementData } from "../hooks/use-placement-data";
 
 // Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive (T017, chế độ configured). Không gian / dự án
@@ -71,15 +73,10 @@ function DialogStatus({ state, onClose }: DialogStatusProps) {
     );
   }
   return (
-    <div className={placementStatusClass}>
-      <p className="text-sm font-medium">Bạn chưa có không gian nào</p>
-      <p className="mb-5 mt-2 max-w-sm text-sm leading-6 text-muted">
-        Tài liệu được lưu trong thư mục Drive của một không gian. Hãy tạo không gian trước, rồi quay lại tạo tài liệu.
-      </p>
-      <button type="button" onClick={onClose} className={secondaryButton}>
-        Đóng
-      </button>
-    </div>
+    <NoSpacesNotice
+      description="Tài liệu được lưu trong thư mục Drive của một không gian. Hãy tạo không gian trước, rồi quay lại tạo tài liệu."
+      onClose={onClose}
+    />
   );
 }
 
