@@ -1,6 +1,6 @@
 # Nhiệm vụ
 
-Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, Khởi tạo bước 3). Trạng thái: `1-docs` … `7-final`, `done` (từ T046: ghi khi mở PR, nghĩa xong khi PR merge). Cột cuối: hash merge (nhiệm vụ merge ở máy, trước T046) hoặc link PR (từ T046).
+Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template.md). Mã tiếp theo = mã lớn nhất + 1, tính trên bảng này ở `origin/develop` và `develop` **và** tên nhánh `*/T<số>-*` ở máy / trên `origin` (lệnh ở `.claude/skills/task/SKILL.md`, mục *Khởi tạo*). Trạng thái: `1-docs` … `7-final`, `done`. Cột cuối: hash merge hoặc link PR của nhiệm vụ cũ; từ T135 để trống, tìm bằng `git log --merges --grep='T<số>'`.
 
 | Mã | Nhiệm vụ | Nhánh | Trạng thái | PR / merge |
 |---|---|---|---|---|
@@ -111,6 +111,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T132 | [Bỏ bốn chỗ vướng khi dùng hằng ngày](T132-daily-friction.md) | `feat/T132-daily-friction` | done | |
 | T133 | [Chưa có không gian thì không hiện form tạo mới](T133-create-needs-space.md) | `fix/T133-create-needs-space` | done | |
 | T134 | [Dọn code: thư mục route, comment, export thừa, hiệu năng](T134-project-cleanup.md) | `refactor/T134-project-cleanup` | done | |
+| T135 | [Cập nhật tài liệu .claude, đổi luồng merge vào develop](T135-claude-docs-refresh.md) | `docs/T135-claude-docs-refresh` | done | |
 
 ## Việc chờ làm (backlog)
 

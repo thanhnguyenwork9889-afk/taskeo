@@ -13,23 +13,25 @@
 | Agent | Việc | Sửa code? | Model |
 |---|---|---|---|
 | `feature-builder` | Trang, màn hình trong `modules/`, hàm thuần trong `services/` và `shared/utils/` (TDD) | Có | theo phiên |
-| `api-builder` | Giai đoạn 2: API route + Prisma + Zod, hàm truy vấn trong `modules/*/services/server/`, thay store bằng TanStack Query | Có | theo phiên |
-| `google-integrator` | Auth.js, scope theo giai đoạn, mã hoá token, Drive (GĐ 3), Calendar (GĐ 4) | Có | theo phiên |
+| `api-builder` | API route + Prisma + Zod, truy vấn trong `modules/*/services/server/`, schema và migration, store phía client gọi API | Có | theo phiên |
+| `google-integrator` | Auth.js, scope, mã hoá token, phần gọi Google Drive / Calendar / Gmail ở mọi module | Có | theo phiên |
 | `layer-reviewer` | Review diff theo quy ước riêng của repo (ranh giới lớp, server-only, chế độ demo, docs đi kèm) | Không | sonnet |
-| `verifier` | Chạy typecheck, lint, test và báo kết quả; chế độ "đủ" (mặc định) chạy thêm build, chế độ "nhanh" bỏ build | Không | haiku |
+| `verifier` | Chạy typecheck, lint, db:check, test và báo kết quả; chế độ "đủ" (mặc định) chạy thêm build, chế độ "nhanh" bỏ build | Không | haiku |
 
-Ba agent viết code chia theo vùng file nên không giẫm lên nhau. Review chung về TypeScript và bảo mật vẫn dùng agent ECC toàn cục (`typescript-reviewer`, `security-reviewer`); `layer-reviewer` chỉ lo phần riêng của repo này.
+Ba agent viết code chia theo vùng file nên không giẫm lên nhau. File `services/server/` vừa truy vấn vừa gọi Google thì giao theo phần cần sửa. Review chung về TypeScript và bảo mật vẫn dùng agent toàn cục trên máy (`typescript-reviewer`, `security-reviewer`); `layer-reviewer` chỉ lo phần riêng của repo này.
 
 Luồng thường dùng:
 
 ```
 feature-builder / api-builder / google-integrator   viết code + test
         ↓
-verifier                                            "nhanh" (3 lệnh) mỗi phần, "đủ" (4 lệnh) một lần cuối
+verifier                                            "nhanh" (4 lệnh) mỗi phần, "đủ" (thêm build) một lần cuối
         ↓
-layer-reviewer  (+ security-reviewer nếu đụng auth, token, API route)
+commit trên nhánh nhiệm vụ
         ↓
-commit
+layer-reviewer + typescript-reviewer  (+ security-reviewer nếu đụng auth, token, API route)
+        ↓
+sửa hết phát hiện, review lại, merge vào develop
 ```
 
 Sửa quy tắc trong `docs/04-architecture.md` thì rà lại các file trong `.claude/agents/` cho khớp: agent đọc tài liệu trước, nhưng danh sách kiểm tra trong `layer-reviewer.md` cũng ghi lại các luật.
@@ -44,7 +46,7 @@ Cho agent đọc theo thứ tự:
 2. Tài liệu của bước đang làm (02 Google Cloud, 03 database, 06 API).
 3. `node_modules/next/dist/docs/` cho API của Next.js.
 
-Sau khi agent sửa code, chạy đủ bốn lệnh kiểm tra:
+Sau khi agent sửa code, chạy đủ năm lệnh kiểm tra:
 
 ```powershell
 npm run typecheck
@@ -52,6 +54,10 @@ npm run typecheck
 
 ```powershell
 npm run lint
+```
+
+```powershell
+npm run db:check
 ```
 
 ```powershell

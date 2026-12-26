@@ -29,6 +29,7 @@ Chiều import: `app → modules → core, shared`. `core/` và `shared/` không
 | `projects/` | Dự án. | `ProjectDetail`; `server.ts` |
 | `docs/` | Tài liệu Google Drive: liệt kê, tạo, gắn, bỏ gắn, Picker, dung lượng. | `DocsView`, hộp thoại, `useDriveFiles`…; `server.ts` |
 | `calendar/` | Trang Lịch và đọc Google Calendar. | `CalendarView`, parser URL; `server.ts` |
+| `gmail/` | Thẻ số thư chưa đọc ở Tổng quan. | `GmailCard`; `server.ts`: `getUnreadMailCount` |
 | `search/` | Hộp thoại tìm kiếm Ctrl+K. | `SearchDialog`, `isSearchShortcut` |
 | `legal/` | Trang pháp lý công khai: chính sách bảo mật, điều khoản sử dụng. | `PrivacyPolicy`, `TermsOfService` |
 
@@ -59,7 +60,7 @@ Tách hai cửa vì một barrel chung sẽ kéo Prisma vào bundle client. Tron
 
 API route nạp `server.ts` bằng `await import()` sau khi qua kiểm đăng nhập. **Đừng import tĩnh giá trị** từ `server.ts`: nó kéo Prisma vào cả chế độ demo. Hằng và mã lỗi route cần đọc tĩnh đặt ở `shared/constants/`.
 
-Module được phụ thuộc module khác nhưng không tạo vòng. Hiện tại: `workspace`, `auth`, `legal` không phụ thuộc module nào; `docs` → `auth`, `workspace`; `tasks` → `auth`, `docs`, `workspace`; `dashboard`, `search` → `auth`, `docs`, `workspace`; `calendar` → `auth`, `tasks`, `workspace`; `projects`, `spaces` → `docs`, `tasks`, `workspace`; `shell` → `auth`, `docs`, `search`, `workspace` và không module nào import nó.
+Module được phụ thuộc module khác nhưng không tạo vòng. Hiện tại: `workspace`, `auth`, `legal` không phụ thuộc module nào; `docs` → `auth`, `workspace`; `tasks` → `auth`, `docs`, `workspace`; `gmail` → `auth`; `dashboard` → `auth`, `docs`, `gmail`, `workspace`; `search` → `auth`, `docs`, `workspace`; `calendar` → `auth`, `tasks`, `workspace`; `projects`, `spaces` → `docs`, `tasks`, `workspace`; `shell` → `auth`, `docs`, `search`, `tasks`, `workspace` và không module nào import nó.
 
 ## Quy tắc import
 

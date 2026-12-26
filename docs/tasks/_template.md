@@ -19,7 +19,7 @@ Nguồn: sheet nhiệm vụ, dòng **T<xx>** "<tên dòng>" · hoặc: không c�
 **Ngoài phạm vi:**
 -
 
-**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được):
+**Tiêu chí nghiệm thu** (mỗi dòng kiểm tra được trước khi merge):
 - [ ]
 
 **Tài liệu bị ảnh hưởng:** (01 môi trường · 02 Google · 03 DB · 04 kiến trúc · 06 API · không)
@@ -39,9 +39,9 @@ Duyệt kế hoạch: ☐ chờ · ☐ người dùng đã duyệt (ngày) · �
 
 ## 3. Thực hiện + kiểm thử
 
-| Phần | Commit | Test thêm | typecheck | lint | test | build (chỉ phần cuối; phần trước ghi —) |
-|---|---|---|---|---|---|---|
-| P1 | | | | | | |
+| Phần | Commit | Test thêm | Bộ kiểm (nhanh: typecheck, lint, db:check, test · đủ: thêm build) |
+|---|---|---|---|
+| P1 | | | |
 
 ## 4. Review code
 
@@ -57,7 +57,7 @@ Reviewer đã chạy:
 |---|---|---|
 | R1 | đã sửa / sai: bằng chứng / bỏ theo người dùng (ngày): lý do | |
 
-Kết quả 4 lệnh sau khi sửa:
+Bộ kiểm sau khi sửa:
 
 ## 6. Review lại
 
@@ -71,8 +71,8 @@ Vòng 1:
 
 **Tài liệu đã cập nhật:**
 
-**Pull Request:** <link PR vào develop> · merge commit: ghi vào sheet ở bước 7 lượt B (người dùng bấm Merge trên GitHub)
+**Bộ kiểm đủ trước khi merge:**
 
-**Sheet nhiệm vụ:** dòng T<xx> sẽ chuyển `Xong` sau khi PR merge (bước 7 lượt B; kết quả nêu trong báo cáo) · hoặc: không có dòng
+**Sheet nhiệm vụ:** dòng T<xx> chuyển `Xong` sau khi merge · hoặc: không có dòng
 
 **Còn việc dở:** không (luật `.claude/rules/no-deferred-work.md`; việc người dùng cho bỏ ghi "bỏ theo người dùng (ngày): lý do").
