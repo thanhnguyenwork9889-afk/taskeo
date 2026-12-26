@@ -84,7 +84,7 @@ function monthTitle(date: ISODate): string {
 /**
  * Tiêu đề trang Lịch cho cả `<title>` tab và `<h1>`. Không đọc đồng hồ nên cùng input luôn ra cùng chuỗi ở
  * server và client:
- * - `date === null` → "Lịch tuần này" / "Lịch tháng này";
+ * - `date === null` → "Lịch hôm nay" / "Lịch tuần này" / "Lịch tháng này";
  * - tuần → "Tuần 10/11 – 16/11/2026" (vắt qua hai năm: "Tuần 28/12/2026 – 03/01/2027");
  * - ngày → "Ngày 10/11/2026";
  * - tháng → "Tháng 11/2026".

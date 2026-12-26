@@ -96,11 +96,9 @@ export async function provisionSpaceFolder(
 }
 
 /**
- * Tạo thư mục Drive cho dự án bên trong `parentFolderId` (thư mục của không gian), best-effort. Luồng ở nơi
- * gọi (`createProject`), khi không gian chưa có `driveFolderId`:
- * - `provisionSpaceFolder` tạo thư mục không gian;
- * - ghi có điều kiện `Space.driveFolderId` (chỉ khi vẫn `null`);
- * - đọc lại `Space.driveFolderId` đã lưu và dùng giá trị đó làm `parentFolderId`.
+ * Tạo thư mục Drive cho dự án bên trong `parentFolderId`, best-effort. Nơi gọi phải lấy `parentFolderId` từ
+ * `ensureSpaceFolderId` (ghi có điều kiện rồi đọc lại), để hai request đồng thời vẫn đặt thư mục dự án dưới
+ * đúng thư mục mà `Space.driveFolderId` trỏ tới.
  */
 export async function provisionProjectFolder(
   userId: string,

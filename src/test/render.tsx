@@ -9,7 +9,7 @@ import { DemoWorkspaceProvider } from "@/modules/workspace/store/demo-workspace-
 import { ApiWorkspaceProvider } from "@/modules/workspace/store/workspace-api-provider";
 import { mockRouter, type MockRouter } from "./next-navigation";
 
-// Test đường lỗi chỉ dùng 401 / 403: query đặt `retry` riêng nên 500 bị thử lại một lần và test chập chờn.
+// Test đường lỗi nên dùng 401 / 403: query đặt `retry` riêng nên 500 có thể bị thử lại và làm test chập chờn.
 
 export const RENDER_NOW = new Date("2026-12-01T09:00:00.000Z");
 

@@ -13,8 +13,6 @@ import {
   RATE_LIMIT_MAX_KEYS,
 } from "@/shared/constants/limits";
 
-// Route DUY NHẤT đưa access token ra khỏi server, và token mang mọi scope đã cấp: chỉ gọi khi user bấm, luôn
-// `Cache-Control: no-store`, không bao giờ log.
 // Limiter theo userId, trong bộ nhớ của từng instance.
 const limiter = createSlidingWindowLimiter({
   limit: PICKER_TOKEN_RATE_LIMIT,
@@ -22,8 +20,8 @@ const limiter = createSlidingWindowLimiter({
   maxKeys: RATE_LIMIT_MAX_KEYS,
 });
 
-// `@/modules/docs/services/server/picker-token` được import động: chế độ demo (503) và thiếu cấu hình Picker
-// không khởi tạo Prisma và không nạp code Google phía server.
+// `@/modules/docs/server` được import động: chế độ demo (503) và thiếu cấu hình Picker không khởi
+// tạo Prisma và không nạp code Google phía server.
 
 const PICKER_NOT_CONFIGURED_MESSAGE = "Máy chủ chưa cấu hình Google Picker";
 const TOKEN_ERROR_MESSAGE = "Không lấy được quyền truy cập Google Drive, vui lòng thử lại sau";
@@ -71,6 +69,9 @@ async function handle(signal: AbortSignal): Promise<Response> {
 }
 
 /**
+ * Route DUY NHẤT đưa access token ra khỏi server, và token mang mọi scope đã cấp: chỉ gọi khi user bấm, luôn
+ * `Cache-Control: no-store`, không bao giờ log.
+ *
  * GET /api/drive/picker-token (không nhận query) → 200 { data: PickerTokenResponse, error: null } | 401 | 403
  * error.code = "drive_not_connected" | 429 error.code = "rate_limited" + header Retry-After (giây): quá 10
  * lần / 60 giây mỗi người dùng (đếm sau bước xác thực, trước khi đọc cấu hình hay gọi Google) | 502 lấy /

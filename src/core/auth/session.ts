@@ -59,6 +59,8 @@ export async function getViewer(): Promise<Viewer | null> {
     console.error("Cấu hình đăng nhập không hợp lệ", misconfiguredLogContext());
     return null;
   }
+  // Bắt buộc: `auth()` tạo CSRF token bằng `crypto.getRandomValues()`, không chặn prerender trước thì Next báo
+  // blocking-prerender-crypto ở mọi trang dùng layout (workspace).
   await connection();
   const { auth } = await import("@/core/auth/auth");
   const session = await auth();

@@ -1,6 +1,6 @@
 import { vi, type Mock } from "vitest";
 
-// Vì sao buộc phải mock.
+// `useRouter()` thật ném khi không có AppRouterContext nên buộc phải mock.
 
 export interface MockRouter {
   push: Mock<(href: string, options?: unknown) => void>;
@@ -22,7 +22,7 @@ function createMockRouter(): MockRouter {
   };
 }
 
-// Nếu có ngày bỏ `clearMocks` thì đó là chỗ phải sửa, không phải thêm kỷ luật tay vào từng file test.
+// Một router dùng chung cho cả file test: sạch giữa các ca là nhờ `clearMocks` trong `vitest.config.mts`.
 const router = createMockRouter();
 
 export function mockRouter(): MockRouter {

@@ -10,8 +10,8 @@ import { isForeignKeyViolation, isUniqueViolation } from "@/core/prisma-errors";
 import type { resolveDriveTarget } from "@/modules/docs/server";
 
 // File Drive gắn vào công việc.
-
 // Quyền: mọi truy vấn TaskFile đi qua Task có `userId`; không đọc / xoá chỉ theo `taskId`.
+
 type AttachTaskFileResult =
   | { ok: true; file: TaskFileItem }
   | {

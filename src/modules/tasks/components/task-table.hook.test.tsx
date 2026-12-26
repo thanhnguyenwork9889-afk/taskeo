@@ -1,17 +1,22 @@
 import { useState } from "react";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace } from "@/modules/workspace/store/workspace-store";
 import type { Task } from "@/shared/types";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell } from "@/test/render";
 import { DEMO_STATE, STORAGE_KEY, TASK } from "@/test/task-drawer";
+import { TasksView } from "../views/tasks-view";
 import { TaskTable } from "./task-table";
 
 const drawnRows = vi.hoisted(() => [] as string[]);
+const location = vi.hoisted(() => ({ search: "" }));
 
-vi.mock("next/navigation", () => nextNavigationMock());
+vi.mock("next/navigation", () => ({
+  ...nextNavigationMock(),
+  useSearchParams: () => new URLSearchParams(location.search),
+}));
 vi.mock("@/modules/auth/services/actions", () => ({
   connectGoogleCalendar: vi.fn(),
   connectGoogleCalendarEvents: vi.fn(),
@@ -33,22 +38,52 @@ function Board() {
   return <TaskTable tasks={tasks} spaces={spaces} projects={projects} selectedId={selectedId} onOpen={setSelectedId} onCreate={noop} />;
 }
 
-beforeEach(async () => {
+function seedTasks() {
   const tasks = [TASK, { ...TASK, id: "t2", title: "Chốt ngân sách" }, { ...TASK, id: "t3", title: "Gửi báo cáo" }];
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...DEMO_STATE, tasks }));
-  renderInShell(<Board />);
-  await screen.findByRole("button", { name: "Chốt ngân sách" });
-  drawnRows.length = 0;
+}
+
+beforeEach(seedTasks);
+
+describe("TaskTable", () => {
+  beforeEach(async () => {
+    renderInShell(<Board />);
+    await screen.findByRole("button", { name: "Chốt ngân sách" });
+    drawnRows.length = 0;
+  });
+
+  it("chọn một việc chỉ vẽ lại dòng đó", async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Chốt ngân sách" }));
+
+    expect(new Set(drawnRows)).toEqual(new Set(["t2"]));
+  });
+
+  it("tick một việc chỉ vẽ lại dòng đó", async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Hoàn thành: Chốt ngân sách" }));
+
+    expect(new Set(drawnRows)).toEqual(new Set(["t2"]));
+  });
 });
 
-it("chọn một việc chỉ vẽ lại dòng đó", async () => {
-  await userEvent.click(screen.getByRole("button", { name: "Chốt ngân sách" }));
+describe("TasksView", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    location.search = "";
+  });
 
-  expect(new Set(drawnRows)).toEqual(new Set(["t2"]));
-});
+  it("mở việc khác khi URL có ?task= : dòng không liên quan không bị vẽ lại", async () => {
+    location.search = "task=t1";
+    const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {
+      location.search = "";
+    });
+    renderInShell(<TasksView />);
+    const row = await screen.findByRole("button", { name: "Chốt ngân sách" });
+    drawnRows.length = 0;
 
-it("tick một việc chỉ vẽ lại dòng đó", async () => {
-  await userEvent.click(screen.getByRole("button", { name: "Hoàn thành: Chốt ngân sách" }));
+    await userEvent.click(row);
 
-  expect(new Set(drawnRows)).toEqual(new Set(["t2"]));
+    expect(replaceState).toHaveBeenCalled();
+    expect(drawnRows).toContain("t2");
+    expect(drawnRows).not.toContain("t3");
+  });
 });

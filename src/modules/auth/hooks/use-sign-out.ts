@@ -24,8 +24,8 @@ function isNextNavigationError(error: unknown): boolean {
 }
 
 /**
- * Phải tải lại toàn trang và xoá cache: redirect mềm để máy dùng chung bấm Back thấy lại dữ liệu.
- * Lỗi khác redirect nghĩa là phiên còn: không được chuyển trang.
+ * Phải tải lại toàn trang và xoá cache: nếu chỉ redirect mềm thì trên máy dùng chung bấm Back vẫn thấy dữ
+ * liệu. Lỗi không phải redirect nghĩa là phiên còn: không được chuyển trang.
  */
 export function useSignOut(onSignedOut?: () => void): () => Promise<void> {
   const queryClient = useQueryClient();

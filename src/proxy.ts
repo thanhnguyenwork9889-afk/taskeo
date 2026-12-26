@@ -11,8 +11,8 @@ import {
   isMutatingMethod,
 } from "@/shared/utils/request-guard";
 
-// /api: không bao giờ chuyển về /login. CSRF: request ghi (trừ /api/auth) khác origin → 403; origin lấy từ
-// Host / X-Forwarded-Host, không từ `nextUrl`.
+// /api: không bao giờ chuyển về /login. CSRF: request ghi (trừ /api/auth) khác origin → 403; host lấy từ
+// X-Forwarded-Host / Host, `nextUrl` chỉ cho giao thức và dự phòng khi header thiếu / hỏng.
 // Trang: chỉ kiểm có cookie phiên (lạc quan); kiểm tra thật ở `getViewer()` và từng route.
 function guardApiRequest(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
