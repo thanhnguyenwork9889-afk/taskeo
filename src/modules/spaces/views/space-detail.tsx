@@ -11,9 +11,10 @@ import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
-import type { Project, Space, Task, WorkspaceFile } from "@/shared/types/types";
-import { isOverdue } from "@/shared/utils/dates";
+import type { Project, Space, Task, WorkspaceFile } from "@/shared/types";
+import { isOverdue } from "@/shared/utils/dates/dates";
 import { APP_NAME } from "@/core/app";
+import { groupBy, indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, control, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { ProjectCard } from "../components/project-card";
@@ -156,7 +157,7 @@ export function SpaceDetail() {
   const { spaces, projects, tasks, files } = useWorkspace();
   const [tab, setTab] = useState<Tab>("projects");
   const space = spaces.find((s) => s.id === spaceId);
-  // Xoá không gian này (kể cả DELETE lỗi mà không gian đã mất lúc refetch): về /spaces thay vì 404 (T96).
+  // Xoá không gian này (kể cả DELETE lỗi mà không gian đã mất lúc refetch): về /spaces thay vì 404.
   const { redirectTo, onDeletingChange } = useDeleteRedirect(space ? SPACES_HREF : null, Boolean(space));
   if (!space) {
     if (redirectTo) return <ReplaceRoute href={redirectTo} />;
@@ -235,12 +236,13 @@ function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: TabCounts; onS
 
 function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
   const { query, openCreate } = useUI();
+  const tasksByProject = groupBy(tasks, (task) => task.projectId);
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       {projects
         .filter((p) => matchesQuery(query, p.name, p.description))
         .map((project) => {
-          const items = tasks.filter((t) => t.projectId === project.id);
+          const items = tasksByProject.get(project.id) ?? [];
           const demoFileCount = files.filter((f) => f.projectId === project.id).length;
           return (
             <ProjectCard
@@ -267,10 +269,9 @@ function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
   );
 }
 
-const projectNameIn = (projects: Project[], id: string | null) => projects.find((p) => p.id === id)?.name ?? "Không gắn dự án";
-
 function TasksPanel({ spaceId, projects, tasks }: SpaceContent) {
   const { query, openCreate } = useUI();
+  const projectById = indexById(projects);
   return (
     <div className={cx(card, "p-5")}>
       <SectionHeading title="Công việc trong không gian" action="Thêm công việc" onAction={() => openCreate({ kind: "task", spaceId })} />
@@ -278,7 +279,7 @@ function TasksPanel({ spaceId, projects, tasks }: SpaceContent) {
         {tasks
           .filter((t) => matchesQuery(query, t.title))
           .map((task) => (
-            <TaskListRow key={task.id} task={task} subtitle={projectNameIn(projects, task.projectId)} />
+            <TaskListRow key={task.id} task={task} subtitle={projectById.get(task.projectId ?? "")?.name ?? "Không gắn dự án"} />
           ))}
       </ul>
       {!tasks.length && <p className="py-12 text-center text-sm text-muted">Chưa có công việc trong không gian này.</p>}
@@ -289,7 +290,7 @@ function TasksPanel({ spaceId, projects, tasks }: SpaceContent) {
 const docsCard = cx(card, "px-5 pb-3 pt-4");
 const DOCS_TITLE = "Tài liệu trong không gian";
 
-/** Tab Tài liệu: demo đọc store; configured hiện file Drive của không gian (T034). */
+/** Tab Tài liệu: demo đọc store; configured hiện file Drive của không gian. */
 function DocsPanel(props: SpaceContent) {
   const fallback = (
     <div className={docsCard}>
@@ -317,13 +318,14 @@ function DocsPanelBranch(props: SpaceContent) {
 
 function DemoDocsPanel({ spaceId, projects, files }: SpaceContent) {
   const { query, openCreate } = useUI();
+  const projectById = indexById(projects);
   return (
     <div className={docsCard}>
       <SectionHeading title={DOCS_TITLE} action="Tạo tài liệu" onAction={() => openCreate({ kind: "doc", spaceId })} />
       {files
         .filter((f) => matchesQuery(query, f.name))
         .map((file) => (
-          <FileRow key={file.id} file={file} subtitle={projectNameIn(projects, file.projectId)} demo />
+          <FileRow key={file.id} file={file} subtitle={projectById.get(file.projectId ?? "")?.name ?? "Không gắn dự án"} demo />
         ))}
       {!files.length && <p className="border-t border-line-soft py-10 text-center text-sm text-muted">Chưa có tài liệu. Tạo bản nháp đầu tiên của bạn.</p>}
     </div>

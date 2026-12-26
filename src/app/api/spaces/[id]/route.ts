@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { updateSpaceInputSchema } from "@/shared/schemas/validation";
+import { updateSpaceInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { googlePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -14,8 +14,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/spaces/services/server/spaces` và `@/modules/spaces/services/server/space-calendar` được import động: chế độ demo (503) không khởi tạo Prisma.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 interface SpaceRouteContext {
   params: Promise<{ id: string }>;
@@ -29,7 +29,6 @@ function notFound(): Response {
 
 /** GET /api/spaces/[id] → 200 { data: Space, error: null } | 404 */
 export async function GET(_request: Request, { params }: SpaceRouteContext): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -47,8 +46,8 @@ export async function GET(_request: Request, { params }: SpaceRouteContext): Pro
 }
 
 /**
- * PATCH /api/spaces/[id] { name?, description?, color?, icon? } (ít nhất một trường) → 200 { data: Space, error: null } | 404.
- * Đổi tên mà không gian có thư mục Drive → thư mục được đổi tên theo, best-effort (lỗi Google không đổi kết quả).
+ * PATCH /api/spaces/[id] { name?, description?, color?, icon? } (ít nhất một trường) → 200 { data: Space,
+ * error: null } | 404.
  */
 export async function PATCH(request: Request, { params }: SpaceRouteContext): Promise<Response> {
   try {
@@ -77,12 +76,7 @@ export async function PATCH(request: Request, { params }: SpaceRouteContext): Pr
   }
 }
 
-/**
- * DELETE /api/spaces/[id] → 204 (body rỗng) | 404. Công việc của không gian bị xoá theo cascade; sự kiện
- * hạn chót của chúng trên Google Calendar được xoá best-effort **sau khi trả lời** (`after()`, lỗi Google không
- * đổi kết quả). Thư mục Drive của không gian (nếu có) được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)" cũng sau khi
- * trả lời; thư mục con của các dự án vẫn nằm bên trong.
- */
+/** DELETE /api/spaces/[id] → 204 (body rỗng) | 404. */
 export async function DELETE(_request: Request, { params }: SpaceRouteContext): Promise<Response> {
   try {
     const viewer = await getApiUserId();

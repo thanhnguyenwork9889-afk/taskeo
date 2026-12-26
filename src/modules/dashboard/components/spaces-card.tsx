@@ -6,21 +6,25 @@ import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { useWorkspace } from "@/modules/workspace";
+import { groupBy } from "@/shared/utils/collections";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
 export function SpacesCard() {
   const { spaces, projects, tasks, files } = useWorkspace();
   const { query } = useUI();
   const visible = spaces.filter((s) => matchesQuery(query, s.name));
+  const projectsBySpace = groupBy(projects, (p) => p.spaceId);
+  const tasksBySpace = groupBy(tasks, (t) => t.spaceId);
+  const filesBySpace = groupBy(files, (f) => f.spaceId);
 
   return (
     <section className={cx(card, "px-5 pb-5 pt-4")}>
       <SectionHeading title="Không gian của bạn" action="Tất cả không gian" href="/spaces" />
       <div className="grid gap-3 md:grid-cols-2">
         {visible.map((space) => {
-          const projectCount = projects.filter((p) => p.spaceId === space.id).length;
-          const taskCount = tasks.filter((t) => t.spaceId === space.id).length;
-          const demoFileCount = files.filter((f) => f.spaceId === space.id).length;
+          const projectCount = projectsBySpace.get(space.id)?.length ?? 0;
+          const taskCount = tasksBySpace.get(space.id)?.length ?? 0;
+          const demoFileCount = filesBySpace.get(space.id)?.length ?? 0;
           return (
             <Link
               key={space.id}

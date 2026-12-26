@@ -10,11 +10,10 @@ interface NoSpacesNoticeProps {
   onClose: () => void;
 }
 
-/** Nội dung hộp thoại tạo / gắn khi chưa có không gian nào: giải thích và mời tạo không gian (T133). */
+/** Nội dung hộp thoại tạo / gắn khi chưa có không gian nào: giải thích và mời tạo không gian. */
 export function NoSpacesNotice({ description, onClose }: NoSpacesNoticeProps) {
   const { openCreate } = useUI();
   const createSpace = () => {
-    // Đóng hẳn hộp hiện tại trước: `Modal` trả focus về nút mở, để hộp tạo không gian ghi nhớ đúng nút đó.
     flushSync(onClose);
     openCreate({ kind: "space" });
   };

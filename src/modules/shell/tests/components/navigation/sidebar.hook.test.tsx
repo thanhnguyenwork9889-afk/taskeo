@@ -1,0 +1,67 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { signOutAction } from "@/modules/auth/services/actions";
+import { clearTaskDrafts, hasUnsavedTaskText } from "@/modules/tasks";
+import { taskDraftKey, taskTextDrafts } from "@/modules/tasks/services/text/text-drafts";
+import { renderSuspendedInShell } from "@/test/render";
+import { Sidebar } from "../../../components/navigation/sidebar";
+import { SIGN_OUT_UNSAVED_QUESTION } from "../../../components/navigation/sign-out-form";
+
+// Topbar (menu tài khoản) ẩn dưới md nên điện thoại chỉ đăng xuất được từ sidebar.
+const hardNavigate = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", async (importOriginal) => {
+  const { nextNavigationMock } = await import("@/test/next-navigation");
+  return { ...(await importOriginal<object>()), ...nextNavigationMock() };
+});
+vi.mock("@/modules/auth/services/actions", () => ({
+  connectGoogleCalendar: vi.fn(),
+  connectGoogleCalendarEvents: vi.fn(),
+  connectGoogleDrive: vi.fn(),
+  signOutAction: vi.fn(),
+}));
+vi.mock("@/modules/auth/components/hard-navigate", () => ({ hardNavigate }));
+
+const sidebar = <Sidebar open onNavigate={() => {}} />;
+
+afterEach(() => {
+  clearTaskDrafts();
+  vi.restoreAllMocks();
+});
+
+describe("Sidebar · đăng xuất trên điện thoại", () => {
+  it("bấm Đăng xuất → gọi action rồi về /login", async () => {
+    vi.mocked(signOutAction).mockResolvedValue(undefined as never);
+    await renderSuspendedInShell(sidebar, { isDemo: false });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith("/login"));
+    expect(signOutAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("còn chữ lưu hỏng → hỏi trước khi xoá phiên; Huỷ thì ở lại, đồng ý thì bỏ chữ rồi đăng xuất", async () => {
+    vi.mocked(signOutAction).mockResolvedValue(undefined as never);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    taskTextDrafts.begin(taskDraftKey("description", "t1"), "chưa lưu")("failed");
+    await renderSuspendedInShell(sidebar, { isDemo: false });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(SIGN_OUT_UNSAVED_QUESTION));
+    expect(signOutAction).not.toHaveBeenCalled();
+    expect(hasUnsavedTaskText()).toBe(true);
+
+    confirm.mockReturnValue(true);
+    let unsavedAtNavigate: boolean | undefined;
+    hardNavigate.mockImplementation(() => (unsavedAtNavigate = hasUnsavedTaskText()));
+    await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith("/login"));
+    expect(unsavedAtNavigate).toBe(false);
+  });
+
+  it("chế độ demo không có nút Đăng xuất", async () => {
+    await renderSuspendedInShell(sidebar, { isDemo: true });
+    await screen.findByText(/Chế độ demo/);
+    expect(screen.queryByRole("button", { name: "Đăng xuất" })).not.toBeInTheDocument();
+  });
+});

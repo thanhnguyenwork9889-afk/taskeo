@@ -7,7 +7,7 @@ import { ScopedDocCount } from "@/modules/docs";
 import { actionErrorPlacement, spaceDeletionImpact, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
-import type { Space } from "@/shared/types/types";
+import type { Space } from "@/shared/types";
 import { usePending } from "@/shared/hooks/use-pending";
 import { control, cx, dangerButton } from "@/shared/components/ui/styles";
 
@@ -34,12 +34,8 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
 
   const confirm = () =>
     void run(async (active) => {
-      // Thứ tự quan trọng: bật cờ **trước** khi gọi xoá, đồng bộ trong cùng click. Demo: store đổi
-      // ngay trong lời gọi (trước `await` đầu tiên) nên React gộp cờ + store vào một lần render.
-      // Configured: provider chờ refetch xong mới trả kết quả, tức không gian đã biến khỏi state
-      // trước khi `await` trả về. Cả hai ca, lần render thấy không gian mất cũng thấy cờ → không
-      // gọi notFound(). Chỉ rời trang sau khi xoá thành công; lỗi thì tắt cờ, hộp thoại còn mở
-      // (provider đã `notify` câu lỗi của API).
+      // Thứ tự quan trọng: bật cờ trước khi gọi xoá, đồng bộ trong cùng click. Demo: store đổi ngay trong lời
+      // gọi (trước `await` đầu tiên) nên React gộp cờ + store vào một lần render.
       setError("");
       onDeletingChange(true);
       const result = await actions.deleteSpace(space.id);
@@ -51,9 +47,6 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
         if (actionErrorPlacement(result)) setError(result.message);
         return;
       }
-      // Thành công: điều hướng + toast **không** phụ thuộc `active()` (T029 · R16). Thực thể biến khỏi
-      // state trước khi `await` trả về nên trang chi tiết (`deleting` bật) đã unmount hộp thoại;
-      // `router` / `notify` lấy từ hook trước `await` nên gọi sau unmount vẫn đúng.
       router.replace("/spaces");
       notify(`Đã xoá không gian “${space.name}”.`);
     });
@@ -71,7 +64,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
             <ScopedDocCount scope={{ kind: "space", spaceId: space.id }} demo={impact.files} /> tài liệu
           </li>
         </ul>
-        {/* T036: xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
+        {/* xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
         {!isDemo && (
           <>
             <p className="text-muted">

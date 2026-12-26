@@ -110,6 +110,7 @@ Quy trình: [07-workflow.md](../07-workflow.md). Mẫu: [_template.md](_template
 | T131 | [Chạy các test case còn lại (tab Test case)](T131-test-case-run.md) | `test/T131-test-case-run` | done | |
 | T132 | [Bỏ bốn chỗ vướng khi dùng hằng ngày](T132-daily-friction.md) | `feat/T132-daily-friction` | done | |
 | T133 | [Chưa có không gian thì không hiện form tạo mới](T133-create-needs-space.md) | `fix/T133-create-needs-space` | done | |
+| T134 | [Dọn code: thư mục route, comment, export thừa, hiệu năng](T134-project-cleanup.md) | `refactor/T134-project-cleanup` | done | |
 
 ## Việc chờ làm (backlog)
 

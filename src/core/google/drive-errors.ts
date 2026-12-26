@@ -1,19 +1,10 @@
 import "server-only";
 
 /**
- * - `not_connected` / `scope_missing`: chưa kết nối / thiếu scope (trạng thái bình thường).
- * - `revoked`: Google từ chối refresh token (`400 invalid_grant`: người dùng gỡ quyền, đổi mật khẩu,
- *   token hết hạn). Đối xử như `not_connected`.
- * - `decrypt_failed`: không giải mã được token đã lưu (`TokenDecryptError` của `crypto.ts`: thường do
- *   `TOKEN_ENCRYPTION_KEY` bị đổi, hoặc dữ liệu hỏng). **Không** silent, **không** coi là
- *   `not_connected` và không xoá token (đặt nhầm khoá sẽ ngắt Google của mọi người dùng); route trả
- *   lỗi như `unknown`, log có thêm `kind` + `hint`.
- * - `aborted`: request bị client bỏ (`RequestAbortedError` của `deadline.ts`). Không phải quá hạn,
- *   không phải lỗi của Google, **không** coi là `not_connected` (không nằm trong `isSilentDriveError`
- *   vì các service đổi nhóm đó thành `not_connected`).
- * - `timeout`, `google` (lỗi gaxios khác), `unknown`.
+ * `not_connected` / `scope_missing` là trạng thái bình thường.
+ * `decrypt_failed` thường do sai TOKEN_ENCRYPTION_KEY: không coi là chưa kết nối, không xoá token, phải log.
  */
-export type DriveErrorKind =
+type DriveErrorKind =
   | "not_connected"
   | "scope_missing"
   | "revoked"
@@ -23,7 +14,7 @@ export type DriveErrorKind =
   | "google"
   | "unknown";
 
-export interface DriveErrorInfo {
+interface DriveErrorInfo {
   kind: DriveErrorKind;
   name: string;
   status?: number;
@@ -54,7 +45,7 @@ function field(value: unknown, key: string): unknown {
 
 /**
  * `response.data.error === "invalid_grant"`: chỉ đọc đúng chuỗi đó rồi so với hằng, không đọc
- * `error_description`, header hay phần khác. Getter ném → `false`.
+ * `error_description`, header hay phần khác.
  */
 function hasInvalidGrantBody(error: object): boolean {
   try {
@@ -70,7 +61,6 @@ function classify(error: unknown): DriveErrorInfo {
   const name = readString(error, "name");
   if (name === "GoogleNotConnectedError") return { kind: "not_connected", name };
   if (name === "GoogleScopeMissingError") return { kind: "scope_missing", name };
-  // Nhận theo name, không import lớp từ crypto.ts (giống GoogleNotConnectedError).
   if (name === "TokenDecryptError") return { kind: "decrypt_failed", name };
 
   const code = readString(error, "code");
@@ -78,9 +68,6 @@ function classify(error: unknown): DriveErrorInfo {
   if (name && TIMEOUT_NAMES.has(name)) return { kind: "timeout", name };
   if (code && TIMEOUT_NAMES.has(code)) return { kind: "timeout", name: code };
 
-  // GaxiosError mang config.headers.Authorization, config.url, response: chỉ kiểm tra
-  // sự có mặt của `config` bằng `in`, chỉ đọc `status` (và với 400, đúng chuỗi
-  // `response.data.error`).
   const rawStatus: unknown = (error as Record<string, unknown>).status;
   const isGaxios =
     GAXIOS_ERROR_SYMBOL in error || (typeof rawStatus === "number" && "config" in error);
@@ -97,11 +84,8 @@ function classify(error: unknown): DriveErrorInfo {
 }
 
 /**
- * Phân loại lỗi khi gọi Drive / Calendar để log ngắn gọn. Chỉ đọc `name`, `code`, `status` và
- * kiểm tra có mặt symbol gaxios / `config`; với lỗi gaxios 400 đọc thêm đúng chuỗi
- * `response.data.error` để so với `"invalid_grant"` (→ `revoked`). Không bao giờ đọc `message`,
- * `config`, header hay phần khác của `response` (có thể chứa token, URL, body). Không bao giờ ném.
- * Cần `reason` thì dùng `driveErrorReason` (chỉ đọc đúng chuỗi đó, lọc theo danh sách cố định).
+ * Phân loại lỗi Drive / Calendar để log. Không đọc message / config / header / response (chứa token, URL,
+ * body); ngoại lệ duy nhất là chuỗi `data.error`.
  */
 export function classifyDriveError(error: unknown): DriveErrorInfo {
   try {
@@ -114,14 +98,11 @@ export function classifyDriveError(error: unknown): DriveErrorInfo {
 /** Gợi ý cố định trong log khi không giải mã được token (không chứa dữ liệu nào của lỗi). */
 const DECRYPT_FAILED_HINT = "Không giải mã được token Google — kiểm tra TOKEN_ENCRYPTION_KEY";
 
-export type DriveErrorLogFields =
+type DriveErrorLogFields =
   | { error: string; status?: number }
   | { error: "TokenDecryptError"; kind: "decrypt_failed"; hint: string };
 
-/**
- * Trường an toàn để log: tên lỗi đã phân loại và mã HTTP nếu có. Riêng `decrypt_failed` thêm
- * `kind` và `hint` cố định để log nói rõ nguyên nhân; các kind khác giữ nguyên hình dạng.
- */
+/** Trường an toàn để log: tên lỗi đã phân loại và mã HTTP nếu có. */
 export function driveErrorLogFields(error: unknown): DriveErrorLogFields {
   const info = classifyDriveError(error);
   if (info.kind === "decrypt_failed") {
@@ -130,23 +111,19 @@ export function driveErrorLogFields(error: unknown): DriveErrorLogFields {
   return info.status === undefined ? { error: info.name } : { error: info.name, status: info.status };
 }
 
-/**
- * Lỗi gaxios 400 `invalid_grant`: refresh token bị Google thu hồi / hết hạn. Hàm thuần, không
- * bao giờ ném; dùng chung luật nhận diện với `classifyDriveError`.
- */
+/** Lỗi gaxios 400 `invalid_grant`: refresh token bị Google thu hồi / hết hạn. */
 export function isInvalidGrantError(error: unknown): boolean {
   return classifyDriveError(error).kind === "revoked";
 }
 
-/** Lỗi do client bỏ request (kể cả khi GaxiosError bọc lại). Hàm thuần, không bao giờ ném. */
+/** Lỗi do client bỏ request (kể cả khi GaxiosError bọc lại). */
 export function isRequestAbortedError(error: unknown): boolean {
   return classifyDriveError(error).kind === "aborted";
 }
 
 /**
- * Chưa kết nối / thiếu scope / token bị thu hồi là trạng thái người dùng cần (lại) kết nối,
- * không log lỗi (sự kiện thu hồi được log một lần ở nơi xoá token). `decrypt_failed` không thuộc
- * nhóm này: đó là lỗi cấu hình / dữ liệu phía server, phải log.
+ * Chưa kết nối / thiếu scope / token bị thu hồi là trạng thái người dùng cần (lại) kết nối, không log lỗi (sự
+ * kiện thu hồi được log một lần ở nơi xoá token).
  */
 export function isSilentDriveError(kind: DriveErrorKind): boolean {
   return kind === "not_connected" || kind === "scope_missing" || kind === "revoked";
@@ -167,7 +144,7 @@ const DRIVE_RATE_LIMIT_REASONS = [
   "sharingRateLimitExceeded",
 ] as const;
 
-export type DriveErrorReason =
+type DriveErrorReason =
   | (typeof DRIVE_PERMISSION_REASONS)[number]
   | (typeof DRIVE_RATE_LIMIT_REASONS)[number]
   | (typeof DRIVE_BAD_REQUEST_REASONS)[number];
@@ -184,11 +161,8 @@ function firstReason(errors: unknown): unknown {
 }
 
 /**
- * Đọc `reason` của lỗi Google API (chỉ với lỗi gaxios), từ `response.data.error.errors[0].reason`,
- * rồi `errors[0].reason`. Chỉ đọc đúng chuỗi `reason`, không đọc `message` / `config` / header.
- * Chỉ trả giá trị nằm trong danh sách cố định (`DriveErrorReason`) nên an toàn để log; reason
- * lạ, thiếu, không phải chuỗi → `undefined`. Lỗi `revoked` (không còn là kind `google`) → `undefined`.
- * Không bao giờ ném.
+ * Đọc `reason` của lỗi Google API (chỉ với lỗi gaxios), từ `response.data.error.errors[0].reason`, rồi
+ * `errors[0].reason`.
  */
 export function driveErrorReason(error: unknown): DriveErrorReason | undefined {
   try {
@@ -210,12 +184,7 @@ export function isDriveRateLimitReason(reason: DriveErrorReason | undefined): bo
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 
-/**
- * Lỗi Google cho biết file không còn dùng được với app: 404, hoặc 403 không phải rate limit / hạn
- * mức. Với scope `drive.file`, 403 còn lại (reason quyền, reason lạ hay không có reason) gần như
- * luôn là file chưa / không còn được cấp cho app. Chỉ áp cho lỗi gaxios (kind `google`); lỗi khác,
- * kể cả đối tượng thường có `status: 404`, → `false`. Không bao giờ ném.
- */
+/** Lỗi Google cho biết file không còn dùng được với app: 404, hoặc 403 không phải rate limit / hạn mức. */
 export function isDriveFileUnavailable(error: unknown): boolean {
   const info = classifyDriveError(error);
   if (info.kind !== "google") return false;

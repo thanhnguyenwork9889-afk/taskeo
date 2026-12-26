@@ -1,19 +1,7 @@
-// Một sự kiện bên trong ô ngày của lưới tuần / tháng (T021 · P11).
-//
-// Thuần trình bày: chỉ nhận `event`, không hook dữ liệu, không đọc đồng hồ. Mọi quyết định
-// (sự kiện nào thuộc ô nào, cắt còn mấy cái) đã nằm ở `modules/calendar/services/calendar-grid.ts`.
-//
-// Vì sao không dùng lại `EventList` của thẻ Tổng quan (quyết định D6): nó là danh sách dọc có
-// cột giờ cố định 44 px, không nhét được vào ô lưới rộng ~50 px trên mobile. Ở đây lấy lại
-// *giọng thị giác* của nó (vạch màu trái + nền `color-mix` nhạt) nhưng gói vào một dòng duy
-// nhất, cỡ chữ nhỏ hơn.
-//
-// Chip có `htmlLink` (URL Google Calendar đã kiểm ở `safeCalendarLink`, T087) là liên kết mở sự kiện trên
-// Google Calendar ở tab mới; không có `htmlLink` (dữ liệu mẫu) thì là `div` thường, không bấm được (đừng cho
-// vào thứ tự tab một thứ không làm gì).
+// Một sự kiện bên trong ô ngày của lưới tuần / tháng.
 
 import { cx } from "@/shared/components/ui/styles";
-import { eventTimeLabel } from "@/shared/utils/calendar-events";
+import { eventTimeLabel } from "@/shared/utils/dates/calendar-events";
 import type { CalendarCellEvent } from "../services/calendar-grid";
 
 interface EventChipProps {
@@ -28,11 +16,8 @@ function chipTooltip(event: CalendarCellEvent): string {
 }
 
 /**
- * Chip một dòng: vạch màu trái theo `event.color`, nền cùng màu pha rất nhạt, nhãn giờ
- * (`eventTimeLabel`) rồi tiêu đề, cắt bằng `truncate`. Toàn bộ nội dung đầy đủ nằm ở `title`.
- *
- * Màu đi qua `style` chứ không qua class: `event.color` là giá trị dữ liệu (bảng
- * `EVENT_COLORS`), Tailwind không sinh được class cho nó lúc build.
+ * Chip một dòng: vạch màu trái theo `event.color`, nền cùng màu pha rất nhạt, nhãn giờ (`eventTimeLabel`) rồi
+ * tiêu đề, cắt bằng `truncate`.
  */
 export function EventChip({ event, size = "cell" }: EventChipProps) {
   const time = eventTimeLabel(event);

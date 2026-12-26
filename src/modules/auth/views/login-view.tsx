@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, FileText, FolderOpen, LayoutGrid } from "lucide-react";
 import { APP_NAME } from "@/core/app";
-import { LoginAuthPanel, LoginAuthPanelFallback, type LoginAuthPanelProps } from "../components/login-auth-panel";
+import { LoginAuthPanel, LoginAuthPanelFallback, type LoginAuthPanelProps } from "../components/login/login-auth-panel";
 
 export function LoginView({ searchParams }: LoginAuthPanelProps) {
   return (

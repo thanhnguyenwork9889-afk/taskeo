@@ -1,9 +1,9 @@
 import "server-only";
 import { connection } from "next/server";
 import { getAuthMode, missingAuthEnvVars } from "@/core/env";
-import type { GoogleConnections } from "@/core/google/granted-scopes";
+import type { GoogleConnections } from "@/core/google/oauth/granted-scopes";
 
-export interface Viewer {
+interface Viewer {
   name: string;
   email: string | null;
   image: string | null;
@@ -59,12 +59,9 @@ export async function getViewer(): Promise<Viewer | null> {
     console.error("Cấu hình đăng nhập không hợp lệ", misconfiguredLogContext());
     return null;
   }
-  // auth() tạo CSRF token bằng crypto.getRandomValues() khi request chưa có cookie CSRF.
-  // Với cacheComponents + partialPrefetching, headers() vẫn có giá trị lúc prerender nên phải
-  // chặn bằng connection() (chỉ xong khi có request thật), nếu không Next báo
-  // blocking-prerender-crypto ở mọi trang dùng layout (app).
+  // Bắt buộc: `auth()` tạo CSRF token bằng `crypto.getRandomValues()`, không chặn prerender trước thì Next báo
+  // blocking-prerender-crypto ở mọi trang dùng layout (workspace).
   await connection();
-  // Import động để chế độ demo không khởi tạo Prisma / Auth.js.
   const { auth } = await import("@/core/auth/auth");
   const session = await auth();
   if (!session?.user) return null;
@@ -82,23 +79,22 @@ export async function getViewer(): Promise<Viewer | null> {
 }
 
 /**
- * Các cờ quyền Google của user trong một truy vấn Account; không có userId thì không truy vấn.
- * Lỗi DB không bị nuốt (giống auth()), để trang báo lỗi thay vì hiện sai trạng thái.
+ * Các cờ quyền Google của user trong một truy vấn Account; không có userId thì không truy vấn. Lỗi DB không
+ * bị nuốt (giống auth()), để trang báo lỗi thay vì hiện sai trạng thái.
  */
 async function readGoogleConnections(userId: string | undefined): Promise<GoogleConnections> {
   if (!userId) return NO_CONNECTIONS;
   // Import động: granted-scopes nạp Prisma, chế độ demo không được khởi tạo nó.
-  const { getGoogleConnections } = await import("@/core/google/granted-scopes");
+  const { getGoogleConnections } = await import("@/core/google/oauth/granted-scopes");
   return getGoogleConnections(userId);
 }
 
-export type ApiUserResult = { ok: true; userId: string } | { ok: false; status: 401 | 503 };
+type ApiUserResult = { ok: true; userId: string } | { ok: false; status: 401 | 503 };
 
 /**
  * Người dùng hiện tại cho API route.
  * - Demo / cấu hình thiếu hoặc sai: 503 (không có DB, không import Auth.js / Prisma).
  * - Đã cấu hình: 401 nếu chưa đăng nhập hoặc phiên thiếu `user.id`.
- * Lỗi từ `auth()` (ví dụ DB hỏng) không bị nuốt, để route trả 500.
  */
 export async function getApiUserId(): Promise<ApiUserResult> {
   const mode = getAuthMode();

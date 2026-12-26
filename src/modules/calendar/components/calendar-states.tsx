@@ -2,33 +2,24 @@
 
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { CalendarConnectPrompt } from "@/modules/auth";
-import type { CalendarView } from "@/shared/utils/calendar-window";
+import type { CalendarView } from "@/shared/utils/dates/calendar-window";
 import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import { card, cx, secondaryButton } from "@/shared/components/ui/styles";
 import { calendarErrorInfo } from "../services/calendar-events-state";
 import { CELL_MIN_HEIGHT } from "./day-cell";
 import { WeekdayHeader } from "./week-grid";
 
-// Các trạng thái phụ của lưới trang Lịch (T021 · P12): khung chờ, lỗi + Thử lại, cửa sổ trống,
-// lời mời cấp quyền Calendar. Khuôn `modules/dashboard/components/today-calendar-states.tsx`.
-//
-// Mỗi khối tự mang khung (`card`) vì ở trang Lịch chúng đứng thay cả lưới, khác thẻ Tổng quan
-// (ở đó khung do thẻ chứa quyết định).
+// Các trạng thái phụ của lưới trang Lịch: khung chờ, lỗi + Thử lại, cửa sổ trống, lời mời cấp quyền Calendar.
 
-/** Số ô khung chờ: khớp số ô `calendarCells` trả về (tuần 7, tháng 6×7 cố định — quyết định D4). */
+/** Số ô khung chờ: khớp số ô `calendarCells` trả về (tuần 7, tháng 6×7 cố định). */
 const SKELETON_CELLS = { week: 7, month: 42 } as const;
 
 /** Khối chữ giữa thẻ (lỗi / lời mời), cao bằng khoảng một lưới tuần để trang không co lại. */
 const blockCard = cx(card, "flex min-h-[18rem] flex-col items-center justify-center p-5 text-center");
 
 /**
- * Khung chờ lưới: dùng lại hàng nhãn thứ thật (`WeekdayHeader`) rồi vẽ các ô xám cùng chiều cao
- * ô thật (`CELL_MIN_HEIGHT` của `day-cell.tsx`, một hằng duy nhất nên lưới không giật chiều cao
- * lúc dữ liệu về). Không dùng `CalendarGridFrame` vì nó cần `cells` — lúc này chưa biết sự kiện
- * nhưng cửa sổ thì đã biết, nên số ô là số thật của cách xem.
- *
- * Hàng nhãn thứ ở đây là `decorative`: cả vùng đã có `role="status"` + `aria-label`, nếu hàng
- * nhãn còn đọc được thì trình đọc màn hình đọc thêm "Thứ Hai…Chủ nhật" mỗi lần khung chờ hiện.
+ * Khung chờ lưới: dùng lại hàng nhãn thứ thật (`WeekdayHeader`) rồi vẽ các ô xám cùng chiều cao ô thật
+ * (`CELL_MIN_HEIGHT` của `day-cell.tsx`, một hằng duy nhất nên lưới không giật chiều cao lúc dữ liệu về).
  */
 export function CalendarGridSkeleton({ view }: { view: CalendarView }) {
   if (view === "day") return <DaySkeleton />;
@@ -47,7 +38,7 @@ export function CalendarGridSkeleton({ view }: { view: CalendarView }) {
   );
 }
 
-/** Khung chờ cách xem theo ngày (T087): một thẻ với vài dòng xám, không có hàng nhãn thứ. */
+/** Khung chờ cách xem theo ngày: một thẻ với vài dòng xám, không có hàng nhãn thứ. */
 function DaySkeleton() {
   return (
     <div role="status" aria-label={`Đang tải lịch ${CALENDAR_VIEW_LABEL.day.toLowerCase()}`} className={cx(card, "space-y-3 p-5")}>
@@ -85,12 +76,7 @@ export function CalendarRangeError({ onRetry, retrying, error }: CalendarRangeEr
   );
 }
 
-/**
- * Câu cho cửa sổ không có sự kiện nào; đứng **dưới lưới rỗng**, không thay lưới.
- *
- * Ở lại đây, không về `shared/constants/labels.ts`: đây là câu văn của riêng một trạng thái trên trang
- * Lịch, không phải nhãn của giá trị `CalendarView` (nhãn đó là `CALENDAR_VIEW_LABEL`).
- */
+/** Câu cho cửa sổ không có sự kiện nào; đứng dưới lưới rỗng, không thay lưới. */
 type GridView = Exclude<CalendarView, "day">;
 
 const EMPTY_WINDOW_MESSAGE: Record<GridView, string> = {
@@ -98,12 +84,7 @@ const EMPTY_WINDOW_MESSAGE: Record<GridView, string> = {
   month: "Không có sự kiện nào trong tháng này.",
 };
 
-/**
- * Cửa sổ trống. Quyết định: **vẫn vẽ lưới** (mọi ô rỗng) và chỉ thêm một dòng chữ nhẹ bên dưới,
- * chứ không thay lưới bằng một khối chữ — lưới rỗng tự là thông tin (người dùng thấy đang ở
- * đúng tuần / tháng nào, ô nào là hôm nay) và chiều cao trang không nhảy khi cửa sổ có sự kiện
- * trở lại. Đây chỉ là phần chữ; lưới do `calendar-view.tsx` vẽ như trạng thái `"list"`.
- */
+/** Cửa sổ trống. */
 export function CalendarEmptyNote({ view }: { view: GridView }) {
   return <p className="text-xs text-muted">{EMPTY_WINDOW_MESSAGE[view]}</p>;
 }

@@ -1,10 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Test khói cho hạ tầng test component (T024 · P1). Không kiểm code nghiệp vụ nào — chỉ chứng minh
-// bốn thứ mà mọi `*.test.tsx` sau này dựa vào, để khi một trong chúng vỡ thì lỗi chỉ về đúng đây
-// chứ không hiện ra dưới dạng một test component nào đó đỏ vì lý do khó hiểu.
-
 function Greeting({ name }: { name: string }) {
   return (
     <section>
@@ -14,7 +10,6 @@ function Greeting({ name }: { name: string }) {
   );
 }
 
-/** Ca `cleanup()` chỉ có nghĩa khi ca render ngay trước nó vừa chạy; biến này canh đúng điều đó. */
 let renderedInPreviousTest = false;
 
 describe("hạ tầng test jsdom", () => {
@@ -31,15 +26,12 @@ describe("hạ tầng test jsdom", () => {
     expect(screen.getByRole("button", { name: "Bấm vào đây" })).toBeEnabled();
     expect(screen.queryByText("Xin chào Ai Đó")).not.toBeInTheDocument();
 
-    // Gieo cho ca `cleanup()` ngay dưới, và cho nó biết là ca này **đã** chạy.
     renderedInPreviousTest = true;
   });
 
   it("cleanup() của setup tháo cây DOM giữa các test", () => {
-    // ⚠️ Ca này **cố ý phụ thuộc ca ngay trên**: chỉ `afterEach` mới quan sát được `cleanup()`, nên
-    // một test đơn lẻ không tự kiểm được. Cái chốt là `renderedInPreviousTest`: chạy riêng ca này
-    // (`vitest run -t "cleanup"` lúc ca trên bị lọc mất) thì nó **đỏ** ở khẳng định đầu, thay vì
-    // xanh rỗng trên một DOM chưa bao giờ render (review R4).
+    // ⚠️ Ca này cố ý phụ thuộc ca ngay trên: chỉ `afterEach` mới quan sát được `cleanup()`, nên một test đơn
+    // lẻ không tự kiểm được.
     expect(renderedInPreviousTest).toBe(true);
 
     expect(screen.queryByRole("button", { name: "Bấm vào đây" })).not.toBeInTheDocument();
@@ -57,9 +49,6 @@ describe("hạ tầng test jsdom", () => {
   });
 });
 
-// Ca dưới đây là **tự kiểm hạ tầng**, không tính vào vùng phủ của repo: nó chứng minh `vi.stubGlobal`
-// + `Response` của jsdom hoạt động như các file test khác đang giả định, chứ không chặn đột biến nào
-// trong `src/` (xoá nó đi thì chỉ mất một lời giải thích, không mất lớp chắn nào).
 describe("vi.stubGlobal với fetch (tự kiểm hạ tầng)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

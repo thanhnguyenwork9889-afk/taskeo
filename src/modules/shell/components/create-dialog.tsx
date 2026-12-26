@@ -7,9 +7,9 @@ import { SpaceStylePicker, type SpaceStyle } from "@/shared/components/ui/space-
 import { DEFAULT_SPACE_ICON, PRIORITIES, PRIORITY_LABEL, SPACE_PALETTE } from "@/shared/constants/labels";
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePending } from "@/shared/hooks/use-pending";
-import type { DocKind, Priority, Project, Space } from "@/shared/types/types";
-import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates";
-import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas/validation";
+import type { DocKind, Priority, Project, Space } from "@/shared/types";
+import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates/dates";
+import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas";
 import {
   type WorkspaceActionResult,
   type WorkspaceActions,
@@ -95,9 +95,8 @@ interface StoreCreateDialogProps {
 }
 
 /**
- * Tài liệu: demo → form store; configured → `DriveCreateDocDialog` (tạo file Drive thật, T017).
- * Gắn file: demo → không hiện gì (demo dùng `AttachDriveDialog` trong features); configured → `DriveAttachDocDialog` (T018).
- * `useViewer()` có thể suspend mà `AppShell` render hộp thoại ngoài <Suspense>, nên hai nhánh này tự bọc.
+ * Tài liệu: demo → form store; configured → `DriveCreateDocDialog`. `useViewer()` có thể suspend mà
+ * `AppShell` render hộp thoại ngoài <Suspense>, nên hai nhánh này tự bọc.
  */
 export function CreateDialog({ request, onClose }: CreateDialogProps) {
   if (request.kind === "doc") {
@@ -173,10 +172,7 @@ function useCreateSubmit(kind: StoreKind, values: CreateFormValues, { pending, r
   return { submit, error, clearNameError };
 }
 
-/**
- * Chưa có không gian nào thì chỉ loại "space" có form; loại khác hiện lời mời tạo không gian (T133).
- * Hai trạng thái chung một `Modal`: không gian xuất hiện khi đang mở thì vẫn trả focus đúng nút mở.
- */
+/** Chưa có không gian nào thì chỉ loại "space" có form; loại khác hiện lời mời tạo không gian. */
 function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
   const { spaces } = useWorkspace();
   const submission = usePending();
@@ -198,15 +194,11 @@ interface StoreCreateFormProps extends StoreCreateDialogProps {
 }
 
 /**
- * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Chờ kết quả: chỉ đóng
- * và điều hướng khi thành công. Lỗi API thì provider đã `notify`, form giữ nguyên; tại chỗ chỉ hiện
- * 409 trùng tên (dưới ô Tên), lỗi trước khi gửi (`actionErrorPlacement`) và lỗi của `createPlanFor`
- * (tên trống / trùng dưới ô Tên). Sửa ô Tên hoặc đổi không gian thì lỗi của ô đó tắt. Đang gửi thì Hủy / Esc /
- * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
+ * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Sửa ô Tên hoặc đổi không gian
+ * thì lỗi của ô đó tắt.
  */
 function StoreCreateForm({ request, submission, onClose }: StoreCreateFormProps) {
   const { spaces, projects } = useWorkspace();
-  // Ghi chú "Chế độ demo: …" chỉ đúng khi đang ghi vào store trình duyệt (demo).
   const { demoFiles: isDemoStore } = useWorkspaceCapabilities();
   const form = useCreateForm(request, spaces, projects);
   const { values } = form;
@@ -339,7 +331,7 @@ interface TaskFieldsProps {
   onPriorityChange: (value: Priority) => void;
 }
 
-/** Hạn chót (không bắt buộc) và ưu tiên của công việc mới. Ngày gõ dở / ngoài khoảng năm: trình duyệt chặn gửi form. */
+/** Hạn chót (không bắt buộc) và ưu tiên của công việc mới. */
 function TaskFields({ dueDate, onDueDateChange, priority, onPriorityChange }: TaskFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-3">

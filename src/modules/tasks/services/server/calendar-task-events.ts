@@ -1,18 +1,7 @@
 import "server-only";
 
-// Ghi sự kiện hạn chót công việc lên lịch `primary` (T030). Scope `calendar.events` — xin thêm theo
-// từng bước qua `connectGoogleCalendarEvents`; đọc lịch vẫn ở `calendar-events.ts` (`calendar.readonly`).
-//
-// Cùng khuôn `calendar-events.ts`: `./client` và `googleapis` chỉ được import động trong
-// `defaultDeps.getCalendar`, sau khi đã thấy scope `calendar.events`, nên user chưa cấp quyền ghi lịch
-// không bao giờ kéo theo `googleapis`. Chỉ import **kiểu** từ `googleapis` (bị xoá lúc compile).
-//
-// Id sự kiện (T031 R1): suy ra **xác định** từ `(userId, taskId)` (SHA-256 → 16 byte đầu → base32hex
-// 26 ký tự), không ngẫu nhiên. Nhờ vậy một insert đã tới Google nhưng phản hồi quá hạn, người dùng
-// bấm lại → lần sau gặp đúng id đó (patch-khôi phục / 409) thay vì tạo sự kiện thứ hai.
-//
-// Log: đúng một dòng `{ userId, op, error, status }` mỗi lần thất bại. Tuyệt đối không log body
-// (tiêu đề công việc là dữ liệu người dùng), id sự kiện, `message` / `config` của lỗi hay token.
+// Id sự kiện suy ra xác định từ (userId, taskId) nên gọi lại sau khi quá hạn không tạo sự kiện trùng.
+// Không log tiêu đề công việc, id sự kiện, message / config của lỗi hay token.
 import { createHash } from "node:crypto";
 
 import type { calendar_v3 } from "googleapis";
@@ -21,12 +10,12 @@ import {
   CALENDAR_EVENT_ID_BYTES,
   calendarEventIdFromBytes,
   type TaskCalendarEventBody,
-} from "../calendar-task-event";
+} from "../calendar/calendar-task-event";
 
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
-import { hasGoogleScope } from "@/core/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { hasGoogleScope } from "@/core/google/oauth/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/oauth/scopes";
 
 /** Hạn tổng cho cả chuỗi kiểm scope → lấy client → (patch → patch-khôi phục → insert → patch-khôi phục). */
 export const CALENDAR_WRITE_TOTAL_TIMEOUT_MS = 10_000;
@@ -75,11 +64,11 @@ export interface CalendarTaskEventsClient {
 export interface CalendarTaskEventsDeps {
   /** User đã cấp scope `calendar.events` chưa. */
   hasCalendarEventsScope(userId: string): Promise<boolean>;
-  /** Client Calendar v3 theo user. Có thể ném `GoogleNotConnectedError`. */
+  /** Client Calendar v3 theo user. */
   getCalendar(userId: string): Promise<CalendarTaskEventsClient>;
   /**
-   * Byte cho id sự kiện của công việc (`CALENDAR_EVENT_ID_BYTES` byte). Phải **xác định** theo
-   * `(userId, taskId)`: cùng cặp → cùng byte, để lần gọi lại gặp đúng sự kiện đã tạo.
+   * Byte cho id sự kiện của công việc (`CALENDAR_EVENT_ID_BYTES` byte). Phải xác định theo `(userId,
+   * taskId)`: cùng cặp → cùng byte, để lần gọi lại gặp đúng sự kiện đã tạo.
    */
   eventIdBytes(userId: string, taskId: string): Uint8Array;
   /** Ghi đè `CALENDAR_WRITE_TOTAL_TIMEOUT_MS` (dùng cho test). */
@@ -89,10 +78,9 @@ export interface CalendarTaskEventsDeps {
 export const defaultDeps: CalendarTaskEventsDeps = {
   hasCalendarEventsScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.calendarEvents),
   async getCalendar(userId) {
-    const { getGoogleAuth } = await import("@/core/google/client");
+    const { getGoogleAuth } = await import("@/core/google/oauth/client");
     const auth = await getGoogleAuth(userId);
     const { google } = await import("googleapis");
-    // retry: false — không để gaxios tự thử lại làm request treo quá hạn tổng.
     return google.calendar({ version: "v3", auth, timeout: CALENDAR_WRITE_REQUEST_TIMEOUT_MS, retry: false });
   },
   eventIdBytes: (userId, taskId) =>
@@ -134,12 +122,7 @@ function hasStatus(error: unknown, statuses: ReadonlySet<number>): boolean {
   return info.kind === "google" && info.status !== undefined && statuses.has(info.status);
 }
 
-/**
- * Khung chung: kiểm scope → `getCalendar` → `work`, tất cả trong một hạn tổng; không bao giờ ném.
- * Chưa có scope → `not_connected` mà không gọi `getCalendar` (không nạp `googleapis`).
- * Lỗi "cần kết nối lại" (chưa kết nối / thiếu scope / token bị thu hồi) → `not_connected`, không log.
- * Lỗi khác / quá hạn → `error`, log đúng một dòng an toàn.
- */
+/** Khung chung: kiểm scope → `getCalendar` → `work`, tất cả trong một hạn tổng; không bao giờ ném. */
 async function runCalendarWrite<T>(
   userId: string,
   op: CalendarWriteOp,
@@ -192,8 +175,8 @@ async function sendPatch(
 }
 
 /**
- * Patch đồng bộ: **không** gửi `status`, nên sự kiện người dùng đã tự xoá trên Google (`cancelled`)
- * vẫn là `"gone"` — đổi tên công việc không được hồi sinh nó.
+ * Patch đồng bộ: không gửi `status`, nên sự kiện người dùng đã tự xoá trên Google (`cancelled`) vẫn là
+ * `"gone"` — đổi tên công việc không được hồi sinh nó.
  */
 function patchEvent(
   calendar: CalendarTaskEventsClient,
@@ -205,8 +188,8 @@ function patchEvent(
 }
 
 /**
- * Patch-khôi phục: gửi `status: "confirmed"` để đưa sự kiện đã huỷ của chính công việc này về lại
- * lịch và cập nhật body. Chỉ dùng với id xác định, khi người dùng chủ động bật lịch.
+ * Patch-khôi phục: gửi `status: "confirmed"` để đưa sự kiện đã huỷ của chính công việc này về lại lịch và cập
+ * nhật body.
  */
 function restoreEvent(
   calendar: CalendarTaskEventsClient,
@@ -249,9 +232,8 @@ function taskEventId(userId: string, body: Readonly<TaskCalendarEventBody>, deps
 }
 
 /**
- * Bảo đảm sự kiện với id xác định `eventId` tồn tại, đang hiện và mang `body`:
- * patch-khôi phục → (mất) insert → (409: lần gọi trước đã tạo / request song song) patch-khôi phục
- * thêm đúng một lần. Vẫn không được → ném `CalendarEventRestoreError`. Lỗi khác ném ra.
+ * Bảo đảm sự kiện với id xác định `eventId` tồn tại, đang hiện và mang `body`: patch-khôi phục → (mất) insert
+ * → (409: lần gọi trước đã tạo / request song song) patch-khôi phục thêm đúng một lần.
  */
 async function restoreOrInsertEvent(
   calendar: CalendarTaskEventsClient,
@@ -269,18 +251,13 @@ async function restoreOrInsertEvent(
 
 /**
  * Tạo hoặc cập nhật sự kiện cả ngày của công việc trên lịch `primary`.
- *
- * - Có `existingEventId` (khác id xác định, vd. id ngẫu nhiên thời T030) → `events.patch` id đó,
- *   không gửi `status`; được → trả id đó. Đã mất (404 / 410 / `cancelled`) → sang bước dưới.
- * - Với id xác định D = id từ `(userId, taskId)` (xem `restoreOrInsertEvent`): patch-khôi phục D
- *   (`status: "confirmed"`); mất → `events.insert` với id D; insert 409 → patch-khôi phục D thêm
- *   một lần, vẫn không được → `error`. Trả D. Bấm lại sau một insert quá hạn nhưng đã tới Google
- *   gặp lại đúng D, không tạo sự kiện thứ hai.
- * - Mọi request nằm chung **một** hạn tổng `CALENDAR_WRITE_TOTAL_TIMEOUT_MS`.
+ * - Có `eventId` đã lưu → patch sự kiện đó. Đã mất (404 / 410 / `cancelled`) → sang bước dưới.
+ * - Với id xác định D = id từ `(userId, taskId)` (xem `restoreOrInsertEvent`): patch-khôi phục D (`status:
+ *   "confirmed"`); mất → `events.insert` với id D; insert 409 → patch-khôi phục D thêm một lần, vẫn không
+ *   được → `error`.
+ * - Mọi request nằm chung một hạn tổng `CALENDAR_WRITE_TOTAL_TIMEOUT_MS`.
  * - Chưa có scope `calendar.events` / chưa kết nối / token bị thu hồi → `not_connected`, không log.
  * - Lỗi khác hoặc quá hạn → `error`, log một dòng `{ userId, op, error, status }`.
- *
- * Không bao giờ ném. Không đổi `body`.
  */
 export async function upsertTaskCalendarEvent(
   userId: string,
@@ -290,7 +267,6 @@ export async function upsertTaskCalendarEvent(
 ): Promise<UpsertTaskCalendarEventResult> {
   return runCalendarWrite(userId, "upsert", deps, async (calendar, signal) => {
     const eventId = taskEventId(userId, body, deps);
-    // existingEventId === D: bỏ qua patch thường, đi thẳng patch-khôi phục (không patch D hai lần).
     if (existingEventId !== null && existingEventId !== eventId) {
       if ((await patchEvent(calendar, existingEventId, body, signal)) === "ok") {
         return { kind: "ok", eventId: existingEventId } as const;
@@ -302,11 +278,7 @@ export async function upsertTaskCalendarEvent(
   });
 }
 
-/**
- * Cập nhật sự kiện đã có (đổi tên / hạn chót). Không gửi `status`: 404 / 410 / `cancelled` → `gone`
- * (không tạo lại, không khôi phục sự kiện người dùng đã tự xoá trên Google).
- * Cùng bất biến với `upsertTaskCalendarEvent`. Không bao giờ ném.
- */
+/** Cập nhật sự kiện đã có (đổi tên / hạn chót). Không bao giờ ném. */
 export async function patchTaskCalendarEvent(
   userId: string,
   eventId: string,
@@ -318,10 +290,7 @@ export async function patchTaskCalendarEvent(
   }));
 }
 
-/**
- * Xoá sự kiện của công việc. 404 / 410 → `gone` (đã mất từ trước).
- * Cùng bất biến với `upsertTaskCalendarEvent`. Không bao giờ ném.
- */
+/** Xoá sự kiện của công việc. 404 / 410 → `gone` (đã mất từ trước). Không bao giờ ném. */
 export async function deleteTaskCalendarEvent(
   userId: string,
   eventId: string,

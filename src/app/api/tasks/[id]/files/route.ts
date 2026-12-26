@@ -1,8 +1,8 @@
 import { connection } from "next/server";
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/google/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task-codes";
-import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types/types";
-import { attachTaskFileInputSchema } from "@/shared/schemas/validation";
+import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types";
+import { attachTaskFileInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -18,9 +18,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/tasks/services/server/task-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// code Google phía server.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 interface TaskFilesRouteContext {
   params: Promise<{ id: string }>;
@@ -38,13 +37,11 @@ function notFound(): Response {
 }
 
 /**
- * GET /api/tasks/[id]/files
- * → 200 { data: { files: TaskFileItem[] }, error: null } (mới gắn nhất trước; chỉ đọc DB, không gọi
- *   Google, không cần Drive đã kết nối)
- * | 401 | 404 công việc không có / của người khác / id sai | 503.
+ * GET /api/tasks/[id]/files → 200 { data: { files: TaskFileItem[] }, error: null } (mới gắn nhất trước; chỉ
+ * đọc DB, không gọi Google, không cần Drive đã kết nối) | 401 | 404 công việc không có / của người khác / id
+ * sai | 503.
  */
 export async function GET(_request: Request, { params }: TaskFilesRouteContext): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -64,16 +61,12 @@ export async function GET(_request: Request, { params }: TaskFilesRouteContext):
 }
 
 /**
- * POST /api/tasks/[id]/files { driveFileId }
- * → 201 { data: { file: TaskFileItem }, error: null } (lối tắt được quy về file đích; id, tên và
- *   mimeType lưu theo Drive, không theo client)
- * | 400 JSON hỏng / body sai / khoá lạ | 401
- * | 403 error.code = "drive_not_connected"
- * | 404 công việc không có / của người khác / id sai, không có code
- * | 404 error.code = "invalid_target" (file không đọc được bằng Taskeo, đã vào thùng rác, hoặc không
- *   phải Docs / Sheets / Slides)
- * | 409 error.code = "already_attached" | 409 error.code = "too_many_files" (đã có
- *   `MAX_FILES_PER_TASK` file) | 502 Google lỗi / quá hạn | 503.
+ * POST /api/tasks/[id]/files { driveFileId } → 201 { data: { file: TaskFileItem }, error: null } (lối tắt
+ * được quy về file đích; id, tên và mimeType lưu theo Drive, không theo client) | 400 JSON hỏng / body sai /
+ * khoá lạ | 401 | 403 error.code = "drive_not_connected" | 404 công việc không có / của người khác / id sai,
+ * không có code | 404 error.code = "invalid_target" (file không đọc được bằng Taskeo, đã vào thùng rác, hoặc
+ * không phải Docs / Sheets / Slides) | 409 error.code = "already_attached" | 409 error.code =
+ * "too_many_files" (đã có `MAX_FILES_PER_TASK` file) | 502 Google lỗi / quá hạn | 503.
  */
 export async function POST(request: Request, { params }: TaskFilesRouteContext): Promise<Response> {
   try {

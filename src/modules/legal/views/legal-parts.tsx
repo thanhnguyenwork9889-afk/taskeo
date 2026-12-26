@@ -1,5 +1,4 @@
-// Phần trình bày và email liên hệ dùng chung cho các trang pháp lý công khai. Được prerender tĩnh:
-// không đọc cookie, header, biến chế độ đăng nhập hay đồng hồ.
+// Phần trình bày và email liên hệ dùng chung cho các trang pháp lý công khai.
 import type { ReactNode } from "react";
 import Link from "next/link";
 

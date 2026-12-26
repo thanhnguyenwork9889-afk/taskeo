@@ -3,17 +3,17 @@ import "server-only";
 import { errorCodeOf, matching, NAME_PATTERN } from "@/shared/utils/error-fields";
 
 /**
- * Tóm tắt lỗi để ghi log: chỉ tên / mã lỗi và vị trí trong code. Không bao giờ lấy `message`,
- * `meta` hay `cause` thô, vì chúng có thể lặp lại nội dung người dùng và thông tin tài khoản.
+ * Tóm tắt lỗi để log: chỉ tên / mã lỗi và vị trí trong code. Không bao giờ lấy message / meta / cause thô: có
+ * thể chứa nội dung người dùng và thông tin tài khoản.
  */
-export interface ErrorSummary {
+interface ErrorSummary {
   name: string;
   code?: string;
   type?: string;
   frames: string[];
 }
 
-export interface AuthErrorSummary {
+interface AuthErrorSummary {
   type: string;
   cause?: ErrorSummary;
 }
@@ -24,11 +24,7 @@ const HEADER_PREFIX_PATTERN = /^[\w$.]+(?: \[\w+\])?: /;
 /** Cả dòng tiêu đề khi message rỗng: không được còn chữ nào sau tên lỗi. */
 const EMPTY_HEADER_PATTERN = /^[\w$.]+(?: \[\w+\])?(?:: )?$/;
 
-/**
- * Phần stack nằm sau dòng tiêu đề; `null` khi không xác định chắc được message kết thúc ở đâu.
- * Giới hạn còn lại: stack đã đọc rồi message bị cắt ngắn đúng ở cuối một dòng thì không phát hiện
- * được, các dòng sau của message cũ có dạng `at …:dòng:cột` sẽ lọt vào frames.
- */
+/** Phần stack nằm sau dòng tiêu đề; `null` khi không xác định chắc được message kết thúc ở đâu. */
 function stackAfterMessage(stack: string, message: string): string | null {
   if (message === "") {
     const headerEnd = stack.indexOf("\n");
@@ -70,11 +66,7 @@ function originalError(error: Error): Error | undefined {
   return err instanceof Error ? err : undefined;
 }
 
-/**
- * Lỗi Auth.js: loại lỗi + tóm tắt lỗi gốc, không lấy frame của chính AuthError. Lỗi thô (không có
- * `type` lẫn `cause.err`, vd `TypeError` từ catch chung của `Auth()`) được tóm tắt vào `cause`.
- * Nhận diện theo hình dạng, không import `next-auth` / `@auth/core`.
- */
+/** Lỗi Auth.js: loại lỗi + tóm tắt lỗi gốc, không lấy frame của chính AuthError. */
 export function summarizeAuthError(error: Error): AuthErrorSummary {
   const authType = errorType(error);
   const original = originalError(error);

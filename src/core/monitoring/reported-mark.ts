@@ -1,7 +1,4 @@
-/**
- * Đánh dấu lỗi app đã tự báo, để không gửi Sentry lần nữa (T062). Đánh dấu ngay trên object vì
- * instrumentation có thể nằm ở bundle khác nơi đánh dấu. Không `server-only`: chạy cả ở Edge.
- */
+/** Đánh dấu lỗi app đã tự báo, để không gửi Sentry lần nữa. */
 const REPORTED = Symbol.for("taskeo.error-reported");
 
 export function markReported(error: unknown): void {

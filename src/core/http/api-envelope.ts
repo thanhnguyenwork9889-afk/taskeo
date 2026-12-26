@@ -1,12 +1,5 @@
-// Lớp gọi API dùng chung của `components/layout`: gửi request, đọc envelope `{ data, error }`,
-// lỗi có `status` / `code`, predicate `retry` của TanStack Query. Tách ra từ `create-doc-api.ts`
-// (T017) khi hộp thoại tìm kiếm T023 cần đúng lớp này — `create-doc-api.ts` re-export dưới tên cũ
-// nên T017 / T018 không phải sửa gì. Ở đây không có gì biết về nghiệp vụ của một hộp thoại cụ thể.
-//
-// Tên lớp là `ApiEnvelopeError`, **không** `ApiRequestError`: `modules/docs/services/drive-files-api.ts`
-// đã có một lớp khác mang đúng tên đó (`components/layout` không được import `features/` nên hai
-// lớp buộc phải rời nhau). Hai lớp rời nhau mà trùng tên là bẫy: `instanceof` bắt chéo luôn
-// `false` mà không báo gì. Lỗi đi qua `requestJson` thì bắt bằng lớp của file này.
+// Lớp gọi API dùng chung của `components/layout`: gửi request, đọc envelope `{ data, error }`, lỗi có
+// `status` / `code`, predicate `retry` của TanStack Query.
 
 import {
   API_READ_TIMEOUT_MESSAGE,
@@ -30,8 +23,6 @@ export class ApiEnvelopeError extends Error {
 
   constructor(message: string, status: number, code?: string) {
     super(message);
-    // `name` giữ nguyên chuỗi của T017: nó đã đi vào test của hộp thoại tạo tài liệu / gắn tài liệu
-    // và có thể xuất hiện trong log. Đổi chuỗi này là việc dọn riêng, không thuộc T023.
     this.name = "CreateDocRequestError";
     this.status = status;
     this.code = code;
@@ -50,7 +41,7 @@ function errorFromBody(body: unknown, status: number): ApiEnvelopeError {
   return new ApiEnvelopeError(message, status, code);
 }
 
-/** Đọc JSON; JSON hỏng → `{ ok: false }`. Bị huỷ giữa chừng → ném lại lý do huỷ để TanStack nhận ra. */
+/** Đọc JSON; JSON hỏng → `{ ok: false }`. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok: true; value: unknown } | { ok: false }> {
   try {
     return { ok: true, value: await response.json() };
@@ -60,7 +51,7 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<{ ok:
   }
 }
 
-export interface RequestTimeoutOptions {
+interface RequestTimeoutOptions {
   timeoutMs: number;
   /** Câu của lỗi quá hạn. */
   message: string;
@@ -68,12 +59,7 @@ export interface RequestTimeoutOptions {
   signal?: AbortSignal;
 }
 
-/**
- * Chạy `run` (gồm cả `fetch` lẫn đọc body) với hạn chờ `timeoutMs`; `run` phải dừng theo signal nhận được.
- * Quá hạn → `ApiEnvelopeError(message, 0, API_TIMEOUT_CODE)`; `signal` ngoài abort trước → giữ nguyên lỗi abort
- * mà `run` ném (`fetch` ném đúng `signal.reason`).
- * Dùng `setTimeout` (không phải `AbortSignal.timeout`) để dọn được hẹn giờ và giả lập được trong test.
- */
+/** Chạy `run` (gồm cả `fetch` lẫn đọc body) với hạn chờ `timeoutMs`; `run` phải dừng theo signal nhận được. */
 export async function withRequestTimeout<T>(
   run: (signal: AbortSignal) => Promise<T>,
   { timeoutMs, message, signal }: RequestTimeoutOptions,
@@ -109,8 +95,7 @@ function defaultTimeoutFor(method: string | undefined): { timeoutMs: number; mes
 
 /**
  * Gửi request, đọc envelope `{ data, error }`; mã không OK / JSON hỏng / `parse` trả `null` →
- * `ApiEnvelopeError` (status, `error.code` nếu có). Luôn gửi `Accept: application/json`.
- * Có hạn chờ theo method (`options.timeoutMs` ghi đè) → xem `withRequestTimeout`.
+ * `ApiEnvelopeError` (status, `error.code` nếu có).
  */
 export async function requestJson<T>(
   url: string,

@@ -6,26 +6,27 @@ import { FileText, Plus } from "lucide-react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind } from "@/shared/types";
 import { APP_NAME } from "@/core/app";
+import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
-import { AttachDriveButton } from "../components/attach-drive-button";
-import { docsPageTitle, parseDocKindParam } from "../services/docs-params";
-import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/drive-files-states";
-import { driveFileSubtitle } from "../services/drive-files-state";
-import { FileRow } from "../components/file-row";
-import { useDriveFilePages } from "../hooks/use-drive-files";
+import { AttachDriveButton } from "../components/attach/attach-drive-button";
+import { docsPageTitle, parseDocKindParam } from "../services/files/docs-params";
+import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/files/drive-files-states";
+import { driveFileSubtitle } from "../services/files/drive-files-state";
+import { FileRow } from "../components/files/file-row";
+import { useDriveFilePages } from "../hooks/files/use-drive-files";
 
-/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm" (T084). */
+/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
 const DOCS_LIMIT = 100;
 const SKELETON_ROWS = 5;
 const listCard = cx(card, "px-5 pb-3 pt-2");
 
 export function DocsView() {
   const { openCreate } = useUI();
-  // getAll (không phải get): `generateMetadata` phía server thấy cả mảng khi `?type=doc&type=sheet`,
-  // nên client cũng phải đưa cả mảng vào parser để <title> không lệch <h1>.
+  // getAll (không phải get): `generateMetadata` phía server thấy cả mảng khi `?type=doc&type=sheet`, nên
+  // client cũng phải đưa cả mảng vào parser để <title> không lệch <h1>.
   const kind = parseDocKindParam(useSearchParams().getAll("type"));
   const title = docsPageTitle(kind);
   const create = () => openCreate({ kind: "doc", docKind: kind ?? undefined });
@@ -70,6 +71,8 @@ function DocsBody({ kind, onCreate }: { kind: DocKind | null; onCreate: () => vo
 function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () => void }) {
   const { files, spaces, projects } = useWorkspace();
   const { query } = useUI();
+  const spaceById = indexById(spaces);
+  const projectById = indexById(projects);
   const visible = [...files]
     .filter((f) => (!kind || f.kind === kind) && matchesQuery(query, f.name))
     .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
@@ -87,8 +90,8 @@ function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () =
   return (
     <section className={listCard}>
       {visible.map((file) => {
-        const project = projects.find((p) => p.id === file.projectId)?.name;
-        const space = spaces.find((s) => s.id === file.spaceId)?.name;
+        const project = projectById.get(file.projectId ?? "")?.name;
+        const space = spaceById.get(file.spaceId ?? "")?.name;
         return <FileRow key={file.id} file={file} subtitle={[project, space].filter(Boolean).join(" · ")} demo />;
       })}
     </section>

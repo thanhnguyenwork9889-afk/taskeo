@@ -1,12 +1,12 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
-import type { CreateFileResponse, DriveFileItem } from "@/shared/types/types";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/google/drive-files";
+import type { CreateFileResponse, DriveFileItem } from "@/shared/types";
 import {
   createFileInputSchema,
   LIST_FILES_QUERY_KEYS,
   listFilesQuerySchema,
   queryToObject,
-} from "@/shared/schemas/validation";
+} from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { summarizeError } from "@/core/error-summary";
 import { withGoogleDeadline } from "@/core/google/deadline";
@@ -23,8 +23,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// code Google phía server.
+// `@/modules/docs/services/server/files/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và
+// không nạp code Google phía server.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
@@ -33,9 +33,8 @@ const DRIVE_CREATE_ERROR_MESSAGE =
   "Không tạo được tài liệu trên Google Drive. Tài liệu có thể đã được tạo — hãy xem Tài liệu gần đây trước khi thử lại.";
 
 /**
- * Tên file đã gắn vào công việc đi theo tên hiện tại trên Drive (T082): lấy từ danh sách vừa đọc, chỉ file
- * thật (lối tắt mang tên của chính nó, không phải của file đích). Best-effort: lỗi chỉ ghi log, không làm
- * hỏng danh sách trả về.
+ * Tên file đã gắn vào công việc đi theo tên hiện tại trên Drive: lấy từ danh sách vừa đọc, chỉ file thật (lối
+ * tắt mang tên của chính nó, không phải của file đích).
  */
 async function syncAttachedFileNames(userId: string, files: readonly DriveFileItem[]): Promise<void> {
   const names = files.filter((file) => !file.shortcut).map(({ id, name }) => ({ id, name }));
@@ -48,16 +47,8 @@ async function syncAttachedFileNames(userId: string, files: readonly DriveFileIt
   }
 }
 
-/**
- * GET /api/files?spaceId=&projectId=&kind=&limit=&before=
- * → 200 { data: { files: DriveFileItem[] }, error: null } (mới sửa nhất trước; `limit` 1–100, mặc định 20; `before` = mốc ISO 8601 có múi giờ, chỉ lấy file sửa trước mốc đó, dùng làm con trỏ trang, T084)
- * | 400 query sai / key lặp / spaceId + projectId cùng lúc | 401
- * | 403 error.code = "drive_not_connected" | 404 không gian / dự án không thuộc user
- * | 502 Google lỗi / quá hạn | 503.
- * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
- */
+/** Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`). */
 export async function GET(request: Request): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -92,13 +83,11 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 /**
- * POST /api/files { name, kind, spaceId, projectId? }
- * → 201 { data: { file: DriveFileItem }, error: null } (file Google trống trong thư mục Drive của
- *   dự án nếu có `projectId`, ngược lại của không gian; thư mục còn thiếu được tạo bù)
- * | 400 JSON hỏng / body sai / khoá lạ | 401
- * | 403 error.code = "drive_not_connected" | 404 không gian / dự án không thuộc user (hoặc dự án khác không gian)
- * | 502 Google lỗi / quá hạn / không tạo bù được thư mục | 503.
- * Phần gọi Google có hạn tổng; request ghi **không** bị huỷ theo `request.signal`.
+ * POST /api/files { name, kind, spaceId, projectId? } → 201 { data: { file: DriveFileItem }, error: null }
+ * (file Google trống trong thư mục Drive của dự án nếu có `projectId`, ngược lại của không gian; thư mục còn
+ * thiếu được tạo bù) | 400 JSON hỏng / body sai / khoá lạ | 401 | 403 error.code = "drive_not_connected" |
+ * 404 không gian / dự án không thuộc user (hoặc dự án khác không gian) | 502 Google lỗi / quá hạn / không tạo
+ * bù được thư mục | 503.
  */
 export async function POST(request: Request): Promise<Response> {
   try {

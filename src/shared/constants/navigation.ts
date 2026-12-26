@@ -1,7 +1,7 @@
 import { DOCS_LIBRARY_LABEL } from "./labels";
 import { CalendarDays, FileSpreadsheet, FileText, FolderOpen, LayoutGrid, ListChecks, Presentation, type LucideIcon } from "lucide-react";
 
-export interface NavItem {
+interface NavItem {
   label: string;
   description: string;
   href: string;

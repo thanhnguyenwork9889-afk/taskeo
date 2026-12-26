@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { updateProjectInputSchema } from "@/shared/schemas/validation";
+import { updateProjectInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { googlePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -14,8 +14,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/projects/services/server/projects` được import động: chế độ demo (503) không khởi tạo Prisma.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 interface ProjectRouteContext {
   params: Promise<{ id: string }>;
@@ -30,7 +30,6 @@ function notFound(): Response {
 
 /** GET /api/projects/[id] → 200 { data: Project, error: null } | 404 */
 export async function GET(_request: Request, { params }: ProjectRouteContext): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -48,11 +47,9 @@ export async function GET(_request: Request, { params }: ProjectRouteContext): P
 }
 
 /**
- * PATCH /api/projects/[id] { name?, description?, status?, dueDate? } (ít nhất một trường)
- * → 200 { data: Project, error: null } | 404 | 409 trùng tên trong không gian
- *
- * Tác dụng phụ (`configured`, best-effort): đổi tên mà dự án có thư mục Drive → đổi tên thư mục theo
- * (chờ tối đa ~10 s). Drive lỗi / chưa kết nối không đổi mã trạng thái hay hình dạng phản hồi.
+ * PATCH /api/projects/[id] { name?, description?, status?, dueDate? } (ít nhất một trường) → 200 { data:
+ * Project, error: null } | 404 | 409 trùng tên trong không gian Tác dụng phụ (`configured`, best-effort): đổi
+ * tên mà dự án có thư mục Drive → đổi tên thư mục theo (chờ tối đa ~10 s).
  */
 export async function PATCH(request: Request, { params }: ProjectRouteContext): Promise<Response> {
   try {
@@ -82,15 +79,7 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext): 
   }
 }
 
-/**
- * DELETE /api/projects/[id] → 204 (body rỗng) | 404. Công việc của dự án giữ lại với `projectId = null`.
- *
- * Tác dụng phụ (`configured`, best-effort): thư mục Drive của dự án được giữ lại, đổi tên thành
- * "… (đã xoá khỏi Taskeo)". Drive lỗi không đổi mã trạng thái.
- *
- * Không bọc `withGoogleDeadline`: việc dọn Drive chạy sau response (`keepAliveAfterResponse` trong
- * `deleteProject`), ngoài hạn tổng của request; mỗi bước Drive vẫn có hạn riêng.
- */
+/** DELETE /api/projects/[id] → 204 (body rỗng) | 404. Drive lỗi không đổi mã trạng thái. */
 export async function DELETE(_request: Request, { params }: ProjectRouteContext): Promise<Response> {
   try {
     const viewer = await getApiUserId();

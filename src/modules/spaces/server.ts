@@ -1,4 +1,4 @@
-// Public API phía server của module spaces. Client không import file này.
+// Public API phía server của module spaces.
 import "server-only";
 
 export { deleteSpaceWithCalendarEvents } from "./services/server/space-calendar";

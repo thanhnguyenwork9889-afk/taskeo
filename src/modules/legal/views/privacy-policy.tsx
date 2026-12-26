@@ -1,7 +1,5 @@
-// Chính sách bảo mật công khai (/privacy, T050). Server component thuần, prerender tĩnh: không đọc
-// cookie, header, biến chế độ đăng nhập hay đồng hồ.
-// Mỗi câu ở đây mô tả hành vi thật của code. Đổi scope (core/google/scopes.ts), dữ liệu lưu
-// (prisma/schema.prisma), cách ngắt kết nối hay dịch vụ bên thứ ba thì phải sửa trang và ngày hiệu lực.
+// Chính sách bảo mật công khai. Đổi scope (core/google/oauth/scopes.ts), dữ liệu lưu (prisma/schema.prisma), cách
+// ngắt kết nối hay dịch vụ bên thứ ba thì phải sửa trang và ngày hiệu lực.
 import { APP_NAME } from "@/core/app";
 import { ContactLink, ExternalLink, InternalLink, List, Section } from "./legal-parts";
 

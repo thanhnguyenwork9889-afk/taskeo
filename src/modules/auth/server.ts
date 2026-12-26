@@ -1,4 +1,4 @@
-// Public API phía server của module auth: server component đọc env. Client không import file này.
+// Public API phía server của module auth: server component đọc env.
 import "server-only";
 
 export { LoginView } from "./views/login-view";

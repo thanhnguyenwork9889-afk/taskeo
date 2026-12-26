@@ -1,11 +1,11 @@
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/gmail";
+import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 
-// Trạng thái hiển thị của thẻ Gmail (T096): hàm thuần, test không cần React.
+// Trạng thái hiển thị của thẻ Gmail: hàm thuần, test không cần React.
 
 export type GmailViewState = "demo" | "connect" | "loading" | "error" | "ready";
 
-export interface GmailViewStateInput {
+interface GmailViewStateInput {
   isDemo: boolean;
   gmailConnected: boolean;
   status: "pending" | "error" | "success";
@@ -19,8 +19,8 @@ export function isGmailNotConnectedError(error: unknown): boolean {
 }
 
 /**
- * demo → ẩn thẻ; chưa cấp quyền (theo phiên, hoặc API báo 403 `gmail_not_connected`) → lời mời kết nối; lỗi khi
- * chưa có dữ liệu → lỗi; đang tải → khung chờ; còn lại → số thư. Có dữ liệu cũ rồi mà lần làm mới lỗi vẫn hiện số cũ.
+ * demo → ẩn thẻ; chưa cấp quyền (theo phiên, hoặc API báo 403 `gmail_not_connected`) → lời mời kết nối; lỗi
+ * khi chưa có dữ liệu → lỗi; đang tải → khung chờ; còn lại → số thư.
  */
 export function gmailViewState({ isDemo, gmailConnected, status, error, hasData }: GmailViewStateInput): GmailViewState {
   if (isDemo) return "demo";
@@ -30,7 +30,7 @@ export function gmailViewState({ isDemo, gmailConnected, status, error, hasData 
   return "ready";
 }
 
-export interface GmailErrorInfo {
+interface GmailErrorInfo {
   message: string;
   canRetry: boolean;
 }

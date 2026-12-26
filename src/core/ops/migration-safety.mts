@@ -1,35 +1,10 @@
-// Logic thuần kiểm migration trước khi build Production chạy `prisma migrate deploy` (T049):
-// bỏ comment SQL, tìm câu lệnh phá dữ liệu / phá code đang chạy / hỏng trên bảng đã có dữ liệu,
+// Logic thuần kiểm migration trước khi build Production chạy `prisma migrate deploy`: bỏ comment SQL, tìm câu
+// lệnh phá dữ liệu / phá code đang chạy / hỏng trên bảng đã có dữ liệu,
 // đọc dòng đánh dấu `-- taskeo:allow-destructive <lý do>` và gom kết quả để in. Phần I/O (đọc
-// `prisma/migrations/*/migration.sql`, in ra, mã thoát) nằm ở script trong `scripts/`; file này nhận
-// chuỗi SQL qua tham số nên test được mà không cần DB hay file thật.
-//
-// Ràng buộc giống `token-key-rotation.mts`: script Node import thẳng file này (type stripping, Node 24),
-// nên đuôi `.mts`, không import gì, không `server-only`, không `@/`, không Prisma, không đọc
-// process.env hay fs, chỉ dùng cú pháp TS xoá được (không enum, namespace, parameter property).
-//
-// Cách nhận diện: quét từng ký tự để biết đâu là comment (`--`, `/* */` lồng nhau), chuỗi `'…'`
-// (kể cả `E'…'` có `\`), tên trong ngoặc kép `"…"` và dollar quote `$tag$…$tag$`. Nội dung chuỗi, tên
-// trong ngoặc kép và thân dollar quote được che (thay bằng `_`, giữ nguyên độ dài) trước khi so từ
-// khoá, nên tên cột `"rename"` hay giá trị `'DROP TABLE'` không bị tính. Thân dollar quote là code
-// (khối `DO $$ … $$`, thân `CREATE FUNCTION / PROCEDURE … AS $$ … $$`) được quét lại như một đoạn SQL
-// riêng với đủ mọi luật (kể cả luật theo mệnh đề `ALTER TABLE`), thêm luật `EXECUTE` = SQL động, vì
-// nội dung chuỗi đưa vào `EXECUTE` không kiểm được; `$$…$$` khác là chuỗi, không quét, không in.
-// `DROP` theo danh sách cho phép (INDEX, CONSTRAINT, DEFAULT, …), mọi `DROP` khác bị chặn. Thà chặn
-// nhầm rồi đánh dấu, còn hơn lọt. Comment `--` kết thúc ở `\n` hoặc `\r` (như Postgres).
-//
-// Thân hàm / khối `DO` viết bằng chuỗi `'…'` / `E'…'` (không phải `$$`) cũng là code: bỏ nháy, gỡ `''` / escape
-// rồi quét lại như thân dollar quote (T126, R28).
-//
+// `prisma/migrations/*/migration.sql`, in ra, mã thoát) nằm ở script trong `scripts/`; file này nhận chuỗi
+// SQL qua tham số nên test được mà không cần DB hay file thật.
 // Dòng đánh dấu `-- taskeo:allow-destructive <loại[, loại…]>: <lý do>` (hoặc `all`) chỉ cho qua đúng các loại
-// nêu tên (T126, R9): đánh dấu cho `drop_column` không cho qua một `DROP TABLE` khác trong cùng file.
-// Dòng đánh dấu chỉ tính khi là comment `--` thật (không nằm trong comment khối, chuỗi, tên trong
-// ngoặc kép hay thân dollar quote) và đứng đầu dòng (trước nó chỉ có khoảng trắng; dòng mới bắt đầu
-// sau `\n` hoặc `\r`).
-//
-// Đầu ra (`excerpt`, `formatProblems`) chỉ có tên thư mục migration, loại câu lệnh và một đoạn trích
-// ngắn của câu SQL với nội dung chuỗi `'…'` đã bị giấu (thân dollar quote thay bằng `$…$`, câu nguy
-// hiểm bên trong có đoạn trích riêng, cũng đã giấu chuỗi); không bao giờ có biến môi trường.
+// nêu tên: đánh dấu cho `drop_column` không cho qua một `DROP TABLE` khác trong cùng file.
 
 export type UnsafeKind =
   | "drop_table"
@@ -46,27 +21,27 @@ export type UnsafeKind =
   | "set_schema"
   | "dynamic_sql";
 
-export type UnsafeStatement = { kind: UnsafeKind; excerpt: string };
+type UnsafeStatement = { kind: UnsafeKind; excerpt: string };
 
 /** Một dòng đánh dấu hợp lệ: các loại được cho qua (`"all"` = mọi loại) và lý do. */
-export type AllowEntry = { kinds: readonly UnsafeKind[] | "all"; reason: string };
+type AllowEntry = { kinds: readonly UnsafeKind[] | "all"; reason: string };
 
 /** `present`: có ít nhất một dòng `-- taskeo:allow-destructive` (kể cả dòng sai cú pháp); `entries`: các dòng hợp lệ. */
-export type AllowMarker = { present: boolean; entries: AllowEntry[] };
+type AllowMarker = { present: boolean; entries: AllowEntry[] };
 
-export type MigrationInput = { name: string; sql: string };
+type MigrationInput = { name: string; sql: string };
 
 /**
  * `unmarked`: không có dòng đánh dấu · `marker_invalid`: có nhưng sai cú pháp (thiếu loại / lý do, loại lạ) ·
  * `kind_not_covered`: có dòng hợp lệ nhưng không nêu tên loại của (một số) câu nguy hiểm.
  */
-export type ProblemReason = "unmarked" | "marker_invalid" | "kind_not_covered";
+type ProblemReason = "unmarked" | "marker_invalid" | "kind_not_covered";
 
-export type MigrationProblem = { name: string; reason: ProblemReason; findings: UnsafeStatement[] };
+type MigrationProblem = { name: string; reason: ProblemReason; findings: UnsafeStatement[] };
 
-export type AllowedMigration = { name: string; reason: string; findings: UnsafeStatement[] };
+type AllowedMigration = { name: string; reason: string; findings: UnsafeStatement[] };
 
-export type MigrationCheckResult = {
+type MigrationCheckResult = {
   ok: boolean;
   /** Migration có câu nguy hiểm mà không có dòng đánh dấu hợp lệ → chặn build. */
   problems: MigrationProblem[];
@@ -91,17 +66,16 @@ export const UNSAFE_KIND_LABELS: Record<UnsafeKind, string> = {
   dynamic_sql: "SQL động (không kiểm được)",
 };
 
-export const ALLOW_MARKER = "-- taskeo:allow-destructive";
+const ALLOW_MARKER = "-- taskeo:allow-destructive";
 
 const EXCERPT_MAX = 80;
 
-// ---------------------------------------------------------------------------------------------
-// Quét SQL
+// --------------------------------------------------------------------------------------------- Quét SQL
 
 type TokenType = "code" | "line_comment" | "block_comment" | "single" | "double" | "dollar";
 type Token = { type: TokenType; start: number; end: number };
 
-// Postgres nhận cả ký tự ngoài ASCII (\u0080 trở lên) trong định danh và tag dollar quote (T126, R30).
+// Postgres nhận cả ký tự ngoài ASCII (\u0080 trở lên) trong định danh và tag dollar quote.
 const IDENT_CHAR = /[A-Za-z0-9_$\u0080-\uFFFF]/;
 const DOLLAR_TAG = /^\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/;
 const DOLLAR_TAG_AT = /\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/y;
@@ -148,7 +122,10 @@ function blockCommentEnd(sql: string, from: number): number {
   return j;
 }
 
-/** Chuỗi `E'…'` (có `\` thoát) hay `'…'` thường: `E` / `e` đứng liền trước dấu nháy và không dính vào định danh khác. */
+/**
+ * Chuỗi `E'…'` (có `\` thoát) hay `'…'` thường: `E` / `e` đứng liền trước dấu nháy và không dính vào định
+ * danh khác.
+ */
 function isEscapeStringAt(sql: string, quoteIndex: number): boolean {
   const prev = sql[quoteIndex - 1];
   return (prev === "E" || prev === "e") && !isIdentChar(sql[quoteIndex - 2]);
@@ -228,8 +205,8 @@ function scan(sql: string): Token[] {
 }
 
 /**
- * Bỏ comment `-- …` (giữ ký tự xuống dòng) và `/* … *\/` (lồng nhau được, thay bằng một dấu cách).
- * `--` / `/*` nằm trong chuỗi, tên trong ngoặc kép hay dollar quote không phải comment.
+ * Bỏ comment `-- …` (giữ ký tự xuống dòng) và `/* … *\/` (lồng nhau được, thay bằng một dấu cách). `--` /
+ * `/*` nằm trong chuỗi, tên trong ngoặc kép hay dollar quote không phải comment.
  */
 export function stripSqlComments(sql: string): string {
   let out = "";
@@ -256,9 +233,8 @@ function splitQuoted(type: TokenType, text: string): { open: string; inner: stri
 }
 
 /**
- * Bản che của SQL (đã bỏ comment): nội dung chuỗi `'…'`, tên `"…"` và thân dollar quote thành `_`,
- * cùng độ dài với bản gốc; kèm mảng đánh dấu ký tự nằm trong chuỗi / tên / dollar quote (không tách
- * câu ở đó).
+ * Bản che của SQL (đã bỏ comment): nội dung chuỗi `'…'`, tên `"…"` và thân dollar quote thành `_`, cùng độ
+ * dài với bản gốc.
  */
 function maskSql(sql: string): { masked: string; quoted: boolean[] } {
   let masked = "";
@@ -301,8 +277,8 @@ function splitRange(
   return parts.filter((part) => masked.slice(part.start, part.end).trim() !== "");
 }
 
-// ---------------------------------------------------------------------------------------------
-// Luật nhận diện (so trên bản che, đã gộp khoảng trắng thành một dấu cách và viết hoa)
+// --------------------------------------------------------------------------------------------- Luật nhận
+// diện (so trên bản che, đã gộp khoảng trắng thành một dấu cách và viết hoa)
 
 type TextRule = RegExp | ((text: string) => boolean);
 
@@ -310,10 +286,6 @@ function matches(rule: TextRule, text: string): boolean {
   return typeof rule === "function" ? rule(text) : rule.test(text);
 }
 
-/**
- * `MERGE INTO … DELETE` mà không dùng một regex `.*` (backtrack bậc hai khi SQL có rất nhiều `MERGE INTO`,
- * T126 · R29): có `MERGE INTO`, và sau lần đầu tiên của nó có từ `DELETE`.
- */
 function hasMergeDelete(text: string): boolean {
   const merge = text.search(/\bMERGE INTO\b/);
   return merge !== -1 && /\bDELETE\b/.test(text.slice(merge));
@@ -325,16 +297,14 @@ const ANYWHERE_RULES: [UnsafeKind, TextRule][] = [
   ["drop_column", /\bDROP COLUMN\b/],
   ["drop_type", /\bDROP TYPE\b/],
   ["drop_schema", /\bDROP SCHEMA\b/],
-  // Danh sách cho phép: mọi `DROP` khác (OWNED, COLLATION, SERVER, `ALTER TYPE … DROP ATTRIBUTE`, …).
   [
     "drop_other",
     /\bDROP\b(?! (?:INDEX|CONSTRAINT|DEFAULT|NOT NULL|TRIGGER|POLICY|IDENTITY|EXPRESSION|TABLE|COLUMN|TYPE|SCHEMA)\b)/,
   ],
   ["truncate", /\bTRUNCATE\b/],
   ["delete", (text) => /\bDELETE FROM\b/.test(text) || hasMergeDelete(text)],
-  // Đổi tên constraint (`RENAME CONSTRAINT`) — Prisma sinh khi đổi `map:` / tên model — không ảnh
-  // hưởng Prisma Client nên không chặn; `ALTER INDEX "<tên Prisma>" RENAME TO` đã được xoá trước
-  // (`withoutPrismaIndexRenames`).
+  // Đổi tên constraint (`RENAME CONSTRAINT`) — Prisma sinh khi đổi `map:` / tên model — không ảnh hưởng
+  // Prisma Client nên không chặn.
   ["rename", /\bRENAME\b(?! CONSTRAINT\b)/],
   ["alter_column_type", /\bALTER COLUMN \S+ (?:SET DATA )?TYPE\b/],
   ["set_not_null", /\bSET NOT NULL\b/],
@@ -381,10 +351,9 @@ function normalize(text: string): string {
   return text.replace(MASKED_QUOTED, " $& ").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
-// Không neo đầu câu: trong thân plpgsql, `ALTER TABLE` có thể đứng sau `BEGIN` / `THEN`. Tên bảng
-// (có thể kèm schema) dừng ngay sau `"…"` đã che, kể cả khi từ khoá dính liền (`"T"DROP`).
+// Không neo đầu câu: trong thân plpgsql, `ALTER TABLE` có thể đứng sau `BEGIN` / `THEN`.
 const TABLE_NAME_PART = String.raw`(?:"_*"|[^\s".*]+)`;
-// Từ khoá cuối kèm `\s*` (không phải `\s+`): `ONLY"T"` / `IF EXISTS"T"` không dấu cách vẫn là cú pháp hợp lệ (T126 · R31).
+// Từ khoá cuối kèm `\s*` (không phải `\s+`): `ONLY"T"` / `IF EXISTS"T"` không dấu cách vẫn là cú pháp hợp lệ.
 const ALTER_TABLE_HEADER = new RegExp(
   String.raw`\bALTER\s+TABLE\b\s*(?:\bIF\s+EXISTS\b\s*)?(?:\bONLY\b\s*)?` +
     String.raw`${TABLE_NAME_PART}(?:\s*\.\s*${TABLE_NAME_PART})*(?:\s*\*)?\s*`,
@@ -395,9 +364,9 @@ const ALTER_INDEX_RENAME = /\bALTER\s+INDEX\s+(?:IF\s+EXISTS\s+)?"_*"\s*RENAME\s
 const PRISMA_INDEX_NAME = /^"[^"]*_(?:idx|key|pkey|fkey)"$/;
 
 /**
- * Bản che của `range`, trong đó `ALTER INDEX "<tên>" RENAME TO` bị thay bằng khoảng trắng khi tên
- * (đọc từ SQL gốc, vì bản che giấu tên) có dạng tên index / constraint Prisma sinh (`…_idx`, `…_key`,
- * `…_pkey`, `…_fkey`). `ALTER INDEX` nhận cả tên bảng, nên tên khác vẫn bị tính là đổi tên.
+ * Bản che của `range`, trong đó `ALTER INDEX "<tên>" RENAME TO` bị thay bằng khoảng trắng khi tên (đọc từ SQL
+ * gốc, vì bản che giấu tên) có dạng tên index / constraint Prisma sinh (`…_idx`, `…_key`, `…_pkey`,
+ * `…_fkey`).
  */
 function withoutPrismaIndexRenames(sql: MaskedSql, range: Range): string {
   return sql.masked.slice(range.start, range.end).replace(ALTER_INDEX_RENAME, (match: string, offset: number) => {
@@ -411,7 +380,7 @@ function withoutPrismaIndexRenames(sql: MaskedSql, range: Range): string {
 const CODE_TAIL_CHARS = 200;
 const CREATE_ROUTINE = /\bCREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE)\b/;
 
-/** Đuôi `prefix` đã chuẩn hoá; bỏ từ đầu bị cắt dở để `DO` / `AS` không khớp giữa một từ dài hơn (T126 · R32). */
+/** Đuôi `prefix` đã chuẩn hoá; bỏ từ đầu bị cắt dở để `DO` / `AS` không khớp giữa một từ dài hơn. */
 function normalizedTail(prefix: string): string {
   if (prefix.length <= CODE_TAIL_CHARS) return normalize(prefix);
   const tail = prefix.slice(-CODE_TAIL_CHARS);
@@ -421,8 +390,7 @@ function normalizedTail(prefix: string): string {
 
 /**
  * Dollar quote hoặc chuỗi `'…'` mở ngay sau `before` (bản che của phần câu đứng trước nó, đã cắt còn một
- * đuôi) là thân code: khối `DO`, hoặc `CREATE [OR REPLACE] FUNCTION / PROCEDURE … AS`. `inRoutine` cho biết
- * câu có là `CREATE FUNCTION / PROCEDURE` không (tính một lần cho cả câu, không phải mỗi thân: R29).
+ * đuôi) là thân code: khối `DO`, hoặc `CREATE [OR REPLACE] FUNCTION / PROCEDURE … AS`.
  */
 function isCodeBody(before: string, inRoutine: () => boolean): boolean {
   const tail = normalizedTail(before);
@@ -430,7 +398,9 @@ function isCodeBody(before: string, inRoutine: () => boolean): boolean {
   return /(?:^| )AS$/.test(tail) && inRoutine();
 }
 
-/** Gỡ nháy của chuỗi `'…'` thành SQL thật: `''` → `'`; với `E'…'` còn `\\` và các escape một ký tự thường gặp. */
+/**
+ * Gỡ nháy của chuỗi `'…'` thành SQL thật: `''` → `'`; với `E'…'` còn `\\` và các escape một ký tự thường gặp.
+ */
 function decodeSingleQuoted(inner: string, escapeString: boolean): string {
   const unquoted = inner.replace(/''/g, "'");
   if (!escapeString) return unquoted;
@@ -438,14 +408,13 @@ function decodeSingleQuoted(inner: string, escapeString: boolean): string {
   return unquoted.replace(/\\([\s\S])/g, (_all, char: string) => simple[char] ?? char);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Đoạn trích
+// --------------------------------------------------------------------------------------------- Đoạn trích
 
 const EXCERPT_REPLACEMENTS: Partial<Record<TokenType, string>> = { single: "'…'", dollar: "$…$" };
 
 /**
- * Gộp khoảng trắng, giấu nội dung chuỗi `'…'` (có thể là dữ liệu) và thân dollar quote (`$…$`),
- * cắt còn tối đa 80 ký tự.
+ * Gộp khoảng trắng, giấu nội dung chuỗi `'…'` (có thể là dữ liệu) và thân dollar quote (`$…$`), cắt còn tối
+ * đa 80 ký tự.
  */
 function excerptOf(...parts: string[]): string {
   const text = parts
@@ -460,15 +429,13 @@ function excerptOf(...parts: string[]): string {
   return text.length <= EXCERPT_MAX ? text : `${text.slice(0, EXCERPT_MAX - 1).trimEnd()}…`;
 }
 
-// ---------------------------------------------------------------------------------------------
-// API
+// --------------------------------------------------------------------------------------------- API
 
 /** Kết quả của một câu (tách bằng `;`): `ALTER TABLE` xét từng mệnh đề, câu khác xét cả câu. */
 function statementFindings(sql: MaskedSql, statement: Range, inBody: boolean): UnsafeStatement[] {
   const { stripped, masked, quoted } = sql;
   const header = ALTER_TABLE_HEADER.exec(masked.slice(statement.start, statement.end));
   const headerStart = header === null ? statement.end : statement.start + header.index;
-  // Cả câu (không có ALTER TABLE) hoặc phần trước `ALTER TABLE` (`BEGIN`, `IF … THEN` trong plpgsql).
   const prefix = { start: statement.start, end: headerStart };
   const prefixKinds = anywhereKinds(normalize(withoutPrismaIndexRenames(sql, prefix)), inBody);
   const prefixExcerpt = prefixKinds.length === 0 ? "" : excerptOf(stripped.slice(prefix.start, prefix.end));
@@ -492,7 +459,9 @@ function statementFindings(sql: MaskedSql, statement: Range, inBody: boolean): U
   return findings;
 }
 
-/** Thân code của một token `dollar` / `single`, đã gỡ nháy; `null` khi token không phải một chuỗi hoàn chỉnh. */
+/**
+ * Thân code của một token `dollar` / `single`, đã gỡ nháy; `null` khi token không phải một chuỗi hoàn chỉnh.
+ */
 function bodyText(stripped: string, token: Token): string | null {
   const text = stripped.slice(token.start, token.end);
   if (token.type === "dollar") return splitQuoted("dollar", text).inner;
@@ -502,7 +471,6 @@ function bodyText(stripped: string, token: Token): string | null {
 function findInSql(rawSql: string, inBody: boolean): UnsafeStatement[] {
   const stripped = stripSqlComments(rawSql);
   const sql: MaskedSql = { stripped, ...maskSql(stripped) };
-  // Dollar quote và chuỗi `'…'` theo thứ tự, gán cho câu bằng một con trỏ chạy tới (tuyến tính, không lọc lại mỗi câu).
   const bodies = scan(stripped).filter((token) => token.type === "dollar" || token.type === "single");
   let next = 0;
   const findings: UnsafeStatement[] = [];
@@ -524,13 +492,7 @@ function findInSql(rawSql: string, inBody: boolean): UnsafeStatement[] {
   return findings;
 }
 
-/**
- * Câu lệnh nguy hiểm trong một file migration (comment được bỏ trước, nên truyền SQL thô cũng được).
- * Mỗi câu (tách bằng `;` ngoài chuỗi) trả mỗi loại một lần; `ALTER TABLE` nhiều mệnh đề (Prisma nối
- * bằng dấu phẩy) được xét từng mệnh đề, nên `ADD COLUMN "a" … NOT NULL, ADD COLUMN "b" … NOT NULL
- * DEFAULT 0` chỉ bắt mệnh đề của `"a"`. Thân dollar quote là code (`DO`, `CREATE FUNCTION / PROCEDURE
- * … AS`) được quét lại (đệ quy) sau câu chứa nó; `$$…$$` khác là chuỗi.
- */
+/** Câu lệnh nguy hiểm trong một file migration (comment được bỏ trước, nên truyền SQL thô cũng được). */
 export function findUnsafeStatements(sql: string): UnsafeStatement[] {
   return findInSql(sql, false);
 }
@@ -543,7 +505,10 @@ function isUnsafeKind(value: string): value is UnsafeKind {
   return Object.hasOwn(UNSAFE_KIND_LABELS, value);
 }
 
-/** Đọc phần sau `allow-destructive`; `null` khi sai cú pháp (thiếu loại / lý do, loại không có trong `UnsafeKind`). */
+/**
+ * Đọc phần sau `allow-destructive`; `null` khi sai cú pháp (thiếu loại / lý do, loại không có trong
+ * `UnsafeKind`).
+ */
 function parseMarkerBody(body: string): AllowEntry | null {
   const match = MARKER_BODY.exec(body.trim());
   if (match === null) return null;
@@ -579,7 +544,10 @@ function covers(entry: AllowEntry, kind: UnsafeKind): boolean {
   return entry.kinds === "all" || entry.kinds.includes(kind);
 }
 
-/** Kiểm từng migration riêng: dòng đánh dấu chỉ có hiệu lực trong chính file của nó và chỉ cho qua loại nêu tên. */
+/**
+ * Kiểm từng migration riêng: dòng đánh dấu chỉ có hiệu lực trong chính file của nó và chỉ cho qua loại nêu
+ * tên.
+ */
 export function checkMigrations(migrations: MigrationInput[]): MigrationCheckResult {
   const problems: MigrationProblem[] = [];
   const allowed: AllowedMigration[] = [];

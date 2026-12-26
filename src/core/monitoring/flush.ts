@@ -1,14 +1,12 @@
-/**
- * Chờ Sentry gửi xong (T062). Không `server-only`: dùng cả trong instrumentation của Node và Edge.
- */
+/** Chờ Sentry gửi xong. */
 import * as Sentry from "@sentry/nextjs";
 import { after } from "next/server";
 
 const FLUSH_TIMEOUT_MS = 2000;
 
 /**
- * `captureException` không tự flush, mà serverless có thể dừng hàm ngay sau response, nên giữ hàm
- * sống tới khi gửi xong bằng `after()`. Promise trả về cho nơi gọi `await` được; không bao giờ reject.
+ * `captureException` không tự flush, mà serverless có thể dừng hàm ngay sau response, nên giữ hàm sống tới
+ * khi gửi xong bằng `after()`.
  */
 export function flushKeepingAlive(): Promise<void> {
   const flushing = Promise.resolve()
@@ -22,7 +20,6 @@ export function flushKeepingAlive(): Promise<void> {
   try {
     after(flushing);
   } catch {
-    // Ngoài request scope (script, test, job nền) `after()` ném.
   }
   return flushing;
 }

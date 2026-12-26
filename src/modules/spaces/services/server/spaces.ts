@@ -1,16 +1,16 @@
 import "server-only";
 import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
 import { spaceFromRecord, type SpaceRecord } from "../space-record";
-import type { Space } from "@/shared/types/types";
-import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas/validation";
+import type { Space } from "@/shared/types";
+import type { CreateSpaceInput, UpdateSpaceInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";
 import { isRecordNotFound } from "@/core/prisma-errors";
 import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
-import { provisionSpaceFolder } from "@/core/google/drive-provision";
+import { provisionSpaceFolder } from "@/core/google/drive-folders/drive-provision";
 // Như trên: drive-folder-lifecycle chỉ `import type` googleapis và dùng `defaultDeps` của drive-provision.
-import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
+import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folders/drive-folder-lifecycle";
 import { MAX_SPACES } from "@/shared/constants/limits";
 
 // Chỉ đọc các cột `SpaceRecord` cần; không trả userId, order, createdAt.
@@ -25,7 +25,7 @@ const spaceSelect = {
 
 export { MAX_SPACES };
 
-export type CreateSpaceResult = { ok: true; space: Space } | { ok: false; reason: "limit" };
+type CreateSpaceResult = { ok: true; space: Space } | { ok: false; reason: "limit" };
 
 type SpaceFieldsData = Partial<Pick<Space, "name" | "color" | "icon">> & { description?: string | null };
 
@@ -34,10 +34,7 @@ function descriptionToDb(description: string | undefined): string | null {
   return description ? description : null;
 }
 
-/**
- * Chỉ giữ các trường cho phép sửa và có mặt trong input (không gửi `undefined`, bỏ khoá lạ).
- * `description: ""` → `null` để xoá mô tả.
- */
+/** Chỉ giữ các trường cho phép sửa và có mặt trong input (không gửi `undefined`, bỏ khoá lạ). */
 function pickSpaceFields(input: UpdateSpaceInput): SpaceFieldsData {
   const { name, description, color, icon } = input;
   return {
@@ -64,8 +61,8 @@ export async function getSpace(userId: string, id: string): Promise<Space | null
 }
 
 /**
- * Ghi `driveFolderId` cho không gian vừa tạo (best-effort). Trả id đã lưu, hoặc `null` khi
- * không ghi được (không gian vừa bị xoá, DB lỗi). Không log `message` của lỗi Prisma.
+ * Ghi `driveFolderId` cho không gian vừa tạo (best-effort). Trả id đã lưu, hoặc `null` khi không ghi được
+ * (không gian vừa bị xoá, DB lỗi).
  */
 async function saveSpaceDriveFolderId(userId: string, spaceId: string, folderId: string): Promise<string | null> {
   try {
@@ -85,20 +82,16 @@ async function saveSpaceDriveFolderId(userId: string, spaceId: string, folderId:
 }
 
 /**
- * Tạo không gian; đã đủ `MAX_SPACES` thì không tạo và trả `{ ok: false, reason: "limit" }`.
- * Sau khi ghi DB, thử tạo thư mục Drive (chỉ khi user có `drive.file`) và lưu `driveFolderId`.
- * Drive / ghi id lỗi không làm hỏng việc tạo: không gian vẫn trả về với `driveFolderId: null`.
+ * Tạo không gian; đã đủ `MAX_SPACES` thì không tạo và trả `{ ok: false, reason: "limit" }`. Drive / ghi id
+ * lỗi không làm hỏng việc tạo: không gian vẫn trả về với `driveFolderId: null`.
  */
 export async function createSpace(userId: string, input: CreateSpaceInput): Promise<CreateSpaceResult> {
-  // count rồi create không atomic: hai POST đồng thời có thể trùng `order` / màu mặc định
-  // hoặc vượt MAX_SPACES một chút. Chấp nhận vì `order` chỉ dùng để sắp xếp.
   const count = await prisma.space.count({ where: { userId } });
   if (count >= MAX_SPACES) return { ok: false, reason: "limit" };
   const record = await prisma.space.create({
     data: {
       userId,
       name: input.name,
-      // Thiếu hoặc rỗng → null; spaceFromRecord đổi null → "".
       description: descriptionToDb(input.description),
       color: input.color ?? SPACE_PALETTE[count % SPACE_PALETTE.length].color,
       icon: input.icon ?? DEFAULT_SPACE_ICON,
@@ -111,13 +104,7 @@ export async function createSpace(userId: string, input: CreateSpaceInput): Prom
   return { ok: true, space: spaceFromRecord({ ...record, driveFolderId }) };
 }
 
-/**
- * Sửa không gian của người dùng; trả `null` khi không thấy (id của người khác).
- * Có `name` trong input: đọc tên cũ trước; ghi bằng **một** `update` trả luôn bản ghi mới (có `driveFolderId`
- * sau update, không phải lần đọc trước), nên PATCH tốn 2 lệnh DB khi có `name` và 1 lệnh khi không có. Nếu tên
- * thực sự đổi và không gian có `driveFolderId` thì đổi tên thư mục Drive theo (best-effort, `renameDriveFolder`
- * không ném; lỗi Drive không đổi kết quả). Không có `name` → không đọc trước, không gọi Drive.
- */
+/** Sửa không gian. `where` phải có `userId`: id của người khác → P2025 → `null`. */
 export async function updateSpace(
   userId: string,
   id: string,
@@ -128,7 +115,6 @@ export async function updateSpace(
     input.name !== undefined ? await prisma.space.findFirst({ where: { id, userId }, select: { name: true } }) : null;
   let record: SpaceRecord;
   try {
-    // `where` có `userId` (Prisma 6 cho phép trường không unique): id của người khác → P2025 → null.
     record = await prisma.space.update({ where: { id, userId }, data: pickSpaceFields(input), select: spaceSelect });
   } catch (error) {
     if (isRecordNotFound(error)) return null;
@@ -143,15 +129,8 @@ export async function updateSpace(
 }
 
 /**
- * Xoá không gian của người dùng; project/task con bị xoá theo cascade trong schema. Trả `false` khi
- * không thấy (id của người khác, `P2025`); lỗi DB khác vẫn ném.
- * Đọc tên + `driveFolderId` và xoá trong một câu lệnh (`delete` với `where` có `userId`).
- *
- * Việc Drive KHÔNG chặn response (như `deleteProject`): có thư mục Drive → đăng ký với
- * `keepAliveAfterResponse` việc **giữ** thư mục, đổi tên theo tên cũ thành "… (đã xoá khỏi Taskeo)" và gỡ
- * appProperties (`detachDriveFolder`, best-effort, không ném). Thư mục con của các dự án vẫn nằm nguyên trong
- * thư mục không gian được giữ lại. Việc nền chạy song song với việc xoá sự kiện Calendar của
- * `deleteSpaceWithCalendarEvents`, không cộng dồn độ trễ vào DELETE.
+ * Xoá kèm project / task con (cascade). `where` phải có `userId`: id của người khác → P2025 → `false`; lỗi DB
+ * khác vẫn ném.
  */
 export async function deleteSpace(userId: string, id: string): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null };

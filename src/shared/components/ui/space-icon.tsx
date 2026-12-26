@@ -1,5 +1,5 @@
 import { FolderOpen } from "lucide-react";
-import type { SpaceIcon as SpaceIconId } from "@/shared/types/types";
+import type { SpaceIcon as SpaceIconId } from "@/shared/types";
 import { SPACE_ICON_COMPONENT } from "@/shared/components/ui/space-icons";
 import { cx } from "@/shared/components/ui/styles";
 

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
-import type { DriveStorageResponse } from "@/shared/types/types";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/google/drive-files";
+import type { DriveStorageResponse } from "@/shared/types";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -12,14 +12,11 @@ import { fail, failWithCode, handleUnexpected, ok, unauthorized, unavailable } f
 const DRIVE_ERROR_MESSAGE = "Không lấy được dung lượng Google Drive, vui lòng thử lại sau";
 
 /**
- * GET /api/drive/storage (không nhận query)
- * → 200 { data: { storage: DriveStorage }, error: null } (số byte; `limit = null` khi không giới hạn)
- * | 401 | 403 error.code = "drive_not_connected"
- * | 502 Google lỗi / quá hạn | 503.
- * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
+ * GET /api/drive/storage (không nhận query) → 200 { data: { storage: DriveStorage }, error: null } (số byte;
+ * `limit = null` khi không giới hạn) | 401 | 403 error.code = "drive_not_connected" | 502 Google lỗi / quá
+ * hạn | 503.
  */
 export async function GET(request: Request): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();

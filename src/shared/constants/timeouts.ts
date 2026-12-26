@@ -1,4 +1,4 @@
-// Hạn chờ thống nhất (T066): trình duyệt chờ API bao lâu, server cho phần gọi Google của một request bao lâu.
+// Hạn chờ thống nhất: trình duyệt chờ API bao lâu, server cho phần gọi Google của một request bao lâu.
 
 /** Hạn chờ mặc định phía client cho request đọc (GET). */
 export const API_READ_TIMEOUT_MS = 15_000;
@@ -18,12 +18,12 @@ export const API_WRITE_TIMEOUT_MESSAGE =
   "Máy chủ phản hồi quá lâu. Thay đổi có thể đã được lưu — dữ liệu đang được tải lại từ máy chủ.";
 
 /**
- * Hạn tổng còn dưới mức này thì không bắt đầu `files.create` (tạo file, gắn lối tắt): Google dễ tạo xong
- * sau khi ta đã trả 502.
+ * Hạn tổng còn dưới mức này thì không bắt đầu `files.create` (tạo file, gắn lối tắt): Google dễ tạo xong sau
+ * khi ta đã trả 502.
  */
 export const MIN_CREATE_FILE_BUDGET_MS = 3000;
 
-/** Hạn tổng phía server cho phần gọi Google của mỗi route. Khoá: `"<METHOD> <đường dẫn route>"`. */
+/** Hạn tổng phía server cho phần gọi Google của mỗi route. */
 export const GOOGLE_ROUTE_DEADLINE_MS = {
   "GET /api/files": 18_000,
   "POST /api/files": 25_000,
@@ -74,7 +74,7 @@ export const GOOGLE_ROUTE_CLIENT_TIMEOUT_MS = {
 
 /**
  * Xoá dự án: server chuyển file về thư mục không gian ở nền, sau response, tối đa 30 s
- * (`MOVE_TOTAL_TIMEOUT_MS`). Tải lại file Drive ở hai mốc: thường đã xong, và chắc chắn đã dừng (T130).
+ * (`MOVE_TOTAL_TIMEOUT_MS`).
  */
 export const DRIVE_MOVE_RELOAD_DELAYS_MS: readonly number[] = [10_000, 35_000];
 

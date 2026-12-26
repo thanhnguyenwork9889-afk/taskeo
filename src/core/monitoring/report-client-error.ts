@@ -1,11 +1,9 @@
-/**
- * Gửi lỗi đã tới error boundary về Sentry (T062). Chạy ở client: không `server-only`.
- */
+/** Gửi lỗi đã tới error boundary về Sentry. */
 // Import đích danh, không `* as`: giữ bundle client chỉ gồm phần dùng tới.
 import { captureException, withScope } from "@sentry/nextjs";
 import { sentryDsn } from "../env";
 
-export type ErrorBoundaryName = "app-error" | "global-error";
+type ErrorBoundaryName = "app-error" | "global-error";
 
 function digestOf(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null || !("digest" in error)) return undefined;

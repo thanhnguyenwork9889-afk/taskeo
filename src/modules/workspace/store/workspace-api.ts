@@ -9,20 +9,13 @@ import {
 } from "@/core/http/api-envelope";
 import { WORKSPACE_QUERY_KEYS } from "@/shared/constants/query-keys";
 import { API_WRITE_TIMEOUT_MESSAGE, WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import type { Activity, Project, Space, Task } from "@/shared/types/types";
-import { ACTIVITY_LIST_MAX, activitySchema, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas/validation";
+import type { Activity, Project, Space, Task } from "@/shared/types";
+import { ACTIVITY_LIST_MAX, activitySchema, projectReadSchema, spaceReadSchema, taskReadSchema } from "@/shared/schemas";
 import type { WorkspaceRequest } from "../services/workspace-sync";
 
-// Lớp gọi API của workspace ở chế độ configured (T029): tải 4 danh sách (`GET /api/spaces`,
-// `/api/projects`, `/api/tasks`, `/api/activities?limit=200`) và gửi request ghi do
-// `modules/workspace/services/workspace-sync.ts` dựng sẵn. Không React, không import `server/`.
-//
-// Tầng: `store/` import `core/http/api-envelope` (và `query-keys`) — lint cho phép, nhưng
-// đây là chiều ngược (store vốn ở dưới layout). Chấp nhận để mọi lỗi đi qua **một** lớp
-// `ApiEnvelopeError`: `instanceof` ở AppShell / provider / thẻ Hoạt động không bắt chéo hụt. Ghi ở docs 04.
-//
-// Khoá query là `WORKSPACE_QUERY_KEYS` (riêng, không dùng chung cache với thẻ Hoạt động hay Ctrl+K,
-// xem `query-keys.ts`). `data` của cả 4 route GET là **mảng trực tiếp**.
+// Lớp gọi API của workspace ở chế độ configured: tải 4 danh sách (`GET /api/spaces`, `/api/projects`,
+// `/api/tasks`, `/api/activities?limit=200`) và gửi request ghi do
+// `modules/workspace/services/workspace-sync.ts` dựng sẵn.
 
 const SPACES_PATH = "/api/spaces";
 const PROJECTS_PATH = "/api/projects";
@@ -90,10 +83,8 @@ function listQuery<K extends readonly string[], T>(
 }
 
 /**
- * Bốn query của workspace theo thứ tự cố định `[spaces, projects, tasks, activities]`, dùng thẳng
- * với `useQueries({ queries: workspaceQueryOptions() })`. 4xx không thử lại (`shouldRetryApiQuery`).
- *
- * Quay lại tab thì tải lại danh sách đã quá `staleTime` (T132), trừ khi `canRefetchOnFocus` trả `false`.
+ * Bốn query của workspace theo thứ tự cố định `[spaces, projects, tasks, activities]`, dùng thẳng với
+ * `useQueries({ queries: workspaceQueryOptions() })`. 4xx không thử lại (`shouldRetryApiQuery`).
  */
 export function workspaceQueryOptions(canRefetchOnFocus: () => boolean = () => true) {
   return [
@@ -126,10 +117,7 @@ async function errorFromResponse(response: Response): Promise<ApiEnvelopeError> 
 /**
  * Gửi một request ghi (POST / PATCH / DELETE) do `modules/workspace/services/workspace-sync.ts` dựng.
  * - Có `schema`: đọc envelope bằng `requestJson`, trả `data` đã parse (bản ghi vừa tạo / sửa).
- * - Không `schema` (DELETE → 204 body rỗng): chỉ cần mã OK, không đọc body. `requestJson` không dùng
- *   được ở đây vì body rỗng bị coi là JSON hỏng → malformed.
- * Mã không OK → `ApiEnvelopeError` mang `error.message` của API (409 trùng tên, 400…).
- * Cả hai nhánh có hạn `WORKSPACE_WRITE_TIMEOUT_MS`; quá hạn → câu "có thể đã được lưu" (T066).
+ * - Không `schema` (DELETE → 204 body rỗng): chỉ cần mã OK, không đọc body.
  */
 export function sendWorkspaceRequest(request: WorkspaceRequest): Promise<void>;
 export function sendWorkspaceRequest<T>(request: WorkspaceRequest, schema: z.ZodType<T>): Promise<T>;
@@ -146,8 +134,8 @@ export async function sendWorkspaceRequest<T>(request: WorkspaceRequest, schema?
 }
 
 /**
- * Câu báo lỗi cho người dùng sau một thao tác ghi / tải: `ApiEnvelopeError` → thông điệp của API
- * (đã có sẵn câu chung khi API không gửi gì dùng được); lỗi khác (mạng…) → `fallback`.
+ * Câu báo lỗi cho người dùng sau một thao tác ghi / tải: `ApiEnvelopeError` → thông điệp của API (đã có sẵn
+ * câu chung khi API không gửi gì dùng được); lỗi khác (mạng…) → `fallback`.
  */
 export function workspaceErrorMessage(error: unknown, fallback: string = API_FALLBACK_MESSAGE): string {
   if (error instanceof ApiEnvelopeError && error.message.trim()) return error.message;
@@ -155,7 +143,7 @@ export function workspaceErrorMessage(error: unknown, fallback: string = API_FAL
   return fallback;
 }
 
-/** Phiên hết hạn / chưa đăng nhập: provider chuyển sang luồng `/login` (T026). */
+/** Phiên hết hạn / chưa đăng nhập: provider chuyển sang luồng `/login`. */
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiEnvelopeError && error.status === 401;
 }

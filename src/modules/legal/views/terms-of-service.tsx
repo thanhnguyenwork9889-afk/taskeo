@@ -1,7 +1,5 @@
-// Điều khoản sử dụng công khai (/terms, T061). Server component thuần, prerender tĩnh: không đọc
-// cookie, header, biến chế độ đăng nhập hay đồng hồ.
-// Mỗi câu về hành vi của app phải đúng với code; chi tiết dữ liệu, ngắt kết nối và xoá tài khoản nằm ở
-// /privacy, không chép lại ở đây. Sửa nội dung thì sửa cả ngày hiệu lực.
+// Điều khoản sử dụng công khai. Mỗi câu về hành vi của app phải đúng với code; chi tiết dữ liệu, ngắt kết nối
+// và xoá tài khoản nằm ở /privacy, không chép lại ở đây.
 import { APP_NAME } from "@/core/app";
 import { ContactLink, InternalLink, List, Section } from "./legal-parts";
 

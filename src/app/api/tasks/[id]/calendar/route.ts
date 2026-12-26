@@ -12,11 +12,8 @@ import {
   unavailable,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) và người chưa đăng nhập (401) không
-// khởi tạo Prisma và không nạp code Google phía server. Hai handler không đọc body.
-//
-// Không đặt `Cache-Control`: PUT / DELETE không được cache (giống các route ghi khác).
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 interface TaskCalendarRouteContext {
   params: Promise<{ id: string }>;
@@ -38,12 +35,8 @@ function calendarError(): Response {
 }
 
 /**
- * PUT /api/tasks/[id]/calendar (không body) — bật đẩy hạn chót lên lịch `primary`: chưa có sự kiện
- * → tạo sự kiện cả ngày, đã có → cập nhật (sự kiện cũ đã mất → tạo lại).
- * → 200 { data: Task (addToCalendar: true), error: null }
- * | 401 | 403 error.code = "calendar_events_not_connected" (chưa cấp `calendar.events` / token bị
- *   thu hồi) | 404 công việc không có / của người khác / id sai
- * | 409 error.code = "no_due_date" (không gọi Google) | 502 Google lỗi / quá hạn (DB không đổi) | 503.
+ * PUT /api/tasks/[id]/calendar (không body) — bật đẩy hạn chót lên lịch `primary`: chưa có sự kiện → tạo sự
+ * kiện cả ngày, đã có → cập nhật (sự kiện cũ đã mất → tạo lại).
  */
 export async function PUT(_request: Request, { params }: TaskCalendarRouteContext): Promise<Response> {
   try {
@@ -78,14 +71,7 @@ export async function PUT(_request: Request, { params }: TaskCalendarRouteContex
   }
 }
 
-/**
- * DELETE /api/tasks/[id]/calendar (không body) — tắt: xoá sự kiện, `calendarEventId = null`.
- * Sự kiện đã mất phía Google hoặc token bị thu hồi / mất scope vẫn 200 (sự kiện có thể còn trên
- * Google, server log một dòng).
- * → 200 { data: Task (addToCalendar: false), error: null }
- * | 401 | 404 công việc không có / của người khác / id sai | 502 Google lỗi / quá hạn (DB không đổi)
- * | 503.
- */
+/** DELETE /api/tasks/[id]/calendar (không body) — tắt: xoá sự kiện, `calendarEventId = null`. */
 export async function DELETE(_request: Request, { params }: TaskCalendarRouteContext): Promise<Response> {
   try {
     const viewer = await getApiUserId();

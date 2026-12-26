@@ -3,7 +3,6 @@ import type { DefaultSession, Session } from "next-auth";
 
 declare module "next-auth" {
   interface Session {
-    // Session strategy "database": callbacks.session gắn id người dùng để server lọc dữ liệu theo userId.
     user: { id: string } & DefaultSession["user"];
   }
 }
@@ -15,16 +14,14 @@ interface SessionProfile {
 }
 
 /** Phần tham số callbacks.session (strategy "database") mà hàm này cần đọc. */
-export interface SessionCallbackInput {
+interface SessionCallbackInput {
   session: { expires: Date | string; user?: SessionProfile | null };
   user: { id: string };
 }
 
 /**
- * Dựng phiên trả về từ callbacks.session. Chỉ chọn từng field cho phép: với strategy
- * "database", Auth.js truyền vào `session` gồm cả sessionToken, userId và toàn bộ
- * AdapterUser (emailVerified…). Spread nguyên object sẽ đưa chúng ra client qua
- * /api/auth/session, nên không spread.
+ * Chỉ chọn field cho phép. Không spread: `session` đầu vào có sessionToken, userId, AdapterUser và sẽ lộ qua
+ * /api/auth/session.
  */
 export function sessionWithUserId({ session, user }: SessionCallbackInput): Session {
   const profile = session.user ?? {};

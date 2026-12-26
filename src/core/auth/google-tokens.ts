@@ -2,15 +2,15 @@ import "server-only";
 import type { Account } from "next-auth";
 import type { AdapterAccount } from "next-auth/adapters";
 import { encrypt, encryptOptional, type TokenColumn, type TokenContext } from "@/core/crypto";
-import type { GoogleScope } from "@/core/google/scopes";
+import type { GoogleScope } from "@/core/google/oauth/scopes";
 
 /**
  * Tham số ủy quyền Google cho đăng nhập giai đoạn 1.
- * - scope: chỉ scope đăng nhập; Drive / Calendar xin thêm sau (incremental authorization),
- *   xem core/google/scopes.ts.
+ * - scope: chỉ scope đăng nhập; Drive / Calendar xin thêm sau (incremental authorization), xem
+ *   core/google/oauth/scopes.ts.
  * - access_type=offline: bắt buộc để Google trả refresh token.
- * - prompt=consent: Google chỉ trả refresh token khi người dùng thấy màn hình đồng ý;
- *   ép consent để lần đăng nhập lại cũng nhận refresh token mới (tránh token cũ / bị thu hồi).
+ * - prompt=consent: Google chỉ trả refresh token khi người dùng thấy màn hình đồng ý; ép consent để lần đăng
+ *   nhập lại cũng nhận refresh token mới (tránh token cũ / bị thu hồi).
  * - include_granted_scopes=true: giữ các scope đã cấp trước đó khi xin thêm.
  */
 export const GOOGLE_AUTHORIZATION_PARAMS = {
@@ -20,16 +20,13 @@ export const GOOGLE_AUTHORIZATION_PARAMS = {
   include_granted_scopes: "true",
 } as const satisfies Record<string, string>;
 
-export type GoogleAuthorizationParams = {
+type GoogleAuthorizationParams = {
   readonly [K in keyof typeof GOOGLE_AUTHORIZATION_PARAMS]: string;
 };
 
 /**
- * Tham số ủy quyền khi xin thêm scope (incremental authorization), dùng làm tham số thứ ba
- * của `signIn("google", options, params)`.
- * Tham số thứ ba ghi đè `authorization.params` của provider theo từng key, nên `scope` truyền
- * vào THAY HẲN scope đăng nhập; vì vậy phải gộp lại "openid email profile" + scope cần thêm.
- * Bỏ scope trùng (giữ thứ tự), luôn trả object mới, không mutate GOOGLE_AUTHORIZATION_PARAMS.
+ * Tham số ủy quyền khi xin thêm scope (incremental authorization), dùng làm tham số thứ ba của
+ * `signIn("google", options, params)`.
  */
 export function buildIncrementalAuthorizationParams(
   extra: readonly GoogleScope[],
@@ -57,7 +54,7 @@ export function encryptAdapterAccountTokens(account: AdapterAccount): AdapterAcc
   };
 }
 
-export interface ReSignInTokenUpdate {
+interface ReSignInTokenUpdate {
   access_token: string;
   refresh_token?: string | null;
   id_token?: string | null;
@@ -66,8 +63,8 @@ export interface ReSignInTokenUpdate {
 }
 
 /**
- * Dữ liệu cập nhật bảng Account khi đăng nhập lại bằng Google. Trả null nếu không có gì để lưu.
- * Key vắng trong account thì không xuất hiện, để không ghi đè giá trị cũ trong DB.
+ * Dữ liệu cập nhật Account khi đăng nhập lại; `null` nếu không có gì để lưu. Key vắng thì không đưa vào, để
+ * không ghi đè refresh token cũ trong DB.
  */
 export function buildReSignInTokenUpdate(account: Account | null, userId: string): ReSignInTokenUpdate | null {
   if (!account || account.provider !== "google" || !account.access_token) return null;

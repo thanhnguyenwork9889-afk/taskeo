@@ -1,8 +1,6 @@
 import { vi } from "vitest";
 
-// Server giả cho test hộp thoại ở chế độ configured (`renderInShell(…, { workspace: "api" })`, T029 · P7).
-// 4 route GET của `ApiWorkspaceProvider` đọc từ `db` (sửa được giữa chừng để refetch thấy thay đổi);
-// request ghi chuyển cho `handler`. Đường lỗi chỉ dùng 4xx (docs/07 "Hai tầng test").
+// Đường lỗi chỉ dùng 4xx (docs/07 "Hai tầng test").
 
 export const API_SPACE = {
   id: "s1",
@@ -49,7 +47,6 @@ export function fakeWorkspaceApi(handler: Handler = () => undefined) {
     throw new Error(`Không có route giả cho ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
-  /** Các request `method url` đã gửi, kèm body đã parse. */
   const calls = (method: string, url: string) =>
     fetchMock.mock.calls
       .filter(([u, i]) => (i?.method ?? "GET") === method && String(u) === url)

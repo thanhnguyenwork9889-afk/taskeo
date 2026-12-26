@@ -1,18 +1,14 @@
-// Hàm thuần cho lưới ô ngày của trang Lịch (T021): biến một cửa sổ ngày (`calendar-window.ts`)
-// thành dãy ô để vẽ, và rải sự kiện có khoảng ngày (`CalendarRangeEvent`) vào từng ô nó phủ.
-// Không I/O, không đọc đồng hồ (`today` là tham số), không bao giờ ném.
-//
-// Mọi phép tính ngày đi qua `addIsoDays` / `isoDaysBetween` của `calendar-window.ts` (nền
-// `Date.UTC`), nên kết quả không phụ thuộc `TZ` của máy chạy. Ở đây không có số học ngày riêng.
+// Hàm thuần cho lưới ô ngày của trang Lịch: biến một cửa sổ ngày (`calendar-window.ts`) thành dãy ô để vẽ, và
+// rải sự kiện có khoảng ngày (`CalendarRangeEvent`) vào từng ô nó phủ.
 
-import { compareDayEvents, eventOnDay } from "@/shared/utils/calendar-events";
-import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/calendar-window";
-import type { CalendarDayEvent, CalendarRangeEvent, ISODate } from "@/shared/types/types";
+import { compareDayEvents, eventOnDay } from "@/shared/utils/dates/calendar-events";
+import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/dates/calendar-window";
+import type { CalendarDayEvent, CalendarRangeEvent, ISODate } from "@/shared/types";
 
 /** Số sự kiện tối đa một ô hiển thị; phần còn lại chỉ đếm vào `hiddenCount` (`+N`). */
 export const CELL_EVENT_LIMIT = 3;
 
-/** Hạn hiển thị của cách xem theo ngày (T087): đủ lớn để không bao giờ cắt (trần server là 250 sự kiện). */
+/** Hạn hiển thị của cách xem theo ngày: đủ lớn để không bao giờ cắt (trần server là 250 sự kiện). */
 export const DAY_VIEW_EVENT_LIMIT = Number.MAX_SAFE_INTEGER;
 
 /** Một ô ngày của lưới tuần (7 ô) hoặc lưới tháng (42 ô). */
@@ -36,9 +32,8 @@ const NO_EVENTS: CalendarCellEvent[] = [];
 Object.freeze(NO_EVENTS);
 
 /**
- * Giá trị dùng chung cho ô không có sự kiện: `eventsByDay` **không** tạo key cho những ngày
- * này, nên nơi vẽ viết `byDay.get(cell.date) ?? EMPTY_DAY_EVENTS`. Đã đóng băng (cả object lẫn
- * mảng rỗng) để mỗi lần render không sinh object mới và không ai sửa được nó.
+ * Giá trị dùng chung cho ô không có sự kiện: `eventsByDay` không tạo key cho những ngày này, nên nơi vẽ viết
+ * `byDay.get(cell.date) ?? EMPTY_DAY_EVENTS`.
  */
 export const EMPTY_DAY_EVENTS: CalendarDayEvents = Object.freeze({ events: NO_EVENTS, hiddenCount: 0 });
 
@@ -47,10 +42,7 @@ function monthKey(date: ISODate): string {
   return date.slice(0, 7);
 }
 
-/**
- * Dãy ngày của cửa sổ, `from` → `to` inclusive (tuần 7, tháng 42).
- * Cửa sổ suy biến hoặc ngược (`to` trước `from`, mốc không đọc được) → một ngày `from`.
- */
+/** Dãy ngày của cửa sổ, `from` → `to` inclusive (tuần 7, tháng 42). */
 function windowDates(window: CalendarWindowRange): ISODate[] {
   const span = isoDaysBetween(window.from, window.to);
   const count = span > 0 ? span + 1 : 1;
@@ -59,13 +51,7 @@ function windowDates(window: CalendarWindowRange): ISODate[] {
   return dates;
 }
 
-/**
- * Các ô ngày của cửa sổ: một ô cho mỗi ngày từ `window.from` tới `window.to` inclusive.
- *
- * `inCurrentMonth` so với tháng của `window.anchor` — **kể cả ở chế độ tuần**, nên tuần vắt qua
- * hai tháng sẽ có ô mờ (chủ ý: ô mờ cho biết ngày đó thuộc tháng khác tháng đang neo).
- * `isToday` là ngày bằng `today`; `today` ngoài cửa sổ hoặc không đọc được → không ô nào.
- */
+/** Các ô ngày của cửa sổ: một ô cho mỗi ngày từ `window.from` tới `window.to` inclusive. */
 export function calendarCells(window: CalendarWindowRange, today: ISODate): CalendarCell[] {
   const anchorMonth = monthKey(window.anchor);
   const normalizedToday = addIsoDays(today, 0);
@@ -77,10 +63,8 @@ export function calendarCells(window: CalendarWindowRange, today: ISODate): Cale
 }
 
 /**
- * Khoảng offset (tính từ `windowFrom`) mà sự kiện phủ, đã cắt vào cửa sổ `days` ngày; `null`
- * khi sự kiện nằm hoàn toàn ngoài cửa sổ. Cắt trước khi lặp nên chi phí theo số ngày **giao
- * nhau**, không phải cả cửa sổ cho mỗi sự kiện.
- * `endDate` trước `date` hoặc không đọc được → coi như sự kiện một ngày.
+ * Khoảng offset (tính từ `windowFrom`) mà sự kiện phủ, đã cắt vào cửa sổ `days` ngày; `null` khi sự kiện nằm
+ * hoàn toàn ngoài cửa sổ.
  */
 function spanInWindow(
   event: CalendarRangeEvent,
@@ -121,19 +105,9 @@ function collectByDay(
 }
 
 /**
- * Sự kiện của từng ngày trong cửa sổ, đã xếp theo `compareDayEvents` và cắt còn
- * `limit ?? CELL_EVENT_LIMIT` sự kiện (`limit` không phải số nguyên → `CELL_EVENT_LIMIT`;
- * `limit` ≤ 0 → mọi ô rỗng và `hiddenCount` là tổng sự kiện của ô).
- *
- * Một sự kiện xuất hiện ở **mọi** ngày từ `event.date` tới `event.endDate` còn nằm trong
- * `[window.from, window.to]`, nên sự kiện cả ngày nhiều ngày có mặt ở nhiều ô (nơi vẽ phải ghép
- * `cell.date` với `event.id` làm key React). Sự kiện ngoài hẳn cửa sổ không vào ô nào.
- *
- * Map **chỉ có key cho ngày có sự kiện**: ngày trống không có key, nơi vẽ dùng
- * `?? EMPTY_DAY_EVENTS`. Không sửa `events` và không sửa phần tử nào của nó.
- *
- * Sự kiện có giờ kéo nhiều ngày vào mỗi ô bằng một bản sao theo `eventOnDay` (giờ bắt đầu /
- * "Cả ngày" / "đến HH:mm").
+ * Sự kiện của từng ngày trong cửa sổ, đã xếp theo `compareDayEvents` và cắt còn `limit ?? CELL_EVENT_LIMIT`
+ * sự kiện (`limit` không phải số nguyên → `CELL_EVENT_LIMIT`; `limit` ≤ 0 → mọi ô rỗng và `hiddenCount` là
+ * tổng sự kiện của ô).
  */
 export function eventsByDay(
   events: readonly CalendarRangeEvent[],

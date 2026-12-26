@@ -1,5 +1,5 @@
-// Nhận diện lỗi Prisma theo `code` mà không import lớp lỗi của Prisma (tránh kéo `@prisma/client`
-// vào module nào chỉ cần phân loại lỗi). Dùng chung cho mọi hàm truy vấn phía server (T099).
+// Nhận diện lỗi Prisma theo `code` mà không import lớp lỗi của Prisma (tránh kéo `@prisma/client` vào module
+// nào chỉ cần phân loại lỗi).
 
 /** Lỗi có thuộc tính `code` bằng đúng `code` (lỗi `PrismaClientKnownRequestError` có dạng này). */
 export function hasPrismaCode(error: unknown, code: string): boolean {

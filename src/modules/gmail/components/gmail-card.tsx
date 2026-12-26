@@ -4,13 +4,13 @@ import { Suspense } from "react";
 import { AlertTriangle, ExternalLink, Mail, RotateCw } from "lucide-react";
 import { GmailConnectPrompt } from "@/modules/auth";
 import { card, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
-import { GMAIL_INBOX_URL, unreadLabel } from "@/shared/utils/gmail";
+import { GMAIL_INBOX_URL, unreadLabel } from "@/shared/utils/google/gmail";
 import { useGmailUnread } from "../hooks/use-gmail-unread";
 import { gmailErrorInfo } from "../services/gmail-unread-state";
 
 /**
- * Thẻ Gmail ở Tổng quan (T096): số thư chưa đọc của hộp thư đến + nút mở Gmail (tab mới). Chế độ demo không
- * có Google nên không hiện thẻ. Thân gọi `useViewer()` nên phải nằm trong `<Suspense>` riêng (như thẻ lịch).
+ * Thẻ Gmail ở Tổng quan: số thư chưa đọc của hộp thư đến + nút mở Gmail (tab mới). Chế độ demo không có
+ * Google nên không hiện thẻ.
  */
 export function GmailCard() {
   return (
