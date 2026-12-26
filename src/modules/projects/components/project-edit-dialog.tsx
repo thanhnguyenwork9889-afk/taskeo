@@ -47,8 +47,8 @@ function validate(state: WorkspaceState, project: Project, changes: ProjectChang
   return { data: { name, ...rest } };
 }
 
-/** Sửa tên và mô tả của dự án. */
-export function ProjectEditDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+/** Bản nháp, lỗi và thao tác lưu của hộp thoại sửa dự án. */
+function useProjectEdit(project: Project, onClose: () => void) {
   const state = useWorkspace();
   const { notify } = useUI();
   const actions = useWorkspaceActions();
@@ -85,6 +85,13 @@ export function ProjectEditDialog({ project, onClose }: { project: Project; onCl
     setDraft((current) => ({ ...current, ...next }));
     setErrors({});
   };
+
+  return { draft, errors, pending, edit, submit };
+}
+
+/** Sửa tên và mô tả của dự án. */
+export function ProjectEditDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { draft, errors, pending, edit, submit } = useProjectEdit(project, onClose);
 
   return (
     <Modal title="Sửa dự án" onClose={onClose} dismissible={!pending}>

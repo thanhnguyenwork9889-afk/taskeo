@@ -41,8 +41,8 @@ function validate(opened: Space, changes: SpaceChanges): { data: SpaceChanges } 
   return { errors };
 }
 
-/** Sửa tên, mô tả, màu, biểu tượng của không gian. */
-export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () => void }) {
+/** Bản nháp, lỗi và thao tác lưu của hộp thoại sửa không gian. */
+function useSpaceEdit(space: Space, onClose: () => void) {
   const { notify } = useUI();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
@@ -78,6 +78,13 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
     setDraft((current) => ({ ...current, ...next }));
     setErrors({});
   };
+
+  return { draft, errors, pending, edit, submit };
+}
+
+/** Sửa tên, mô tả, màu, biểu tượng của không gian. */
+export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () => void }) {
+  const { draft, errors, pending, edit, submit } = useSpaceEdit(space, onClose);
 
   return (
     <Modal title="Sửa không gian" onClose={onClose} size="lg" dismissible={!pending}>
