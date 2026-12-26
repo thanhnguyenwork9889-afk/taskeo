@@ -1,5 +1,6 @@
 import type { SpaceStyle } from "@/shared/components/ui/space-style-picker";
-import type { DocKind, WorkspaceState } from "@/shared/types/types";
+import type { DocKind, Priority, WorkspaceState } from "@/shared/types/types";
+import { isValidCalendarDate } from "@/shared/utils/dates";
 import { projectNameExists, WORKSPACE_ACTION_MESSAGE, type NewFileInput, type NewSpaceInput, type NewTaskInput } from "@/modules/workspace";
 
 // Hàm thuần của hộp thoại tạo mới (`create-dialog.tsx`, T029 · P7): từ giá trị form dựng **mô tả thao
@@ -16,6 +17,9 @@ export interface CreateFormValues {
   docKind: DocKind;
   description: string;
   style: SpaceStyle;
+  /** Giá trị ô ngày (`YYYY-MM-DD`), rỗng = không có hạn. Chỉ dùng khi tạo công việc, như `priority`. */
+  dueDate: string;
+  priority: Priority;
 }
 
 export type CreatePlan =
@@ -29,6 +33,7 @@ export type CreatePlan =
 export const CREATE_PLAN_MESSAGE = {
   emptyName: WORKSPACE_ACTION_MESSAGE.emptyName,
   noSpace: "Hãy tạo một không gian trước.",
+  invalidDueDate: "Hạn chót không hợp lệ.",
   duplicateProject: WORKSPACE_ACTION_MESSAGE.duplicateProject,
 } as const;
 
@@ -48,7 +53,10 @@ export function createPlanFor(kind: CreateKind, values: CreateFormValues, worksp
     return { kind, spaceId, name: title };
   }
   if (kind === "doc") return { kind, input: { name: title, kind: docKind, spaceId, projectId } };
-  return { kind, input: { title, spaceId, projectId, dueDate: null } };
+  if (values.dueDate && !isValidCalendarDate(values.dueDate)) {
+    return { kind: "error", field: "form", message: CREATE_PLAN_MESSAGE.invalidDueDate };
+  }
+  return { kind, input: { title, spaceId, projectId, dueDate: values.dueDate || null, priority: values.priority } };
 }
 
 /** Trang mở sau khi tạo xong: không gian / dự án mới → trang chi tiết của nó (id đã encode); còn lại ở nguyên chỗ. */

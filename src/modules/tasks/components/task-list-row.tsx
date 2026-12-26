@@ -3,6 +3,7 @@
 import { useUI } from "@/shared/components/layout/ui-context";
 import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
+import { TaskTitleLink } from "@/shared/components/ui/task-title-link";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import type { Task, TaskStatus } from "@/shared/types/types";
 import { useWorkspaceActions } from "@/modules/workspace";
@@ -23,7 +24,7 @@ export function TaskListRow({ task, subtitle, editableStatus = false }: TaskList
     <li className="flex items-center gap-2 border-t border-[#EFECF4] px-1 py-2">
       <TaskCheckbox title={task.title} done={done} onToggle={() => void actions.toggleTaskDone(task.id)} />
       <div className="min-w-0 flex-1 py-1">
-        <p className={cx("text-sm leading-6", done ? "text-muted line-through" : "font-medium")}>{task.title}</p>
+        <TaskTitleLink task={task} className="leading-6" />
         <div className="mt-1 flex flex-wrap items-center gap-3">
           {subtitle && <span className="text-xs text-muted">{subtitle}</span>}
           <PriorityBadge priority={task.priority} />

@@ -35,6 +35,12 @@ describe("workspace actions", () => {
     expect(after.activities.at(-1)?.type).toBe("task_created");
   });
 
+  it("keeps the chosen priority, MEDIUM by default", () => {
+    const state = createSeedState(NOW);
+    expect(createTask(state, { title: "X", spaceId: null, priority: "HIGH" }, NOW).tasks.at(-1)?.priority).toBe("HIGH");
+    expect(createTask(state, { title: "X", spaceId: null }, NOW).tasks.at(-1)?.priority).toBe("MEDIUM");
+  });
+
   it("ignores blank task titles", () => {
     const state = createSeedState(NOW);
     expect(createTask(state, { title: "   ", spaceId: null }, NOW)).toBe(state);

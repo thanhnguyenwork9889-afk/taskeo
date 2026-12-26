@@ -156,8 +156,8 @@ async function applyOptimistic(client: QueryClient, { key, update }: NonNullable
  * gọi; bản lạc quan vẫn áp ngay lúc gọi. Chờ refetch xong mới trả kết quả: nơi gọi điều hướng tới bản
  * ghi mới thì state đã có bản ghi đó (khi invalidate bị hoãn, `appendTo` thêm sẵn bản ghi vào cache).
  *
- * Còn lại (R25, chấp nhận): refetch do focus / reconnect / mount **không** qua `run` nên không bị
- * hoãn. Nếu nó bắt đầu sau `cancelQueries` mà trước khi server lưu xong lần ghi, cache tạm hiện giá
+ * Còn lại (R25, chấp nhận): refetch do reconnect / mount **không** qua `run` nên không bị
+ * hoãn (refetch do focus thì bỏ qua khi còn lần ghi đang bay, T132). Nếu nó bắt đầu sau `cancelQueries` mà trước khi server lưu xong lần ghi, cache tạm hiện giá
  * trị cũ rồi lần invalidate cuối kéo về giá trị đúng (nháy ngắn, không mất dữ liệu).
  */
 /** Key (đã băm) được làm mới mà không chờ kết quả. */
@@ -376,7 +376,18 @@ function useUnloadGuard(writes: InFlightWrites) {
 export function ApiWorkspaceProvider({ children, fallback, renderError, onError, onUnauthorized }: ApiWorkspaceProviderProps) {
   const client = useQueryClient();
 
-  const [spaces, projects, tasks, activities] = useQueries({ queries: workspaceQueryOptions() });
+  // Bộ đếm ghi đang bay + hàng đợi theo thực thể sống cùng provider: đổi callback dựng lại `actions`
+  // nhưng không mất trạng thái ghi.
+  const [writes] = useState<WriteState>(() => ({
+    writes: createInFlightWrites(),
+    queue: createEntityWriteQueue(),
+    rechecks: createDelayedRuns(),
+  }));
+
+  // Đang có lần ghi bay thì không tải lại theo focus: GET đó có thể mang giá trị cũ; lần ghi xong sẽ tự invalidate.
+  const [spaces, projects, tasks, activities] = useQueries({
+    queries: workspaceQueryOptions(() => !writes.writes.pending()),
+  });
   const results = [spaces, projects, tasks, activities];
   const unauthorized = results.some((result) => isUnauthorized(result.error));
   const loadError = results.find((result) => result.isError && result.data === undefined);
@@ -385,13 +396,6 @@ export function ApiWorkspaceProvider({ children, fallback, renderError, onError,
     if (unauthorized) onUnauthorized();
   }, [unauthorized, onUnauthorized]);
 
-  // Bộ đếm ghi đang bay + hàng đợi theo thực thể sống cùng provider: đổi callback dựng lại `actions`
-  // nhưng không mất trạng thái ghi.
-  const [writes] = useState<WriteState>(() => ({
-    writes: createInFlightWrites(),
-    queue: createEntityWriteQueue(),
-    rechecks: createDelayedRuns(),
-  }));
   useEffect(() => writes.rechecks.activate(), [writes]);
   useUnloadGuard(writes.writes);
   const actions = useMemo(

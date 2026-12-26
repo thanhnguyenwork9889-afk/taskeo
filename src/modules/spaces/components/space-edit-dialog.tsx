@@ -17,7 +17,7 @@ interface Draft extends SpaceStyle {
   description: string;
 }
 
-/** Luôn gửi tên (bắt buộc); các trường khác chỉ gửi khi đổi, như một PATCH. */
+/** Tên luôn có để kiểm bắt buộc; các trường khác chỉ có khi khác bản lúc mở hộp thoại. */
 function changesFrom(space: Space, draft: Draft): SpaceChanges {
   const changes: SpaceChanges = { name: draft.name };
   if (draft.description.trim() !== space.description) changes.description = draft.description;
@@ -26,9 +26,13 @@ function changesFrom(space: Space, draft: Draft): SpaceChanges {
   return changes;
 }
 
-function validate(changes: SpaceChanges): { data: SpaceChanges } | { errors: FieldErrors } {
+/** Hợp lệ thì bỏ tên nếu không đổi: PATCH chỉ mang trường người dùng đã sửa. */
+function validate(opened: Space, changes: SpaceChanges): { data: SpaceChanges } | { errors: FieldErrors } {
   const parsed = updateSpaceInputSchema.safeParse(changes);
-  if (parsed.success) return { data: parsed.data };
+  if (parsed.success) {
+    const { name, ...rest } = parsed.data;
+    return { data: name === opened.name ? rest : parsed.data };
+  }
   const errors: FieldErrors = {};
   for (const issue of parsed.error.issues) {
     const key = issue.path[0] === "name" || issue.path[0] === "description" ? issue.path[0] : "form";
@@ -37,18 +41,20 @@ function validate(changes: SpaceChanges): { data: SpaceChanges } | { errors: Fie
   return { errors };
 }
 
-/** Sửa tên, mô tả, màu, biểu tượng của không gian. */
-export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () => void }) {
+/** Bản nháp, lỗi và thao tác lưu của hộp thoại sửa không gian. */
+function useSpaceEdit(space: Space, onClose: () => void) {
   const { notify } = useUI();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
+  // So với bản lúc mở: dữ liệu có thể tự tải lại khi hộp thoại đang mở, so với bản mới sẽ ghi đè trường không sửa (T132).
+  const [opened] = useState(space);
   const [draft, setDraft] = useState<Draft>({ name: space.name, description: space.description, color: space.color, icon: space.icon });
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    const result = validate(changesFrom(space, draft));
+    const result = validate(opened, changesFrom(opened, draft));
     if ("errors" in result) {
       setErrors(result.errors);
       return;
@@ -72,6 +78,13 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
     setDraft((current) => ({ ...current, ...next }));
     setErrors({});
   };
+
+  return { draft, errors, pending, edit, submit };
+}
+
+/** Sửa tên, mô tả, màu, biểu tượng của không gian. */
+export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () => void }) {
+  const { draft, errors, pending, edit, submit } = useSpaceEdit(space, onClose);
 
   return (
     <Modal title="Sửa không gian" onClose={onClose} size="lg" dismissible={!pending}>

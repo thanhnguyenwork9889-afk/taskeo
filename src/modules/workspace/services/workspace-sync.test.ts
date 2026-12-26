@@ -145,6 +145,10 @@ describe("task requests", () => {
     });
   });
 
+  it("sends the chosen priority on create", () => {
+    expect(createTaskRequest({ title: "X", spaceId: null, priority: "URGENT" })?.body).toEqual({ title: "X", spaceId: null, priority: "URGENT" });
+  });
+
   it("returns null for a blank task title", () => {
     expect(createTaskRequest({ title: "   ", spaceId: null })).toBeNull();
   });

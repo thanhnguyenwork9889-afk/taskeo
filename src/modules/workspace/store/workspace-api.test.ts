@@ -186,6 +186,11 @@ describe("workspaceQueryOptions", () => {
     expect(WORKSPACE_STALE_TIME_MS).toBe(60_000);
   });
 
+  it("quay lại tab thì tải lại, trừ khi nơi gọi không cho (T132)", () => {
+    expect(workspaceQueryOptions().map((option) => option.refetchOnWindowFocus())).toEqual([true, true, true, true]);
+    expect(workspaceQueryOptions(() => false).map((option) => option.refetchOnWindowFocus())).toEqual([false, false, false, false]);
+  });
+
   it("queryFn gọi đúng route", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse({ data: [], error: null }));
     vi.stubGlobal("fetch", fetchMock);

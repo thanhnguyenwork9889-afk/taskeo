@@ -75,25 +75,32 @@ export function fetchWorkspaceActivities(signal?: AbortSignal): Promise<Activity
 
 type QueryFnContext = { signal: AbortSignal };
 
-function listQuery<K extends readonly string[], T>(queryKey: K, fetcher: (signal?: AbortSignal) => Promise<T[]>) {
+function listQuery<K extends readonly string[], T>(
+  queryKey: K,
+  fetcher: (signal?: AbortSignal) => Promise<T[]>,
+  refetchOnWindowFocus: () => boolean,
+) {
   return {
     queryKey,
     queryFn: ({ signal }: QueryFnContext): Promise<T[]> => fetcher(signal),
     retry: shouldRetryApiQuery,
     staleTime: WORKSPACE_STALE_TIME_MS,
+    refetchOnWindowFocus,
   };
 }
 
 /**
  * Bốn query của workspace theo thứ tự cố định `[spaces, projects, tasks, activities]`, dùng thẳng
  * với `useQueries({ queries: workspaceQueryOptions() })`. 4xx không thử lại (`shouldRetryApiQuery`).
+ *
+ * Quay lại tab thì tải lại danh sách đã quá `staleTime` (T132), trừ khi `canRefetchOnFocus` trả `false`.
  */
-export function workspaceQueryOptions() {
+export function workspaceQueryOptions(canRefetchOnFocus: () => boolean = () => true) {
   return [
-    listQuery(WORKSPACE_QUERY_KEYS.spaces, fetchWorkspaceSpaces),
-    listQuery(WORKSPACE_QUERY_KEYS.projects, fetchWorkspaceProjects),
-    listQuery(WORKSPACE_QUERY_KEYS.tasks, fetchWorkspaceTasks),
-    listQuery(WORKSPACE_QUERY_KEYS.activities, fetchWorkspaceActivities),
+    listQuery(WORKSPACE_QUERY_KEYS.spaces, fetchWorkspaceSpaces, canRefetchOnFocus),
+    listQuery(WORKSPACE_QUERY_KEYS.projects, fetchWorkspaceProjects, canRefetchOnFocus),
+    listQuery(WORKSPACE_QUERY_KEYS.tasks, fetchWorkspaceTasks, canRefetchOnFocus),
+    listQuery(WORKSPACE_QUERY_KEYS.activities, fetchWorkspaceActivities, canRefetchOnFocus),
   ] as const;
 }
 
