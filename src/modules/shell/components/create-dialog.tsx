@@ -120,30 +120,24 @@ function AttachBranch({ request, onClose }: { request: Extract<CreateRequest, { 
   return <DriveAttachDocDialog request={request} onClose={onClose} />;
 }
 
-/**
- * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Chờ kết quả: chỉ đóng
- * và điều hướng khi thành công. Lỗi API thì provider đã `notify`, form giữ nguyên; tại chỗ chỉ hiện
- * 409 trùng tên (dưới ô Tên), lỗi trước khi gửi (`actionErrorPlacement`) và lỗi của `createPlanFor`
- * (tên trống / trùng dưới ô Tên). Sửa ô Tên hoặc đổi không gian thì lỗi của ô đó tắt. Đang gửi thì Hủy / Esc /
- * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
- */
-function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
+interface CreateError {
+  field: "name" | "form";
+  message: string;
+}
+
+/** Gửi form tạo mới: trạng thái đang gửi, lỗi hiện tại chỗ, và điều hướng khi xong (xem `StoreCreateDialog`). */
+function useCreateSubmit(kind: StoreKind, values: CreateFormValues, onClose: () => void) {
   const workspace = useWorkspace();
-  const { spaces, projects } = workspace;
   const actions = useWorkspaceActions();
-  // Ghi chú "Chế độ demo: …" chỉ đúng khi đang ghi vào store trình duyệt (demo).
-  const { demoFiles: isDemoStore } = useWorkspaceCapabilities();
   const { notify } = useUI();
   const router = useRouter();
-  const form = useCreateForm(request, spaces, projects);
-  const { values } = form;
   const { pending, run } = usePending();
-  const [error, setError] = useState<{ field: "name" | "form"; message: string } | null>(null);
+  const [error, setError] = useState<CreateError | null>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    const plan = createPlanFor(request.kind, values, workspace);
+    const plan = createPlanFor(kind, values, workspace);
     if (plan.kind === "error") {
       setError({ field: plan.field, message: plan.message });
       return;
@@ -159,12 +153,31 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
       }
       notify("Đã tạo mới.");
       onClose();
-      const href = createdHref(request.kind, result.data.id);
+      const href = createdHref(kind, result.data.id);
       if (href) router.push(href);
     });
   };
 
   const clearNameError = () => setError((current) => (current?.field === "name" ? null : current));
+
+  return { submit, pending, error, clearNameError };
+}
+
+/**
+ * Form tạo qua `useWorkspaceActions()` (mọi loại; tài liệu chỉ ở chế độ demo). Chờ kết quả: chỉ đóng
+ * và điều hướng khi thành công. Lỗi API thì provider đã `notify`, form giữ nguyên; tại chỗ chỉ hiện
+ * 409 trùng tên (dưới ô Tên), lỗi trước khi gửi (`actionErrorPlacement`) và lỗi của `createPlanFor`
+ * (tên trống / trùng dưới ô Tên). Sửa ô Tên hoặc đổi không gian thì lỗi của ô đó tắt. Đang gửi thì Hủy / Esc /
+ * bấm ra ngoài không đóng được; kết quả về sau khi đã unmount không đóng / điều hướng / notify.
+ */
+function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
+  const { spaces, projects } = useWorkspace();
+  // Ghi chú "Chế độ demo: …" chỉ đúng khi đang ghi vào store trình duyệt (demo).
+  const { demoFiles: isDemoStore } = useWorkspaceCapabilities();
+  const form = useCreateForm(request, spaces, projects);
+  const { values } = form;
+  const { submit, pending, error, clearNameError } = useCreateSubmit(request.kind, values, onClose);
+
   const changeTitle = (title: string) => {
     form.setTitle(title);
     clearNameError();
@@ -179,24 +192,7 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
     <Modal title={TITLES[request.kind]} onClose={onClose} dismissible={!pending}>
       <form onSubmit={submit} className="space-y-5">
         <TitleField kind={request.kind} value={values.title} onChange={changeTitle} error={error?.field === "name" ? error.message : undefined} />
-        {request.kind === "space" && (
-          <SpaceFields description={values.description} onDescriptionChange={form.setDescription} style={values.style} onStyleChange={form.setStyle} />
-        )}
-        {request.kind === "doc" && <DocKindField value={values.docKind} onChange={form.setDocKind} />}
-        {request.kind !== "space" && (
-          <PlacementFields
-            spaces={spaces}
-            projects={projects.filter((p) => p.spaceId === values.spaceId)}
-            spaceId={values.spaceId}
-            projectId={values.projectId}
-            showProjectPicker={request.kind === "task" || request.kind === "doc"}
-            onSpaceChange={changeSpace}
-            onProjectChange={form.setProjectId}
-          />
-        )}
-        {request.kind === "task" && (
-          <TaskFields dueDate={values.dueDate} onDueDateChange={form.setDueDate} priority={values.priority} onPriorityChange={form.setPriority} />
-        )}
+        <KindFields kind={request.kind} form={form} spaces={spaces} projects={projects} onSpaceChange={changeSpace} />
         {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
         {error?.field === "form" && (
           <p role="alert" className="text-sm text-red-700">
@@ -206,6 +202,41 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
         <DialogActions onCancel={onClose} pending={pending} />
       </form>
     </Modal>
+  );
+}
+
+interface KindFieldsProps {
+  kind: StoreKind;
+  form: ReturnType<typeof useCreateForm>;
+  spaces: Space[];
+  projects: Project[];
+  onSpaceChange: (id: string) => void;
+}
+
+/** Các ô riêng của từng loại, dưới ô Tên. */
+function KindFields({ kind, form, spaces, projects, onSpaceChange }: KindFieldsProps) {
+  const { values } = form;
+  return (
+    <>
+      {kind === "space" && (
+        <SpaceFields description={values.description} onDescriptionChange={form.setDescription} style={values.style} onStyleChange={form.setStyle} />
+      )}
+      {kind === "doc" && <DocKindField value={values.docKind} onChange={form.setDocKind} />}
+      {kind !== "space" && (
+        <PlacementFields
+          spaces={spaces}
+          projects={projects.filter((p) => p.spaceId === values.spaceId)}
+          spaceId={values.spaceId}
+          projectId={values.projectId}
+          showProjectPicker={kind === "task" || kind === "doc"}
+          onSpaceChange={onSpaceChange}
+          onProjectChange={form.setProjectId}
+        />
+      )}
+      {kind === "task" && (
+        <TaskFields dueDate={values.dueDate} onDueDateChange={form.setDueDate} priority={values.priority} onPriorityChange={form.setPriority} />
+      )}
+    </>
   );
 }
 

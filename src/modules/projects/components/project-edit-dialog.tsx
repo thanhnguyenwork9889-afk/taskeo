@@ -23,13 +23,14 @@ interface Draft {
   description: string;
 }
 
-/** Luôn gửi tên (bắt buộc); mô tả chỉ gửi khi đổi, như một PATCH. */
+/** Tên luôn có để kiểm bắt buộc; mô tả chỉ có khi khác bản lúc mở hộp thoại. */
 function changesFrom(project: Project, draft: Draft): ProjectChanges {
   const changes: ProjectChanges = { name: draft.name };
   if (draft.description.trim() !== project.description) changes.description = draft.description;
   return changes;
 }
 
+/** Hợp lệ thì bỏ tên nếu không đổi: PATCH chỉ mang trường người dùng đã sửa. */
 function validate(state: WorkspaceState, project: Project, changes: ProjectChanges): { data: ProjectChanges } | { errors: FieldErrors } {
   const parsed = updateProjectInputSchema.safeParse(changes);
   if (!parsed.success) {
@@ -40,9 +41,10 @@ function validate(state: WorkspaceState, project: Project, changes: ProjectChang
     }
     return { errors };
   }
-  const name = parsed.data.name ?? project.name;
+  const { name, ...rest } = parsed.data;
+  if (name === undefined || name === project.name) return { data: rest };
   if (projectNameExists(state, project.spaceId, name, project.id)) return { errors: { name: WORKSPACE_ACTION_MESSAGE.duplicateProject } };
-  return { data: { name, description: parsed.data.description } };
+  return { data: { name, ...rest } };
 }
 
 /** Sửa tên và mô tả của dự án. */
@@ -51,13 +53,15 @@ export function ProjectEditDialog({ project, onClose }: { project: Project; onCl
   const { notify } = useUI();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
+  // So với bản lúc mở: dữ liệu có thể tự tải lại khi hộp thoại đang mở, so với bản mới sẽ ghi đè trường không sửa (T132).
+  const [opened] = useState(project);
   const [draft, setDraft] = useState<Draft>({ name: project.name, description: project.description });
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    const result = validate(state, project, changesFrom(project, draft));
+    const result = validate(state, opened, changesFrom(opened, draft));
     if ("errors" in result) {
       setErrors(result.errors);
       return;
