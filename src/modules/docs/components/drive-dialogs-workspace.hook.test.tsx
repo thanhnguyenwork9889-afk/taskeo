@@ -88,9 +88,11 @@ describe.each(DIALOGS)("hộp thoại %s — dữ liệu từ workspace", (_name
     const api = fakeWorkspaceApi();
     api.db.spaces = [];
     api.db.projects = [];
-    await renderSuspendedInShell(dialog({}), CONFIGURED);
+    const { openCreate } = await renderSuspendedInShell(dialog({}), CONFIGURED);
 
     expect(await screen.findByText("Bạn chưa có không gian nào")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tạo không gian" }));
+    expect(openCreate).toHaveBeenCalledWith({ kind: "space" });
   });
 
   it("mở khi dữ liệu đã cũ → làm mới, không gian tạo ở nơi khác hiện ra", async () => {

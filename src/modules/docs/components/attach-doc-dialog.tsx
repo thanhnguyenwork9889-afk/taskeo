@@ -3,7 +3,7 @@
 import type { FormEvent } from "react";
 import { HardDrive } from "lucide-react";
 import { Modal } from "@/shared/components/ui/modal";
-import { control, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
+import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import {
   attachButtonLabel,
   attachDialogState,
@@ -13,10 +13,12 @@ import {
   type AttachPhase,
 } from "../services/attach-doc-state";
 import { DriveConnectPrompt } from "@/modules/auth";
-import { DrivePlacementFields, PlacementRefreshError, placementStatusClass } from "./drive-placement-fields";
+import { DrivePlacementFields, PlacementRefreshError } from "./drive-placement-fields";
+import { NoSpacesNotice } from "@/shared/components/layout/no-spaces-notice";
 import { useViewer, type CreateRequest } from "@/shared/components/layout/ui-context";
 import { useAttachDoc, type AttachTarget } from "../hooks/use-attach-doc";
-import { useDrivePlacement, useKeepForm } from "../hooks/use-drive-placement";
+import { useDrivePlacement } from "../hooks/use-drive-placement";
+import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePlacementData } from "../hooks/use-placement-data";
 import type { NamedOption, Project } from "@/shared/types/types";
 
@@ -77,15 +79,10 @@ function DialogStatus({ state, onClose }: DialogStatusProps) {
     );
   }
   return (
-    <div className={placementStatusClass}>
-      <p className="text-sm font-medium">Bạn chưa có không gian nào</p>
-      <p className="mb-5 mt-2 max-w-sm text-sm leading-6 text-muted">
-        File được gắn vào thư mục Drive của một không gian. Hãy tạo không gian trước, rồi quay lại gắn file.
-      </p>
-      <button type="button" onClick={onClose} className={secondaryButton}>
-        Đóng
-      </button>
-    </div>
+    <NoSpacesNotice
+      description="File được gắn vào thư mục Drive của một không gian. Hãy tạo không gian trước, rồi quay lại gắn file."
+      onClose={onClose}
+    />
   );
 }
 

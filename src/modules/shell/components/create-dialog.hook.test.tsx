@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_SPACE, apiError, fakeWorkspaceApi, json } from "@/test/fake-workspace-api";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell } from "@/test/render";
+import type { CreateRequest } from "@/shared/components/layout/ui-context";
 import { CreateDialog } from "./create-dialog";
 
 // Hộp thoại tạo mới ở chế độ configured (T029 · P7): gọi `useWorkspaceActions()` của
@@ -215,6 +216,91 @@ describe("CreateDialog · configured", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Không gian" }), "s2");
     expect(name).toBeValid();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["task", "Tạo công việc mới"],
+    ["project", "Tạo dự án mới"],
+  ] as const)("%s khi chưa có không gian → thông báo thay cho form (T133)", async (kind, title) => {
+    const api = fakeWorkspaceApi();
+    api.db.spaces = [];
+    api.db.projects = [];
+    renderCreate(kind);
+
+    expect(await screen.findByText("Bạn chưa có không gian nào")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: title })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Tên" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tạo mới" })).not.toBeInTheDocument();
+  });
+
+  it("chưa có không gian → bấm Tạo không gian mở form không gian; Hủy trả focus về nút mở (T133)", async () => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi();
+    api.db.spaces = [];
+    api.db.projects = [];
+    let open: (request: CreateRequest | null) => void = () => {};
+    function Host() {
+      const [request, setRequest] = useState<CreateRequest | null>(null);
+      open = setRequest;
+      return (
+        <>
+          <button onClick={() => setRequest({ kind: "task" })}>Mở</button>
+          {request && <CreateDialog request={request} onClose={() => setRequest(null)} />}
+        </>
+      );
+    }
+    const { openCreate } = renderInShell(<Host />, { isDemo: false, workspace: "api" });
+    openCreate.mockImplementation((request) => open(request));
+
+    await user.click(await screen.findByRole("button", { name: "Mở" }));
+    await user.click(screen.getByRole("button", { name: "Tạo không gian" }));
+
+    expect(screen.getByRole("dialog", { name: "Tạo không gian mới" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tên" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(screen.getByRole("button", { name: "Mở" })).toHaveFocus();
+  });
+
+  it("không gian xuất hiện khi thông báo đang mở → hiện form chọn sẵn, Hủy trả focus về nút mở (T133)", async () => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi();
+    const { spaces } = api.db;
+    api.db.spaces = [];
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Mở</button>
+          {open && <CreateDialog request={{ kind: "task" }} onClose={() => setOpen(false)} />}
+        </>
+      );
+    }
+    const { queryClient } = renderInShell(<Host />, { isDemo: false, workspace: "api" });
+    await user.click(await screen.findByRole("button", { name: "Mở" }));
+    expect(screen.getByText("Bạn chưa có không gian nào")).toBeInTheDocument();
+
+    api.db.spaces = spaces;
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole("combobox", { name: "Không gian" })).toHaveValue("s1");
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(screen.getByRole("button", { name: "Mở" })).toHaveFocus();
+  });
+
+  it("đang gõ mà không gian cuối bị xoá ở nơi khác → giữ form và tên đã gõ (T133)", async () => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi();
+    const { queryClient } = renderCreate("task");
+    const name = await screen.findByRole("textbox", { name: "Tên" });
+    await user.type(name, "Nộp báo cáo");
+
+    api.db.spaces = [];
+    api.db.projects = [];
+    await act(() => queryClient.invalidateQueries());
+
+    await waitFor(() => expect(screen.queryByRole("option", { name: "Marketing" })).not.toBeInTheDocument());
+    expect(name).toHaveValue("Nộp báo cáo");
+    expect(name).toBeInTheDocument();
   });
 
   it("tạo không gian bị 403 → chỉ toast của provider, không lặp lỗi tại chỗ", async () => {
