@@ -1,6 +1,6 @@
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
-import type { AttachFileResponse } from "@/shared/types/types";
-import { attachFileInputSchema } from "@/shared/schemas/validation";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/google/drive-files";
+import type { AttachFileResponse } from "@/shared/types";
+import { attachFileInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -15,9 +15,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và không nạp
-// code Google phía server.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
@@ -28,15 +27,13 @@ const DRIVE_ATTACH_ERROR_MESSAGE =
   "Không gắn được file từ Google Drive. File có thể đã được gắn — hãy xem Tài liệu gần đây trước khi thử lại.";
 
 /**
- * POST /api/files/attach { driveFileId, spaceId, projectId? }
- * → 201 { data: { file: DriveFileItem }, error: null } (lối tắt Drive trỏ tới file đích, đặt trong
- *   thư mục Drive của dự án nếu có `projectId`, ngược lại của không gian; thư mục còn thiếu được tạo bù)
- * | 400 JSON hỏng / body sai / khoá lạ | 401
- * | 403 error.code = "drive_not_connected"
- * | 404 không gian / dự án không thuộc user (hoặc dự án khác không gian), không có code
- * | 404 error.code = "invalid_target" (file đích không truy cập được, đã vào thùng rác, hoặc không
- *   phải Docs / Sheets / Slides)
- * | 409 error.code = "already_attached" | 502 Google lỗi / quá hạn / không tạo bù được thư mục | 503.
+ * POST /api/files/attach { driveFileId, spaceId, projectId? } → 201 { data: { file: DriveFileItem }, error:
+ * null } (lối tắt Drive trỏ tới file đích, đặt trong thư mục Drive của dự án nếu có `projectId`, ngược lại
+ * của không gian; thư mục còn thiếu được tạo bù) | 400 JSON hỏng / body sai / khoá lạ | 401 | 403 error.code
+ * = "drive_not_connected" | 404 không gian / dự án không thuộc user (hoặc dự án khác không gian), không có
+ * code | 404 error.code = "invalid_target" (file đích không truy cập được, đã vào thùng rác, hoặc không phải
+ * Docs / Sheets / Slides) | 409 error.code = "already_attached" | 502 Google lỗi / quá hạn / không tạo bù
+ * được thư mục | 503.
  */
 export async function POST(request: Request): Promise<Response> {
   try {

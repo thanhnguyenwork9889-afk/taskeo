@@ -4,9 +4,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runMigrationCheck } from "./check-migrations.mjs";
 
-// `runMigrationCheck(dir)` (T126 · R11): I/O + mã thoát của `npm run db:check` và của bước kiểm trong build
-// Production. Logic quét SQL đã có test ở `src/core/ops/migration-safety.test.ts`; ở đây chỉ kiểm phần đọc thư mục.
-
 let root;
 let log;
 let error;

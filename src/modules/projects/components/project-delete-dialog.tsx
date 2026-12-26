@@ -7,7 +7,7 @@ import { ScopedDocCount } from "@/modules/docs";
 import { actionErrorPlacement, projectDeletionImpact, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
-import type { Project } from "@/shared/types/types";
+import type { Project } from "@/shared/types";
 import { usePending } from "@/shared/hooks/use-pending";
 import { control, cx, dangerButton } from "@/shared/components/ui/styles";
 
@@ -15,8 +15,8 @@ interface ProjectDeleteDialogProps {
   project: Project;
   onClose: () => void;
   /**
-   * `true` ngay trước khi xoá để trang chi tiết render rỗng thay vì notFound() khi dự án biến mất;
-   * `false` khi xoá thất bại (dự án vẫn còn, trang hiện lại bình thường).
+   * `true` ngay trước khi xoá để trang chi tiết render rỗng thay vì notFound() khi dự án biến mất; `false`
+   * khi xoá thất bại (dự án vẫn còn, trang hiện lại bình thường).
    */
   onDeletingChange: (deleting: boolean) => void;
 }
@@ -34,8 +34,8 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
 
   const confirm = () =>
     void run(async (active) => {
-      // Cùng thứ tự với SpaceDeleteDialog: bật cờ trước khi gọi xoá (dự án có thể biến khỏi state
-      // trước khi `await` trả về), chỉ rời trang khi thành công, lỗi thì tắt cờ và giữ hộp thoại.
+      // Cùng thứ tự với SpaceDeleteDialog: bật cờ trước khi gọi xoá (dự án có thể biến khỏi state trước khi
+      // `await` trả về), chỉ rời trang khi thành công, lỗi thì tắt cờ và giữ hộp thoại.
       setError("");
       onDeletingChange(true);
       const result = await actions.deleteProject(project.id);
@@ -47,9 +47,6 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
         if (actionErrorPlacement(result)) setError(result.message);
         return;
       }
-      // Thành công: điều hướng + toast **không** phụ thuộc `active()` (T029 · R16). Thực thể biến khỏi
-      // state trước khi `await` trả về nên trang chi tiết (`deleting` bật) đã unmount hộp thoại;
-      // `router` / `notify` lấy từ hook trước `await` nên gọi sau unmount vẫn đúng.
       router.replace(`/spaces/${project.spaceId}`);
       notify(`Đã xoá dự án “${project.name}”.`);
     });
@@ -66,7 +63,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
             <ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={impact.files} /> tài liệu
           </li>
         </ul>
-        {/* T036: xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
+        {/* xoá ở configured giữ thư mục Drive (server đổi tên + gỡ appProperties); demo không có Drive. */}
         {!isDemo && (
           <p className="text-muted">
             Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “

@@ -60,7 +60,7 @@ Chọn agent theo vùng file:
 
 | Vùng | Agent |
 |---|---|
-| `src/modules` (giao diện, hàm thuần), `src/shared`, `src/app/(app)` | `feature-builder` |
+| `src/modules` (giao diện, hàm thuần), `src/shared`, `src/app/(workspace)` | `feature-builder` |
 | `prisma/`, `src/core/db.ts`, `src/modules/*/services/server`, `src/app/api` (trừ auth), `src/modules/workspace` | `api-builder` |
 | `src/core/google`, `src/core/auth`, `src/modules/auth`, `src/core/crypto.ts`, `src/proxy.ts`, `src/core/env.ts` | `google-integrator` |
 | chỉ `docs/` | tự làm |

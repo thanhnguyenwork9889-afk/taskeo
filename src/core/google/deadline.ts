@@ -12,9 +12,8 @@ function timeoutError(message: string): Error {
 }
 
 /**
- * Request đã bị client bỏ (signal truyền vào `withGoogleDeadline` abort). Khác `TimeoutError`:
- * không phải lỗi của Google hay của server. `code` để GaxiosError bọc lỗi này chép lại, nhờ đó
- * `classifyDriveError` vẫn nhận ra.
+ * Request đã bị client bỏ (signal truyền vào `withGoogleDeadline` abort). Khác `TimeoutError`: không phải lỗi
+ * của Google hay của server.
  */
 export class RequestAbortedError extends Error {
   readonly code = "RequestAbortedError";
@@ -37,12 +36,7 @@ function remainingMs(deadline: RequestDeadline): number {
   return Math.max(0, deadline.expiresAt - performance.now());
 }
 
-/**
- * Đặt hạn tổng `totalMs` cho mọi `runWithDeadline` gọi bên trong `run` (phần gọi Google của một
- * request). `signal` là `request.signal` của route **đọc**: abort thì lời gọi đang chạy bị huỷ và
- * không lời gọi mới nào bắt đầu. Route **ghi** truyền `undefined`. Lồng nhau thì lấy hạn sớm hơn
- * và gộp signal (lớp trong không nới được lớp ngoài). Trả về đúng kết quả của `run`.
- */
+/** Đặt hạn tổng `totalMs` cho mọi `runWithDeadline` gọi bên trong `run` (phần gọi Google của một request). */
 export function withGoogleDeadline<T>(totalMs: number, signal: AbortSignal | undefined, run: () => T): T {
   const outer = requestDeadline.getStore();
   const signals = [outer?.signal, signal].filter((item) => item !== undefined);
@@ -55,13 +49,19 @@ export function withGoogleDeadline<T>(totalMs: number, signal: AbortSignal | und
   );
 }
 
-/** Bọc đúng phần gọi Google của một service; route ghi truyền vào để đồng hồ hạn tổng không tính thời gian DB trước đó. */
+/**
+ * Bọc đúng phần gọi Google của một service; route ghi truyền vào để đồng hồ hạn tổng không tính thời gian DB
+ * trước đó.
+ */
 export type GooglePhase = <T>(run: () => Promise<T>) => Promise<T>;
 
 /** `GooglePhase` mặc định của service: không đặt hạn tổng. */
 export const withoutGoogleDeadline: GooglePhase = (run) => run();
 
-/** `GooglePhase` của route ghi: hạn tổng `totalMs` tính từ lúc phần Google bắt đầu, không theo `request.signal`. */
+/**
+ * `GooglePhase` của route ghi: hạn tổng `totalMs` tính từ lúc phần Google bắt đầu, không theo
+ * `request.signal`.
+ */
 export function googlePhase(totalMs: number): GooglePhase {
   return (run) => withGoogleDeadline(totalMs, undefined, run);
 }
@@ -79,23 +79,11 @@ export function outsideGoogleDeadline<T>(run: () => T): T {
 
 /**
  * Chạy `work(signal)` trong hạn tổng `timeoutMs`; không bao giờ ném.
- *
  * - Xong trước hạn → `{ ok: true, value }`; signal KHÔNG bị huỷ.
- * - `work` ném / reject trước hạn → `{ ok: false, error }` và huỷ signal (AbortError mặc định) để
- *   các request song song khác còn đang bay bị huỷ theo.
- * - Hết hạn → `controller.abort(TimeoutError)` huỷ request đang chạy (signal được chuyển tới
- *   gaxios) và trả ngay `{ ok: false, error: TimeoutError }`, kể cả khi lỗi về trước là AbortError
- *   do chính việc huỷ gây ra. Kết quả muộn của `work` (resolve hay reject) bị bỏ qua, không thành
- *   unhandled rejection (`Promise.race` đã gắn handler).
- *
- * Bên trong `withGoogleDeadline`:
- * - hạn của lượt = `min(timeoutMs, phần còn lại của hạn tổng)`;
- * - hạn tổng đã hết hoặc signal của request đã abort → `{ ok: false }` ngay, **không** gọi `work`;
- * - signal của request abort khi đang chạy → `controller.abort(RequestAbortedError)` và trả
- *   `{ ok: false, error: RequestAbortedError }`.
- *
- * `work` phải tự gọi `signal.throwIfAborted()` giữa các bước để không bắt đầu lời gọi mới sau hạn.
- * Nơi gọi tự phân loại và log `error` — tuyệt đối không log `message` / `config` của nó.
+ * - `work` ném / reject trước hạn → `{ ok: false, error }` và huỷ signal (AbortError mặc định) để các request
+ *   song song khác còn đang bay bị huỷ theo.
+ * - Hết hạn → `controller.abort(TimeoutError)` huỷ request đang chạy (signal được chuyển tới gaxios) và trả
+ *   ngay `{ ok: false, error: TimeoutError }`, kể cả khi lỗi về trước là AbortError do chính việc huỷ gây ra.
  */
 export async function runWithDeadline<T>(
   work: (signal: AbortSignal) => Promise<T>,

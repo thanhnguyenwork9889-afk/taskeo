@@ -1,6 +1,6 @@
 import { DEFAULT_SPACE_ICON, SPACE_PALETTE, tintForColor } from "@/shared/constants/labels";
-import type { Space } from "@/shared/types/types";
-import { spaceColorSchema, spaceIconSchema } from "@/shared/schemas/validation";
+import type { Space } from "@/shared/types";
+import { spaceColorSchema, spaceIconSchema } from "@/shared/schemas";
 
 /** Bản ghi không gian từ DB (cấu trúc tương thích model `Space` của Prisma, không phụ thuộc Prisma). */
 export interface SpaceRecord {

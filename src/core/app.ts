@@ -5,8 +5,8 @@ export const APP_NAME = "Taskeo";
 export const APP_ENVS = ["development", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
 
-// Vercel chỉ deploy nhánh main (vercel.json). preview → production là dự phòng chặt nhất cho bản Preview tạo tay
-// (`vercel deploy` từ máy): không demo, thông báo chặn chung chung, không nhãn.
+// Vercel chỉ deploy nhánh main (vercel.json). preview → production là dự phòng chặt nhất cho bản Preview tạo
+// tay (`vercel deploy` từ máy): không demo, thông báo chặn chung chung, không nhãn.
 const VERCEL_ENV_MAP: Record<string, AppEnv> = {
   production: "production",
   preview: "production",
@@ -23,12 +23,7 @@ function isAppEnv(value: string): value is AppEnv {
 }
 
 /**
- * Xác định môi trường, theo thứ tự ưu tiên:
- * 1. NEXT_PUBLIC_APP_ENV (phải là một trong APP_ENVS).
- * 2. NEXT_PUBLIC_VERCEL_ENV: production → production, preview → production, development → development.
- *    `preview → production` là dự phòng chặt nhất cho bản Preview tạo tay.
- * 3. NODE_ENV === "production" → production, còn lại development.
- * Giá trị sai → ném lỗi ngay (fail fast), không đoán.
+ * NEXT_PUBLIC_APP_ENV → VERCEL_ENV (preview → production, chặt nhất) → NODE_ENV; giá trị sai thì ném lỗi.
  */
 export function resolveAppEnv(input: { appEnv?: string; vercelEnv?: string; nodeEnv?: string }): AppEnv {
   const { appEnv, vercelEnv, nodeEnv } = input;
@@ -39,7 +34,7 @@ export function resolveAppEnv(input: { appEnv?: string; vercelEnv?: string; node
     );
   }
   if (vercelEnv) {
-    // Object.hasOwn: chặn "constructor", "toString", "__proto__"… lấy nhầm thuộc tính kế thừa của Object.
+    // `hasOwn`: chặn "__proto__" / "constructor".
     if (Object.hasOwn(VERCEL_ENV_MAP, vercelEnv)) return VERCEL_ENV_MAP[vercelEnv];
     throw new Error(
       `NEXT_PUBLIC_VERCEL_ENV không hợp lệ: "${vercelEnv}". Giá trị hợp lệ: ${Object.keys(VERCEL_ENV_MAP).join(", ")}.`,
@@ -49,9 +44,8 @@ export function resolveAppEnv(input: { appEnv?: string; vercelEnv?: string; node
 }
 
 export function getAppEnv(): AppEnv {
-  // Phải truy cập literal `process.env.NEXT_PUBLIC_...`: Next.js chỉ thay (inline) giá trị NEXT_PUBLIC_*
-  // lúc build khi viết đúng dạng này. Destructuring hay process.env[name] sẽ ra undefined ở client.
-  // Vì inline lúc build, đổi biến trên Vercel phải build lại.
+  // Phải truy cập literal `process.env.NEXT_PUBLIC_...`: Next.js chỉ thay (inline) giá trị NEXT_PUBLIC_* lúc
+  // build khi viết đúng dạng này.
   return resolveAppEnv({
     appEnv: process.env.NEXT_PUBLIC_APP_ENV,
     vercelEnv: process.env.NEXT_PUBLIC_VERCEL_ENV,

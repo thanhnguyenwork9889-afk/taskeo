@@ -1,7 +1,7 @@
 import "server-only";
-import { activityFromRecord } from "@/shared/utils/activity-record";
+import { activityFromRecord } from "@/shared/utils/records/activity-record";
 import { ACTIVITY_TYPES } from "@/shared/constants/labels";
-import type { Activity } from "@/shared/types/types";
+import type { Activity } from "@/shared/types";
 import { prisma } from "@/core/db";
 
 // Chỉ đọc các cột `ActivityRecord` cần; không trả userId.
@@ -15,13 +15,10 @@ const activitySelect = {
 
 /**
  * Hoạt động gần nhất của người dùng, mới nhất trước (`id` phá hoà khi trùng `createdAt`).
- *
- * - `type` được lọc ngay trong truy vấn (`type ∈ ACTIVITY_TYPES`), nên bản ghi loại lạ không chiếm
- *   chỗ trong `take`: trả đủ `limit` phần tử ⇔ đã chạm trần (thẻ Hoạt động dựa vào điều này).
+ * - `type` được lọc ngay trong truy vấn (`type ∈ ACTIVITY_TYPES`), nên bản ghi loại lạ không chiếm chỗ trong
+ *   `take`: trả đủ `limit` phần tử ⇔ đã chạm trần (thẻ Hoạt động dựa vào điều này).
  * - `from` (tuỳ chọn): chỉ lấy bản ghi `createdAt >= from`; không gửi thì không lọc thời gian.
- * - `activityFromRecord` vẫn chạy làm lưới cuối (map sang `Activity`, bỏ `type` lạ nếu lọt qua). Vì
- *   `activityTypeSchema` dựng từ chính `ACTIVITY_TYPES`, nó không loại thêm bản ghi nào sau `take`;
- *   `meta` hỏng chỉ khiến dùng câu mặc định theo `type`.
+ * - `activityFromRecord` vẫn chạy làm lưới cuối (map sang `Activity`, bỏ `type` lạ nếu lọt qua).
  */
 export async function listActivities(
   userId: string,

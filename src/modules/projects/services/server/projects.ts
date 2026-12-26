@@ -1,16 +1,16 @@
 import "server-only";
-import { activityRows } from "@/shared/utils/activity-record";
-import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/shared/utils/project-record";
-import type { Project, ProjectStatus } from "@/shared/types/types";
-import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas/validation";
+import { activityRows } from "@/shared/utils/records/activity-record";
+import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/shared/utils/records/project-record";
+import type { Project, ProjectStatus } from "@/shared/types";
+import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";
 import { isRecordNotFound, isUniqueViolation } from "@/core/prisma-errors";
-import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
+import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folders/drive-folder-sync";
 import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
-import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
-import { moveDriveFolderFiles } from "@/core/google/drive-folder-move";
-import { provisionProjectFolder } from "@/core/google/drive-provision";
+import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folders/drive-folder-lifecycle";
+import { moveDriveFolderFiles } from "@/core/google/drive-folders/drive-folder-move";
+import { provisionProjectFolder } from "@/core/google/drive-folders/drive-provision";
 import { MAX_PROJECTS_PER_SPACE } from "@/shared/constants/limits";
 
 // Chỉ đọc các cột `ProjectRecord` cần; không trả userId, order, driveFolderId, createdAt.
@@ -25,18 +25,14 @@ const projectSelect = {
 
 export { MAX_PROJECTS_PER_SPACE };
 
-/**
- * Trần cho danh sách **mọi** dự án của một người dùng (`listAllProjects`). Khác
- * `MAX_PROJECTS_PER_SPACE` (trần mỗi không gian): 200 không gian × 200 dự án vượt xa 1000, nên
- * đây là trần cắt bớt để không truy vấn không chặn, không phải giới hạn khi tạo.
- */
+/** Trần cho danh sách mọi dự án của một người dùng (`listAllProjects`). */
 export const MAX_PROJECTS_PER_USER = 1000;
 
-export type CreateProjectResult =
+type CreateProjectResult =
   | { ok: true; project: Project }
   | { ok: false; reason: "not_found" | "conflict" | "limit" };
 
-export type UpdateProjectResult = { ok: true; project: Project } | { ok: false; reason: "not_found" | "conflict" };
+type UpdateProjectResult = { ok: true; project: Project } | { ok: false; reason: "not_found" | "conflict" };
 
 interface ProjectFieldsData {
   name?: string;
@@ -50,10 +46,7 @@ function descriptionToDb(description: string | undefined): string | null {
   return description ? description : null;
 }
 
-/**
- * Chỉ giữ trường cho phép sửa và có mặt trong input (không gửi `undefined`, bỏ khoá lạ).
- * `description: ""` → `null`; `dueDate` qua `dueDateToDb` (null giữ null).
- */
+/** Chỉ giữ trường cho phép sửa và có mặt trong input (không gửi `undefined`, bỏ khoá lạ). */
 function pickProjectFields(input: UpdateProjectInput): ProjectFieldsData {
   const { name, description, status, dueDate } = input;
   return {
@@ -83,8 +76,8 @@ function findOwnedSpace(
 const PROJECTS_LOG = { prefix: "[projects]" } as const;
 
 /**
- * Tạo thư mục Drive cho dự án vừa tạo (trong thư mục không gian) rồi lưu id. Các hàm
- * `provision*` không ném; lỗi DB chỉ log — không làm hỏng kết quả tạo dự án.
+ * Tạo thư mục Drive cho dự án vừa tạo (trong thư mục không gian) rồi lưu id. Các hàm `provision*` không ném;
+ * lỗi DB chỉ log — không làm hỏng kết quả tạo dự án.
  */
 async function provisionAndSaveFolders(
   userId: string,
@@ -92,7 +85,6 @@ async function provisionAndSaveFolders(
   project: { id: string; name: string },
 ): Promise<void> {
   const logContext = { userId, spaceId: space.id, projectId: project.id };
-  // Không gian chưa có thư mục → tạo bù, ghi có điều kiện rồi đọc lại (xem `ensureSpaceFolderId`).
   const parentFolderId = await ensureSpaceFolderId(userId, space, {
     ...PROJECTS_LOG,
     context: { projectId: project.id },
@@ -112,8 +104,8 @@ async function provisionAndSaveFolders(
 }
 
 /**
- * Thoát ký tự đại diện của LIKE/ILIKE để so khớp nguyên văn. Thoát `\` trước, nếu không
- * `\` vừa thêm cho `%`/`_` sẽ bị nhân đôi. `\` là ký tự escape mặc định của ILIKE trên Postgres.
+ * Thoát ký tự đại diện của LIKE/ILIKE để so khớp nguyên văn. Thoát `\` trước, nếu không `\` vừa thêm cho
+ * `%`/`_` sẽ bị nhân đôi.
  */
 export function escapeLikePattern(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
@@ -125,9 +117,9 @@ async function nameTaken(userId: string, spaceId: string, name: string, excludeI
     where: {
       userId,
       spaceId,
-      // Prisma dịch `equals` + `mode: "insensitive"` thành `"name" ILIKE $n` và KHÔNG thoát
-      // giá trị (đã kiểm bằng log SQL), nên `_`/`%` trong tên thành ký tự đại diện
-      // (`Q1_plan` khớp `Q1xplan`, `%` khớp mọi tên → 409 sai). Tự thoát trước khi truyền.
+      // Prisma dịch `equals` + `mode: "insensitive"` thành `"name" ILIKE $n` và KHÔNG thoát giá trị (đã kiểm
+      // bằng log SQL), nên `_`/`%` trong tên thành ký tự đại diện (`Q1_plan` khớp `Q1xplan`, `%` khớp mọi tên
+      // → 409 sai).
       name: { equals: escapeLikePattern(name), mode: "insensitive" },
       ...(excludeId !== undefined && { NOT: { id: excludeId } }),
     },
@@ -148,10 +140,7 @@ export async function listProjects(userId: string, spaceId: string): Promise<Pro
   return records.map(projectFromRecord);
 }
 
-/**
- * Mọi dự án của người dùng, không phân biệt không gian (cho hộp thoại tìm kiếm Ctrl+K).
- * Sắp `createdAt` rồi `id` để thứ tự tất định (`order` chỉ duy nhất trong một không gian).
- */
+/** Mọi dự án của người dùng, không phân biệt không gian (cho hộp thoại tìm kiếm Ctrl+K). */
 export async function listAllProjects(userId: string): Promise<Project[]> {
   const records = await prisma.project.findMany({
     where: { userId },
@@ -167,10 +156,7 @@ export async function getProject(userId: string, id: string): Promise<Project | 
   return record ? projectFromRecord(record) : null;
 }
 
-/**
- * Tạo dự án trong không gian của người dùng; không gian lạ / đủ giới hạn / trùng tên → `ok: false`.
- * Dự án và activity `project_created` (createdAt = `now`) ghi trong cùng một transaction.
- */
+/** Tạo dự án trong không gian của người dùng; không gian lạ / đủ giới hạn / trùng tên → `ok: false`. */
 export async function createProject(
   userId: string,
   spaceId: string,
@@ -179,19 +165,21 @@ export async function createProject(
 ): Promise<CreateProjectResult> {
   const space = await findOwnedSpace(userId, spaceId);
   if (!space) return { ok: false, reason: "not_found" };
-  // count / aggregate rồi create không atomic: hai POST đồng thời có thể cùng `order` (max + 1)
-  // hoặc vượt MAX_PROJECTS_PER_SPACE một chút. Chấp nhận vì `order` chỉ dùng để sắp xếp
-  // (listProjects sắp tiếp theo createdAt). Dùng max + 1 thay cho count để không trùng sau khi xoá.
-  const count = await prisma.project.count({ where: { userId, spaceId } });
-  if (count >= MAX_PROJECTS_PER_SPACE) return { ok: false, reason: "limit" };
+  // count / aggregate rồi create không atomic: hai POST đồng thời có thể cùng `order` (max + 1) hoặc vượt
+  // MAX_PROJECTS_PER_SPACE một chút. Dùng max + 1 thay cho count để không trùng sau khi xoá.
+  const { _count, _max } = await prisma.project.aggregate({
+    where: { userId, spaceId },
+    _count: { _all: true },
+    _max: { order: true },
+  });
+  if (_count._all >= MAX_PROJECTS_PER_SPACE) return { ok: false, reason: "limit" };
   if (await nameTaken(userId, spaceId, input.name)) return { ok: false, reason: "conflict" };
-  const { _max } = await prisma.project.aggregate({ where: { userId, spaceId }, _max: { order: true } });
   const order = _max.order === null ? 0 : _max.order + 1;
 
   let record: ProjectRecord;
   try {
-    // Interactive transaction: activity cần id dự án vừa tạo làm `entityId`. Trong callback chỉ
-    // gọi `tx.*`; lỗi ném ra khiến Prisma rollback rồi ném lại lỗi gốc (còn `code`) ra ngoài.
+    // Interactive transaction: activity cần id dự án vừa tạo làm `entityId`. Trong callback chỉ gọi `tx.*`;
+    // lỗi ném ra khiến Prisma rollback rồi ném lại lỗi gốc (còn `code`) ra ngoài.
     record = await prisma.$transaction(async (tx) => {
       const created = await tx.project.create({
         data: {
@@ -209,7 +197,6 @@ export async function createProject(
       return created;
     });
   } catch (error) {
-    // Hai request đồng thời cùng tên vượt qua bước kiểm trước → unique `[spaceId, name]` chặn.
     if (isUniqueViolation(error)) return { ok: false, reason: "conflict" };
     throw error;
   }
@@ -219,15 +206,7 @@ export async function createProject(
   return { ok: true, project: projectFromRecord(record) };
 }
 
-/**
- * Sửa các trường gửi lên; dự án lạ → `not_found`, đổi tên trùng trong không gian → `conflict`.
- *
- * Đổi tên (tên khác tên cũ) và dự án có `driveFolderId` → sau khi DB ghi thành công, đổi tên thư mục
- * Drive theo tên đã lưu (`renameDriveFolder`, best-effort: không ném, tối đa ~10 s). `driveFolderId`
- * lấy từ lần đọc **sau** update (như `updateSpace`), không phải lần đọc trước — thư mục có thể vừa
- * được tạo lại giữa hai lần đọc. `projectFromRecord` chỉ chọn trường công khai, id không lọt ra. Nhánh
- * `not_found` / `conflict` (kể cả P2002) không gọi Drive. Drive lỗi không đổi kết quả.
- */
+/** Sửa các trường gửi lên; dự án lạ → `not_found`, đổi tên trùng trong không gian → `conflict`. */
 export async function updateProject(
   userId: string,
   id: string,
@@ -265,19 +244,7 @@ export async function updateProject(
 }
 
 /**
- * Xoá dự án của người dùng; công việc giữ lại với `projectId = null` (`onDelete: SetNull`).
- *
- * Đọc `name` + `driveFolderId` + không gian và xoá trong **một** lệnh (`delete` với `where: { id, userId }`,
- * Prisma 6 cho phép trường không unique trong `where` của `delete`); không khớp (không có / của người
- * khác) → Prisma ném `P2025` → `false`, không đăng ký việc Drive nào.
- *
- * Việc Drive KHÔNG chặn response: trả `true` (DELETE → 204) trước khi Drive xong. Việc nền được đăng ký
- * với `keepAliveAfterResponse` (không bao giờ reject): trước hết chuyển file trong thư mục dự án về
- * thư mục không gian (`moveDriveFolderFiles`, best-effort, không ném) để không bị mồ côi, rồi
- * `detachDriveFolder` với tên **cũ** (thư mục được giữ lại, đổi tên "… (đã xoá khỏi Taskeo)", không vào
- * thùng rác). Không gian chưa có thư mục → bỏ bước chuyển, vẫn detach. Dự án không có thư mục → không
- * có việc nền. Hệ quả: file chỉ hiện lại ở lần refetch sau; client tự tải lại
- * file Drive sau 10 s và 35 s (`DRIVE_MOVE_RELOAD_DELAYS_MS`, T130); best-effort.
+ * Xoá dự án, công việc giữ lại với `projectId = null`. `where` phải có `userId`: id của người khác → `false`.
  */
 export async function deleteProject(userId: string, id: string): Promise<boolean> {
   let deleted: { name: string; driveFolderId: string | null; space: { id: string; driveFolderId: string | null } };

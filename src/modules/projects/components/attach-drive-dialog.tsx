@@ -3,16 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
-import type { Project } from "@/shared/types/types";
-import { driveUrlSchema } from "@/shared/schemas/validation";
+import type { Project } from "@/shared/types";
+import { driveUrlSchema } from "@/shared/schemas";
 import { kindFromDriveUrl, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { usePending } from "@/shared/hooks/use-pending";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
-/**
- * Chế độ demo: gắn file Drive có sẵn bằng cách dán liên kết, ghi vào store. Chế độ configured
- * dùng hộp thoại Google Picker (`openCreate({ kind: "attach" })`, T018) thay cho hộp thoại này.
- */
+/** Chế độ demo: gắn file Drive có sẵn bằng cách dán liên kết, ghi vào store. */
 export function AttachDriveDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const { files } = useWorkspace();
   const { notify } = useUI();
@@ -33,7 +30,6 @@ export function AttachDriveDialog({ project, onClose }: { project: Project; onCl
     const url = new URL(parsed.data).href;
     const typedName = name.trim();
     const displayName = typedName || "Tài liệu từ Google Drive";
-    // Tên mặc định được phép trùng; chỉ chặn trùng URL hoặc trùng tên người dùng tự đặt.
     if (files.some((f) => f.projectId === project.id && (f.url === url || (typedName && f.name === typedName)))) {
       setError("Tệp hoặc tên này đã được gắn vào dự án.");
       return;

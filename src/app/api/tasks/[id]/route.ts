@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { updateTaskInputSchema } from "@/shared/schemas/validation";
+import { updateTaskInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { googlePhase } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -14,9 +14,8 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/tasks/services/server/tasks` và `@/modules/tasks/services/server/task-calendar` được import động: chế độ demo (503) không khởi tạo
-// Prisma và không nạp code Google phía server.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 interface TaskRouteContext {
   params: Promise<{ id: string }>;
@@ -31,7 +30,6 @@ function notFound(): Response {
 
 /** GET /api/tasks/[id] → 200 { data: Task, error: null } | 404 */
 export async function GET(_request: Request, { params }: TaskRouteContext): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -49,13 +47,11 @@ export async function GET(_request: Request, { params }: TaskRouteContext): Prom
 }
 
 /**
- * PATCH /api/tasks/[id] { title?, description?, status?, priority?, dueDate?, projectId? }
- * (ít nhất một trường; không nhận `spaceId` — không gian đi theo dự án)
- * → 200 { data: Task, error: null } | 400 dự án không có / của người khác | 404
- *
- * Công việc đang bật lịch mà đổi `title` / `dueDate`: sau khi DB ghi xong, đồng bộ sự kiện Google
- * Calendar (best-effort, `await` ngay trong route, tối đa 5 s theo hạn tổng của route); `dueDate: null` → xoá sự
- * kiện, `addToCalendar: false`. Google lỗi không làm PATCH thất bại. `data` là công việc sau đồng bộ.
+ * PATCH /api/tasks/[id] { title?, description?, status?, priority?, dueDate?, projectId? } (ít nhất một
+ * trường; không nhận `spaceId` — không gian đi theo dự án) → 200 { data: Task, error: null } | 400 dự án
+ * không có / của người khác | 404 Công việc đang bật lịch mà đổi `title` / `dueDate`: sau khi DB ghi xong,
+ * đồng bộ sự kiện Google Calendar (best-effort, `await` ngay trong route, tối đa 5 s theo hạn tổng của
+ * route); `dueDate: null` → xoá sự kiện, `addToCalendar: false`.
  */
 export async function PATCH(request: Request, { params }: TaskRouteContext): Promise<Response> {
   try {
@@ -100,10 +96,8 @@ export async function PATCH(request: Request, { params }: TaskRouteContext): Pro
 }
 
 /**
- * DELETE /api/tasks/[id] → 204 (body rỗng) | 404
- *
- * Công việc đang bật lịch: sau khi xoá trong DB, xoá luôn sự kiện Google Calendar (best-effort,
- * Google lỗi vẫn 204).
+ * DELETE /api/tasks/[id] → 204 (body rỗng) | 404 Công việc đang bật lịch: sau khi xoá trong DB, xoá luôn sự
+ * kiện Google Calendar (best-effort, Google lỗi vẫn 204).
  */
 export async function DELETE(_request: Request, { params }: TaskRouteContext): Promise<Response> {
   try {

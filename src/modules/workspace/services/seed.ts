@@ -1,6 +1,6 @@
-import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/calendar-events";
-import { addIsoDays, isoWeekday, startOfWeek } from "@/shared/utils/calendar-window";
-import { addDays, toISODate } from "@/shared/utils/dates";
+import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/dates/calendar-events";
+import { addIsoDays, isoWeekday, startOfWeek } from "@/shared/utils/dates/calendar-window";
+import { addDays, toISODate } from "@/shared/utils/dates/dates";
 import type {
   Activity,
   CalendarEvent,
@@ -12,9 +12,9 @@ import type {
   TaskStatus,
   WorkspaceFile,
   WorkspaceState,
-} from "@/shared/types/types";
+} from "@/shared/types";
 
-// Dữ liệu mẫu cho chế độ demo, lấy từ prototype. Ngày tháng tính tương đối theo hôm nay.
+// Dữ liệu mẫu cho chế độ demo, lấy từ prototype.
 
 const SPACES: Omit<Space, "driveFolderId">[] = [
   { id: "sp-viewix", name: "Viewix Factory", description: "Sáng tạo những trải nghiệm khác biệt", color: "#8B73D5", tint: "#F0ECFA", icon: "palette" },
@@ -73,10 +73,8 @@ export const SAMPLE_EVENTS: CalendarEvent[] = [
 ];
 
 /**
- * Một sự kiện mẫu của trang Lịch, đặt theo **số ngày lệch so với thứ Hai** của tuần đang xem
- * nên dữ liệu luôn rơi đúng tuần người dùng mở. `start` rỗng nghĩa là sự kiện cả ngày.
- * Màu lấy từ bảng `EVENT_COLORS` của `shared/utils/calendar-events.ts` để `isEventColor` nhận —
- * `#4C91C9` / `#CB9840` của `SAMPLE_EVENTS` không thuộc bảng đó nên không dùng lại ở đây.
+ * Một sự kiện mẫu của trang Lịch, đặt theo số ngày lệch so với thứ Hai của tuần đang xem nên dữ liệu luôn rơi
+ * đúng tuần người dùng mở.
  */
 type RangeEventSeed = [
   id: string,
@@ -99,10 +97,8 @@ const RANGE_EVENTS: RangeEventSeed[] = [
 ];
 
 /**
- * Sự kiện mẫu cho chế độ demo của trang Lịch, rải quanh **tuần chứa `today`** (thứ Hai → Chủ
- * nhật) để lưới tuần và lưới tháng đều có gì mà vẽ. Tất định: chỉ phụ thuộc `today`, không đọc
- * đồng hồ, không random — mọi ngày trong cùng một tuần cho cùng một danh sách.
- * `today` không phải `YYYY-MM-DD` → mảng rỗng (không có tuần nào để rải vào).
+ * Sự kiện mẫu cho chế độ demo của trang Lịch, rải quanh tuần chứa `today` (thứ Hai → Chủ nhật) để lưới tuần
+ * và lưới tháng đều có gì mà vẽ.
  */
 export function sampleRangeEvents(today: ISODate): CalendarRangeEvent[] {
   if (isoWeekday(today) === 0) return [];

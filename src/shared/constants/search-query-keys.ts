@@ -1,5 +1,4 @@
-// Khoá query của hộp thoại tìm kiếm Ctrl+K (T023). Khai ở shared/ vì `query-keys.ts` cần chúng để
-// invalidate, mà lớp shared không import hộp thoại tìm kiếm; `search-query.ts` re-export lại.
+// Khoá query của hộp thoại tìm kiếm Ctrl+K.
 
 /** Tiền tố khoá của riêng hộp thoại tìm kiếm; không khoá nào khác trong repo dùng tiền tố này. */
 export const SEARCH_QUERY_KEY_PREFIX = ["search"] as const;

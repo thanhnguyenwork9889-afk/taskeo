@@ -1,9 +1,9 @@
 import { FileSpreadsheet, FileText, Presentation, type LucideIcon } from "lucide-react";
 import { DOC_KIND_STYLE } from "@/shared/constants/labels";
-import type { DocKind } from "@/shared/types/types";
+import type { DocKind } from "@/shared/types";
 import { cx } from "@/shared/components/ui/styles";
 
-export const DOC_ICON: Record<DocKind, LucideIcon> = {
+const DOC_ICON: Record<DocKind, LucideIcon> = {
   doc: FileText,
   sheet: FileSpreadsheet,
   slide: Presentation,

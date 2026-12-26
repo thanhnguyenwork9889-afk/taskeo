@@ -1,6 +1,6 @@
 import { ACTIVITY_MESSAGE, DEFAULT_SPACE_ICON, SPACE_PALETTE, tintForColor } from "@/shared/constants/labels";
-import { completedAtFor } from "@/shared/utils/task-completion";
-import { taskUpdateMessage } from "@/shared/utils/task-update-message";
+import { completedAtFor } from "@/shared/utils/tasks/task-completion";
+import { taskUpdateMessage } from "@/shared/utils/tasks/task-update-message";
 import type {
   Activity,
   ActivityType,
@@ -13,10 +13,9 @@ import type {
   TaskStatus,
   WorkspaceFile,
   WorkspaceState,
-} from "@/shared/types/types";
+} from "@/shared/types";
 
 // Các hàm thuần (không side effect): nhận state cũ, trả state mới, không sửa state cũ.
-// `now` được truyền vào để dễ test.
 
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -36,7 +35,6 @@ export interface NewTaskInput {
 export function createTask(state: WorkspaceState, input: NewTaskInput, now: Date): WorkspaceState {
   const title = input.title.trim();
   if (!title) return state;
-  // Công việc thuộc dự án thì luôn nằm cùng không gian với dự án đó.
   const project = input.projectId ? state.projects.find((p) => p.id === input.projectId) : undefined;
   const status = input.status ?? "TODO";
   const task: Task = {
@@ -76,7 +74,6 @@ export function updateTask(state: WorkspaceState, id: string, changes: TaskChang
   const completedAt = completedAtFor(current.status, current.completedAt, changes.status, now.toISOString());
   const project = changes.projectId ? state.projects.find((p) => p.id === changes.projectId) : undefined;
   const spaceId = project?.spaceId ?? current.spaceId;
-  // Đổi sang không gian khác thì bỏ các file thuộc không gian cũ.
   const linkedFileIds = (changes.linkedFileIds ?? current.linkedFileIds).filter(
     (fileId) => state.files.find((f) => f.id === fileId)?.spaceId === spaceId,
   );
@@ -92,7 +89,7 @@ export function updateTask(state: WorkspaceState, id: string, changes: TaskChang
   };
 }
 
-/** Bỏ một công việc; nhật ký giữ nguyên như server (T008). */
+/** Bỏ một công việc; nhật ký giữ nguyên như server. */
 export function deleteTask(state: WorkspaceState, id: string): WorkspaceState {
   if (!state.tasks.some((t) => t.id === id)) return state;
   return { ...state, tasks: state.tasks.filter((t) => t.id !== id) };
@@ -135,7 +132,7 @@ export function createSpace(state: WorkspaceState, input: NewSpaceInput): Worksp
 
 export type SpaceChanges = Partial<Pick<Space, "name" | "description" | "color" | "icon">>;
 
-/** Chỉ đổi các trường được gửi; tên trống sau khi trim thì bỏ qua đổi tên. Đổi màu thì tính lại màu nền. */
+/** Chỉ đổi các trường được gửi; tên trống sau khi trim thì bỏ qua đổi tên. */
 export function updateSpace(state: WorkspaceState, id: string, changes: SpaceChanges): WorkspaceState {
   const current = state.spaces.find((s) => s.id === id);
   if (!current) return state;
@@ -160,7 +157,7 @@ function spaceContents(state: WorkspaceState, id: string): SpaceContents {
   return { projectIds, tasks, files };
 }
 
-export interface SpaceDeletionImpact {
+interface SpaceDeletionImpact {
   projects: number;
   tasks: number;
   files: number;
@@ -172,7 +169,7 @@ export function spaceDeletionImpact(state: WorkspaceState, id: string): SpaceDel
   return { projects: projectIds.size, tasks: tasks.length, files: files.length };
 }
 
-/** Xoá không gian cùng dự án, công việc, tài liệu của nó (khớp onDelete: Cascade). Giữ nguyên hoạt động. */
+/** Xoá không gian cùng dự án, công việc, tài liệu của nó (khớp onDelete: Cascade). */
 export function deleteSpace(state: WorkspaceState, id: string): WorkspaceState {
   if (!state.spaces.some((s) => s.id === id)) return state;
   const { projectIds, tasks, files } = spaceContents(state, id);
@@ -193,8 +190,8 @@ export function deleteSpace(state: WorkspaceState, id: string): WorkspaceState {
 
 /** Tên dự án đã có trong không gian chưa (không phân biệt hoa thường); bỏ qua dự án `excludeId`. */
 export function projectNameExists(state: WorkspaceState, spaceId: string, name: string, excludeId?: string): boolean {
-  // Cố ý KHÔNG dùng `normalizeSearchText`: bỏ dấu sẽ coi "Họp" và "Hợp" là trùng tên, trong khi
-  // đây là hai tên khác nhau. So tên trùng chỉ hạ chữ thường, giữ nguyên dấu.
+  // Cố ý KHÔNG dùng `normalizeSearchText`: bỏ dấu sẽ coi "Họp" và "Hợp" là trùng tên, trong khi đây là hai
+  // tên khác nhau.
   const target = name.trim().toLocaleLowerCase("vi");
   return state.projects.some(
     (p) => p.id !== excludeId && p.spaceId === spaceId && p.name.toLocaleLowerCase("vi") === target,
@@ -221,16 +218,12 @@ export function createProject(state: WorkspaceState, spaceId: string, name: stri
 
 export type ProjectChanges = Partial<Pick<Project, "name" | "status" | "dueDate" | "description">>;
 
-/**
- * Chỉ đổi các trường được gửi. Tên được trim; trống thì bỏ qua đổi tên;
- * trùng với dự án khác cùng không gian thì không đổi gì (trả lại state cũ).
- */
+/** Chỉ đổi các trường được gửi. */
 export function updateProject(state: WorkspaceState, id: string, changes: ProjectChanges): WorkspaceState {
   const current = state.projects.find((p) => p.id === id);
   if (!current) return state;
   const name = changes.name?.trim() || current.name;
   if (name !== current.name && projectNameExists(state, current.spaceId, name, id)) return state;
-  // Chọn rõ từng trường: giữ kiểu, bỏ khoá `undefined` và khoá lạ (id, spaceId…).
   const { description, status, dueDate } = changes;
   const updated: Project = {
     ...current,
@@ -242,7 +235,7 @@ export function updateProject(state: WorkspaceState, id: string, changes: Projec
   return { ...state, projects: state.projects.map((p) => (p.id === id ? updated : p)) };
 }
 
-export interface ProjectDeletionImpact {
+interface ProjectDeletionImpact {
   tasks: number;
   files: number;
 }

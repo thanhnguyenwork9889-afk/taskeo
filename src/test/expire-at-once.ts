@@ -1,9 +1,6 @@
 import { vi } from "vitest";
 
-/**
- * Hẹn giờ đúng bằng `ms` (hạn chờ phía client) nổ ngay; hẹn giờ khác giữ nguyên. File test gọi hàm này
- * phải `vi.restoreAllMocks()` sau mỗi test. Request giả phải dừng theo `init.signal` (xem `hangUntilAbort`).
- */
+/** File test gọi hàm này phải `vi.restoreAllMocks()` sau mỗi test. */
 export function expireAtOnce(ms: number): void {
   const original = globalThis.setTimeout;
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, delay?: number) =>

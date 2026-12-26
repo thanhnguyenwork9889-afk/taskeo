@@ -1,27 +1,16 @@
 import type { SearchEntry, SearchGroupId, SearchTarget } from "@/shared/utils/search";
-import type { DriveFileItem, WorkspaceFile } from "@/shared/types/types";
-import { isDriveUrl } from "@/shared/schemas/validation";
+import type { DriveFileItem, WorkspaceFile } from "@/shared/types";
+import { isDriveUrl } from "@/shared/schemas";
 import { TASK_QUERY_PARAM, taskHref } from "@/shared/constants/task-query-param";
 
-// Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K (T023 · P2):
-// chỉ đổi hình dạng và dựng đích nhảy tới. Không I/O, không đọc đồng hồ, không bao giờ ném —
-// dữ liệu có thể trỏ tới không gian / dự án đã bị xoá, hoặc thiếu hẳn `url`.
-//
-// Hai nguồn dữ liệu, cùng một đầu ra:
-//   - chế độ demo: store demo (`WorkspaceState`) qua `searchEntriesFromWorkspace`;
-//   - chế độ configured: các route `/api/*` qua `searchEntriesFromApi`.
-//
-// Nhận biết URL Drive dùng lại `isDriveUrl` của `shared/schemas/validation.ts` (đã có sẵn, cũng là hàm
-// `fileSchema` và `FileRow` dùng) — không viết bản thứ hai để luật "chỉ https tới
-// drive.google.com / docs.google.com" chỉ nằm ở đúng một chỗ.
+// Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K: chỉ đổi hình dạng và dựng
+// đích nhảy tới. Hai nguồn dữ liệu, cùng một đầu ra:
+// - chế độ demo: store demo (`WorkspaceState`) qua `searchEntriesFromWorkspace`;
+// - chế độ configured: các route `/api/*` qua `searchEntriesFromApi`.
 
 export { TASK_QUERY_PARAM };
 
-/**
- * Lý do không mở được một tài liệu. Hộp thoại `notify` nguyên văn các câu này, nên chúng phải đọc
- * được cho người dùng: ở chế độ demo **mọi** file mẫu đều `url: null` (`modules/workspace/services/seed.ts`), Enter
- * "chết" không nói gì là lỗi.
- */
+/** Lý do không mở được một tài liệu. */
 export const FILE_NO_URL_REASON = "Tài liệu này chưa có liên kết Google Drive nên chưa mở được.";
 export const FILE_NOT_DRIVE_URL_REASON = "Liên kết của tài liệu này không phải liên kết Google Drive hợp lệ.";
 
@@ -29,14 +18,11 @@ export const FILE_NOT_DRIVE_URL_REASON = "Liên kết của tài liệu này kh�
 const SUBTITLE_SEPARATOR = " · ";
 
 /**
- * Một bản ghi có `name` + mô tả: không gian hoặc dự án.
- *
- * Kiểu khai **tại đây** chứ không nhập `NamedOption` của `modules/docs/services/create-doc-api.ts`:
- * `services/` thuần không import module khác (ESLint chặn). Khai theo cấu trúc nên
- * `NamedOption` (`{ id, name, description }`), `Space` và `Project` đều khớp vào một cách tự
- * nhiên, và nơi gọi chỉ việc truyền thẳng dữ liệu API vào.
+ * Một bản ghi có `name` + mô tả: không gian hoặc dự án. Khai theo cấu trúc nên `NamedOption` (`{ id, name,
+ * description }`), `Space` và `Project` đều khớp vào một cách tự nhiên, và nơi gọi chỉ việc truyền thẳng dữ
+ * liệu API vào.
  */
-export interface SearchNamedRecord {
+interface SearchNamedRecord {
   id: string;
   name: string;
   /** Tuỳ chọn: dữ liệu API có thể không mang mô tả. */
@@ -44,14 +30,14 @@ export interface SearchNamedRecord {
 }
 
 /** Một công việc, chỉ phần hộp thoại cần (`Task` khớp vào). */
-export interface SearchTaskRecord {
+interface SearchTaskRecord {
   id: string;
   title: string;
   description?: string | null;
 }
 
 /** Bảng tra tên cho file của store demo (`WorkspaceFile` chỉ giữ `spaceId` / `projectId`). */
-export interface SearchFileNames {
+interface SearchFileNames {
   spaces: readonly SearchNamedRecord[];
   projects: readonly SearchNamedRecord[];
 }
@@ -63,12 +49,12 @@ interface SearchSourceBase {
 }
 
 /** Nguồn dữ liệu chế độ demo (`WorkspaceState` khớp vào). */
-export interface WorkspaceSearchSource extends SearchSourceBase {
+interface WorkspaceSearchSource extends SearchSourceBase {
   files: readonly WorkspaceFile[];
 }
 
 /** Nguồn dữ liệu chế độ configured: dữ liệu đã kiểm hình dạng của `/api/*`. */
-export interface ApiSearchSource extends SearchSourceBase {
+interface ApiSearchSource extends SearchSourceBase {
   files: readonly DriveFileItem[];
 }
 
@@ -86,8 +72,8 @@ function joinSubtitle(parts: readonly (string | null | undefined)[]): string {
 }
 
 /**
- * Dựng một kết quả. `subtitle` rỗng → **không có khoá** `subtitle` (chứ không phải `subtitle: ""`)
- * để giao diện chỉ cần kiểm tra sự tồn tại của trường.
+ * Dựng một kết quả. `subtitle` rỗng → không có khoá `subtitle` (chứ không phải `subtitle: ""`) để giao diện
+ * chỉ cần kiểm tra sự tồn tại của trường.
  */
 function entryOf(fields: {
   group: SearchGroupId;
@@ -105,11 +91,7 @@ function routeTarget(base: string, id: string): SearchTarget {
   return { kind: "route", href: `${base}/${encodeURIComponent(id)}` };
 }
 
-/**
- * Đích của một tài liệu. **Chỉ** URL Drive https hợp lệ mới mở được; `null`, chuỗi rỗng, không
- * phải https hay host ngoài Google Drive / Docs đều là `none` — hộp thoại không bao giờ hiện
- * chúng như liên kết (cùng luật `FileRow` đang áp dụng ở trang Tài liệu).
- */
+/** Đích của một tài liệu. */
 export function fileSearchTarget(url: string | null | undefined): SearchTarget {
   if (typeof url !== "string" || url.trim() === "") return { kind: "none", reason: FILE_NO_URL_REASON };
   if (!isDriveUrl(url)) return { kind: "none", reason: FILE_NOT_DRIVE_URL_REASON };
@@ -167,8 +149,8 @@ function nameById(records: readonly SearchNamedRecord[], id: string | null): str
 }
 
 /**
- * File của store demo → kết quả nhóm Tài liệu. Tra tên không gian / dự án theo id; không gian
- * hoặc dự án đã bị xoá thì phần đó biến mất khỏi phụ đề thay vì làm hàm ném.
+ * File của store demo → kết quả nhóm Tài liệu. Tra tên không gian / dự án theo id; không gian hoặc dự án đã
+ * bị xoá thì phần đó biến mất khỏi phụ đề thay vì làm hàm ném.
  */
 export function workspaceFileSearchEntry(file: WorkspaceFile, { spaces, projects }: SearchFileNames): SearchEntry {
   return entryOf({
@@ -180,7 +162,7 @@ export function workspaceFileSearchEntry(file: WorkspaceFile, { spaces, projects
   });
 }
 
-/** Store demo → mọi kết quả có thể tìm (đủ 4 nhóm). Không sửa dữ liệu đầu vào. */
+/** Store demo → mọi kết quả có thể tìm (đủ 4 nhóm). */
 export function searchEntriesFromWorkspace({ tasks, projects, spaces, files }: WorkspaceSearchSource): SearchEntry[] {
   return [
     ...tasks.map((task) => taskSearchEntry(task)),

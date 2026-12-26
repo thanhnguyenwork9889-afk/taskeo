@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext } from "react";
-import type { Project, Space, Task, TaskStatus, WorkspaceFile, WorkspaceState } from "@/shared/types/types";
+import type { Project, Space, Task, TaskStatus, WorkspaceFile, WorkspaceState } from "@/shared/types";
 import type {
   NewFileInput,
   NewSpaceInput,
@@ -11,22 +11,16 @@ import type {
   TaskChanges,
 } from "../services/workspace-actions";
 
-// Context của lớp workspace (T029): `{ state, actions, capabilities }`. Hai provider điền context:
-// `DemoWorkspaceProvider` (store localStorage, `demo-workspace-provider.tsx`) và
-// `ApiWorkspaceProvider` (TanStack Query, `workspace-api-provider.tsx`). Hook đọc nằm ở
-// `workspace-store.ts` (`useWorkspace`, `useWorkspaceActions`, `useWorkspaceCapabilities`) để các
-// màn hình giữ nguyên chỗ import; khi chưa có provider, chúng rơi về store toàn cục như trước.
-//
-// File này **không** import `@tanstack/react-query` và không fetch: demo không được kéo lớp API vào.
+// Context của lớp workspace: `{ state, actions, capabilities }`. File này không import
+// `@tanstack/react-query` và không fetch: demo không được kéo lớp API vào.
 
-/** Thao tác ghi thất bại. `status` / `code` lấy từ phản hồi API (`ApiEnvelopeError`) nếu có. */
+/** Thao tác ghi thất bại. */
 export interface WorkspaceActionFailure {
   ok: false;
   message: string;
   /**
-   * Mã HTTP của API (409 trùng tên, 400, 401…); không có khi lỗi xảy ra trước khi gửi (tên trống,
-   * không thấy bản ghi) hoặc lỗi mạng. Demo đặt `409` cho tên dự án trùng để nơi gọi rẽ nhánh như
-   * configured, không phải so chuỗi thông điệp.
+   * Mã HTTP của API (409 trùng tên, 400, 401…); không có khi lỗi xảy ra trước khi gửi (tên trống, không thấy
+   * bản ghi) hoặc lỗi mạng.
    */
   status?: number;
   /** `error.code` của API nếu có (vd. `already_attached`). */
@@ -64,24 +58,15 @@ export interface WorkspaceActions {
   updateTask(id: string, changes: TaskChanges, message: string): Promise<WorkspaceActionResult<Task>>;
   setTaskStatus(id: string, status: TaskStatus): Promise<WorkspaceActionResult<Task>>;
   toggleTaskDone(id: string): Promise<WorkspaceActionResult<Task>>;
-  /** Configured: server xoá luôn sự kiện Google Calendar đi kèm (T030). */
+  /** Configured: server xoá luôn sự kiện Google Calendar đi kèm. */
   deleteTask(id: string): Promise<WorkspaceActionResult<void>>;
-  /**
-   * Bật / tắt đẩy hạn chót lên Google Calendar. Configured: `PUT` / `DELETE /api/tasks/[id]/calendar`,
-   * **không** lạc quan (công tắc theo `Task` server trả); lỗi mang `status` / `code` (409
-   * `no_due_date`, 403 `calendar_events_not_connected`, 502…). Demo: chỉ đổi cờ `addToCalendar` cục bộ.
-   */
+  /** Bật / tắt đẩy hạn chót lên Google Calendar. */
   setTaskCalendar(id: string, enabled: boolean): Promise<WorkspaceActionResult<Task>>;
   /** Chỉ demo (`capabilities.demoFiles`); configured trả `ok: false`. */
   createDemoFile(input: NewFileInput): Promise<WorkspaceActionResult<WorkspaceFile>>;
 }
 
-/**
- * Khác biệt giao diện giữa hai chế độ. `taskFileLinks`: `true` = tài liệu liên kết lưu qua
- * `Task.linkedFileIds` / `updateTask` (demo, file của store); `false` = drawer dùng section riêng gọi
- * API `TaskFile` (`/api/tasks/[id]/files`, T028/T033).
- * (Mục "Thêm vào Google Calendar" chạy ở cả hai chế độ từ T030 nên không cần cờ.)
- */
+/** Khác biệt giao diện giữa hai chế độ. */
 export interface WorkspaceCapabilities {
   taskFileLinks: boolean;
   demoFiles: boolean;
@@ -113,9 +98,5 @@ export const WORKSPACE_ACTION_MESSAGE = {
   demoOnly: "Thao tác này chỉ có ở chế độ demo.",
 } as const;
 
-/**
- * `null` = chưa mount provider nào: các hook rơi về store demo toàn cục. Chỉ dành cho test và chế độ
- * demo; ở configured mọi màn hình nằm trong `ApiWorkspaceProvider` (AppShell), component đặt ngoài
- * provider sẽ thấy dữ liệu mẫu (xem `workspace-store.ts`).
- */
+/** `null` = chưa mount provider nào: các hook rơi về store demo toàn cục. */
 export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);

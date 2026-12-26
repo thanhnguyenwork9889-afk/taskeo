@@ -1,5 +1,4 @@
-// Luật chống CSRF cho các route ghi `/api/*` (T053). Hàm thuần, chỉ nhận chuỗi header / path;
-// `src/proxy.ts` đọc header từ request rồi gọi các hàm này, `readJson` dùng `isJsonContentType`.
+// Luật chống CSRF cho các route ghi `/api/*`.
 
 /** Mã lỗi khi request ghi không đến từ chính origin của app (HTTP 403). */
 export const CROSS_ORIGIN_REJECTED_CODE = "cross_origin_rejected";
@@ -14,11 +13,14 @@ export const UNSUPPORTED_MEDIA_TYPE_CODE = "unsupported_media_type";
 export const UNSUPPORTED_MEDIA_TYPE_MESSAGE = "Dữ liệu gửi lên phải có Content-Type: application/json";
 
 /** Kết quả kiểm nguồn gốc của một request ghi. */
-export type OriginCheck = "allow" | "reject";
+type OriginCheck = "allow" | "reject";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/** `true` với POST / PUT / PATCH / DELETE (không phân biệt hoa thường); GET / HEAD / OPTIONS và còn lại → `false`. */
+/**
+ * `true` với POST / PUT / PATCH / DELETE (không phân biệt hoa thường); GET / HEAD / OPTIONS và còn lại →
+ * `false`.
+ */
 export function isMutatingMethod(method: string): boolean {
   return MUTATING_METHODS.has(method.toUpperCase());
 }
@@ -49,7 +51,7 @@ function originMatches(origin: string, appOrigin: string): boolean {
   const actual = parseOrigin(origin.trim());
   const expected = parseOrigin(appOrigin);
   // Origin mờ (`data:`, `blob:` không host…) đều parse ra chuỗi "null": hai origin mờ khác nhau vẫn bằng nhau
-  // về chuỗi nên phải chặn riêng. Chuỗi `Origin: null` thì `new URL` ném lỗi → `actual === null`.
+  // về chuỗi nên phải chặn riêng.
   return actual !== null && actual !== "null" && actual === expected;
 }
 
@@ -66,11 +68,8 @@ function isBareHost(url: URL): boolean {
 }
 
 /**
- * Origin mà trình duyệt đã dùng để gọi app: `protocol` (vd `"https:"`) + host đầu tiên của `X-Forwarded-Host`,
- * nếu trống thì `Host`. Next 16 dựng `request.nextUrl.origin` từ địa chỉ lắng nghe (`http://localhost:<port>`)
- * khi không bật `trustHostHeader`, nên nhánh dự phòng theo `Origin` phải so với Host mà trình duyệt dùng.
- * Trang lạ không đặt được `Host` / `X-Forwarded-Host` lên request của nạn nhân (header tự đặt cần preflight CORS).
- * Không có host hoặc host không hợp lệ (có `/`, `@`, khoảng trắng…) → trả `fallback`.
+ * Origin mà trình duyệt đã dùng để gọi app: `protocol` (vd `"https:"`) + host đầu tiên của
+ * `X-Forwarded-Host`, nếu trống thì `Host`.
  */
 export function appOriginFromRequest({
   protocol,
@@ -94,10 +93,8 @@ export function appOriginFromRequest({
 }
 
 /**
- * Luật nguồn gốc: có `Sec-Fetch-Site` thì chỉ `same-origin` được qua; không có thì `Origin` phải trùng
- * origin của app (scheme + host + port, `"null"` bị chặn); vắng cả hai (curl, script) → cho qua.
- * `appOrigin` do `appOriginFromRequest` dựng từ `Host` / `X-Forwarded-Host` (không từ URL lắng nghe). Origin
- * opaque (`"null"`, từ iframe sandbox / file://) không bao giờ khớp một origin có scheme nên luôn bị chặn.
+ * Luật nguồn gốc: có `Sec-Fetch-Site` thì chỉ `same-origin` được qua; không có thì `Origin` phải trùng origin
+ * của app (scheme + host + port, `"null"` bị chặn); vắng cả hai (curl, script) → cho qua.
  */
 export function checkRequestOrigin({
   secFetchSite,
@@ -115,7 +112,10 @@ export function checkRequestOrigin({
   return "allow";
 }
 
-/** `true` khi media type (phần trước `;`, bỏ khoảng trắng, không phân biệt hoa thường) đúng `application/json`. */
+/**
+ * `true` khi media type (phần trước `;`, bỏ khoảng trắng, không phân biệt hoa thường) đúng
+ * `application/json`.
+ */
 export function isJsonContentType(contentType: string | null): boolean {
   if (contentType === null) return false;
   const mediaType = contentType.split(";", 1)[0] ?? "";

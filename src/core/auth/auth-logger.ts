@@ -8,8 +8,8 @@ const CONTEXT = "[auth][error]";
 const MAX_CAUSE_DEPTH = 5;
 
 /**
- * Loại lỗi do người gọi gây ra (ai cũng tạo được, dễ cạn quota): `clientErrors` của
- * `@auth/core/errors` và `UnknownAction` (URL / method lạ dưới /api/auth). Nhận theo `type`.
+ * Loại lỗi do người gọi gây ra (ai cũng tạo được, dễ cạn quota): `clientErrors` của `@auth/core/errors` và
+ * `UnknownAction` (URL / method lạ dưới /api/auth).
  */
 const CALLER_ERROR_TYPES: ReadonlySet<unknown> = new Set([
   "AccessDenied",
@@ -31,10 +31,7 @@ function isCallerError(error: Error): boolean {
   return type !== "AccessDenied" || rootError(error) === error;
 }
 
-/**
- * Lỗi gốc nằm ở đáy chuỗi `cause.err` của Auth.js (vd `SessionTokenError` → `AdapterError` → lỗi
- * Prisma). Không có thì là chính lỗi nhận vào.
- */
+/** Lỗi gốc nằm ở đáy chuỗi `cause.err` của Auth.js (vd `SessionTokenError` → `AdapterError` → lỗi Prisma). */
 function rootError(error: Error): Error {
   let current = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
@@ -46,9 +43,8 @@ function rootError(error: Error): Error {
 }
 
 /**
- * Gửi lỗi gốc để Sentry có tên, mã lỗi và stack thật (AuthError không mang mã, `cause` của nó
- * không phải `Error` nên Sentry không đi tiếp được). Auth.js có thể gọi logger nhiều lần cho cùng
- * một lỗi, và ném tiếp AuthError ra `onRequestError` (signIn server action): đánh dấu cả hai.
+ * Gửi lỗi gốc để Sentry có tên, mã lỗi và stack thật (AuthError không mang mã, `cause` của nó không phải
+ * `Error` nên Sentry không đi tiếp được).
  */
 function reportOnce(error: Error): void {
   const root = rootError(error);
@@ -60,8 +56,8 @@ function reportOnce(error: Error): void {
 }
 
 /**
- * Thay `logger.error` mặc định của Auth.js: bản mặc định in `message`, stack của lỗi gốc và
- * `JSON.stringify` phần còn lại của `cause`, nên lỗi adapter làm lộ email / tên / token ra log.
+ * Thay `logger.error` mặc định của Auth.js: bản mặc định in `message`, stack của lỗi gốc và `JSON.stringify`
+ * phần còn lại của `cause`, nên lỗi adapter làm lộ email / tên / token ra log.
  */
 export function logAuthError(error: Error): void {
   console.error("[auth][error]", summarizeAuthError(error));

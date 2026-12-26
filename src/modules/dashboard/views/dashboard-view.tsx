@@ -1,12 +1,12 @@
 import { GmailCard } from "@/modules/gmail";
-import { ActivityCard } from "../components/activity-card";
+import { ActivityCard } from "../components/activity/activity-card";
 import { Hero } from "../components/hero";
 import { MyTasksCard } from "../components/my-tasks-card";
 import { OnboardingCard } from "../components/onboarding-card";
 import { QuickAccess } from "../components/quick-access";
 import { RecentDocsCard } from "../components/recent-docs-card";
 import { SpacesCard } from "../components/spaces-card";
-import { TodayCalendar } from "../components/today-calendar";
+import { TodayCalendar } from "../components/today-calendar/today-calendar";
 
 export function DashboardView() {
   return (

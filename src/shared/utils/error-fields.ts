@@ -1,7 +1,4 @@
-/**
- * Các trường của lỗi được phép ghi log / gửi đi: chỉ tên và mã đúng mẫu. Thuần, dùng được ở cả
- * server lẫn client.
- */
+/** Các trường của lỗi được phép ghi log / gửi đi: chỉ tên và mã đúng mẫu. */
 export const NAME_PATTERN = /^[A-Za-z0-9_$.]{1,64}$/;
 export const CODE_PATTERN = /^[A-Za-z0-9_]{1,32}$/;
 

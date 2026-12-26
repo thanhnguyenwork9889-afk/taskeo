@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { readPickerConfig } from "@/core/env";
-import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
-import type { PickerTokenResponse } from "@/shared/types/types";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/google/drive-files";
+import type { PickerTokenResponse } from "@/shared/types";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
@@ -13,18 +13,15 @@ import {
   RATE_LIMIT_MAX_KEYS,
 } from "@/shared/constants/limits";
 
-// Limiter mức module, theo userId, trong bộ nhớ của từng instance.
+// Limiter theo userId, trong bộ nhớ của từng instance.
 const limiter = createSlidingWindowLimiter({
   limit: PICKER_TOKEN_RATE_LIMIT,
   windowMs: PICKER_TOKEN_RATE_WINDOW_MS,
   maxKeys: RATE_LIMIT_MAX_KEYS,
 });
 
-// `@/modules/docs/services/server/picker-token` được import động: chế độ demo (503) và thiếu cấu hình Picker
-// không khởi tạo Prisma và không nạp code Google phía server.
-//
-// Ngoại lệ duy nhất cho phép access token rời server (docs/02-google-cloud.md). Mọi phản hồi
-// `Cache-Control: no-store`; không bao giờ log token.
+// `@/modules/docs/server` được import động: chế độ demo (503) và thiếu cấu hình Picker không khởi
+// tạo Prisma và không nạp code Google phía server.
 
 const PICKER_NOT_CONFIGURED_MESSAGE = "Máy chủ chưa cấu hình Google Picker";
 const TOKEN_ERROR_MESSAGE = "Không lấy được quyền truy cập Google Drive, vui lòng thử lại sau";
@@ -72,18 +69,15 @@ async function handle(signal: AbortSignal): Promise<Response> {
 }
 
 /**
- * GET /api/drive/picker-token (không nhận query)
- * → 200 { data: PickerTokenResponse, error: null }
- * | 401 | 403 error.code = "drive_not_connected"
- * | 429 error.code = "rate_limited" + header Retry-After (giây): quá 10 lần / 60 giây mỗi người dùng
- *   (đếm sau bước xác thực, trước khi đọc cấu hình hay gọi Google)
- * | 502 lấy / refresh token lỗi hoặc quá hạn
- * | 503 demo | 503 error.code = "picker_not_configured" (thiếu biến Picker).
- * Mọi phản hồi có `Cache-Control: no-store`.
- * Phần gọi Google có hạn tổng và bị huỷ khi client bỏ request (`request.signal`).
+ * Route DUY NHẤT đưa access token ra khỏi server, và token mang mọi scope đã cấp: chỉ gọi khi user bấm, luôn
+ * `Cache-Control: no-store`, không bao giờ log.
+ *
+ * GET /api/drive/picker-token (không nhận query) → 200 { data: PickerTokenResponse, error: null } | 401 | 403
+ * error.code = "drive_not_connected" | 429 error.code = "rate_limited" + header Retry-After (giây): quá 10
+ * lần / 60 giây mỗi người dùng (đếm sau bước xác thực, trước khi đọc cấu hình hay gọi Google) | 502 lấy /
+ * refresh token lỗi hoặc quá hạn | 503 demo | 503 error.code = "picker_not_configured" (thiếu biến Picker).
  */
 export async function GET(request: Request): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   return noStore(await handle(request.signal));
 }

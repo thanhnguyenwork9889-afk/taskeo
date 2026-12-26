@@ -8,10 +8,7 @@ interface ErrorFallbackProps {
   onRetry: () => void;
 }
 
-/**
- * Nội dung màn hình lỗi render dùng chung cho `app/(app)/error.tsx` và `app/global-error.tsx` (T026).
- * Cố ý **không** nhận `error`: không có đường nào để `error.message` / stack lọt ra giao diện.
- */
+/** Nội dung màn hình lỗi render dùng chung cho `app/(workspace)/error.tsx` và `app/global-error.tsx`. */
 export function ErrorFallback({ onRetry }: ErrorFallbackProps) {
   return (
     <div role="alert" className="flex flex-col items-center px-6 py-20 text-center">

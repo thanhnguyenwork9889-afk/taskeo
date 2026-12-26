@@ -9,30 +9,18 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   size?: "md" | "lg";
-  /** Phần tử nhận focus khi mở (vd. nút "Huỷ" của hộp xác nhận nguy hiểm). Mặc định: ô nhập đầu tiên, rồi phần tử focus được đầu tiên. */
+  /** Phần tử nhận focus khi mở (vd. nút "Huỷ" của hộp xác nhận nguy hiểm). */
   initialFocusRef?: RefObject<HTMLElement | null>;
-  /** `false` → Esc, bấm ra ngoài và nút X không đóng (vd. khi đang gửi). Mặc định `true`. */
+  /** `false` → Esc, bấm ra ngoài và nút X không đóng (vd. khi đang gửi). */
   dismissible?: boolean;
 }
 
 const ENABLED_FIELDS = "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])";
 const FOCUSABLE = `button:not([disabled]), [href], ${ENABLED_FIELDS}, [tabindex]:not([tabindex='-1'])`;
 
-/**
- * Hộp thoại có giữ focus bên trong, đóng bằng Esc hoặc bấm ra ngoài, trả focus khi đóng.
- *
- * **Điều kiện dùng:** phải mount **có điều kiện**, đúng lúc mở (`{open && <Modal …>}`), không render
- * sẵn rồi mới cho hiện (ẩn bằng CSS / prop `open`). Phần tử nhận lại focus lúc đóng được chụp từ
- * `document.activeElement` ngay ở lượt render đầu (xem `previous` bên dưới), nên mount sớm sẽ chụp
- * sai: khi hộp thoại thật sự mở, focus trả về phần tử đang focus lúc **trang dựng**, không phải lúc
- * người dùng bấm mở.
- */
+/** Hộp thoại có giữ focus bên trong, đóng bằng Esc hoặc bấm ra ngoài, trả focus khi đóng. */
 export function Modal({ title, onClose, children, size = "md", initialFocusRef, dismissible = true }: ModalProps) {
   const dialog = useRef<HTMLDivElement>(null);
-  // Phần tử đang focus **trước khi** hộp thoại mở, để trả focus về đó lúc đóng. Phải chụp ngay
-  // trong lượt render đầu, không chụp trong effect: `autoFocus` của một ô nhập bên trong chạy
-  // trong lúc commit, tức **trước** mọi `useEffect`, nên chụp trong effect sẽ ra chính ô nhập đó
-  // và lúc đóng `.focus()` gọi trên node đã rời DOM — không trả focus về đâu cả (T023).
   const [previous] = useState<HTMLElement | null>(() =>
     typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
   );
@@ -58,7 +46,6 @@ export function Modal({ title, onClose, children, size = "md", initialFocusRef, 
       window.removeEventListener("keydown", onKey);
       previous?.focus();
     };
-    // initialFocusRef là object của useRef (ổn định), previous là state không đổi → effect chỉ chạy khi mở.
   }, [initialFocusRef, previous]);
 
   return (

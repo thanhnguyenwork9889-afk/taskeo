@@ -17,15 +17,9 @@ export interface AccountLinkInput {
 }
 
 /**
- * Một user chỉ được có một tài khoản Google.
- *
- * Bối cảnh: khi đang có phiên mà tài khoản OAuth vừa chọn chưa liên kết với ai, Auth.js
- * tự gọi `linkAccount` gắn vào user hiện tại, không hỏi. Tài khoản đã có trong DB thì
- * Auth.js tự xử lý (cùng user → đăng nhập lại; khác user → `OAuthAccountNotLinked`), nên
- * không chặn ở đây.
- *
- * Chặn khi và chỉ khi: có phiên, provider là google, tài khoản vừa chọn chưa có trong DB,
- * và user hiện tại đã có Account google với id khác. Hàm thuần, không đổi đầu vào.
+ * Đang có phiên mà chọn tài khoản chưa liên kết thì Auth.js tự `linkAccount`, không hỏi; chặn khi user đã có
+ * Account google với id khác.
+ * Tài khoản đã có trong DB thì Auth.js tự xử lý nên không chặn ở đây.
  */
 export function shouldBlockAccountLink(input: AccountLinkInput): boolean {
   if (input.sessionUserId === null || input.sessionUserId === "") return false;

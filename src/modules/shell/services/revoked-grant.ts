@@ -1,19 +1,16 @@
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/gmail";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/google/drive-files";
+import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 
 export type RevokedGrantKind = "drive" | "calendar" | "gmail";
 
-export interface GrantViewer {
+interface GrantViewer {
   driveConnected: boolean;
   calendarConnected: boolean;
   gmailConnected: boolean;
 }
 
-/**
- * Lỗi API có phải "quyền Google đã bị thu hồi" không. Duck-type (status + code) để không import lớp
- * lỗi của module khác; chỉ tính khi viewer từng kết nối loại đó (chưa kết nối thì là trạng thái bình thường).
- */
+/** Lỗi API có phải "quyền Google đã bị thu hồi" không. */
 export function revokedGrantKind(error: unknown, viewer: GrantViewer): RevokedGrantKind | null {
   if (typeof error !== "object" || error === null) return null;
   const { status, code } = error as { status?: unknown; code?: unknown };
@@ -24,7 +21,7 @@ export function revokedGrantKind(error: unknown, viewer: GrantViewer): RevokedGr
   return null;
 }
 
-/** Quên các loại viewer không còn kết nối, để kết nối lại rồi bị thu hồi lần nữa vẫn được báo. Trả Set mới. */
+/** Quên các loại viewer không còn kết nối, để kết nối lại rồi bị thu hồi lần nữa vẫn được báo. */
 export function forgetDisconnected(announced: ReadonlySet<RevokedGrantKind>, viewer: GrantViewer): Set<RevokedGrantKind> {
   const connected: Record<RevokedGrantKind, boolean> = {
     drive: viewer.driveConnected,

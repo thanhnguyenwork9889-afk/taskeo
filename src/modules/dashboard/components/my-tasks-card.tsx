@@ -6,9 +6,10 @@ import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { OverdueBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
 import { TaskTitleLink } from "@/shared/components/ui/task-title-link";
-import { isOverdue, relativeDayLabel } from "@/shared/utils/dates";
-import { compareTasks } from "@/shared/utils/task-order";
-import type { TaskStatus } from "@/shared/types/types";
+import { isOverdue, relativeDayLabel } from "@/shared/utils/dates/dates";
+import { indexById } from "@/shared/utils/collections";
+import { compareTasks } from "@/shared/utils/tasks/task-order";
+import type { TaskStatus } from "@/shared/types";
 import { useQuickAdd, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
@@ -30,7 +31,8 @@ export function MyTasksCard() {
   const quickError = quickAdd.error("quick");
   const actions = useWorkspaceActions();
 
-  const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? "Không gắn dự án";
+  const projectById = indexById(projects);
+  const projectName = (id: string | null) => projectById.get(id ?? "")?.name ?? "Không gắn dự án";
   const visible = tasks
     .filter((t) => (!tab || t.status === tab) && matchesQuery(query, t.title, projectName(t.projectId)))
     .sort(compareTasks)

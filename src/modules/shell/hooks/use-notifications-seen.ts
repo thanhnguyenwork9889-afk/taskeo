@@ -3,9 +3,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { NOTIFICATIONS_SEEN_KEY } from "../services/notifications";
 
-// "Chữ ký" danh sách thông báo lần cuối người dùng mở chuông, nhớ ở localStorage của trình duyệt (tuỳ chọn giao
-// diện, không cần DB). `null` = chưa biết (render server / hydrate, hoặc localStorage không đọc được): khi đó
-// không hiện chấm báo, để không nháy và không có chấm không tắt được.
+// "Chữ ký" danh sách thông báo lần cuối người dùng mở chuông, nhớ ở localStorage của trình duyệt (tuỳ chọn
+// giao diện, không cần DB).
 
 const CHANGE_EVENT = "taskeo:notifications-seen-change";
 
@@ -24,7 +23,6 @@ let seenInSession: string | null = null;
 function readSeen(): string | null {
   if (seenInSession !== null) return seenInSession;
   try {
-    // Chưa từng xem: chuỗi rỗng (khác `null` = không đọc được).
     return window.localStorage.getItem(NOTIFICATIONS_SEEN_KEY) ?? "";
   } catch {
     return null;

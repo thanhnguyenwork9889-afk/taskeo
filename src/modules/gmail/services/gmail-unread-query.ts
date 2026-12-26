@@ -1,13 +1,13 @@
 import { fetchUnreadMail, shouldRetryGmailUnread } from "./gmail-unread-api";
 
-// Tuỳ chọn TanStack Query cho thẻ Gmail (T096). Key đặt ngay đây: chỉ thẻ này dùng.
+// Tuỳ chọn TanStack Query cho thẻ Gmail.
 
 /** Số thư chưa đọc đổi liên tục nhưng thẻ chỉ là gợi ý: 2 phút để không gọi lại mỗi lần đổi trang. */
 export const GMAIL_UNREAD_STALE_TIME_MS = 2 * 60_000;
 
 export const GMAIL_UNREAD_QUERY_KEY = ["gmail-unread"] as const;
 
-export interface GmailUnreadQueryInput {
+interface GmailUnreadQueryInput {
   isDemo: boolean;
   gmailConnected: boolean;
 }

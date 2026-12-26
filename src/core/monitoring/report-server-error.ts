@@ -1,6 +1,4 @@
-/**
- * Gửi lỗi app đã tự bắt ở server về Sentry (T062). Lỗi Next tự bắt đi qua `onRequestError`.
- */
+/** Gửi lỗi app đã tự bắt ở server về Sentry. */
 import "server-only";
 import * as Sentry from "@sentry/nextjs";
 import { sentryDsn } from "../env";

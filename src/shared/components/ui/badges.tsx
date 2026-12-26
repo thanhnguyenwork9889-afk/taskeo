@@ -1,5 +1,5 @@
 import { ArrowUp, CalendarDays } from "lucide-react";
-import { formatDayMonth, isOverdue } from "@/shared/utils/dates";
+import { formatDayMonth, isOverdue } from "@/shared/utils/dates/dates";
 import {
   OVERDUE_STYLE,
   PRIORITY_LABEL,
@@ -9,7 +9,7 @@ import {
   STATUS_LABEL,
   STATUS_STYLE,
 } from "@/shared/constants/labels";
-import type { Priority, ProjectStatus, Task, TaskStatus } from "@/shared/types/types";
+import type { Priority, ProjectStatus, Task, TaskStatus } from "@/shared/types";
 import { cx } from "@/shared/components/ui/styles";
 
 const pill = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium";

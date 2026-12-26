@@ -5,8 +5,8 @@ import { actionErrorPlacement, type SpaceChanges, useWorkspaceActions } from "@/
 import { useUI } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
 import { SpaceStylePicker, type SpaceStyle } from "@/shared/components/ui/space-style-picker";
-import type { Space } from "@/shared/types/types";
-import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX, updateSpaceInputSchema } from "@/shared/schemas/validation";
+import type { Space } from "@/shared/types";
+import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX, updateSpaceInputSchema } from "@/shared/schemas";
 import { usePending } from "@/shared/hooks/use-pending";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
@@ -46,7 +46,6 @@ function useSpaceEdit(space: Space, onClose: () => void) {
   const { notify } = useUI();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
-  // So với bản lúc mở: dữ liệu có thể tự tải lại khi hộp thoại đang mở, so với bản mới sẽ ghi đè trường không sửa (T132).
   const [opened] = useState(space);
   const [draft, setDraft] = useState<Draft>({ name: space.name, description: space.description, color: space.color, icon: space.icon });
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -59,8 +58,8 @@ function useSpaceEdit(space: Space, onClose: () => void) {
       setErrors(result.errors);
       return;
     }
-    // Lỗi API: provider đã `notify` (409 gắn thêm vào ô Tên, `actionErrorPlacement`); hộp thoại giữ
-    // nguyên để sửa rồi lưu lại. Kết quả về sau khi đã unmount → không làm gì.
+    // Lỗi API: provider đã `notify` (409 gắn thêm vào ô Tên, `actionErrorPlacement`); hộp thoại giữ nguyên để
+    // sửa rồi lưu lại.
     void run(async (active) => {
       const saved = await actions.updateSpace(space.id, result.data);
       if (!active()) return;

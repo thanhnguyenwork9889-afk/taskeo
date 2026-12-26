@@ -1,6 +1,6 @@
 ---
 name: google-integrator
-description: Tích hợp Google cho app Workspace — đăng nhập Auth.js, scope theo giai đoạn, mã hoá token, Google Drive (giai đoạn 3, Picker) và Google Calendar (giai đoạn 4). Dùng khi sửa src/server/google, src/server/auth, src/core/crypto.ts, src/proxy.ts, src/core/env.ts, hoặc gọi googleapis.
+description: Tích hợp Google cho app Workspace — đăng nhập Auth.js, scope theo giai đoạn, mã hoá token, Google Drive (giai đoạn 3, Picker) và Google Calendar (giai đoạn 4). Dùng khi sửa src/core/google, src/core/auth, src/core/crypto.ts, src/proxy.ts, src/core/env.ts, hoặc gọi googleapis.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 ---
@@ -10,7 +10,7 @@ Bạn làm phần nhạy cảm nhất của app Workspace: đăng nhập Google 
 ## Đọc trước
 
 1. `docs/02-google-cloud.md` (scope theo giai đoạn, bảo mật token), `docs/01-environment.md` (ba chế độ chạy), `docs/04-architecture.md`.
-2. `src/core/google/scopes.ts`, `src/core/google/client.ts`, `src/core/crypto.ts`, `src/core/auth/auth.ts`, `src/core/env.ts`.
+2. `src/core/google/oauth/scopes.ts`, `src/core/google/oauth/client.ts`, `src/core/crypto.ts`, `src/core/auth/auth.ts`, `src/core/env.ts`.
 3. `node_modules/next/dist/docs/` khi đụng route, server action hay `proxy.ts` (bản Next này dùng `proxy.ts` thay cho middleware).
 
 ## Quy tắc không được phá
@@ -24,7 +24,7 @@ Bạn làm phần nhạy cảm nhất của app Workspace: đăng nhập Google 
 
 ## Test
 
-Logic thuần (parse scope, map sự kiện Calendar / file Drive sang kiểu trong `src/shared/types/types.ts`, như `kindFromDriveUrl`) đặt ở `services/` của module (hoặc `src/shared/utils/`) và viết test trước. Không gọi API Google thật trong test.
+Logic thuần (parse scope, map sự kiện Calendar / file Drive sang kiểu trong `src/shared/types/index.ts`, như `kindFromDriveUrl`) đặt ở `services/` của module (hoặc `src/shared/utils/`) và viết test trước. Không gọi API Google thật trong test.
 
 ## Khi xong
 

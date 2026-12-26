@@ -1,8 +1,8 @@
-// Sinh icon PWA (T090) từ một hình duy nhất: ô vuông màu thương hiệu với bốn ô trắng (cùng hình `LayoutGrid`
-// ở logo sidebar). Chạy lại khi đổi logo / màu:
+// Sinh icon PWA từ một hình duy nhất: ô vuông màu thương hiệu với bốn ô trắng (cùng hình `LayoutGrid` ở logo
+// sidebar).
 //   node scripts/generate-pwa-icons.mjs
 // Dùng `sharp`, vốn được cài sẵn dưới node_modules vì Next phụ thuộc vào nó (không phải dependency của app,
-// nên script chỉ chạy tay, không nằm trong build). Ghi vào public/icons/; commit cả PNG lẫn SVG nguồn.
+// nên script chỉ chạy tay, không nằm trong build).
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -11,10 +11,7 @@ import sharp from "sharp";
 const BRAND = "#7960CE";
 const OUT = fileURLToPath(new URL("../public/icons/", import.meta.url));
 
-/**
- * SVG 512×512. `padding` là phần lề an toàn quanh hình (maskable cần ≥ 20%: hệ điều hành cắt icon thành
- * hình tròn / bo góc tuỳ máy); `rounded` bo góc nền cho icon thường, icon maskable thì phủ kín.
- */
+/** SVG 512×512. */
 function iconSvg({ padding, rounded }) {
   const inner = 512 - padding * 2;
   const gap = inner * 0.1;

@@ -6,7 +6,7 @@ import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { TaskListRow } from "@/modules/tasks";
 import { StatusBadge } from "@/shared/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
-import type { Project, Task, TaskStatus } from "@/shared/types/types";
+import type { Project, Task, TaskStatus } from "@/shared/types";
 import { useQuickAdd, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 

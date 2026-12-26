@@ -11,7 +11,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import type { SpaceIcon } from "@/shared/types/types";
+import type { SpaceIcon } from "@/shared/types";
 
 /** Id icon không gian (domain) → component icon lucide. */
 export const SPACE_ICON_COMPONENT: Record<SpaceIcon, LucideIcon> = {

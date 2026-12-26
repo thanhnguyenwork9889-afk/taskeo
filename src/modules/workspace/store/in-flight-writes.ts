@@ -1,10 +1,6 @@
 import type { QueryKey } from "@tanstack/react-query";
 
-// Đếm thao tác ghi đang bay theo từng query key (T029 · R14). Provider configured bắt đầu một lần ghi
-// bằng `begin(keys)` và kết thúc bằng `end(keys)`; chỉ những key mà bộ đếm về 0 mới được invalidate.
-// Nhờ vậy refetch của lần ghi trước không đè bản lạc quan của lần ghi sau trên cùng danh sách: key
-// vẫn luôn được invalidate, chỉ là ở lần ghi **cuối** cùng kết thúc (thành công hay lỗi).
-// Không React, không gọi QueryClient: chỉ đếm, để test thuần.
+// Đếm thao tác ghi đang bay theo từng query key.
 
 export interface InFlightWrites {
   /** Tăng bộ đếm của mỗi key (một lần ghi bắt đầu). */
@@ -51,10 +47,8 @@ export function createInFlightWrites(): InFlightWrites {
   };
 }
 
-// Hàng đợi ghi theo thực thể (T029 · R18). Bộ đếm ở trên chỉ hoãn invalidate; còn hai PATCH / DELETE
-// cho **cùng** một id vẫn có thể tới server sai thứ tự và giá trị cuối người dùng chọn bị mất. `run`
-// nối `task` vào sau lần ghi trước của cùng `key` (gọi đồng bộ lúc bắt đầu thao tác nên thứ tự gửi
-// đúng thứ tự gọi). Lần trước lỗi không chặn lần sau; khoá rảnh thì bị xoá khỏi map.
+// Hàng đợi ghi theo thực thể. `run` nối `task` vào sau lần ghi trước của cùng `key` (gọi đồng bộ lúc bắt đầu
+// thao tác nên thứ tự gửi đúng thứ tự gọi).
 
 export interface EntityWriteQueue {
   /** Chạy `task` sau khi mọi `task` đã xếp trước đó cho cùng `key` kết thúc (thành công hay lỗi). */

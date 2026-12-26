@@ -1,16 +1,15 @@
 import { connection } from "next/server";
-import { createSpaceInputSchema } from "@/shared/schemas/validation";
+import { createSpaceInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";
 import { fail, handleUnexpected, ok, readJson, unauthorized, unavailable, validationError } from "@/core/http/api-response";
 
-// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm Google lệch với DB).
-// `@/modules/spaces/services/server/spaces` được import động: chế độ demo (503) không khởi tạo Prisma.
+// Handler ghi: phần gọi Google chịu hạn tổng của route, không theo `request.signal` (huỷ giữa chừng làm
+// Google lệch với DB).
 
 /** GET /api/spaces → 200 { data: Space[], error: null } */
 export async function GET(): Promise<Response> {
-  // Không bọc try/catch: connection() báo cho Next dừng prerender tại đây.
   await connection();
   try {
     const viewer = await getApiUserId();
@@ -23,10 +22,8 @@ export async function GET(): Promise<Response> {
 }
 
 /**
- * POST /api/spaces { name, description?, color?, icon? } → 201 { data: Space, error: null }
- * Đã đủ MAX_SPACES → 409.
- * Khi user đã kết nối Drive (scope drive.file), `data.driveFolderId` là id thư mục Drive vừa tạo.
- * Chưa kết nối / Drive lỗi / ghi id lỗi → vẫn 201 với `driveFolderId: null`.
+ * POST /api/spaces { name, description?, color?, icon? } → 201 { data: Space, error: null } Đã đủ MAX_SPACES
+ * → 409. Chưa kết nối / Drive lỗi / ghi id lỗi → vẫn 201 với `driveFolderId: null`.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
