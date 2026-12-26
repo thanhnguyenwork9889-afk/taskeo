@@ -71,6 +71,7 @@ Quy tắc viết test:
 - **Kỳ vọng theo luật DST dùng mốc đã qua** (hiện dùng 2024). Luật giờ của mốc tương lai, hoặc vừa qua, còn có thể đổi ở bản tzdata sau và làm test đỏ dù code đúng.
 - **Tách được thành hàm thuần thì vẫn tách**, và test nó ở `.test.ts`. Tầng `jsdom` không làm việc đó
   thừa — nó chỉ phủ phần **không** tách ra được.
+- Test đặt trong thư mục `tests/` của mục nó kiểm, không đặt cạnh code (xem [04](04-architecture.md#chia-nhỏ-thư-mục-và-chỗ-đặt-test)).
 - `.test.tsx` **phải** nằm trong `src/`. Đặt ngoài thì cả hai `include` đều không khớp và file bị bỏ
   qua **im lặng** — không có gì báo cho bạn biết.
 - **Đừng để một `.test.ts` và một `.test.tsx` trùng tên gốc trong cùng thư mục.** `tsconfig.json`

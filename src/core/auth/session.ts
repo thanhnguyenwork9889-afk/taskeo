@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { getAuthMode, missingAuthEnvVars } from "@/core/env";
-import type { GoogleConnections } from "@/core/google/granted-scopes";
+import type { GoogleConnections } from "@/core/google/oauth/granted-scopes";
 
 interface Viewer {
   name: string;
@@ -85,7 +85,7 @@ export async function getViewer(): Promise<Viewer | null> {
 async function readGoogleConnections(userId: string | undefined): Promise<GoogleConnections> {
   if (!userId) return NO_CONNECTIONS;
   // Import động: granted-scopes nạp Prisma, chế độ demo không được khởi tạo nó.
-  const { getGoogleConnections } = await import("@/core/google/granted-scopes");
+  const { getGoogleConnections } = await import("@/core/google/oauth/granted-scopes");
   return getGoogleConnections(userId);
 }
 

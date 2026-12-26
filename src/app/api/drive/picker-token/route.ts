@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { readPickerConfig } from "@/core/env";
-import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, PICKER_NOT_CONFIGURED_CODE } from "@/shared/utils/google/drive-files";
 import type { PickerTokenResponse } from "@/shared/types";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";

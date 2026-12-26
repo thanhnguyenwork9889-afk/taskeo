@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { shiftCalendarWindow } from "@/shared/utils/calendar-window";
+import { shiftCalendarWindow } from "@/shared/utils/dates/calendar-window";
 import { CALENDAR_DIRECTION_LABEL, CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import { control, cx, secondaryButton } from "@/shared/components/ui/styles";
 import { calendarHref, CALENDAR_VIEWS } from "../services/calendar-params";

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AlertTriangle, ExternalLink, Mail, RotateCw } from "lucide-react";
 import { GmailConnectPrompt } from "@/modules/auth";
 import { card, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
-import { GMAIL_INBOX_URL, unreadLabel } from "@/shared/utils/gmail";
+import { GMAIL_INBOX_URL, unreadLabel } from "@/shared/utils/google/gmail";
 import { useGmailUnread } from "../hooks/use-gmail-unread";
 import { gmailErrorInfo } from "../services/gmail-unread-state";
 

@@ -1,4 +1,4 @@
-import { addDays, isOverdue } from "@/shared/utils/dates";
+import { addDays, isOverdue } from "@/shared/utils/dates/dates";
 import { normalizeSearchText } from "@/shared/utils/search";
 import type { ISODate, Priority, Project, Space, Task, TaskStatus } from "@/shared/types";
 

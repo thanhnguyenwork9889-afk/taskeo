@@ -10,7 +10,7 @@ Bạn làm phần nhạy cảm nhất của app Workspace: đăng nhập Google 
 ## Đọc trước
 
 1. `docs/02-google-cloud.md` (scope theo giai đoạn, bảo mật token), `docs/01-environment.md` (ba chế độ chạy), `docs/04-architecture.md`.
-2. `src/core/google/scopes.ts`, `src/core/google/client.ts`, `src/core/crypto.ts`, `src/core/auth/auth.ts`, `src/core/env.ts`.
+2. `src/core/google/oauth/scopes.ts`, `src/core/google/oauth/client.ts`, `src/core/crypto.ts`, `src/core/auth/auth.ts`, `src/core/env.ts`.
 3. `node_modules/next/dist/docs/` khi đụng route, server action hay `proxy.ts` (bản Next này dùng `proxy.ts` thay cho middleware).
 
 ## Quy tắc không được phá

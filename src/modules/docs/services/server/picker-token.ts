@@ -4,8 +4,8 @@ import "server-only";
 // `./client` chỉ được import động, sau khi đã thấy scope `drive.file`.
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
-import { hasGoogleScope } from "@/core/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { hasGoogleScope } from "@/core/google/oauth/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/oauth/scopes";
 
 /** Hạn tổng cho kiểm tra scope → lấy client → (refresh) access token. */
 export const PICKER_TOKEN_TIMEOUT_MS = 10_000;
@@ -30,7 +30,7 @@ export interface PickerTokenDeps {
 const defaultDeps: PickerTokenDeps = {
   hasDriveScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.drive),
   async getAccessToken(userId) {
-    const { getGoogleAuth } = await import("@/core/google/client");
+    const { getGoogleAuth } = await import("@/core/google/oauth/client");
     const auth = await getGoogleAuth(userId);
     auth.setCredentials({ ...auth.credentials, access_token: undefined, expiry_date: undefined });
     const { token } = await auth.getAccessToken();

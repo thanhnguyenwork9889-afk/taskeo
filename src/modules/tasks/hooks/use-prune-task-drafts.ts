@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useWorkspace } from "@/modules/workspace";
-import { pruneTaskDrafts } from "../services/text-drafts";
+import { pruneTaskDrafts } from "../services/text/text-drafts";
 
 /** Dọn bản nháp của công việc đã mất, ở mọi trang (ngăn chi tiết có thể đang đóng). */
 export function usePruneTaskDrafts(): void {

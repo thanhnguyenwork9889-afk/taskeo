@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
-import { DEFAULT_TIME_ZONE, isSupportedTimeZone, rangeInTimeZone } from "@/shared/utils/time-zone";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
+import { DEFAULT_TIME_ZONE, isSupportedTimeZone, rangeInTimeZone } from "@/shared/utils/dates/time-zone";
 import type { RangeEventsResponse } from "@/shared/types";
 import {
   LIST_CALENDAR_EVENTS_QUERY_KEYS,

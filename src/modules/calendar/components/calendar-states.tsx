@@ -2,7 +2,7 @@
 
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { CalendarConnectPrompt } from "@/modules/auth";
-import type { CalendarView } from "@/shared/utils/calendar-window";
+import type { CalendarView } from "@/shared/utils/dates/calendar-window";
 import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import { card, cx, secondaryButton } from "@/shared/components/ui/styles";
 import { calendarErrorInfo } from "../services/calendar-events-state";

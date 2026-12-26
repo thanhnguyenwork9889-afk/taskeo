@@ -11,12 +11,12 @@ import { APP_NAME } from "@/core/app";
 import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
-import { AttachDriveButton } from "../components/attach-drive-button";
-import { docsPageTitle, parseDocKindParam } from "../services/docs-params";
-import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/drive-files-states";
-import { driveFileSubtitle } from "../services/drive-files-state";
-import { FileRow } from "../components/file-row";
-import { useDriveFilePages } from "../hooks/use-drive-files";
+import { AttachDriveButton } from "../components/attach/attach-drive-button";
+import { docsPageTitle, parseDocKindParam } from "../services/files/docs-params";
+import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/files/drive-files-states";
+import { driveFileSubtitle } from "../services/files/drive-files-state";
+import { FileRow } from "../components/files/file-row";
+import { useDriveFilePages } from "../hooks/files/use-drive-files";
 
 /** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
 const DOCS_LIMIT = 100;

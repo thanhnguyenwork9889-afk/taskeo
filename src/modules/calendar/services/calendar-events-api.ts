@@ -1,6 +1,6 @@
 import { isApiTimeoutError, withRequestTimeout } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE, GOOGLE_ROUTE_CLIENT_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import { isEventColor, safeCalendarLink } from "@/shared/utils/calendar-events";
+import { isEventColor, safeCalendarLink } from "@/shared/utils/dates/calendar-events";
 import type { CalendarRangeEvent, ISODate } from "@/shared/types";
 import { projectDueDateSchema } from "@/shared/schemas";
 
@@ -55,7 +55,7 @@ function isIsoDate(value: unknown): value is ISODate {
 
 /**
  * 5 trường chuỗi bắt buộc của `CalendarEvent`, `allDay` nếu có phải boolean, `color` phải là một màu trong
- * bảng của `shared/utils/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ),
+ * bảng của `shared/utils/dates/calendar-events` (`color` chảy thẳng vào `style` của thẻ nên không nhận chuỗi lạ),
  * và `date` / `endDate` phải đúng `YYYY-MM-DD`.
  */
 function isCalendarRangeEvent(value: unknown): value is CalendarRangeEvent {

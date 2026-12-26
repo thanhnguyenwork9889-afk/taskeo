@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { buildIncrementalAuthorizationParams } from "@/core/auth/google-tokens";
 import { toSafeRedirectPath, withQueryParam } from "@/core/auth/redirect-path";
 import { getApiUserId, isAuthConfigured } from "@/core/auth/session";
-import { GOOGLE_ACCOUNT_ORDER } from "@/core/google/granted-scopes";
-import { GOOGLE_SCOPES, type GoogleScope } from "@/core/google/scopes";
+import { GOOGLE_ACCOUNT_ORDER } from "@/core/google/oauth/granted-scopes";
+import { GOOGLE_SCOPES, type GoogleScope } from "@/core/google/oauth/scopes";
 import type { TokenContext } from "@/core/crypto";
-import { DRIVE_NOTICE_CODE } from "@/shared/utils/drive-notice";
+import { DRIVE_NOTICE_CODE } from "@/shared/utils/google/drive-notice";
 
 /** Giá trị ô tick "Kết nối Google Drive luôn" được coi là bật; mọi giá trị khác là không tick. */
 const CONNECT_DRIVE_ON = "on";
@@ -126,7 +126,7 @@ function tryDecrypt(
 
 type DisconnectModules = [
   typeof import("@/core/db"),
-  typeof import("@/core/google/revoke"),
+  typeof import("@/core/google/oauth/revoke"),
   typeof import("@/core/crypto"),
 ];
 
@@ -135,7 +135,7 @@ async function loadGoogleAccount(userId: string) {
   try {
     const modules: DisconnectModules = await Promise.all([
       import("@/core/db"),
-      import("@/core/google/revoke"),
+      import("@/core/google/oauth/revoke"),
       import("@/core/crypto"),
     ]);
     const account = await modules[0].prisma.account.findFirst({

@@ -2,12 +2,12 @@ import "server-only";
 
 // Phạm vi nạp như `drive-provision.ts`: `./client` và `googleapis` chỉ được import động trong
 // `defaultDeps.getDrive`, sau khi đã thấy scope `drive.file`.
-import { parseStorageQuota } from "../drive-storage";
+import { parseStorageQuota } from "../storage/drive-storage";
 import type { DriveStorage } from "@/shared/types";
 
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
-import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-provision";
+import { DRIVE_TOTAL_TIMEOUT_MS, defaultDeps, type DriveProvisionDeps } from "@/core/google/drive-folders/drive-provision";
 
 /** Chỉ xin `storageQuota` của `about.get`. */
 export const DRIVE_STORAGE_FIELDS = "storageQuota";

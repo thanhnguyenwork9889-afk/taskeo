@@ -1,4 +1,4 @@
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/google/drive-files";
 import { normalizeSearchText, SEARCH_GROUP_ORDER, type SearchGroupId } from "@/shared/utils/search";
 import { ApiEnvelopeError, isApiTimeoutError } from "@/core/http/api-envelope";
 import { API_READ_TIMEOUT_MESSAGE } from "@/shared/constants/timeouts";

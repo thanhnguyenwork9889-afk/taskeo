@@ -5,7 +5,7 @@ import { useWorkspace } from "@/modules/workspace";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { card, control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { useOnboardingDismissed } from "../hooks/use-onboarding-dismissed";
-import { completedSteps, ONBOARDING_TIPS, onboardingSteps, type OnboardingStep } from "../services/onboarding-state";
+import { completedSteps, ONBOARDING_TIPS, onboardingSteps, type OnboardingStep } from "../services/onboarding/onboarding-state";
 
 /**
  * Thẻ "Bắt đầu nhanh" cho người dùng mới: hai bước đầu (không gian, công việc) tự đánh dấu xong theo dữ liệu

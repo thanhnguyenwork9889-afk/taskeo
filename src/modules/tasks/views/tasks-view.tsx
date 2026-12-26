@@ -3,19 +3,19 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus } from "lucide-react";
-import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
+import { internalLocation, searchWithout } from "@/shared/utils/google/drive-notice";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "../services/task-filters";
 import type { Task } from "@/shared/types";
-import { compareTasks } from "@/shared/utils/task-order";
+import { compareTasks } from "@/shared/utils/tasks/task-order";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "../services/task-param";
-import { TaskDrawer } from "../components/task-drawer";
-import { TaskFiltersBar } from "../components/task-filters-bar";
-import { TaskKanban } from "../components/task-kanban";
-import { TaskTable } from "../components/task-table";
+import { TaskDrawer } from "../components/drawer/task-drawer";
+import { TaskFiltersBar } from "../components/list/task-filters-bar";
+import { TaskKanban } from "../components/list/task-kanban";
+import { TaskTable } from "../components/list/task-table";
 
 type View = "list" | "kanban";
 const VIEWS: { id: View; label: string; icon: typeof List }[] = [

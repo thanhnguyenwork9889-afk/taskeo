@@ -1,7 +1,7 @@
 import "server-only";
 import type { TaskStats } from "@/shared/types";
 import { ACTIVITY_LIST_MAX } from "@/shared/schemas";
-import { dueDateToDb } from "@/shared/utils/project-record";
+import { dueDateToDb } from "@/shared/utils/records/project-record";
 import type { ISODate } from "@/shared/types";
 import { prisma } from "@/core/db";
 

@@ -8,9 +8,9 @@ import { isRecordNotFound } from "@/core/prisma-errors";
 import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
 // Import tĩnh an toàn: drive-provision chỉ nạp `googleapis` (động) khi user đã có drive.file.
-import { provisionSpaceFolder } from "@/core/google/drive-provision";
+import { provisionSpaceFolder } from "@/core/google/drive-folders/drive-provision";
 // Như trên: drive-folder-lifecycle chỉ `import type` googleapis và dùng `defaultDeps` của drive-provision.
-import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
+import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folders/drive-folder-lifecycle";
 import { MAX_SPACES } from "@/shared/constants/limits";
 
 // Chỉ đọc các cột `SpaceRecord` cần; không trả userId, order, createdAt.

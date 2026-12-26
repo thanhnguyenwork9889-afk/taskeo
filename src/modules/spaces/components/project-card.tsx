@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CalendarDays, FileText, FolderOpen } from "lucide-react";
 import { ProjectStatusBadge } from "@/shared/components/ui/badges";
 import { percentOf, ProgressBar } from "@/shared/components/ui/progress-bar";
-import { formatFullDate } from "@/shared/utils/dates";
+import { formatFullDate } from "@/shared/utils/dates/dates";
 import { PROJECT_STATUS_STYLE } from "@/shared/constants/labels";
 import type { Project } from "@/shared/types";
 import { card, control, cx } from "@/shared/components/ui/styles";

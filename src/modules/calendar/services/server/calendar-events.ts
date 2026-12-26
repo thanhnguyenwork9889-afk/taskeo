@@ -12,16 +12,16 @@ import {
   TODAY_EVENTS_LIMIT,
   toRangeCalendarEvents,
   toTodayCalendarEvents,
-} from "@/shared/utils/calendar-events";
-import { dayInTimeZone } from "@/shared/utils/time-zone";
+} from "@/shared/utils/dates/calendar-events";
+import { dayInTimeZone } from "@/shared/utils/dates/time-zone";
 import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } from "@/shared/types";
 
 import { runWithDeadline } from "@/core/google/deadline";
 // `classifyDriveError` / `driveErrorLogFields` / `isSilentDriveError` phân loại lỗi gaxios và lỗi của
 // `./client` nói chung (không riêng Drive), nên dùng lại nguyên vẹn cho Calendar.
 import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
-import { hasGoogleScope } from "@/core/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { hasGoogleScope } from "@/core/google/oauth/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/oauth/scopes";
 
 /** Hạn tổng cho cả chuỗi kiểm tra scope → lấy client → đọc sự kiện. */
 export const CALENDAR_TOTAL_TIMEOUT_MS = 10_000;
@@ -59,7 +59,7 @@ export interface CalendarEventsDeps {
 const defaultDeps: CalendarEventsDeps = {
   hasCalendarScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.calendarRead),
   async getCalendar(userId) {
-    const { getGoogleAuth } = await import("@/core/google/client");
+    const { getGoogleAuth } = await import("@/core/google/oauth/client");
     const auth = await getGoogleAuth(userId);
     const { google } = await import("googleapis");
     return google.calendar({ version: "v3", auth, timeout: CALENDAR_REQUEST_TIMEOUT_MS, retry: false });
@@ -91,7 +91,7 @@ type TodayEventsResult = CalendarEventsOutcome<CalendarDayEvent>;
 type RangeEventsResult = CalendarEventsOutcome<CalendarRangeEvent, { truncated: boolean }>;
 
 /**
- * Phần khác nhau giữa hai hàm xuất. `toEvents` là hàm thuần của `@/shared/utils/calendar-events`: tự lọc phần
+ * Phần khác nhau giữa hai hàm xuất. `toEvents` là hàm thuần của `@/shared/utils/dates/calendar-events`: tự lọc phần
  * tử lạ, tự cắt theo `limit` mặc định khớp `maxResults`, không bao giờ ném.
  */
 interface CalendarReadSpec<T extends CalendarEvent> {

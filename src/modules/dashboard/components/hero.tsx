@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { FileText, Sparkles } from "lucide-react";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { greeting } from "@/shared/utils/dates";
+import { greeting } from "@/shared/utils/dates/dates";
 
 const BARS = [22, 34, 27, 44];
 

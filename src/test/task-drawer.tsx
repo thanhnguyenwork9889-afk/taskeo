@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types";
 import { useWorkspace } from "@/modules/workspace";
-import { TaskDrawer } from "@/modules/tasks/components/task-drawer";
+import { TaskDrawer } from "@/modules/tasks/components/drawer/task-drawer";
 import type { RenderInShellOptions } from "@/test/render";
 
 export const STORAGE_KEY = "workspace-next:v1";

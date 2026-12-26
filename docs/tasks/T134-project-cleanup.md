@@ -19,6 +19,7 @@ Nguồn: không có dòng trong sheet (người dùng giao trong chat).
 - Bỏ export, type và script không ai dùng (`scripts/dev-create-doc.mjs`).
 - Hiệu năng: danh sách công việc, biểu đồ, nạp thư viện Google, truy vấn khi tạo.
 - Tách `task-drawer.hook.test.tsx` theo chức năng.
+- Thêm theo người dùng (2026-12-26): test chuyển vào `tests/` của từng mục; thư mục đông file chia theo chủ đề.
 
 **Ngoài phạm vi:** URL, API, schema DB, giao diện; lịch sử trong `docs/tasks/`.
 
@@ -37,6 +38,7 @@ Cỡ: chuẩn (vùng nhạy cảm chỉ đổi comment / export, trừ `core/goo
 | P1 | Đổi thư mục, rút gọn comment bằng codemod (so chuỗi token trước / sau), bỏ export thừa |
 | P2 | Hiệu năng |
 | P3 | Tách test, dọn mã nhiệm vụ còn sót |
+| P4 | Gom test vào `tests/`, chia nhỏ thư mục đông file (script chuyển file và sửa import) |
 
 Duyệt kế hoạch: ☑ không cần duyệt (cỡ chuẩn)
 
@@ -71,6 +73,8 @@ Vòng 1 (typescript, security): không có CRITICAL / HIGH; 1 MEDIUM (cảnh bá
 ## 7. Final
 
 **Tóm tắt:** route group `(workspace)`, `/login` ra ngoài group; comment chỉ còn phần "vì sao"; bỏ 187 export / type thừa và `scripts/dev-create-doc.mjs`; biểu đồ tải riêng, dòng công việc được memo, tra cứu bằng Map, `google-auth-library` thay `googleapis` ở client OAuth, gộp truy vấn khi tạo; test drawer tách 5 file.
+
+P4: test gom vào `tests/` của từng mục, chia nhóm con ở `dashboard`, `docs`, `tasks`, `shell`, `auth`, `core/google`, `core/monitoring`, `shared/utils`; typecheck 0, lint 0, test 6475/6475, build 0.
 
 **Tiêu chí nghiệm thu:** đạt hết (mục 1).
 

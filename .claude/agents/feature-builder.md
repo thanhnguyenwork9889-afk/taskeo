@@ -20,7 +20,7 @@ Bạn viết code cho app Workspace (Next.js 16.4, React 19.3, Tailwind 4, Zod 4
 | Route / trang | `src/app/(workspace)/…/page.tsx`: chỉ import một view qua `@/modules/<nghiệp-vụ>`, không có logic |
 | Màn hình của một nghiệp vụ | `src/modules/<nghiệp-vụ>/{views,components,hooks}/` |
 | Component dùng chung, không biết nghiệp vụ | `src/shared/components/ui/` (class Tailwind dùng lại để ở `styles.ts`) |
-| Tính toán, lọc, validate, thay đổi state | `src/modules/<nghiệp-vụ>/services/` (dùng chung 2+ module: `src/shared/utils/`) + `*.test.ts` cạnh nó |
+| Tính toán, lọc, validate, thay đổi state | `src/modules/<nghiệp-vụ>/services/` (dùng chung 2+ module: `src/shared/utils/`) + `*.test.ts` trong `src/modules/<nghiệp-vụ>/tests/` (thư mục đông file thì chia theo chủ đề, xem `docs/04-architecture.md`) |
 | Nhãn, màu theo enum | `src/shared/constants/labels.ts` |
 | Schema Zod | `src/shared/schemas/index.ts` |
 

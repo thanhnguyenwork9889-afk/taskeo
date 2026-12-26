@@ -1,8 +1,8 @@
 // Hàm thuần cho lưới ô ngày của trang Lịch: biến một cửa sổ ngày (`calendar-window.ts`) thành dãy ô để vẽ, và
 // rải sự kiện có khoảng ngày (`CalendarRangeEvent`) vào từng ô nó phủ.
 
-import { compareDayEvents, eventOnDay } from "@/shared/utils/calendar-events";
-import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/calendar-window";
+import { compareDayEvents, eventOnDay } from "@/shared/utils/dates/calendar-events";
+import { addIsoDays, isoDaysBetween, type CalendarWindowRange } from "@/shared/utils/dates/calendar-window";
 import type { CalendarDayEvent, CalendarRangeEvent, ISODate } from "@/shared/types";
 
 /** Số sự kiện tối đa một ô hiển thị; phần còn lại chỉ đếm vào `hiddenCount` (`+N`). */

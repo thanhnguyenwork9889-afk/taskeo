@@ -7,7 +7,7 @@ import { CalendarDays, HardDrive, Mail } from "lucide-react";
 import { connectGoogleDrive, disconnectGoogleDrive } from "../services/actions";
 import { Modal } from "@/shared/components/ui/modal";
 import { control, cx, dangerButton, secondaryButton } from "@/shared/components/ui/styles";
-import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "@/shared/utils/google-status";
+import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwitchKind, type GoogleSwitchRow } from "@/shared/utils/google/google-status";
 
 interface GoogleSwitchProps {
   driveConnected: boolean;

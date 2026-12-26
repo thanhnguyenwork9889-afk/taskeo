@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeTimeZone } from "@/shared/utils/time-zone";
+import { normalizeTimeZone } from "@/shared/utils/dates/time-zone";
 
 describe("múi giờ của bộ test (jsdom)", () => {
   it("chạy theo Asia/Tokyo, không theo múi giờ của máy", () => {

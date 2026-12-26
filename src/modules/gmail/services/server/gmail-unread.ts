@@ -6,9 +6,9 @@ import type { gmail_v1 } from "googleapis";
 
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isRequestAbortedError, isSilentDriveError } from "@/core/google/drive-errors";
-import { hasGoogleScope } from "@/core/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/core/google/scopes";
-import { GMAIL_INBOX_LABEL_ID, unreadFromLabel } from "@/shared/utils/gmail";
+import { hasGoogleScope } from "@/core/google/oauth/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/oauth/scopes";
+import { GMAIL_INBOX_LABEL_ID, unreadFromLabel } from "@/shared/utils/google/gmail";
 
 /** Hạn tổng cho cả chuỗi kiểm scope → lấy client → đọc nhãn. */
 const GMAIL_TOTAL_TIMEOUT_MS = 10_000;
@@ -41,7 +41,7 @@ export interface GmailUnreadDeps {
 const defaultDeps: GmailUnreadDeps = {
   hasGmailScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.gmailLabels),
   async getGmail(userId) {
-    const { getGoogleAuth } = await import("@/core/google/client");
+    const { getGoogleAuth } = await import("@/core/google/oauth/client");
     const auth = await getGoogleAuth(userId);
     const { google } = await import("googleapis");
     return google.gmail({ version: "v1", auth, timeout: GMAIL_REQUEST_TIMEOUT_MS, retry: false });

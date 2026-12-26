@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
-import { dueDateDraftCommit } from "@/shared/utils/dates";
+import { dueDateDraftCommit } from "@/shared/utils/dates/dates";
 import type { ISODate } from "@/shared/types";
 
 type NativeProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue" | "onChange" | "onBlur">;

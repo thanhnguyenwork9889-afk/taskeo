@@ -1,11 +1,11 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { activityRows, taskActivityTypes, type NewActivityRow } from "@/shared/utils/activity-record";
-import { dueDateToDb } from "@/shared/utils/project-record";
-import { MAX_FILES_PER_TASK } from "../task-files";
-import { completedAtFor } from "@/shared/utils/task-completion";
+import { activityRows, taskActivityTypes, type NewActivityRow } from "@/shared/utils/records/activity-record";
+import { dueDateToDb } from "@/shared/utils/records/project-record";
+import { MAX_FILES_PER_TASK } from "../files/task-files";
+import { completedAtFor } from "@/shared/utils/tasks/task-completion";
 import { taskFromRecord } from "../task-record";
-import { taskUpdateMessage, type TaskUpdateMessageChanges } from "@/shared/utils/task-update-message";
+import { taskUpdateMessage, type TaskUpdateMessageChanges } from "@/shared/utils/tasks/task-update-message";
 import type { ActivityType, Priority, Task, TaskStatus } from "@/shared/types";
 import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";

@@ -1,16 +1,16 @@
 import "server-only";
-import { activityRows } from "@/shared/utils/activity-record";
-import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/shared/utils/project-record";
+import { activityRows } from "@/shared/utils/records/activity-record";
+import { dueDateToDb, projectFromRecord, type ProjectRecord } from "@/shared/utils/records/project-record";
 import type { Project, ProjectStatus } from "@/shared/types";
 import type { CreateProjectInput, UpdateProjectInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";
 import { isRecordNotFound, isUniqueViolation } from "@/core/prisma-errors";
-import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folder-sync";
+import { ensureSpaceFolderId, saveDriveFolderId } from "@/core/google/drive-folders/drive-folder-sync";
 import { keepAliveAfterResponse } from "@/core/google/after-response";
 import { withoutGoogleDeadline, type GooglePhase } from "@/core/google/deadline";
-import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folder-lifecycle";
-import { moveDriveFolderFiles } from "@/core/google/drive-folder-move";
-import { provisionProjectFolder } from "@/core/google/drive-provision";
+import { detachDriveFolder, renameDriveFolder } from "@/core/google/drive-folders/drive-folder-lifecycle";
+import { moveDriveFolderFiles } from "@/core/google/drive-folders/drive-folder-move";
+import { provisionProjectFolder } from "@/core/google/drive-folders/drive-provision";
 import { MAX_PROJECTS_PER_SPACE } from "@/shared/constants/limits";
 
 // Chỉ đọc các cột `ProjectRecord` cần; không trả userId, order, driveFolderId, createdAt.

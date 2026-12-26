@@ -1,4 +1,4 @@
-import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/google/drive-files";
 import type { UnlinkFileResponse } from "@/shared/types";
 import { driveFileIdSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";

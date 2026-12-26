@@ -3,13 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import type { Activity, TaskStats } from "@/shared/types";
-import { ACTIVITY_CARD_ACTIVITY_LIMIT, activitiesQueryOptions, taskStatsQueryOptions } from "../services/activity-card-query";
+import { ACTIVITY_CARD_ACTIVITY_LIMIT, activitiesQueryOptions, taskStatsQueryOptions } from "../services/activity/activity-card-query";
 import {
   activityCardViewState,
   activityWindowFrom,
   pickActivityCardError,
   type ActivityCardViewState,
-} from "../services/activity-card-state";
+} from "../services/activity/activity-card-state";
 
 interface ActivityCardData {
   state: ActivityCardViewState;

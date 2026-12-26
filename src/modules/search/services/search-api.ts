@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDriveFileItem } from "@/shared/utils/drive-files";
+import { isDriveFileItem } from "@/shared/utils/google/drive-files";
 import type { DriveFileItem, Task } from "@/shared/types";
 import { taskSchema } from "@/shared/schemas";
 import { isRecord, requestJson } from "@/core/http/api-envelope";
@@ -12,7 +12,7 @@ import { namedOptionsFromBody } from "./named-options";
 // `GET /api/projects`, `GET /api/files?limit=100`. Parser của từng nguồn:
 // - `/api/tasks` → `Task[]` đầy đủ (`taskSchema` ở `shared/schemas/`), không phải bản rút gọn.
 // - `/api/spaces`, `/api/projects` → `NamedOption[]` qua `namedOptionsFromBody` (`named-options.ts`).
-// - `/api/files` → `DriveFileItem[]` qua `isDriveFileItem` ở `shared/utils/drive-files.ts`.
+// - `/api/files` → `DriveFileItem[]` qua `isDriveFileItem` ở `shared/utils/google/drive-files.ts`.
 
 const TASKS_PATH = "/api/tasks";
 const SPACES_PATH = "/api/spaces";

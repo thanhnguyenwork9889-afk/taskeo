@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
-import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/shared/utils/time-zone";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
+import { DEFAULT_TIME_ZONE, dayRangeInTimeZone, isSupportedTimeZone } from "@/shared/utils/dates/time-zone";
 import type { TodayEventsResponse } from "@/shared/types";
 import { queryToObject } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";

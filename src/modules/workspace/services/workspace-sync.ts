@@ -1,5 +1,5 @@
 import { tintForColor } from "@/shared/constants/labels";
-import { completedAtFor } from "@/shared/utils/task-completion";
+import { completedAtFor } from "@/shared/utils/tasks/task-completion";
 import type { Activity, Project, Space, Task, TaskStatus, WorkspaceState } from "@/shared/types";
 import type { NewSpaceInput, NewTaskInput, ProjectChanges, SpaceChanges, TaskChanges } from "./workspace-actions";
 

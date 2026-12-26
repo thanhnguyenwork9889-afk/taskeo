@@ -8,7 +8,7 @@ import { DEFAULT_SPACE_ICON, PRIORITIES, PRIORITY_LABEL, SPACE_PALETTE } from "@
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePending } from "@/shared/hooks/use-pending";
 import type { DocKind, Priority, Project, Space } from "@/shared/types";
-import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates";
+import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates/dates";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas";
 import {
   type WorkspaceActionResult,

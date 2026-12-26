@@ -1,8 +1,8 @@
 import "server-only";
-import { activityRows } from "@/shared/utils/activity-record";
-import { docKindFromMime } from "@/shared/utils/drive-files";
-import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "../task-files";
-import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/task-update-message";
+import { activityRows } from "@/shared/utils/records/activity-record";
+import { docKindFromMime } from "@/shared/utils/google/drive-files";
+import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "../files/task-files";
+import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/tasks/task-update-message";
 import type { TaskFileItem } from "@/shared/types";
 import type { AttachTaskFileInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";

@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/google/drive-files";
 import { MAX_FILES_PER_TASK, TOO_MANY_FILES_CODE } from "@/shared/constants/task-codes";
 import type { AttachTaskFileResponse, TaskFilesResponse } from "@/shared/types";
 import { attachTaskFileInputSchema } from "@/shared/schemas";

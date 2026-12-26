@@ -10,12 +10,12 @@ import {
   CALENDAR_EVENT_ID_BYTES,
   calendarEventIdFromBytes,
   type TaskCalendarEventBody,
-} from "../calendar-task-event";
+} from "../calendar/calendar-task-event";
 
 import { runWithDeadline } from "@/core/google/deadline";
 import { classifyDriveError, driveErrorLogFields, isSilentDriveError } from "@/core/google/drive-errors";
-import { hasGoogleScope } from "@/core/google/granted-scopes";
-import { GOOGLE_SCOPES } from "@/core/google/scopes";
+import { hasGoogleScope } from "@/core/google/oauth/granted-scopes";
+import { GOOGLE_SCOPES } from "@/core/google/oauth/scopes";
 
 /** Hạn tổng cho cả chuỗi kiểm scope → lấy client → (patch → patch-khôi phục → insert → patch-khôi phục). */
 export const CALENDAR_WRITE_TOTAL_TIMEOUT_MS = 10_000;
@@ -78,7 +78,7 @@ export interface CalendarTaskEventsDeps {
 export const defaultDeps: CalendarTaskEventsDeps = {
   hasCalendarEventsScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.calendarEvents),
   async getCalendar(userId) {
-    const { getGoogleAuth } = await import("@/core/google/client");
+    const { getGoogleAuth } = await import("@/core/google/oauth/client");
     const auth = await getGoogleAuth(userId);
     const { google } = await import("googleapis");
     return google.calendar({ version: "v3", auth, timeout: CALENDAR_WRITE_REQUEST_TIMEOUT_MS, retry: false });

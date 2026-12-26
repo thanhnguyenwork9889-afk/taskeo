@@ -1,5 +1,5 @@
-import { RANGE_EVENTS_LIMIT } from "@/shared/utils/calendar-events";
-import type { CalendarView } from "@/shared/utils/calendar-window";
+import { RANGE_EVENTS_LIMIT } from "@/shared/utils/dates/calendar-events";
+import type { CalendarView } from "@/shared/utils/dates/calendar-window";
 import type { SearchGroupId } from "@/shared/utils/search";
 import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskStatus } from "@/shared/types";
 
@@ -119,7 +119,7 @@ export const CALENDAR_DIRECTION_LABEL: Record<CalendarView, { previous: string; 
 
 /**
  * Nhãn 7 cột của lưới lịch, tuần bắt đầu thứ Hai (trùng `WEEK_START_DAY` của
- * `shared/utils/calendar-window.ts` nên cột 1 luôn là ngày `window.from`).
+ * `shared/utils/dates/calendar-window.ts` nên cột 1 luôn là ngày `window.from`).
  */
 export const CALENDAR_WEEKDAYS: readonly { short: string; full: string }[] = [
   { short: "T2", full: "Thứ Hai" },
@@ -136,7 +136,7 @@ export function calendarTruncatedNote(limit: number): string {
   return `Lịch quá dày: chỉ hiện tối đa ${limit} sự kiện đầu của khoảng này`;
 }
 
-/** Câu hiện trên trang Lịch, số lấy từ trần chung `RANGE_EVENTS_LIMIT` của `shared/utils/calendar-events`. */
+/** Câu hiện trên trang Lịch, số lấy từ trần chung `RANGE_EVENTS_LIMIT` của `shared/utils/dates/calendar-events`. */
 export const CALENDAR_TRUNCATED_NOTE = calendarTruncatedNote(RANGE_EVENTS_LIMIT);
 
 /** Tiêu đề 4 nhóm kết quả của hộp thoại tìm kiếm Ctrl+K, theo `SEARCH_GROUP_ORDER`. */

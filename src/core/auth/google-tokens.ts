@@ -2,12 +2,12 @@ import "server-only";
 import type { Account } from "next-auth";
 import type { AdapterAccount } from "next-auth/adapters";
 import { encrypt, encryptOptional, type TokenColumn, type TokenContext } from "@/core/crypto";
-import type { GoogleScope } from "@/core/google/scopes";
+import type { GoogleScope } from "@/core/google/oauth/scopes";
 
 /**
  * Tham số ủy quyền Google cho đăng nhập giai đoạn 1.
  * - scope: chỉ scope đăng nhập; Drive / Calendar xin thêm sau (incremental authorization), xem
- *   core/google/scopes.ts.
+ *   core/google/oauth/scopes.ts.
  * - access_type=offline: bắt buộc để Google trả refresh token.
  * - prompt=consent: Google chỉ trả refresh token khi người dùng thấy màn hình đồng ý; ép consent để lần đăng
  *   nhập lại cũng nhận refresh token mới (tránh token cũ / bị thu hồi).

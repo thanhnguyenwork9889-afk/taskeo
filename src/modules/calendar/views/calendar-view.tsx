@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { useUI } from "@/shared/components/layout/ui-context";
-import type { CalendarWindowRange } from "@/shared/utils/calendar-window";
+import type { CalendarWindowRange } from "@/shared/utils/dates/calendar-window";
 import type { ISODate } from "@/shared/types";
 import { TaskListRow } from "@/modules/tasks";
 import { APP_NAME } from "@/core/app";

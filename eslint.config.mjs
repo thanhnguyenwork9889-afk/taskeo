@@ -16,7 +16,7 @@ const TEST_HELPER_PATTERN = {
 
 // Code giao diện không chạm vào phần server của core/ hay entry server.ts của module.
 const UI_SERVER_PATTERN = {
-  regex: "^@/(modules/[^/]+/server$|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$|monitoring/(report-server-error|request-error|init-server|flush)$))",
+  regex: "^@/(modules/[^/]+/server$|core/(auth/|google/|ops/|db$|crypto$|error-summary$|token-cipher|http/api-response$|monitoring/(report-server-error|request-error|setup/init-server|flush)$))",
   message: "Code giao diện không import phần server của core/ hay server.ts của module (server action lấy qua index.ts).",
 };
 
@@ -65,14 +65,14 @@ const LAYER_RULES = [
     patterns: [APP_PATTERN],
   },
   {
-    files: ["src/modules/*/{components,hooks,store,views}/**"],
+    files: ["src/modules/*/{components,hooks,store,views}/**", "src/modules/*/tests/{components,hooks,store,views}/**"],
     patterns: [APP_PATTERN, UI_SERVER_PATTERN],
   },
   {
     // services/ (không gồm services/server/) là hàm thuần và lời gọi API phía client. Ngoại lệ: server action
     // của auth, chạy trên server nên rơi về hàng src/modules/.
-    files: ["src/modules/*/services/*.{ts,tsx}"],
-    ignores: ["src/modules/auth/services/actions.ts"],
+    files: ["src/modules/*/{services,tests/services}/**"],
+    ignores: ["src/modules/*/{services,tests/services}/server/**", "src/modules/auth/services/actions.ts"],
     patterns: [APP_PATTERN, UI_SERVER_PATTERN, SERVICE_PATTERN],
   },
   {
@@ -90,10 +90,10 @@ const restrictImports = (patterns) => ({ "no-restricted-imports": ["error", { pa
 
 // ESLint giữ một cấu hình `no-restricted-imports` cho mỗi file: config khớp sau ghi đè hẳn config trước,
 // không gộp pattern.
-const testRows = (files, patterns) =>
+const testRows = (files, ignores, patterns) =>
   patterns.length === 0
     ? []
-    : [{ files: files.map((dir) => [dir, TEST_FILE_GLOB]), rules: restrictImports(patterns) }];
+    : [{ files: files.map((dir) => [dir, TEST_FILE_GLOB]), ignores, rules: restrictImports(patterns) }];
 
 const layerConfigs = LAYER_RULES.flatMap(({ files, ignores = [], patterns, isTestHelper }) => {
   if (isTestHelper) return [{ files, rules: restrictImports(patterns) }];
@@ -103,7 +103,7 @@ const layerConfigs = LAYER_RULES.flatMap(({ files, ignores = [], patterns, isTes
       ignores: [...ignores, TEST_FILE_GLOB],
       rules: restrictImports([...patterns, TEST_HELPER_PATTERN, DEEP_MODULE_PATTERN]),
     },
-    ...testRows(files, patterns.filter((pattern) => ![UPPER_LAYER_PATTERN, APP_PATTERN, SERVICE_PATTERN].includes(pattern))),
+    ...testRows(files, ignores, patterns.filter((pattern) => ![UPPER_LAYER_PATTERN, APP_PATTERN, SERVICE_PATTERN].includes(pattern))),
   ];
 });
 

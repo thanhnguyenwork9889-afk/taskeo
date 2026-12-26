@@ -1,4 +1,4 @@
-import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/drive-files";
+import { ALREADY_ATTACHED_CODE, DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE, INVALID_TARGET_CODE } from "@/shared/utils/google/drive-files";
 import type { AttachFileResponse } from "@/shared/types";
 import { attachFileInputSchema } from "@/shared/schemas";
 import { getApiUserId } from "@/core/auth/session";

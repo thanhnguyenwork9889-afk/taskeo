@@ -2,8 +2,8 @@
 
 import { useContext, useSyncExternalStore } from "react";
 import { createSeedState } from "../services/seed";
-import { toISODate } from "@/shared/utils/dates";
-import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
+import { toISODate } from "@/shared/utils/dates/dates";
+import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/tasks/task-update-message";
 import type { Task, WorkspaceState } from "@/shared/types";
 import { workspaceStateSchema } from "@/shared/schemas";
 import {

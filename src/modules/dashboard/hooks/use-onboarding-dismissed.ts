@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { ONBOARDING_DISMISSED_KEY } from "../services/onboarding-state";
+import { ONBOARDING_DISMISSED_KEY } from "../services/onboarding/onboarding-state";
 
 // Trạng thái "đã ẩn hướng dẫn" nằm ở localStorage của trình duyệt (không cần DB: chỉ là tuỳ chọn giao diện).
 

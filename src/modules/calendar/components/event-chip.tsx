@@ -1,7 +1,7 @@
 // Một sự kiện bên trong ô ngày của lưới tuần / tháng.
 
 import { cx } from "@/shared/components/ui/styles";
-import { eventTimeLabel } from "@/shared/utils/calendar-events";
+import { eventTimeLabel } from "@/shared/utils/dates/calendar-events";
 import type { CalendarCellEvent } from "../services/calendar-grid";
 
 interface EventChipProps {

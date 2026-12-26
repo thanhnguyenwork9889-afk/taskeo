@@ -1,5 +1,5 @@
 import { ArrowUp, CalendarDays } from "lucide-react";
-import { formatDayMonth, isOverdue } from "@/shared/utils/dates";
+import { formatDayMonth, isOverdue } from "@/shared/utils/dates/dates";
 import {
   OVERDUE_STYLE,
   PRIORITY_LABEL,

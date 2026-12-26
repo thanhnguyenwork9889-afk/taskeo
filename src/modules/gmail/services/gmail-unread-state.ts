@@ -1,5 +1,5 @@
 import { ApiEnvelopeError } from "@/core/http/api-envelope";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/gmail";
+import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 
 // Trạng thái hiển thị của thẻ Gmail: hàm thuần, test không cần React.
 

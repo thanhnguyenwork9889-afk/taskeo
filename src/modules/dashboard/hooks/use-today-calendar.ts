@@ -2,10 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
-import { deviceTimeZone } from "@/shared/utils/time-zone";
+import { deviceTimeZone } from "@/shared/utils/dates/time-zone";
 import type { CalendarDayEvent } from "@/shared/types";
-import { todayCalendarQueryOptions } from "../services/today-calendar-query";
-import { todayCalendarViewState, type TodayCalendarViewState } from "../services/today-calendar-state";
+import { todayCalendarQueryOptions } from "../services/today-calendar/today-calendar-query";
+import { todayCalendarViewState, type TodayCalendarViewState } from "../services/today-calendar/today-calendar-state";
 
 interface TodayCalendarList {
   state: TodayCalendarViewState;

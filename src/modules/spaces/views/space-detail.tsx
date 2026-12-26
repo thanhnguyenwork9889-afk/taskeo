@@ -12,7 +12,7 @@ import { ReplaceRoute } from "@/shared/components/ui/replace-route";
 import { useDeleteRedirect } from "@/shared/hooks/use-delete-redirect";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import type { Project, Space, Task, WorkspaceFile } from "@/shared/types";
-import { isOverdue } from "@/shared/utils/dates";
+import { isOverdue } from "@/shared/utils/dates/dates";
 import { APP_NAME } from "@/core/app";
 import { groupBy, indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";

@@ -1,6 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
-import { sentryBuildOptions } from "./src/core/monitoring/sentry-build-options";
+import { sentryBuildOptions } from "./src/core/monitoring/setup/sentry-build-options";
 
 const nextConfig: NextConfig = {
   output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,

@@ -1,4 +1,4 @@
-import { addIsoDays, calendarWindow, type CalendarView } from "@/shared/utils/calendar-window";
+import { addIsoDays, calendarWindow, type CalendarView } from "@/shared/utils/dates/calendar-window";
 import { CALENDAR_VIEW_LABEL } from "@/shared/constants/labels";
 import type { ISODate } from "@/shared/types";
 import { projectDueDateSchema } from "@/shared/schemas";

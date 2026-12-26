@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
-import type * as GooglePicker from "@/modules/docs/services/google-picker";
-import type { PickerResult } from "@/modules/docs/services/google-picker";
+import type * as GooglePicker from "@/modules/docs/services/attach/google-picker";
+import type { PickerResult } from "@/modules/docs/services/attach/google-picker";
 import { UIContext, type UIContextValue } from "@/shared/components/layout/ui-context";
-import { toISODate } from "@/shared/utils/dates";
+import { toISODate } from "@/shared/utils/dates/dates";
 
 // Thay `./google-picker` bằng `vi.mock(…, fakeGooglePickerModule)`; test cũng phải đặt `window.google = { picker: {} }` (`vi.stubGlobal`) để hook có namespace.
 

@@ -2,10 +2,10 @@ import "server-only";
 
 // Điều phối DB + Google cho việc đẩy hạn chót công việc lên Google Calendar: bật / tắt sự kiện, đồng bộ sau
 // PATCH công việc, xoá công việc kèm sự kiện.
-import { activityRows, type NewActivityRow } from "@/shared/utils/activity-record";
-import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "../calendar-task-event";
-import { dueDateFromDb } from "@/shared/utils/project-record";
-import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/task-update-message";
+import { activityRows, type NewActivityRow } from "@/shared/utils/records/activity-record";
+import { buildTaskCalendarEvent, type TaskCalendarEventBody } from "../calendar/calendar-task-event";
+import { dueDateFromDb } from "@/shared/utils/records/project-record";
+import { TASK_CALENDAR_ACTIVITY_MESSAGE } from "@/shared/utils/tasks/task-update-message";
 import type { Task } from "@/shared/types";
 import type { UpdateTaskInput } from "@/shared/schemas";
 import { prisma } from "@/core/db";

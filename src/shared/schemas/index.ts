@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { CALENDAR_RANGE_MAX_DAYS, isoDaysBetween } from "@/shared/utils/calendar-window";
-import { DUE_YEAR_MAX, DUE_YEAR_MIN, isValidCalendarDate } from "@/shared/utils/dates";
+import { CALENDAR_RANGE_MAX_DAYS, isoDaysBetween } from "@/shared/utils/dates/calendar-window";
+import { DUE_YEAR_MAX, DUE_YEAR_MIN, isValidCalendarDate } from "@/shared/utils/dates/dates";
 import {
   ACTIVITY_TYPES,
   DEFAULT_SPACE_ICON,
@@ -11,7 +11,7 @@ import {
   SPACE_PALETTE,
   TASK_STATUSES,
 } from "@/shared/constants/labels";
-import { MAX_TIME_ZONE_LENGTH } from "@/shared/utils/time-zone";
+import { MAX_TIME_ZONE_LENGTH } from "@/shared/utils/dates/time-zone";
 
 // Schema dùng chung: kiểm tra dữ liệu đọc từ localStorage (chế độ demo) và sau này kiểm tra input của các API
 // route.

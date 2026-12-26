@@ -1,6 +1,6 @@
-import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/calendar-events";
-import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/drive-files";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/gmail";
+import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
+import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/google/drive-files";
+import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 
 export type RevokedGrantKind = "drive" | "calendar" | "gmail";
 

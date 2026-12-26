@@ -1,6 +1,6 @@
 import { ACTIVITY_MESSAGE, DEFAULT_SPACE_ICON, SPACE_PALETTE, tintForColor } from "@/shared/constants/labels";
-import { completedAtFor } from "@/shared/utils/task-completion";
-import { taskUpdateMessage } from "@/shared/utils/task-update-message";
+import { completedAtFor } from "@/shared/utils/tasks/task-completion";
+import { taskUpdateMessage } from "@/shared/utils/tasks/task-update-message";
 import type {
   Activity,
   ActivityType,

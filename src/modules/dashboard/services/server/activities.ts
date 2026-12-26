@@ -1,5 +1,5 @@
 import "server-only";
-import { activityFromRecord } from "@/shared/utils/activity-record";
+import { activityFromRecord } from "@/shared/utils/records/activity-record";
 import { ACTIVITY_TYPES } from "@/shared/constants/labels";
 import type { Activity } from "@/shared/types";
 import { prisma } from "@/core/db";

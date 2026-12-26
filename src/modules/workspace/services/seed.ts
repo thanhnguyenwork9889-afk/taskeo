@@ -1,6 +1,6 @@
-import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/calendar-events";
-import { addIsoDays, isoWeekday, startOfWeek } from "@/shared/utils/calendar-window";
-import { addDays, toISODate } from "@/shared/utils/dates";
+import { ALL_DAY_LABEL, DEFAULT_EVENT_COLOR, EVENT_COLOR_BY_ID } from "@/shared/utils/dates/calendar-events";
+import { addIsoDays, isoWeekday, startOfWeek } from "@/shared/utils/dates/calendar-window";
+import { addDays, toISODate } from "@/shared/utils/dates/dates";
 import type {
   Activity,
   CalendarEvent,

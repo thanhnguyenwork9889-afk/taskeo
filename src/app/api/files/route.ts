@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/drive-files";
+import { DRIVE_NOT_CONNECTED_CODE, DRIVE_NOT_CONNECTED_MESSAGE } from "@/shared/utils/google/drive-files";
 import type { CreateFileResponse, DriveFileItem } from "@/shared/types";
 import {
   createFileInputSchema,
@@ -23,7 +23,7 @@ import {
   validationError,
 } from "@/core/http/api-response";
 
-// `@/modules/docs/services/server/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và
+// `@/modules/docs/services/server/files/drive-files` được import động: chế độ demo (503) không khởi tạo Prisma và
 // không nạp code Google phía server.
 
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";

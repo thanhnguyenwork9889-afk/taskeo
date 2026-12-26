@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/gmail";
+import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 import { getApiUserId } from "@/core/auth/session";
 import { withGoogleDeadline } from "@/core/google/deadline";
 import { GOOGLE_ROUTE_DEADLINE_MS } from "@/shared/constants/timeouts";

@@ -3,21 +3,21 @@
 import { Suspense, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toISODate } from "@/shared/utils/dates";
+import { toISODate } from "@/shared/utils/dates/dates";
 import { useSessionStart } from "@/modules/workspace";
 import { CreateDialog } from "./create-dialog";
-import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/drive-notice";
+import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/google/drive-notice";
 import { usePruneTaskDrafts } from "@/modules/tasks";
-import { MobileNav } from "./mobile-nav";
+import { MobileNav } from "./navigation/mobile-nav";
 import { RevokedGrantNotice } from "./revoked-grant-notice";
 import { ShellReadyContext } from "@/shared/components/layout/page-gate";
 import { QueryProvider } from "@/core/query-provider";
 import { SearchDialog, isSearchShortcut } from "@/modules/search";
 
-import { Sidebar } from "./sidebar";
-import { MobileHeader, Topbar } from "./topbar";
+import { Sidebar } from "./navigation/sidebar";
+import { MobileHeader, Topbar } from "./navigation/topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
-import { WorkspaceGate } from "./workspace-gate";
+import { WorkspaceGate } from "./workspace/workspace-gate";
 
 const TOAST_MS = 3500;
 

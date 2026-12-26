@@ -1,4 +1,4 @@
-import { dueDateFromDb } from "@/shared/utils/project-record";
+import { dueDateFromDb } from "@/shared/utils/records/project-record";
 import type { Task } from "@/shared/types";
 import { prioritySchema, taskStatusSchema } from "@/shared/schemas";
 

@@ -1,6 +1,6 @@
 import type { SpaceStyle } from "@/shared/components/ui/space-style-picker";
 import type { DocKind, Priority, WorkspaceState } from "@/shared/types";
-import { isValidCalendarDate } from "@/shared/utils/dates";
+import { isValidCalendarDate } from "@/shared/utils/dates/dates";
 import { projectNameExists, WORKSPACE_ACTION_MESSAGE, type NewFileInput, type NewSpaceInput, type NewTaskInput } from "@/modules/workspace";
 
 // Hàm thuần của hộp thoại tạo mới: từ giá trị form dựng mô tả thao tác (gọi `createSpace` / `createProject` /
