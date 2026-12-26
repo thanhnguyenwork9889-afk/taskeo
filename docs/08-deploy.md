@@ -274,4 +274,4 @@ Stack trên production đã bị nén; source map giúp Sentry chỉ đúng file
 ## Về sau
 
 - Domain riêng + consent screen In production: T71.
-- Merge qua Pull Request (T72, T046): quy trình ở [07 mục Pull Request](07-workflow.md#pull-request).
+- Release `develop` → `main` qua Pull Request: quy trình ở [07 mục Merge và release](07-workflow.md#merge-và-release).

@@ -28,9 +28,9 @@ Chiều import: `app → modules → core, shared`. Module khác chỉ import qu
 
 ## Cách viết
 
-- Thay đổi dữ liệu là hàm thuần trong `src/modules/workspace/services/workspace-actions.ts`: nhận `state`, trả `state` mới, không sửa object cũ. Nhận `now: Date` làm tham số thay vì gọi `new Date()` bên trong, để test được.
-- Giao diện đọc dữ liệu qua `useWorkspace()` và ghi qua `updateWorkspace(recipe)` của `src/modules/workspace/store/workspace-store.ts`. Không gọi `localStorage` trực tiếp trong feature. Giai đoạn 2 sẽ thay store bằng TanStack Query mà không sửa nơi gọi, nên giữ đúng giao diện này.
-- App phải chạy ở chế độ `demo` (không có `.env.local`). Đừng làm feature phụ thuộc đăng nhập hay DB.
+- Giao diện đọc dữ liệu qua `useWorkspace()` và ghi qua `useWorkspaceActions()`, cả hai từ `@/modules/workspace`. Mỗi thao tác trả `Promise<{ ok, … }>`: chờ kết quả và hiện lỗi, đừng coi như luôn thành công. **Không dùng `updateWorkspace()`**: nó chỉ ghi vào store demo (localStorage), dữ liệu không tới database. Thao tác chưa có trong `WorkspaceActions` thì báo lại để `api-builder` thêm.
+- Mọi feature phải chạy ở cả hai chế độ: `configured` (API + DB) và `demo` (không có `.env.local`, dữ liệu mẫu trên trình duyệt). Phần chỉ có ở một chế độ thì hỏi `useWorkspaceCapabilities()`.
+- Hàm thuần nhận `now: Date` làm tham số thay vì gọi `new Date()` bên trong, và trả giá trị mới, không sửa object đầu vào.
 - Hàm dưới 50 dòng, file dưới 800 dòng, lồng không quá 4 cấp. Không để `console.log`.
 
 ## TDD cho hàm thuần
@@ -39,15 +39,16 @@ Với mọi hàm thuần mới hoặc sửa: viết test trước, chạy `npm t
 
 ## Khi xong
 
-Chạy lần lượt và sửa đến khi cả bốn đều qua:
+Chạy và sửa đến khi đều qua (build do `verifier` chạy ở cuối):
 
 ```
 npm run typecheck
 npm run lint
 npm test
-npm run build
 ```
+
+Không commit.
 
 Nếu thay đổi hiện trên giao diện, nói rõ trang nào cần mở để xem (dev server: `npm run dev`, cổng 3000).
 
-Báo cáo cuối: file đã sửa, test đã thêm, kết quả bốn lệnh (dán dòng lỗi nếu có lệnh còn đỏ), và việc còn dở.
+Báo cáo cuối: file đã sửa, test đã thêm, kết quả các lệnh (dán dòng lỗi nếu có lệnh còn đỏ), và điều gì chặn bạn nếu chưa xong.

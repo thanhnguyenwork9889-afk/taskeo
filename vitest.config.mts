@@ -20,7 +20,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "node", include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"], environment: "node" },
+        test: { name: "node", include: ["src/**/*.test.ts", "scripts/**/*.test.mjs", ".claude/hooks/**/*.test.mjs"], environment: "node" },
       },
       {
         extends: true,
