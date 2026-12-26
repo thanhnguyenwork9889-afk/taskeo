@@ -1,7 +1,7 @@
 import type { SearchEntry, SearchGroupId, SearchTarget } from "@/shared/utils/search";
 import type { DriveFileItem, WorkspaceFile } from "@/shared/types/types";
 import { isDriveUrl } from "@/shared/schemas/validation";
-import { TASK_QUERY_PARAM } from "@/shared/constants/task-query-param";
+import { TASK_QUERY_PARAM, taskHref } from "@/shared/constants/task-query-param";
 
 // Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K (T023 · P2):
 // chỉ đổi hình dạng và dựng đích nhảy tới. Không I/O, không đọc đồng hồ, không bao giờ ném —
@@ -123,7 +123,7 @@ export function taskSearchEntry(task: SearchTaskRecord): SearchEntry {
     id: task.id,
     title: task.title,
     subtitle: text(task.description),
-    target: { kind: "route", href: `/tasks?${TASK_QUERY_PARAM}=${encodeURIComponent(task.id)}` },
+    target: { kind: "route", href: taskHref(task.id) },
   });
 }
 

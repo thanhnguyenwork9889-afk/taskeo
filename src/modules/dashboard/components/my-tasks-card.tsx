@@ -5,8 +5,10 @@ import { CalendarDays, Plus } from "lucide-react";
 import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { OverdueBadge, StatusBadge } from "@/shared/components/ui/badges";
 import { TaskCheckbox } from "@/shared/components/ui/task-checkbox";
+import { TaskTitleLink } from "@/shared/components/ui/task-title-link";
 import { isOverdue, relativeDayLabel } from "@/shared/utils/dates";
-import type { Task, TaskStatus } from "@/shared/types/types";
+import { compareTasks } from "@/shared/utils/task-order";
+import type { TaskStatus } from "@/shared/types/types";
 import { useQuickAdd, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx } from "@/shared/components/ui/styles";
 
@@ -18,12 +20,6 @@ const TABS: { label: string; status: TaskStatus | null }[] = [
 ];
 
 const MAX_VISIBLE = 8;
-
-/** Việc chưa xong lên trước, rồi theo hạn chót gần nhất. */
-function byUrgency(a: Task, b: Task): number {
-  if ((a.status === "DONE") !== (b.status === "DONE")) return a.status === "DONE" ? 1 : -1;
-  return (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
-}
 
 export function MyTasksCard() {
   const { tasks, spaces, projects } = useWorkspace();
@@ -37,7 +33,7 @@ export function MyTasksCard() {
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? "Không gắn dự án";
   const visible = tasks
     .filter((t) => (!tab || t.status === tab) && matchesQuery(query, t.title, projectName(t.projectId)))
-    .sort(byUrgency)
+    .sort(compareTasks)
     .slice(0, MAX_VISIBLE);
 
   const addQuick = async (event: FormEvent) => {
@@ -77,7 +73,7 @@ export function MyTasksCard() {
           <li key={task.id} className="flex items-start gap-1 border-b border-line-soft px-3 py-2.5">
             <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => void actions.toggleTaskDone(task.id)} />
             <div className="min-w-0 flex-1 py-1">
-              <p className={cx("text-sm leading-5", task.status === "DONE" ? "text-muted line-through" : "font-medium")}>{task.title}</p>
+              <TaskTitleLink task={task} className="leading-5" />
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                 {task.dueDate && (
                   <span className="flex items-center gap-1">

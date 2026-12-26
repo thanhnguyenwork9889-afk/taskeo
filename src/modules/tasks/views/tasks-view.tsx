@@ -7,6 +7,7 @@ import { internalLocation, searchWithout } from "@/shared/utils/drive-notice";
 import { useUI } from "@/shared/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "../services/task-filters";
 import type { Task } from "@/shared/types/types";
+import { compareTasks } from "@/shared/utils/task-order";
 import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
@@ -82,7 +83,7 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
     if (paramId !== null) setSelectedId(paramId);
   }
 
-  const visible = filterTasks(tasks, filters, { today, globalQuery: query, spaces, projects });
+  const visible = filterTasks(tasks, filters, { today, globalQuery: query, spaces, projects }).sort(compareTasks);
   const selected = tasks.find((t) => t.id === selectedId);
 
   const open = (id: string) => {

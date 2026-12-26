@@ -59,6 +59,7 @@ export function calendarEventsQueryOptions({ isDemo, calendarConnected, timeZone
       fetchCalendarEvents({ from, to, tz: timeZone }, signal),
     retry: shouldRetryCalendarEvents,
     staleTime: CALENDAR_RANGE_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
     enabled: !isDemo && calendarConnected,
   };
 }

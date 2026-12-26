@@ -19,7 +19,7 @@ const anyFetching = (client: QueryClient) => PLACEMENT_QUERY_KEYS.some((key) => 
 
 /**
  * `enabled` (đã kết nối Drive) → mở hộp thoại thì tải lại hai danh sách nếu đã quá `staleTime`, để thấy
- * không gian / dự án tạo ở tab hay máy khác (app tắt `refetchOnWindowFocus`). `refresh.failed` = lần tải
+ * không gian / dự án tạo ở tab hay máy khác (kể cả khi tab này chưa từng mất focus). `refresh.failed` = lần tải
  * gần nhất lỗi, đang hiện danh sách cũ.
  */
 export function usePlacementData({ enabled }: { enabled: boolean }) {

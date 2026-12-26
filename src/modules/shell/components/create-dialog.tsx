@@ -4,9 +4,10 @@ import { Suspense, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/shared/components/ui/modal";
 import { SpaceStylePicker, type SpaceStyle } from "@/shared/components/ui/space-style-picker";
-import { DEFAULT_SPACE_ICON, SPACE_PALETTE } from "@/shared/constants/labels";
+import { DEFAULT_SPACE_ICON, PRIORITIES, PRIORITY_LABEL, SPACE_PALETTE } from "@/shared/constants/labels";
 import { usePending } from "@/shared/hooks/use-pending";
-import type { DocKind, Project, Space } from "@/shared/types/types";
+import type { DocKind, Priority, Project, Space } from "@/shared/types/types";
+import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas/validation";
 import {
   type WorkspaceActionResult,
@@ -64,12 +65,14 @@ function useCreateForm(request: StoreRequest, spaces: Space[], projects: Project
   const [docKind, setDocKind] = useState<DocKind>((request.kind === "doc" && request.docKind) || "doc");
   const [description, setDescription] = useState("");
   const [style, setStyle] = useState<SpaceStyle>(() => defaultSpaceStyle(spaces.length));
-  const values: CreateFormValues = { title, spaceId, projectId, docKind, description, style };
+  const [dueDate, setDueDate] = useState("");
+  const [priority, setPriority] = useState<Priority>("MEDIUM");
+  const values: CreateFormValues = { title, spaceId, projectId, docKind, description, style, dueDate, priority };
   const changeSpace = (id: string) => {
     setSpaceId(id);
     setProjectId("");
   };
-  return { values, setTitle, changeSpace, setProjectId, setDocKind, setDescription, setStyle };
+  return { values, setTitle, changeSpace, setProjectId, setDocKind, setDescription, setStyle, setDueDate, setPriority };
 }
 
 interface CreateDialogProps {
@@ -191,6 +194,9 @@ function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
             onProjectChange={form.setProjectId}
           />
         )}
+        {request.kind === "task" && (
+          <TaskFields dueDate={values.dueDate} onDueDateChange={form.setDueDate} priority={values.priority} onPriorityChange={form.setPriority} />
+        )}
         {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
         {error?.field === "form" && (
           <p role="alert" className="text-sm text-red-700">
@@ -259,6 +265,42 @@ function SpaceFields({ description, onDescriptionChange, style, onStyleChange }:
       </label>
       <SpaceStylePicker color={style.color} icon={style.icon} onChange={onStyleChange} />
     </>
+  );
+}
+
+interface TaskFieldsProps {
+  dueDate: string;
+  onDueDateChange: (value: string) => void;
+  priority: Priority;
+  onPriorityChange: (value: Priority) => void;
+}
+
+/** Hạn chót (không bắt buộc) và ưu tiên của công việc mới. Ngày gõ dở / ngoài khoảng năm: trình duyệt chặn gửi form. */
+function TaskFields({ dueDate, onDueDateChange, priority, onPriorityChange }: TaskFieldsProps) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <label className="block text-sm font-medium">
+        Hạn chót
+        <input
+          type="date"
+          min={`${DUE_YEAR_MIN}-01-01`}
+          max={`${DUE_YEAR_MAX}-12-31`}
+          value={dueDate}
+          onChange={(event) => onDueDateChange(event.target.value)}
+          className={cx(field, "mt-2")}
+        />
+      </label>
+      <label className="block text-sm font-medium">
+        Ưu tiên
+        <select value={priority} onChange={(event) => onPriorityChange(event.target.value as Priority)} className={cx(field, "mt-2")}>
+          {PRIORITIES.map((item) => (
+            <option key={item} value={item}>
+              {PRIORITY_LABEL[item]}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
 }
 
