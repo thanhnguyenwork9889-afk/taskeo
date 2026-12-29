@@ -24,7 +24,7 @@ interface ActivityCardData {
 }
 
 /**
- * Số liệu cho thẻ "Hoạt động của tôi": gọi `GET /api/tasks/stats` + `GET /api/activities?from=` (chỉ khi
+ * Số liệu cho thẻ "Đã xong 7 ngày qua": gọi `GET /api/tasks/stats` + `GET /api/activities?from=` (chỉ khi
  * configured) rồi gộp hai query thành một trạng thái hiển thị.
  */
 export function useActivityCard(): ActivityCardData {

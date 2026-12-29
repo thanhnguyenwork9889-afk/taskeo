@@ -6,7 +6,7 @@ import { fetchActivities, fetchTaskStats, shouldRetryActivityCard } from "./acti
 
 export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 
-// Tuỳ chọn TanStack Query cho thẻ "Hoạt động của tôi". Chỉ thẻ này fetch dưới hai key đó: hộp thoại tìm kiếm
+// Tuỳ chọn TanStack Query cho thẻ "Đã xong 7 ngày qua". Chỉ thẻ này fetch dưới hai key đó: hộp thoại tìm kiếm
 // và lớp workspace dùng key riêng vì khác `queryFn` / lớp lỗi (xem ghi chú ở `query-keys.ts`).
 
 /**

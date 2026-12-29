@@ -13,7 +13,10 @@ export function RemainingList({ events, now }: { events: CalendarDayEvent[]; now
           <Link href="/calendar" className="flex min-h-[60px] items-center gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <span className="w-14 shrink-0 text-sm font-semibold tabular-nums">{eventTimeLabel(event)}</span>
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: event.color }} />
-            <span className="min-w-0 break-words text-[15px] font-medium">{event.title}</span>
+            <span className="min-w-0 break-words text-[15px] font-medium">
+              {event.title}
+              {event.subtitle && <span className="block text-[13px] font-normal text-muted">{event.subtitle}</span>}
+            </span>
           </Link>
         </li>
       ))}

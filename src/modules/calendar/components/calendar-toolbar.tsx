@@ -43,7 +43,7 @@ export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
             <Link
               key={item}
               href={calendarHref({ view: item, date })}
-              // `"true"`, không phải `"page"`: thanh điều hướng bên đã đánh dấu "Lịch làm việc" là trang hiện
+              // `"true"`, không phải `"page"`: thanh điều hướng bên đã đánh dấu "Lịch" là trang hiện
               // tại, mà một trang chỉ nên có đúng một `aria-current="page"`.
               aria-current={active ? "true" : undefined}
               className={cx(viewButton, active ? "bg-brand font-semibold text-white" : "text-muted hover:bg-brand-faint")}

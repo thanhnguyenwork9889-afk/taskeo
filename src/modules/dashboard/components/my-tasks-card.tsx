@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { matchesQuery, useUI } from "@/shared/components/layout/ui-context";
 import { indexById } from "@/shared/utils/collections";
 import type { Task } from "@/shared/types";
 import { useQuickAdd, useWorkspace, useWorkspaceActions } from "@/modules/workspace";
+import { useFollowTaskFocus } from "../hooks/use-follow-task-focus";
 import { groupTasks } from "../services/tasks/task-groups";
 import { TaskGroupList, type TaskPlace } from "./task-group-list";
 
@@ -16,6 +17,8 @@ export function MyTasksCard() {
   const errorId = useId();
   const quickError = quickAdd.error("quick");
   const actions = useWorkspaceActions();
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set<string>());
+  const pin = (id: string) => setPinned((current) => new Set(current).add(id));
 
   const projectById = indexById(projects);
   const spaceById = indexById(spaces);
@@ -29,16 +32,25 @@ export function MyTasksCard() {
   );
   const empty = Object.values(groups).every((group) => group.length === 0);
 
+  const { root, follow } = useFollowTaskFocus(groups);
+  const toggle = (id: string) => {
+    follow(id);
+    pin(id);
+    void actions.toggleTaskDone(id);
+  };
+
   const addQuick = async (event: FormEvent) => {
     event.preventDefault();
-    await quickAdd.submit("quick", (title) =>
-      actions.createTask({ title, spaceId: spaces[0]?.id ?? null, dueDate: today }),
-    );
+    await quickAdd.submit("quick", async (title) => {
+      const result = await actions.createTask({ title, spaceId: spaces[0]?.id ?? null, dueDate: today });
+      if (result.ok) pin(result.data.id);
+      return result;
+    });
   };
 
   return (
-    <section aria-label="Việc cần làm" className="flex min-w-0 flex-col gap-6">
-      <TaskGroupList groups={groups} today={today} placeOf={placeOf} onToggle={(id) => void actions.toggleTaskDone(id)} />
+    <section ref={root} aria-label="Việc cần làm" className="flex min-w-0 flex-col gap-6">
+      <TaskGroupList groups={groups} today={today} pinned={pinned} placeOf={placeOf} onToggle={toggle} />
       {empty && <p className="py-8 text-center text-sm text-muted">Không có công việc phù hợp.</p>}
       <div>
         <form onSubmit={(event) => void addQuick(event)} aria-busy={quickAdd.adding !== null} className="flex items-center gap-2 border-y border-line px-3 py-2">

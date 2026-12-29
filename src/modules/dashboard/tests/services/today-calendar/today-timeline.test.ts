@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarDayEvent } from "@/shared/types";
-import { layoutTimeline, MIN_SLOT_MINUTES, remainingEvents } from "../../../services/today-calendar/today-timeline";
+import { layoutTimeline, MIN_SLOT_MINUTES, remainingEvents, scrollLeftForNow } from "../../../services/today-calendar/today-timeline";
 
 const NOW = new Date(2026, 11, 29, 10, 20);
 
 function event(id: string, start: string, end: string, extra: Partial<CalendarDayEvent> = {}): CalendarDayEvent {
-  return { id, start, end, title: id, subtitle: "", color: "#7960CE", ...extra };
+  return { id, start, end, title: id, subtitle: "", color: "#2340E0", ...extra };
 }
 
 /** Phần trăm của một mốc phút trong cửa sổ 08:00–22:00. */
@@ -77,6 +77,13 @@ describe("layoutTimeline", () => {
     expect(block.ended).toBe(false);
   });
 
+  it("sự kiện dài 0 phút (kết thúc = bắt đầu) không kéo tới nửa đêm", () => {
+    const [block] = layoutTimeline([event("a", "14:00", "14:00")], NOW).blocks;
+    expect(block.barWidth).toBe(0);
+    expect(block.width).toBeCloseTo((MIN_SLOT_MINUTES / (14 * 60)) * 100);
+    expect(remainingEvents([event("a", "09:00", "09:00")], NOW)).toEqual([]);
+  });
+
   it("giờ hiện tại ngoài cửa sổ → không có vạch", () => {
     expect(layoutTimeline([], new Date(2026, 11, 29, 6, 0)).nowLeft).toBeNull();
     expect(layoutTimeline([], new Date(2026, 11, 29, 23, 0)).nowLeft).toBeNull();
@@ -100,5 +107,18 @@ describe("remainingEvents", () => {
       event("mở", "08:00", ""),
     ];
     expect(remainingEvents(events, NOW).map((e) => e.id)).toEqual(["đang", "tới", "lễ", "mở"]);
+  });
+});
+
+describe("scrollLeftForNow", () => {
+  it("đặt vạch bây giờ vào giữa khung nhìn", () => {
+    expect(scrollLeftForNow(50, 1000, 400)).toBe(300);
+  });
+
+  it("không cuộn quá hai đầu; không có vạch hoặc khung đủ rộng thì ở mép trái", () => {
+    expect(scrollLeftForNow(5, 1000, 400)).toBe(0);
+    expect(scrollLeftForNow(99, 1000, 400)).toBe(600);
+    expect(scrollLeftForNow(null, 1000, 400)).toBe(0);
+    expect(scrollLeftForNow(50, 400, 400)).toBe(0);
   });
 });

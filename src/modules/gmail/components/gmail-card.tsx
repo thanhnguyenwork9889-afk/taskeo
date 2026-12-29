@@ -9,7 +9,7 @@ import { useGmailUnread } from "../hooks/use-gmail-unread";
 import { gmailErrorInfo } from "../services/gmail-unread-state";
 
 /**
- * Thẻ Gmail ở Tổng quan: số thư chưa đọc của hộp thư đến + nút mở Gmail (tab mới). Chế độ demo không có
+ * Thẻ Gmail ở trang Hôm nay: số thư chưa đọc của hộp thư đến + nút mở Gmail (tab mới). Chế độ demo không có
  * Google nên không hiện thẻ.
  */
 export function GmailCard() {

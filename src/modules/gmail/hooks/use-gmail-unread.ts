@@ -14,7 +14,7 @@ interface GmailUnread {
 }
 
 /**
- * Số thư chưa đọc cho thẻ Tổng quan (chỉ gọi API khi configured + đã cấp Gmail). Dùng `useViewer()` nên phải
+ * Số thư chưa đọc cho trang Hôm nay (chỉ gọi API khi configured + đã cấp Gmail). Dùng `useViewer()` nên phải
  * nằm trong `<Suspense>`.
  */
 export function useGmailUnread(): GmailUnread {

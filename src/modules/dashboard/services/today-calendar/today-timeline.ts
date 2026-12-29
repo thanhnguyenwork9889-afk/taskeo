@@ -56,8 +56,9 @@ function toSegment(event: CalendarDayEvent): Segment | null {
   const from = event.endsToday === true ? 0 : clockMinutes(event.start);
   if (from === null) return null;
   const end = clockMinutes(event.end);
-  // "00:00" là hết ngày.
-  return { event, from, to: end !== null && end <= from ? MINUTES_PER_DAY : end };
+  // Chỉ "00:00" mới là hết ngày; sự kiện dài 0 phút dừng ngay tại giờ bắt đầu.
+  if (end === null) return { event, from, to: null };
+  return { event, from, to: end === 0 ? MINUTES_PER_DAY : Math.max(end, from) };
 }
 
 function hasEnded(event: CalendarDayEvent, now: Date): boolean {
@@ -130,4 +131,11 @@ export function layoutTimeline(events: readonly CalendarDayEvent[], now: Date): 
     ...placeBlocks(segments, frame, now),
     nowLeft: current >= frame.start && current <= frame.end ? percentIn(frame, current) : null,
   };
+}
+
+/** `scrollLeft` để vạch "bây giờ" nằm giữa khung cuộn ngang. */
+export function scrollLeftForNow(nowLeft: number | null, contentWidth: number, viewportWidth: number): number {
+  if (nowLeft === null) return 0;
+  const centered = (contentWidth * nowLeft) / 100 - viewportWidth / 2;
+  return Math.max(0, Math.min(centered, contentWidth - viewportWidth));
 }

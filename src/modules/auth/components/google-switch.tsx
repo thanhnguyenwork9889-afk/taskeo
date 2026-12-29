@@ -16,7 +16,7 @@ interface GoogleSwitchProps {
 }
 
 /**
- * Icon theo quyền đang có; chỉ có Calendar thì dùng icon lịch cho khớp nhãn (giống thẻ "Lịch làm việc hôm
+ * Icon theo quyền đang có; chỉ có Calendar thì dùng icon lịch cho khớp nhãn (giống thẻ "Lịch hôm
  * nay").
  */
 const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {

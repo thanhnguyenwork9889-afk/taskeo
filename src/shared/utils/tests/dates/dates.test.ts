@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, greeting, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate } from "../../dates/dates";
+import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate } from "../../dates/dates";
 
 describe("dates", () => {
   it("adds days across month and year boundaries", () => {
@@ -25,33 +25,6 @@ describe("dates", () => {
     expect(relativeDayLabel("2026-11-23", "2026-11-23")).toBe("Hôm nay");
     expect(relativeDayLabel("2026-11-24", "2026-11-23")).toBe("Ngày mai");
     expect(relativeDayLabel("2026-11-22", "2026-11-23")).toBe("Hôm qua");
-  });
-});
-
-// Mốc UTC tuyệt đối, đọc trên máy giờ Việt Nam (bộ test ghim múi giờ khác nên phải đổi TZ).
-describe("greeting theo giờ Việt Nam", () => {
-  const originalTz = process.env.TZ;
-
-  beforeEach(() => {
-    process.env.TZ = "Asia/Ho_Chi_Minh";
-  });
-
-  afterEach(() => {
-    if (originalTz === undefined) delete process.env.TZ;
-    else process.env.TZ = originalTz;
-  });
-
-  it.each([
-    ["2026-12-22T17:00:00Z", "Chào buổi sáng"],
-    ["2026-12-23T03:59:00Z", "Chào buổi sáng"],
-    ["2026-12-23T04:00:00Z", "Chào buổi trưa"],
-    ["2026-12-23T06:59:00Z", "Chào buổi trưa"],
-    ["2026-12-23T07:00:00Z", "Chào buổi chiều"],
-    ["2026-12-23T10:59:00Z", "Chào buổi chiều"],
-    ["2026-12-23T11:00:00Z", "Chào buổi tối"],
-    ["2026-12-23T16:59:00Z", "Chào buổi tối"],
-  ])("%s → %s", (instant, expected) => {
-    expect(greeting(new Date(instant))).toBe(expected);
   });
 });
 

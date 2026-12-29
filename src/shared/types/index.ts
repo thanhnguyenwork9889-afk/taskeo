@@ -225,7 +225,7 @@ export interface NamedOption {
   description: string;
 }
 
-/** Số liệu công việc cho thẻ "Hoạt động của tôi": đếm theo trạng thái ở server thay vì tải mọi công việc. */
+/** Số liệu công việc cho thẻ "Đã xong 7 ngày qua": đếm theo trạng thái ở server thay vì tải mọi công việc. */
 export interface TaskStats {
   total: number;
   done: number;

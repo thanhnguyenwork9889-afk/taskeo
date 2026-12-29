@@ -51,7 +51,29 @@ describe("Trang Hôm nay (demo)", { timeout: 20_000 }, () => {
     await userEvent.click(first);
 
     const today = screen.getByRole("region", { name: "Hôm nay" });
-    expect(within(today).getByRole("button", { name: `Đánh dấu chưa xong: ${title}` })).toBeInTheDocument();
+    const moved = within(today).getByRole("button", { name: `Đánh dấu chưa xong: ${title}` });
+    expect(moved).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: `Hoàn thành: ${title}` })).toHaveFocus();
+  });
+
+  it("việc vừa thêm nhanh luôn hiện, không bị trần 5 việc che mất", async () => {
+    await renderSuspendedInShell(<DashboardView />, { now: NOW });
+    const input = await screen.findByLabelText("Thêm nhanh công việc mới, nhấn Enter để lưu");
+
+    for (let i = 1; i <= 7; i += 1) await userEvent.type(input, `Việc thêm ${i}{Enter}`);
+
+    const today = screen.getByRole("region", { name: "Hôm nay" });
+    for (let i = 1; i <= 7; i += 1) expect(within(today).getByText(`Việc thêm ${i}`)).toBeInTheDocument();
+  });
+
+  it("danh sách hẹp và dòng thời gian hiện địa điểm của sự kiện", async () => {
+    await renderSuspendedInShell(<DashboardView />, { now: NOW });
+
+    const timeline = await screen.findByRole("group", { name: "Dòng thời gian hôm nay" });
+    expect(within(timeline).getByText("Viewix Factory")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Lịch hẹn còn lại" })).getByText("Road to 7.0")).toBeInTheDocument();
   });
 
   it("không còn thẻ không gian hay truy cập nhanh", async () => {

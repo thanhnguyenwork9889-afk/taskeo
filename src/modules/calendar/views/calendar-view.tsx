@@ -5,7 +5,6 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import type { CalendarWindowRange } from "@/shared/utils/dates/calendar-window";
 import type { ISODate } from "@/shared/types";
 import { TaskListRow } from "@/modules/tasks";
-import { APP_NAME } from "@/core/app";
 import { CALENDAR_TRUNCATED_NOTE } from "@/shared/constants/labels";
 import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
@@ -18,7 +17,7 @@ import { MonthGrid } from "../components/month-grid";
 import { WeekGrid, type CalendarGridProps } from "../components/week-grid";
 import { useCalendarEvents, useCalendarWindow, type CalendarWindowParams } from "../hooks/use-calendar-events";
 
-// Trang Lịch làm việc: lưới tuần / tháng từ Google Calendar + khối "Hạn chót hôm nay".
+// Trang Lịch: lưới tuần / tháng từ Google Calendar + khối "Hạn chót hôm nay".
 
 /** "2026-11-10" → "10/11/2026". */
 function formatWindowDate(date: ISODate): string {
@@ -35,7 +34,6 @@ export function CalendarView() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="mb-2 text-xs text-muted">{APP_NAME} / Lịch làm việc</p>
         <h1 className="text-[32px] font-bold tracking-tight">{calendarPageTitle(params)}</h1>
         <p className="mt-2 text-sm text-muted">{windowRangeLabel(params.window)}</p>
       </div>

@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-If you find a security issue in Taskeo, **please do not open a public issue**. Use *Security → Report a vulnerability* (GitHub private vulnerability reporting) on the repository page, and include the steps to reproduce and the affected version or commit.
+If you find a security issue in Zest Desk, **please do not open a public issue**. Use *Security → Report a vulnerability* (GitHub private vulnerability reporting) on the repository page, and include the steps to reproduce and the affected version or commit.
 
 ## What we care about
 

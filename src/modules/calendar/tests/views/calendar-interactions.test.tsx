@@ -18,7 +18,7 @@ function event(id: string, title: string, overrides: Record<string, unknown> = {
     end: "10:00",
     title,
     subtitle: "",
-    color: "#7960CE",
+    color: "#2340E0",
     date: "2026-12-01",
     endDate: "2026-12-01",
     ...overrides,

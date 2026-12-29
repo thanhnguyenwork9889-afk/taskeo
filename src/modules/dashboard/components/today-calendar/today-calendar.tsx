@@ -46,7 +46,7 @@ function Events({ events, note }: { events: CalendarDayEvent[]; note?: string })
         </>
       ) : (
         <div className="px-5 pt-5 text-center">
-          <h3 className="text-base font-semibold">Lịch trống hôm nay</h3>
+          <h2 className="text-base font-semibold">Lịch trống hôm nay</h2>
           <p className="mt-1 text-sm text-muted">Một chút thời gian dành cho ý tưởng mới của bạn.</p>
         </div>
       )}

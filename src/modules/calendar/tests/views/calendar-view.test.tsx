@@ -14,7 +14,7 @@ const EVENT = {
   end: "10:00",
   title: "Họp đầu tuần",
   subtitle: "",
-  color: "#7960CE",
+  color: "#2340E0",
   date: "2026-12-01",
   endDate: "2026-12-01",
 };

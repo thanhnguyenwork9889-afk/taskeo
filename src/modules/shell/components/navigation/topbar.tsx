@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type MouseEventHandler } from "react";
 import { Bell, ChevronDown, Menu, Plus, Search } from "lucide-react";
 import { isOverdue } from "@/shared/utils/dates/dates";
 import { useWorkspace } from "@/modules/workspace";
@@ -55,7 +55,7 @@ function ProfileMenu({ open, onToggle }: { open: boolean; onToggle: () => void }
   );
 }
 
-export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
+export function Topbar({ onOpenMenu }: { onOpenMenu: MouseEventHandler<HTMLElement> }) {
   const { query, setQuery, openCreate } = useUI();
   const [panel, setPanel] = useState<Panel>(null);
 
@@ -114,7 +114,7 @@ function MobileIdentity() {
   );
 }
 
-export function MobileHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
+export function MobileHeader({ onOpenMenu }: { onOpenMenu: MouseEventHandler<HTMLElement> }) {
   const { query, setQuery, openSearch } = useUI();
   const overdue = useOverdueCount();
   const [searching, setSearching] = useState(false);

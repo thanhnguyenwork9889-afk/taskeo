@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toISODate } from "@/shared/utils/dates/dates";
@@ -59,11 +59,10 @@ interface ShellFrameProps {
   onCloseSearch: () => void;
 }
 
-/** Phần shell đọc workspace (sidebar, topbar, trang, hộp thoại tạo mới / tìm kiếm). */
-function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onCloseSearch }: ShellFrameProps) {
-  const { setQuery } = useUI();
+/** Ngăn kéo điều hướng dưới `lg`: Esc đóng; `closeDrawer` trả focus về nút đã mở nó. */
+function useDrawer() {
   const [menuOpen, setMenuOpen] = useState(false);
-  usePruneTaskDrafts();
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -74,20 +73,39 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  const openMenu = (event: MouseEvent<HTMLElement>) => {
+    opener.current = event.currentTarget;
+    setMenuOpen(true);
+  };
+  // Nút trong ngăn kéo sắp bị ẩn: hộp thoại mở sau đó ghi nhớ focus để trả lại, nên phải đặt vào chỗ còn thấy.
+  const closeDrawer = () => {
+    if (!menuOpen) return;
+    setMenuOpen(false);
+    opener.current?.focus();
+  };
+  return { menuOpen, setMenuOpen, openMenu, closeDrawer };
+}
+
+/** Phần shell đọc workspace (sidebar, topbar, trang, hộp thoại tạo mới / tìm kiếm). */
+function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onCloseSearch }: ShellFrameProps) {
+  const { setQuery } = useUI();
+  const { menuOpen, setMenuOpen, openMenu, closeDrawer } = useDrawer();
+  usePruneTaskDrafts();
+
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
     setQuery("");
-  }, [setQuery]);
+  }, [setMenuOpen, setQuery]);
 
   return (
     <>
       {menuOpen && (
         <button type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-ink/30 lg:hidden" />
       )}
-      <Sidebar open={menuOpen} onNavigate={closeMenu} />
+      <Sidebar open={menuOpen} onNavigate={closeMenu} onCloseDrawer={closeDrawer} />
       <div className="lg:ml-60">
-        <MobileHeader onOpenMenu={() => setMenuOpen(true)} />
-        <Topbar onOpenMenu={() => setMenuOpen(true)} />
+        <MobileHeader onOpenMenu={openMenu} />
+        <Topbar onOpenMenu={openMenu} />
         <main className="mx-auto max-w-[1500px] px-4 pb-28 pt-5 md:px-8 md:pb-8 md:pt-8">
           <ShellReadyContext value>{children}</ShellReadyContext>
           <footer className="mt-8 text-xs text-muted">Không gian cho những điều quan trọng.</footer>

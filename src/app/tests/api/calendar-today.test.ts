@@ -31,7 +31,7 @@ import {
 import { runWithDeadline } from "@/core/google/deadline";
 
 const EVENTS: CalendarEvent[] = [
-  { id: "ev_all_day", start: "Cả ngày", end: "", title: "Nghỉ lễ", subtitle: "", color: "#7960CE", allDay: true },
+  { id: "ev_all_day", start: "Cả ngày", end: "", title: "Nghỉ lễ", subtitle: "", color: "#2340E0", allDay: true },
   { id: "ev_1", start: "09:00", end: "09:30", title: "Họp nhóm", subtitle: "Phòng A", color: "#039BE5" },
 ];
 

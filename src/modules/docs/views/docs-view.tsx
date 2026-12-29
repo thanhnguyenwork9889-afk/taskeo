@@ -7,7 +7,6 @@ import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-co
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
 import type { DocKind } from "@/shared/types";
-import { APP_NAME } from "@/core/app";
 import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
@@ -19,7 +18,7 @@ import { FileRow } from "../components/files/file-row";
 import { DocKindFilter } from "../components/files/doc-kind-filter";
 import { useDriveFilePages } from "../hooks/files/use-drive-files";
 
-/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
+/** Cỡ một trang file Drive của trang Tài liệu (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
 const DOCS_LIMIT = 100;
 const SKELETON_ROWS = 5;
 const listCard = cx(card, "px-5 pb-3 pt-2");
@@ -35,7 +34,6 @@ export function DocsView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs text-muted">{APP_NAME} / {title}</p>
           <h1 className="text-[32px] font-bold tracking-tight">{title}</h1>
           <p className="mt-2 text-sm text-muted">Tài liệu Google của bạn, mới sửa gần nhất xếp trước.</p>
         </div>

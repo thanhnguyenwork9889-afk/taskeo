@@ -25,9 +25,9 @@ beforeEach(() => {
 
 afterEach(clearTaskDrafts);
 
-function Kanban({ expandDone = false }: { expandDone?: boolean }) {
+function Kanban({ expandDone = false, onOpen = () => {} }: { expandDone?: boolean; onOpen?: (id: string) => void }) {
   const { tasks, spaces, projects } = useWorkspace();
-  return <TaskKanban tasks={tasks} spaces={spaces} projects={projects} selectedId={null} onOpen={() => {}} onCreate={() => {}} expandDone={expandDone} />;
+  return <TaskKanban tasks={tasks} spaces={spaces} projects={projects} selectedId={null} onOpen={onOpen} onCreate={() => {}} expandDone={expandDone} />;
 }
 
 const doneStrip = () => screen.getByRole("region", { name: "Cột Xong" });
@@ -61,6 +61,19 @@ describe("TaskKanban · cột Xong", () => {
 
     rerender(<Kanban />);
     expect(doneToggle()).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("TaskKanban · thẻ", () => {
+  it("bấm vào chỗ nào trên thẻ cũng mở, bấm nút tiêu đề chỉ mở một lần", async () => {
+    const onOpen = vi.fn();
+    renderInShell(<Kanban onOpen={onOpen} />);
+    const button = await screen.findByRole("button", { name: TASK.title });
+
+    await userEvent.click(button);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await userEvent.click(button.closest("article")!);
+    expect(onOpen).toHaveBeenCalledTimes(2);
   });
 });
 

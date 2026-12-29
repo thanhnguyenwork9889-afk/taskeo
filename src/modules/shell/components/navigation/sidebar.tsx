@@ -29,9 +29,11 @@ const ENV_PILL = APP_ENV !== "production" && ENV_LABEL ? { label: ENV_LABEL, cla
 interface SidebarProps {
   open: boolean;
   onNavigate: () => void;
+  /** Đóng ngăn kéo mà không xoá bộ lọc của trang (khác `onNavigate`). */
+  onCloseDrawer: () => void;
 }
 
-export function Sidebar({ open, onNavigate }: SidebarProps) {
+export function Sidebar({ open, onNavigate, onCloseDrawer }: SidebarProps) {
   return (
     <aside
       className={cx(
@@ -40,7 +42,7 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
       )}
     >
       <Brand onNavigate={onNavigate} />
-      <SearchButton onNavigate={onNavigate} />
+      <SearchButton onCloseDrawer={onCloseDrawer} />
       <MainNav onNavigate={onNavigate} />
       <SpaceList onNavigate={onNavigate} />
       <div className="mt-auto border-t border-line-strong pt-3">
@@ -81,18 +83,38 @@ function Brand({ onNavigate }: NavigateProps) {
 }
 
 /** Mở hộp thoại tìm kiếm chung; đóng ngăn kéo trước để nó không nằm dưới hộp thoại. */
-function SearchButton({ onNavigate }: NavigateProps) {
+function SearchButton({ onCloseDrawer }: Pick<SidebarProps, "onCloseDrawer">) {
   const { openSearch } = useUI();
   const open = () => {
-    onNavigate();
+    onCloseDrawer();
     openSearch();
   };
   return (
     <button type="button" onClick={open} className={cx(navRow, "border border-line-strong bg-white text-left text-sm text-muted hover:bg-brand-faint")}>
       <Search className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="flex-1">Tìm hoặc tạo</span>
+      <span className="flex-1">Tìm kiếm</span>
       <kbd className="whitespace-nowrap font-sans text-xs">Ctrl K</kbd>
     </button>
+  );
+}
+
+/** Nghĩa của số cạnh mục, đọc cho trình đọc màn hình. */
+const NAV_COUNT_MEANING: Partial<Record<string, string>> = {
+  "/": "việc đến hạn hoặc quá hạn",
+  "/tasks": "việc chưa xong",
+};
+
+function NavCount({ count, meaning }: { count: number | undefined; meaning: string | undefined }) {
+  if (count === undefined) return null;
+  return (
+    <>
+      <span aria-hidden className="text-[13px] font-medium tabular-nums">
+        {count}
+      </span>
+      <span className="sr-only">
+        , {count} {meaning}
+      </span>
+    </>
   );
 }
 
@@ -116,10 +138,7 @@ function MainNav({ onNavigate }: NavigateProps) {
           >
             <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
             <span className="flex-1">{item.label}</span>
-            {/* Số chỉ để nhìn, không chen vào tên của liên kết. */}
-            <span aria-hidden className="text-[13px] font-medium tabular-nums">
-              {counts[item.href]}
-            </span>
+            <NavCount count={counts[item.href]} meaning={NAV_COUNT_MEANING[item.href]} />
           </Link>
         );
       })}

@@ -7,7 +7,7 @@ import {
   completionWindowStart,
 } from "../../../services/activity/stats";
 
-// Ghim bất biến mà thẻ "Hoạt động của tôi" dựa vào: `completionWindowStart` phải trả đúng ngày đầu cửa sổ mà
+// Ghim bất biến mà thẻ "Đã xong 7 ngày qua" dựa vào: `completionWindowStart` phải trả đúng ngày đầu cửa sổ mà
 // `completionsByDay` vẽ.
 
 const TODAY = "2026-12-01";

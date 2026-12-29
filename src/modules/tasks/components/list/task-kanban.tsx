@@ -45,13 +45,37 @@ function useColumnDrop(tasks: Task[]) {
   return { dropTarget, reset, handlers };
 }
 
-interface DoneStripProps {
+interface ColumnProps {
   count: number;
-  expanded: boolean;
-  onToggle: () => void;
   highlighted: boolean;
   handlers: ReturnType<ReturnType<typeof useColumnDrop>["handlers"]>;
   children: ReactNode;
+}
+
+interface DoneStripProps extends ColumnProps {
+  expanded: boolean;
+  onToggle: () => void;
+}
+
+function OpenColumn({ status, count, highlighted, handlers, onCreate, children }: ColumnProps & { status: TaskStatus; onCreate: () => void }) {
+  return (
+    <section
+      aria-label={`Cột ${STATUS_LABEL[status]}`}
+      {...handlers}
+      className={cx("flex min-h-72 min-w-0 flex-col gap-3 rounded-xl p-1", highlighted && "bg-accent-soft")}
+    >
+      <h2 className="flex items-center justify-between gap-2 border-b-2 border-line-strong pb-2">
+        <StatusBadge status={status} />
+        <span className="text-sm tabular-nums text-muted">{count}</span>
+      </h2>
+      {children}
+      {!count && <p className="text-sm leading-6 text-muted">Không có việc nào ở đây.</p>}
+      <button type="button" onClick={onCreate} className={cx(control, "flex w-full items-center gap-2 px-2 text-sm text-muted")}>
+        <Plus className="h-4 w-4" aria-hidden />
+        Thêm công việc
+      </button>
+    </section>
+  );
 }
 
 function DoneStrip({ count, expanded, onToggle, highlighted, handlers, children }: DoneStripProps) {
@@ -101,23 +125,9 @@ export function TaskKanban({ tasks, spaces, projects, selectedId, onOpen, onCrea
         {OPEN_STATUSES.map((status) => {
           const column = tasksByStatus.get(status) ?? [];
           return (
-            <section
-              key={status}
-              aria-label={`Cột ${STATUS_LABEL[status]}`}
-              {...handlers(status)}
-              className={cx("flex min-h-72 min-w-0 flex-col gap-3 rounded-xl p-1", dropTarget === status && "bg-accent-soft")}
-            >
-              <h2 className="flex items-center justify-between gap-2 border-b-2 border-line-strong pb-2">
-                <StatusBadge status={status} />
-                <span className="text-sm tabular-nums text-muted">{column.length}</span>
-              </h2>
+            <OpenColumn key={status} status={status} count={column.length} highlighted={dropTarget === status} handlers={handlers(status)} onCreate={onCreate}>
               {column.map(card)}
-              {!column.length && <p className="text-sm leading-6 text-muted">Không có việc nào ở đây.</p>}
-              <button type="button" onClick={onCreate} className={cx(control, "flex w-full items-center gap-2 px-2 text-sm text-muted")}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Thêm công việc
-              </button>
-            </section>
+            </OpenColumn>
           );
         })}
       </div>

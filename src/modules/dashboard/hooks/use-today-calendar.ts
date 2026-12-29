@@ -17,7 +17,7 @@ interface TodayCalendarList {
 }
 
 /**
- * Sự kiện hôm nay cho thẻ Tổng quan: gọi `GET /api/calendar/today` (chỉ khi configured + đã cấp quyền
+ * Sự kiện hôm nay cho trang Hôm nay: gọi `GET /api/calendar/today` (chỉ khi configured + đã cấp quyền
  * Calendar) rồi chọn trạng thái hiển thị. Dùng `useViewer()` nên phải nằm trong `<Suspense>`.
  */
 export function useTodayCalendar(): TodayCalendarList {

@@ -17,7 +17,10 @@ interface TaskKanbanCardProps {
   onDragEnd: () => void;
 }
 
-/** Cả thẻ bấm được nhờ `after:inset-0` của nút tiêu đề; `article` giữ việc kéo thả. */
+/**
+ * `article` giữ việc kéo thả và bấm cả thẻ; nút tiêu đề là đường bàn phím (click của nó nổi lên `article` nên
+ * không cần `onClick` riêng).
+ */
 export function TaskKanbanCard({ task, projectName, spaceColor, today, selected, onOpen, onDragEnd }: TaskKanbanCardProps) {
   const dragStart = (event: DragEvent) => {
     event.dataTransfer.setData(DRAG_TYPE, task.id);
@@ -28,16 +31,16 @@ export function TaskKanbanCard({ task, projectName, spaceColor, today, selected,
       draggable
       onDragStart={dragStart}
       onDragEnd={onDragEnd}
+      onClick={() => onOpen(task.id)}
       className={cx(
-        "relative flex min-w-0 cursor-grab flex-col gap-2 rounded-xl border p-3.5 focus-within:ring-2 focus-within:ring-brand",
+        "flex min-w-0 cursor-grab flex-col gap-2 rounded-xl border p-3.5",
         selected ? "border-ink bg-accent-soft" : "border-line bg-white",
       )}
     >
       <button
         type="button"
         aria-pressed={selected}
-        onClick={() => onOpen(task.id)}
-        className={cx(control, "w-full text-left text-sm font-medium leading-6 after:absolute after:inset-0", task.status === "DONE" && "text-muted line-through")}
+        className={cx(control, "w-full text-left text-sm font-medium leading-6", task.status === "DONE" && "text-muted line-through")}
       >
         {task.title}
       </button>

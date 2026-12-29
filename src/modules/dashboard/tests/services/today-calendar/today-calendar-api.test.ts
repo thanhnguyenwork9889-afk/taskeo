@@ -19,7 +19,7 @@ const EVENT: CalendarEvent = {
   end: "10:00",
   title: "Họp đầu tuần",
   subtitle: "Phòng A",
-  color: "#7960CE",
+  color: "#2340E0",
 };
 
 const ALL_DAY: CalendarEvent = { ...EVENT, id: "e2", start: "Cả ngày", end: "", allDay: true };
@@ -118,7 +118,7 @@ describe("fetchTodayEvents", () => {
     ["một phần tử trong nhiều phần tử bị sai", { data: { events: [EVENT, { id: "e3" }] }, error: null }],
     ["color là hex ngoài bảng màu", { data: { events: [{ ...EVENT, color: "#123456" }] }, error: null }],
     ["color là chuỗi tiêm CSS", { data: { events: [{ ...EVENT, color: "red; background: url(x)" }] }, error: null }],
-    ["color có khoảng trắng kèm", { data: { events: [{ ...EVENT, color: "  #7960CE " }] }, error: null }],
+    ["color có khoảng trắng kèm", { data: { events: [{ ...EVENT, color: "  #2340E0 " }] }, error: null }],
     ["color là tên thuộc tính Object.prototype", { data: { events: [{ ...EVENT, color: "__proto__" }] }, error: null }],
   ])("200 sai hình dạng (%s) → lỗi hình dạng", async (_label, body) => {
     stubFetch(jsonResponse(body));

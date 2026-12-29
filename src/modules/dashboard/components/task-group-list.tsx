@@ -5,9 +5,7 @@ import { TaskTitleLink } from "@/shared/components/ui/task-title-link";
 import { cx, linkButton } from "@/shared/components/ui/styles";
 import { relativeDayLabel } from "@/shared/utils/dates/dates";
 import type { ISODate, Task } from "@/shared/types";
-import { lateDays, type TaskGroups } from "../services/tasks/task-groups";
-
-const MAX_PER_GROUP = 5;
+import { lateDays, visibleInGroup, type TaskGroups } from "../services/tasks/task-groups";
 
 const GROUPS: { key: keyof TaskGroups; name: string; heading: string; due: string }[] = [
   { key: "overdue", name: "Quá hạn", heading: "text-overdue", due: "text-overdue" },
@@ -31,14 +29,15 @@ export interface TaskPlace {
 interface TaskGroupListProps {
   groups: TaskGroups;
   today: ISODate;
+  /** Việc luôn hiện dù vượt trần của nhóm. */
+  pinned: ReadonlySet<string>;
   placeOf: (task: Task) => TaskPlace;
   onToggle: (taskId: string) => void;
 }
 
-export function TaskGroupList({ groups, today, placeOf, onToggle }: TaskGroupListProps) {
+export function TaskGroupList({ groups, today, pinned, placeOf, onToggle }: TaskGroupListProps) {
   return GROUPS.filter(({ key }) => groups[key].length > 0).map(({ key, name, heading, due }) => {
-    // Việc vừa tick (xếp cuối nhóm) luôn hiện, không bị trần đẩy ra ngoài.
-    const shown = groups[key].filter((task, index) => index < MAX_PER_GROUP || task.status === "DONE");
+    const shown = visibleInGroup(groups[key], pinned);
     const hidden = groups[key].length - shown.length;
     return (
       <section key={key} aria-label={name}>
@@ -47,7 +46,7 @@ export function TaskGroupList({ groups, today, placeOf, onToggle }: TaskGroupLis
           {shown.map((task) => {
             const place = placeOf(task);
             return (
-              <li key={task.id} className="flex min-h-[60px] items-center gap-1 border-t border-line py-2">
+              <li key={task.id} data-task={task.id} className="flex min-h-[60px] items-center gap-1 border-t border-line py-2">
                 <TaskCheckbox title={task.title} done={task.status === "DONE"} onToggle={() => onToggle(task.id)} />
                 <div className="min-w-0 flex-1 break-words">
                   <TaskTitleLink task={task} className="text-[15px] leading-5" />

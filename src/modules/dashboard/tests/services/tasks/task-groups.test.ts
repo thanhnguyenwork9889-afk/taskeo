@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "@/shared/types";
-import { groupTasks, lateDays } from "../../../services/tasks/task-groups";
+import { groupTasks, lateDays, taskPosition, visibleInGroup } from "../../../services/tasks/task-groups";
 
 const TODAY = "2026-12-29";
 
@@ -60,5 +60,29 @@ describe("lateDays", () => {
   it("số ngày trễ qua ranh giới tháng", () => {
     expect(lateDays("2026-12-28", TODAY)).toBe(1);
     expect(lateDays("2026-11-30", TODAY)).toBe(29);
+  });
+});
+
+describe("visibleInGroup", () => {
+  const many = Array.from({ length: 7 }, (_, i) => task(`t${i}`, TODAY));
+
+  it("giữ 5 việc đầu, cộng việc đã xong và việc được ghim (vừa thêm / vừa tick)", () => {
+    const input = [...many, task("xong", TODAY, done(29))];
+    expect(ids(visibleInGroup(input, new Set(["t6"])))).toEqual(["t0", "t1", "t2", "t3", "t4", "t6", "xong"]);
+  });
+
+  it("không ghim gì → cắt ở 5; không đổi đầu vào", () => {
+    expect(visibleInGroup(many, new Set())).toHaveLength(5);
+    expect(many).toHaveLength(7);
+    expect(visibleInGroup([], new Set(["t1"]))).toEqual([]);
+  });
+});
+
+describe("taskPosition", () => {
+  it("nhóm và vị trí; không thấy (id rỗng / lạ) → chuỗi rỗng", () => {
+    const groups = groupTasks([task("a", TODAY), task("b", TODAY)], TODAY);
+    expect(taskPosition(groups, "b")).toBe("today:1");
+    expect(taskPosition(groups, "")).toBe("");
+    expect(taskPosition(groups, "khác")).toBe("");
   });
 });

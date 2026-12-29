@@ -34,6 +34,22 @@ export function groupTasks(tasks: readonly Task[], today: ISODate): TaskGroups {
   return groups;
 }
 
+const MAX_PER_GROUP = 5;
+
+/** 5 việc đầu nhóm, cộng việc đã xong và việc được ghim (vừa thêm / vừa tick): trần không được che chúng. */
+export function visibleInGroup(tasks: readonly Task[], pinned: ReadonlySet<string>): Task[] {
+  return tasks.filter((task, index) => index < MAX_PER_GROUP || task.status === "DONE" || pinned.has(task.id));
+}
+
+/** Nhóm và vị trí của một việc trên trang; đổi giá trị nghĩa là dòng của nó đã bị chuyển chỗ. */
+export function taskPosition(groups: TaskGroups, taskId: string): string {
+  for (const [key, tasks] of Object.entries(groups)) {
+    const index = tasks.findIndex((task: Task) => task.id === taskId);
+    if (index !== -1) return `${key}:${index}`;
+  }
+  return "";
+}
+
 export function lateDays(dueDate: ISODate, today: ISODate): number {
   return isoDaysBetween(dueDate, today);
 }

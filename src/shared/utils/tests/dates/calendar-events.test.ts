@@ -51,7 +51,7 @@ describe("hằng số dùng chung", () => {
     expect(CALENDAR_NOT_CONNECTED_CODE).toBe("calendar_not_connected");
     expect(TODAY_EVENTS_LIMIT).toBe(20);
     expect(ALL_DAY_LABEL).toBe("Cả ngày");
-    expect(DEFAULT_EVENT_COLOR).toBe("#7960CE");
+    expect(DEFAULT_EVENT_COLOR).toBe("#2340E0");
   });
 
   it("có đủ 11 màu sự kiện chuẩn của Google, toàn hex", () => {
@@ -291,7 +291,7 @@ describe("isEventColor", () => {
   });
 
   it("từ chối hex lạ, chuỗi tiêm CSS, kiểu không phải chuỗi", () => {
-    for (const value of ["#123456", "red; background: url(x)", "", "  #7960CE  ", null, undefined, 7, {}]) {
+    for (const value of ["#123456", "red; background: url(x)", "", "  #2340E0  ", null, undefined, 7, {}]) {
       expect(isEventColor(value)).toBe(false);
     }
   });

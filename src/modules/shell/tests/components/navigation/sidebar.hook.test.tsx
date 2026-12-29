@@ -22,7 +22,7 @@ vi.mock("@/modules/auth/services/actions", () => ({
 }));
 vi.mock("@/modules/auth/components/hard-navigate", () => ({ hardNavigate }));
 
-const sidebar = <Sidebar open onNavigate={() => {}} />;
+const sidebar = <Sidebar open onNavigate={() => {}} onCloseDrawer={() => {}} />;
 
 afterEach(() => {
   clearTaskDrafts();
@@ -67,14 +67,25 @@ describe("Sidebar · đăng xuất trên điện thoại", () => {
 });
 
 describe("Sidebar · điều hướng", () => {
-  it("nút Tìm hoặc tạo đóng ngăn kéo rồi mở hộp thoại tìm kiếm", async () => {
+  it("nút Tìm kiếm đóng ngăn kéo (không xoá bộ lọc trang) rồi mở hộp thoại tìm kiếm", async () => {
     const onNavigate = vi.fn();
-    const { openSearch } = await renderSuspendedInShell(<Sidebar open onNavigate={onNavigate} />);
+    const onCloseDrawer = vi.fn();
+    const { openSearch } = await renderSuspendedInShell(
+      <Sidebar open onNavigate={onNavigate} onCloseDrawer={onCloseDrawer} />,
+    );
 
-    await userEvent.click(screen.getByRole("button", { name: /Tìm hoặc tạo/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Tìm kiếm/ }));
 
-    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onCloseDrawer).toHaveBeenCalledTimes(1);
+    expect(onNavigate).not.toHaveBeenCalled();
     expect(openSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("số cạnh mục điều hướng có chữ cho trình đọc màn hình", async () => {
+    await renderSuspendedInShell(sidebar, { now: new Date() });
+
+    expect(screen.getByRole("link", { name: /^Công việc.*\d+ việc chưa xong/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Hôm nay.*\d+ việc đến hạn hoặc quá hạn/ })).toBeInTheDocument();
   });
 
   it("tiêu đề Không gian dẫn tới /spaces, nút + mở tạo không gian", async () => {
