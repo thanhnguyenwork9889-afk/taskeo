@@ -26,7 +26,6 @@ describe("taskFileItemFromRecord", () => {
   it.each([
     ["doc", "document"],
     ["sheet", "spreadsheets"],
-    ["slide", "presentation"],
   ] as const)("maps %s mime to kind and edit url", (kind, path) => {
     expect(taskFileItemFromRecord(record({ mimeType: DOC_KIND_MIME[kind] }))).toEqual({
       driveFileId: DOC_ID,
@@ -84,12 +83,11 @@ describe("taskFileItemsFromRecords", () => {
       record({ driveFileId: "sheet_id_0001", mimeType: DOC_KIND_MIME.sheet }),
       record({ driveFileId: "pdf_id_000001", mimeType: "application/pdf" }),
       record({ driveFileId: "doc_id_000001", mimeType: DOC_KIND_MIME.doc }),
-      record({ driveFileId: "slide_id_0001", mimeType: DOC_KIND_MIME.slide }),
+      record({ driveFileId: "slide_id_0001", mimeType: "application/vnd.google-apps.presentation" }),
     ];
     expect(taskFileItemsFromRecords(records).map((item) => item.driveFileId)).toEqual([
       "sheet_id_0001",
       "doc_id_000001",
-      "slide_id_0001",
     ]);
   });
 

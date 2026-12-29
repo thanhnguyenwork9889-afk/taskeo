@@ -12,7 +12,6 @@ const SCOPE_LABELS: Record<GoogleScope, string> = {
   [GOOGLE_SCOPES.drive]: "Google Drive",
   [GOOGLE_SCOPES.calendarRead]: "Google Calendar",
   [GOOGLE_SCOPES.calendarEvents]: "Google Calendar",
-  [GOOGLE_SCOPES.gmailLabels]: "Gmail",
 };
 
 /** Người dùng chưa cấp scope cần thiết; UI nên mời kết nối lại (incremental authorization). */
@@ -51,14 +50,12 @@ export interface GoogleConnections {
   calendarConnected: boolean;
   /** Đã cấp calendar.events (ghi sự kiện hạn chót công việc) hay chưa. */
   calendarEventsConnected: boolean;
-  /** Đã cấp gmail.labels (đọc số thư chưa đọc) hay chưa. */
-  gmailConnected: boolean;
 }
 
 /**
- * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly), ghi lịch (calendar.events) và Gmail (gmail.labels)
- * hay chưa, đọc `Account.scope` một lần: getViewer() cần mọi cờ ở mỗi lần render layout, gọi hasGoogleScope
- * từng lượt sẽ thành nhiều truy vấn Account cho cùng một dữ liệu.
+ * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly) và ghi lịch (calendar.events) hay chưa, đọc
+ * `Account.scope` một lần: getViewer() cần mọi cờ ở mỗi lần render layout, gọi hasGoogleScope từng lượt sẽ thành
+ * nhiều truy vấn Account cho cùng một dữ liệu.
  */
 export async function getGoogleConnections(userId: string): Promise<GoogleConnections> {
   const granted = await readGrantedScopeString(userId);
@@ -66,7 +63,6 @@ export async function getGoogleConnections(userId: string): Promise<GoogleConnec
     driveConnected: hasScope(granted, GOOGLE_SCOPES.drive),
     calendarConnected: hasScope(granted, GOOGLE_SCOPES.calendarRead),
     calendarEventsConnected: hasScope(granted, GOOGLE_SCOPES.calendarEvents),
-    gmailConnected: hasScope(granted, GOOGLE_SCOPES.gmailLabels),
   };
 }
 

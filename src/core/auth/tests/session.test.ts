@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   getGoogleConnections: vi.fn(async () => ({
     driveConnected: false,
     calendarConnected: false,
-    calendarEventsConnected: false, gmailConnected: false,
+    calendarEventsConnected: false,
   })),
 }));
 
@@ -97,7 +97,7 @@ describe("getViewer", () => {
       isDemo: true,
       driveConnected: false,
       calendarConnected: false,
-      calendarEventsConnected: false, gmailConnected: false,
+      calendarEventsConnected: false,
     });
     expect(mocks.connection).not.toHaveBeenCalled();
     expect(mocks.auth).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe("getViewer", () => {
       isDemo: false,
       driveConnected: false,
       calendarConnected: false,
-      calendarEventsConnected: false, gmailConnected: false,
+      calendarEventsConnected: false,
     });
     expect(order).toEqual(["connection", "auth"]);
   });
@@ -147,14 +147,13 @@ describe("getViewer", () => {
   });
 
   it.each([
-    [{ driveConnected: true, calendarConnected: false, calendarEventsConnected: false, gmailConnected: false }],
-    [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: false, gmailConnected: false }],
-    [{ driveConnected: true, calendarConnected: true, calendarEventsConnected: false, gmailConnected: false }],
-    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: true, gmailConnected: false }],
-    [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: true, gmailConnected: false }],
-    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: false, gmailConnected: false }],
-    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: false, gmailConnected: true }],
-  ])("sets the four flags from the granted scopes of the signed-in user (%o)", async (connections) => {
+    [{ driveConnected: true, calendarConnected: false, calendarEventsConnected: false }],
+    [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: false }],
+    [{ driveConnected: true, calendarConnected: true, calendarEventsConnected: false }],
+    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: true }],
+    [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: true }],
+    [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: false }],
+  ])("sets the three flags from the granted scopes of the signed-in user (%o)", async (connections) => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
     mocks.getGoogleConnections.mockResolvedValueOnce(connections);
@@ -179,7 +178,7 @@ describe("getViewer", () => {
     await expect(getViewer()).resolves.toMatchObject({
       driveConnected: false,
       calendarConnected: false,
-      calendarEventsConnected: false, gmailConnected: false,
+      calendarEventsConnected: false,
     });
     expect(mocks.getGoogleConnections).not.toHaveBeenCalled();
   });
@@ -193,7 +192,7 @@ describe("getViewer", () => {
     mocks.getGoogleConnections.mockResolvedValueOnce({
       driveConnected: true,
       calendarConnected: true,
-      calendarEventsConnected: true, gmailConnected: false,
+      calendarEventsConnected: true,
     });
 
     const viewer = await getViewer();
@@ -202,7 +201,6 @@ describe("getViewer", () => {
       "calendarEventsConnected",
       "driveConnected",
       "email",
-      "gmailConnected",
       "image",
       "isDemo",
       "name",

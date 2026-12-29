@@ -446,7 +446,7 @@ describe("createDriveFile", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it.each<DocKind>(["doc", "sheet", "slide"])(
+  it.each<DocKind>(["doc", "sheet"])(
     "%s → files.create đúng mimeType / parents / fields, có signal, trả file đã lọc trường",
     async (kind) => {
       const { drive, create } = fakeDrive();

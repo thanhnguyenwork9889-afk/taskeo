@@ -20,7 +20,7 @@ const USER = "user-1";
 const DRIVE = GOOGLE_SCOPES.drive;
 const CALENDAR = GOOGLE_SCOPES.calendarRead;
 const EVENTS = GOOGLE_SCOPES.calendarEvents;
-const GMAIL = GOOGLE_SCOPES.gmailLabels;
+const LEGACY_GMAIL = "https://www.googleapis.com/auth/gmail.labels";
 const CALENDAR_FULL = "https://www.googleapis.com/auth/calendar";
 const BASE = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile";
 
@@ -99,7 +99,7 @@ describe("hasGoogleScope", () => {
 });
 
 describe("getGoogleConnections", () => {
-  const NONE = { driveConnected: false, calendarConnected: false, calendarEventsConnected: false, gmailConnected: false };
+  const NONE = { driveConnected: false, calendarConnected: false, calendarEventsConnected: false };
 
   it.each([
     ["chỉ drive.file", `${BASE} ${DRIVE}`, { ...NONE, driveConnected: true }],
@@ -114,14 +114,9 @@ describe("getGoogleConnections", () => {
     [
       "đủ ba scope",
       `${BASE} ${DRIVE} ${CALENDAR} ${EVENTS}`,
-      { driveConnected: true, calendarConnected: true, calendarEventsConnected: true, gmailConnected: false },
+      { driveConnected: true, calendarConnected: true, calendarEventsConnected: true },
     ],
-    ["chỉ gmail.labels", `${BASE} ${GMAIL}`, { ...NONE, gmailConnected: true }],
-    [
-      "đủ bốn scope",
-      `${BASE} ${DRIVE} ${CALENDAR} ${EVENTS} ${GMAIL}`,
-      { driveConnected: true, calendarConnected: true, calendarEventsConnected: true, gmailConnected: true },
-    ],
+    ["còn gmail.labels cấp từ trước → bỏ qua, giữ cờ khác", `${BASE} ${LEGACY_GMAIL} ${DRIVE}`, { ...NONE, driveConnected: true }],
     ["chỉ scope đăng nhập", BASE, NONE],
   ])("%s", async (_label, scope, expected) => {
     mockScope(scope);

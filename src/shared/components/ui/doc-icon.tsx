@@ -1,4 +1,4 @@
-import { FileSpreadsheet, FileText, Presentation, type LucideIcon } from "lucide-react";
+import { FileSpreadsheet, FileText, type LucideIcon } from "lucide-react";
 import { DOC_KIND_STYLE } from "@/shared/constants/labels";
 import type { DocKind } from "@/shared/types";
 import { cx } from "@/shared/components/ui/styles";
@@ -6,7 +6,6 @@ import { cx } from "@/shared/components/ui/styles";
 const DOC_ICON: Record<DocKind, LucideIcon> = {
   doc: FileText,
   sheet: FileSpreadsheet,
-  slide: Presentation,
 };
 
 export function DocIcon({ kind, size = "md" }: { kind: DocKind; size?: "sm" | "md" }) {

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CalendarDays, HardDrive, Mail } from "lucide-react";
+import { CalendarDays, HardDrive } from "lucide-react";
 import { connectGoogleDrive, disconnectGoogleDrive } from "../services/actions";
 import { Modal } from "@/shared/components/ui/modal";
 import { control, cx, dangerButton, secondaryButton } from "@/shared/components/ui/styles";
@@ -12,7 +12,6 @@ import { currentLocation, googleDisconnectCopy, googleSwitchRow, type GoogleSwit
 interface GoogleSwitchProps {
   driveConnected: boolean;
   calendarConnected: boolean;
-  gmailConnected: boolean;
 }
 
 /**
@@ -23,18 +22,14 @@ const SWITCH_ICON: Record<GoogleSwitchKind, typeof HardDrive> = {
   drive: HardDrive,
   calendar: CalendarDays,
   both: HardDrive,
-  gmail: Mail,
-  "drive-gmail": HardDrive,
-  "calendar-gmail": CalendarDays,
-  all: HardDrive,
 };
 
 /** Công tắc Google ở sidebar. */
-export function GoogleSwitch({ driveConnected, calendarConnected, gmailConnected }: GoogleSwitchProps) {
+export function GoogleSwitch({ driveConnected, calendarConnected }: GoogleSwitchProps) {
   const pathname = usePathname();
   const redirectTo = currentLocation(pathname, useSearchParams().toString());
   const [confirming, setConfirming] = useState(false);
-  const row = googleSwitchRow({ driveConnected, calendarConnected, gmailConnected });
+  const row = googleSwitchRow({ driveConnected, calendarConnected });
 
   if (!row.connected) {
     return (

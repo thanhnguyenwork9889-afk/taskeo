@@ -164,7 +164,7 @@ async function markMissingTargets(
   return withTargetState(files, missing);
 }
 
-/** File Google Docs / Sheets / Slides trong thư mục Drive của user, mới sửa nhất trước, tối đa `limit`. */
+/** File Google Docs / Sheets trong thư mục Drive của user, mới sửa nhất trước, tối đa `limit`. */
 export async function listFiles(
   userId: string,
   params: ListFilesParams,
@@ -255,7 +255,7 @@ function targetIndex(target: CreateTarget, folderId: string) {
 }
 
 /**
- * Tạo một Google Doc / Sheet / Slide trống trong thư mục Drive của dự án (nếu có `projectId`) hoặc không
+ * Tạo một Google Doc / Sheet trống trong thư mục Drive của dự án (nếu có `projectId`) hoặc không
  * gian, trả `DriveFileItem` cùng hình dạng `GET /api/files`.
  */
 export async function createFile(
@@ -337,7 +337,7 @@ const defaultAttachDeps: AttachFileDeps = {
 };
 
 /**
- * Gắn file Google Docs / Sheets / Slides có sẵn (`driveFileId` từ Google Picker) vào thư mục Drive của dự án
+ * Gắn file Google Docs / Sheets có sẵn (`driveFileId` từ Google Picker) vào thư mục Drive của dự án
  * (nếu có `projectId`) hoặc không gian bằng một lối tắt, trả `DriveFileItem` (`shortcut: true`) cùng hình
  * dạng `GET /api/files`.
  */

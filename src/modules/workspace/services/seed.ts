@@ -57,10 +57,10 @@ type FileSeed = [id: string, name: string, kind: WorkspaceFile["kind"], projectI
 const FILES: FileSeed[] = [
   ["f-1", "Kế hoạch phát triển Q3", "doc", "pj-web", 10],
   ["f-2", "Báo cáo doanh thu tháng 5", "sheet", "pj-sales", 35],
-  ["f-3", "Brand strategy", "slide", "pj-brand", 60],
+  ["f-3", "Brand strategy", "doc", "pj-brand", 60],
   ["f-4", "Kế hoạch nội dung Blog", "doc", "pj-blog", 180],
   ["f-5", "Bộ từ khóa & lịch xuất bản", "sheet", "pj-blog", 300],
-  ["f-6", "Định hướng hình ảnh Blog", "slide", "pj-blog", 1440],
+  ["f-6", "Định hướng hình ảnh Blog", "doc", "pj-blog", 1440],
 ];
 
 /** Số việc hoàn thành mẫu cho 6 ngày trước hôm nay (biểu đồ 7 ngày). */

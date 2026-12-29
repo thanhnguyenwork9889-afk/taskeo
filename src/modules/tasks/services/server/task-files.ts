@@ -1,6 +1,6 @@
 import "server-only";
 import { activityRows } from "@/shared/utils/records/activity-record";
-import { docKindFromMime } from "@/shared/utils/google/drive-files";
+import { DOC_MIME_TYPES, docKindFromMime } from "@/shared/utils/google/drive-files";
 import { MAX_FILES_PER_TASK, taskFileItemFromRecord, taskFileItemsFromRecords } from "../files/task-files";
 import { taskFileLinkMessage, taskFileUnlinkMessage } from "@/shared/utils/tasks/task-update-message";
 import type { TaskFileItem } from "@/shared/types";
@@ -33,6 +33,12 @@ const defaultDeps: TaskFilesDeps = {
 const fileRecordSelect = { driveFileId: true, name: true, mimeType: true, createdAt: true } as const;
 
 /**
+ * Chỉ tính loại file app hiển thị: file cũ loại khác (Slides) mà chiếm chỗ trong trần thì người dùng không gỡ
+ * được.
+ */
+const supportedFiles = { mimeType: { in: DOC_MIME_TYPES } };
+
+/**
  * File gắn vào công việc, mới gắn nhất trước (cùng thời điểm → theo `driveFileId`), tối đa
  * `MAX_FILES_PER_TASK`.
  */
@@ -41,6 +47,7 @@ export async function listTaskFiles(userId: string, taskId: string): Promise<Tas
     where: { id: taskId, userId },
     select: {
       files: {
+        where: supportedFiles,
         select: fileRecordSelect,
         orderBy: [{ createdAt: "desc" }, { driveFileId: "asc" }],
         take: MAX_FILES_PER_TASK,
@@ -63,7 +70,7 @@ export async function attachTaskFile(
 ): Promise<AttachTaskFileResult> {
   const task = await prisma.task.findFirst({
     where: { id: taskId, userId },
-    select: { _count: { select: { files: true } } },
+    select: { _count: { select: { files: { where: supportedFiles } } } },
   });
   if (!task) return { ok: false, reason: "not_found" };
   if (task._count.files >= MAX_FILES_PER_TASK) return { ok: false, reason: "too_many_files" };

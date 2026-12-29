@@ -43,6 +43,7 @@ const TASK_SELECT = {
   createdAt: true,
   updatedAt: true,
   files: {
+    where: { mimeType: { in: ["application/vnd.google-apps.document", "application/vnd.google-apps.spreadsheet"] } },
     select: { driveFileId: true },
     orderBy: [{ createdAt: "asc" }, { driveFileId: "asc" }],
     take: 50,

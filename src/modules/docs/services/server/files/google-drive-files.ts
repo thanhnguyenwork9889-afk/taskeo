@@ -97,7 +97,7 @@ class DriveFileMissingIdError extends Error {
 }
 
 /**
- * Tạo một Google Doc / Sheet / Slide rỗng trong thư mục `parentId`, trả file (chỉ các trường
+ * Tạo một Google Doc / Sheet rỗng trong thư mục `parentId`, trả file (chỉ các trường
  * `DRIVE_FILE_CREATE_FIELDS`). Cùng khuôn với `listDriveFiles`:
  * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
  * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.

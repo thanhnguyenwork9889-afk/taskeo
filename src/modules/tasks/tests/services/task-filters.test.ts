@@ -59,4 +59,9 @@ describe("driveUrlSchema", () => {
     expect(driveUrlSchema.safeParse("https://evil.example.com/docs.google.com").success).toBe(false);
     expect(driveUrlSchema.safeParse("không phải url").success).toBe(false);
   });
+
+  it.each(["presentation/d/abc/edit", "u/0/presentation/d/abc/edit"])("từ chối liên kết Google Slides: %s", (path) => {
+    const result = driveUrlSchema.safeParse(`https://docs.google.com/${path}`);
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual(["Zest Desk không hỗ trợ Google Slides."]);
+  });
 });

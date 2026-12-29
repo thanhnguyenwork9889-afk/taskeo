@@ -92,7 +92,6 @@ const OTHER_KEYS: readonly (readonly unknown[])[] = [
   SEARCH_SPACES_QUERY_KEY,
   SEARCH_PROJECTS_QUERY_KEY,
   SEARCH_FILES_QUERY_KEY,
-  ["drive-storage"],
   ["calendar-today"],
   ["calendar-range"],
 ];

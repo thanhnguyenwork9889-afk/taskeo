@@ -180,6 +180,7 @@ describe("resolveDriveTarget — file thường", () => {
   it.each([
     ["thùng rác", plainFile({ trashed: true })],
     ["mime lạ", plainFile({ mimeType: "application/pdf" })],
+    ["Slides", plainFile({ mimeType: "application/vnd.google-apps.presentation" })],
     ["thiếu mime", plainFile({ mimeType: undefined })],
   ])("%s → invalid_target", async (_, data) => {
     const { drive } = fakeDrive({ [FILE]: data });
@@ -256,11 +257,11 @@ describe("resolveDriveTarget — lối tắt", () => {
   it("mimeType trả về là của đích thật, không theo targetMimeType của lối tắt", async () => {
     const { drive } = fakeDrive({
       [SHORTCUT]: shortcutFile({ targetId: TARGET, targetMimeType: DOC_KIND_MIME.doc }),
-      [TARGET]: targetFile({ mimeType: DOC_KIND_MIME.slide }),
+      [TARGET]: targetFile({ mimeType: DOC_KIND_MIME.sheet }),
     });
     const { deps } = fakeDeps(drive);
 
-    await expect(resolveDriveTarget(USER, SHORTCUT, deps)).resolves.toMatchObject({ status: "ok", mimeType: DOC_KIND_MIME.slide });
+    await expect(resolveDriveTarget(USER, SHORTCUT, deps)).resolves.toMatchObject({ status: "ok", mimeType: DOC_KIND_MIME.sheet });
   });
 
   it.each([

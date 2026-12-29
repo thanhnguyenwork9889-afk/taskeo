@@ -1,7 +1,7 @@
 import "server-only";
 
 // Phạm vi nạp: module này chỉ được import từ `@/modules/spaces/services/server/spaces`,
-// `@/modules/projects/services/server/projects`, `./drive-files` và `./drive-storage`, mà các module đó chỉ
+// `@/modules/projects/services/server/projects` và `./drive-files`, mà các module đó chỉ
 // được route import động ở chế độ `configured` — chế độ demo không bao giờ nạp nó.
 import {
   DEFAULT_PROJECT_FOLDER_NAME,

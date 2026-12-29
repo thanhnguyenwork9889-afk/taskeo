@@ -109,7 +109,7 @@ const MESSAGES = {
   notConnected: "Zest Desk chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.",
   taskNotFound: "Công việc này không còn tồn tại. Hãy đóng và tải lại trang.",
   invalidTarget:
-    "Zest Desk không mở được file này. Chỉ gắn được file Google Docs, Sheets hoặc Slides còn trong Drive (không nằm trong thùng rác).",
+    "Zest Desk không mở được file này. Chỉ gắn được file Google Docs hoặc Sheets còn trong Drive (không nằm trong thùng rác).",
   detachNotFound: "File này đã được bỏ gắn hoặc không còn trong công việc. Danh sách sẽ được làm mới.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được gắn — ${RECHECK_HINT}.`,
   timeout: `Gắn file quá lâu. File có thể đã được gắn — ${RECHECK_HINT}.`,

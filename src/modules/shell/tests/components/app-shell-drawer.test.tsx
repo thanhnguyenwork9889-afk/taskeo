@@ -20,7 +20,6 @@ const VIEWER: ViewerInfo = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 describe("AppShell · tìm kiếm từ ngăn kéo", () => {
