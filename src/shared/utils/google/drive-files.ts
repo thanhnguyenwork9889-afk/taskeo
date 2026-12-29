@@ -147,17 +147,19 @@ function mimeEquals(mime: string): string {
 }
 
 /**
- * Loại tài liệu, kể cả lối tắt. `q` không lọc được theo `shortcutDetails.targetMimeType`, nên khi có `kind`
- * thì lọc lối tắt qua `appProperties` mà app ghi lúc tạo; nơi gọi vẫn lọc lại theo đích.
+ * Loại tài liệu (không có `kind` → mọi loại app hiển thị), kể cả lối tắt. `q` không lọc được theo
+ * `shortcutDetails.targetMimeType` nên lọc lối tắt qua `appProperties` mà app ghi lúc tạo; nơi gọi vẫn lọc lại theo
+ * đích. Phải lọc ngay ở đây cả khi không có `kind`: lối tắt loại không hiển thị (Slides cũ) mà lọt vào thì trang
+ * bị hụt và client tưởng đã hết file.
  */
 function mimeClause(kind?: DocKind): string {
-  if (kind) {
-    const property = `key='${escapeDriveQueryValue(SHORTCUT_KIND_PROPERTY)}' and value='${escapeDriveQueryValue(kind)}'`;
-    const tagged = `${mimeEquals(DRIVE_SHORTCUT_MIME)} and appProperties has { ${property} }`;
-    return `(${mimeEquals(DOC_KIND_MIME[kind])} or (${tagged}))`;
-  }
-  const parts = [...DOC_KIND_ENTRIES.map(([, mime]) => mime), DRIVE_SHORTCUT_MIME].map(mimeEquals);
-  return `(${parts.join(" or ")})`;
+  const kinds = kind ? [kind] : DOC_KIND_ENTRIES.map(([entry]) => entry);
+  return `(${kinds.map(kindWithShortcuts).join(" or ")})`;
+}
+
+function kindWithShortcuts(kind: DocKind): string {
+  const property = `key='${escapeDriveQueryValue(SHORTCUT_KIND_PROPERTY)}' and value='${escapeDriveQueryValue(kind)}'`;
+  return `${mimeEquals(DOC_KIND_MIME[kind])} or (${mimeEquals(DRIVE_SHORTCUT_MIME)} and appProperties has { ${property} })`;
 }
 
 /**

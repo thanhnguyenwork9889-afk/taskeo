@@ -180,6 +180,7 @@ describe("resolveDriveTarget — file thường", () => {
   it.each([
     ["thùng rác", plainFile({ trashed: true })],
     ["mime lạ", plainFile({ mimeType: "application/pdf" })],
+    ["Slides", plainFile({ mimeType: "application/vnd.google-apps.presentation" })],
     ["thiếu mime", plainFile({ mimeType: undefined })],
   ])("%s → invalid_target", async (_, data) => {
     const { drive } = fakeDrive({ [FILE]: data });

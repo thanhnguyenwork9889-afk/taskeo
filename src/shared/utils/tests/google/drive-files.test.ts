@@ -40,7 +40,9 @@ const DOC_MIME = "application/vnd.google-apps.document";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const SLIDE_MIME = "application/vnd.google-apps.presentation";
 const SHORTCUT_MIME = "application/vnd.google-apps.shortcut";
-const ALL_KINDS = `(mimeType='${DOC_MIME}' or mimeType='${SHEET_MIME}' or mimeType='${SHORTCUT_MIME}')`;
+const taggedShortcut = (kind: string) =>
+  `(mimeType='${SHORTCUT_MIME}' and appProperties has { key='taskeoTargetKind' and value='${kind}' })`;
+const ALL_KINDS = `(mimeType='${DOC_MIME}' or ${taggedShortcut("doc")} or mimeType='${SHEET_MIME}' or ${taggedShortcut("sheet")})`;
 const TARGET_ID = "1AbC_def-GHIjkl";
 
 function kindClause(kind: DocKind, mime: string): string {
@@ -164,7 +166,7 @@ describe("escapeDriveQueryValue", () => {
 });
 
 describe("buildDriveFilesQuery", () => {
-  it("lists all three kinds when no kind and no parents", () => {
+  it("lists every kind when no kind and no parents", () => {
     expect(buildDriveFilesQuery({})).toBe(`${ALL_KINDS} and trashed=false`);
   });
 
@@ -180,8 +182,12 @@ describe("buildDriveFilesQuery", () => {
     }
   });
 
-  it("accepts every shortcut when no kind is given", () => {
-    expect(buildDriveFilesQuery({})).toContain(`or mimeType='${SHORTCUT_MIME}')`);
+  it("without a kind, asks only for shortcuts to supported kinds so hidden ones never shorten a page", () => {
+    const q = buildDriveFilesQuery({});
+    expect(q.split(`mimeType='${SHORTCUT_MIME}'`)).toHaveLength(3);
+    expect(q).toContain(taggedShortcut("doc"));
+    expect(q).toContain(taggedShortcut("sheet"));
+    expect(q).not.toContain("slide");
   });
 
   it("adds a modifiedTime cursor after the other clauses", () => {
@@ -470,6 +476,12 @@ describe("pickRawDriveFile", () => {
 
 describe("toDriveFileItem with shortcuts", () => {
   const index = buildFolderIndex(SPACES);
+
+  it("hides existing Slides, as a file or behind a shortcut", () => {
+    const target = { targetId: TARGET_ID, targetMimeType: SLIDE_MIME };
+    expect(toDriveFileItem(shortcut({ shortcutDetails: target }), index)).toBeNull();
+    expect(toDriveFileItem(shortcut({ mimeType: SLIDE_MIME, shortcutDetails: null }), index)).toBeNull();
+  });
 
   it.each([
     ["doc", DOC_MIME],

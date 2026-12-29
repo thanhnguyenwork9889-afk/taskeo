@@ -361,6 +361,7 @@ describe("parsePickerResult", () => {
     ["id sai mẫu", picked({ id: "../x", name: "A", mimeType: DOC_KIND_MIME.doc })],
     ["id thiếu", picked({ name: "A", mimeType: DOC_KIND_MIME.doc })],
     ["mime PDF", picked({ id: VALID_ID, name: "A.pdf", mimeType: "application/pdf" })],
+    ["mime Slides", picked({ id: VALID_ID, name: "S", mimeType: "application/vnd.google-apps.presentation" })],
     ["mime thư mục", picked({ id: VALID_ID, name: "F", mimeType: "application/vnd.google-apps.folder" })],
     ["doc không phải object", { action: "picked", docs: ["x"] }],
   ])("%s → invalid", (_label, data) => {

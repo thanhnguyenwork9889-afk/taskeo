@@ -53,8 +53,9 @@ export interface GoogleConnections {
 }
 
 /**
- * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly) và ghi lịch (calendar.events) hay chưa, đọc `Account.scope` một lần: getViewer() cần mọi cờ ở mỗi lần render layout, gọi hasGoogleScope
- * từng lượt sẽ thành nhiều truy vấn Account cho cùng một dữ liệu.
+ * Đã cấp Drive (drive.file), đọc lịch (calendar.readonly) và ghi lịch (calendar.events) hay chưa, đọc
+ * `Account.scope` một lần: getViewer() cần mọi cờ ở mỗi lần render layout, gọi hasGoogleScope từng lượt sẽ thành
+ * nhiều truy vấn Account cho cùng một dữ liệu.
  */
 export async function getGoogleConnections(userId: string): Promise<GoogleConnections> {
   const granted = await readGrantedScopeString(userId);

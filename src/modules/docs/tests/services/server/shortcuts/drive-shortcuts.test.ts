@@ -250,6 +250,7 @@ describe("attachDriveShortcut — đích không hợp lệ", () => {
   it.each([
     ["thư mục", { mimeType: "application/vnd.google-apps.folder" }],
     ["PDF", { mimeType: "application/pdf" }],
+    ["Slides", { mimeType: "application/vnd.google-apps.presentation" }],
     ["lối tắt", { mimeType: DRIVE_SHORTCUT_MIME }],
     ["thiếu mimeType", { mimeType: undefined }],
     ["đã vào thùng rác", { trashed: true }],

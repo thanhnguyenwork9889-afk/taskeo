@@ -183,8 +183,9 @@ function Disconnect() {
         hoặc xem lịch; trường hợp khác, dùng trang quyền của Google.
       </p>
       <p>
-        {APP_NAME} không còn dùng Gmail. Nếu trước đây bạn đã cấp quyền Gmail (gmail.labels), quyền đó vẫn còn ở Google cho
-        tới khi bạn ngắt kết nối bằng công tắc trên hoặc gỡ tại trang quyền của Google.
+        {APP_NAME} không còn dùng Gmail. Nếu trước đây bạn đã cấp quyền Gmail (gmail.labels), quyền đó vẫn còn ở Google và
+        token của app, kể cả token gửi tới trình duyệt ở mục 4, vẫn mang quyền đó cho tới khi bạn ngắt kết nối bằng công
+        tắc trên hoặc gỡ tại trang quyền của Google; app không gọi Gmail.
       </p>
       <p>
         <strong>Ngắt kết nối không xoá:</strong> tài khoản {APP_NAME} của bạn (tên, email, ảnh, mã tài khoản Google, ID

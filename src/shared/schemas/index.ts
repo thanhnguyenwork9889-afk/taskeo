@@ -407,4 +407,4 @@ export const driveUrlSchema = z
     message: "Nhập liên kết HTTPS hợp lệ từ drive.google.com hoặc docs.google.com.",
     abort: true,
   })
-  .refine((value) => !new URL(value).pathname.startsWith("/presentation/"), "Zest Desk không hỗ trợ Google Slides.");
+  .refine((value) => !new URL(value).pathname.includes("/presentation/"), "Zest Desk không hỗ trợ Google Slides.");

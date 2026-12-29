@@ -45,6 +45,7 @@ describe("PrivacyPolicy", () => {
     "Limited Use",
     "English summary",
     "không còn dùng Gmail",
+    "app không gọi Gmail",
   ])("có mục bắt buộc: %s", (phrase) => {
     expect(renderText()).toContain(phrase);
   });

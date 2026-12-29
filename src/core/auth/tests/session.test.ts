@@ -153,7 +153,7 @@ describe("getViewer", () => {
     [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: true }],
     [{ driveConnected: false, calendarConnected: true, calendarEventsConnected: true }],
     [{ driveConnected: false, calendarConnected: false, calendarEventsConnected: false }],
-  ])("sets the four flags from the granted scopes of the signed-in user (%o)", async (connections) => {
+  ])("sets the three flags from the granted scopes of the signed-in user (%o)", async (connections) => {
     mocks.getAuthMode.mockReturnValue("configured");
     mocks.auth.mockResolvedValue({ user: { id: "user-7", name: "An" }, expires: "2099-01-01" });
     mocks.getGoogleConnections.mockResolvedValueOnce(connections);

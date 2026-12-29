@@ -3,7 +3,7 @@
 [![CI](https://github.com/thanhnguyenwork9889-afk/taskeo/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/thanhnguyenwork9889-afk/taskeo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Zest Desk is a self-hostable personal workspace on top of Google Workspace. It brings your tasks, Drive documents, calendar and unread mail together on one Today page, organised as **Space → Project → Task**.
+Zest Desk is a self-hostable personal workspace on top of Google Workspace. It brings your tasks, Drive documents and calendar together on one Today page, organised as **Space → Project → Task**.
 
 The interface is in Vietnamese; the code and documentation are in English.
 
@@ -14,7 +14,7 @@ The interface is in Vietnamese; the code and documentation are in English.
 ## Features
 
 - **Spaces, projects and tasks** with status, priority, due dates and filters
-- **Today page** with a timeline of the day's events, tasks grouped into overdue, today, upcoming and undated, recent documents, the unread mail count and a chart of tasks done in the last 7 days
+- **Today page** with a timeline of the day's events, tasks grouped into overdue, today, upcoming and undated, recent documents and a chart of tasks done in the last 7 days
 - **Task board** (Kanban, with finished tasks collapsed) and list view, filtered by space; documents filtered by type
 - **Google Drive**: a folder per space and project; create Docs and Sheets; attach existing files with Google Picker
 - **Google Calendar**: day, week and month views, and optional sync of task due dates to your calendar
