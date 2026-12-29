@@ -2,18 +2,19 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Plus, Search } from "lucide-react";
 import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/core/app";
 import { Logo } from "@/shared/components/ui/logo";
 import { useWorkspace } from "@/modules/workspace";
-import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { control, cx } from "@/shared/components/ui/styles";
 import { googleStatus } from "@/shared/utils/google/google-status";
-import { DriveStorageMeter, parseDocKindParam } from "@/modules/docs";
+import { DriveStorageMeter } from "@/modules/docs";
 import { GoogleSwitch } from "@/modules/auth";
 import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
+import { PAGE_TITLE } from "@/shared/constants/labels";
+import { navCounts } from "../../services/nav-counts";
 import { SignOutForm } from "./sign-out-form";
 
 // NEXT_PUBLIC_* được inline lúc build nên server và client cho cùng giá trị (không lệch hydration).
@@ -21,7 +22,7 @@ const APP_ENV = getAppEnv();
 const ENV_LABEL = appEnvLabel(APP_ENV);
 // Production không có nhãn nên không cần màu.
 const ENV_PILL_CLASS: Record<Exclude<AppEnv, "production">, string> = {
-  development: "bg-slate-100 text-slate-700",
+  development: "bg-brand-soft text-muted",
 };
 const ENV_PILL = APP_ENV !== "production" && ENV_LABEL ? { label: ENV_LABEL, className: ENV_PILL_CLASS[APP_ENV] } : null;
 
@@ -31,96 +32,21 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onNavigate }: SidebarProps) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  // Cùng parser với tiêu đề tab và <h1> của /docs: `?type=` rác hoặc lặp coi là không lọc, nên mục "Kho lưu
-  // trữ" vẫn sáng.
-  const type = pathname === "/docs" ? parseDocKindParam(searchParams.getAll("type")) : null;
-  const { spaces } = useWorkspace();
-  const { openCreate } = useUI();
-
   return (
     <aside
       className={cx(
-        "fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#ECECF2] bg-white px-5 py-8 transition-transform lg:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 flex w-60 flex-col gap-5 overflow-y-auto border-r border-line bg-white px-3 py-5 transition-transform lg:translate-x-0",
         open ? "translate-x-0" : "-translate-x-full max-lg:invisible",
       )}
     >
-      <Link href="/" onClick={onNavigate} className="mb-10 flex items-center gap-3 px-3 text-[23px] font-bold tracking-[-0.8px]">
-        <Logo className="h-9 w-9 shrink-0" />
-        {APP_NAME}
-        {ENV_PILL && (
-          <span
-            aria-label={`Môi trường: ${ENV_PILL.label}`}
-            className={cx("rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-normal", ENV_PILL.className)}
-          >
-            {ENV_PILL.label}
-          </span>
-        )}
-      </Link>
-
-      <nav aria-label="Điều hướng chính" className="space-y-1">
-        {NAV_ITEMS.map((item) => {
-          const active = isNavActive(item, pathname, type);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cx(
-                control,
-                "flex w-full items-center gap-3 px-3 text-sm",
-                active ? "bg-brand-soft font-semibold text-brand-ink" : "text-[#666675] hover:bg-canvas",
-              )}
-            >
-              <item.icon className="h-5 w-5 shrink-0" aria-hidden />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="mb-2 mt-8 flex items-center justify-between pl-3">
-        <h2 className="text-xs font-semibold tracking-[1px] text-[#747481]">KHÔNG GIAN LÀM VIỆC</h2>
-        <button
-          type="button"
-          aria-label="Thêm không gian"
-          onClick={() => openCreate({ kind: "space" })}
-          className={cx(control, "flex w-11 items-center justify-center text-[#747481]")}
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-      <nav aria-label="Không gian" className="space-y-1">
-        {spaces.map((space) => {
-          const href = `/spaces/${space.id}`;
-          const active = pathname === href;
-          return (
-            <Link
-              key={space.id}
-              href={href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cx(
-                control,
-                "flex w-full items-center gap-3 px-3 text-sm",
-                active ? "bg-brand-soft text-brand-ink" : "text-[#666675] hover:bg-canvas",
-              )}
-            >
-              <span className="flex shrink-0" style={{ color: space.color }} aria-hidden>
-                <SpaceIcon icon={space.icon} className="h-3.5 w-3.5" />
-              </span>
-              <span className="truncate">{space.name}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="mt-auto pt-10">
+      <Brand onNavigate={onNavigate} />
+      <SearchButton onNavigate={onNavigate} />
+      <MainNav onNavigate={onNavigate} />
+      <SpaceList onNavigate={onNavigate} />
+      <div className="mt-auto border-t border-line-strong pt-3">
         <Suspense
           fallback={
-            <div className="flex items-center gap-2 px-2 text-xs text-[#737380]">
+            <div className="flex items-center gap-2 px-2 text-xs text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-brand" />
               Đang kiểm tra phiên...
             </div>
@@ -133,12 +59,138 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
   );
 }
 
+type NavigateProps = Pick<SidebarProps, "onNavigate">;
+
+const navRow = cx(control, "flex w-full items-center gap-3 px-3");
+
+function Brand({ onNavigate }: NavigateProps) {
+  return (
+    <Link href="/" onClick={onNavigate} className={cx(control, "flex items-center gap-2.5 px-2 text-[19px] font-bold tracking-tight")}>
+      <Logo className="h-[30px] w-[30px] shrink-0" />
+      <span className="whitespace-nowrap">{APP_NAME}</span>
+      {ENV_PILL && (
+        <span
+          aria-label={`Môi trường: ${ENV_PILL.label}`}
+          className={cx("rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-normal", ENV_PILL.className)}
+        >
+          {ENV_PILL.label}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** Mở hộp thoại tìm kiếm chung; đóng ngăn kéo trước để nó không nằm dưới hộp thoại. */
+function SearchButton({ onNavigate }: NavigateProps) {
+  const { openSearch } = useUI();
+  const open = () => {
+    onNavigate();
+    openSearch();
+  };
+  return (
+    <button type="button" onClick={open} className={cx(navRow, "border border-line-strong bg-white text-left text-sm text-muted hover:bg-brand-faint")}>
+      <Search className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="flex-1">Tìm hoặc tạo</span>
+      <kbd className="whitespace-nowrap font-sans text-xs">Ctrl K</kbd>
+    </button>
+  );
+}
+
+function MainNav({ onNavigate }: NavigateProps) {
+  const pathname = usePathname();
+  const { tasks } = useWorkspace();
+  const { today } = useUI();
+  const counts = navCounts(tasks, today);
+
+  return (
+    <nav aria-label="Điều hướng chính" className="space-y-0.5">
+      {NAV_ITEMS.map((item) => {
+        const active = isNavActive(item, pathname);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cx(navRow, "text-[15px]", active ? "bg-brand-soft font-semibold text-brand-ink" : "font-medium text-ink hover:bg-canvas")}
+          >
+            <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+            <span className="flex-1">{item.label}</span>
+            {/* Số chỉ để nhìn, không chen vào tên của liên kết. */}
+            <span aria-hidden className="text-[13px] font-medium tabular-nums">
+              {counts[item.href]}
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Tiêu đề dẫn tới trang mọi không gian, kèm nút tạo mới. */
+function SpaceHeading({ onNavigate }: NavigateProps) {
+  const pathname = usePathname();
+  const { openCreate } = useUI();
+
+  return (
+    <div className="flex items-center justify-between">
+      <h2 className="min-w-0 flex-1 text-[13px] font-semibold text-muted">
+        <Link
+          href="/spaces"
+          onClick={onNavigate}
+          aria-current={pathname === "/spaces" ? "page" : undefined}
+          className={cx(navRow, "hover:bg-canvas aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-ink")}
+        >
+          {PAGE_TITLE.spaces}
+        </Link>
+      </h2>
+      <button
+        type="button"
+        aria-label="Tạo không gian"
+        onClick={() => openCreate({ kind: "space" })}
+        className={cx(control, "flex w-11 shrink-0 items-center justify-center text-muted hover:bg-canvas")}
+      >
+        <Plus className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+function SpaceList({ onNavigate }: NavigateProps) {
+  const pathname = usePathname();
+  const { spaces } = useWorkspace();
+
+  return (
+    <div className="space-y-0.5">
+      <SpaceHeading onNavigate={onNavigate} />
+      <nav aria-label={PAGE_TITLE.spaces} className="space-y-0.5">
+        {spaces.map((space) => {
+          const href = `/spaces/${space.id}`;
+          const active = pathname === href;
+          return (
+            <Link
+              key={space.id}
+              href={href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cx(navRow, "text-sm", active ? "bg-brand-soft font-semibold text-brand-ink" : "text-ink hover:bg-canvas")}
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: space.color }} aria-hidden />
+              <span className="truncate">{space.name}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
 function SessionStatus() {
   const viewer = useViewer();
   const google = googleStatus(viewer);
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 px-2 text-xs text-[#737380]">
+      <div className="flex items-center gap-2 px-2 text-xs text-muted">
         <span className="h-1.5 w-1.5 rounded-full bg-brand" />
         {viewer.isDemo ? "Chế độ demo · Dữ liệu mẫu trên trình duyệt" : "Đã đăng nhập Google"}
       </div>
@@ -155,7 +207,7 @@ function SessionStatus() {
       {viewer.driveConnected && <DriveStorageMeter />}
       {/* Dưới md menu tài khoản của topbar bị ẩn: đây là đường đăng xuất duy nhất trên điện thoại. */}
       {!viewer.isDemo && (
-        <div className="border-t border-[#ECECF2] px-2 pt-3 md:hidden">
+        <div className="border-t border-line px-2 pt-3 md:hidden">
           <p className="truncate text-xs text-muted">{viewer.email ?? viewer.name}</p>
           <SignOutForm />
         </div>

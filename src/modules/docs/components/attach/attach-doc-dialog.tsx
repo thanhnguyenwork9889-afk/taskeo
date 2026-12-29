@@ -28,7 +28,7 @@ import type { NamedOption, Project } from "@/shared/types";
 type AttachRequest = Extract<CreateRequest, { kind: "attach" }>;
 
 const TITLE = "Gắn file từ Drive";
-const cancelClass = cx(control, "border border-[#E5E3ED] px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60");
+const cancelClass = cx(control, "border border-line-strong px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60");
 
 interface DriveAttachDocDialogProps {
   request: AttachRequest;

@@ -1,93 +1,119 @@
 "use client";
 
-import { useMemo, useState, type DragEvent } from "react";
-import { Plus } from "lucide-react";
+import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { useUI } from "@/shared/components/layout/ui-context";
-import { DueDate, PriorityBadge, StatusBadge } from "@/shared/components/ui/badges";
+import { StatusBadge } from "@/shared/components/ui/badges";
 import { STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
-import type { TaskStatus } from "@/shared/types";
+import type { Task, TaskStatus } from "@/shared/types";
 import { groupBy, indexById } from "@/shared/utils/collections";
 import { useWorkspaceActions } from "@/modules/workspace";
-import { card, control, cx } from "@/shared/components/ui/styles";
+import { control, cx } from "@/shared/components/ui/styles";
 import type { TaskViewProps } from "./task-table";
+import { DRAG_TYPE, TaskKanbanCard } from "./task-kanban-card";
 
-const DRAG_TYPE = "text/plain";
+const OPEN_STATUSES = TASK_STATUSES.filter((status) => status !== "DONE");
 
-export function TaskKanban({ tasks, projects, selectedId, onOpen, onCreate }: TaskViewProps) {
-  const { today } = useUI();
+/** `expandDone`: bộ lọc đang chọn "Xong". Mỗi lần giá trị này đổi thì cột Xong mở / gấp theo. */
+function useDoneExpanded(expandDone: boolean) {
+  const [expanded, setExpanded] = useState(expandDone);
+  const [synced, setSynced] = useState(expandDone);
+  if (synced !== expandDone) {
+    setSynced(expandDone);
+    setExpanded(expandDone);
+  }
+  return { expanded, toggle: () => setExpanded((current) => !current) };
+}
+
+function useColumnDrop(tasks: Task[]) {
   const actions = useWorkspaceActions();
-  const [dragging, setDragging] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
+  const reset = () => setDropTarget(null);
+  const handlers = (status: TaskStatus) => ({
+    onDragOver: (event: DragEvent) => {
+      event.preventDefault();
+      setDropTarget(status);
+    },
+    onDragLeave: reset,
+    onDrop: (event: DragEvent) => {
+      event.preventDefault();
+      const id = event.dataTransfer.getData(DRAG_TYPE);
+      if (tasks.some((t) => t.id === id)) void actions.setTaskStatus(id, status);
+      reset();
+    },
+  });
+  return { dropTarget, reset, handlers };
+}
 
+interface DoneStripProps {
+  count: number;
+  expanded: boolean;
+  onToggle: () => void;
+  highlighted: boolean;
+  handlers: ReturnType<ReturnType<typeof useColumnDrop>["handlers"]>;
+  children: ReactNode;
+}
+
+function DoneStrip({ count, expanded, onToggle, highlighted, handlers, children }: DoneStripProps) {
+  return (
+    <section
+      aria-label={`Cột ${STATUS_LABEL.DONE}`}
+      {...handlers}
+      className={cx("mt-5 min-w-0 rounded-xl border border-dashed p-2", highlighted ? "border-brand bg-accent-soft" : "border-line-strong")}
+    >
+      <h2>
+        <button type="button" onClick={onToggle} aria-expanded={expanded} className={cx(control, "flex w-full items-center gap-2 px-2 text-sm font-semibold text-brand-ink")}>
+          <ChevronDown className={cx("h-4 w-4 transition-transform", !expanded && "-rotate-90")} aria-hidden />
+          {expanded ? `Gấp ${count} việc đã xong` : `Mở ${count} việc đã xong`}
+        </button>
+      </h2>
+      {expanded && <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] gap-3 p-2">{children}</div>}
+    </section>
+  );
+}
+
+export function TaskKanban({ tasks, spaces, projects, selectedId, onOpen, onCreate, expandDone = false }: TaskViewProps & { expandDone?: boolean }) {
+  const { today } = useUI();
+  const { dropTarget, reset, handlers } = useColumnDrop(tasks);
+  const done = useDoneExpanded(expandDone);
   const tasksByStatus = useMemo(() => groupBy(tasks, (task) => task.status), [tasks]);
   const projectById = useMemo(() => indexById(projects), [projects]);
+  const spaceById = useMemo(() => indexById(spaces), [spaces]);
+  const doneTasks = tasksByStatus.get("DONE") ?? [];
 
-  const drop = (event: DragEvent, status: TaskStatus) => {
-    event.preventDefault();
-    const id = event.dataTransfer.getData(DRAG_TYPE);
-    if (tasks.some((t) => t.id === id)) void actions.setTaskStatus(id, status);
-    setDragging(null);
-    setDropTarget(null);
-  };
+  const card = (task: Task) => (
+    <TaskKanbanCard
+      key={task.id}
+      task={task}
+      projectName={projectById.get(task.projectId ?? "")?.name}
+      spaceColor={spaceById.get(task.spaceId ?? "")?.color}
+      today={today}
+      selected={selectedId === task.id}
+      onOpen={onOpen}
+      onDragEnd={reset}
+    />
+  );
 
   return (
     <>
       <p className="mb-3 text-xs text-muted">Kéo thả để chuyển trạng thái, hoặc mở thẻ để đổi trạng thái bằng bàn phím.</p>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {TASK_STATUSES.map((status) => {
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] items-start gap-5">
+        {OPEN_STATUSES.map((status) => {
           const column = tasksByStatus.get(status) ?? [];
           return (
             <section
               key={status}
               aria-label={`Cột ${STATUS_LABEL[status]}`}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDropTarget(status);
-              }}
-              onDragLeave={() => setDropTarget(null)}
-              onDrop={(event) => drop(event, status)}
-              className={cx(
-                "min-h-72 min-w-0 rounded-xl border p-3",
-                dropTarget === status ? "border-brand bg-[#F0E9FC]" : "border-[#E9E5F0] bg-[#F0EFF5]",
-              )}
+              {...handlers(status)}
+              className={cx("flex min-h-72 min-w-0 flex-col gap-3 rounded-xl p-1", dropTarget === status && "bg-accent-soft")}
             >
-              <h2 className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="flex items-center justify-between gap-2 border-b-2 border-line-strong pb-2">
                 <StatusBadge status={status} />
-                <span className="text-xs text-muted">{column.length}</span>
+                <span className="text-sm tabular-nums text-muted">{column.length}</span>
               </h2>
-              <div className="space-y-3">
-                {column.map((task) => (
-                  <article
-                    key={task.id}
-                    draggable
-                    onDragStart={(event) => {
-                      setDragging(task.id);
-                      event.dataTransfer.setData(DRAG_TYPE, task.id);
-                      event.dataTransfer.effectAllowed = "move";
-                    }}
-                    onDragEnd={() => {
-                      setDragging(null);
-                      setDropTarget(null);
-                    }}
-                    className={cx(card, "cursor-grab p-3", (dragging === task.id || selectedId === task.id) && "ring-2 ring-brand")}
-                  >
-                    <PriorityBadge priority={task.priority} />
-                    <button
-                      type="button"
-                      onClick={() => onOpen(task.id)}
-                      className={cx(control, "my-2 w-full text-left text-sm font-medium leading-6", task.status === "DONE" && "text-muted line-through")}
-                    >
-                      {task.title}
-                    </button>
-                    <p className="mb-3 truncate text-xs text-muted">{projectById.get(task.projectId ?? "")?.name ?? "Không gắn dự án"}</p>
-                    <div className="border-t border-[#F0EDF5] pt-3">
-                      <DueDate task={task} today={today} />
-                    </div>
-                  </article>
-                ))}
-              </div>
-              {!column.length && <p className="rounded-lg border border-dashed border-[#D7CFE6] p-5 text-center text-sm text-muted">Thả công việc vào đây</p>}
-              <button type="button" onClick={onCreate} className={cx(control, "mt-3 flex w-full items-center gap-2 px-2 text-sm text-muted")}>
+              {column.map(card)}
+              {!column.length && <p className="text-sm leading-6 text-muted">Không có việc nào ở đây.</p>}
+              <button type="button" onClick={onCreate} className={cx(control, "flex w-full items-center gap-2 px-2 text-sm text-muted")}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Thêm công việc
               </button>
@@ -95,6 +121,9 @@ export function TaskKanban({ tasks, projects, selectedId, onOpen, onCreate }: Ta
           );
         })}
       </div>
+      <DoneStrip count={doneTasks.length} expanded={done.expanded} onToggle={done.toggle} highlighted={dropTarget === "DONE"} handlers={handlers("DONE")}>
+        {doneTasks.map(card)}
+      </DoneStrip>
     </>
   );
 }

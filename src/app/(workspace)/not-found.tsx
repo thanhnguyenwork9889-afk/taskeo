@@ -13,7 +13,7 @@ export default function NotFound() {
       <h1 className="text-2xl font-semibold">Không tìm thấy trang</h1>
       <p className="mt-3 text-sm text-muted">Không gian hoặc dự án này không tồn tại, hoặc đã bị xoá.</p>
       <Link href="/" className={`${primaryButton} mt-6`}>
-        Về Tổng quan
+        Về Hôm nay
       </Link>
     </div>
   );

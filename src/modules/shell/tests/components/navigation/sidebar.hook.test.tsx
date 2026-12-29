@@ -65,3 +65,24 @@ describe("Sidebar · đăng xuất trên điện thoại", () => {
     expect(screen.queryByRole("button", { name: "Đăng xuất" })).not.toBeInTheDocument();
   });
 });
+
+describe("Sidebar · điều hướng", () => {
+  it("nút Tìm hoặc tạo đóng ngăn kéo rồi mở hộp thoại tìm kiếm", async () => {
+    const onNavigate = vi.fn();
+    const { openSearch } = await renderSuspendedInShell(<Sidebar open onNavigate={onNavigate} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /Tìm hoặc tạo/ }));
+
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(openSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("tiêu đề Không gian dẫn tới /spaces, nút + mở tạo không gian", async () => {
+    const { openCreate } = await renderSuspendedInShell(sidebar);
+
+    expect(screen.getByRole("link", { name: "Không gian" })).toHaveAttribute("href", "/spaces");
+    await userEvent.click(screen.getByRole("button", { name: "Tạo không gian" }));
+
+    expect(openCreate).toHaveBeenCalledWith({ kind: "space" });
+  });
+});

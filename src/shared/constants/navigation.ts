@@ -1,5 +1,5 @@
-import { DOCS_LIBRARY_LABEL } from "./labels";
-import { CalendarDays, FileSpreadsheet, FileText, FolderOpen, LayoutGrid, ListChecks, Presentation, type LucideIcon } from "lucide-react";
+import { DOCS_LIBRARY_LABEL, PAGE_TITLE } from "./labels";
+import { CalendarDays, FolderOpen, ListChecks, Sun, type LucideIcon } from "lucide-react";
 
 interface NavItem {
   label: string;
@@ -9,19 +9,13 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: "Tổng quan", description: "Hôm nay của bạn", href: "/", icon: LayoutGrid },
-  { label: "Công việc", description: "Danh sách và Kanban", href: "/tasks", icon: ListChecks },
-  { label: "Soạn thảo", description: "Tài liệu", href: "/docs?type=doc", icon: FileText },
-  { label: "Bảng tính", description: "Dữ liệu", href: "/docs?type=sheet", icon: FileSpreadsheet },
-  { label: "Trình chiếu", description: "Bài thuyết trình", href: "/docs?type=slide", icon: Presentation },
-  { label: "Lịch làm việc", description: "Lịch và sự kiện", href: "/calendar", icon: CalendarDays },
+  { label: PAGE_TITLE.overview, description: "Việc và lịch trong ngày", href: "/", icon: Sun },
+  { label: PAGE_TITLE.tasks, description: "Danh sách và Kanban", href: "/tasks", icon: ListChecks },
+  { label: "Lịch", description: "Lịch và sự kiện", href: "/calendar", icon: CalendarDays },
   { label: DOCS_LIBRARY_LABEL, description: "Tệp và thư mục", href: "/docs", icon: FolderOpen },
 ];
 
-/** Mục điều hướng đang chọn, so cả pathname lẫn ?type=. */
-export function isNavActive(item: NavItem, pathname: string, type: string | null): boolean {
-  const [path, query] = item.href.split("?");
-  if (path !== pathname) return false;
-  const itemType = query ? new URLSearchParams(query).get("type") : null;
-  return itemType === type;
+/** Mục điều hướng đang chọn: chỉ so pathname, nên `/docs?type=…` vẫn sáng mục Tài liệu. */
+export function isNavActive(item: NavItem, pathname: string): boolean {
+  return item.href === pathname;
 }

@@ -36,7 +36,7 @@ export function CalendarView() {
     <div className="space-y-6">
       <div>
         <p className="mb-2 text-xs text-muted">{APP_NAME} / Lịch làm việc</p>
-        <h1 className="text-[28px] font-semibold tracking-tight">{calendarPageTitle(params)}</h1>
+        <h1 className="text-[32px] font-bold tracking-tight">{calendarPageTitle(params)}</h1>
         <p className="mt-2 text-sm text-muted">{windowRangeLabel(params.window)}</p>
       </div>
       <CalendarToolbar {...params} />

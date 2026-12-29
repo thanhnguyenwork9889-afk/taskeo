@@ -42,13 +42,13 @@ export function NotificationsMenu({ open, onToggle, onClose }: NotificationsMenu
         aria-label={unseen ? `Thông báo, có ${total} công việc đến hạn chưa xem` : "Thông báo"}
         aria-expanded={open}
         onClick={toggle}
-        className={cx(control, "relative flex w-11 items-center justify-center text-[#666675]")}
+        className={cx(control, "relative flex w-11 items-center justify-center text-muted")}
       >
         <Bell className="h-5 w-5" aria-hidden />
-        {unseen && <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-[#E69383]" />}
+        {unseen && <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-overdue" />}
       </button>
       {open && (
-        <div className="absolute right-0 top-14 z-20 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-[#EAEAF0] bg-white p-5 shadow-lg">
+        <div className="absolute right-0 top-14 z-20 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-line bg-white p-5 shadow-lg">
           <h3 className="font-semibold">Thông báo</h3>
           {groups.length === 0 ? (
             <p className="mt-3 text-sm leading-6 text-muted">Không có công việc đến hạn hôm nay hoặc quá hạn. Tuyệt vời!</p>

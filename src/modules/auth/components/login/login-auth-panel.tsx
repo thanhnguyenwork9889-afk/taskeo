@@ -29,7 +29,7 @@ function GoogleSignInForm() {
     <form action={signInWithGoogle}>
       <button
         type="submit"
-        className={cx(control, "flex w-full items-center justify-center gap-3 border border-[#DCD7E6] px-4 py-3 text-sm font-semibold hover:bg-brand-faint")}
+        className={cx(control, "flex w-full items-center justify-center gap-3 border border-line-strong px-4 py-3 text-sm font-semibold hover:bg-brand-faint")}
       >
         <GoogleLogo />
         Đăng nhập bằng Google
@@ -50,7 +50,7 @@ function GoogleSignInForm() {
         />
         <span className="flex flex-col gap-0.5">
           <span className="text-sm font-medium">Kết nối Google Drive luôn</span>
-          <span id="connect-drive-hint" className="text-xs leading-5 text-[#65517F]">
+          <span id="connect-drive-hint" className="text-xs leading-5 text-muted">
             Zest Desk chỉ thấy các file do Zest Desk tạo hoặc bạn chọn mở.
           </span>
         </span>
@@ -62,7 +62,7 @@ function GoogleSignInForm() {
 function DemoEntry() {
   return (
     <>
-      <p role="status" className="rounded-lg bg-[#F2EDFB] p-3 text-sm leading-6 text-[#65517F]">
+      <p role="status" className="rounded-lg bg-brand-soft p-3 text-sm leading-6 text-muted">
         Chưa cấu hình Google OAuth. Điền các biến trong <code>.env.example</code> vào <code>.env.local</code> để bật đăng nhập.
       </p>
       <Link href="/" className={cx(control, "mt-5 flex w-full items-center justify-center text-sm font-medium text-brand-ink")}>

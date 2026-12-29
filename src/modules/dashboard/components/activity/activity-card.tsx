@@ -3,23 +3,18 @@
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useUI } from "@/shared/components/layout/ui-context";
-import { ProgressBar } from "@/shared/components/ui/progress-bar";
 import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
   completionsByDayFromDoneIds,
-  summarizeTasks,
-  summaryFromCounts,
   type DailyCount,
-  type TaskSummary,
 } from "../../services/activity/stats";
 import { useWorkspace } from "@/modules/workspace";
-import { card, cx } from "@/shared/components/ui/styles";
 import { activityWindowComplete } from "../../services/activity/activity-card-state";
 import { ActivityCardError, ActivityCardSkeleton, ActivityChartSkeleton, ActivityChartUnavailable } from "./activity-card-states";
 import { useActivityCard } from "../../hooks/use-activity-card";
 
-/** Tải riêng để recharts không nằm trong JS đầu của trang; khung `h-36` bên ngoài giữ chỗ. */
+/** Tải riêng để recharts không nằm trong JS đầu của trang; khung cao cố định bên ngoài giữ chỗ. */
 const ActivityChart = dynamic(
   // Bắt lỗi tại đây: để ném ra thì mất mạng hay deploy mới (chunk cũ 404) làm sập cả trang.
   () => import("./activity-chart").then((module) => module.ActivityChart, () => ActivityChartUnavailable),
@@ -27,13 +22,13 @@ const ActivityChart = dynamic(
 );
 
 /**
- * Thẻ "Hoạt động của tôi": chế độ demo tính số liệu từ store demo trong localStorage, chế độ configured lấy
- * số liệu thật từ `GET /api/tasks/stats` + `GET /api/activities`.
+ * Số việc xong 7 ngày qua: chế độ demo tính từ store demo trong localStorage, chế độ configured lấy số liệu
+ * thật từ `GET /api/tasks/stats` + `GET /api/activities`.
  */
 export function ActivityCard() {
   return (
-    <section className={cx(card, "flex flex-col p-5 md:col-span-2 xl:col-span-1")}>
-      <h2 className="mb-5 text-lg font-semibold">Hoạt động của tôi</h2>
+    <section className="flex min-w-0 flex-col">
+      <h2 className="text-base font-semibold">Đã xong {COMPLETION_HISTORY_DAYS} ngày qua</h2>
       <Suspense fallback={<ActivityCardSkeleton />}>
         <ActivityCardBody />
       </Suspense>
@@ -55,7 +50,6 @@ function ActivityCardBody() {
   const complete = activityWindowComplete(activities, limit);
   return (
     <ActivityBody
-      summary={summaryFromCounts(stats)}
       history={completionsByDayFromDoneIds(activities, new Set(stats.recentDoneTaskIds), today, COMPLETION_HISTORY_DAYS)}
       truncatedAtLimit={complete ? null : limit}
     />
@@ -71,56 +65,25 @@ function DemoActivity() {
   const { today } = useUI();
   return (
     <>
-      <ActivityBody
-        summary={summarizeTasks(tasks, today)}
-        history={completionsByDay(activities, tasks, today, COMPLETION_HISTORY_DAYS)}
-        truncatedAtLimit={null}
-      />
-      <p className="mt-auto pt-5 text-xs text-muted">Dữ liệu mẫu · Chế độ demo</p>
+      <ActivityBody history={completionsByDay(activities, tasks, today, COMPLETION_HISTORY_DAYS)} truncatedAtLimit={null} />
+      <p className="pt-3 text-xs text-muted">Dữ liệu mẫu · Chế độ demo</p>
     </>
   );
 }
 
 interface ActivityBodyProps {
-  summary: TaskSummary;
   history: DailyCount[];
   /** Trần hoạt động đã có thể cắt mất đầu cửa sổ → in đúng con số đó trong chú thích mờ. */
   truncatedAtLimit: number | null;
 }
 
 /** Phần trình bày dùng chung cho cả hai chế độ: nhận số liệu đã tính sẵn, không gọi hook dữ liệu. */
-function ActivityBody({ summary, history, truncatedAtLimit }: ActivityBodyProps) {
-  const stats = [
-    { label: "Hoàn thành", value: summary.done, style: "bg-emerald-50 text-emerald-700" },
-    { label: "Chưa bắt đầu", value: summary.todo, style: "bg-slate-50 text-slate-600" },
-    { label: "Đang tiến hành", value: summary.inProgress, style: "bg-blue-50 text-blue-700" },
-    { label: "Quá hạn", value: summary.overdue, style: "bg-red-50 text-overdue" },
-  ];
-
+function ActivityBody({ history, truncatedAtLimit }: ActivityBodyProps) {
+  const total = history.reduce((sum, day) => sum + day.count, 0);
   return (
     <>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm">
-          <strong className="text-xl font-semibold text-brand">{summary.percent}%</strong> hoàn thành
-        </p>
-        <span className="text-xs text-muted">
-          {summary.done}/{summary.total} việc
-        </span>
-      </div>
-      <div className="mb-5 mt-3">
-        <ProgressBar label="Tỷ lệ hoàn thành" percent={summary.percent} />
-        {summary.total === 0 && <p className="mt-2 text-xs text-muted">Chưa có công việc nào</p>}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {stats.map((stat) => (
-          <div key={stat.label} className={cx("rounded-lg px-3 py-2.5", stat.style)}>
-            <span className="text-lg font-semibold">{stat.value}</span>
-            <p className="mt-1 text-xs text-muted">{stat.label}</p>
-          </div>
-        ))}
-      </div>
-      <h3 className="mb-2 mt-5 text-sm font-medium">Hoàn thành {COMPLETION_HISTORY_DAYS} ngày qua</h3>
-      <div className="h-36 w-full" role="img" aria-label={`Số công việc hoàn thành ${COMPLETION_HISTORY_DAYS} ngày qua: ${history.map((d) => `${d.label} ${d.count}`).join(", ")}`}>
+      <p className="mt-1 text-sm text-muted">{total} việc</p>
+      <div className="mt-2 h-36 w-full" role="img" aria-label={`Số công việc hoàn thành ${COMPLETION_HISTORY_DAYS} ngày qua: ${history.map((d) => `${d.label} ${d.count}`).join(", ")}`}>
         <ActivityChart history={history} />
       </div>
       {truncatedAtLimit !== null && (

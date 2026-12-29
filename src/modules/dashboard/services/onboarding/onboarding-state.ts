@@ -47,6 +47,6 @@ export function completedSteps(steps: readonly OnboardingStep[]): number {
 /** Mẹo ngắn dưới danh sách bước (không có trạng thái hoàn thành). */
 export const ONBOARDING_TIPS: readonly string[] = [
   "Nhấn Ctrl + K (hoặc nút tìm kiếm ở thanh trên) để tìm nhanh công việc, dự án và tài liệu.",
-  "Ở Kho lưu trữ, tạo Google Doc / Sheet / Slide hoặc gắn file có sẵn từ Drive vào đúng không gian.",
+  "Ở Tài liệu, tạo Google Doc / Sheet / Slide hoặc gắn file có sẵn từ Drive vào đúng không gian.",
   "Bật \"Đẩy hạn chót lên Google Calendar\" trong chi tiết công việc để thấy hạn ở lịch Google.",
 ];

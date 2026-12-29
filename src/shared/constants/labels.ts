@@ -238,10 +238,10 @@ export const LOGIN_ERROR_LABEL = {
  * của root layout thêm.
  */
 /** Tên mục "không lọc theo loại" của trang /docs: nhãn ở sidebar và tiêu đề tab. */
-export const DOCS_LIBRARY_LABEL = "Kho lưu trữ";
+export const DOCS_LIBRARY_LABEL = "Tài liệu";
 
 export const PAGE_TITLE = {
-  overview: "Tổng quan",
+  overview: "Hôm nay",
   tasks: "Công việc",
   spaces: "Không gian",
   space: "Không gian",

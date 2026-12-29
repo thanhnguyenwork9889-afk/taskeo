@@ -16,6 +16,7 @@ import { docsPageTitle, parseDocKindParam } from "../services/files/docs-params"
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/files/drive-files-states";
 import { driveFileSubtitle } from "../services/files/drive-files-state";
 import { FileRow } from "../components/files/file-row";
+import { DocKindFilter } from "../components/files/doc-kind-filter";
 import { useDriveFilePages } from "../hooks/files/use-drive-files";
 
 /** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
@@ -35,7 +36,7 @@ export function DocsView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="mb-2 text-xs text-muted">{APP_NAME} / {title}</p>
-          <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-[32px] font-bold tracking-tight">{title}</h1>
           <p className="mt-2 text-sm text-muted">Tài liệu Google của bạn, mới sửa gần nhất xếp trước.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -46,6 +47,7 @@ export function DocsView() {
           </button>
         </div>
       </div>
+      <DocKindFilter active={kind} />
       <Suspense fallback={<section className={listCard}><DriveFilesSkeleton rows={SKELETON_ROWS} /></section>}>
         <DocsBody kind={kind} onCreate={create} />
       </Suspense>

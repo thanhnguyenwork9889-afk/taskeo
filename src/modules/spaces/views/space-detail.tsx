@@ -126,7 +126,7 @@ function HeaderActions({ spaceId, onEdit, onDelete }: HeaderActionsProps) {
 
 function DriveLink({ driveFolderId }: { driveFolderId: string | null }) {
   return (
-    <div className="mt-6 border-t border-[#F0EDF5] pt-3 text-sm">
+    <div className="mt-6 border-t border-line pt-3 text-sm">
       {driveFolderId ? (
         <a
           href={`https://drive.google.com/drive/folders/${encodeURIComponent(driveFolderId)}`}
@@ -211,7 +211,7 @@ function SpaceStats({ spaceId, projects, tasks, files }: SpaceContent) {
 
 function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: TabCounts; onSelect: (tab: Tab) => void }) {
   return (
-    <div role="tablist" aria-label="Nội dung không gian" className="flex gap-6 overflow-x-auto border-b border-[#E6E2EE]">
+    <div role="tablist" aria-label="Nội dung không gian" className="flex gap-6 overflow-x-auto border-b border-line">
       {TABS.map((item) => (
         <button
           key={item.id}
@@ -227,7 +227,7 @@ function SpaceTabs({ tab, counts, onSelect }: { tab: Tab; counts: TabCounts; onS
         >
           <item.icon className="h-4 w-4" aria-hidden />
           {item.label}
-          <span className="rounded-md bg-[#EBE7F3] px-1.5 py-0.5 text-xs">{counts[item.id]}</span>
+          <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-xs">{counts[item.id]}</span>
         </button>
       ))}
     </div>
@@ -257,9 +257,9 @@ function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
       <button
         type="button"
         onClick={() => openCreate({ kind: "project", spaceId })}
-        className={cx(control, "flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#CFC4E3] bg-[#F4F1FA] p-6 text-brand-ink hover:bg-[#ECE5F8]")}
+        className={cx(control, "flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line-strong bg-white p-6 text-brand-ink hover:bg-brand-soft")}
       >
-        <span className="rounded-xl bg-[#E9E1F6] p-3">
+        <span className="rounded-xl bg-brand-soft p-3">
           <Plus className="h-6 w-6" aria-hidden />
         </span>
         <span className="text-sm font-semibold">Tạo dự án mới</span>

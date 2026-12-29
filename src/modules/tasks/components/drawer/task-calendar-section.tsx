@@ -27,7 +27,7 @@ const CAPTION = {
 const CONNECT_DESCRIPTION =
   "Zest Desk sẽ tạo một sự kiện cả ngày vào hạn chót trên lịch chính của bạn. Cần cấp thêm quyền ghi lịch (calendar.events).";
 
-const boxClass = "rounded-lg bg-[#F6F3FB] p-3";
+const boxClass = "rounded-lg bg-brand-faint p-3";
 
 interface TaskCalendarSectionProps {
   task: Task;

@@ -8,19 +8,19 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { EMPTY_FILTERS, filterTasks, type TaskFilters } from "../services/task-filters";
 import type { Task } from "@/shared/types";
 import { compareTasks } from "@/shared/utils/tasks/task-order";
-import { APP_NAME } from "@/core/app";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx, primaryButton } from "@/shared/components/ui/styles";
 import { TASK_QUERY_PARAM, parseTaskParam, selectedTaskId } from "../services/task-param";
 import { TaskDrawer } from "../components/drawer/task-drawer";
 import { TaskFiltersBar } from "../components/list/task-filters-bar";
 import { TaskKanban } from "../components/list/task-kanban";
+import { TaskSpaceChips } from "../components/list/task-space-chips";
 import { TaskTable } from "../components/list/task-table";
 
 type View = "list" | "kanban";
 const VIEWS: { id: View; label: string; icon: typeof List }[] = [
-  { id: "list", label: "Danh sách", icon: List },
   { id: "kanban", label: "Kanban", icon: LayoutGrid },
+  { id: "list", label: "Danh sách", icon: List },
 ];
 
 /** `?due=overdue` (từ thông báo) đặt bộ lọc ban đầu; đổi URL thì tạo lại bộ lọc. */
@@ -56,7 +56,7 @@ function useTaskParam(tasks: Task[]) {
 function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const { tasks, spaces, projects } = useWorkspace();
   const { query, today, openCreate } = useUI();
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>("kanban");
   const [filters, setFilters] = useState<TaskFilters>({ ...EMPTY_FILTERS, due: initialDue });
   const { paramId, clearParam } = useTaskParam(tasks);
   const [selectedId, setSelectedId] = useState<string | null>(paramId);
@@ -114,15 +114,13 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs text-muted">{APP_NAME} / Công việc</p>
           {/* `tabIndex={-1}`: không vào thứ tự Tab, chỉ để `close()` gọi `.focus()` được. */}
-          <h1 ref={heading} tabIndex={-1} className="text-[28px] font-semibold tracking-tight">
+          <h1 ref={heading} tabIndex={-1} className="text-[32px] font-bold leading-tight tracking-tight">
             Công việc
           </h1>
-          <p className="mt-2 text-sm text-muted">Từ ý tưởng đến hoàn thành, từng việc một.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-lg border border-[#E6E3ED] bg-[#EEEDF4] p-1">
+          <div className="flex rounded-lg border border-line bg-brand-soft p-1">
             {VIEWS.map((item) => (
               <button
                 key={item.id}
@@ -143,7 +141,9 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
         </div>
       </div>
 
-      <TaskFiltersBar filters={filters} onChange={setFilters} spaces={spaces} projects={projects} />
+      <TaskSpaceChips spaces={spaces} value={filters.spaceId} onChange={(spaceId) => setFilters({ ...filters, spaceId, projectId: "" })} />
+
+      <TaskFiltersBar filters={filters} onChange={setFilters} projects={projects} />
 
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted">
@@ -157,7 +157,7 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
       </div>
 
       <div className={cx("grid items-start gap-5", selected && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
-        <div className="min-w-0">{view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} />}</div>
+        <div className="min-w-0">{view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} expandDone={filters.status === "DONE"} />}</div>
         {selected && <TaskDrawer key={selected.id} task={selected} onClose={close} />}
       </div>
     </div>

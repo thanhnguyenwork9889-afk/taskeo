@@ -141,7 +141,7 @@ function ScopedDriveFilesEmpty({ scope, searching }: { scope: DriveFileScope; se
 function EmptyBlock({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
   return (
     <div className="flex flex-col items-center border-t border-line-soft px-4 py-8 text-center">
-      <Icon className="mb-3 h-8 w-8 text-[#8B71C2]" aria-hidden />
+      <Icon className="mb-3 h-8 w-8 text-brand" aria-hidden />
       <p className="text-sm font-medium">{title}</p>
       <p className="mt-2 max-w-sm text-sm leading-6 text-muted">{description}</p>
     </div>

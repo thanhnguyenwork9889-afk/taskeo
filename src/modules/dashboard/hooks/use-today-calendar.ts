@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
 import { deviceTimeZone } from "@/shared/utils/dates/time-zone";
+import { SAMPLE_EVENTS } from "@/modules/workspace";
 import type { CalendarDayEvent } from "@/shared/types";
 import { todayCalendarQueryOptions } from "../services/today-calendar/today-calendar-query";
 import { todayCalendarViewState, type TodayCalendarViewState } from "../services/today-calendar/today-calendar-state";
@@ -34,4 +35,11 @@ export function useTodayCalendar(): TodayCalendarList {
     count: events.length,
   });
   return { state, events, error: result.error, retry: () => void result.refetch(), retrying: result.isFetching };
+}
+
+/** Sự kiện hôm nay đã biết (demo: dữ liệu mẫu); `null` khi đang tải, lỗi hoặc chưa kết nối. */
+export function useKnownTodayEvents(): CalendarDayEvent[] | null {
+  const { state, events } = useTodayCalendar();
+  if (state === "demo") return SAMPLE_EVENTS;
+  return state === "list" || state === "empty" ? events : null;
 }

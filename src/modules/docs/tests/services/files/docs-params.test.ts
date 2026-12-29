@@ -74,9 +74,9 @@ describe("docsPageTitle", () => {
     expect(docsPageTitle(kind)).toBe(DOC_KIND_LABEL[kind]);
   });
 
-  it("không lọc theo loại → Kho lưu trữ", () => {
-    expect(docsPageTitle(null)).toBe("Kho lưu trữ");
-    expect(DOCS_LIBRARY_TITLE).toBe("Kho lưu trữ");
+  it("không lọc theo loại → Tài liệu", () => {
+    expect(docsPageTitle(null)).toBe("Tài liệu");
+    expect(DOCS_LIBRARY_TITLE).toBe("Tài liệu");
   });
 });
 
@@ -85,8 +85,8 @@ describe("docsPageTitle(parseDocKindParam(...))", () => {
     ["doc", "Soạn thảo"],
     ["sheet", "Bảng tính"],
     ["slide", "Trình chiếu"],
-    [undefined, "Kho lưu trữ"],
-    ["xyz", "Kho lưu trữ"],
+    [undefined, "Tài liệu"],
+    ["xyz", "Tài liệu"],
   ])("?type=%s → tiêu đề %s", (value, expected) => {
     expect(docsPageTitle(parseDocKindParam(value))).toBe(expected);
   });

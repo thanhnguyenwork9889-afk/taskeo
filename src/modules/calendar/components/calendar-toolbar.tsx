@@ -36,7 +36,7 @@ export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
           <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
       </nav>
-      <nav aria-label="Cách xem lịch" className="inline-flex items-center gap-0.5 rounded-lg border border-[#DDD7EA] bg-white p-0.5">
+      <nav aria-label="Cách xem lịch" className="inline-flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5">
         {CALENDAR_VIEWS.map((item) => {
           const active = item === view;
           return (
@@ -46,7 +46,7 @@ export function CalendarToolbar({ view, date, window }: CalendarWindowParams) {
               // `"true"`, không phải `"page"`: thanh điều hướng bên đã đánh dấu "Lịch làm việc" là trang hiện
               // tại, mà một trang chỉ nên có đúng một `aria-current="page"`.
               aria-current={active ? "true" : undefined}
-              className={cx(viewButton, active ? "bg-brand font-semibold text-white" : "text-[#65517F] hover:bg-brand-faint")}
+              className={cx(viewButton, active ? "bg-brand font-semibold text-white" : "text-muted hover:bg-brand-faint")}
             >
               {CALENDAR_VIEW_LABEL[item]}
             </Link>

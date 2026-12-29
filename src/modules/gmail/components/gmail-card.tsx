@@ -1,9 +1,9 @@
 "use client";
 
 import { Suspense } from "react";
-import { AlertTriangle, ExternalLink, Mail, RotateCw } from "lucide-react";
+import { AlertTriangle, ExternalLink, RotateCw } from "lucide-react";
 import { GmailConnectPrompt } from "@/modules/auth";
-import { card, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
+import { cx, linkButton, secondaryButton } from "@/shared/components/ui/styles";
 import { GMAIL_INBOX_URL, unreadLabel } from "@/shared/utils/google/gmail";
 import { useGmailUnread } from "../hooks/use-gmail-unread";
 import { gmailErrorInfo } from "../services/gmail-unread-state";
@@ -14,8 +14,8 @@ import { gmailErrorInfo } from "../services/gmail-unread-state";
  */
 export function GmailCard() {
   return (
-    <section className={cx(card, "flex flex-col px-5 pb-5 pt-4")}>
-      <h2 className="mb-3 text-lg font-semibold">Gmail</h2>
+    <section aria-label="Gmail" className="min-w-0 rounded-lg border border-line-strong px-4 py-1">
+      <h2 className="sr-only">Gmail</h2>
       <Suspense fallback={<GmailSkeleton />}>
         <GmailBody />
       </Suspense>
@@ -24,7 +24,7 @@ export function GmailCard() {
 }
 
 function GmailSkeleton() {
-  return <div role="status" aria-label="Đang tải số thư chưa đọc" className="h-16 animate-pulse rounded-lg bg-brand-faint" />;
+  return <div role="status" aria-label="Đang tải số thư chưa đọc" className="my-1 h-11 animate-pulse rounded-lg bg-brand-faint" />;
 }
 
 function GmailBody() {
@@ -45,17 +45,17 @@ function GmailBody() {
 
 function GmailUnreadView({ unread }: { unread: number }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-700">
-          <Mail className="h-5 w-5" aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[28px] font-semibold leading-none">{unreadLabel(unread)}</p>
-          <p className="mt-1 text-sm text-muted">{unread === 0 ? "Không có thư chưa đọc" : "thư chưa đọc"}</p>
-        </div>
-      </div>
-      <a href={GMAIL_INBOX_URL} target="_blank" rel="noopener noreferrer" className={cx(primaryButton, "shrink-0")}>
+    <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3">
+      <p className="text-sm font-medium">
+        {unread === 0 ? (
+          "Không có thư chưa đọc"
+        ) : (
+          <>
+            <span className="font-semibold tabular-nums">{unreadLabel(unread)}</span> <span>thư chưa đọc</span>
+          </>
+        )}
+      </p>
+      <a href={GMAIL_INBOX_URL} target="_blank" rel="noopener noreferrer" className={cx(linkButton, "shrink-0 font-semibold")}>
         Mở Gmail
         <ExternalLink className="h-4 w-4" aria-hidden />
         <span className="sr-only"> (mở ở tab mới)</span>

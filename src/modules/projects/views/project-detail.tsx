@@ -89,9 +89,9 @@ export function ProjectDetail() {
         <ProjectTasks project={project} tasks={items} />
         <aside className="min-w-0 space-y-4">
           <ProjectDocsSection project={project} files={projectFiles} />
-          <div className="flex items-start gap-3 rounded-xl border border-[#E7E0F2] bg-brand-soft p-4">
+          <div className="flex items-start gap-3 rounded-xl border border-line bg-brand-soft p-4">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
-            <p className="text-sm leading-6 text-[#655577]">Ý tưởng, công việc và tài liệu — luôn ở cạnh nhau để bạn tập trung sáng tạo.</p>
+            <p className="text-sm leading-6 text-muted">Ý tưởng, công việc và tài liệu — luôn ở cạnh nhau để bạn tập trung sáng tạo.</p>
           </div>
         </aside>
       </div>
@@ -126,7 +126,7 @@ function ProjectHeader({ project, tasks, files, onDeletingChange }: ProjectHeade
         </div>
         <ProjectHeaderActions project={project} onDeletingChange={onDeletingChange} />
       </div>
-      <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-[#EFECF4] pt-5">
+      <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-line pt-5">
         <label className="flex items-center gap-2 text-sm text-muted">
           <CalendarDays className="h-4 w-4" aria-hidden />
           Hạn chót
@@ -166,7 +166,7 @@ function ProjectDocsSection({ project, files }: ProjectDocsProps) {
     <section className={cx(card, "px-5 pb-5 pt-4")}>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold">Tài liệu dự án</h2>
-        <span className="rounded-md bg-[#F0EBF8] px-2 py-1 text-xs text-brand-ink">
+        <span className="rounded-md bg-brand-soft px-2 py-1 text-xs text-brand-ink">
           <ScopedDocCount scope={{ kind: "project", projectId: project.id }} demo={files.length} />
         </span>
       </div>

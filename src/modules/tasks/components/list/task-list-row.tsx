@@ -21,7 +21,7 @@ export function TaskListRow({ task, subtitle, editableStatus = false }: TaskList
   const actions = useWorkspaceActions();
   const done = task.status === "DONE";
   return (
-    <li className="flex items-center gap-2 border-t border-[#EFECF4] px-1 py-2">
+    <li className="flex items-center gap-2 border-t border-line px-1 py-2">
       <TaskCheckbox title={task.title} done={done} onToggle={() => void actions.toggleTaskDone(task.id)} />
       <div className="min-w-0 flex-1 py-1">
         <TaskTitleLink task={task} className="leading-6" />

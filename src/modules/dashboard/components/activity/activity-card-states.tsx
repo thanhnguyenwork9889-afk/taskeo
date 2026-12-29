@@ -4,7 +4,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { activityCardErrorInfo } from "../../services/activity/activity-card-state";
 
-// Các trạng thái phụ của thẻ "Hoạt động của tôi": đang tải, lỗi.
+// Các trạng thái phụ của thẻ số việc đã xong: đang tải, lỗi.
 
 /** Khối chiếm hết chiều cao còn lại của thẻ (thẻ là flex column) rồi canh giữa. */
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";
@@ -12,25 +12,12 @@ const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-c
 /** Khối giả màu nhạt dùng cho mọi mảng của khung chờ. */
 const skeletonBlock = "animate-pulse rounded bg-brand-faint";
 
-/**
- * Khung chờ: các mảng giả xếp đúng bố cục thân thẻ (dòng "% hoàn thành" + "x/y việc", thanh tiến trình, lưới
- * 2×2 ô số liệu, nhãn "Hoàn thành 7 ngày qua", khối biểu đồ `h-36`).
- */
+/** Khung chờ: dòng tổng số việc và khối biểu đồ `h-36`. */
 export function ActivityCardSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải số liệu hoạt động" className="flex-1">
-      <div aria-hidden className="flex h-7 items-center justify-between gap-2">
-        <span className={cx("block h-5 w-32", skeletonBlock)} />
-        <span className={cx("block h-3 w-16", skeletonBlock)} />
-      </div>
-      <span aria-hidden className={cx("mb-5 mt-3 block h-1.5 w-full rounded-full", skeletonBlock)} />
-      <div aria-hidden className="grid grid-cols-2 gap-2">
-        {Array.from({ length: 4 }, (_, index) => (
-          <span key={index} className={cx("block h-16 rounded-lg", skeletonBlock)} />
-        ))}
-      </div>
-      <span aria-hidden className={cx("mb-2 mt-5 block h-5 w-40", skeletonBlock)} />
-      <span aria-hidden className={cx("block h-36 w-full rounded-lg", skeletonBlock)} />
+    <div role="status" aria-label="Đang tải số liệu hoạt động">
+      <span aria-hidden className={cx("mt-2 block h-4 w-16", skeletonBlock)} />
+      <span aria-hidden className={cx("mt-2 block h-36 w-full rounded-lg", skeletonBlock)} />
     </div>
   );
 }

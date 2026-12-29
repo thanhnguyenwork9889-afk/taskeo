@@ -13,5 +13,5 @@ it("không tải được chunk biểu đồ: báo tại chỗ, số liệu củ
   await renderSuspendedInShell(<ActivityCard />);
 
   expect(await screen.findByText(/Không tải được biểu đồ/)).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Hoạt động của tôi" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Đã xong 7 ngày qua" })).toBeInTheDocument();
 });

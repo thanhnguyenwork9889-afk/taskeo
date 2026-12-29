@@ -112,7 +112,7 @@ interface AttachedRowProps {
 function AttachedRow({ file, pending, targetMissing, onDetach }: AttachedRowProps) {
   const nameClass = cx(control, "flex min-w-0 flex-1 items-center truncate text-left text-sm");
   return (
-    <li className="flex items-center gap-2 border-b border-[#EEEBF4]">
+    <li className="flex items-center gap-2 border-b border-line">
       <DocIcon kind={file.kind} size="sm" />
       {file.url && !targetMissing ? (
         <a href={file.url} target="_blank" rel="noopener noreferrer" className={cx(nameClass, "hover:text-brand-ink")}>
@@ -148,7 +148,7 @@ interface LoadErrorProps {
 
 function LoadError({ error, retrying, onRetry }: LoadErrorProps) {
   return (
-    <div role="alert" className="rounded-lg bg-[#F6F3FB] p-3">
+    <div role="alert" className="rounded-lg bg-brand-faint p-3">
       <p className="flex items-center gap-2 text-sm font-medium">
         <AlertTriangle className="h-4 w-4 shrink-0 text-red-700" aria-hidden />
         {LOAD_ERROR_TITLE}

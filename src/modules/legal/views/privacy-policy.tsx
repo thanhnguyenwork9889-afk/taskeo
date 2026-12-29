@@ -112,7 +112,7 @@ function CalendarAccess() {
       <List>
         <li>
           <strong>calendar.readonly</strong> (khi bạn kết nối lịch): đọc sự kiện của lịch chính (tiêu đề, thời gian,
-          địa điểm, trạng thái, màu) để hiển thị ở trang Tổng quan và trang Lịch. Sự kiện đọc được không lưu vào cơ sở
+          địa điểm, trạng thái, màu) để hiển thị ở trang Hôm nay và trang Lịch. Sự kiện đọc được không lưu vào cơ sở
           dữ liệu.
         </li>
         <li>
@@ -132,7 +132,7 @@ function GmailAccess() {
       <List>
         <li>
           <strong>gmail.labels</strong> (khi bạn kết nối Gmail ở thẻ Gmail): app chỉ đọc nhãn hộp thư đến để lấy{" "}
-          <strong>số thư chưa đọc</strong> và hiển thị ở trang Tổng quan. App không đọc tiêu đề, người gửi hay nội dung
+          <strong>số thư chưa đọc</strong> và hiển thị ở trang Hôm nay. App không đọc tiêu đề, người gửi hay nội dung
           thư, không gửi, sửa hay xoá thư. Số thư chưa đọc không được lưu vào cơ sở dữ liệu.
         </li>
       </List>

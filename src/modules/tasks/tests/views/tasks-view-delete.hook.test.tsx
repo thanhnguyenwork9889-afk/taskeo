@@ -188,3 +188,39 @@ describe("TasksView · xoá công việc", () => {
     expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
   });
 });
+
+describe("TasksView · bảng và chip không gian", () => {
+  it("mặc định là Kanban, vẫn chuyển được sang danh sách", async () => {
+    stubServer();
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+
+    expect(await screen.findByRole("button", { name: "Kanban" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Danh sách" }));
+    expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+
+  it("chip không gian lọc công việc và báo aria-pressed", async () => {
+    const elsewhere = { ...OTHER, spaceId: "s2" };
+    stubServer({ tasks: [TASK, elsewhere] });
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    const chips = within(await screen.findByRole("group", { name: "Lọc theo không gian" }));
+    expect(chips.getByRole("button", { name: "Tất cả" })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(await chips.findByRole("button", { name: SPACE.name }));
+
+    expect(chips.getByRole("button", { name: SPACE.name })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: TASK.title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: elsewhere.title })).not.toBeInTheDocument();
+  });
+
+  it("lọc trạng thái Xong thì cột Xong tự mở", async () => {
+    stubServer({ tasks: [{ ...TASK, status: "DONE" }] });
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+
+    await userEvent.selectOptions(await screen.findByLabelText("Lọc theo trạng thái"), "DONE");
+
+    expect(await screen.findByRole("button", { name: TASK.title })).toBeInTheDocument();
+  });
+});

@@ -44,7 +44,7 @@ function Toast({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="fixed bottom-24 left-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 rounded-xl border border-[#DED7EE] bg-white px-5 py-4 text-sm shadow-lg md:bottom-6"
+      className="fixed bottom-24 left-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 rounded-xl border border-line-strong bg-white px-5 py-4 text-sm shadow-lg md:bottom-6"
     >
       {message}
     </div>
@@ -82,18 +82,18 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
   return (
     <>
       {menuOpen && (
-        <button type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" />
+        <button type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-ink/30 lg:hidden" />
       )}
       <Sidebar open={menuOpen} onNavigate={closeMenu} />
-      <div className="lg:ml-[264px]">
+      <div className="lg:ml-60">
         <MobileHeader onOpenMenu={() => setMenuOpen(true)} />
         <Topbar onOpenMenu={() => setMenuOpen(true)} />
         <main className="mx-auto max-w-[1500px] px-4 pb-28 pt-5 md:px-8 md:pb-8 md:pt-8">
           <ShellReadyContext value>{children}</ShellReadyContext>
-          <footer className="mt-8 text-xs text-[#777582]">Không gian cho những điều quan trọng.</footer>
+          <footer className="mt-8 text-xs text-muted">Không gian cho những điều quan trọng.</footer>
         </main>
       </div>
-      <MobileNav onNavigate={() => setQuery("")} />
+      <MobileNav onNavigate={closeMenu} />
       {createRequest && <CreateDialog request={createRequest} onClose={onCloseCreate} />}
       {/* Hai lớp chắn cho "chỉ gọi API khi đã mở": mount có điều kiện ở đây, và cờ `open` truyền xuống cổng `searchQueryGates` của hộp thoại. */}
       {searchOpen && (
@@ -173,7 +173,7 @@ export function AppShell({ viewerPromise, workspaceStatePromise = NO_WORKSPACE_S
     <QueryProvider>
       {value ? (
         <UIContext.Provider value={value}>
-          <div className="min-h-screen overflow-x-hidden">
+          <div className="min-h-screen overflow-x-clip">
             <Suspense fallback={pending}>
               <WorkspaceHydration statePromise={workspaceStatePromise}>
                 <WorkspaceGate viewerPromise={viewerPromise} pending={pending}>

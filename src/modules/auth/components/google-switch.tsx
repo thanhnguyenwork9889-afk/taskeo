@@ -88,18 +88,18 @@ function SwitchRow({ row, type, disabled, statusLabel, onClick }: SwitchRowProps
       onClick={onClick}
       className={cx(control, "flex w-full items-center gap-3 px-2 text-left hover:bg-canvas disabled:cursor-wait disabled:opacity-60")}
     >
-      <Icon className={cx("h-4 w-4 shrink-0", checked ? "text-brand" : "text-[#737380]")} aria-hidden />
+      <Icon className={cx("h-4 w-4 shrink-0", checked ? "text-brand" : "text-muted")} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span id={nameId} className="block text-sm font-medium text-[#3F3F4A]">
+        <span id={nameId} className="block text-sm font-medium text-ink">
           {row.name}
         </span>
-        <span id={statusId} className="block text-xs text-[#737380]">{statusLabel ?? row.status}</span>
+        <span id={statusId} className="block text-xs text-muted">{statusLabel ?? row.status}</span>
       </span>
       <span
         aria-hidden
         className={cx(
           "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors",
-          checked ? "bg-brand" : "bg-[#D4D4DC]",
+          checked ? "bg-brand" : "bg-line-strong",
         )}
       >
         <span
@@ -131,7 +131,7 @@ function DisconnectModal({ kind, onClose }: { kind: GoogleSwitchKind; onClose: (
 
   return (
     <Modal title={title} onClose={onClose} initialFocusRef={cancelRef} dismissible={!pending}>
-      <div className="space-y-3 text-sm text-[#55555F]">
+      <div className="space-y-3 text-sm text-muted">
         <p>
           Zest Desk sẽ thu hồi <strong>mọi quyền Google</strong> đã cấp trên tài khoản này ({granted}), trên mọi thiết bị.
         </p>

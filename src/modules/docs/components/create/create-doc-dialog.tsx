@@ -24,7 +24,7 @@ import { usePlacementData } from "../../hooks/create/use-placement-data";
 type DocRequest = Extract<CreateRequest, { kind: "doc" }>;
 
 const TITLE = "Tạo tài liệu mới";
-const cancelClass = cx(control, "border border-[#E5E3ED] px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60");
+const cancelClass = cx(control, "border border-line-strong px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60");
 
 interface DriveCreateDocDialogProps {
   request: DocRequest;

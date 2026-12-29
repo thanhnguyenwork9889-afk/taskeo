@@ -10,9 +10,9 @@ describe("LoginErrorAlert", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("còn phiên (huỷ lúc kết nối thêm quyền): có đường quay lại Tổng quan", () => {
+  it("còn phiên (huỷ lúc kết nối thêm quyền): có đường quay lại Hôm nay", () => {
     render(<LoginErrorAlert message="Câu báo" signedIn />);
 
-    expect(screen.getByRole("link", { name: "Quay lại Tổng quan" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Quay lại Hôm nay" })).toHaveAttribute("href", "/");
   });
 });

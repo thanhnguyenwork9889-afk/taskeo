@@ -77,6 +77,7 @@ describe("TasksView", () => {
       location.search = "";
     });
     renderInShell(<TasksView />);
+    await userEvent.click(await screen.findByRole("button", { name: "Danh sách" }));
     const row = await screen.findByRole("button", { name: "Chốt ngân sách" });
     drawnRows.length = 0;
 
