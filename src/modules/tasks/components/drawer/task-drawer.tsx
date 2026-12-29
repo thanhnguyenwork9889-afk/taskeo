@@ -54,8 +54,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
 
   return (
     <>
-      <aside ref={panel} aria-label="Chi tiết công việc" className={cx(card, "sticky top-5 max-h-[85vh] overflow-y-auto border-[#DDD5ED] shadow-sm")}>
-        <div className="flex items-center justify-between border-b border-[#EEEBF4] px-5 py-2">
+      <aside ref={panel} aria-label="Chi tiết công việc" className={cx(card, "xl:sticky xl:top-5 xl:max-h-[85vh] xl:overflow-y-auto")}>
+        <div className="flex items-center justify-between border-b border-line px-5 py-2">
           <span className="text-sm font-medium text-muted">Chi tiết công việc</span>
           <button type="button" aria-label="Đóng chi tiết" onClick={onClose} className={cx(control, "flex w-11 items-center justify-center")}>
             <X className="h-4 w-4" aria-hidden />
@@ -167,7 +167,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
               <ol className="space-y-4">
                 {log.map((entry) => (
                   <li key={entry.id} className="flex gap-3">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#A38BCF]" />
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-line-strong" />
                     <div>
                       <p className="text-sm leading-5">{entry.message}</p>
                       <p className="mt-1 text-xs text-muted">Bạn · {formatDateTime(entry.createdAt)}</p>
@@ -183,7 +183,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
             <Trash2 className="h-4 w-4" aria-hidden />
             Xoá công việc
           </button>
-          <p className="border-t border-[#EEEBF4] pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
+          <p className="border-t border-line pt-4 text-xs text-muted">Tự động lưu · Nhấn Esc để đóng</p>
         </div>
       </aside>
       {/* Ngoài `aside`: `sticky` tạo stacking context nên hộp thoại bên trong nằm dưới sidebar / thanh đáy. */}
@@ -205,7 +205,7 @@ function LinkedFiles({ task, files, save }: { task: Task; files: WorkspaceFile[]
         Tài liệu liên kết <span className="ml-1 text-xs font-normal text-muted">{linked.length}</span>
       </h3>
       {linked.map((file) => (
-        <div key={file.id} className="flex items-center gap-2 border-b border-[#EEEBF4]">
+        <div key={file.id} className="flex items-center gap-2 border-b border-line">
           <DocIcon kind={file.kind} size="sm" />
           <button type="button" onClick={() => notify("Giai đoạn 3 sẽ mở file thật trên Google Drive.")} className={cx(control, "min-w-0 flex-1 truncate text-left text-sm")}>
             {file.name}

@@ -22,7 +22,7 @@ const EVENT: CalendarEvent = {
   end: "10:00",
   title: "Họp đầu tuần",
   subtitle: "",
-  color: "#7960CE",
+  color: "#2340E0",
 };
 
 afterEach(() => {

@@ -4,12 +4,10 @@ import {
   COMPLETION_HISTORY_DAYS,
   completionsByDay,
   completionsByDayFromDoneIds,
-  completionWindowStart,
-  summarizeTasks,
-  summaryFromCounts,
+  completionWindowStart,
 } from "../../../services/activity/stats";
 
-// Ghim bất biến mà thẻ "Hoạt động của tôi" dựa vào: `completionWindowStart` phải trả đúng ngày đầu cửa sổ mà
+// Ghim bất biến mà thẻ "Đã xong 7 ngày qua" dựa vào: `completionWindowStart` phải trả đúng ngày đầu cửa sổ mà
 // `completionsByDay` vẽ.
 
 const TODAY = "2026-12-01";
@@ -67,26 +65,3 @@ describe("completionsByDayFromDoneIds", () => {
     expect(history.every((d) => d.count === 0)).toBe(true);
   });
 });
-
-describe("summaryFromCounts", () => {
-  it("thêm phần trăm làm tròn, giữ nguyên các số đếm và không mang trường lạ", () => {
-    const summary = summaryFromCounts({ total: 3, done: 1, todo: 1, inProgress: 1, overdue: 1, recentDoneTaskIds: ["x"] } as never);
-    expect(summary).toEqual({ total: 3, done: 1, todo: 1, inProgress: 1, overdue: 1, percent: 33 });
-  });
-
-  it("không có công việc → 0%, không chia cho 0", () => {
-    expect(summaryFromCounts({ total: 0, done: 0, todo: 0, inProgress: 0, overdue: 0 }).percent).toBe(0);
-  });
-
-  it("khớp summarizeTasks trên cùng dữ liệu", () => {
-    const tasks = [
-      { status: "DONE", dueDate: "2026-11-01" },
-      { status: "TODO", dueDate: "2026-11-30" },
-      { status: "IN_PROGRESS", dueDate: null },
-    ] as Task[];
-    expect(summarizeTasks(tasks, TODAY)).toEqual(
-      summaryFromCounts({ total: 3, done: 1, todo: 1, inProgress: 1, overdue: 1 }),
-    );
-  });
-});
-

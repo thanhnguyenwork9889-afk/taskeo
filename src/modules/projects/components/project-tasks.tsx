@@ -29,7 +29,7 @@ export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task
 
   return (
     <section className={cx(card, "overflow-hidden")}>
-      <div className="flex items-center justify-between border-b border-[#EDE9F3] px-5 py-5">
+      <div className="flex items-center justify-between border-b border-line px-5 py-5">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <ListChecks className="h-5 w-5 text-brand" aria-hidden />
           Công việc dự án
@@ -41,7 +41,7 @@ export function ProjectTasks({ project, tasks }: { project: Project; tasks: Task
         const open = !collapsed.includes(status);
         const error = quickAdd.error(status);
         return (
-          <div key={status} className="border-b border-[#EDE9F3] last:border-0">
+          <div key={status} className="border-b border-line last:border-0">
             <button
               type="button"
               aria-expanded={open}

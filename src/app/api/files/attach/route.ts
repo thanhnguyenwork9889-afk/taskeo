@@ -21,7 +21,7 @@ import {
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
 const INVALID_TARGET_MESSAGE =
-  "File này không mở được bằng Taskeo hoặc không phải Google Docs / Sheets / Slides";
+  "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets / Slides";
 const ALREADY_ATTACHED_MESSAGE = "File này đã được gắn vào đây rồi";
 const DRIVE_ATTACH_ERROR_MESSAGE =
   "Không gắn được file từ Google Drive. File có thể đã được gắn — hãy xem Tài liệu gần đây trước khi thử lại.";

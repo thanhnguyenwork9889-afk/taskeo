@@ -41,7 +41,7 @@ function DayNumber({ cell }: { cell: CalendarCell }) {
       className={cx(
         "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs tabular-nums",
         cell.isToday && "bg-brand font-semibold text-white",
-        !cell.isToday && (cell.inCurrentMonth ? "font-medium" : "text-muted/70"),
+        !cell.isToday && (cell.inCurrentMonth ? "font-medium" : "text-muted"),
       )}
     >
       {dayNumber(cell.date)}
@@ -55,7 +55,7 @@ export function DayCell({ cell, dayEvents, size = "month" }: DayCellProps) {
   const hidden = dayEvents.hiddenCount;
   return (
     <div
-      className={cx("flex min-w-0 flex-col gap-1 p-1 sm:p-1.5", CELL_MIN_HEIGHT[size], outside ? "bg-brand-faint" : "bg-white")}
+      className={cx("flex min-w-0 flex-col gap-1 p-1 sm:p-1.5", CELL_MIN_HEIGHT[size], cell.isToday ? "bg-accent-soft" : outside ? "bg-brand-faint" : "bg-white")}
     >
       <DayNumber cell={cell} />
       {dayEvents.events.length === 0 ? null : (

@@ -85,16 +85,8 @@ async function fetchList<T>(url: string, schema: z.ZodType<T[]>, signal?: AbortS
   return withRequestTimeout(send, { timeoutMs: API_READ_TIMEOUT_MS, message: API_READ_TIMEOUT_MESSAGE, signal });
 }
 
-/**
- * Số liệu công việc: số nguyên không âm, id là chuỗi không rỗng (`recentDoneTaskIds` tối đa trần hoạt động).
- */
-const count = z.number().int().min(0);
+/** Số liệu công việc: id là chuỗi không rỗng, tối đa trần hoạt động. */
 const taskStatsSchema: z.ZodType<TaskStats> = z.object({
-  total: count,
-  done: count,
-  todo: count,
-  inProgress: count,
-  overdue: count,
   recentDoneTaskIds: z.array(z.string().min(1)).max(ACTIVITY_LIST_MAX),
 });
 
@@ -104,18 +96,16 @@ const taskStatsSchema: z.ZodType<TaskStats> = z.object({
 const activityListSchema = activitySchema.array();
 
 interface TaskStatsParams {
-  /** Hôm nay của thiết bị (`YYYY-MM-DD`): server tính `overdue` theo ngày này. */
-  today: string;
   /** Đầu cửa sổ biểu đồ (ISO có múi giờ): server trả `recentDoneTaskIds` từ mốc này. */
   from: string;
 }
 
-/** URL `GET /api/tasks/stats?today=&from=`; `from` được encode (`+` của `±hh:mm` thành `%2B`). */
-export function taskStatsUrl({ today, from }: TaskStatsParams): string {
-  return `${TASK_STATS_PATH}?${new URLSearchParams({ today, from }).toString()}`;
+/** URL `GET /api/tasks/stats?from=`; `from` được encode (`+` của `±hh:mm` thành `%2B`). */
+export function taskStatsUrl({ from }: TaskStatsParams): string {
+  return `${TASK_STATS_PATH}?${new URLSearchParams({ from }).toString()}`;
 }
 
-/** Tải số liệu công việc (`GET /api/tasks/stats`): server đã đếm sẵn, không tải từng công việc. */
+/** Tải số liệu công việc (`GET /api/tasks/stats`): server đã lọc sẵn, không tải từng công việc. */
 export async function fetchTaskStats(params: TaskStatsParams, signal?: AbortSignal): Promise<TaskStats> {
   const send = async (requestSignal: AbortSignal): Promise<TaskStats> => {
     const response = await fetch(taskStatsUrl(params), { signal: requestSignal, headers: { Accept: "application/json" } });

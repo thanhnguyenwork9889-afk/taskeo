@@ -2,7 +2,7 @@ import { CALENDAR_TODAY_QUERY_KEY } from "@/shared/constants/query-keys";
 import type { CalendarDayEvent, ISODate } from "@/shared/types";
 import { fetchTodayEvents, shouldRetryTodayCalendar } from "./today-calendar-api";
 
-// Tuỳ chọn TanStack Query cho thẻ "Lịch làm việc hôm nay".
+// Tuỳ chọn TanStack Query cho thẻ "Lịch hôm nay".
 
 /** Lịch hôm nay ít đổi trong một lượt xem; 5 phút để không gọi lại mỗi lần đổi trang. */
 export const TODAY_CALENDAR_STALE_TIME_MS = 5 * 60_000;

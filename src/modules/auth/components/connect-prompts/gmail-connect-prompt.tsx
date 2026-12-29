@@ -10,7 +10,7 @@ import { currentLocation } from "@/shared/utils/google/google-status";
 // Lời mời cấp quyền Gmail, cùng khuôn `CalendarConnectPrompt`: khác scope, khác server action.
 
 const DEFAULT_TITLE = "Kết nối Gmail để xem số thư chưa đọc";
-const DEFAULT_DESCRIPTION = "Taskeo chỉ đọc số thư chưa đọc của hộp thư đến (gmail.labels), không đọc tiêu đề hay nội dung thư.";
+const DEFAULT_DESCRIPTION = "Zest Desk chỉ đọc số thư chưa đọc của hộp thư đến (gmail.labels), không đọc tiêu đề hay nội dung thư.";
 
 /** Lời mời cấp quyền Gmail; submit `connectGoogleGmail` rồi quay lại đúng trang hiện tại. */
 export function GmailConnectPrompt() {

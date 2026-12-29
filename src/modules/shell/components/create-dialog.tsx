@@ -18,7 +18,7 @@ import {
   useWorkspaceCapabilities,
   actionErrorPlacement,
 } from "@/modules/workspace";
-import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
+import { cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { createdHref, createPlanFor, type CreateFormValues, type CreatePlan } from "../services/create-plan";
 import { DriveAttachDocDialog, DriveCreateDocDialog, DocKindField } from "@/modules/docs";
 
@@ -221,7 +221,7 @@ function StoreCreateForm({ request, submission, onClose }: StoreCreateFormProps)
       <KindFields kind={request.kind} form={form} spaces={spaces} projects={projects} onSpaceChange={changeSpace} />
       {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
       {error?.field === "form" && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-overdue">
           {error.message}
         </p>
       )}
@@ -290,7 +290,7 @@ function TitleField({ kind, value, onChange, error }: TitleFieldProps) {
         />
       </label>
       {error && (
-        <p id="create-title-error" role="alert" className="mt-1.5 text-sm text-red-700">
+        <p id="create-title-error" role="alert" className="mt-1.5 text-sm text-overdue">
           {error}
         </p>
       )}
@@ -403,7 +403,7 @@ function PlacementFields({ spaces, projects, spaceId, projectId, showProjectPick
 function DialogActions({ onCancel, pending }: { onCancel: () => void; pending: boolean }) {
   return (
     <div className="flex justify-end gap-3">
-      <button type="button" onClick={onCancel} disabled={pending} className={cx(control, "border border-[#E5E3ED] px-4 text-sm disabled:opacity-40")}>
+      <button type="button" onClick={onCancel} disabled={pending} className={cx(secondaryButton, "disabled:opacity-40")}>
         Hủy
       </button>
       <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>

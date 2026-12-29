@@ -38,7 +38,7 @@ export const STATUS_STYLE: Record<TaskStatus, string> = {
   DONE: "bg-emerald-50 text-emerald-700",
 };
 
-export const OVERDUE_STYLE = "bg-red-50 text-red-700";
+export const OVERDUE_STYLE = "bg-red-50 text-overdue";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   LOW: "Thấp",
@@ -62,7 +62,7 @@ export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
 };
 
 export const PROJECT_STATUS_STYLE: Record<ProjectStatus, { badge: string; accent: string }> = {
-  ACTIVE: { badge: "bg-blue-50 text-blue-700", accent: "#7960CE" },
+  ACTIVE: { badge: "bg-blue-50 text-blue-700", accent: "#2340E0" },
   ON_HOLD: { badge: "bg-amber-50 text-amber-800", accent: "#BC8A30" },
   DONE: { badge: "bg-emerald-50 text-emerald-700", accent: "#3B9470" },
   ARCHIVED: { badge: "bg-slate-100 text-slate-600", accent: "#64748B" },
@@ -77,7 +77,7 @@ export const DOC_KIND_LABEL: Record<DocKind, string> = {
 export const ATTACHED_LABEL = "Đã gắn";
 /** Câu báo sau khi bỏ gắn file Drive khỏi công việc: "Đã bỏ gắn “tên”". */
 export const DETACHED_LABEL = "Đã bỏ gắn";
-export const ATTACHED_TITLE = "Lối tắt tới file gốc trên Drive, được gắn vào thư mục Taskeo";
+export const ATTACHED_TITLE = "Lối tắt tới file gốc trên Drive, được gắn vào thư mục của Zest Desk";
 
 /** Nút gỡ lối tắt khỏi thư mục không gian / dự án; lối tắt vào thùng rác Drive, file gốc không đổi. */
 export const UNLINK_LABEL = "Bỏ gắn";
@@ -219,29 +219,29 @@ export function tintForColor(color: string): string {
  */
 export const DRIVE_NOTICE_LABEL = {
   wrongAccount: "Bạn đã chọn tài khoản Google khác với tài khoản đang đăng nhập. Hãy chọn đúng tài khoản.",
-  disconnected: "Đã thu hồi quyền Google của Taskeo.",
+  disconnected: "Đã thu hồi quyền Google của Zest Desk.",
   disconnectFailed: "Không thu hồi được quyền Google. Hãy thử lại.",
   disconnectedLocal:
-    "Đã xoá kết nối Google khỏi Taskeo, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Taskeo ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
+    "Đã xoá kết nối Google khỏi Zest Desk, nhưng quyền ở Google vẫn còn. Hãy gỡ quyền Zest Desk ở trang Tài khoản Google (Bảo mật → Ứng dụng bên thứ ba).",
 } as const;
 
 /** Câu báo ở /login khi lượt đăng nhập Google không thành (`modules/auth/services/login-error.ts`). */
 export const LOGIN_ERROR_LABEL = {
   cancelled: "Chưa đăng nhập được: bạn đã huỷ ở Google hoặc Google báo lỗi. Hãy thử lại khi sẵn sàng.",
   denied: "Không đăng nhập được bằng tài khoản Google này. Hãy thử lại hoặc chọn tài khoản khác.",
-  notLinked: "Tài khoản Google này đã gắn với một người dùng khác của Taskeo. Hãy chọn tài khoản khác.",
+  notLinked: "Tài khoản Google này đã gắn với một người dùng khác của Zest Desk. Hãy chọn tài khoản khác.",
   generic: "Đăng nhập không thành công. Hãy thử lại sau giây lát.",
 } as const;
 
 /**
- * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Taskeo" do `title.template`
+ * Tiêu đề tab (`<title>`) của các trang không tự dựng tiêu đề từ tham số; đuôi "· Zest Desk" do `title.template`
  * của root layout thêm.
  */
 /** Tên mục "không lọc theo loại" của trang /docs: nhãn ở sidebar và tiêu đề tab. */
-export const DOCS_LIBRARY_LABEL = "Kho lưu trữ";
+export const DOCS_LIBRARY_LABEL = "Tài liệu";
 
 export const PAGE_TITLE = {
-  overview: "Tổng quan",
+  overview: "Hôm nay",
   tasks: "Công việc",
   spaces: "Không gian",
   space: "Không gian",

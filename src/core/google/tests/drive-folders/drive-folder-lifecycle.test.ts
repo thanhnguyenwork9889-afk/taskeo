@@ -129,7 +129,7 @@ describe("renameDriveFolder", () => {
 });
 
 describe("detachDriveFolder", () => {
-  it("đổi tên có hậu tố, gỡ 3 khoá appProperties Taskeo (null), không gửi trashed", async () => {
+  it("đổi tên có hậu tố, gỡ 3 khoá appProperties Zest Desk (null), không gửi trashed", async () => {
     const { drive, update } = fakeDrive();
     const { deps } = fakeDeps(drive);
 

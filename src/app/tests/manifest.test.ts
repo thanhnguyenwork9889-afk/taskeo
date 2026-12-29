@@ -26,18 +26,18 @@ describe("manifest", () => {
     expect(m.description).toBeTruthy();
   });
 
-  it("tên theo môi trường: production là Taskeo, development có nhãn Dev (cài song song phân biệt được)", () => {
+  it("tên theo môi trường: production là Zest Desk, development có nhãn Dev (cài song song phân biệt được)", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
-    expect(manifest().name).toBe("Taskeo");
+    expect(manifest().name).toBe("Zest Desk");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "development");
-    expect(manifest().name).toBe("Taskeo · Dev");
+    expect(manifest().name).toBe("Zest Desk · Dev");
   });
 
-  it("màu chủ đạo và màu nền khớp --color-brand / --color-brand-faint của giao diện", () => {
+  it("màu chủ đạo và màu nền khớp --color-canvas / --color-brand-faint của giao diện", () => {
     const m = manifest();
     expect(m.theme_color).toBe(PWA_THEME_COLOR);
     expect(m.background_color).toBe(PWA_BACKGROUND_COLOR);
-    expect(GLOBALS_CSS).toMatch(new RegExp(`--color-brand:\\s*${PWA_THEME_COLOR}`, "i"));
+    expect(GLOBALS_CSS).toMatch(new RegExp(`--color-canvas:\\s*${PWA_THEME_COLOR}`, "i"));
     expect(GLOBALS_CSS).toMatch(new RegExp(`--color-brand-faint:\\s*${PWA_BACKGROUND_COLOR}`, "i"));
   });
 

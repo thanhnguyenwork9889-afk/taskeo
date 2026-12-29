@@ -7,7 +7,7 @@ import { APP_NAME } from "@/core/app";
 
 import { DRIVE_FOLDER_MIME, rootFolderQuery } from "../drive-query";
 
-/** appProperties Taskeo gắn lên thư mục Drive do app tạo. */
+/** appProperties Zest Desk gắn lên thư mục Drive do app tạo. */
 type TaskeoAppProperties =
   | { taskeoRole: "root" }
   | { taskeoRole: "space"; taskeoSpaceId: string }
@@ -19,7 +19,7 @@ type TaskeoAppPropertyKey = TaskeoAppProperties extends infer Variant
     : never
   : never;
 
-/** `appProperties` để xoá mọi khoá Taskeo trên một thư mục (Drive v3 xoá khoá khi đặt `null`). */
+/** `appProperties` để xoá mọi khoá Zest Desk trên một thư mục (Drive v3 xoá khoá khi đặt `null`). */
 export function clearedTaskeoAppProperties(): drive_v3.Schema$File["appProperties"] {
   const cleared: Record<TaskeoAppPropertyKey, null> = { taskeoRole: null, taskeoSpaceId: null, taskeoProjectId: null };
   return cleared as unknown as drive_v3.Schema$File["appProperties"];
@@ -93,7 +93,7 @@ export async function createFolder(
   return id;
 }
 
-/** Trả id thư mục gốc "Taskeo" của app; chưa có thì tạo ở My Drive. */
+/** Trả id thư mục gốc của Zest Desk; chưa có thì tạo ở My Drive. */
 export async function ensureRootFolder(
   drive: DriveFilesClient,
   { signal }: DriveRequestOptions = {},

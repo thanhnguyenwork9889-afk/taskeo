@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCS_LIBRARY_LABEL } from "../labels";
+import { DOCS_LIBRARY_LABEL, PAGE_TITLE } from "../labels";
 import { isNavActive, NAV_ITEMS } from "../navigation";
 
 const item = (href: string) => {
@@ -9,24 +9,29 @@ const item = (href: string) => {
 };
 
 describe("NAV_ITEMS", () => {
-  it("mục không lọc của /docs dùng nhãn trong labels.ts", () => {
+  it("đúng 4 mục theo thứ tự", () => {
+    expect(NAV_ITEMS.map((nav) => [nav.label, nav.href])).toEqual([
+      ["Hôm nay", "/"],
+      ["Công việc", "/tasks"],
+      ["Lịch", "/calendar"],
+      ["Tài liệu", "/docs"],
+    ]);
+  });
+
+  it("nhãn lấy từ labels.ts", () => {
+    expect(item("/").label).toBe(PAGE_TITLE.overview);
     expect(item("/docs").label).toBe(DOCS_LIBRARY_LABEL);
   });
 });
 
 describe("isNavActive", () => {
-  it("/docs không lọc → chỉ mục Kho lưu trữ sáng", () => {
-    expect(isNavActive(item("/docs"), "/docs", null)).toBe(true);
-    expect(isNavActive(item("/docs?type=doc"), "/docs", null)).toBe(false);
+  it("chỉ so pathname: /docs?type=sheet vẫn sáng Tài liệu", () => {
+    // `?type=` không nằm trong pathname nên trang đã lọc vẫn là /docs.
+    expect(isNavActive(item("/docs"), "/docs")).toBe(true);
   });
 
-  it.each(["doc", "sheet", "slide"])("/docs?type=%s → chỉ mục loại đó sáng", (type) => {
-    expect(isNavActive(item(`/docs?type=${type}`), "/docs", type)).toBe(true);
-    expect(isNavActive(item("/docs"), "/docs", type)).toBe(false);
-  });
-
-  it("trang khác /docs không sáng mục /docs", () => {
-    expect(isNavActive(item("/docs"), "/tasks", null)).toBe(false);
-    expect(isNavActive(item("/tasks"), "/tasks", null)).toBe(true);
+  it("chỉ sáng mục đúng trang", () => {
+    expect(NAV_ITEMS.filter((nav) => isNavActive(nav, "/tasks"))).toEqual([item("/tasks")]);
+    expect(NAV_ITEMS.filter((nav) => isNavActive(nav, "/spaces/s1"))).toEqual([]);
   });
 });

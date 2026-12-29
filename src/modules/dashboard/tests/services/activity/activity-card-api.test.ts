@@ -105,20 +105,13 @@ describe("ActivityCardRequestError", () => {
   });
 });
 
-const STATS: TaskStats = {
-  total: 12,
-  done: 5,
-  todo: 4,
-  inProgress: 3,
-  overdue: 2,
-  recentDoneTaskIds: ["t2", "t9"],
-};
-const STATS_PARAMS = { today: "2026-12-01", from: "2026-11-24T17:00:00.000Z" };
+const STATS: TaskStats = { recentDoneTaskIds: ["t2", "t9"] };
+const STATS_PARAMS = { from: "2026-11-24T17:00:00.000Z" };
 
 describe("taskStatsUrl", () => {
-  it("dựng /api/tasks/stats?today=&from= và encode `+` của múi giờ", () => {
-    expect(taskStatsUrl(STATS_PARAMS)).toBe("/api/tasks/stats?today=2026-12-01&from=2026-11-24T17%3A00%3A00.000Z");
-    expect(taskStatsUrl({ today: "2026-12-01", from: "2026-12-01T00:00:00+07:00" })).toContain("%2B07%3A00");
+  it("dựng /api/tasks/stats?from= và encode `+` của múi giờ", () => {
+    expect(taskStatsUrl(STATS_PARAMS)).toBe("/api/tasks/stats?from=2026-11-24T17%3A00%3A00.000Z");
+    expect(taskStatsUrl({ from: "2026-12-01T00:00:00+07:00" })).toContain("%2B07%3A00");
   });
 });
 
@@ -133,10 +126,14 @@ describe("fetchTaskStats", () => {
     );
   });
 
-  it("200 với mọi số 0 và không có việc hoàn thành gần đây → vẫn hợp lệ", async () => {
-    const empty = { total: 0, done: 0, todo: 0, inProgress: 0, overdue: 0, recentDoneTaskIds: [] };
-    stubFetch(jsonResponse({ data: empty, error: null }));
-    await expect(fetchTaskStats(STATS_PARAMS)).resolves.toEqual(empty);
+  it("200 không có việc hoàn thành gần đây → vẫn hợp lệ", async () => {
+    stubFetch(jsonResponse({ data: { recentDoneTaskIds: [] }, error: null }));
+    await expect(fetchTaskStats(STATS_PARAMS)).resolves.toEqual({ recentDoneTaskIds: [] });
+  });
+
+  it("server cũ còn trả thêm số đếm → bỏ qua", async () => {
+    stubFetch(jsonResponse({ data: { ...STATS, total: 1, overdue: 0 }, error: null }));
+    await expect(fetchTaskStats(STATS_PARAMS)).resolves.toEqual(STATS);
   });
 
   it.each([
@@ -145,10 +142,7 @@ describe("fetchTaskStats", () => {
     ["data null", { data: null, error: null }],
     ["thiếu data", { error: null }],
     ["data là mảng (route cũ /api/tasks)", { data: [], error: null }],
-    ["thiếu total", { data: { ...STATS, total: undefined }, error: null }],
-    ["số âm", { data: { ...STATS, overdue: -1 }, error: null }],
-    ["số thập phân", { data: { ...STATS, done: 1.5 }, error: null }],
-    ["số là chuỗi", { data: { ...STATS, todo: "4" }, error: null }],
+    ["thiếu recentDoneTaskIds", { data: {}, error: null }],
     ["recentDoneTaskIds không phải mảng", { data: { ...STATS, recentDoneTaskIds: "t1" }, error: null }],
     ["recentDoneTaskIds chứa số", { data: { ...STATS, recentDoneTaskIds: [1] }, error: null }],
     ["recentDoneTaskIds chứa chuỗi rỗng", { data: { ...STATS, recentDoneTaskIds: [""] }, error: null }],

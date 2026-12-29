@@ -7,7 +7,6 @@ import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-co
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { DOC_KIND_LABEL } from "@/shared/constants/labels";
 import type { DocKind } from "@/shared/types";
-import { APP_NAME } from "@/core/app";
 import { indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, cx, primaryButton } from "@/shared/components/ui/styles";
@@ -16,9 +15,10 @@ import { docsPageTitle, parseDocKindParam } from "../services/files/docs-params"
 import { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton, LoadMoreFiles } from "../components/files/drive-files-states";
 import { driveFileSubtitle } from "../services/files/drive-files-state";
 import { FileRow } from "../components/files/file-row";
+import { DocKindFilter } from "../components/files/doc-kind-filter";
 import { useDriveFilePages } from "../hooks/files/use-drive-files";
 
-/** Cỡ một trang file Drive của Kho lưu trữ (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
+/** Cỡ một trang file Drive của trang Tài liệu (giới hạn trên của API); trang kế tiếp tải bằng nút "Tải thêm". */
 const DOCS_LIMIT = 100;
 const SKELETON_ROWS = 5;
 const listCard = cx(card, "px-5 pb-3 pt-2");
@@ -34,8 +34,7 @@ export function DocsView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs text-muted">{APP_NAME} / {title}</p>
-          <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-[32px] font-bold tracking-tight">{title}</h1>
           <p className="mt-2 text-sm text-muted">Tài liệu Google của bạn, mới sửa gần nhất xếp trước.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -46,6 +45,7 @@ export function DocsView() {
           </button>
         </div>
       </div>
+      <DocKindFilter active={kind} />
       <Suspense fallback={<section className={listCard}><DriveFilesSkeleton rows={SKELETON_ROWS} /></section>}>
         <DocsBody kind={kind} onCreate={create} />
       </Suspense>
@@ -61,7 +61,7 @@ function DocsBody({ kind, onCreate }: { kind: DocKind | null; onCreate: () => vo
       <p className="text-xs text-muted">
         {isDemo
           ? "Chế độ demo: tài liệu mẫu lưu trong trình duyệt này, chưa nối với Google Drive."
-          : "Tài liệu thật trong các thư mục Drive của Taskeo. Với quyền drive.file, Taskeo chỉ thấy file do Taskeo tạo hoặc bạn gắn qua Taskeo; file tạo trực tiếp trên Drive cần gắn bằng “Gắn file từ Drive” mới hiện ở đây."}
+          : "Tài liệu thật trong các thư mục Drive của Zest Desk. Với quyền drive.file, Zest Desk chỉ thấy file do Zest Desk tạo hoặc bạn gắn qua Zest Desk; file tạo trực tiếp trên Drive cần gắn bằng “Gắn file từ Drive” mới hiện ở đây."}
       </p>
     </>
   );
@@ -98,7 +98,7 @@ function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () =
   );
 }
 
-/** Chế độ configured: file thật trong thư mục Drive của Taskeo, lọc loại qua `?type=`. */
+/** Chế độ configured: file thật trong thư mục Drive của Zest Desk, lọc loại qua `?type=`. */
 function DriveDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () => void }) {
   const { query } = useUI();
   const pages = useDriveFilePages({ kind: kind ?? undefined, limit: DOCS_LIMIT }, query);
@@ -139,7 +139,7 @@ function DriveDocsEmpty({ kind, searching, onCreate }: { kind: DocKind | null; s
     <EmptyState
       icon={FileText}
       title={none}
-      description="Tạo tài liệu đầu tiên ngay trong Taskeo, hoặc gắn file có sẵn bằng nút “Gắn file từ Drive”. Taskeo chỉ thấy file do Taskeo tạo hoặc bạn gắn qua Taskeo."
+      description="Tạo tài liệu đầu tiên ngay trong Zest Desk, hoặc gắn file có sẵn bằng nút “Gắn file từ Drive”. Zest Desk chỉ thấy file do Zest Desk tạo hoặc bạn gắn qua Zest Desk."
       actionLabel="Tạo tài liệu"
       onAction={onCreate}
     />

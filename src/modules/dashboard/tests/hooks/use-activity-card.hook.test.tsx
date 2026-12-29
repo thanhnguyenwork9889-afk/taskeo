@@ -37,7 +37,7 @@ function stubFetch(activities: (url: string) => Promise<Activity[]>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/tasks/stats")) {
-      return json({ data: { total: 0, done: 0, todo: 0, inProgress: 0, overdue: 0, recentDoneTaskIds: [] }, error: null });
+      return json({ data: { recentDoneTaskIds: [] }, error: null });
     }
     if (url.startsWith("/api/activities")) {
       try {
@@ -143,11 +143,11 @@ describe("useActivityCard · from theo today", () => {
     view.rerender(NEXT_DAY);
     await waitFor(() => expect(server.activityUrls()).toEqual([expectedActivitiesUrl(TODAY), expectedActivitiesUrl(NEXT_DAY)]));
     expect(probeText()).toBe("ready:a1");
-    // Số liệu công việc (server tính `overdue` theo `today`) cũng tải lại theo ngày mới; không bao giờ tải cả
+    // Số liệu công việc (`from` theo ngày) cũng tải lại theo ngày mới; không bao giờ tải cả
     // danh sách.
     await waitFor(() => expect(server.statsUrls()).toHaveLength(2));
-    expect(server.statsUrls()[0]).toContain(`today=${TODAY}`);
-    expect(server.statsUrls()[1]).toContain(`today=${NEXT_DAY}`);
+    expect(server.statsUrls()[0]).toContain(encodeURIComponent(activityWindowFrom(TODAY)));
+    expect(server.statsUrls()[1]).toContain(encodeURIComponent(activityWindowFrom(NEXT_DAY)));
     expect(server.tasksListCalls()).toBe(0);
 
     await act(async () => resolveNext([activity("a2")]));

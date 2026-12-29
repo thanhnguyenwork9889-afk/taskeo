@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { appTitle, getAppEnv } from "@/core/app";
 import { PWA_ICON_PATHS, PWA_THEME_COLOR } from "@/shared/constants/pwa";
-import { inter } from "./fonts";
+import { beVietnam } from "./fonts";
 import "./globals.css";
 
 const APP_TITLE = appTitle(getAppEnv());
@@ -21,7 +21,7 @@ export const viewport: Viewport = { themeColor: PWA_THEME_COLOR };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${inter.variable} h-full antialiased`}>
+    <html lang="vi" className={`${beVietnam.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">{children}</body>
     </html>
   );

@@ -231,19 +231,15 @@ export const listActivitiesQuerySchema = z.object({
 /** Danh sách key query mà `GET /api/activities` đọc. */
 export const LIST_ACTIVITIES_QUERY_KEYS = ["limit", "from"] as const;
 
-/**
- * Query của `GET /api/tasks/stats`. Cả hai tham số bắt buộc: `today` (`YYYY-MM-DD` có thật, cùng luật hạn dự
- * án) để tính quá hạn theo ngày của thiết bị, `from` (ISO 8601 có múi giờ) là đầu cửa sổ biểu đồ.
- */
+/** Query của `GET /api/tasks/stats`: `from` (bắt buộc, ISO 8601 có múi giờ) là đầu cửa sổ biểu đồ. */
 export const taskStatsQuerySchema = z.object({
-  today: calendarDateSchema,
   from: z.iso
     .datetime({ offset: true, message: "from phải là mốc thời gian ISO 8601 có múi giờ" })
     .transform((value) => new Date(value)),
 });
 
 /** Danh sách key query mà `GET /api/tasks/stats` đọc. */
-export const TASK_STATS_QUERY_KEYS = ["today", "from"] as const;
+export const TASK_STATS_QUERY_KEYS = ["from"] as const;
 
 /** Số file mặc định / tối đa mà `GET /api/files` trả. */
 export const FILE_LIST_DEFAULT = 20;

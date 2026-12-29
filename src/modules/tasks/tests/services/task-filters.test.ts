@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState } from "@/modules/workspace/services/seed";
-import { completionsByDay, summarizeTasks } from "@/modules/dashboard/services/activity/stats";
+import { completionsByDay } from "@/modules/dashboard/services/activity/stats";
 import { EMPTY_FILTERS, filterTasks } from "../../services/task-filters";
 import { driveUrlSchema } from "@/shared/schemas";
 import { toggleTaskDone } from "@/modules/workspace/services/workspace-actions";
@@ -49,11 +49,6 @@ describe("stats", () => {
     expect(completionsByDay(next.activities, next.tasks, TODAY).at(-1)?.count).toBe(7);
     next = toggleTaskDone(next, "t-2", NOW);
     expect(completionsByDay(next.activities, next.tasks, TODAY).at(-1)?.count).toBe(8);
-  });
-
-  it("summarizes task progress", () => {
-    const summary = summarizeTasks(state.tasks, TODAY);
-    expect(summary).toMatchObject({ total: 15, done: 7, overdue: 1, percent: 47 });
   });
 });
 

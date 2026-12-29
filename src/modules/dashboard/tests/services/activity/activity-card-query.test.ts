@@ -14,11 +14,10 @@ import {
   type TaskStatsQueryInput,
 } from "../../../services/activity/activity-card-query";
 
-const TODAY = "2026-12-03";
 const FROM = "2026-12-02T17:00:00.000Z";
 const FROM_NEXT_DAY = "2026-12-03T17:00:00.000Z";
 const FROM_ENCODED = "2026-12-02T17%3A00%3A00.000Z";
-const STATS_BASE: TaskStatsQueryInput = { isDemo: false, today: TODAY, from: FROM };
+const STATS_BASE: TaskStatsQueryInput = { isDemo: false, from: FROM };
 const ACTIVITIES_BASE: ActivitiesQueryInput = { isDemo: false, limit: ACTIVITY_CARD_ACTIVITY_LIMIT, from: FROM };
 
 function flattenKey(key: readonly unknown[]): string {
@@ -67,17 +66,17 @@ describe("taskStatsQueryOptions", () => {
     expect(taskStatsQueryOptions(STATS_BASE).enabled).toBe(true);
   });
 
-  it("queryKey dưới tiền tố api-tasks (để invalidate theo tiền tố vẫn trúng) và chứa today + from", () => {
+  it("queryKey dưới tiền tố api-tasks (để invalidate theo tiền tố vẫn trúng) và chứa from", () => {
     const { queryKey } = taskStatsQueryOptions(STATS_BASE);
-    expect(queryKey).toEqual(["api-tasks", "stats", { today: TODAY, from: FROM }]);
+    expect(queryKey).toEqual(["api-tasks", "stats", { from: FROM }]);
     expect(API_TASKS_QUERY_KEY).toEqual(["api-tasks"]);
     expect(queryKey.slice(0, API_TASKS_QUERY_KEY.length)).toEqual([...API_TASKS_QUERY_KEY]);
     expect(taskStatsQueryKey({ a: 1 })).toEqual(["api-tasks", "stats", { a: 1 }]);
   });
 
-  it("sang ngày mới → key khác (server tính lại overdue), cùng tiền tố", () => {
+  it("sang ngày mới → key khác (cửa sổ biểu đồ dời đi), cùng tiền tố", () => {
     const today = taskStatsQueryOptions(STATS_BASE).queryKey;
-    const tomorrow = taskStatsQueryOptions({ ...STATS_BASE, today: "2026-12-04", from: FROM_NEXT_DAY }).queryKey;
+    const tomorrow = taskStatsQueryOptions({ ...STATS_BASE, from: FROM_NEXT_DAY }).queryKey;
     expect(tomorrow).not.toEqual(today);
     expect(tomorrow.slice(0, 2)).toEqual(["api-tasks", "stats"]);
   });
@@ -90,15 +89,15 @@ describe("taskStatsQueryOptions", () => {
     expect(options.placeholderData).toBe(keepPreviousData);
   });
 
-  it("queryFn gọi /api/tasks/stats với today + from và truyền signal của TanStack", async () => {
-    const stats = { total: 1, done: 0, todo: 1, inProgress: 0, overdue: 0, recentDoneTaskIds: [] };
+  it("queryFn gọi /api/tasks/stats với from và truyền signal của TanStack", async () => {
+    const stats = { recentDoneTaskIds: [] };
     const fake = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: stats, error: null }), { status: 200 }));
     vi.stubGlobal("fetch", fake);
     const controller = new AbortController();
     const { queryFn } = taskStatsQueryOptions(STATS_BASE);
     await expect(queryFn({ signal: controller.signal })).resolves.toEqual(stats);
     expect(fake).toHaveBeenCalledWith(
-      `/api/tasks/stats?today=${TODAY}&from=${FROM_ENCODED}`,
+      `/api/tasks/stats?from=${FROM_ENCODED}`,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     const sent = fake.mock.calls[0]?.[1]?.signal;

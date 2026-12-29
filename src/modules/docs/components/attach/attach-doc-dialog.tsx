@@ -28,7 +28,7 @@ import type { NamedOption, Project } from "@/shared/types";
 type AttachRequest = Extract<CreateRequest, { kind: "attach" }>;
 
 const TITLE = "Gắn file từ Drive";
-const cancelClass = cx(control, "border border-[#E5E3ED] px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60");
+const cancelClass = cx(control, "border border-line-strong px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60");
 
 interface DriveAttachDocDialogProps {
   request: AttachRequest;
@@ -72,7 +72,7 @@ function DialogStatus({ state, onClose }: DialogStatusProps) {
     return (
       <DriveConnectPrompt
         title="Kết nối Google Drive để gắn file"
-        description="Taskeo cần quyền Google Drive để tạo lối tắt tới file bạn chọn trong thư mục Taskeo. Taskeo chỉ xin quyền với các file do Taskeo tạo hoặc bạn mở bằng Taskeo."
+        description="Zest Desk cần quyền Google Drive để tạo lối tắt tới file bạn chọn trong thư mục của Zest Desk. Zest Desk chỉ xin quyền với các file do Zest Desk tạo hoặc bạn mở bằng Zest Desk."
       />
     );
   }
@@ -110,8 +110,8 @@ function AttachForm({ request, spaces, projects, phase, error, onChoose, onCance
     <form onSubmit={handleSubmit} className="space-y-5">
       <DrivePlacementFields spaces={spaces} placement={placement} disabled={busy} />
       <p className="text-xs leading-5 text-muted">
-        Taskeo tạo một lối tắt tới file trong thư mục của dự án (hoặc không gian) trên Google Drive. File gốc giữ nguyên
-        chỗ cũ, Taskeo không đổi quyền chia sẻ.
+        Zest Desk tạo một lối tắt tới file trong thư mục của dự án (hoặc không gian) trên Google Drive. File gốc giữ nguyên
+        chỗ cũ, Zest Desk không đổi quyền chia sẻ.
       </p>
       {error && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm leading-6 text-red-800">

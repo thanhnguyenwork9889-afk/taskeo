@@ -18,7 +18,7 @@ describe("request guard constants", () => {
   it("exposes the agreed error codes and Vietnamese messages", () => {
     expect(CROSS_ORIGIN_REJECTED_CODE).toBe("cross_origin_rejected");
     expect(UNSUPPORTED_MEDIA_TYPE_CODE).toBe("unsupported_media_type");
-    expect(CROSS_ORIGIN_REJECTED_MESSAGE).toBe("Yêu cầu không đến từ Taskeo nên đã bị từ chối");
+    expect(CROSS_ORIGIN_REJECTED_MESSAGE).toBe("Yêu cầu không đến từ Zest Desk nên đã bị từ chối");
     expect(UNSUPPORTED_MEDIA_TYPE_MESSAGE).toBe("Dữ liệu gửi lên phải có Content-Type: application/json");
   });
 });

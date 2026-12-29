@@ -132,7 +132,7 @@ describe("ensureDriveFolderUsable", () => {
       return { ...fake, list };
     }
 
-    it("khôi phục ra gốc Drive của tôi → chuyển về gốc Taskeo (addParents / removeParents)", async () => {
+    it("khôi phục ra gốc Drive của tôi → chuyển về gốc Zest Desk (addParents / removeParents)", async () => {
       const { drive, update, list } = trashedDrive([MY_DRIVE]);
 
       await expect(ensureDriveFolderUsable(drive, FOLDER, {}, { kind: "root" })).resolves.toBe("ok");

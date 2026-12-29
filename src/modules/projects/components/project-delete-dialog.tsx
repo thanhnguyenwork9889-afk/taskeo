@@ -67,7 +67,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
         {!isDemo && (
           <p className="text-muted">
             Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “
-            {project.name} (đã xoá khỏi Taskeo)”.
+            {project.name} (đã xoá khỏi Zest Desk)”.
           </p>
         )}
         <p className="rounded-lg bg-red-50 p-3 font-medium text-red-800">Thao tác này không thể hoàn tác.</p>
@@ -78,7 +78,7 @@ export function ProjectDeleteDialog({ project, onClose, onDeletingChange }: Proj
         )}
       </div>
       <div className="mt-6 flex justify-end gap-3">
-        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
+        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-line-strong px-4 text-sm disabled:opacity-40")}>
           Hủy
         </button>
         <button type="button" onClick={confirm} disabled={pending} aria-busy={pending} className={cx(dangerButton, "disabled:cursor-wait disabled:opacity-60")}>

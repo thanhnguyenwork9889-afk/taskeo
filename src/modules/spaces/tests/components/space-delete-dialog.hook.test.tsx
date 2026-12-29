@@ -33,12 +33,12 @@ const countsResponse = (spaces: Record<string, { count: number; capped: boolean 
 const docsItem = () => screen.getAllByRole("listitem").find((li) => /tài liệu/.test(li.textContent ?? ""));
 
 describe("SpaceDeleteDialog · thư mục Drive", () => {
-  it("configured: nói thư mục Drive được giữ lại và đổi tên “<tên> (đã xoá khỏi Taskeo)”", async () => {
+  it("configured: nói thư mục Drive được giữ lại và đổi tên “<tên> (đã xoá khỏi Zest Desk)”", async () => {
     fakeWorkspaceApi(() => undefined);
     await renderDelete({ isDemo: false });
 
     expect(
-      await screen.findByText("Thư mục Google Drive của không gian được giữ lại và đổi tên thành “Marketing (đã xoá khỏi Taskeo)”."),
+      await screen.findByText("Thư mục Google Drive của không gian được giữ lại và đổi tên thành “Marketing (đã xoá khỏi Zest Desk)”."),
     ).toBeInTheDocument();
   });
 
@@ -46,7 +46,7 @@ describe("SpaceDeleteDialog · thư mục Drive", () => {
     await renderDelete({ isDemo: true });
 
     expect(await screen.findByRole("button", { name: "Xoá vĩnh viễn" })).toBeInTheDocument();
-    expect(screen.queryByText(/đã xoá khỏi Taskeo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/đã xoá khỏi Zest Desk/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Google Drive/)).not.toBeInTheDocument();
   });
 });

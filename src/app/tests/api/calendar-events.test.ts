@@ -37,7 +37,7 @@ const EVENTS: CalendarRangeEvent[] = [
     end: "",
     title: "Nghỉ lễ",
     subtitle: "",
-    color: "#7960CE",
+    color: "#2340E0",
     allDay: true,
     date: "2026-11-02",
     endDate: "2026-11-04",

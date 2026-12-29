@@ -60,7 +60,7 @@ export function resolvePlacement<P extends NamedOption & { spaceId: string }>(in
 const RECENT_HINT = "hãy xem Tài liệu gần đây trước khi thử lại";
 
 const MESSAGES = {
-  notConnected: "Taskeo chưa có quyền với Google Drive. Hãy kết nối Google Drive rồi thử lại.",
+  notConnected: "Zest Desk chưa có quyền với Google Drive. Hãy kết nối Google Drive rồi thử lại.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. Tài liệu có thể đã được tạo — ${RECENT_HINT}.`,
   timeout: `Tạo tài liệu quá lâu. Tài liệu có thể đã được tạo — ${RECENT_HINT}.`,
   notFound: "Không gian hoặc dự án đã chọn không còn tồn tại. Hãy chọn lại.",

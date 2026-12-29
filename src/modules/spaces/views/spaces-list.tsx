@@ -32,7 +32,7 @@ export function SpacesList() {
       <SectionHeading title="Không gian của bạn" action="Tạo không gian" onAction={create} />
       <div className="grid gap-4 md:grid-cols-2">
         {visible.map((space) => (
-          <Link key={space.id} href={`/spaces/${space.id}`} className={cx(control, card, "flex items-center gap-4 p-5 hover:border-[#C6B5E8]")}>
+          <Link key={space.id} href={`/spaces/${space.id}`} className={cx(control, card, "flex items-center gap-4 p-5 hover:border-brand")}>
             <span className="rounded-xl p-3" style={{ background: space.tint, color: space.color }}>
               <SpaceIcon icon={space.icon} className="h-6 w-6" />
             </span>

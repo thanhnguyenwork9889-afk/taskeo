@@ -40,7 +40,7 @@ const ATTACHED_FILE = {
   projectName: "Ra mắt",
   shortcut: true,
 };
-const NOT_CONNECTED_MESSAGE = "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
+const NOT_CONNECTED_MESSAGE = "Zest Desk chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
 
 function okRoutes() {
   return stubRoutes({

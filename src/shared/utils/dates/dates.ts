@@ -70,10 +70,6 @@ export function formatFullDate(date: ISODate): string {
   return parseISODate(date).toLocaleDateString("vi-VN");
 }
 
-export function formatLongToday(now: Date): string {
-  return now.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
-}
-
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("vi-VN");
 }
@@ -95,12 +91,4 @@ export function timeAgo(iso: string, now: Date): string {
   if (diff < HOUR) return `${Math.max(1, Math.round(diff / MINUTE))} phút trước`;
   if (diff < DAY) return `${Math.round(diff / HOUR)} giờ trước`;
   return `${Math.round(diff / DAY)} ngày trước`;
-}
-
-export function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour < 11) return "Chào buổi sáng";
-  if (hour < 14) return "Chào buổi trưa";
-  if (hour < 18) return "Chào buổi chiều";
-  return "Chào buổi tối";
 }

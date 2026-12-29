@@ -1,20 +1,21 @@
-# Taskeo
+# Zest Desk
 
 [![CI](https://github.com/thanhnguyenwork9889-afk/taskeo/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/thanhnguyenwork9889-afk/taskeo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Taskeo is a self-hostable personal workspace on top of Google Workspace. It brings your tasks, Drive documents, calendar and unread mail into one overview, organised as **Space → Project → Task**.
+Zest Desk is a self-hostable personal workspace on top of Google Workspace. It brings your tasks, Drive documents, calendar and unread mail together on one Today page, organised as **Space → Project → Task**.
 
 The interface is in Vietnamese; the code and documentation are in English.
 
-![Taskeo overview page in demo mode, with sample data](.github/assets/overview.png)
+![Zest Desk overview page in demo mode, with sample data](.github/assets/overview.png)
 
 **Contents:** [Features](#features) · [Quick start](#quick-start) · [Full setup](#full-setup) · [Configuration](#configuration) · [Commands](#commands) · [Architecture](#architecture) · [Testing](#testing) · [Database migrations](#database-migrations) · [Deployment](#deployment) · [Security](#security) · [Limits](#limits) · [Contributing](#contributing)
 
 ## Features
 
 - **Spaces, projects and tasks** with status, priority, due dates and filters
-- **Overview page** with today's calendar, your tasks, recent documents and an activity log
+- **Today page** with a timeline of the day's events, tasks grouped into overdue, today, upcoming and undated, recent documents, the unread mail count and a chart of tasks done in the last 7 days
+- **Task board** (Kanban, with finished tasks collapsed) and list view, filtered by space; documents filtered by type
 - **Google Drive**: a folder per space and project; create Docs, Sheets and Slides; attach existing files with Google Picker
 - **Google Calendar**: day, week and month views, and optional sync of task due dates to your calendar
 - **Gmail**: unread count only; the app cannot read subjects or messages

@@ -26,20 +26,20 @@ function OnboardingBody({ onDismiss }: { onDismiss: () => void }) {
   const open = (step: OnboardingStep) => openCreate(step.id === "space" ? { kind: "space" } : { kind: "task" });
 
   return (
-    <section aria-label="Bắt đầu nhanh" className={cx(card, "relative border-[#DDD5ED] bg-brand-faint p-5")}>
+    <section aria-label="Bắt đầu nhanh" className={cx(card, "relative bg-accent-soft p-5")}>
       <button type="button" onClick={onDismiss} aria-label="Ẩn hướng dẫn" title="Ẩn hướng dẫn" className={cx(control, "absolute right-2 top-2 flex w-11 items-center justify-center text-muted hover:bg-white")}>
         <X className="h-4 w-4" aria-hidden />
       </button>
       <h2 className="pr-10 text-lg font-semibold">{allDone ? "Bạn đã sẵn sàng" : "Bắt đầu nhanh"}</h2>
       <p className="mt-1 text-sm text-muted">
-        {allDone ? "Hai bước đầu đã xong. Còn vài mẹo dưới đây; ẩn thẻ này khi bạn không cần nữa." : `Hoàn thành ${done}/${steps.length} bước để làm quen với Taskeo.`}
+        {allDone ? "Hai bước đầu đã xong. Còn vài mẹo dưới đây; ẩn thẻ này khi bạn không cần nữa." : `Hoàn thành ${done}/${steps.length} bước để làm quen với Zest Desk.`}
       </p>
       <ol className="mt-4 grid gap-3 md:grid-cols-2">
         {steps.map((step) => (
           <li key={step.id} className={cx(card, "flex items-start gap-3 p-4")}>
             <span
               aria-hidden
-              className={cx("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", step.done ? "border-emerald-600 bg-emerald-600 text-white" : "border-[#C9BFE0] bg-white")}
+              className={cx("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", step.done ? "border-done bg-done text-white" : "border-line-strong bg-white")}
             >
               {step.done && <Check className="h-4 w-4" />}
             </span>
@@ -60,8 +60,8 @@ function OnboardingBody({ onDismiss }: { onDismiss: () => void }) {
       </ol>
       <ul className="mt-4 space-y-2">
         {ONBOARDING_TIPS.map((tip) => (
-          <li key={tip} className="flex items-start gap-2 text-sm text-[#4D3F63]">
-            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+          <li key={tip} className="flex items-start gap-2 text-sm text-ink">
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
             {tip}
           </li>
         ))}

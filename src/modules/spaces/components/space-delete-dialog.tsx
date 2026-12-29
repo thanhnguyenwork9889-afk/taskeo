@@ -68,7 +68,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
         {!isDemo && (
           <>
             <p className="text-muted">
-              Thư mục Google Drive của không gian được giữ lại và đổi tên thành “{space.name} (đã xoá khỏi Taskeo)”.
+              Thư mục Google Drive của không gian được giữ lại và đổi tên thành “{space.name} (đã xoá khỏi Zest Desk)”.
             </p>
             <p className="text-muted">Tài liệu vẫn nằm trong thư mục Drive đó, không bị xoá khỏi Drive.</p>
           </>
@@ -81,7 +81,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
         )}
       </div>
       <div className="mt-6 flex justify-end gap-3">
-        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
+        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-line-strong px-4 text-sm disabled:opacity-40")}>
           Hủy
         </button>
         <button type="button" onClick={confirm} disabled={pending} aria-busy={pending} className={cx(dangerButton, "disabled:cursor-wait disabled:opacity-60")}>

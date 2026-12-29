@@ -126,7 +126,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Taskeo chưa có quyền với Google Drive");
+    expect(alert).toHaveTextContent("Zest Desk chưa có quyền với Google Drive");
     expect(alert).not.toHaveTextContent("lỗi kỹ thuật");
 
     server.db.taskFilesStatus = 200;

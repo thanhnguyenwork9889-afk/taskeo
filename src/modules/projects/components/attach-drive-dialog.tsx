@@ -48,7 +48,7 @@ export function AttachDriveDialog({ project, onClose }: { project: Project; onCl
 
   return (
     <Modal title="Gắn file từ Drive" onClose={onClose} size="lg">
-      <p className="mb-5 rounded-lg bg-[#F5F1FB] p-3 text-sm leading-6 text-muted">
+      <p className="mb-5 rounded-lg bg-brand-soft p-3 text-sm leading-6 text-muted">
         Chế độ demo: dán liên kết tệp Google để gắn vào dự án; liên kết chỉ lưu trong trình duyệt này, app không đọc nội dung hay đổi quyền chia sẻ.
       </p>
       <form onSubmit={submit} className="space-y-4">
@@ -78,7 +78,7 @@ export function AttachDriveDialog({ project, onClose }: { project: Project; onCl
           </p>
         )}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className={cx(control, "border border-[#E5DFED] px-4 text-sm")}>
+          <button type="button" onClick={onClose} className={cx(control, "border border-line-strong px-4 text-sm")}>
             Hủy
           </button>
           <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>

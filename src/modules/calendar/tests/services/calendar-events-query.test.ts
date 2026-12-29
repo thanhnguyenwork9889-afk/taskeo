@@ -23,7 +23,7 @@ const EVENT: CalendarRangeEvent = {
   end: "10:00",
   title: "Họp đầu tuần",
   subtitle: "",
-  color: "#7960CE",
+  color: "#2340E0",
   date: "2026-11-30",
   endDate: "2026-11-30",
 };

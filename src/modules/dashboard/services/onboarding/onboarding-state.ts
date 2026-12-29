@@ -1,4 +1,4 @@
-// Phần thuần của thẻ "Bắt đầu nhanh" ở trang Tổng quan: khoá lưu trạng thái ẩn, các bước kiểm được từ dữ liệu
+// Phần thuần của thẻ "Bắt đầu nhanh" ở trang Hôm nay: khoá lưu trạng thái ẩn, các bước kiểm được từ dữ liệu
 // workspace, và các mẹo tĩnh. Không phụ thuộc React / DOM nên test được ở node.
 
 /** Khoá localStorage: có giá trị "1" nghĩa là người dùng đã ẩn thẻ hướng dẫn trên trình duyệt này. */
@@ -33,7 +33,7 @@ export function onboardingSteps({ spaces, tasks }: OnboardingCounts): Onboarding
     {
       id: "task",
       title: "Thêm công việc đầu tiên",
-      hint: "Đặt hạn chót để công việc hiện ở lịch và thẻ Công việc của tôi.",
+      hint: "Đặt hạn chót để công việc hiện ở lịch và trang Hôm nay.",
       action: "Thêm công việc",
       done: tasks > 0,
     },
@@ -46,7 +46,7 @@ export function completedSteps(steps: readonly OnboardingStep[]): number {
 
 /** Mẹo ngắn dưới danh sách bước (không có trạng thái hoàn thành). */
 export const ONBOARDING_TIPS: readonly string[] = [
-  "Nhấn Ctrl + K (hoặc nút tìm kiếm ở thanh trên) để tìm nhanh công việc, dự án và tài liệu.",
-  "Ở Kho lưu trữ, tạo Google Doc / Sheet / Slide hoặc gắn file có sẵn từ Drive vào đúng không gian.",
+  "Nhấn Ctrl + K (hoặc nút \"Tìm kiếm\" ở thanh bên) để tìm nhanh công việc, dự án và tài liệu.",
+  "Ở Tài liệu, tạo Google Doc / Sheet / Slide hoặc gắn file có sẵn từ Drive vào đúng không gian.",
   "Bật \"Đẩy hạn chót lên Google Calendar\" trong chi tiết công việc để thấy hạn ở lịch Google.",
 ];

@@ -1,4 +1,4 @@
-import { addDays, isOverdue, toISODate } from "@/shared/utils/dates/dates";
+import { addDays, toISODate } from "@/shared/utils/dates/dates";
 import type { Activity, ISODate, Task } from "@/shared/types";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
@@ -54,29 +54,4 @@ export function completionsByDayFromDoneIds(
     const label = date === today ? "Nay" : WEEKDAY[new Date(year, month - 1, day).getDay()];
     return { date, label, count: counts.get(date) ?? 0 };
   });
-}
-
-export interface TaskSummary {
-  total: number;
-  done: number;
-  todo: number;
-  inProgress: number;
-  overdue: number;
-  percent: number;
-}
-
-export function summarizeTasks(tasks: readonly Task[], today: ISODate): TaskSummary {
-  const counts = { total: tasks.length, done: 0, todo: 0, inProgress: 0, overdue: 0 };
-  for (const task of tasks) {
-    if (task.status === "DONE") counts.done += 1;
-    else if (task.status === "TODO") counts.todo += 1;
-    else if (task.status === "IN_PROGRESS") counts.inProgress += 1;
-    if (isOverdue(task, today)) counts.overdue += 1;
-  }
-  return summaryFromCounts(counts);
-}
-
-export function summaryFromCounts(counts: Omit<TaskSummary, "percent">): TaskSummary {
-  const { total, done, todo, inProgress, overdue } = counts;
-  return { total, done, todo, inProgress, overdue, percent: total ? Math.round((done / total) * 100) : 0 };
 }

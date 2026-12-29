@@ -53,7 +53,7 @@ const FILE: TaskFileItem = {
   createdAt: "2026-12-01T09:00:00.000Z",
 };
 const PICKED: PickedFile = { type: "picked", id: FILE.driveFileId, name: FILE.name, kind: "doc" };
-const NOT_CONNECTED_MESSAGE = "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
+const NOT_CONNECTED_MESSAGE = "Zest Desk chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.";
 const TASK_FILES_KEY = { queryKey: ["task-files", "t1"] };
 const WORKSPACE_TASKS_KEY = { queryKey: ["workspace", "tasks"] };
 const SHORT_WAIT_MS = 20;

@@ -20,7 +20,7 @@ export function ProjectCard({ project, taskCount, doneCount, docCount }: Project
   const percent = percentOf(doneCount, taskCount);
   const accent = PROJECT_STATUS_STYLE[project.status].accent;
   return (
-    <Link href={`/projects/${project.id}`} className={cx(control, card, "flex flex-col p-5 hover:border-[#C3B3E2]")}>
+    <Link href={`/projects/${project.id}`} className={cx(control, card, "flex flex-col p-5 hover:border-brand")}>
       <div className="mb-5 flex w-full items-center justify-between gap-2">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft" style={{ color: accent }}>
           <FolderOpen className="h-5 w-5" aria-hidden />
@@ -39,7 +39,7 @@ export function ProjectCard({ project, taskCount, doneCount, docCount }: Project
           </span>
         </div>
         <ProgressBar label={`Tiến độ ${project.name}`} percent={percent} color={accent} />
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EDF5] pt-4 text-xs text-muted">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-xs text-muted">
           <span className="flex items-center gap-1.5">
             <CalendarDays className="h-3.5 w-3.5" aria-hidden />
             {project.dueDate ? formatFullDate(project.dueDate) : "Chưa đặt hạn"}

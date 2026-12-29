@@ -103,7 +103,7 @@ describe("sampleRangeEvents", () => {
 });
 
 describe("SAMPLE_EVENTS", () => {
-  it("giữ nguyên 3 sự kiện mẫu của thẻ Tổng quan", () => {
+  it("giữ nguyên 3 sự kiện mẫu của trang Hôm nay", () => {
     expect(SAMPLE_EVENTS.map((event) => event.id)).toEqual(["ev-1", "ev-2", "ev-3"]);
   });
 });

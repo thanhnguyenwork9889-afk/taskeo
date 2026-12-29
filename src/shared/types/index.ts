@@ -123,7 +123,7 @@ export interface DriveFileItem {
   spaceName: string;
   projectName: string | null;
   /**
-   * `true` khi là lối tắt Drive do Taskeo tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích.
+   * `true` khi là lối tắt Drive do Zest Desk tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích.
    */
   shortcut: boolean;
   /** `true` khi file đích của lối tắt đã bị xoá / vào thùng rác / không còn truy cập được. */
@@ -225,13 +225,8 @@ export interface NamedOption {
   description: string;
 }
 
-/** Số liệu công việc cho thẻ "Hoạt động của tôi": đếm theo trạng thái ở server thay vì tải mọi công việc. */
+/** Số liệu công việc cho thẻ "Đã xong 7 ngày qua": server lọc sẵn, không tải mọi công việc. */
 export interface TaskStats {
-  total: number;
-  done: number;
-  todo: number;
-  inProgress: number;
-  overdue: number;
   recentDoneTaskIds: string[];
 }
 
