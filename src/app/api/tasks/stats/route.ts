@@ -16,7 +16,7 @@ import {
 /**
  * GET /api/tasks/stats?from=<ISO 8601 có múi giờ> → 200 { data: TaskStats, error: null }: `recentDoneTaskIds`
  * (việc đang DONE hoàn thành từ `from`, tối đa 200) — thẻ "Đã xong 7 ngày qua" dùng thay cho việc tải mọi công
- * việc. Tham số lạ (kể cả `today` của client cũ) bị bỏ qua | 400 thiếu / sai `from`, `from` lặp | 401 | 503.
+ * việc. Tham số lạ bị bỏ qua (chỉ tương thích phía request) | 400 thiếu / sai `from`, `from` lặp | 401 | 503.
  */
 export async function GET(request: Request): Promise<Response> {
   await connection();
