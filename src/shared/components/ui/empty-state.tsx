@@ -13,8 +13,8 @@ export function EmptyState({ icon: Icon, title, description, actionLabel, onActi
   return (
     <section className={cx(card, "flex flex-col items-center px-6 py-10 text-center")}>
       <div aria-hidden className="relative mb-6 flex h-24 w-28 items-center justify-center">
-        <span className="absolute h-24 w-24 rounded-full bg-[#F1ECFB]" />
-        <span className="-rotate-6 rounded-2xl border border-[#DDD2EF] bg-white p-4 text-[#8B71C2]">
+        <span className="absolute h-24 w-24 rounded-full bg-accent-soft" />
+        <span className="-rotate-6 rounded-2xl border border-line-strong bg-white p-4 text-brand">
           <Icon className="h-9 w-9" />
         </span>
       </div>

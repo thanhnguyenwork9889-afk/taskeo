@@ -84,7 +84,7 @@ describe("ProjectDeleteDialog · số tài liệu và thư mục Drive", () => {
 
     expect(
       await screen.findByText(
-        "Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “Ra mắt (đã xoá khỏi Taskeo)”.",
+        "Tài liệu trong thư mục dự án sẽ được chuyển về thư mục Drive của không gian nếu có thể (tối đa 200 tài liệu); thư mục dự án được giữ lại và đổi tên thành “Ra mắt (đã xoá khỏi Zest Desk)”.",
       ),
     ).toBeInTheDocument();
   });
@@ -132,7 +132,7 @@ describe("ProjectDeleteDialog · số tài liệu và thư mục Drive", () => {
     await renderDelete({ isDemo: true });
 
     expect(await screen.findByRole("button", { name: "Xoá dự án" })).toBeInTheDocument();
-    expect(screen.queryByText(/đã xoá khỏi Taskeo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/đã xoá khỏi Zest Desk/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Google Drive/)).not.toBeInTheDocument();
   });
 });

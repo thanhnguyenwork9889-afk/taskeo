@@ -13,7 +13,7 @@ import { currentLocation } from "@/shared/utils/google/google-status";
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";
 const DEFAULT_TITLE = "Kết nối Google Calendar để xem lịch hôm nay";
 // Câu mặc định chỉ đúng với quyền đọc (`connectGoogleCalendar` xin calendar.readonly) — dành cho thẻ lịch.
-const DEFAULT_DESCRIPTION = "Taskeo chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện.";
+const DEFAULT_DESCRIPTION = "Zest Desk chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện.";
 
 interface CalendarConnectPromptProps {
   title?: string;

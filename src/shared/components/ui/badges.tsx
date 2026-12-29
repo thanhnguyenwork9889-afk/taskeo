@@ -48,7 +48,7 @@ export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
 export function DueDate({ task, today }: { task: Pick<Task, "status" | "dueDate">; today: string }) {
   const late = isOverdue(task, today);
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap text-xs", late ? "font-medium text-red-700" : "text-muted")}>
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap text-xs", late ? "font-medium text-overdue" : "text-muted")}>
       <CalendarDays className="h-3.5 w-3.5" aria-hidden />
       {task.dueDate ? formatDayMonth(task.dueDate) : "Chưa có hạn"}
       {late && " · Quá hạn"}

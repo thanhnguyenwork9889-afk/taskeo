@@ -1,22 +1,35 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-vietnam), ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme {
   --breakpoint-md: 800px;
 
-  --color-brand: #7960ce;
-  --color-brand-hover: #6850b9;
-  --color-brand-ink: #7054bd;
-  --color-brand-soft: #f0ecfa;
-  --color-brand-faint: #faf9fd;
-  --color-canvas: #f7f7fb;
-  --color-ink: #30303f;
-  --color-muted: #64647a;
-  --color-line: #e9e9f0;
-  --color-line-soft: #f0eef5;
+  --color-brand: #2340e0;
+  --color-brand-hover: #1a2fb0;
+  --color-brand-ink: #1a2fb0;
+  --color-brand-soft: #f1f1f3;
+  --color-brand-faint: #f8f8f8;
+  --color-canvas: #f8f8f8;
+  --color-ink: #14163a;
+  --color-muted: #5e5f6e;
+  --color-line: #e8e8ea;
+  --color-line-soft: #e8e8ea;
+  --color-line-strong: #d9d9de;
+  --color-overdue: #d01f2e;
+  --color-done: #4c7a00;
+  --color-accent-soft: #fff3ea;
+}
+
+/* Gradient nền: chữ đặt trên đó luôn là `text-ink` (chữ trắng không đủ tương phản). */
+@utility bg-sunrise {
+  background-image: linear-gradient(100deg, #ffa69e, #ffc371 48%, #ffe259);
+}
+
+@utility bg-zest {
+  background-image: linear-gradient(100deg, #ff7a45, #ffb02e);
 }
 
 @layer base {

@@ -91,7 +91,7 @@ export function CalendarEmptyNote({ view }: { view: GridView }) {
 
 const CONNECT_TITLE = "Kết nối Google Calendar để xem lịch tuần và lịch tháng";
 const CONNECT_DESCRIPTION =
-  "Taskeo chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện. Sau khi cấp quyền, bạn quay lại đúng cửa sổ lịch đang xem.";
+  "Zest Desk chỉ đọc lịch của bạn (calendar.readonly), không tạo và không sửa sự kiện. Sau khi cấp quyền, bạn quay lại đúng cửa sổ lịch đang xem.";
 
 /** Lời mời cấp quyền Calendar, câu chữ riêng của trang Lịch (câu mặc định nói "lịch hôm nay"). */
 export function CalendarPageConnectPrompt() {

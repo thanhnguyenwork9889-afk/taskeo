@@ -32,7 +32,7 @@ function OnboardingBody({ onDismiss }: { onDismiss: () => void }) {
       </button>
       <h2 className="pr-10 text-lg font-semibold">{allDone ? "Bạn đã sẵn sàng" : "Bắt đầu nhanh"}</h2>
       <p className="mt-1 text-sm text-muted">
-        {allDone ? "Hai bước đầu đã xong. Còn vài mẹo dưới đây; ẩn thẻ này khi bạn không cần nữa." : `Hoàn thành ${done}/${steps.length} bước để làm quen với Taskeo.`}
+        {allDone ? "Hai bước đầu đã xong. Còn vài mẹo dưới đây; ẩn thẻ này khi bạn không cần nữa." : `Hoàn thành ${done}/${steps.length} bước để làm quen với Zest Desk.`}
       </p>
       <ol className="mt-4 grid gap-3 md:grid-cols-2">
         {steps.map((step) => (

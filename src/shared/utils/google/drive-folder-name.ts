@@ -1,4 +1,4 @@
-/** Độ dài tối đa (tính theo code point) của tên thư mục Drive do Taskeo tạo. */
+/** Độ dài tối đa (tính theo code point) của tên thư mục Drive do Zest Desk tạo. */
 export const DRIVE_FOLDER_NAME_MAX = 200;
 
 /** Tên thư mục mặc định khi tên không gian rỗng sau chuẩn hoá. */
@@ -20,7 +20,7 @@ export function toDriveFolderName(raw: string, fallback: string): string {
   return cut === "" ? fallback : cut;
 }
 
-/** Loại thư mục Drive do Taskeo tạo cho một bản ghi. */
+/** Loại thư mục Drive do Zest Desk tạo cho một bản ghi. */
 export type DriveFolderKind = "space" | "project";
 
 /** Tên thư mục mặc định theo loại (dùng khi tên rỗng sau chuẩn hoá). */
@@ -28,8 +28,8 @@ export function defaultDriveFolderName(kind: DriveFolderKind): string {
   return kind === "space" ? DEFAULT_SPACE_FOLDER_NAME : DEFAULT_PROJECT_FOLDER_NAME;
 }
 
-/** Hậu tố gắn vào tên thư mục khi không gian / dự án bị xoá khỏi Taskeo (thư mục được giữ lại). */
-export const DETACHED_FOLDER_SUFFIX = " (đã xoá khỏi Taskeo)";
+/** Hậu tố gắn vào tên thư mục khi không gian / dự án bị xoá khỏi Zest Desk (thư mục được giữ lại). */
+export const DETACHED_FOLDER_SUFFIX = " (đã xoá khỏi Zest Desk)";
 
 /**
  * Tên thư mục "đã xoá": chuẩn hoá bằng `toDriveFolderName` (rỗng → tên mặc định theo `kind`), cắt phần tên

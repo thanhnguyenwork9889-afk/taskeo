@@ -83,7 +83,7 @@ function DriveAccess() {
         này để:
       </p>
       <List>
-        <li>Tạo thư mục “{APP_NAME}” và thư mục con cho từng không gian, dự án.</li>
+        <li>Tạo thư mục gốc của {APP_NAME} và thư mục con cho từng không gian, dự án.</li>
         <li>
           Đổi tên thư mục khi bạn đổi tên không gian / dự án. Khi bạn xoá, thư mục được giữ lại và đổi tên thêm “(đã
           xoá khỏi {APP_NAME})”. Thư mục đang dùng mà nằm trong thùng rác có thể được app khôi phục.

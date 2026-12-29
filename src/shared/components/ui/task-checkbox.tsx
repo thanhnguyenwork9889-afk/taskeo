@@ -19,7 +19,7 @@ export function TaskCheckbox({ title, done, onToggle }: TaskCheckboxProps) {
       <span
         className={cx(
           "flex h-[18px] w-[18px] items-center justify-center rounded border",
-          done ? "border-brand bg-brand text-white" : "border-[#D8D4E3]",
+          done ? "border-done bg-done text-white" : "border-line-strong",
         )}
       >
         {done && <Check className="h-3 w-3" aria-hidden />}

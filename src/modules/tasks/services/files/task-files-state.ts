@@ -106,10 +106,10 @@ const RECHECK_HINT = "hãy xem lại danh sách tài liệu liên kết trước
 const MESSAGES = {
   alreadyAttachedUnnamed: "File này đã được gắn vào công việc này.",
   tooManyFiles: `Công việc này đã có tối đa ${MAX_FILES_PER_TASK} file. Hãy bỏ gắn bớt rồi thử lại.`,
-  notConnected: "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.",
+  notConnected: "Zest Desk chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.",
   taskNotFound: "Công việc này không còn tồn tại. Hãy đóng và tải lại trang.",
   invalidTarget:
-    "Taskeo không mở được file này. Chỉ gắn được file Google Docs, Sheets hoặc Slides còn trong Drive (không nằm trong thùng rác).",
+    "Zest Desk không mở được file này. Chỉ gắn được file Google Docs, Sheets hoặc Slides còn trong Drive (không nằm trong thùng rác).",
   detachNotFound: "File này đã được bỏ gắn hoặc không còn trong công việc. Danh sách sẽ được làm mới.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. File có thể đã được gắn — ${RECHECK_HINT}.`,
   timeout: `Gắn file quá lâu. File có thể đã được gắn — ${RECHECK_HINT}.`,
@@ -121,7 +121,7 @@ const MESSAGES = {
   scriptLoadFailed:
     "Không tải được Google Picker. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo cho trang này rồi thử lại.",
   attachedUnreadable:
-    "File đã được gắn nhưng Taskeo không đọc được phản hồi của máy chủ. Danh sách tài liệu đang được tải lại.",
+    "File đã được gắn nhưng Zest Desk không đọc được phản hồi của máy chủ. Danh sách tài liệu đang được tải lại.",
   unauthorized: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
   rateLimited: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
 } as const;

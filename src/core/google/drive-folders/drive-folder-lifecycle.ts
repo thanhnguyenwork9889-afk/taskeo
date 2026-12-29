@@ -71,7 +71,7 @@ async function updateFolderBestEffort(
 }
 
 /**
- * Đổi tên thư mục Drive của không gian / dự án theo tên mới trong Taskeo, best-effort. Lỗi khác / quá hạn →
+ * Đổi tên thư mục Drive của không gian / dự án theo tên mới trong Zest Desk, best-effort. Lỗi khác / quá hạn →
  * một dòng log an toàn.
  */
 export async function renameDriveFolder(
@@ -89,8 +89,8 @@ export async function renameDriveFolder(
 }
 
 /**
- * Tách thư mục Drive khỏi Taskeo khi không gian / dự án bị xoá, best-effort: giữ thư mục (không chuyển vào
- * thùng rác, không xoá, không đụng nội dung), đổi tên thành `"<tên> (đã xoá khỏi Taskeo)"`
+ * Tách thư mục Drive khỏi Zest Desk khi không gian / dự án bị xoá, best-effort: giữ thư mục (không chuyển vào
+ * thùng rác, không xoá, không đụng nội dung), đổi tên thành `"<tên> (đã xoá khỏi Zest Desk)"`
  * (`toDetachedDriveFolderName`) và gỡ các khoá `taskeoRole` / `taskeoSpaceId` / `taskeoProjectId` trong
  * `appProperties` (Drive v3 xoá khoá được đặt `null`), để app không còn nhận ra nó.
  */

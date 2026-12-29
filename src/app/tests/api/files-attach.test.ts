@@ -175,7 +175,7 @@ describe("POST /api/files/attach — kết quả", () => {
     expect(await response.json()).toEqual({
       data: null,
       error: {
-        message: "File này không mở được bằng Taskeo hoặc không phải Google Docs / Sheets / Slides",
+        message: "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets / Slides",
         code: "invalid_target",
       },
     });

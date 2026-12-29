@@ -1,6 +1,6 @@
 // Cấu hình thuần dùng chung cho server, client và proxy.ts: không import "server-only", không dùng `@/*`.
 
-export const APP_NAME = "Taskeo";
+export const APP_NAME = "Zest Desk";
 
 export const APP_ENVS = ["development", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
@@ -58,7 +58,7 @@ export function appEnvLabel(env: AppEnv): string | null {
   return APP_ENV_LABELS[env];
 }
 
-/** Tiêu đề trang: "Taskeo" ở production, "Taskeo · Dev" ở development. */
+/** Tiêu đề trang: "Zest Desk" ở production, "Zest Desk · Dev" ở development. */
 export function appTitle(env: AppEnv): string {
   const label = appEnvLabel(env);
   return label ? `${APP_NAME} · ${label}` : APP_NAME;

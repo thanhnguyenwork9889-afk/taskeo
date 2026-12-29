@@ -51,7 +51,7 @@ function GoogleSignInForm() {
         <span className="flex flex-col gap-0.5">
           <span className="text-sm font-medium">Kết nối Google Drive luôn</span>
           <span id="connect-drive-hint" className="text-xs leading-5 text-[#65517F]">
-            Taskeo chỉ thấy các file do Taskeo tạo hoặc bạn chọn mở.
+            Zest Desk chỉ thấy các file do Zest Desk tạo hoặc bạn chọn mở.
           </span>
         </span>
       </label>

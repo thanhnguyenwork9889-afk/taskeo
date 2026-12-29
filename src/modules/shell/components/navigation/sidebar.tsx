@@ -3,8 +3,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { LayoutGrid, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { APP_NAME, appEnvLabel, getAppEnv, type AppEnv } from "@/core/app";
+import { Logo } from "@/shared/components/ui/logo";
 import { useWorkspace } from "@/modules/workspace";
 import { SpaceIcon } from "@/shared/components/ui/space-icon";
 import { control, cx } from "@/shared/components/ui/styles";
@@ -46,9 +47,7 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
       )}
     >
       <Link href="/" onClick={onNavigate} className="mb-10 flex items-center gap-3 px-3 text-[23px] font-bold tracking-[-0.8px]">
-        <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-brand text-white">
-          <LayoutGrid className="h-5 w-5" aria-hidden />
-        </span>
+        <Logo className="h-9 w-9 shrink-0" />
         {APP_NAME}
         {ENV_PILL && (
           <span

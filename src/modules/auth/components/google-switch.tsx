@@ -133,9 +133,9 @@ function DisconnectModal({ kind, onClose }: { kind: GoogleSwitchKind; onClose: (
     <Modal title={title} onClose={onClose} initialFocusRef={cancelRef} dismissible={!pending}>
       <div className="space-y-3 text-sm text-[#55555F]">
         <p>
-          Taskeo sẽ thu hồi <strong>mọi quyền Google</strong> đã cấp trên tài khoản này ({granted}), trên mọi thiết bị.
+          Zest Desk sẽ thu hồi <strong>mọi quyền Google</strong> đã cấp trên tài khoản này ({granted}), trên mọi thiết bị.
         </p>
-        <p>Bạn vẫn đăng nhập Taskeo. Khi bật lại, bạn sẽ phải đồng ý lại với Google.</p>
+        <p>Bạn vẫn đăng nhập Zest Desk. Khi bật lại, bạn sẽ phải đồng ý lại với Google.</p>
       </div>
       <div className="mt-6 flex justify-end gap-2">
         <button ref={cancelRef} type="button" onClick={onClose} disabled={pending} className={cx(secondaryButton, "disabled:opacity-60")}>

@@ -94,7 +94,7 @@ function ActivityBody({ summary, history, truncatedAtLimit }: ActivityBodyProps)
     { label: "Hoàn thành", value: summary.done, style: "bg-emerald-50 text-emerald-700" },
     { label: "Chưa bắt đầu", value: summary.todo, style: "bg-slate-50 text-slate-600" },
     { label: "Đang tiến hành", value: summary.inProgress, style: "bg-blue-50 text-blue-700" },
-    { label: "Quá hạn", value: summary.overdue, style: "bg-red-50 text-red-700" },
+    { label: "Quá hạn", value: summary.overdue, style: "bg-red-50 text-overdue" },
   ];
 
   return (

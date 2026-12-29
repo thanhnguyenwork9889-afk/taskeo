@@ -310,7 +310,7 @@ describe("toDriveFileItem", () => {
     ["empty id", { id: "" }],
     ["unknown mime", { mimeType: "application/pdf" }],
     ["missing mime", { mimeType: null }],
-    ["outside Taskeo", { parents: ["other"] }],
+    ["outside Zest Desk", { parents: ["other"] }],
     ["no parents", { parents: null }],
     ["empty parents", { parents: [] }],
     ["missing modifiedTime", { modifiedTime: null }],
@@ -504,7 +504,7 @@ describe("toDriveFileItem with shortcuts", () => {
     ["missing target mime", { shortcutDetails: { targetId: TARGET_ID } }],
     ["missing shortcutDetails", { shortcutDetails: undefined }],
     ["null shortcutDetails", { shortcutDetails: null }],
-    ["outside Taskeo", { parents: ["other"] }],
+    ["outside Zest Desk", { parents: ["other"] }],
   ])("returns null for %s", (_label, overrides) => {
     expect(toDriveFileItem(shortcut(overrides), index)).toBeNull();
   });

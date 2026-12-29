@@ -25,7 +25,7 @@ const CAPTION = {
   ready: "Tạo sự kiện cả ngày vào hạn chót trên lịch chính.",
 } as const;
 const CONNECT_DESCRIPTION =
-  "Taskeo sẽ tạo một sự kiện cả ngày vào hạn chót trên lịch chính của bạn. Cần cấp thêm quyền ghi lịch (calendar.events).";
+  "Zest Desk sẽ tạo một sự kiện cả ngày vào hạn chót trên lịch chính của bạn. Cần cấp thêm quyền ghi lịch (calendar.events).";
 
 const boxClass = "rounded-lg bg-[#F6F3FB] p-3";
 

@@ -58,7 +58,7 @@ function DemoRecentDocs() {
   });
 }
 
-/** Chế độ configured: file thật trong thư mục Drive của Taskeo. */
+/** Chế độ configured: file thật trong thư mục Drive của Zest Desk. */
 function DriveRecentDocs() {
   const { query } = useUI();
   const { state, files, retry, retrying, error } = useDriveFileList({ limit: RECENT_FETCH_LIMIT }, query);

@@ -63,7 +63,7 @@ async function runBestEffort(
 }
 
 /**
- * Tạo thư mục Drive cho không gian (trong thư mục gốc "Taskeo" của app), best-effort. Trả id thư mục, hoặc
+ * Tạo thư mục Drive cho không gian (trong thư mục gốc của Zest Desk), best-effort. Trả id thư mục, hoặc
  * `null` khi user chưa có `drive.file`, chưa kết nối, Google lỗi hay quá hạn.
  */
 export async function provisionSpaceFolder(

@@ -61,7 +61,7 @@ function DocsBody({ kind, onCreate }: { kind: DocKind | null; onCreate: () => vo
       <p className="text-xs text-muted">
         {isDemo
           ? "Chế độ demo: tài liệu mẫu lưu trong trình duyệt này, chưa nối với Google Drive."
-          : "Tài liệu thật trong các thư mục Drive của Taskeo. Với quyền drive.file, Taskeo chỉ thấy file do Taskeo tạo hoặc bạn gắn qua Taskeo; file tạo trực tiếp trên Drive cần gắn bằng “Gắn file từ Drive” mới hiện ở đây."}
+          : "Tài liệu thật trong các thư mục Drive của Zest Desk. Với quyền drive.file, Zest Desk chỉ thấy file do Zest Desk tạo hoặc bạn gắn qua Zest Desk; file tạo trực tiếp trên Drive cần gắn bằng “Gắn file từ Drive” mới hiện ở đây."}
       </p>
     </>
   );
@@ -98,7 +98,7 @@ function DemoDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () =
   );
 }
 
-/** Chế độ configured: file thật trong thư mục Drive của Taskeo, lọc loại qua `?type=`. */
+/** Chế độ configured: file thật trong thư mục Drive của Zest Desk, lọc loại qua `?type=`. */
 function DriveDocsList({ kind, onCreate }: { kind: DocKind | null; onCreate: () => void }) {
   const { query } = useUI();
   const pages = useDriveFilePages({ kind: kind ?? undefined, limit: DOCS_LIMIT }, query);
@@ -139,7 +139,7 @@ function DriveDocsEmpty({ kind, searching, onCreate }: { kind: DocKind | null; s
     <EmptyState
       icon={FileText}
       title={none}
-      description="Tạo tài liệu đầu tiên ngay trong Taskeo, hoặc gắn file có sẵn bằng nút “Gắn file từ Drive”. Taskeo chỉ thấy file do Taskeo tạo hoặc bạn gắn qua Taskeo."
+      description="Tạo tài liệu đầu tiên ngay trong Zest Desk, hoặc gắn file có sẵn bằng nút “Gắn file từ Drive”. Zest Desk chỉ thấy file do Zest Desk tạo hoặc bạn gắn qua Zest Desk."
       actionLabel="Tạo tài liệu"
       onAction={onCreate}
     />

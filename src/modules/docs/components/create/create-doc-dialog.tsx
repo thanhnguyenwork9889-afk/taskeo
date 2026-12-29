@@ -67,7 +67,7 @@ function DialogStatus({ state, onClose }: DialogStatusProps) {
     return (
       <DriveConnectPrompt
         title="Kết nối Google Drive để tạo tài liệu"
-        description="Tài liệu mới được tạo trong thư mục Taskeo trên Google Drive của bạn. Taskeo chỉ xin quyền với các file do Taskeo tạo hoặc bạn mở bằng Taskeo."
+        description="Tài liệu mới được tạo trong thư mục của Zest Desk trên Google Drive của bạn. Zest Desk chỉ xin quyền với các file do Zest Desk tạo hoặc bạn mở bằng Zest Desk."
       />
     );
   }

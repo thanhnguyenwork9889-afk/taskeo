@@ -4,7 +4,7 @@
 export const CROSS_ORIGIN_REJECTED_CODE = "cross_origin_rejected";
 
 /** Câu báo lỗi đi kèm `CROSS_ORIGIN_REJECTED_CODE`. */
-export const CROSS_ORIGIN_REJECTED_MESSAGE = "Yêu cầu không đến từ Taskeo nên đã bị từ chối";
+export const CROSS_ORIGIN_REJECTED_MESSAGE = "Yêu cầu không đến từ Zest Desk nên đã bị từ chối";
 
 /** Mã lỗi khi body gửi lên không khai báo `Content-Type: application/json` (HTTP 415). */
 export const UNSUPPORTED_MEDIA_TYPE_CODE = "unsupported_media_type";

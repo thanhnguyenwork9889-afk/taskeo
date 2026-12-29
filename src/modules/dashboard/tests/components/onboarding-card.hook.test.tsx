@@ -56,7 +56,7 @@ describe("OnboardingCard", () => {
     await renderSuspendedInShell(<OnboardingCard />, CONFIGURED);
 
     const region = await card();
-    expect(within(region).getByText("Hoàn thành 0/2 bước để làm quen với Taskeo.")).toBeInTheDocument();
+    expect(within(region).getByText("Hoàn thành 0/2 bước để làm quen với Zest Desk.")).toBeInTheDocument();
     expect(within(region).getByRole("button", { name: "Tạo không gian" })).toBeInTheDocument();
     expect(within(region).getByRole("button", { name: "Thêm công việc" })).toBeInTheDocument();
     expect(within(region).getByText(/Ctrl \+ K/)).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("OnboardingCard", () => {
     await renderSuspendedInShell(<OnboardingCard />, CONFIGURED);
 
     const region = await card();
-    expect(within(region).getByText("Hoàn thành 1/2 bước để làm quen với Taskeo.")).toBeInTheDocument();
+    expect(within(region).getByText("Hoàn thành 1/2 bước để làm quen với Zest Desk.")).toBeInTheDocument();
     expect(within(region).queryByRole("button", { name: "Tạo không gian" })).not.toBeInTheDocument();
     expect(within(region).getByRole("button", { name: "Thêm công việc" })).toBeInTheDocument();
   });

@@ -68,7 +68,7 @@ export function SpaceDeleteDialog({ space, onClose, onDeletingChange }: SpaceDel
         {!isDemo && (
           <>
             <p className="text-muted">
-              Thư mục Google Drive của không gian được giữ lại và đổi tên thành “{space.name} (đã xoá khỏi Taskeo)”.
+              Thư mục Google Drive của không gian được giữ lại và đổi tên thành “{space.name} (đã xoá khỏi Zest Desk)”.
             </p>
             <p className="text-muted">Tài liệu vẫn nằm trong thư mục Drive đó, không bị xoá khỏi Drive.</p>
           </>

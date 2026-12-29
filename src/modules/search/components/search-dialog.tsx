@@ -460,7 +460,7 @@ function DocsNoticeBody({ state }: { state: Exclude<SearchDocsGroupState, "ready
     return (
       <DriveConnectPrompt
         title="Kết nối Google Drive để tìm tài liệu"
-        description="Công việc, dự án và không gian vẫn tìm được bình thường. Taskeo chỉ xin quyền với các file do Taskeo tạo hoặc bạn mở bằng Taskeo."
+        description="Công việc, dự án và không gian vẫn tìm được bình thường. Zest Desk chỉ xin quyền với các file do Zest Desk tạo hoặc bạn mở bằng Zest Desk."
       />
     );
   }

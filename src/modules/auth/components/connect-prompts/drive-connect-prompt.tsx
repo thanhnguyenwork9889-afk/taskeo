@@ -9,7 +9,7 @@ import { currentLocation } from "@/shared/utils/google/google-status";
 
 const blockClass = "flex flex-col items-center border-t border-line-soft px-4 py-8 text-center";
 const DEFAULT_TITLE = "Kết nối Google Drive để xem tài liệu";
-const DEFAULT_DESCRIPTION = "Taskeo chỉ xin quyền với các file do Taskeo tạo hoặc bạn mở bằng Taskeo.";
+const DEFAULT_DESCRIPTION = "Zest Desk chỉ xin quyền với các file do Zest Desk tạo hoặc bạn mở bằng Zest Desk.";
 
 interface DriveConnectPromptProps {
   title?: string;

@@ -384,7 +384,7 @@ describe("gắn file nhận 404 invalid_target", () => {
     await openAttachPicker();
     await act(async () => emitPickerResult(PICKED));
 
-    expect(await screen.findByText(/Taskeo không mở được file này/)).toBeTruthy();
+    expect(await screen.findByText(/Zest Desk không mở được file này/)).toBeTruthy();
     expect(listCalls(api)).toEqual([1, 1]);
   });
 });

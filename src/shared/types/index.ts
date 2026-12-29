@@ -123,7 +123,7 @@ export interface DriveFileItem {
   spaceName: string;
   projectName: string | null;
   /**
-   * `true` khi là lối tắt Drive do Taskeo tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích.
+   * `true` khi là lối tắt Drive do Zest Desk tạo (file gắn qua Picker); `id` là id lối tắt, `url` mở file đích.
    */
   shortcut: boolean;
   /** `true` khi file đích của lối tắt đã bị xoá / vào thùng rác / không còn truy cập được. */

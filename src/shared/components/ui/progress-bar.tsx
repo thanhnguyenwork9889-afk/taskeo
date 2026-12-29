@@ -13,7 +13,7 @@ export function ProgressBar({ label, percent, color = "var(--color-brand)" }: Pr
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="h-1.5 rounded-full bg-[#EEE9F7]"
+      className="h-1.5 rounded-full bg-line"
     >
       <div className="h-full rounded-full transition-all" style={{ width: `${value}%`, background: color }} />
     </div>

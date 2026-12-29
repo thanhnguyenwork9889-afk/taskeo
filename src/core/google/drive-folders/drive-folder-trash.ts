@@ -14,7 +14,7 @@ const RESTORED_FOLDER_FIELDS = "id,trashed,parents";
 const REPARENT_FIELDS = "id";
 
 /**
- * Thư mục cha đúng của thư mục vừa khôi phục: thư mục gốc "Taskeo" của app (tìm, chưa có thì tạo) cho thư mục
+ * Thư mục cha đúng của thư mục vừa khôi phục: thư mục gốc của Zest Desk (tìm, chưa có thì tạo) cho thư mục
  * không gian, hoặc một thư mục cụ thể (thư mục không gian) cho thư mục dự án.
  */
 export type ExpectedParent = { kind: "root" } | { kind: "folder"; id: string };
@@ -40,7 +40,7 @@ export async function ensureDriveFolderUsable(
   return ensureUsable(drive, folderId, signal, undefined, expectedParent);
 }
 
-/** Id thư mục cha đích; `kind: "root"` tìm / tạo thư mục gốc "Taskeo". */
+/** Id thư mục cha đích; `kind: "root"` tìm / tạo thư mục gốc của Zest Desk. */
 function expectedParentId(drive: DriveFilesClient, expected: ExpectedParent, signal: AbortSignal | undefined): Promise<string> {
   return expected.kind === "folder" ? Promise.resolve(expected.id) : ensureRootFolder(drive, { signal });
 }

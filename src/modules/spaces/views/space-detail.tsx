@@ -203,7 +203,7 @@ function SpaceStats({ spaceId, projects, tasks, files }: SpaceContent) {
     <section aria-label="Tổng hợp không gian" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
       <StatCard label="Dự án đang chạy" value={projects.filter((p) => p.status === "ACTIVE").length} note={`${projects.length} dự án trong không gian`} icon={FolderOpen} style="bg-brand-soft text-brand" />
       <StatCard label="Công việc mở" value={tasks.filter((t) => t.status !== "DONE").length} note="Cùng tiến về phía trước" icon={ListChecks} style="bg-blue-50 text-blue-700" />
-      <StatCard label="Quá hạn" value={tasks.filter((t) => isOverdue(t, today)).length} note="Cần ưu tiên xử lý" icon={Clock} style="bg-red-50 text-red-700" />
+      <StatCard label="Quá hạn" value={tasks.filter((t) => isOverdue(t, today)).length} note="Cần ưu tiên xử lý" icon={Clock} style="bg-red-50 text-overdue" />
       <StatCard label="Tài liệu" value={<ScopedDocCount scope={{ kind: "space", spaceId }} demo={padCount(files.length)} />} note="Ý tưởng và tài nguyên chung" icon={FileText} style="bg-emerald-50 text-emerald-700" />
     </section>
   );

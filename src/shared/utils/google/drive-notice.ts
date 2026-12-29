@@ -12,7 +12,7 @@ export const DRIVE_NOTICE_PARAM = "drive";
  * - `wrongAccount`: callback signIn từ chối vì chọn tài khoản Google khác.
  * - `disconnected`: ngắt kết nối thành công, đã thu hồi quyền ở Google.
  * - `disconnectFailed`: ngắt kết nối thất bại, chưa xoá gì.
- * - `disconnectedLocal`: đã xoá kết nối ở Taskeo nhưng không thu hồi được quyền ở Google (ví dụ token không
+ * - `disconnectedLocal`: đã xoá kết nối ở Zest Desk nhưng không thu hồi được quyền ở Google (ví dụ token không
  *   giải mã được), người dùng phải tự gỡ quyền ở trang tài khoản Google.
  */
 export const DRIVE_NOTICE_CODE = {

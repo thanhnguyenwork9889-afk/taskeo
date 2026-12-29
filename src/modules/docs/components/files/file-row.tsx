@@ -20,7 +20,7 @@ interface FileRowProps {
   action?: ReactNode;
 }
 
-/** Nhãn cho lối tắt Drive (file gốc nằm chỗ khác, được gắn vào thư mục Taskeo). */
+/** Nhãn cho lối tắt Drive (file gốc nằm chỗ khác, được gắn vào thư mục của Zest Desk). */
 function AttachedBadge() {
   return (
     <span

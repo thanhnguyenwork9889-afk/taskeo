@@ -26,9 +26,9 @@ const RECENT_HINT = "hãy xem Tài liệu gần đây trước khi thử lại";
 const MESSAGES = {
   alreadyAttachedUnnamed: "Tài liệu này đã được gắn vào đây.",
   invalidTarget:
-    "Taskeo không mở được file này. Chỉ gắn được file Google Docs, Sheets hoặc Slides; nếu file đúng loại, có thể máy chủ cấu hình sai app ID của Google Picker.",
+    "Zest Desk không mở được file này. Chỉ gắn được file Google Docs, Sheets hoặc Slides; nếu file đúng loại, có thể máy chủ cấu hình sai app ID của Google Picker.",
   notFound: "Không gian hoặc dự án đã chọn không còn tồn tại. Hãy chọn lại.",
-  notConnected: "Taskeo chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.",
+  notConnected: "Zest Desk chưa có quyền với Google Drive. Hãy kết nối lại Google Drive rồi thử lại.",
   pickerNotConfigured: "Google Picker chưa được cấu hình trên máy chủ. Hãy báo quản trị viên đặt khoá API và app ID.",
   unavailable: "Máy chủ chưa sẵn sàng để gắn file từ Google Drive. Thử lại sau.",
   drive: `Google Drive đang lỗi hoặc phản hồi chậm. Tài liệu có thể đã được gắn — ${RECENT_HINT}.`,
