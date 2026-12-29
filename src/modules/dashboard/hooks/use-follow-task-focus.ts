@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { taskPosition, type TaskGroups } from "../services/tasks/task-groups";
 
 /**
@@ -19,6 +19,20 @@ export function useFollowTaskFocus(groups: TaskGroups) {
     const rows = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-task]") ?? []);
     rows.find((row) => row.dataset.task === target.id)?.querySelector<HTMLElement>("button[aria-pressed]")?.focus();
   });
+
+  // Bấm hoặc focus sang chỗ khác là thôi bám: lần đổi nhóm về sau không được kéo trang về dòng cũ.
+  useEffect(() => {
+    const release = (event: Event) => {
+      const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-task]") : null;
+      if (row?.dataset.task !== followed.current?.id) followed.current = null;
+    };
+    document.addEventListener("pointerdown", release, true);
+    document.addEventListener("focusin", release, true);
+    return () => {
+      document.removeEventListener("pointerdown", release, true);
+      document.removeEventListener("focusin", release, true);
+    };
+  }, []);
 
   const follow = (id: string) => {
     followed.current = { id, position: taskPosition(groups, id) };
