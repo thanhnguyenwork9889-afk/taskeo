@@ -84,7 +84,7 @@ type CalendarEventsOutcome<T extends CalendarEvent, Extra extends object = Recor
   | { status: "not_connected" }
   | { status: "error" };
 
-/** Kết quả của `getTodayCalendarEvents` (thẻ "Lịch làm việc hôm nay"): luôn một trang. */
+/** Kết quả của `getTodayCalendarEvents` (thẻ "Lịch hôm nay"): luôn một trang. */
 type TodayEventsResult = CalendarEventsOutcome<CalendarDayEvent>;
 
 /** Kết quả của `getCalendarEventsInRange` (lưới tuần / tháng). */
@@ -214,7 +214,7 @@ async function readCalendarEvents<T extends CalendarEvent>(
 }
 
 /**
- * Sự kiện trong `window` của lịch `primary`, đã đổi sang `CalendarEvent` cho thẻ "Lịch làm việc hôm nay"
+ * Sự kiện trong `window` của lịch `primary`, đã đổi sang `CalendarEvent` cho thẻ "Lịch hôm nay"
  * (`toTodayCalendarEvents`).
  * - Chưa có scope `calendar.readonly` → `not_connected`, không gọi `getCalendar` (không nạp `googleapis`).
  * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.

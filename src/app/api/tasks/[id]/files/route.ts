@@ -27,7 +27,7 @@ interface TaskFilesRouteContext {
 
 const NOT_FOUND_MESSAGE = "Không tìm thấy công việc";
 const INVALID_TARGET_MESSAGE =
-  "File này không mở được bằng Taskeo hoặc không phải Google Docs / Sheets / Slides";
+  "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets / Slides";
 const ALREADY_ATTACHED_MESSAGE = "File này đã được gắn vào công việc rồi";
 const TOO_MANY_FILES_MESSAGE = `Mỗi công việc chỉ gắn được tối đa ${MAX_FILES_PER_TASK} file`;
 const DRIVE_ERROR_MESSAGE = "Không đọc được file từ Google Drive, vui lòng thử lại sau";
@@ -64,7 +64,7 @@ export async function GET(_request: Request, { params }: TaskFilesRouteContext):
  * POST /api/tasks/[id]/files { driveFileId } → 201 { data: { file: TaskFileItem }, error: null } (lối tắt
  * được quy về file đích; id, tên và mimeType lưu theo Drive, không theo client) | 400 JSON hỏng / body sai /
  * khoá lạ | 401 | 403 error.code = "drive_not_connected" | 404 công việc không có / của người khác / id sai,
- * không có code | 404 error.code = "invalid_target" (file không đọc được bằng Taskeo, đã vào thùng rác, hoặc
+ * không có code | 404 error.code = "invalid_target" (file không đọc được bằng Zest Desk, đã vào thùng rác, hoặc
  * không phải Docs / Sheets / Slides) | 409 error.code = "already_attached" | 409 error.code =
  * "too_many_files" (đã có `MAX_FILES_PER_TASK` file) | 502 Google lỗi / quá hạn | 503.
  */

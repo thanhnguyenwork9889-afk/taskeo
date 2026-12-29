@@ -20,12 +20,12 @@ interface FileRowProps {
   action?: ReactNode;
 }
 
-/** Nhãn cho lối tắt Drive (file gốc nằm chỗ khác, được gắn vào thư mục Taskeo). */
+/** Nhãn cho lối tắt Drive (file gốc nằm chỗ khác, được gắn vào thư mục của Zest Desk). */
 function AttachedBadge() {
   return (
     <span
       title={ATTACHED_TITLE}
-      className="shrink-0 rounded-md bg-[#F0EBF8] px-2 py-0.5 text-xs text-brand-ink"
+      className="shrink-0 rounded-md bg-brand-soft px-2 py-0.5 text-xs text-brand-ink"
     >
       {ATTACHED_LABEL}
     </span>

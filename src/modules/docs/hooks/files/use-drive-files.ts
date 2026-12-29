@@ -64,7 +64,7 @@ export function mergeFilePages(pages: readonly (readonly DriveFileItem[])[]): Dr
 }
 
 /**
- * Như `useDriveFileList` nhưng có phân trang bằng con trỏ `before`, cho trang Kho lưu trữ. `params.limit` bắt
+ * Như `useDriveFileList` nhưng có phân trang bằng con trỏ `before`, cho trang Tài liệu. `params.limit` bắt
  * buộc: là cỡ trang và cũng là ngưỡng để biết còn trang sau hay không.
  */
 export function useDriveFilePages(params: DriveFilesParams & { limit: number }, query: string) {

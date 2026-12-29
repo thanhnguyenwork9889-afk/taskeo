@@ -2,7 +2,7 @@ import type { CalendarDayEvent, CalendarEvent, CalendarRangeEvent, ISODate } fro
 import { dayInTimeZone, formatTimeInZone, startOfDayInTimeZone } from "@/shared/utils/dates/time-zone";
 import { addIsoDays, isoDaysBetween } from "@/shared/utils/dates/calendar-window";
 
-// Hàm thuần cho thẻ "Lịch làm việc hôm nay": đổi sự kiện thô của Google Calendar (`events.list` lịch
+// Hàm thuần cho thẻ "Lịch hôm nay": đổi sự kiện thô của Google Calendar (`events.list` lịch
 // `primary`) thành `CalendarEvent` mà giao diện đang vẽ. Không I/O, không bao giờ ném.
 
 /** `error.code` của API khi user chưa cấp scope `calendar.readonly`. */
@@ -36,7 +36,7 @@ export const ALL_DAY_LABEL = "Cả ngày";
 /** Chữ đứng trước giờ kết thúc ở ngày cuối của sự kiện có giờ kéo nhiều ngày. */
 const ENDS_AT_PREFIX = "đến";
 
-/** Nhãn giờ của một sự kiện trong một ngày (dùng cho chip của lưới Lịch và thẻ Tổng quan). */
+/** Nhãn giờ của một sự kiện trong một ngày (dùng cho chip của lưới Lịch và trang Hôm nay). */
 export function eventTimeLabel(event: CalendarDayEvent): string {
   if (event.allDay === true) return event.start || ALL_DAY_LABEL;
   return event.endsToday === true ? `${ENDS_AT_PREFIX} ${event.end}` : event.start;
@@ -59,7 +59,7 @@ function dayEventTime(event: CalendarDayEvent): string {
   return event.endsToday === true ? event.end : event.start;
 }
 
-/** Thứ tự trong một ngày, dùng chung cho lưới Lịch và thẻ Tổng quan: nhóm, giờ, tiêu đề, id. */
+/** Thứ tự trong một ngày, dùng chung cho lưới Lịch và trang Hôm nay: nhóm, giờ, tiêu đề, id. */
 export function compareDayEvents(a: CalendarDayEvent, b: CalendarDayEvent): number {
   return (
     dayEventRank(a) - dayEventRank(b) ||
@@ -83,7 +83,7 @@ export function eventOnDay<T extends CalendarRangeEvent>(event: T, day: ISODate)
 export const UNTITLED_EVENT_TITLE = "Sự kiện không có tiêu đề";
 
 /** Màu viền mặc định (màu brand, cũng là màu của `SAMPLE_EVENTS`). */
-export const DEFAULT_EVENT_COLOR = "#7960CE";
+export const DEFAULT_EVENT_COLOR = "#2340E0";
 
 /** 11 `colorId` sự kiện chuẩn của Google → hex. */
 export const EVENT_COLOR_BY_ID: Record<string, string> = {

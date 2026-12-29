@@ -11,7 +11,7 @@ import GlobalError from "../global-error";
 vi.mock("../globals.css", () => ({}));
 vi.mock("@/core/monitoring/report-client-error", () => ({ reportBoundaryError: vi.fn() }));
 vi.mock("next/font/google", () => ({
-  Inter: () => ({ variable: "font-inter-var", className: "font-inter", style: { fontFamily: "Inter" } }),
+  Be_Vietnam_Pro: () => ({ variable: "font-vietnam-var", className: "font-vietnam", style: { fontFamily: "Be Vietnam Pro" } }),
 }));
 
 const SECRET = "SECRET-xyz";
@@ -32,8 +32,8 @@ describe("GlobalError", () => {
     expect(html).toContain("<body");
   });
 
-  it("gắn CSS variable của font Inter lên <html> như root layout", () => {
-    expect(markup()).toMatch(/^<html[^>]*class="[^"]*\bfont-inter-var\b[^"]*"/);
+  it("gắn CSS variable của font Be Vietnam Pro lên <html> như root layout", () => {
+    expect(markup()).toMatch(/^<html[^>]*class="[^"]*\bfont-vietnam-var\b[^"]*"/);
   });
 
   it("có tiêu đề và nút Thử lại", () => {

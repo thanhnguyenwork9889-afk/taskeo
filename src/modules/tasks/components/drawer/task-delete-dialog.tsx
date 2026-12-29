@@ -51,7 +51,7 @@ export function TaskDeleteDialog({ task, onClose }: TaskDeleteDialogProps) {
         )}
       </div>
       <div className="mt-6 flex justify-end gap-3">
-        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
+        <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-line-strong px-4 text-sm disabled:opacity-40")}>
           Hủy
         </button>
         <button type="button" onClick={confirm} disabled={pending} aria-busy={pending} className={cx(dangerButton, "disabled:cursor-wait disabled:opacity-60")}>

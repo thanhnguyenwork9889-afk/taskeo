@@ -46,7 +46,7 @@ const TaskTableRow = memo(function TaskTableRow({
 }: TaskTableRowProps) {
   const done = task.status === "DONE";
   return (
-    <tr className={cx("border-b border-[#F0EDF5] hover:bg-[#FAF8FE]", selected && "bg-[#F4F0FC]")}>
+    <tr className={cx("border-b border-line hover:bg-brand-faint", selected && "bg-accent-soft")}>
       <td className="px-2">
         <TaskCheckbox title={task.title} done={done} onToggle={() => onToggle(task.id)} />
       </td>
@@ -91,7 +91,7 @@ export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreat
   return (
     <div className={cx(card, "overflow-x-auto")}>
       <table className="w-full min-w-[940px] table-fixed border-collapse text-left text-sm">
-        <thead className="border-b border-[#EAE7F1] bg-brand-faint text-muted">
+        <thead className="border-b border-line bg-brand-faint text-muted">
           <tr>
             <th className="w-14 p-3">
               <span className="sr-only">Hoàn thành</span>
@@ -108,7 +108,7 @@ export function TaskTable({ tasks, spaces, projects, selectedId, onOpen, onCreat
           const open = !collapsed.includes(status);
           return (
             <tbody key={status}>
-              <tr className="border-y border-[#EEEBF4] bg-brand-faint">
+              <tr className="border-y border-line bg-brand-faint">
                 <th colSpan={7} className="px-4">
                   <button type="button" onClick={() => toggleGroup(status)} aria-expanded={open} className={cx(control, "flex items-center gap-2")}>
                     <ChevronDown className={cx("h-4 w-4 transition-transform", !open && "-rotate-90")} aria-hidden />

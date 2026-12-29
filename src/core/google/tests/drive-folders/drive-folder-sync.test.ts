@@ -235,7 +235,7 @@ describe("ensureProjectFolderId", () => {
   it("dự án đã có id, cả hai kiểm \"ok\" → id cũ; kiểm thư mục không gian TRƯỚC thư mục dự án", async () => {
     const result = await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG);
     expect(result).toBe("f-project");
-    // thư mục không gian phải về lại gốc "Taskeo", thư mục dự án về lại thư mục không gian.
+    // thư mục không gian phải về lại gốc "Zest Desk", thư mục dự án về lại thư mục không gian.
     expect(checkDriveFolderUsable.mock.calls).toEqual([
       [USER, "f-space", undefined, { kind: "root" }],
       [USER, "f-project", undefined, { kind: "folder", id: "f-space" }],
@@ -252,7 +252,7 @@ describe("ensureProjectFolderId", () => {
     expect(await ensureProjectFolderId(USER, { space: SPACE_WITH_FOLDER, project: PROJECT_WITH_FOLDER }, LOG)).toBe(
       "f-project",
     );
-    // thư mục không gian phải về lại gốc "Taskeo", thư mục dự án về lại thư mục không gian.
+    // thư mục không gian phải về lại gốc "Zest Desk", thư mục dự án về lại thư mục không gian.
     expect(checkDriveFolderUsable.mock.calls).toEqual([
       [USER, "f-space", undefined, { kind: "root" }],
       [USER, "f-project", undefined, { kind: "folder", id: "f-space" }],

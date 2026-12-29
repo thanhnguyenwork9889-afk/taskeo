@@ -3,9 +3,9 @@ import { completionWindowStart } from "./stats";
 import type { Activity, ISODate } from "@/shared/types";
 import { ActivityCardRequestError } from "./activity-card-api";
 
-// Chọn trạng thái cho thẻ "Hoạt động của tôi".
+// Chọn trạng thái cho thẻ "Đã xong 7 ngày qua".
 
-/** Thẻ "Hoạt động của tôi" đang ở trạng thái nào. */
+/** Thẻ "Đã xong 7 ngày qua" đang ở trạng thái nào. */
 export type ActivityCardViewState = "demo" | "loading" | "error" | "ready";
 
 export interface ActivityQueryState {

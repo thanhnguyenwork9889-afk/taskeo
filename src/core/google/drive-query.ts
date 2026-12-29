@@ -13,7 +13,7 @@ export function appPropertyQuery(key: string, value: string): string {
 }
 
 /**
- * Tìm thư mục gốc "Taskeo". Bắt buộc `'me' in owners`: thư mục cùng appProperties do người khác chia sẻ không
+ * Tìm thư mục gốc của Zest Desk. Bắt buộc `'me' in owners`: thư mục cùng appProperties do người khác chia sẻ không
  * được làm gốc.
  */
 export function rootFolderQuery(): string {

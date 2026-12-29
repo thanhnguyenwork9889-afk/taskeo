@@ -11,12 +11,12 @@ interface LoginErrorAlertProps {
 export function LoginErrorAlert({ message, signedIn }: LoginErrorAlertProps) {
   return (
     <div className="mb-4">
-      <p role="alert" className="rounded-lg bg-amber-50 p-3 text-left text-sm leading-6 text-amber-900">
+      <p role="alert" className="rounded-lg bg-accent-soft p-3 text-left text-sm leading-6 text-ink">
         {message}
       </p>
       {signedIn && (
         <Link href="/" className={cx(control, "mt-2 flex w-full items-center justify-center text-sm font-medium text-brand-ink")}>
-          Quay lại Tổng quan
+          Quay lại Hôm nay
         </Link>
       )}
     </div>

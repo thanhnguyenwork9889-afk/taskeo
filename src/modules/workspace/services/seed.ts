@@ -67,7 +67,7 @@ const FILES: FileSeed[] = [
 const PAST_COMPLETIONS = [2, 4, 3, 6, 4, 5];
 
 export const SAMPLE_EVENTS: CalendarEvent[] = [
-  { id: "ev-1", start: "09:00", end: "10:00", title: "Họp kế hoạch tuần", subtitle: "Viewix Factory", color: "#7960CE" },
+  { id: "ev-1", start: "09:00", end: "10:00", title: "Họp kế hoạch tuần", subtitle: "Viewix Factory", color: DEFAULT_EVENT_COLOR },
   { id: "ev-2", start: "14:00", end: "15:30", title: "Review thiết kế website", subtitle: "Website redesign", color: "#4C91C9" },
   { id: "ev-3", start: "19:00", end: "20:00", title: "Luyện IELTS Speaking", subtitle: "Road to 7.0", color: "#CB9840" },
 ];

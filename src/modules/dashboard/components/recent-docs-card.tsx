@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense } from "react";
 import { matchesQuery, useUI, useViewer } from "@/shared/components/layout/ui-context";
 import {
@@ -10,20 +11,23 @@ import {
   driveFileSubtitle,
   useDriveFileList,
 } from "@/modules/docs";
-
-import { SectionHeading } from "@/shared/components/ui/section-heading";
 import { useWorkspace } from "@/modules/workspace";
-import { card, cx } from "@/shared/components/ui/styles";
+import { linkButton } from "@/shared/components/ui/styles";
 import { indexById } from "@/shared/utils/collections";
 
-const RECENT_LIMIT = 4;
-/** Lấy dư rồi mới lọc theo ô tìm kiếm + cắt 4: nếu chỉ lấy 4 thì tìm kiếm chỉ lọc trong 4 file mới nhất. */
+const RECENT_LIMIT = 3;
+/** Lấy dư rồi mới lọc theo ô tìm kiếm + cắt 3: nếu chỉ lấy 3 thì tìm kiếm chỉ lọc trong 3 file mới nhất. */
 const RECENT_FETCH_LIMIT = 20;
 
 export function RecentDocsCard() {
   return (
-    <section className={cx(card, "px-5 pb-3 pt-4")}>
-      <SectionHeading title="Tài liệu gần đây" action="Tất cả tệp" href="/docs" />
+    <section aria-label="Mở lại tài liệu" className="min-w-0">
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">Mở lại tài liệu</h2>
+        <Link href="/docs" className={linkButton}>
+          Tất cả tệp
+        </Link>
+      </div>
       <Suspense fallback={<DriveFilesSkeleton rows={RECENT_LIMIT} />}>
         <RecentDocsBody />
       </Suspense>
@@ -58,7 +62,7 @@ function DemoRecentDocs() {
   });
 }
 
-/** Chế độ configured: file thật trong thư mục Drive của Taskeo. */
+/** Chế độ configured: file thật trong thư mục Drive của Zest Desk. */
 function DriveRecentDocs() {
   const { query } = useUI();
   const { state, files, retry, retrying, error } = useDriveFileList({ limit: RECENT_FETCH_LIMIT }, query);

@@ -3,27 +3,21 @@ import { ActivityCard } from "../components/activity/activity-card";
 import { Hero } from "../components/hero";
 import { MyTasksCard } from "../components/my-tasks-card";
 import { OnboardingCard } from "../components/onboarding-card";
-import { QuickAccess } from "../components/quick-access";
 import { RecentDocsCard } from "../components/recent-docs-card";
-import { SpacesCard } from "../components/spaces-card";
-import { TodayCalendar } from "../components/today-calendar/today-calendar";
 
 export function DashboardView() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <Hero />
       <OnboardingCard />
-      <QuickAccess />
-      <div className="grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,.95fr)_minmax(0,1.35fr)_minmax(0,1fr)]">
-        <TodayCalendar />
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-10">
         <MyTasksCard />
-        <ActivityCard />
+        <aside className="flex min-w-0 flex-col gap-7">
+          <RecentDocsCard />
+          <GmailCard />
+          <ActivityCard />
+        </aside>
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <RecentDocsCard />
-        <SpacesCard />
-      </div>
-      <GmailCard />
     </div>
   );
 }

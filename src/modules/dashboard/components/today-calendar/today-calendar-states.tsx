@@ -4,29 +4,18 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { cx, secondaryButton } from "@/shared/components/ui/styles";
 import { todayCalendarErrorInfo } from "../../services/today-calendar/today-calendar-state";
 
-// Các trạng thái phụ của thẻ "Lịch làm việc hôm nay": mời cấp quyền Calendar, đang tải, lỗi.
+// Các trạng thái phụ của thẻ lịch hôm nay: mời cấp quyền Calendar, đang tải, lỗi.
 
 export { CalendarConnectPrompt } from "@/modules/auth";
 
 /** Khối chiếm hết chiều cao còn lại của thẻ (thẻ là flex column) rồi canh giữa. */
 const blockClass = "flex flex-1 flex-col items-center justify-center py-8 text-center";
 
-/** Số dòng giả mặc định của khung chờ: vừa với chiều cao thẻ ở trang Tổng quan. */
-const SKELETON_ROWS = 3;
-
-/** Khung chờ: vài dòng giả cao bằng một dòng sự kiện của `EventList` (cột giờ + khối nội dung). */
-export function TodayCalendarSkeleton({ rows = SKELETON_ROWS }: { rows?: number }) {
+/** Khung chờ: một dải giả cao bằng dòng thời gian một làn. */
+export function TodayCalendarSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải lịch hôm nay" className="space-y-5">
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} aria-hidden className="flex min-h-[66px] gap-3">
-          <span className="mt-2 h-3 w-11 shrink-0 animate-pulse rounded bg-brand-faint" />
-          <span className="min-w-0 flex-1 space-y-2.5 rounded-r-lg border-l-[3px] border-line-soft px-3 py-3">
-            <span className="block h-4 w-2/3 animate-pulse rounded bg-brand-faint" />
-            <span className="block h-3 w-1/3 animate-pulse rounded bg-brand-faint" />
-          </span>
-        </div>
-      ))}
+    <div role="status" aria-label="Đang tải lịch hôm nay" className="p-4">
+      <span aria-hidden className="block h-28 w-full animate-pulse rounded-lg bg-brand-faint" />
     </div>
   );
 }

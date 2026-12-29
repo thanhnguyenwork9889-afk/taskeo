@@ -4,7 +4,7 @@ import { RequestTimeMarker } from "@/shared/components/layout/request-time-marke
 import { calendarPageTitle, parseCalendarDateParam, parseCalendarViewParam, CalendarView } from "@/modules/calendar";
 
 /**
- * Tiêu đề tab theo cửa sổ đang xem ("Lịch tuần này", "Tháng 03/2026"…); phần đuôi "· Taskeo" nằm ở
+ * Tiêu đề tab theo cửa sổ đang xem ("Lịch tuần này", "Tháng 03/2026"…); phần đuôi "· Zest Desk" nằm ở
  * `title.template` của root layout.
  */
 export async function generateMetadata({ searchParams }: PageProps<"/calendar">): Promise<Metadata> {

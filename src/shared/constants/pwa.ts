@@ -1,11 +1,11 @@
 /**
- * Màu chủ đạo của app (`--color-brand` ở `globals.css`): thanh trạng thái / thanh địa chỉ khi cài như ứng
- * dụng.
+ * Màu thanh trạng thái / thanh địa chỉ khi cài như ứng dụng: trùng nền trang (`--color-canvas` ở
+ * `globals.css`).
  */
-export const PWA_THEME_COLOR = "#7960CE";
+export const PWA_THEME_COLOR = "#F8F8F8";
 
 /** Màu nền màn hình khởi động của ứng dụng đã cài (`--color-brand-faint`, nền các trang). */
-export const PWA_BACKGROUND_COLOR = "#FAF9FD";
+export const PWA_BACKGROUND_COLOR = "#F8F8F8";
 
 /** Icon dùng ở `app/manifest.ts` và ở metadata của root layout (`apple-touch-icon`). */
 export const PWA_ICON_PATHS = {

@@ -97,7 +97,7 @@ export function SpaceEditDialog({ space, onClose }: { space: Space; onClose: () 
           </p>
         )}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-[#E5DFED] px-4 text-sm disabled:opacity-40")}>
+          <button type="button" onClick={onClose} disabled={pending} className={cx(control, "border border-line-strong px-4 text-sm disabled:opacity-40")}>
             Hủy
           </button>
           <button type="submit" disabled={pending} aria-busy={pending} className={cx(primaryButton, "disabled:cursor-wait disabled:opacity-60")}>

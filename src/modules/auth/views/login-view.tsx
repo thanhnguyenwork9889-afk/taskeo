@@ -1,28 +1,27 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { FileSpreadsheet, FileText, FolderOpen, LayoutGrid } from "lucide-react";
+import { FileSpreadsheet, FileText, FolderOpen } from "lucide-react";
 import { APP_NAME } from "@/core/app";
+import { Logo } from "@/shared/components/ui/logo";
 import { LoginAuthPanel, LoginAuthPanelFallback, type LoginAuthPanelProps } from "../components/login/login-auth-panel";
 
 export function LoginView({ searchParams }: LoginAuthPanelProps) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-6 py-10">
       <div className="mb-12 flex items-center gap-3 text-2xl font-bold tracking-tight">
-        <span className="rounded-xl bg-brand p-3 text-white">
-          <LayoutGrid className="h-6 w-6" aria-hidden />
-        </span>
+        <Logo className="h-12 w-12" />
         {APP_NAME}
       </div>
-      <section className="w-full max-w-[460px] rounded-2xl border border-[#E8E1F1] bg-white px-6 py-9 text-center md:px-10">
+      <section className="w-full max-w-[460px] rounded-2xl border border-line bg-white px-6 py-9 text-center md:px-10">
         <div aria-hidden className="relative mx-auto mb-8 flex h-32 w-48 items-center justify-center">
-          <span className="absolute h-32 w-32 rounded-full bg-[#F0EBFA]" />
-          <span className="absolute left-2 top-3 -rotate-12 rounded-xl border border-[#E8E1F2] bg-white p-4 text-blue-600">
+          <span className="absolute h-32 w-32 rounded-full bg-brand-soft" />
+          <span className="absolute left-2 top-3 -rotate-12 rounded-xl border border-line bg-white p-4 text-blue-600">
             <FileText className="h-8 w-8" />
           </span>
           <span className="z-10 rounded-xl bg-brand p-5 text-white">
             <FolderOpen className="h-9 w-9" />
           </span>
-          <span className="absolute bottom-0 right-1 rotate-12 rounded-xl border border-[#E8E1F2] bg-white p-4 text-emerald-700">
+          <span className="absolute bottom-0 right-1 rotate-12 rounded-xl border border-line bg-white p-4 text-emerald-700">
             <FileSpreadsheet className="h-7 w-7" />
           </span>
         </div>

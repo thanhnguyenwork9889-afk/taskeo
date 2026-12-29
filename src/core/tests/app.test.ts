@@ -168,9 +168,9 @@ describe("appEnvLabel and appTitle", () => {
     expect(resultTitle).toBe(title);
   });
 
-  it("uses Taskeo as the app name", () => {
-    expect(APP_NAME).toBe("Taskeo");
-    expect(appTitle("development")).toBe("Taskeo · Dev");
-    expect(appTitle("production")).toBe("Taskeo");
+  it("uses Zest Desk as the app name", () => {
+    expect(APP_NAME).toBe("Zest Desk");
+    expect(appTitle("development")).toBe("Zest Desk · Dev");
+    expect(appTitle("production")).toBe("Zest Desk");
   });
 });

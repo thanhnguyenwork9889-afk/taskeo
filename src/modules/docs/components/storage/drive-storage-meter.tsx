@@ -14,8 +14,8 @@ const TITLE = "Dung lượng Google";
  * 50px nội dung: tiêu đề 16 + dòng số 16 + thanh 6 + 2 khoảng 6), nên đổi loading → error / ready (có hay
  * không thanh) không làm sidebar nhảy.
  */
-const METER_BOX = "flex min-h-[58px] flex-col justify-center gap-1.5 px-2 py-1 text-xs text-[#737380]";
-const SKELETON = "animate-pulse rounded bg-[#E6E6EE]";
+const METER_BOX = "flex min-h-[58px] flex-col justify-center gap-1.5 px-2 py-1 text-xs text-muted";
+const SKELETON = "animate-pulse rounded bg-line";
 
 /**
  * Khối dung lượng Google ở sidebar, dưới công tắc Google Drive. `usage` của Google gồm cả Gmail + Photos nên
@@ -49,7 +49,7 @@ export function DriveStorageMeter() {
 function MeterTitle({ state }: { state: DriveStorageViewState }) {
   if (state === "loading") return <div aria-hidden className={cx(SKELETON, "h-4 w-24")} />;
   if (state !== "ready") return null;
-  return <p className="font-medium text-[#3F3F4A]">{TITLE}</p>;
+  return <p className="font-medium text-ink">{TITLE}</p>;
 }
 
 /** Hàng thanh tiến độ: khung chờ khi tải; không giới hạn → giữ chỗ trống cùng chiều cao. */
@@ -88,7 +88,7 @@ function MeterBar({ percent, label, detailsId }: { percent: number; label: strin
       aria-valuenow={Math.round(percent)}
       aria-valuetext={label}
       aria-describedby={detailsId}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-[#E6E6EE]"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-line"
     >
       <div className={cx("h-full rounded-full", storageBarClass(storageLevel(percent)))} style={{ width: storageBarWidth(percent) }} />
     </div>

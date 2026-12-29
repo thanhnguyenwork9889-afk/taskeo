@@ -6,7 +6,7 @@ import { fetchActivities, fetchTaskStats, shouldRetryActivityCard } from "./acti
 
 export { API_ACTIVITIES_QUERY_KEY, API_TASKS_QUERY_KEY };
 
-// Tuỳ chọn TanStack Query cho thẻ "Hoạt động của tôi". Chỉ thẻ này fetch dưới hai key đó: hộp thoại tìm kiếm
+// Tuỳ chọn TanStack Query cho thẻ "Đã xong 7 ngày qua". Chỉ thẻ này fetch dưới hai key đó: hộp thoại tìm kiếm
 // và lớp workspace dùng key riêng vì khác `queryFn` / lớp lỗi (xem ghi chú ở `query-keys.ts`).
 
 /**
@@ -26,9 +26,7 @@ export function activitiesQueryKey<P>(params: P): readonly [...typeof API_ACTIVI
 export interface TaskStatsQueryInput {
   /** Chế độ demo: thẻ đọc store nên không được gửi request nào tới `/api/tasks/stats`. */
   isDemo: boolean;
-  /** Hôm nay của thiết bị (`YYYY-MM-DD`); nằm trong key: sang ngày mới thì `overdue` tính lại. */
-  today: string;
-  /** Đầu cửa sổ biểu đồ (`activityWindowFrom(today)`). */
+  /** Đầu cửa sổ biểu đồ (`activityWindowFrom(today)`); nằm trong key nên sang ngày mới thì tải lại. */
   from: string;
 }
 
@@ -38,10 +36,10 @@ export function taskStatsQueryKey<P>(params: P): readonly [...typeof API_TASKS_Q
 }
 
 /** Số liệu công việc cho thẻ; chỉ bật ở chế độ configured, server trả lời rồi thì không retry. */
-export function taskStatsQueryOptions({ isDemo, today, from }: TaskStatsQueryInput) {
+export function taskStatsQueryOptions({ isDemo, from }: TaskStatsQueryInput) {
   return {
-    queryKey: taskStatsQueryKey({ today, from }),
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<TaskStats> => fetchTaskStats({ today, from }, signal),
+    queryKey: taskStatsQueryKey({ from }),
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<TaskStats> => fetchTaskStats({ from }, signal),
     retry: shouldRetryActivityCard,
     staleTime: ACTIVITY_CARD_STALE_TIME_MS,
     refetchOnWindowFocus: true,

@@ -42,9 +42,9 @@ describe("attachErrorMessage", () => {
     expect(attachErrorMessage(err(409, ALREADY_ATTACHED_CODE), "  ")).toBe("Tài liệu này đã được gắn vào đây.");
   });
 
-  it("404 invalid_target → không mở được bằng Taskeo, nhắc loại file và appId", () => {
+  it("404 invalid_target → không mở được bằng Zest Desk, nhắc loại file và appId", () => {
     const message = attachErrorMessage(err(404, INVALID_TARGET_CODE));
-    expect(message).toContain("Taskeo");
+    expect(message).toContain("Zest Desk");
     expect(message).toContain("Docs, Sheets hoặc Slides");
     expect(message).toContain("app ID");
   });

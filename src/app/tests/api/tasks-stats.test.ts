@@ -18,8 +18,8 @@ vi.mock("@/modules/dashboard/services/server/task-stats", serverStatsModule);
 
 import { GET } from "../../api/tasks/stats/route";
 
-const STATS: TaskStats = { total: 3, done: 1, todo: 1, inProgress: 1, overdue: 1, recentDoneTaskIds: ["tk_1"] };
-const QUERY = "?today=2026-12-01&from=2026-11-24T17:00:00.000Z";
+const STATS: TaskStats = { recentDoneTaskIds: ["tk_1"] };
+const QUERY = "?from=2026-11-24T17:00:00.000Z";
 
 function getRequest(query = QUERY): Request {
   return new Request(`http://localhost/api/tasks/stats${query}`);
@@ -46,17 +46,14 @@ describe("GET /api/tasks/stats", () => {
     expect(await response.json()).toEqual({ data: STATS, error: null });
   });
 
-  it("truyền userId của phiên, today và from (đã thành Date) cho hàm server — không nhận userId từ query", async () => {
+  it("truyền userId của phiên và from (đã thành Date) cho hàm server — không nhận userId từ query", async () => {
     await GET(getRequest(`${QUERY}&userId=user_khac`));
-    expect(mocks.taskStats).toHaveBeenCalledExactlyOnceWith("user_1", {
-      today: "2026-12-01",
-      from: new Date("2026-11-24T17:00:00.000Z"),
-    });
+    expect(mocks.taskStats).toHaveBeenCalledExactlyOnceWith("user_1", { from: new Date("2026-11-24T17:00:00.000Z") });
   });
 
   it("from có múi giờ ±hh:mm (encode %2B) được chuẩn hoá", async () => {
-    await GET(getRequest("?today=2026-12-01&from=2026-12-01T00:00:00%2B07:00"));
-    expect(mocks.taskStats).toHaveBeenCalledWith("user_1", { today: "2026-12-01", from: new Date("2026-11-30T17:00:00.000Z") });
+    await GET(getRequest("?from=2026-12-01T00:00:00%2B07:00"));
+    expect(mocks.taskStats).toHaveBeenCalledWith("user_1", { from: new Date("2026-11-30T17:00:00.000Z") });
   });
 
   it("401 khi chưa đăng nhập: không nạp module server, không gọi hàm", async () => {
@@ -76,14 +73,21 @@ describe("GET /api/tasks/stats", () => {
   });
 
   it.each([
-    ["thiếu hết", ""],
-    ["thiếu today", "?from=2026-11-24T17:00:00.000Z"],
-    ["thiếu from", "?today=2026-12-01"],
-    ["today không có thật", "?today=2026-02-30&from=2026-11-24T17:00:00.000Z"],
-    ["today có giờ", "?today=2026-12-01T00:00:00Z&from=2026-11-24T17:00:00.000Z"],
-    ["from không có múi giờ", "?today=2026-12-01&from=2026-11-24T17:00:00"],
-    ["from rác", "?today=2026-12-01&from=hom-qua"],
-    ["today rỗng", "?today=&from=2026-11-24T17:00:00.000Z"],
+    "&today=2026-12-01",
+    "&today=",
+    "&today=hom-qua",
+    "&today=2026-12-01&today=2026-12-02",
+  ])("client cũ còn gửi today (%s) → 200, bỏ qua, không truyền xuống hàm server", async (extra) => {
+    const response = await GET(getRequest(`${QUERY}${extra}`));
+    expect(response.status).toBe(200);
+    expect(mocks.taskStats).toHaveBeenCalledExactlyOnceWith("user_1", { from: new Date("2026-11-24T17:00:00.000Z") });
+  });
+
+  it.each([
+    ["thiếu from", ""],
+    ["from rỗng", "?from="],
+    ["from không có múi giờ", "?from=2026-11-24T17:00:00"],
+    ["from rác", "?from=hom-qua"],
   ])("400 khi %s, không gọi hàm server", async (_label, query) => {
     const response = await GET(getRequest(query));
     expect(response.status).toBe(400);
@@ -92,7 +96,7 @@ describe("GET /api/tasks/stats", () => {
   });
 
   it("400 khi key lặp", async () => {
-    const response = await GET(getRequest(`${QUERY}&today=2026-12-02`));
+    const response = await GET(getRequest(`${QUERY}&from=2026-11-25T17:00:00.000Z`));
     expect(response.status).toBe(400);
     expect(mocks.taskStats).not.toHaveBeenCalled();
   });

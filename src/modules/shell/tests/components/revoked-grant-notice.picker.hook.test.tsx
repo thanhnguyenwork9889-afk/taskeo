@@ -13,7 +13,7 @@ vi.mock("@/modules/docs/services/attach/google-picker", async (importActual) => 
   return fakeGooglePickerModule(await importActual());
 });
 
-const NOT_CONNECTED_TEXT = "Taskeo chưa có quyền với Google Drive";
+const NOT_CONNECTED_TEXT = "Zest Desk chưa có quyền với Google Drive";
 
 function PickerButton() {
   const picker = useDrivePicker({ errorMessage: attachErrorMessage });

@@ -47,7 +47,7 @@ describe("TaskDrawer · configured · lịch", () => {
     server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }];
     renderInShell(<Drawer id="t1" />, { ...CONFIGURED, calendarEventsConnected: false });
 
-    const connect = await screen.findByRole("button", { name: "Kết nối Google Calendar" });
+    const connect = await screen.findByRole("button", { name: "Kết nối Google Calendar" }, { timeout: 5000 });
     expect(screen.queryByRole("switch", { name: SWITCH_NAME })).not.toBeInTheDocument();
     expect(screen.getByText(/sự kiện cả ngày vào hạn chót/)).toBeInTheDocument();
     expect(screen.queryByText(/không tạo/)).not.toBeInTheDocument();

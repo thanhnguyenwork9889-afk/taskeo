@@ -91,11 +91,11 @@ describe("defaultDriveFolderName", () => {
 
 describe("toDetachedDriveFolderName", () => {
   it("exposes the agreed suffix", () => {
-    expect(DETACHED_FOLDER_SUFFIX).toBe(" (đã xoá khỏi Taskeo)");
+    expect(DETACHED_FOLDER_SUFFIX).toBe(" (đã xoá khỏi Zest Desk)");
   });
 
   it("appends the suffix to a normal name", () => {
-    expect(toDetachedDriveFolderName("  Học   tập ", "space")).toBe("Học tập (đã xoá khỏi Taskeo)");
+    expect(toDetachedDriveFolderName("  Học   tập ", "space")).toBe("Học tập (đã xoá khỏi Zest Desk)");
   });
 
   it("keeps the suffix intact and stays within the limit for a long name", () => {

@@ -132,7 +132,7 @@ describe("tiêu đề tab của các trang", () => {
   it("mọi tiêu đề có nội dung và không trùng đuôi tên app", () => {
     for (const title of Object.values(PAGE_TITLE)) {
       expect(title.trim()).not.toBe("");
-      expect(title).not.toContain("Taskeo");
+      expect(title).not.toContain("Zest Desk");
     }
   });
 });

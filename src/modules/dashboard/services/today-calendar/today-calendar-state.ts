@@ -1,7 +1,7 @@
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
 import { CalendarRequestError } from "./today-calendar-api";
 
-// Chọn trạng thái cho thẻ "Lịch làm việc hôm nay". Cùng thứ tự ưu tiên và cùng các câu thông báo như
+// Chọn trạng thái cho thẻ "Lịch hôm nay". Cùng thứ tự ưu tiên và cùng các câu thông báo như
 // `modules/docs/services/files/drive-files-state.ts`; chép lại thay vì import chéo feature.
 
 /** Thẻ lịch hôm nay đang ở trạng thái nào. */

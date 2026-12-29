@@ -33,7 +33,7 @@ function makeEvent(fields: { id: string; date: ISODate } & Partial<CalendarRange
     end: end ?? "10:00",
     title: title ?? "Họp nhóm",
     subtitle: subtitle ?? "",
-    color: color ?? "#7960CE",
+    color: color ?? "#2340E0",
   };
   return allDay === undefined ? event : { ...event, allDay };
 }

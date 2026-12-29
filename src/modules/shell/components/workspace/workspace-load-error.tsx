@@ -14,7 +14,7 @@ interface WorkspaceLoadErrorProps {
 export function WorkspaceLoadError({ message, onRetry }: WorkspaceLoadErrorProps) {
   return (
     <div role="alert" className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-      <AlertTriangle className="mb-3 h-8 w-8 text-red-700" aria-hidden />
+      <AlertTriangle className="mb-3 h-8 w-8 text-overdue" aria-hidden />
       <p className="text-sm font-medium">Không tải được dữ liệu không gian làm việc</p>
       <p className="mb-5 mt-2 max-w-sm text-sm leading-6 text-muted">{message}</p>
       <button type="button" onClick={onRetry} className={secondaryButton}>

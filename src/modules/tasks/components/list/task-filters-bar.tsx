@@ -3,38 +3,24 @@
 import { Search } from "lucide-react";
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, TASK_STATUSES } from "@/shared/constants/labels";
 import { DUE_FILTER_LABEL, type TaskFilters } from "../../services/task-filters";
-import type { Project, Space } from "@/shared/types";
+import type { Project } from "@/shared/types";
 import { card, cx, field } from "@/shared/components/ui/styles";
 
 interface TaskFiltersBarProps {
   filters: TaskFilters;
   onChange: (next: TaskFilters) => void;
-  spaces: Space[];
   projects: Project[];
 }
 
-// Điện thoại: hai ô một hàng; năm ô chung hàng thì mỗi ô chỉ còn đọc được một chữ cái.
+// Điện thoại: hai ô một hàng; bốn ô chung hàng thì mỗi ô chỉ còn đọc được một chữ cái.
 const selectClass = cx(field, "w-auto min-w-[calc(50%-0.375rem)] max-w-full flex-1 sm:min-w-28 md:max-w-44");
 
-export function TaskFiltersBar({ filters, onChange, spaces, projects }: TaskFiltersBarProps) {
+export function TaskFiltersBar({ filters, onChange, projects }: TaskFiltersBarProps) {
   const set = <K extends keyof TaskFilters>(key: K, value: TaskFilters[K]) => onChange({ ...filters, [key]: value });
   const spaceProjects = projects.filter((p) => !filters.spaceId || p.spaceId === filters.spaceId);
 
   return (
     <section aria-label="Bộ lọc công việc" className={cx(card, "flex flex-wrap items-center gap-3 p-4")}>
-      <select
-        aria-label="Lọc theo không gian"
-        value={filters.spaceId}
-        onChange={(event) => onChange({ ...filters, spaceId: event.target.value, projectId: "" })}
-        className={selectClass}
-      >
-        <option value="">Không gian</option>
-        {spaces.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
       <select aria-label="Lọc theo dự án" value={filters.projectId} onChange={(event) => set("projectId", event.target.value)} className={selectClass}>
         <option value="">Dự án</option>
         {spaceProjects.map((p) => (
@@ -77,7 +63,7 @@ export function TaskFiltersBar({ filters, onChange, spaces, projects }: TaskFilt
           </option>
         ))}
       </select>
-      <div className="flex min-w-48 flex-1 items-center gap-2 rounded-lg border border-[#E6E3ED] px-3 text-muted">
+      <div className="flex min-w-48 flex-1 items-center gap-2 rounded-lg border border-line-strong px-3 text-muted">
         <Search className="h-4 w-4 shrink-0" aria-hidden />
         <input
           type="search"
