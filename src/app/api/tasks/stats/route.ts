@@ -14,10 +14,9 @@ import {
 // `@/modules/dashboard/server` được import động: chế độ demo (503) không khởi tạo Prisma.
 
 /**
- * GET /api/tasks/stats?today=YYYY-MM-DD&from=<ISO 8601 có múi giờ> → 200 { data: TaskStats, error: null }:
- * `total`, `done`, `todo`, `inProgress`, `overdue` (chưa xong và hạn trước `today`) và `recentDoneTaskIds`
+ * GET /api/tasks/stats?from=<ISO 8601 có múi giờ> → 200 { data: TaskStats, error: null }: `recentDoneTaskIds`
  * (việc đang DONE hoàn thành từ `from`, tối đa 200) — thẻ "Đã xong 7 ngày qua" dùng thay cho việc tải mọi công
- * việc | 400 thiếu / sai `today` hoặc `from`, key lặp | 401 | 503.
+ * việc. Tham số lạ (kể cả `today` của client cũ) bị bỏ qua | 400 thiếu / sai `from`, `from` lặp | 401 | 503.
  */
 export async function GET(request: Request): Promise<Response> {
   await connection();

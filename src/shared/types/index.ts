@@ -225,13 +225,8 @@ export interface NamedOption {
   description: string;
 }
 
-/** Số liệu công việc cho thẻ "Đã xong 7 ngày qua": đếm theo trạng thái ở server thay vì tải mọi công việc. */
+/** Số liệu công việc cho thẻ "Đã xong 7 ngày qua": server lọc sẵn, không tải mọi công việc. */
 export interface TaskStats {
-  total: number;
-  done: number;
-  todo: number;
-  inProgress: number;
-  overdue: number;
   recentDoneTaskIds: string[];
 }
 

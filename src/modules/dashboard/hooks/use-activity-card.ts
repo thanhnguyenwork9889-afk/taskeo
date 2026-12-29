@@ -13,7 +13,7 @@ import {
 
 interface ActivityCardData {
   state: ActivityCardViewState;
-  /** Số liệu công việc do server đếm; `null` khi chưa có (demo / đang tải / lỗi). */
+  /** Số liệu công việc từ server; `null` khi chưa có (demo / đang tải / lỗi). */
   stats: TaskStats | null;
   activities: Activity[];
   /** Trần `limit` đã xin, để thẻ kiểm `activityWindowComplete`. */
@@ -32,7 +32,7 @@ export function useActivityCard(): ActivityCardData {
   const { today } = useUI();
   // Chỉ tải hoạt động trong cửa sổ 7 ngày; `from` nằm trong key nên sang ngày mới thẻ tự tải lại.
   const from = activityWindowFrom(today);
-  const tasksQuery = useQuery(taskStatsQueryOptions({ isDemo, today, from }));
+  const tasksQuery = useQuery(taskStatsQueryOptions({ isDemo, from }));
   const activitiesQuery = useQuery(activitiesQueryOptions({ isDemo, limit: ACTIVITY_CARD_ACTIVITY_LIMIT, from }));
   const state = activityCardViewState({
     isDemo,
