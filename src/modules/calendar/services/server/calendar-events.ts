@@ -1,6 +1,6 @@
 import "server-only";
 
-// Phạm vi nạp như `drive-storage.ts`: `./client` và `googleapis` chỉ được import động trong
+// Phạm vi nạp như `drive-provision.ts`: `./client` và `googleapis` chỉ được import động trong
 // `defaultDeps.getCalendar`, sau khi đã thấy scope `calendar.readonly`, nên user chưa cấp quyền Calendar
 // không bao giờ kéo theo `googleapis`.
 import type { calendar_v3 } from "googleapis";

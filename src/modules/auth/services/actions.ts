@@ -72,11 +72,6 @@ export async function connectGoogleCalendar(formData: FormData) {
   await requestGoogleScopes(formData, [GOOGLE_SCOPES.calendarRead]);
 }
 
-/** Xin thêm quyền Gmail (gmail.labels) để thẻ Gmail đọc số thư chưa đọc của hộp thư đến. */
-export async function connectGoogleGmail(formData: FormData) {
-  await requestGoogleScopes(formData, [GOOGLE_SCOPES.gmailLabels]);
-}
-
 /**
  * Xin thêm quyền ghi lịch (calendar.events) để đẩy hạn chót công việc lên lịch `primary` (incremental
  * authorization, cùng khuôn `connectGoogleCalendar`, xem `requestGoogleScopes`).

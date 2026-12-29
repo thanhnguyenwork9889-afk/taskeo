@@ -338,10 +338,10 @@ describe("POST /api/files — body", () => {
   });
 
   it("truyền projectId khi có", async () => {
-    await POST(postRequest({ ...VALID_BODY, kind: "slide", projectId: "pj_1" }));
+    await POST(postRequest({ ...VALID_BODY, kind: "sheet", projectId: "pj_1" }));
     expect(mocks.createFile).toHaveBeenCalledWith("user_1", {
       name: "Kế hoạch",
-      kind: "slide",
+      kind: "sheet",
       spaceId: "sp_1",
       projectId: "pj_1",
     });

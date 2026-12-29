@@ -14,7 +14,7 @@ export interface TaskFileRecord {
 }
 
 /**
- * Dòng `TaskFile` → `TaskFileItem`. mimeType khác Docs / Sheets / Slides → `null`; tên trống →
+ * Dòng `TaskFile` → `TaskFileItem`. mimeType khác Docs / Sheets → `null`; tên trống →
  * `DRIVE_FILE_UNNAMED` (như `toDriveFileItem`); `url` `null` khi `driveFileId` không hợp lệ.
  */
 export function taskFileItemFromRecord(record: TaskFileRecord): TaskFileItem | null {

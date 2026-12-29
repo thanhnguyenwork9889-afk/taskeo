@@ -72,6 +72,7 @@ describe("listTaskFiles", () => {
       where: { id: TASK, userId: USER },
       select: {
         files: {
+          where: { mimeType: { in: [DOC_KIND_MIME.doc, DOC_KIND_MIME.sheet] } },
           select: RECORD_SELECT,
           orderBy: [{ createdAt: "desc" }, { driveFileId: "asc" }],
           take: MAX_FILES_PER_TASK,
@@ -124,7 +125,7 @@ describe("attachTaskFile", () => {
     await attachTaskFile(USER, TASK, { driveFileId: INPUT_ID }, deps);
     expect(db.task.findFirst).toHaveBeenCalledWith({
       where: { id: TASK, userId: USER },
-      select: { _count: { select: { files: true } } },
+      select: { _count: { select: { files: { where: { mimeType: { in: [DOC_KIND_MIME.doc, DOC_KIND_MIME.sheet] } } } } } },
     });
   });
 

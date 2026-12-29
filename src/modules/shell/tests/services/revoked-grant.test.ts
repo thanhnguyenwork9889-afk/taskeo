@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/google/drive-files";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 import { forgetDisconnected, revokedGrantKind, type RevokedGrantKind } from "../../services/revoked-grant";
 
-const BOTH = { driveConnected: true, calendarConnected: true, gmailConnected: false };
-const NONE = { driveConnected: false, calendarConnected: false, gmailConnected: false };
+const BOTH = { driveConnected: true, calendarConnected: true };
+const NONE = { driveConnected: false, calendarConnected: false };
 
 const driveError = { status: 403, code: DRIVE_NOT_CONNECTED_CODE };
 const calendarError = { status: 403, code: CALENDAR_NOT_CONNECTED_CODE };
@@ -22,8 +21,8 @@ describe("revokedGrantKind", () => {
   it("trả null khi chưa bao giờ kết nối loại đó", () => {
     expect(revokedGrantKind(driveError, NONE)).toBeNull();
     expect(revokedGrantKind(calendarError, NONE)).toBeNull();
-    expect(revokedGrantKind(driveError, { driveConnected: false, calendarConnected: true, gmailConnected: false })).toBeNull();
-    expect(revokedGrantKind(calendarError, { driveConnected: true, calendarConnected: false, gmailConnected: false })).toBeNull();
+    expect(revokedGrantKind(driveError, { driveConnected: false, calendarConnected: true })).toBeNull();
+    expect(revokedGrantKind(calendarError, { driveConnected: true, calendarConnected: false })).toBeNull();
   });
 
   it("chỉ chấp nhận status 403", () => {
@@ -55,8 +54,8 @@ describe("forgetDisconnected", () => {
   });
 
   it("bỏ loại viewer không còn kết nối", () => {
-    expect([...forgetDisconnected(both, { driveConnected: false, calendarConnected: true, gmailConnected: false })]).toEqual(["calendar"]);
-    expect([...forgetDisconnected(both, { driveConnected: true, calendarConnected: false, gmailConnected: false })]).toEqual(["drive"]);
+    expect([...forgetDisconnected(both, { driveConnected: false, calendarConnected: true })]).toEqual(["calendar"]);
+    expect([...forgetDisconnected(both, { driveConnected: true, calendarConnected: false })]).toEqual(["drive"]);
     expect(forgetDisconnected(both, NONE).size).toBe(0);
   });
 
@@ -72,21 +71,5 @@ describe("forgetDisconnected", () => {
     const result = forgetDisconnected(input, NONE);
     expect(result).not.toBe(input);
     expect(result.size).toBe(0);
-  });
-});
-
-describe("Gmail", () => {
-  const gmailError = { status: 403, code: GMAIL_NOT_CONNECTED_CODE };
-  const WITH_GMAIL = { driveConnected: false, calendarConnected: false, gmailConnected: true };
-
-  it("nhận ra lỗi gmail khi viewer đã kết nối Gmail; chưa kết nối thì null", () => {
-    expect(revokedGrantKind(gmailError, WITH_GMAIL)).toBe("gmail");
-    expect(revokedGrantKind(gmailError, NONE)).toBeNull();
-  });
-
-  it("quên loại gmail khi viewer ngắt kết nối, giữ khi còn kết nối", () => {
-    const announced = new Set<RevokedGrantKind>(["gmail", "drive"]);
-    expect([...forgetDisconnected(announced, WITH_GMAIL)]).toEqual(["gmail"]);
-    expect(forgetDisconnected(announced, NONE).size).toBe(0);
   });
 });

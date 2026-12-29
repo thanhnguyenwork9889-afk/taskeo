@@ -13,16 +13,16 @@ import { forgetDisconnected, revokedGrantKind, type RevokedGrantKind } from "../
 export function RevokedGrantNotice() {
   const queryClient = useQueryClient();
   const { notify } = useUI();
-  const { driveConnected, calendarConnected, gmailConnected } = useViewer();
+  const { driveConnected, calendarConnected } = useViewer();
   const announced = useRef<Set<RevokedGrantKind>>(new Set());
-  const latest = useRef({ notify, viewer: { driveConnected, calendarConnected, gmailConnected } });
+  const latest = useRef({ notify, viewer: { driveConnected, calendarConnected } });
 
   // Ghi `latest` trong effect (sau commit) nên có cửa sổ rất hẹp giữa render và commit mà lỗi tới vẫn thấy
   // viewer cũ; chấp nhận vì effect chạy ngay sau commit.
   useEffect(() => {
-    latest.current = { notify, viewer: { driveConnected, calendarConnected, gmailConnected } };
-    announced.current = forgetDisconnected(announced.current, { driveConnected, calendarConnected, gmailConnected });
-  }, [notify, driveConnected, calendarConnected, gmailConnected]);
+    latest.current = { notify, viewer: { driveConnected, calendarConnected } };
+    announced.current = forgetDisconnected(announced.current, { driveConnected, calendarConnected });
+  }, [notify, driveConnected, calendarConnected]);
 
   useEffect(() => {
     return queryClient.getQueryCache().subscribe((event) => {

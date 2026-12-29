@@ -1,13 +1,11 @@
 import { CALENDAR_NOT_CONNECTED_CODE } from "@/shared/utils/dates/calendar-events";
 import { DRIVE_NOT_CONNECTED_CODE } from "@/shared/utils/google/drive-files";
-import { GMAIL_NOT_CONNECTED_CODE } from "@/shared/utils/google/gmail";
 
-export type RevokedGrantKind = "drive" | "calendar" | "gmail";
+export type RevokedGrantKind = "drive" | "calendar";
 
 interface GrantViewer {
   driveConnected: boolean;
   calendarConnected: boolean;
-  gmailConnected: boolean;
 }
 
 /** Lỗi API có phải "quyền Google đã bị thu hồi" không. */
@@ -17,7 +15,6 @@ export function revokedGrantKind(error: unknown, viewer: GrantViewer): RevokedGr
   if (status !== 403) return null;
   if (code === DRIVE_NOT_CONNECTED_CODE && viewer.driveConnected) return "drive";
   if (code === CALENDAR_NOT_CONNECTED_CODE && viewer.calendarConnected) return "calendar";
-  if (code === GMAIL_NOT_CONNECTED_CODE && viewer.gmailConnected) return "gmail";
   return null;
 }
 
@@ -26,7 +23,6 @@ export function forgetDisconnected(announced: ReadonlySet<RevokedGrantKind>, vie
   const connected: Record<RevokedGrantKind, boolean> = {
     drive: viewer.driveConnected,
     calendar: viewer.calendarConnected,
-    gmail: viewer.gmailConnected,
   };
   return new Set([...announced].filter((kind) => connected[kind]));
 }

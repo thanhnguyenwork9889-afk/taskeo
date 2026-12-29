@@ -1,32 +1,28 @@
 import type { ViewerInfo } from "@/shared/components/layout/ui-context";
 
 /** Các cờ quyền Google của phiên hiện tại. */
-type GoogleFlags = Pick<ViewerInfo, "driveConnected" | "calendarConnected" | "gmailConnected">;
+type GoogleFlags = Pick<ViewerInfo, "driveConnected" | "calendarConnected">;
 
 /** Sidebar hiển thị gì cho Google: ẩn (demo), công tắc tắt (chưa cấp quyền nào), hoặc công tắc bật. */
 type GoogleStatus = "hidden" | "connect" | "connected";
 
 /**
- * Công tắc ở sidebar đi theo mọi quyền Google: chỉ cần Drive, Calendar *hoặc* Gmail đã cấp là "đã kết nối",
- * vì đó là đường duy nhất trong app để rút lại đồng ý — người chỉ bật Calendar (hay Gmail) từ thẻ riêng cũng
- * phải ngắt được.
+ * Công tắc ở sidebar đi theo mọi quyền Google: chỉ cần Drive *hoặc* Calendar đã cấp là "đã kết nối",
+ * vì đó là đường duy nhất trong app để rút lại đồng ý — người chỉ bật Calendar từ thẻ riêng cũng phải ngắt
+ * được.
  */
 export function googleStatus(viewer: Pick<ViewerInfo, "isDemo"> & GoogleFlags): GoogleStatus {
   if (viewer.isDemo) return "hidden";
-  return viewer.driveConnected || viewer.calendarConnected || viewer.gmailConnected ? "connected" : "connect";
+  return viewer.driveConnected || viewer.calendarConnected ? "connected" : "connect";
 }
 
 /** Quyền nào quyết định tên hàng + icon. */
-export type GoogleSwitchKind = "drive" | "calendar" | "both" | "gmail" | "drive-gmail" | "calendar-gmail" | "all";
+export type GoogleSwitchKind = "drive" | "calendar" | "both";
 
 const SWITCH_NAME: Record<GoogleSwitchKind, string> = {
   drive: "Google Drive",
   calendar: "Google Calendar",
   both: "Google Drive · Lịch",
-  gmail: "Gmail",
-  "drive-gmail": "Google Drive · Gmail",
-  "calendar-gmail": "Google Calendar · Gmail",
-  all: "Google Drive · Lịch · Gmail",
 };
 
 export interface GoogleSwitchRow {
@@ -37,12 +33,7 @@ export interface GoogleSwitchRow {
   status: string;
 }
 
-function switchKind({ driveConnected, calendarConnected, gmailConnected }: GoogleFlags): GoogleSwitchKind {
-  if (gmailConnected) {
-    if (driveConnected && calendarConnected) return "all";
-    if (driveConnected) return "drive-gmail";
-    return calendarConnected ? "calendar-gmail" : "gmail";
-  }
+function switchKind({ driveConnected, calendarConnected }: GoogleFlags): GoogleSwitchKind {
   if (driveConnected && calendarConnected) return "both";
   return calendarConnected ? "calendar" : "drive";
 }
@@ -50,7 +41,7 @@ function switchKind({ driveConnected, calendarConnected, gmailConnected }: Googl
 /** Nhãn + trạng thái của hàng công tắc theo các cờ quyền. */
 export function googleSwitchRow(flags: GoogleFlags): GoogleSwitchRow {
   const kind = switchKind(flags);
-  const connected = flags.driveConnected || flags.calendarConnected || flags.gmailConnected;
+  const connected = flags.driveConnected || flags.calendarConnected;
   return { kind, name: SWITCH_NAME[kind], connected, status: connected ? "Đã kết nối" : "Chưa kết nối" };
 }
 
@@ -64,10 +55,6 @@ const DISCONNECT_COPY: Record<GoogleSwitchKind, GoogleDisconnectCopy> = {
   drive: { title: "Ngắt kết nối Google Drive?", granted: "Google Drive" },
   calendar: { title: "Ngắt kết nối Google Calendar?", granted: "Google Calendar" },
   both: { title: "Ngắt kết nối Google?", granted: "Google Drive và Google Calendar" },
-  gmail: { title: "Ngắt kết nối Gmail?", granted: "Gmail" },
-  "drive-gmail": { title: "Ngắt kết nối Google?", granted: "Google Drive và Gmail" },
-  "calendar-gmail": { title: "Ngắt kết nối Google?", granted: "Google Calendar và Gmail" },
-  all: { title: "Ngắt kết nối Google?", granted: "Google Drive, Google Calendar và Gmail" },
 };
 
 /** Chữ cho hộp xác nhận ngắt kết nối (`disconnectGoogleDrive` vốn thu hồi mọi quyền Google). */

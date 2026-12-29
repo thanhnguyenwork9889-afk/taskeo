@@ -6,7 +6,7 @@ import { renderSuspendedInShell } from "@/test/render";
 import { DashboardView } from "../../views/dashboard-view";
 
 vi.mock("next/navigation", () => nextNavigationMock());
-vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn(), connectGoogleGmail: vi.fn() }));
+vi.mock("@/modules/auth/services/actions", () => ({ connectGoogleDrive: vi.fn() }));
 
 const NOW = new Date(2026, 11, 29, 10, 20);
 

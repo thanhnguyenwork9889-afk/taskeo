@@ -14,8 +14,6 @@ interface Viewer {
   calendarConnected: boolean;
   /** Đã cấp scope calendar.events hay chưa (chỉ boolean; chuỗi scope không ra client). */
   calendarEventsConnected: boolean;
-  /** Đã cấp scope gmail.labels hay chưa (chỉ boolean; chuỗi scope không ra client). */
-  gmailConnected: boolean;
 }
 
 const DEMO_VIEWER: Viewer = {
@@ -26,14 +24,12 @@ const DEMO_VIEWER: Viewer = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 const NO_CONNECTIONS: GoogleConnections = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 /** Lý do misconfigured để log: chỉ tên biến thiếu, không bao giờ đưa giá trị biến vào log. */
@@ -74,7 +70,6 @@ export async function getViewer(): Promise<Viewer | null> {
     driveConnected: connections.driveConnected,
     calendarConnected: connections.calendarConnected,
     calendarEventsConnected: connections.calendarEventsConnected,
-    gmailConnected: connections.gmailConnected,
   };
 }
 

@@ -39,7 +39,6 @@ const VIEWER: ViewerInfo = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 async function renderShell(children: ReactNode = <p>Nội dung trang</p>): Promise<RenderResult> {

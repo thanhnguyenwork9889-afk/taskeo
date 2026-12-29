@@ -4,7 +4,6 @@ export { AttachDriveButton } from "./components/attach/attach-drive-button";
 export { DriveCreateDocDialog } from "./components/create/create-doc-dialog";
 export { DocKindField } from "./components/create/doc-kind-field";
 export { DriveConnectPrompt, DriveFilesError, DriveFilesSkeleton } from "./components/files/drive-files-states";
-export { DriveStorageMeter } from "./components/storage/drive-storage-meter";
 export { FileRow } from "./components/files/file-row";
 export { ScopedDocCount } from "./components/files/scoped-doc-count";
 export { ScopedDriveFiles } from "./components/files/scoped-drive-files";

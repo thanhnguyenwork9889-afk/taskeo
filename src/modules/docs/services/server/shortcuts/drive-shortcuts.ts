@@ -51,12 +51,12 @@ export class DriveShortcutMissingIdError extends Error {
 }
 
 /**
- * Gắn file Google Docs / Sheets / Slides có sẵn (user chọn qua Google Picker) vào thư mục `parentId` bằng một
+ * Gắn file Google Docs / Sheets có sẵn (user chọn qua Google Picker) vào thư mục `parentId` bằng một
  * lối tắt Drive, trả lối tắt vừa tạo (chỉ các trường `DRIVE_SHORTCUT_CREATE_FIELDS`). Một hạn tổng 10 s, theo
  * thứ tự:
  * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
  * - `GoogleNotConnectedError` / `GoogleScopeMissingError` → `not_connected`, không log.
- * - Đích 404 / 403 do quyền, đã vào thùng rác hoặc không phải 3 loại Google → `invalid_target` (403 do rate
+ * - Đích 404 / 403 do quyền, đã vào thùng rác hoặc không phải 2 loại Google → `invalid_target` (403 do rate
  *   limit / hạn mức → `error`, xem `checkTarget`).
  * - Đích đã nằm trong thư mục, hoặc đã có lối tắt tới nó trong thư mục → `already_attached` (tìm lối tắt theo
  *   `targetId` rồi lọc `parents` trong code, tối đa `SHORTCUT_LOOKUP_PAGE_SIZE`).

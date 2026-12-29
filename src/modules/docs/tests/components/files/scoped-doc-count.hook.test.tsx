@@ -14,7 +14,6 @@ const VIEWER_ON: ViewerInfo = {
   driveConnected: true,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 const VIEWER_OFF: ViewerInfo = { ...VIEWER_ON, driveConnected: false };
 

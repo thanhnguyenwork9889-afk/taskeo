@@ -18,7 +18,7 @@ import { useDrivePlacement } from "../../hooks/create/use-drive-placement";
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePlacementData } from "../../hooks/create/use-placement-data";
 
-// Hộp thoại tạo Doc / Sheet / Slide trong thư mục Drive. Component gọi `useViewer()` → phải nằm trong
+// Hộp thoại tạo Doc / Sheet trong thư mục Drive. Component gọi `useViewer()` → phải nằm trong
 // <Suspense>.
 
 type DocRequest = Extract<CreateRequest, { kind: "doc" }>;

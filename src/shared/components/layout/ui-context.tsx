@@ -14,8 +14,6 @@ export interface ViewerInfo {
   calendarConnected: boolean;
   /** Đã cấp quyền ghi lịch (calendar.events) hay chưa — công tắc đẩy hạn chót lên lịch. */
   calendarEventsConnected: boolean;
-  /** Đã cấp quyền Gmail (gmail.labels: chỉ đọc số thư chưa đọc) hay chưa. */
-  gmailConnected: boolean;
 }
 
 export type CreateRequest =
@@ -56,7 +54,6 @@ const SIGNED_OUT: ViewerInfo = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 /** Người dùng hiện tại. Component gọi hook này phải nằm trong <Suspense>. */

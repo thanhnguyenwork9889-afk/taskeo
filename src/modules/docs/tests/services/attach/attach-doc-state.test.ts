@@ -45,7 +45,7 @@ describe("attachErrorMessage", () => {
   it("404 invalid_target → không mở được bằng Zest Desk, nhắc loại file và appId", () => {
     const message = attachErrorMessage(err(404, INVALID_TARGET_CODE));
     expect(message).toContain("Zest Desk");
-    expect(message).toContain("Docs, Sheets hoặc Slides");
+    expect(message).toContain("Docs hoặc Sheets");
     expect(message).toContain("app ID");
   });
 
@@ -111,7 +111,7 @@ describe("attachErrorMessage", () => {
   });
 
   it("có câu cho file chọn sai loại", () => {
-    expect(PICKER_INVALID_MESSAGE).toContain("Docs, Sheets hoặc Slides");
+    expect(PICKER_INVALID_MESSAGE).toContain("Docs hoặc Sheets");
   });
 });
 

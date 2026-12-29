@@ -381,12 +381,21 @@ export const activitySchema = z.object({
   createdAt: z.string(),
 });
 
+/**
+ * Dữ liệu demo đã lưu có thể còn tài liệu loại "slide" (không còn hỗ trợ): bỏ riêng các dòng đó, nếu không cả
+ * state bị coi là hỏng và người dùng mất hết dữ liệu demo.
+ */
+function withoutLegacySlides(files: unknown): unknown {
+  if (!Array.isArray(files)) return files;
+  return files.filter((file: unknown) => !(typeof file === "object" && file !== null && "kind" in file && file.kind === "slide"));
+}
+
 export const workspaceStateSchema = z.object({
   version: z.literal(1),
   spaces: z.array(spaceSchema),
   projects: z.array(projectSchema),
   tasks: z.array(taskSchema),
-  files: z.array(fileSchema),
+  files: z.preprocess(withoutLegacySlides, z.array(fileSchema)),
   activities: z.array(activitySchema),
 });
 
@@ -394,4 +403,8 @@ export const workspaceStateSchema = z.object({
 export const driveUrlSchema = z
   .string()
   .trim()
-  .refine(isDriveUrl, "Nhập liên kết HTTPS hợp lệ từ drive.google.com hoặc docs.google.com.");
+  .refine(isDriveUrl, {
+    message: "Nhập liên kết HTTPS hợp lệ từ drive.google.com hoặc docs.google.com.",
+    abort: true,
+  })
+  .refine((value) => !new URL(value).pathname.includes("/presentation/"), "Zest Desk không hỗ trợ Google Slides.");

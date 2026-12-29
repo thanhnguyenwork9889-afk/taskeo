@@ -1,4 +1,3 @@
-import { GmailCard } from "@/modules/gmail";
 import { ActivityCard } from "../components/activity/activity-card";
 import { Hero } from "../components/hero";
 import { MyTasksCard } from "../components/my-tasks-card";
@@ -14,7 +13,6 @@ export function DashboardView() {
         <MyTasksCard />
         <aside className="flex min-w-0 flex-col gap-7">
           <RecentDocsCard />
-          <GmailCard />
           <ActivityCard />
         </aside>
       </div>

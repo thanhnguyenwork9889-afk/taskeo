@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { activityRows, taskActivityTypes, type NewActivityRow } from "@/shared/utils/records/activity-record";
+import { DOC_MIME_TYPES } from "@/shared/utils/google/drive-files";
 import { dueDateToDb } from "@/shared/utils/records/project-record";
 import { MAX_FILES_PER_TASK } from "../files/task-files";
 import { completedAtFor } from "@/shared/utils/tasks/task-completion";
@@ -28,6 +29,7 @@ const taskSelect = {
   createdAt: true,
   updatedAt: true,
   files: {
+    where: { mimeType: { in: DOC_MIME_TYPES } },
     select: { driveFileId: true },
     orderBy: [{ createdAt: "asc" }, { driveFileId: "asc" }],
     take: MAX_FILES_PER_TASK,

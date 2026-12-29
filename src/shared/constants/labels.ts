@@ -6,7 +6,7 @@ import type { ActivityType, DocKind, Priority, ProjectStatus, SpaceIcon, TaskSta
 export const TASK_STATUSES: readonly TaskStatus[] = ["TODO", "IN_PROGRESS", "PAUSED", "DONE"];
 export const PRIORITIES: readonly Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 export const PROJECT_STATUSES: readonly ProjectStatus[] = ["ACTIVE", "ON_HOLD", "DONE", "ARCHIVED"];
-export const DOC_KINDS: readonly DocKind[] = ["doc", "sheet", "slide"];
+export const DOC_KINDS: readonly DocKind[] = ["doc", "sheet"];
 export const ACTIVITY_TYPES = [
   "task_created",
   "task_done",
@@ -71,7 +71,6 @@ export const PROJECT_STATUS_STYLE: Record<ProjectStatus, { badge: string; accent
 export const DOC_KIND_LABEL: Record<DocKind, string> = {
   doc: "Soạn thảo",
   sheet: "Bảng tính",
-  slide: "Trình chiếu",
 };
 
 export const ATTACHED_LABEL = "Đã gắn";
@@ -97,7 +96,6 @@ export const TARGET_MISSING_TITLE =
 export const DOC_KIND_STYLE: Record<DocKind, string> = {
   doc: "bg-blue-50 text-blue-600",
   sheet: "bg-emerald-50 text-emerald-700",
-  slide: "bg-amber-50 text-amber-700",
 };
 
 /**
@@ -154,10 +152,9 @@ export const ERROR_BOUNDARY_LABELS = {
 } as const;
 
 /** Câu toast khi API báo quyền Google đã bị thu hồi, theo loại quyền. */
-export const REVOKED_GRANT_MESSAGE: Record<"drive" | "calendar" | "gmail", string> = {
+export const REVOKED_GRANT_MESSAGE: Record<"drive" | "calendar", string> = {
   drive: "Quyền Google Drive đã bị thu hồi. Hãy kết nối lại Google Drive để tiếp tục dùng tài liệu.",
   calendar: "Quyền Google Calendar đã bị thu hồi. Hãy kết nối lại Google Calendar để tiếp tục dùng lịch.",
-  gmail: "Quyền Gmail đã bị thu hồi. Hãy kết nối lại Gmail để xem số thư chưa đọc.",
 };
 
 interface SpacePaletteEntry {

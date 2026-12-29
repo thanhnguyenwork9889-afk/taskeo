@@ -152,7 +152,7 @@ async function countBlocks(drive: Drive, blocks: readonly QueryBlock[], signal: 
 }
 
 /**
- * Số file Google Docs / Sheets / Slides (kể cả lối tắt) của từng không gian / dự án, đếm bằng đúng
+ * Số file Google Docs / Sheets (kể cả lối tắt) của từng không gian / dự án, đếm bằng đúng
  * `toDriveFileItem` nên khớp danh sách `GET /api/files`: số của không gian gồm cả file trong dự án của nó.
  */
 export async function countDriveFiles(
