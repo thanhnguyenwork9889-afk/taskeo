@@ -25,7 +25,7 @@ function pickerWindow(): PickerWindow {
   return window as PickerWindow;
 }
 
-/** File Picker trả về hợp lệ (Docs / Sheets / Slides). */
+/** File Picker trả về hợp lệ (Docs / Sheets). */
 export type PickedFile = Extract<PickerResult, { type: "picked" }>;
 
 /** Pha của luồng chọn: cùng tập với hộp thoại gắn file (`AttachPhase`). */

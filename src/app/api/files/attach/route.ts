@@ -21,7 +21,7 @@ import {
 const SPACE_NOT_FOUND_MESSAGE = "Không tìm thấy không gian";
 const PROJECT_NOT_FOUND_MESSAGE = "Không tìm thấy dự án";
 const INVALID_TARGET_MESSAGE =
-  "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets / Slides";
+  "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets";
 const ALREADY_ATTACHED_MESSAGE = "File này đã được gắn vào đây rồi";
 const DRIVE_ATTACH_ERROR_MESSAGE =
   "Không gắn được file từ Google Drive. File có thể đã được gắn — hãy xem Tài liệu gần đây trước khi thử lại.";
@@ -32,7 +32,7 @@ const DRIVE_ATTACH_ERROR_MESSAGE =
  * của không gian; thư mục còn thiếu được tạo bù) | 400 JSON hỏng / body sai / khoá lạ | 401 | 403 error.code
  * = "drive_not_connected" | 404 không gian / dự án không thuộc user (hoặc dự án khác không gian), không có
  * code | 404 error.code = "invalid_target" (file đích không truy cập được, đã vào thùng rác, hoặc không phải
- * Docs / Sheets / Slides) | 409 error.code = "already_attached" | 502 Google lỗi / quá hạn / không tạo bù
+ * Docs / Sheets) | 409 error.code = "already_attached" | 502 Google lỗi / quá hạn / không tạo bù
  * được thư mục | 503.
  */
 export async function POST(request: Request): Promise<Response> {

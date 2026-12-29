@@ -26,6 +26,12 @@ describe("workspace actions", () => {
     expect(workspaceStateSchema.safeParse(createSeedState(NOW)).success).toBe(true);
   });
 
+  it("dữ liệu demo cũ còn file Slides: chỉ bỏ file đó, giữ phần còn lại", () => {
+    const seed = createSeedState(NOW);
+    const saved = { ...seed, files: [...seed.files, { ...seed.files[0], id: "f-old", kind: "slide" }] };
+    expect(workspaceStateSchema.parse(saved)).toEqual(seed);
+  });
+
   it("creates a task without mutating the previous state", () => {
     const before = createSeedState(NOW);
     const after = createTask(before, { title: "  Viết báo cáo  ", spaceId: "sp-retail" }, NOW);
@@ -112,7 +118,6 @@ describe("workspace actions", () => {
 
   it("detects Google file types from Drive URLs", () => {
     expect(kindFromDriveUrl("https://docs.google.com/spreadsheets/d/abc/edit")).toBe("sheet");
-    expect(kindFromDriveUrl("https://docs.google.com/presentation/d/abc/edit")).toBe("slide");
     expect(kindFromDriveUrl("https://docs.google.com/document/d/abc/edit")).toBe("doc");
   });
 });

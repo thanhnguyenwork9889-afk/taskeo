@@ -252,11 +252,11 @@ describe("listFiles — không lọc (gần đây)", () => {
 
 describe("listFiles — lọc spaceId", () => {
   it("q gồm thư mục không gian và thư mục dự án con, pageSize = limit", async () => {
-    await listFiles(USER, { spaceId: "s1", kind: "slide", limit: 7 });
+    await listFiles(USER, { spaceId: "s1", kind: "sheet", limit: 7 });
 
     expect(listDriveFiles).toHaveBeenCalledWith(
       USER,
-      [buildDriveFilesQuery({ kind: "slide", parentIds: ["f-s1", "f-p1"] })],
+      [buildDriveFilesQuery({ kind: "sheet", parentIds: ["f-s1", "f-p1"] })],
       7,
     );
   });
@@ -534,19 +534,19 @@ describe("createFile", () => {
   });
 
   it("có projectId → parentId là thư mục dự án, DriveFileItem có projectName", async () => {
-    const url = "https://docs.google.com/presentation/d/new-1/edit";
+    const url = "https://docs.google.com/spreadsheets/d/new-1/edit";
     const deps = makeDeps({
-      createDriveFile: driveOk({ mimeType: DOC_KIND_MIME.slide, parents: ["f-p1"], webViewLink: url }),
+      createDriveFile: driveOk({ mimeType: DOC_KIND_MIME.sheet, parents: ["f-p1"], webViewLink: url }),
     });
 
-    const result = await createFile(USER, { name: "Trình bày", kind: "slide", spaceId: "s1", projectId: "p1" }, deps);
+    const result = await createFile(USER, { name: "Số liệu", kind: "sheet", spaceId: "s1", projectId: "p1" }, deps);
 
-    expect(deps.createDriveFile).toHaveBeenCalledWith(USER, { name: "Trình bày", kind: "slide", parentId: "f-p1" });
+    expect(deps.createDriveFile).toHaveBeenCalledWith(USER, { name: "Số liệu", kind: "sheet", parentId: "f-p1" });
     expect(deps.ensureProjectFolderId).toHaveBeenCalledWith(USER, { space: SPACE_ROW, project: PROJECT_ROW }, LOG);
     expect(deps.ensureSpaceFolderId).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       ok: true,
-      file: { kind: "slide", url, spaceId: "s1", spaceName: "Công việc", projectId: "p1", projectName: "Website" },
+      file: { kind: "sheet", url, spaceId: "s1", spaceName: "Công việc", projectId: "p1", projectName: "Website" },
     });
   });
 

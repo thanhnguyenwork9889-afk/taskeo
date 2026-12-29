@@ -70,7 +70,7 @@ async function getFileOrInvalid(
 }
 
 /**
- * File đích đọc được: chưa vào thùng rác và là Docs / Sheets / Slides; tên chuẩn hoá bằng `toDriveFileName`.
+ * File đích đọc được: chưa vào thùng rác và là Docs / Sheets; tên chuẩn hoá bằng `toDriveFileName`.
  */
 function toTargetCheck(data: DriveFileData): TargetCheck {
   const kind = docKindFromMime(data.mimeType);
@@ -106,7 +106,7 @@ export async function checkTarget(
 }
 
 /**
- * Quy một id Drive (file Docs / Sheets / Slides, hoặc lối tắt — kể cả lối tắt Zest Desk) về file đích để gắn vào
+ * Quy một id Drive (file Docs / Sheets, hoặc lối tắt — kể cả lối tắt Zest Desk) về file đích để gắn vào
  * công việc. Một hạn tổng 10 s cho cả hai lời gọi, theo thứ tự:
  * - Chưa có scope `drive.file` → `not_connected`, không gọi `getDrive` (không nạp `googleapis`).
  * - `GoogleNotConnectedError` / `GoogleScopeMissingError` / token bị thu hồi → `not_connected`, không log.

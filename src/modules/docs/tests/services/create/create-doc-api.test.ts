@@ -72,7 +72,7 @@ describe("buildCreateFileBody", () => {
   });
 
   it("tên chỉ khoảng trắng → chuỗi rỗng (server trả 400)", () => {
-    expect(buildCreateFileBody({ name: "   ", kind: "slide", spaceId: "s1", projectId: "" }).name).toBe("");
+    expect(buildCreateFileBody({ name: "   ", kind: "sheet", spaceId: "s1", projectId: "" }).name).toBe("");
   });
 });
 

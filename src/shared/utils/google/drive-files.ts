@@ -9,7 +9,6 @@ import { DRIVE_FILE_ID_PATTERN, isDriveUrl } from "@/shared/schemas";
 export const DOC_KIND_MIME: Record<DocKind, string> = {
   doc: "application/vnd.google-apps.document",
   sheet: "application/vnd.google-apps.spreadsheet",
-  slide: "application/vnd.google-apps.presentation",
 };
 
 /** Số thư mục cha tối đa trong một chuỗi `q` (giữ `q` ngắn khi lọc theo không gian nhiều dự án). */
@@ -37,7 +36,7 @@ export const SHORTCUT_KIND_PROPERTY = "taskeoTargetKind";
 export const ALREADY_ATTACHED_CODE = "already_attached";
 
 /**
- * `error.code` của API: file đích không gắn được (không phải Docs / Sheets / Slides, đã xoá, không truy cập
+ * `error.code` của API: file đích không gắn được (không phải Docs / Sheets, đã xoá, không truy cập
  * được).
  */
 export const INVALID_TARGET_CODE = "invalid_target";
@@ -63,7 +62,7 @@ export const DRIVE_UNLINK_FIELDS = "id,mimeType,parents,trashed";
 /** Trường `files.get` khi kiểm file đích của lối tắt còn hay đã xoá. */
 export const DRIVE_TARGET_STATE_FIELDS = "id,trashed";
 
-const EDIT_URL_PATH: Record<DocKind, string> = { doc: "document", sheet: "spreadsheets", slide: "presentation" };
+const EDIT_URL_PATH: Record<DocKind, string> = { doc: "document", sheet: "spreadsheets" };
 
 /** Liên kết sửa file Google theo loại; `id` không phải ID Drive hợp lệ → `null`. */
 export function driveEditUrl(kind: DocKind, id: string): string | null {
@@ -127,9 +126,12 @@ export function toDriveFileName(raw: string): string {
   return toDriveFolderName(raw, DEFAULT_DRIVE_FILE_NAME);
 }
 
+/** mimeType của mọi loại tài liệu app hiển thị; dùng để lọc `TaskFile` ngay trong truy vấn. */
+export const DOC_MIME_TYPES: string[] = Object.values(DOC_KIND_MIME);
+
 const DOC_KIND_ENTRIES = Object.entries(DOC_KIND_MIME) as [DocKind, string][];
 
-/** mimeType → loại tài liệu; mimeType khác 3 loại Google (kể cả thiếu) → `null`. */
+/** mimeType → loại tài liệu; mimeType khác 2 loại Google (kể cả thiếu) → `null`. */
 export function docKindFromMime(mime?: string | null): DocKind | null {
   if (!mime) return null;
   return DOC_KIND_ENTRIES.find(([, value]) => value === mime)?.[0] ?? null;
@@ -267,7 +269,7 @@ interface ResolvedTarget {
 }
 
 /**
- * Loại + URL mở file: lối tắt theo file đích (`null` nếu đích không phải 3 loại), file thường theo chính nó.
+ * Loại + URL mở file: lối tắt theo file đích (`null` nếu đích không phải 2 loại), file thường theo chính nó.
  */
 function resolveTarget(raw: RawDriveFile): ResolvedTarget | null {
   if (raw.mimeType === DRIVE_SHORTCUT_MIME) {
@@ -290,7 +292,7 @@ function findOwner(parents: readonly string[], index: ReadonlyMap<string, Folder
 
 /**
  * File Drive → bản ghi phía client. `null` khi thiếu `id` / `modifiedTime` (không xếp được theo thời gian),
- * mimeType lạ (lối tắt: đích không phải 3 loại), hoặc không nằm trong thư mục nào của user.
+ * mimeType lạ (lối tắt: đích không phải 2 loại), hoặc không nằm trong thư mục nào của user.
  */
 export function toDriveFileItem(raw: RawDriveFile, index: ReadonlyMap<string, FolderOwner>): DriveFileItem | null {
   const target = resolveTarget(raw);

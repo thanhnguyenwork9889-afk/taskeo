@@ -51,7 +51,7 @@ const API_SPACE = {
 };
 
 function viewer(isDemo: boolean): ViewerInfo {
-  return { name: "Thanh", email: "thanh@example.com", image: null, isDemo, driveConnected: false, calendarConnected: false, calendarEventsConnected: false, gmailConnected: false };
+  return { name: "Thanh", email: "thanh@example.com", image: null, isDemo, driveConnected: false, calendarConnected: false, calendarEventsConnected: false };
 }
 
 function json(body: unknown, status = 200): Response {

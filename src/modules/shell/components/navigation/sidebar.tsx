@@ -9,7 +9,6 @@ import { Logo } from "@/shared/components/ui/logo";
 import { useWorkspace } from "@/modules/workspace";
 import { control, cx } from "@/shared/components/ui/styles";
 import { googleStatus } from "@/shared/utils/google/google-status";
-import { DriveStorageMeter } from "@/modules/docs";
 import { GoogleSwitch } from "@/modules/auth";
 import { isNavActive, NAV_ITEMS } from "@/shared/constants/navigation";
 import { useUI, useViewer } from "@/shared/components/layout/ui-context";
@@ -216,14 +215,11 @@ function SessionStatus() {
       {/* key: đổi quyền thì dựng lại để hộp xác nhận cũ không còn mở (Calendar → cả hai cũng là đổi). */}
       {google !== "hidden" && (
         <GoogleSwitch
-          key={`${viewer.driveConnected}-${viewer.calendarConnected}-${viewer.gmailConnected}`}
+          key={`${viewer.driveConnected}-${viewer.calendarConnected}`}
           driveConnected={viewer.driveConnected}
           calendarConnected={viewer.calendarConnected}
-          gmailConnected={viewer.gmailConnected}
         />
       )}
-      {/* Khối dung lượng gọi Drive API nên chỉ theo drive.file, không theo công tắc. */}
-      {viewer.driveConnected && <DriveStorageMeter />}
       {/* Dưới md menu tài khoản của topbar bị ẩn: đây là đường đăng xuất duy nhất trên điện thoại. */}
       {!viewer.isDemo && (
         <div className="border-t border-line px-2 pt-3 md:hidden">

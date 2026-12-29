@@ -21,7 +21,6 @@ const DEFAULT_VIEWER: ViewerInfo = {
   driveConnected: false,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 export interface RenderInShellOptions {
@@ -30,7 +29,6 @@ export interface RenderInShellOptions {
   driveConnected?: boolean;
   calendarConnected?: boolean;
   calendarEventsConnected?: boolean;
-  gmailConnected?: boolean;
   viewer?: Partial<ViewerInfo>;
   viewerPromise?: Promise<ViewerInfo | null>;
   now?: Date;
@@ -69,7 +67,6 @@ function buildViewerPromise(options: RenderInShellOptions): Promise<ViewerInfo |
     driveConnected: options.driveConnected ?? DEFAULT_VIEWER.driveConnected,
     calendarConnected: options.calendarConnected ?? DEFAULT_VIEWER.calendarConnected,
     calendarEventsConnected: options.calendarEventsConnected ?? DEFAULT_VIEWER.calendarEventsConnected,
-    gmailConnected: options.gmailConnected ?? DEFAULT_VIEWER.gmailConnected,
   });
 }
 

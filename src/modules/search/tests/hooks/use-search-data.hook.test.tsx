@@ -266,7 +266,6 @@ function viewerWith(driveConnected: boolean): ViewerInfo {
     driveConnected,
     calendarConnected: false,
     calendarEventsConnected: false,
-    gmailConnected: false,
   };
 }
 

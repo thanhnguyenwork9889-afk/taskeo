@@ -5,7 +5,6 @@ import { fetchPickerToken, postAttachFile } from "../../services/attach/attach-d
 import { postDriveFile } from "../../services/create/create-doc-api";
 import { driveFileCountsQueryOptions, fetchDriveFileCounts } from "../../services/files/drive-file-counts-api";
 import { fetchDriveFiles, shouldRetryDriveFiles, unlinkDriveFile } from "../../services/files/drive-files-api";
-import { fetchDriveStorage, shouldRetryDriveStorage } from "../../services/storage/drive-storage-api";
 
 const T = GOOGLE_ROUTE_CLIENT_TIMEOUT_MS;
 
@@ -20,7 +19,6 @@ const WRITES: [string, number, Call][] = [
 const READS: [string, number, Call][] = [
   ["GET /api/files", T["GET /api/files"], (signal) => fetchDriveFiles({}, signal)],
   ["GET /api/files/counts", T["GET /api/files/counts"], (signal) => fetchDriveFileCounts(signal)],
-  ["GET /api/drive/storage", T["GET /api/drive/storage"], (signal) => fetchDriveStorage(signal)],
   ["GET /api/drive/picker-token", T["GET /api/drive/picker-token"], (signal) => fetchPickerToken(signal)],
 ];
 
@@ -92,9 +90,8 @@ describe.each(READS)("%s bị huỷ", (_route, _timeoutMs, call) => {
 describe("quá hạn không tự thử lại", () => {
   const timeout = new ApiEnvelopeError("x", 0, API_TIMEOUT_CODE);
 
-  it("danh sách file, dung lượng, số đếm", () => {
+  it("danh sách file, số đếm", () => {
     expect(shouldRetryDriveFiles(0, timeout)).toBe(false);
-    expect(shouldRetryDriveStorage(0, timeout)).toBe(false);
     const counts = driveFileCountsQueryOptions().retry as (count: number, error: unknown) => boolean;
     expect(counts(0, timeout)).toBe(false);
   });

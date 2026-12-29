@@ -289,10 +289,9 @@ export function createFile(state: WorkspaceState, input: NewFileInput, now: Date
   };
 }
 
-/** Đoán loại file từ đường dẫn Google Docs / Sheets / Slides. */
+/** Đoán loại file từ đường dẫn Google Docs / Sheets. */
 export function kindFromDriveUrl(url: string): DocKind {
   const path = new URL(url).pathname;
   if (path.includes("/spreadsheets/")) return "sheet";
-  if (path.includes("/presentation/")) return "slide";
   return "doc";
 }

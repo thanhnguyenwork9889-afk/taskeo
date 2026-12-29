@@ -192,12 +192,12 @@ const TOKEN: PickerTokenResponse = {
 };
 
 describe("buildPickerOptions", () => {
-  it("lấy đủ trường từ token, 3 mime Docs/Sheets/Slides, locale vi", () => {
+  it("lấy đủ trường từ token, 2 mime Docs/Sheets, locale vi", () => {
     expect(buildPickerOptions(TOKEN)).toEqual({
       oauthToken: "ya29.token",
       developerKey: "AIza-key",
       appId: "123456789012",
-      mimeTypes: [DOC_KIND_MIME.doc, DOC_KIND_MIME.sheet, DOC_KIND_MIME.slide].join(","),
+      mimeTypes: [DOC_KIND_MIME.doc, DOC_KIND_MIME.sheet].join(","),
       locale: "vi",
     });
   });
@@ -271,7 +271,7 @@ function fakeNamespace() {
 describe("openPicker", () => {
   const options = buildPickerOptions(TOKEN);
 
-  it("dựng DocsView 3 mime, không thư mục, builder đủ setter, hiện Picker; không MULTISELECT", () => {
+  it("dựng DocsView 2 mime, không thư mục, builder đủ setter, hiện Picker; không MULTISELECT", () => {
     const { ns, calls, picker } = fakeNamespace();
     openPicker(ns, options, vi.fn());
 
@@ -329,7 +329,6 @@ describe("parsePickerResult", () => {
   it.each([
     ["doc", DOC_KIND_MIME.doc],
     ["sheet", DOC_KIND_MIME.sheet],
-    ["slide", DOC_KIND_MIME.slide],
   ] as const)("picked %s → id, tên, kind", (kind, mimeType) => {
     expect(parsePickerResult(picked({ id: VALID_ID, name: "Kế hoạch", mimeType }))).toEqual({
       type: "picked",

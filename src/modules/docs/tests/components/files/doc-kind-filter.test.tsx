@@ -22,21 +22,19 @@ describe("DocKindFilter", () => {
       ["Tất cả", "/docs"],
       ["Soạn thảo", "/docs?type=doc"],
       ["Bảng tính", "/docs?type=sheet"],
-      ["Trình chiếu", "/docs?type=slide"],
     ]);
   });
 
   it.each([
     ["doc", "Soạn thảo"],
     ["sheet", "Bảng tính"],
-    ["slide", "Trình chiếu"],
   ])("?type=%s → chỉ chip %s được chọn", (type, label) => {
     render(<DocKindFilter active={parseDocKindParam(type)} />);
 
     expect(current()).toEqual([label]);
   });
 
-  it.each([[null], [""], ["   "], ["pdf"], [["doc", "sheet"]]])("?type=%j → chọn \"Tất cả\"", (type) => {
+  it.each([[null], [""], ["   "], ["pdf"], ["slide"], [["doc", "sheet"]]])("?type=%j → chọn \"Tất cả\"", (type) => {
     render(<DocKindFilter active={parseDocKindParam(type)} />);
 
     expect(current()).toEqual(["Tất cả"]);

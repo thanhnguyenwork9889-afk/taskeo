@@ -476,7 +476,6 @@ const CONFIGURED_VIEWER: ViewerInfo = {
   driveConnected: true,
   calendarConnected: false,
   calendarEventsConnected: false,
-  gmailConnected: false,
 };
 
 function deferredViewer() {

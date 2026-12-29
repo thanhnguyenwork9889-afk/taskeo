@@ -6,7 +6,7 @@ import type { SPACE_ICONS } from "@/shared/constants/labels";
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "PAUSED" | "DONE";
 export type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type ProjectStatus = "ACTIVE" | "ON_HOLD" | "DONE" | "ARCHIVED";
-export type DocKind = "doc" | "sheet" | "slide";
+export type DocKind = "doc" | "sheet";
 export type SpaceIcon = (typeof SPACE_ICONS)[number];
 export type ActivityType = "task_created" | "task_done" | "task_updated" | "project_created" | "doc_created";
 
@@ -109,7 +109,7 @@ export interface WorkspaceState {
   activities: Activity[];
 }
 
-/** File Google Docs / Sheets / Slides thật trên Drive, nằm trong thư mục không gian / dự án của user. */
+/** File Google Docs / Sheets thật trên Drive, nằm trong thư mục không gian / dự án của user. */
 export interface DriveFileItem {
   id: string;
   name: string;
@@ -130,7 +130,7 @@ export interface DriveFileItem {
   targetMissing?: boolean;
 }
 
-/** File Google Docs / Sheets / Slides đã gắn vào một công việc. */
+/** File Google Docs / Sheets đã gắn vào một công việc. */
 export interface TaskFileItem {
   /** Id file đích trên Drive (không bao giờ là id lối tắt). */
   driveFileId: string;
@@ -188,19 +188,6 @@ export interface PickerTokenResponse {
   developerKey: string;
   /** Project number Google Cloud (`setAppId`). */
   appId: string;
-}
-
-/** Dung lượng Google (byte) từ Drive `about.get` → `storageQuota`. */
-export interface DriveStorage {
-  usage: number;
-  limit: number | null;
-  usageInDrive: number;
-  usageInDriveTrash: number;
-}
-
-/** Phần `data` của `GET /api/drive/storage`. */
-export interface DriveStorageResponse {
-  storage: DriveStorage;
 }
 
 /** Phần `data` của `GET /api/calendar/today`: sự kiện hôm nay của lịch `primary`. */

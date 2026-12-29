@@ -16,14 +16,13 @@ The interface is in Vietnamese; the code and documentation are in English.
 - **Spaces, projects and tasks** with status, priority, due dates and filters
 - **Today page** with a timeline of the day's events, tasks grouped into overdue, today, upcoming and undated, recent documents, the unread mail count and a chart of tasks done in the last 7 days
 - **Task board** (Kanban, with finished tasks collapsed) and list view, filtered by space; documents filtered by type
-- **Google Drive**: a folder per space and project; create Docs, Sheets and Slides; attach existing files with Google Picker
+- **Google Drive**: a folder per space and project; create Docs and Sheets; attach existing files with Google Picker
 - **Google Calendar**: day, week and month views, and optional sync of task due dates to your calendar
-- **Gmail**: unread count only; the app cannot read subjects or messages
 - **Search** across tasks, projects, spaces and Drive file names with <kbd>Ctrl</kbd>+<kbd>K</kbd>
 - **Installable** as an app on phones and desktops (PWA)
 - **Demo mode** with sample data: no account, database or configuration needed
 
-Google permissions are requested step by step. Drive is offered on the sign-in page, where you can untick it; Calendar and Gmail are requested only when you turn them on.
+Google permissions are requested step by step. Drive is offered on the sign-in page, where you can untick it; Calendar is requested only when you turn it on.
 
 **Built with** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL with Prisma 6, Auth.js 5, TanStack Query 5, Zod 4 and Vitest.
 
@@ -55,7 +54,7 @@ Use a separate database for production.
 
 ### 2. Google Cloud
 
-1. Create a project and enable the **Google Drive API**, **Google Calendar API** and **Gmail API**. Also enable the **Google Picker API** if you want to attach existing Drive files.
+1. Create a project and enable the **Google Drive API** and **Google Calendar API**. Also enable the **Google Picker API** if you want to attach existing Drive files.
 2. Configure the **OAuth consent screen** (External) and add these scopes:
 
    | Scope | Used for |
@@ -63,7 +62,6 @@ Use a separate database for production.
    | `drive.file` | Files the app creates or that you pick; no access to the rest of your Drive |
    | `calendar.readonly` | Showing your calendar |
    | `calendar.events` | Writing task due dates to your calendar |
-   | `gmail.labels` | Unread count |
 
    While the consent screen is in *Testing*, only the test users you add can sign in, and refresh tokens expire after 7 days. For *In production*, the app already includes the `/privacy` and `/terms` pages Google asks for; review their content for your own instance.
 3. Create an **OAuth client ID** of type *Web application* with the redirect URI `http://localhost:3000/api/auth/callback/google`.
@@ -136,7 +134,7 @@ The app picks one of three modes from what it finds:
 ```
 src/
   app/        Routing: pages, layouts, API routes. Kept thin
-  modules/    One folder per domain: tasks, spaces, projects, docs, calendar, gmail, search…
+  modules/    One folder per domain: tasks, spaces, projects, docs, calendar, search…
   core/       Infrastructure: env, database, auth, encryption, HTTP, Google clients
   shared/     UI components, types, schemas, constants and pure functions used by several modules
   test/       Test helpers

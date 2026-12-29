@@ -78,7 +78,6 @@ async function renderProbe(today: ISODate, isDemo: boolean) {
     driveConnected: false,
     calendarConnected: false,
     calendarEventsConnected: false,
-    gmailConnected: false,
   };
   const viewerPromise = Promise.resolve(viewer);
   const tree = (day: ISODate): ReactNode => {

@@ -40,7 +40,7 @@ const DOC_MIME = "application/vnd.google-apps.document";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const SLIDE_MIME = "application/vnd.google-apps.presentation";
 const SHORTCUT_MIME = "application/vnd.google-apps.shortcut";
-const ALL_KINDS = `(mimeType='${DOC_MIME}' or mimeType='${SHEET_MIME}' or mimeType='${SLIDE_MIME}' or mimeType='${SHORTCUT_MIME}')`;
+const ALL_KINDS = `(mimeType='${DOC_MIME}' or mimeType='${SHEET_MIME}' or mimeType='${SHORTCUT_MIME}')`;
 const TARGET_ID = "1AbC_def-GHIjkl";
 
 function kindClause(kind: DocKind, mime: string): string {
@@ -100,7 +100,7 @@ function shortcut(overrides: Record<string, unknown> = {}) {
 
 describe("constants", () => {
   it("exposes the agreed values", () => {
-    expect(DOC_KIND_MIME).toEqual({ doc: DOC_MIME, sheet: SHEET_MIME, slide: SLIDE_MIME });
+    expect(DOC_KIND_MIME).toEqual({ doc: DOC_MIME, sheet: SHEET_MIME });
     expect(DRIVE_PARENTS_PER_QUERY).toBe(40);
     expect(DRIVE_NOT_CONNECTED_CODE).toBe("drive_not_connected");
     expect(DRIVE_FILE_UNNAMED).toBe("Không có tên");
@@ -118,10 +118,10 @@ describe("constants", () => {
 });
 
 describe("docKindFromMime", () => {
-  it("maps the three Google mime types", () => {
+  it("maps the two supported Google mime types", () => {
     expect(docKindFromMime(DOC_MIME)).toBe("doc");
     expect(docKindFromMime(SHEET_MIME)).toBe("sheet");
-    expect(docKindFromMime(SLIDE_MIME)).toBe("slide");
+    expect(docKindFromMime(SLIDE_MIME)).toBeNull();
   });
 
   it.each([[undefined], [null], [""], ["  "], ["application/pdf"], ["application/vnd.google-apps.folder"], [`${DOC_MIME} `]])(
@@ -173,7 +173,7 @@ describe("buildDriveFilesQuery", () => {
   });
 
   it("accepts shortcuts tagged with the kind when filtering by kind", () => {
-    for (const [kind, mime] of [["doc", DOC_MIME], ["sheet", SHEET_MIME], ["slide", SLIDE_MIME]] as const) {
+    for (const [kind, mime] of [["doc", DOC_MIME], ["sheet", SHEET_MIME]] as const) {
       const q = buildDriveFilesQuery({ kind });
       expect(q).toContain(`mimeType='${SHORTCUT_MIME}' and appProperties has { key='taskeoTargetKind' and value='${kind}' }`);
       expect(q.startsWith(`(mimeType='${mime}' or (`)).toBe(true);
@@ -401,7 +401,6 @@ describe("driveEditUrl", () => {
   it.each([
     ["doc", `https://docs.google.com/document/d/${TARGET_ID}/edit`],
     ["sheet", `https://docs.google.com/spreadsheets/d/${TARGET_ID}/edit`],
-    ["slide", `https://docs.google.com/presentation/d/${TARGET_ID}/edit`],
   ] as const)("builds the edit URL for %s", (kind, expected) => {
     const url = driveEditUrl(kind, TARGET_ID);
     expect(url).toBe(expected);
@@ -475,7 +474,6 @@ describe("toDriveFileItem with shortcuts", () => {
   it.each([
     ["doc", DOC_MIME],
     ["sheet", SHEET_MIME],
-    ["slide", SLIDE_MIME],
   ] as const)("maps a shortcut to a %s by target mime", (kind, targetMimeType) => {
     const result = toDriveFileItem(shortcut({ shortcutDetails: { targetId: TARGET_ID, targetMimeType } }), index);
     expect(result).toEqual({
@@ -571,14 +569,14 @@ describe("driveTargetId", () => {
     expect(driveTargetId({ ...file, url: null })).toBe("f1-regular");
   });
 
-  it.each(["doc", "sheet", "slide"] as const)("lối tắt %s → id đích lấy từ url do driveEditUrl dựng", (kind) => {
+  it.each(["doc", "sheet"] as const)("lối tắt %s → id đích lấy từ url do driveEditUrl dựng", (kind) => {
     expect(driveTargetId(sc(driveEditUrl(kind, TARGET_ID)))).toBe(TARGET_ID);
   });
 
   it.each([
     ["không có /edit", `https://docs.google.com/document/d/${TARGET_ID}`],
     ["có query", `https://docs.google.com/spreadsheets/d/${TARGET_ID}/edit?usp=sharing`],
-    ["có fragment", `https://docs.google.com/presentation/d/${TARGET_ID}/edit#slide=id.p`],
+    ["có fragment", `https://docs.google.com/document/d/${TARGET_ID}/edit#heading=h.1`],
   ])("lối tắt, url %s → vẫn suy được id đích", (_label, url) => {
     expect(driveTargetId(sc(url))).toBe(TARGET_ID);
   });

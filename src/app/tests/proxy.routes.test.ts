@@ -71,9 +71,7 @@ const READ_ONLY_ROUTES: readonly string[] = [
   "/api/calendar/events",
   "/api/calendar/today",
   "/api/drive/picker-token",
-  "/api/drive/storage",
   "/api/files/counts",
-  "/api/gmail/unread",
   "/api/projects",
   "/api/tasks/stats",
 ];

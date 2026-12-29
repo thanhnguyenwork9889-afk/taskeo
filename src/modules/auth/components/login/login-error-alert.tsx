@@ -3,7 +3,7 @@ import { control, cx } from "@/shared/components/ui/styles";
 
 interface LoginErrorAlertProps {
   message: string;
-  /** Vẫn còn phiên (huỷ khi đang kết nối thêm quyền Drive / Lịch / Gmail) → có đường quay lại app. */
+  /** Vẫn còn phiên (huỷ khi đang kết nối thêm quyền Drive / Lịch) → có đường quay lại app. */
   signedIn: boolean;
 }
 

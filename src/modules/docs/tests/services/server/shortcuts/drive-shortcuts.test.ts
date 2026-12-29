@@ -177,7 +177,7 @@ describe("attachDriveShortcut — kết nối", () => {
 });
 
 describe("attachDriveShortcut — tạo lối tắt", () => {
-  it.each<DocKind>(["doc", "sheet", "slide"])("đích %s hợp lệ → ok, tham số get / list / create đúng", async (kind) => {
+  it.each<DocKind>(["doc", "sheet"])("đích %s hợp lệ → ok, tham số get / list / create đúng", async (kind) => {
     const { drive, get, list, create } = fakeDrive();
     get.mockResolvedValue({ data: target({ mimeType: DOC_KIND_MIME[kind] }) });
     const { deps } = fakeDeps(drive);

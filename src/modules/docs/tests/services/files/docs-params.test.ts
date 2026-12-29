@@ -14,7 +14,6 @@ describe("parseDocKindParam", () => {
   it.each<[string, DocKind]>([
     ["doc", "doc"],
     ["sheet", "sheet"],
-    ["slide", "slide"],
   ])("nhận đúng loại %s", (value, expected) => {
     expect(parseDocKindParam(value)).toBe(expected);
   });
@@ -25,6 +24,7 @@ describe("parseDocKindParam", () => {
     ["chuỗi rỗng", ""],
     ["chỉ có khoảng trắng", "  "],
     ["giá trị lạ", "xyz"],
+    ["Slides (không còn hỗ trợ)", "slide"],
     ["viết hoa (phân biệt hoa thường)", "DOC"],
   ])("%s → null", (_label, value) => {
     expect(parseDocKindParam(value)).toBeNull();
@@ -70,7 +70,7 @@ describe("parseDocKindParam", () => {
 });
 
 describe("docsPageTitle", () => {
-  it.each<DocKind>(["doc", "sheet", "slide"])("loại %s → nhãn tiếng Việt", (kind) => {
+  it.each<DocKind>(["doc", "sheet"])("loại %s → nhãn tiếng Việt", (kind) => {
     expect(docsPageTitle(kind)).toBe(DOC_KIND_LABEL[kind]);
   });
 
@@ -84,7 +84,7 @@ describe("docsPageTitle(parseDocKindParam(...))", () => {
   it.each<[string | undefined, string]>([
     ["doc", "Soạn thảo"],
     ["sheet", "Bảng tính"],
-    ["slide", "Trình chiếu"],
+    ["slide", "Tài liệu"],
     [undefined, "Tài liệu"],
     ["xyz", "Tài liệu"],
   ])("?type=%s → tiêu đề %s", (value, expected) => {

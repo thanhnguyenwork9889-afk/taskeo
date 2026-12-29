@@ -746,11 +746,11 @@ describe("listFilesQuerySchema", () => {
     expect(listFilesQuerySchema.safeParse({ limit }).success).toBe(false);
   });
 
-  it.each([["doc"], ["sheet"], ["slide"]])("accepts kind %j", (kind) => {
+  it.each([["doc"], ["sheet"]])("accepts kind %j", (kind) => {
     expect(listFilesQuerySchema.parse({ kind })).toEqual({ limit: FILE_LIST_DEFAULT, kind });
   });
 
-  it.each([["pdf"], ["DOC"], [" doc"]])("rejects kind %j", (kind) => {
+  it.each([["pdf"], ["slide"], ["DOC"], [" doc"]])("rejects kind %j", (kind) => {
     expect(listFilesQuerySchema.safeParse({ kind }).success).toBe(false);
   });
 
@@ -807,9 +807,10 @@ describe("createFileInputSchema", () => {
   });
 
   it("accepts every doc kind", () => {
-    for (const kind of ["doc", "sheet", "slide"]) {
+    for (const kind of ["doc", "sheet"]) {
       expect(createFileInputSchema.safeParse({ ...valid, kind }).success).toBe(true);
     }
+    expect(createFileInputSchema.safeParse({ ...valid, kind: "slide" }).success).toBe(false);
   });
 
   it("rejects an empty or whitespace-only name", () => {

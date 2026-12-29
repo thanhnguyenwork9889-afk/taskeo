@@ -233,7 +233,7 @@ describe("POST /api/tasks/[id]/files — kết quả", () => {
       "invalid_target",
       404,
       "invalid_target",
-      "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets / Slides",
+      "File này không mở được bằng Zest Desk hoặc không phải Google Docs / Sheets",
     ],
     ["already_attached", 409, "already_attached", "File này đã được gắn vào công việc rồi"],
     ["too_many_files", 409, "too_many_files", "Mỗi công việc chỉ gắn được tối đa 50 file"],

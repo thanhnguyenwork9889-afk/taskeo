@@ -14,7 +14,7 @@ export const PICKER_LOAD_TIMEOUT_MS = 15_000;
 export const SCRIPT_LOAD_FAILED_CODE = "script_load_failed";
 
 const PICKER_LOCALE = "vi";
-const PICKER_MIME_TYPES = [DOC_KIND_MIME.doc, DOC_KIND_MIME.sheet, DOC_KIND_MIME.slide].join(",");
+const PICKER_MIME_TYPES = [DOC_KIND_MIME.doc, DOC_KIND_MIME.sheet].join(",");
 const LOAD_FAILED_MESSAGE = "Không tải được Google Picker";
 
 /** Không tải được script / module Picker (mạng, trình chặn quảng cáo, quá hạn). */
@@ -157,7 +157,7 @@ export interface PickerOptions {
   oauthToken: string;
   developerKey: string;
   appId: string;
-  /** 3 mimeType Docs / Sheets / Slides nối bằng ",". */
+  /** 2 mimeType Docs / Sheets nối bằng ",". */
   mimeTypes: string;
   locale: string;
 }
@@ -225,7 +225,7 @@ function parsePickedDoc(docs: unknown): PickerResult {
 
 /**
  * Dữ liệu callback Picker (khoá chuỗi `action`, `docs[0].id/name/mimeType`) → kết quả. `picked` sai (không có
- * file, ID sai mẫu, không phải Docs / Sheets / Slides) → `invalid`; `loaded` / lạ → `ignore`.
+ * file, ID sai mẫu, không phải Docs / Sheets) → `invalid`; `loaded` / lạ → `ignore`.
  */
 export function parsePickerResult(data: unknown): PickerResult {
   if (!isRecord(data)) return { type: "ignore" };
