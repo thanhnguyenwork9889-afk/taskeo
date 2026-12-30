@@ -111,53 +111,56 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
   const viewProps = { tasks: visible, spaces, projects, selectedId, onOpen: open, onCreate: create };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          {/* `tabIndex={-1}`: không vào thứ tự Tab, chỉ để `close()` gọi `.focus()` được. */}
-          <h1 ref={heading} tabIndex={-1} className="text-[32px] font-bold leading-tight tracking-tight">
-            Công việc
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-lg border border-line bg-brand-soft p-1">
-            {VIEWS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={view === item.id}
-                onClick={() => setView(item.id)}
-                className={cx(control, "flex items-center gap-2 px-3 text-sm", view === item.id ? "bg-white font-medium text-brand-ink shadow-sm" : "text-muted")}
-              >
-                <item.icon className="h-4 w-4" aria-hidden />
-                {item.label}
-              </button>
-            ))}
+    <>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            {/* `tabIndex={-1}`: không vào thứ tự Tab, chỉ để `close()` gọi `.focus()` được. */}
+            <h1 ref={heading} tabIndex={-1} className="text-[32px] font-bold leading-tight tracking-tight">
+              Công việc
+            </h1>
           </div>
-          <button type="button" onClick={create} className={primaryButton}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Công việc mới
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex rounded-lg border border-line bg-brand-soft p-1">
+              {VIEWS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={view === item.id}
+                  onClick={() => setView(item.id)}
+                  className={cx(control, "flex items-center gap-2 px-3 text-sm", view === item.id ? "bg-white font-medium text-brand-ink shadow-sm" : "text-muted")}
+                >
+                  <item.icon className="h-4 w-4" aria-hidden />
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={create} className={primaryButton}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Công việc mới
+            </button>
+          </div>
+        </div>
+
+        <TaskSpaceChips spaces={spaces} value={filters.spaceId} onChange={(spaceId) => setFilters({ ...filters, spaceId, projectId: "" })} />
+
+        <TaskFiltersBar filters={filters} onChange={setFilters} projects={projects} />
+
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted">
+            <strong className="font-semibold text-ink">{visible.length}</strong> / {tasks.length} công việc
+            <span className="mx-2">·</span>
+            {doneCount} đã hoàn thành
+          </p>
+          <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className={cx(control, "px-2 text-sm text-brand-ink")}>
+            Xóa bộ lọc
           </button>
         </div>
+
+        {view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} expandDone={filters.status === "DONE"} />}
       </div>
-
-      <TaskSpaceChips spaces={spaces} value={filters.spaceId} onChange={(spaceId) => setFilters({ ...filters, spaceId, projectId: "" })} />
-
-      <TaskFiltersBar filters={filters} onChange={setFilters} projects={projects} />
-
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">
-          <strong className="font-semibold text-ink">{visible.length}</strong> / {tasks.length} công việc
-          <span className="mx-2">·</span>
-          {doneCount} đã hoàn thành
-        </p>
-        <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className={cx(control, "px-2 text-sm text-brand-ink")}>
-          Xóa bộ lọc
-        </button>
-      </div>
-
-      {view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} expandDone={filters.status === "DONE"} />}
+      {/* Ngoài `space-y-6`: margin của nó làm ngăn phủ kín màn hình bị hụt ở đáy. */}
       {selected && <TaskDrawer key={selected.id} task={selected} onClose={close} />}
-    </div>
+    </>
   );
 }

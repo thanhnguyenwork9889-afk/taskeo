@@ -162,13 +162,14 @@ describe("TasksView · xoá công việc", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Công việc" })).toHaveFocus();
   });
 
-  it("công việc biến mất khi người dùng đang ở ô tìm thì không giật focus", async () => {
+  it("công việc biến mất khi focus đang ở nơi khác (hộp thoại mở đè lên ngăn) thì không giật focus", async () => {
     const server = stubServer({ tasks: [TASK, OTHER] });
     await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
     await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
     await userEvent.selectOptions(screen.getByLabelText("Ưu tiên"), "HIGH");
     const search = screen.getByPlaceholderText("Tìm công việc...");
-    await userEvent.click(search);
+    // Lớp phủ chặn chuột nên đặt focus thẳng, thay cho một hộp thoại đang giữ focus.
+    act(() => search.focus());
 
     await server.release();
 
@@ -178,14 +179,34 @@ describe("TasksView · xoá công việc", () => {
 
   it("đổi sang công việc khác thì hộp xác nhận xoá không đi theo", async () => {
     stubServer({ tasks: [TASK, OTHER] });
-    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    const view = await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
     await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
     await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
 
-    await userEvent.click(screen.getByRole("button", { name: OTHER.title }));
+    // Nút tiến / lùi của trình duyệt đổi `?task=` khi hộp xác nhận còn mở.
+    location.search = "task=t2";
+    view.rerender(<TasksView />);
 
     expect(screen.queryByRole("dialog", { name: "Xoá công việc?" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
+  });
+});
+
+describe("TasksView · đóng ngăn chi tiết", () => {
+  it.each([
+    ["Esc", () => userEvent.keyboard("{Escape}")],
+    ["nút X", () => userEvent.click(screen.getByRole("button", { name: "Đóng chi tiết" }))],
+  ])("%s: ngăn trượt ra rồi focus về đúng công việc đã mở nó", async (_how, close) => {
+    stubServer({ tasks: [TASK, OTHER] });
+    await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
+    const opener = await screen.findByRole("button", { name: OTHER.title });
+    await userEvent.click(opener);
+    expect(drawer()).toBeInTheDocument();
+
+    await close();
+
+    await waitFor(() => expect(drawer()).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
   });
 });
 

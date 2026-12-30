@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { trapTab } from "@/shared/components/ui/focus-trap";
+import { openDialogs } from "@/shared/components/ui/open-dialogs";
 import { control, cx } from "@/shared/components/ui/styles";
 import { useScrollLock } from "@/shared/hooks/use-scroll-lock";
 
@@ -22,16 +23,15 @@ interface SlideOverProps {
 
 /** Có hộp thoại khác đang mở đè lên ngăn: phím bấm là của hộp thoại đó. */
 function isCovered(panel: HTMLElement | null): boolean {
-  return Array.from(document.querySelectorAll('[aria-modal="true"]')).some((node) => node !== panel);
+  return openDialogs().some((node) => node !== panel);
 }
 
-/** Ngăn chi tiết trượt từ phải, có lớp phủ. Đóng bằng Esc, nút X hoặc bấm ra lớp phủ. */
-export function SlideOver({ label, closeLabel, header, footer, children, onClose }: SlideOverProps) {
+/** Bàn phím và việc đóng hai bước: `requestClose` cho ngăn trượt ra, hết hiệu ứng mới gọi `onClose`. */
+function useSlideOver(onClose: () => void) {
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   const [closing, setClosing] = useState(false);
-  useScrollLock();
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -61,6 +61,14 @@ export function SlideOver({ label, closeLabel, header, footer, children, onClose
     return () => clearTimeout(timer);
   }, [closing]);
 
+  return { panel, closeButton, closing, requestClose };
+}
+
+/** Ngăn chi tiết trượt từ phải, có lớp phủ. Đóng bằng Esc, nút X hoặc bấm ra lớp phủ. */
+export function SlideOver({ label, closeLabel, header, footer, children, onClose }: SlideOverProps) {
+  const { panel, closeButton, closing, requestClose } = useSlideOver(onClose);
+  useScrollLock();
+
   return (
     <div
       data-testid="slide-over-backdrop"
@@ -75,6 +83,9 @@ export function SlideOver({ label, closeLabel, header, footer, children, onClose
       <div
         ref={panel}
         role="dialog"
+        data-slide-over
+        // Đang trượt ra: chữ gõ thêm lúc này sẽ mất vì ngăn sắp bị gỡ.
+        inert={closing}
         aria-modal="true"
         aria-label={label}
         className={cx(

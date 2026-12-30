@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -41,6 +41,7 @@ describe("SlideOver", () => {
 
     expect(onBlur).toHaveBeenCalledTimes(1);
     expect(panel()).toHaveClass("animate-slide-out");
+    expect(panel()).toHaveAttribute("inert");
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
@@ -57,6 +58,25 @@ describe("SlideOver", () => {
     expect(screen.getByRole("button", { name: "Cuối" })).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "Đóng chi tiết" })).toHaveFocus();
+  });
+
+  it("hộp thoại còn sót trong trang bị <Activity> ẩn không chặn Esc", async () => {
+    const pages = (mode: "visible" | "hidden") => (
+      <>
+        <Activity mode={mode}>
+          <Modal title="Trang khác" onClose={vi.fn()}>
+            <button type="button">Hủy</button>
+          </Modal>
+        </Activity>
+        <Panel onClose={vi.fn()} />
+      </>
+    );
+    const view = render(pages("visible"));
+    view.rerender(pages("hidden"));
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(panel()).toHaveClass("animate-slide-out");
   });
 
   it("có hộp thoại đè lên thì Esc chỉ đóng hộp thoại đó", async () => {

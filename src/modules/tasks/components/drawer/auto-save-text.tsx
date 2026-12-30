@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
 import { control, cx } from "@/shared/components/ui/styles";
 import { taskTextDrafts as drafts } from "../../services/text/text-drafts";
@@ -23,6 +23,15 @@ interface AutoSaveTextProps {
   save: (value: string) => Promise<WorkspaceActionResult<unknown>>;
 }
 
+const toSingleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ");
+
+/** Trình duyệt chưa có `field-sizing` thì tự đặt chiều cao theo nội dung. */
+function fitHeight(node: HTMLTextAreaElement | null) {
+  if (!node || typeof CSS === "undefined" || CSS.supports("field-sizing", "content")) return;
+  node.style.height = "auto";
+  node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`;
+}
+
 /**
  * Ô chữ tự lưu khi rời ô. Sau khi gửi:
  * - Lưu được, hoặc server từ chối → bỏ bản nháp, ô theo `value` (đã tải lại từ server).
@@ -37,6 +46,20 @@ export function AutoSaveText({
   const [typed, setTyped] = useState<string | null>(null);
   const settled = draft?.text ?? value;
   const failed = draft?.status === "failed";
+  const text = typed ?? settled;
+
+  useLayoutEffect(() => fitHeight(input.current), [text]);
+
+  const change = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    const node = event.target;
+    if (!multiline && /[\r\n]/.test(node.value)) {
+      // Tự ghi vào ô trước React để con trỏ ở sau chỗ vừa dán, không nhảy về cuối.
+      const caret = toSingleLine(node.value.slice(0, node.selectionStart)).length;
+      node.value = toSingleLine(node.value);
+      node.setSelectionRange(caret, caret);
+    }
+    setTyped(node.value);
+  };
 
   const send = async (text: string) => {
     const finish = drafts.begin(draftKey, text);
@@ -74,12 +97,11 @@ export function AutoSaveText({
 
   const inputProps = {
     ref: input,
-    value: typed ?? settled,
+    value: text,
     maxLength,
     placeholder,
     rows: multiline ? undefined : 1,
-    onChange: (event: ChangeEvent<HTMLTextAreaElement>) =>
-      setTyped(multiline ? event.target.value : event.target.value.replace(/\s*[\r\n]+\s*/g, " ")),
+    onChange: change,
     onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
       // Enter chốt chữ của bộ gõ tiếng Việt thì không phải lệnh lưu.
       if (multiline || event.key !== "Enter" || event.nativeEvent.isComposing) return;

@@ -68,7 +68,9 @@ export function TaskSideTabs({ label, tabs }: { label: string; tabs: readonly Si
           id={`${baseId}-panel-${tab.id}`}
           aria-labelledby={`${baseId}-tab-${tab.id}`}
           hidden={tab.id !== activeId}
-          className="p-5 md:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+          // Nhật ký dài không có gì để focus: cho bàn phím vào để cuộn.
+          tabIndex={0}
+          className="p-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand md:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
         >
           {tab.content}
         </div>

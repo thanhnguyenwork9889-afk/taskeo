@@ -303,6 +303,32 @@ describe("TaskDrawer · bố cục", () => {
     expect(title).not.toHaveFocus();
   });
 
+  it("dán nhiều dòng vào giữa tên: con trỏ ở ngay sau chỗ dán", async () => {
+    fakeServer(() => undefined);
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText<HTMLTextAreaElement>("Tên công việc");
+    await userEvent.click(title);
+    title.setSelectionRange(4, 4);
+    await userEvent.paste("bản\nmới ");
+
+    expect(title).toHaveValue("Viếtbản mới  kế hoạch");
+    expect(title.selectionStart).toBe("Viếtbản mới ".length);
+  });
+
+  it("trình duyệt thiếu field-sizing thì ô tên cao theo nội dung", async () => {
+    vi.stubGlobal("CSS", { supports: () => false });
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(96);
+    try {
+      fakeServer(() => undefined);
+      renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+      expect((await screen.findByLabelText("Tên công việc")).style.height).toBe("96px");
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("Enter khi bộ gõ đang ghép chữ thì không rời ô tên", async () => {
     fakeServer(() => undefined);
     renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
