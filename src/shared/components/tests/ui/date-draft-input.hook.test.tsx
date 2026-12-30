@@ -16,6 +16,16 @@ describe("DateDraftInput · dd/mm/yyyy", () => {
     expect(setup("2027-04-05").input).toHaveValue("05/04/2027");
   });
 
+  it("ô lịch ẩn không lẫn vào tên của ô chữ khi cả cụm nằm trong <label>", () => {
+    render(
+      <label>
+        Hạn chót
+        <DateDraftInput value={null} onCommit={vi.fn()} onReject={vi.fn()} />
+      </label>,
+    );
+    expect(screen.getByRole("textbox")).toHaveAccessibleName("Hạn chót");
+  });
+
   it("gõ liền tám số → ghi đúng một lần", async () => {
     const { input, onCommit } = setup(null);
     await userEvent.type(input, "31122027");

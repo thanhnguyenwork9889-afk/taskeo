@@ -75,8 +75,13 @@ export function parseDayMonthYear(text: string): ISODate | null {
 /** Đã gõ xong đoạn ngày hoặc tháng, chờ dấu "/". */
 const SEGMENT_DONE_PATTERN = /^(\d{2}|\d{1,2}\/\d{2})$/;
 
+/** Ngày đầy đủ nằm lẫn trong chữ dán vào ("Hạn: 5/4/2027."); không dính chữ số ở hai đầu. */
+const EMBEDDED_DATE_PATTERN = /(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?!\d)/;
+
 /** Chuẩn hoá chữ vừa gõ / dán vào ô ngày; chỉ tự chèn "/" khi đang gõ tiếp ở cuối. */
 export function maskDayMonthYear(next: string, previous: string): string {
+  const found = EMBEDDED_DATE_PATTERN.exec(next);
+  if (found) return `${found[1]}/${found[2]}/${found[3]}`;
   const text = next.replace(/[-.]/g, "/").replace(/[^\d/]/g, "").replace(/\/{2,}$/, "/");
   const iso = /^\D*(\d{4}-\d{2}-\d{2})(?!\d)/.exec(next)?.[1];
   if (iso && isValidCalendarDate(iso)) return formatFullDate(iso);
@@ -86,9 +91,9 @@ export function maskDayMonthYear(next: string, previous: string): string {
   // Dấu "/" tự chèn đã bị xoá rồi gõ tiếp: chèn lại, nếu không chuỗi không bao giờ thành ngày.
   const slashLost = appending && SEGMENT_DONE_PATTERN.test(previous) && text[previous.length] !== "/";
   const fixed = slashLost ? `${previous}/${text.slice(previous.length)}` : text;
-  // Gõ chèn vào chuỗi đã đủ: bỏ phím đó thay vì cắt mất năm. Dán dư ký tự thì chỉ cắt đuôi.
-  const insertedIntoFull = previous.length === "dd/mm/yyyy".length && next.length === previous.length + 1;
-  return insertedIntoFull ? previous : fixed.slice(0, "dd/mm/yyyy".length);
+  if (fixed.length <= "dd/mm/yyyy".length) return fixed;
+  // Gõ / dán chèn vào chuỗi đã đủ: bỏ phần vừa thêm thay vì cắt mất năm.
+  return previous.length === "dd/mm/yyyy".length ? previous : fixed.slice(0, "dd/mm/yyyy".length);
 }
 
 export function formatDateTime(iso: string): string {

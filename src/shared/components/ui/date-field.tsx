@@ -31,6 +31,17 @@ interface CalendarPickerProps {
   onPick: (value: string) => void;
 }
 
+function openPicker(input: HTMLInputElement | null) {
+  if (!input) return;
+  try {
+    input.showPicker();
+  } catch {
+    // Trình duyệt không hỗ trợ / chặn `showPicker`: thử cách cũ.
+    input.focus();
+    input.click();
+  }
+}
+
 /**
  * Lịch của trình duyệt. Ô `type="date"` trong suốt nằm đè lên nút để chạm / bấm trúng chính nó (điện thoại mở
  * lịch không cần `showPicker`); bàn phím đi qua nút.
@@ -38,17 +49,7 @@ interface CalendarPickerProps {
 function CalendarPicker({ value, disabled, onPick }: CalendarPickerProps) {
   const picker = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const open = () => {
-    const input = picker.current;
-    if (!input) return;
-    try {
-      input.showPicker();
-    } catch {
-      // Trình duyệt không hỗ trợ / chặn `showPicker`: thử cách cũ.
-      input.focus();
-      input.click();
-    }
-  };
+  const open = () => openPicker(picker.current);
   return (
     <span className="group absolute right-0 top-1/2 h-11 w-11 -translate-y-1/2 rounded-lg focus-within:ring-2 focus-within:ring-brand">
       <button
@@ -65,16 +66,13 @@ function CalendarPicker({ value, disabled, onPick }: CalendarPickerProps) {
         ref={picker}
         type="date"
         tabIndex={-1}
-        aria-label="Chọn ngày trên lịch"
+        aria-hidden
         disabled={disabled}
         onClick={open}
         min={`${DUE_YEAR_MIN}-01-01`}
         max={`${DUE_YEAR_MAX}-12-31`}
         value={value}
-        onChange={(event) => {
-          onPick(event.target.value);
-          button.current?.focus();
-        }}
+        onChange={(event) => onPick(event.target.value)}
         onKeyDown={(event) => {
           // Bấm chuột để tiêu điểm ở ô trong suốt: không cho phím sửa ngày mà người dùng không thấy.
           if (event.key === "Tab") return;

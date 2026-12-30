@@ -189,6 +189,10 @@ describe("định dạng dd/mm/yyyy", () => {
     for (const pasted of ["31/12/2027.", "31/12/2027 10:00", "Hạn: 31/12/2027.", "2027-12-31T00:00"]) {
       expect(maskDayMonthYear(pasted, "")).toBe("31/12/2027");
     }
+    expect(maskDayMonthYear("31/12/2027.", "01/05/2026")).toBe("31/12/2027");
+    for (const pasted of ["Hạn - 31/12/2027", "T. 31/12/2027"]) expect(maskDayMonthYear(pasted, "")).toBe("31/12/2027");
+    for (const pasted of ["5/4/2027.", "5/4/2027 10:00"]) expect(maskDayMonthYear(pasted, "")).toBe("5/4/2027");
+    expect(maskDayMonthYear("1215/03/2027", "15/03/2027")).toBe("15/03/2027");
   });
 
   it("nhận chuỗi dán: 8 chữ số, dấu - hoặc ., và dạng YYYY-MM-DD", () => {
