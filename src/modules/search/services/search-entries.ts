@@ -1,6 +1,7 @@
 import type { SearchEntry, SearchGroupId, SearchTarget } from "@/shared/utils/search";
 import type { DriveFileItem, WorkspaceFile } from "@/shared/types";
 import { isDriveUrl } from "@/shared/schemas";
+import { descriptionToText } from "@/shared/utils/description-text";
 import { TASK_QUERY_PARAM, taskHref } from "@/shared/constants/task-query-param";
 
 // Mapper thuần dữ liệu nghiệp vụ → `SearchEntry` cho hộp thoại tìm kiếm Ctrl+K: chỉ đổi hình dạng và dựng
@@ -104,7 +105,7 @@ export function taskSearchEntry(task: SearchTaskRecord): SearchEntry {
     group: "task",
     id: task.id,
     title: task.title,
-    subtitle: text(task.description),
+    subtitle: descriptionToText(text(task.description)),
     target: { kind: "route", href: taskHref(task.id) },
   });
 }
@@ -115,7 +116,7 @@ export function projectSearchEntry(project: SearchNamedRecord): SearchEntry {
     group: "project",
     id: project.id,
     title: project.name,
-    subtitle: text(project.description),
+    subtitle: descriptionToText(text(project.description)),
     target: routeTarget("/projects", project.id),
   });
 }
