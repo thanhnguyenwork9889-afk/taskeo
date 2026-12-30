@@ -62,7 +62,7 @@ describe("CreateDialog · configured", () => {
     renderCreate("task");
 
     await user.type(await screen.findByRole("textbox", { name: "Tên" }), "Nộp báo cáo");
-    await user.type(screen.getByLabelText("Hạn chót"), "2026-12-31");
+    await user.type(screen.getByLabelText("Hạn chót"), "31122026");
     await user.selectOptions(screen.getByLabelText("Ưu tiên"), "HIGH");
     await user.click(screen.getByRole("button", { name: "Tạo mới" }));
 

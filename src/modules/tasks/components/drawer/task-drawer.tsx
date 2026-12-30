@@ -148,7 +148,8 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
               <DateDraftInput
                 value={task.dueDate}
                 onCommit={(dueDate) => saveAndCheck({ dueDate }, taskUpdateMessage({ dueDate }))}
-                className={cx(field, "mt-2")}
+                wrapperClassName="mt-2"
+                className={field}
               />
             </label>
           </div>

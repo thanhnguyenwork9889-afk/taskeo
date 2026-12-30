@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate } from "../../dates/dates";
+import { addDays, DUE_YEAR_MAX, DUE_YEAR_MIN, dueDateDraftCommit, isOverdue, isValidCalendarDate, relativeDayLabel, startOfLocalDayIso, toISODate, formatFullDate, maskDayMonthYear, parseDayMonthYear } from "../../dates/dates";
 
 describe("dates", () => {
   it("adds days across month and year boundaries", () => {
@@ -80,10 +80,6 @@ describe("dueDateDraftCommit", () => {
     expect(dueDateDraftCommit("", "2026-05-01")).toEqual({ value: null });
   });
 
-  it("ô rỗng vì trình duyệt báo ngày gõ dở (incomplete) thì không ghi", () => {
-    expect(dueDateDraftCommit("", "2026-05-01", { incomplete: true })).toBeNull();
-  });
-
   it("chuỗi chỉ có khoảng trắng không phải ô rỗng, không ghi", () => {
     expect(dueDateDraftCommit("   ", "2026-05-01")).toBeNull();
   });
@@ -152,5 +148,31 @@ describe("startOfLocalDayIso", () => {
     expect(new Date(2024, 10, 3).getTimezoneOffset()).toBe(240);
     expect(startOfLocalDayIso("2024-11-03")).toBe("2024-11-03T04:00:00.000Z");
     expect(startOfLocalDayIso("2024-11-04")).toBe("2024-11-04T05:00:00.000Z");
+  });
+});
+
+describe("định dạng dd/mm/yyyy", () => {
+  it("hiển thị đủ hai chữ số ngày và tháng", () => {
+    expect(formatFullDate("2027-03-05")).toBe("05/03/2027");
+  });
+
+  it("đọc ngày gõ tay, từ chối ngày không có thật hoặc thiếu năm", () => {
+    expect(parseDayMonthYear("5/3/2027")).toBe("2027-03-05");
+    expect(parseDayMonthYear("31/02/2027")).toBeNull();
+    expect(parseDayMonthYear("05/03/202")).toBeNull();
+    expect(parseDayMonthYear("05/03/0202")).toBeNull();
+  });
+
+  it("tự chèn dấu / khi gõ tiếp, không chèn lại khi đang xoá", () => {
+    expect(maskDayMonthYear("31", "3")).toBe("31/");
+    expect(maskDayMonthYear("31/12", "31/1")).toBe("31/12/");
+    expect(maskDayMonthYear("31", "31/")).toBe("31");
+    expect(maskDayMonthYear("31//", "31/")).toBe("31/");
+  });
+
+  it("nhận chuỗi dán: 8 chữ số, dấu - hoặc ., và dạng YYYY-MM-DD", () => {
+    expect(maskDayMonthYear("31122027", "")).toBe("31/12/2027");
+    expect(maskDayMonthYear("31-12.2027", "")).toBe("31/12/2027");
+    expect(maskDayMonthYear("2027-12-31", "")).toBe("31/12/2027");
   });
 });

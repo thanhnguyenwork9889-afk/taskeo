@@ -12,12 +12,6 @@ export function addDays(date: ISODate, days: number): ISODate {
   return toISODate(new Date(year, month - 1, day + days));
 }
 
-/** Đổi YYYY-MM-DD thành Date lúc 12:00 để tránh lệch ngày do múi giờ. */
-function parseISODate(date: ISODate): Date {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day, 12);
-}
-
 /** 0 giờ (giờ máy) của ngày YYYY-MM-DD, đổi ra mốc UTC dạng ISO 8601 (`…Z`). */
 export function startOfLocalDayIso(date: ISODate): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -50,9 +44,8 @@ export function isValidCalendarDate(value: string): value is ISODate {
 export function dueDateDraftCommit(
   draft: string,
   current: ISODate | null,
-  options: { incomplete?: boolean } = {},
 ): { value: ISODate | null } | null {
-  if (draft === "") return current !== null && !options.incomplete ? { value: null } : null;
+  if (draft === "") return current !== null ? { value: null } : null;
   if (draft === current || !isValidCalendarDate(draft)) return null;
   return { value: draft };
 }
@@ -62,24 +55,43 @@ export function isOverdue(task: Pick<Task, "status" | "dueDate">, today: ISODate
   return task.status !== "DONE" && task.dueDate !== null && task.dueDate < today;
 }
 
-export function formatDayMonth(date: ISODate): string {
-  return parseISODate(date).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+/** dd/mm/yyyy — định dạng duy nhất cho hạn chót, không phụ thuộc ngôn ngữ trình duyệt. */
+export function formatFullDate(date: ISODate): string {
+  const [year, month, day] = date.split("-");
+  return `${day}/${month}/${year}`;
 }
 
-export function formatFullDate(date: ISODate): string {
-  return parseISODate(date).toLocaleDateString("vi-VN");
+const DAY_MONTH_YEAR_PATTERN = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+
+/** `d/m/yyyy` → `YYYY-MM-DD`; `null` khi chưa đủ hoặc không phải ngày nhận được. */
+export function parseDayMonthYear(text: string): ISODate | null {
+  const parts = DAY_MONTH_YEAR_PATTERN.exec(text);
+  if (!parts) return null;
+  const [, day, month, year] = parts;
+  const date = `${year}-${pad(Number(month))}-${pad(Number(day))}`;
+  return isValidCalendarDate(date) ? date : null;
+}
+
+/** Chuẩn hoá chữ vừa gõ / dán vào ô ngày; chỉ tự chèn "/" khi đang gõ tiếp ở cuối. */
+export function maskDayMonthYear(next: string, previous: string): string {
+  const text = next.replace(/[-.]/g, "/").replace(/[^\d/]/g, "").replace(/\/{2,}/g, "/");
+  if (isValidCalendarDate(next)) return formatFullDate(next);
+  if (/^\d{8}$/.test(text)) return `${text.slice(0, 2)}/${text.slice(2, 4)}/${text.slice(4)}`;
+  const appending = text.length > previous.length && text.startsWith(previous);
+  const segmentDone = /^(\d{2}|\d{1,2}\/\d{2})$/.test(text);
+  return appending && segmentDone ? `${text}/` : text.slice(0, "dd/mm/yyyy".length);
 }
 
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("vi-VN");
 }
 
-/** "Hôm nay", "Ngày mai", "Hôm qua" hoặc dd/mm. */
+/** "Hôm nay", "Ngày mai", "Hôm qua" hoặc dd/mm/yyyy. */
 export function relativeDayLabel(date: ISODate, today: ISODate): string {
   if (date === today) return "Hôm nay";
   if (date === addDays(today, 1)) return "Ngày mai";
   if (date === addDays(today, -1)) return "Hôm qua";
-  return formatDayMonth(date);
+  return formatFullDate(date);
 }
 
 const MINUTE = 60_000;

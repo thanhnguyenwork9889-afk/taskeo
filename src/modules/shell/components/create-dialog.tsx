@@ -8,7 +8,7 @@ import { DEFAULT_SPACE_ICON, PRIORITIES, PRIORITY_LABEL, SPACE_PALETTE } from "@
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePending } from "@/shared/hooks/use-pending";
 import type { DocKind, Priority, Project, Space } from "@/shared/types";
-import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates/dates";
+import { DateField } from "@/shared/components/ui/date-field";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas";
 import {
   type WorkspaceActionResult,
@@ -337,14 +337,7 @@ function TaskFields({ dueDate, onDueDateChange, priority, onPriorityChange }: Ta
     <div className="grid grid-cols-2 gap-3">
       <label className="block text-sm font-medium">
         Hạn chót
-        <input
-          type="date"
-          min={`${DUE_YEAR_MIN}-01-01`}
-          max={`${DUE_YEAR_MAX}-12-31`}
-          value={dueDate}
-          onChange={(event) => onDueDateChange(event.target.value)}
-          className={cx(field, "mt-2")}
-        />
+        <DateField value={dueDate} onValueChange={onDueDateChange} wrapperClassName="mt-2" className={field} />
       </label>
       <label className="block text-sm font-medium">
         Ưu tiên

@@ -1,42 +1,62 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { DateDraftInput } from "../../ui/date-draft-input";
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-function markBadInput(input: HTMLInputElement) {
-  Object.defineProperty(input, "validity", { configurable: true, get: () => ({ badInput: true, valid: false }) });
+function setup(value: string | null) {
+  // Lời ghi chưa xong: rời ô trong lúc đó không được ghi lần hai.
+  const onCommit = vi.fn(() => new Promise<boolean>(() => {}));
+  const view = render(<DateDraftInput aria-label="Hạn chót" value={value} onCommit={onCommit} />);
+  return { onCommit, input: screen.getByLabelText<HTMLInputElement>("Hạn chót"), ...view };
 }
 
-describe("DateDraftInput · rời ô khi ngày gõ dở", () => {
-  it("chưa có ngày đang lưu → xoá phần gõ dở trên ô, không ghi", () => {
-    const setValue = vi.spyOn(HTMLInputElement.prototype, "value", "set");
-    const onCommit = vi.fn();
-    render(<DateDraftInput aria-label="Hạn chót" value={null} onCommit={onCommit} />);
-    const input = screen.getByLabelText<HTMLInputElement>("Hạn chót");
-    markBadInput(input);
-    setValue.mockClear();
+describe("DateDraftInput · dd/mm/yyyy", () => {
+  it("hiện ngày đang lưu dạng dd/mm/yyyy", () => {
+    expect(setup("2027-04-05").input).toHaveValue("05/04/2027");
+  });
 
+  it("gõ liền tám số → ghi đúng một lần", async () => {
+    const { input, onCommit } = setup(null);
+    await userEvent.type(input, "31122027");
+    await userEvent.tab();
+    expect(input).toHaveValue("31/12/2027");
+    expect(onCommit.mock.calls).toEqual([["2027-12-31"]]);
+  });
+
+  it("ngày và tháng một chữ số được chuẩn hoá khi rời ô hoặc nhấn Enter", async () => {
+    const { input, onCommit } = setup(null);
+    await userEvent.type(input, "5/4/2027{Enter}");
+    expect(input).toHaveValue("05/04/2027");
+    expect(onCommit.mock.calls).toEqual([["2027-04-05"]]);
+  });
+
+  it.each(["31/02/2027", "05/04/20"])("rời ô khi ngày là %s → không ghi, về ngày đang lưu", (text) => {
+    const { input, onCommit } = setup("2027-04-30");
+    fireEvent.change(input, { target: { value: text } });
     fireEvent.blur(input);
-
-    const clears = setValue.mock.calls.filter(([value], i) => value === "" && setValue.mock.contexts[i] === input);
-    expect(clears.length).toBeGreaterThan(0);
-    expect(input).toHaveValue("");
+    expect(input).toHaveValue("30/04/2027");
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("đã có ngày đang lưu → ô về lại ngày đó, không ghi", () => {
-    const onCommit = vi.fn();
-    render(<DateDraftInput aria-label="Hạn chót" value="2026-04-30" onCommit={onCommit} />);
-    const input = screen.getByLabelText<HTMLInputElement>("Hạn chót");
-    markBadInput(input);
+  it("xoá hết rồi rời ô → ghi null (không ghi ngay lúc ô vừa trống)", () => {
+    const { input, onCommit } = setup("2027-04-30");
     fireEvent.change(input, { target: { value: "" } });
-
-    fireEvent.blur(input);
-
-    expect(input).toHaveValue("2026-04-30");
     expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onCommit.mock.calls).toEqual([[null]]);
+  });
+
+  it("chọn hoặc xoá bằng lịch → ghi ngay; nút mở lịch gọi showPicker", async () => {
+    const { container, onCommit, input } = setup(null);
+    const picker = container.querySelector<HTMLInputElement>('input[type="date"]')!;
+    const showPicker = vi.fn();
+    picker.showPicker = showPicker;
+
+    await userEvent.click(screen.getByRole("button", { name: "Mở lịch" }));
+    expect(showPicker).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(picker, { target: { value: "2027-12-31" } });
+    expect(input).toHaveValue("31/12/2027");
+    expect(onCommit.mock.calls).toEqual([["2027-12-31"]]);
   });
 });

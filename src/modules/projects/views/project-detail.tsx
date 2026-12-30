@@ -133,7 +133,8 @@ function ProjectHeader({ project, tasks, files, onDeletingChange }: ProjectHeade
           <DateDraftInput
             value={project.dueDate}
             onCommit={async (dueDate) => (await updateProject(project.id, { dueDate })).ok}
-            className={cx(field, "w-auto max-w-44")}
+            wrapperClassName="w-44"
+            className={field}
           />
         </label>
         <div className="min-w-48 flex-1 md:max-w-sm">
