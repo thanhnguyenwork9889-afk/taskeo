@@ -316,13 +316,33 @@ describe("TaskDrawer · bố cục", () => {
     expect(title.selectionStart).toBe("Viếtbản mới ".length);
   });
 
-  it("trình duyệt thiếu field-sizing thì ô tên cao theo nội dung", async () => {
+  it("trình duyệt thiếu field-sizing thì ô tên cao theo nội dung, bề rộng đổi thì đo lại", async () => {
+    const resized: (() => void)[] = [];
     vi.stubGlobal("CSS", { supports: () => false });
-    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(96);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi.spyOn(HTMLTextAreaElement.prototype, "offsetWidth", "get").mockReturnValue(600);
+    const height = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(96);
     try {
       fakeServer(() => undefined);
       renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
-      expect((await screen.findByLabelText("Tên công việc")).style.height).toBe("96px");
+      const title = await screen.findByLabelText("Tên công việc");
+      expect(title.style.height).toBe("96px");
+
+      height.mockReturnValue(160);
+      resized.forEach((notify) => notify());
+      expect(title.style.height).toBe("96px");
+      width.mockReturnValue(300);
+      resized.forEach((notify) => notify());
+      expect(title.style.height).toBe("160px");
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();

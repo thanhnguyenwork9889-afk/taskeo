@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
 import { control, cx } from "@/shared/components/ui/styles";
 import { taskTextDrafts as drafts } from "../../services/text/text-drafts";
@@ -25,11 +25,32 @@ interface AutoSaveTextProps {
 
 const toSingleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ");
 
+const lacksFieldSizing = () => typeof CSS !== "undefined" && !CSS.supports("field-sizing", "content");
+
 /** Trình duyệt chưa có `field-sizing` thì tự đặt chiều cao theo nội dung. */
 function fitHeight(node: HTMLTextAreaElement | null) {
-  if (!node || typeof CSS === "undefined" || CSS.supports("field-sizing", "content")) return;
+  if (!node || !lacksFieldSizing()) return;
+  // Ô co lại trong lúc đo làm khung cuộn bên ngoài nhảy: ghi nhớ rồi đặt lại vị trí cuộn.
+  const scrolled: [Element, number][] = [];
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    if (parent.scrollTop > 0) scrolled.push([parent, parent.scrollTop]);
+  }
   node.style.height = "auto";
   node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`;
+  for (const [parent, top] of scrolled) parent.scrollTop = top;
+}
+
+/** Bề rộng ô đổi (xoay máy, kéo cửa sổ) thì chữ ngắt dòng khác đi nên phải đo lại. */
+function observeWidth(node: HTMLTextAreaElement | null) {
+  if (!node || !lacksFieldSizing()) return;
+  let width = node.offsetWidth;
+  const observer = new ResizeObserver(() => {
+    if (node.offsetWidth === width) return;
+    width = node.offsetWidth;
+    fitHeight(node);
+  });
+  observer.observe(node);
+  return () => observer.disconnect();
 }
 
 /**
@@ -49,6 +70,7 @@ export function AutoSaveText({
   const text = typed ?? settled;
 
   useLayoutEffect(() => fitHeight(input.current), [text]);
+  useEffect(() => observeWidth(input.current), []);
 
   const change = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const node = event.target;
