@@ -1,5 +1,5 @@
 import { ArrowUp, CalendarDays } from "lucide-react";
-import { formatDayMonth, isOverdue } from "@/shared/utils/dates/dates";
+import { formatFullDate, isOverdue } from "@/shared/utils/dates/dates";
 import {
   OVERDUE_STYLE,
   PRIORITY_LABEL,
@@ -50,7 +50,7 @@ export function DueDate({ task, today }: { task: Pick<Task, "status" | "dueDate"
   return (
     <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap text-xs", late ? "font-medium text-overdue" : "text-muted")}>
       <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-      {task.dueDate ? formatDayMonth(task.dueDate) : "Chưa có hạn"}
+      {task.dueDate ? formatFullDate(task.dueDate) : "Chưa có hạn"}
       {late && " · Quá hạn"}
     </span>
   );

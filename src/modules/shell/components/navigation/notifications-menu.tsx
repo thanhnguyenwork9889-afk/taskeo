@@ -7,7 +7,7 @@ import { useUI } from "@/shared/components/layout/ui-context";
 import { control, cx } from "@/shared/components/ui/styles";
 import { NOTIFICATION_GROUP_LABEL } from "@/shared/constants/labels";
 import { taskHref } from "@/shared/constants/task-query-param";
-import { formatDayMonth } from "@/shared/utils/dates/dates";
+import { formatFullDate } from "@/shared/utils/dates/dates";
 import { useNotificationsSeen } from "../../hooks/use-notifications-seen";
 import { buildNotifications, notificationCount, notificationSignature } from "../../services/notifications";
 
@@ -68,7 +68,7 @@ export function NotificationsMenu({ open, onToggle, onClose }: NotificationsMenu
                           className={cx(control, "flex items-center justify-between gap-3 px-1 text-sm hover:bg-brand-faint")}
                         >
                           <span className="min-w-0 truncate">{item.title}</span>
-                          <span className="shrink-0 text-xs text-muted">{formatDayMonth(item.dueDate)}</span>
+                          <span className="shrink-0 text-xs text-muted">{formatFullDate(item.dueDate)}</span>
                         </Link>
                       </li>
                     ))}
