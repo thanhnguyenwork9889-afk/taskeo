@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { useDescriptionImages } from "@/modules/docs";
+import { useWorkspaceActions } from "@/modules/workspace";
 import { RichTextField, RichTextSkeleton } from "@/shared/components/editor/rich-text-field";
 import { TASK_DESCRIPTION_MAX } from "@/shared/schemas";
 import type { Task } from "@/shared/types";
@@ -22,6 +23,7 @@ export function TaskDescription(props: TaskDescriptionProps) {
 }
 
 function DescriptionField({ task, save }: TaskDescriptionProps) {
+  const { readDescription } = useWorkspaceActions();
   const images = useDescriptionImages({ taskId: task.id });
   return (
     <RichTextField
@@ -31,6 +33,7 @@ function DescriptionField({ task, save }: TaskDescriptionProps) {
       maxLength={TASK_DESCRIPTION_MAX}
       placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
       images={images}
+      latest={() => readDescription("task", task.id)}
       save={save}
     />
   );

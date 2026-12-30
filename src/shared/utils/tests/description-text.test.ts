@@ -12,12 +12,15 @@ describe("descriptionToText", () => {
     ["khối code, đường kẻ, đoạn trống", "```js\nlet a\n```\n\n---\n\n\\\n\nhết", "let a hết"],
     ["ký tự đã thoát", "2\\*3 \\[x\\] \\# a\\_b", "2*3 [x] # a_b"],
     ["phép nhân trong chữ cũ", "5 * 6 * 7, #tag, -5 độ", "5 * 6 * 7, #tag, -5 độ"],
+    ["dấu sao trong câu lệnh cũ", "SELECT *, count(*) from t", "SELECT *, count(*) from t"],
+    ["đường dẫn Windows cũ", "\\\\server\\share \\.", "\\\\server\\share \\."],
+    ["code có dấu \\ không làm hỏng ký tự đã thoát", "2\\*3 `\\d+`", "2*3 \\d+"],
     ["rỗng", "", ""],
   ])("%s", (_name, markdown, expected) => {
     expect(descriptionToText(markdown)).toBe(expected);
   });
 
-  it.each(["[", "*a ", "![", "- ", "`", "> "])("không chậm với chuỗi lặp %j", (part) => {
+  it.each(["[", "*a ", "![", "- ", "`", "> ", "\\`", "` `` ``` ", "\\"])("không chậm với chuỗi lặp %j", (part) => {
     const started = performance.now();
     descriptionToText(part.repeat(10_000 / part.length));
     expect(performance.now() - started).toBeLessThan(200);

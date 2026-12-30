@@ -23,7 +23,7 @@ export function ProjectDescription({ project }: { project: Project }) {
 }
 
 function DescriptionField({ project }: { project: Project }) {
-  const { updateProject } = useWorkspaceActions();
+  const { updateProject, readDescription } = useWorkspaceActions();
   const images = useDescriptionImages({ projectId: project.id });
   return (
     <RichTextField
@@ -33,6 +33,7 @@ function DescriptionField({ project }: { project: Project }) {
       maxLength={PROJECT_DESCRIPTION_MAX}
       placeholder="Mục tiêu, liên kết và hình cần tham khảo..."
       images={images}
+      latest={() => readDescription("project", project.id)}
       save={(description) => updateProject(project.id, { description })}
     />
   );

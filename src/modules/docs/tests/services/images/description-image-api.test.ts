@@ -64,6 +64,26 @@ describe("shrinkImage", () => {
   });
 });
 
+describe("shrinkImage · ảnh động và JPEG", () => {
+  const ascii = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
+
+  it.each([
+    ["image/webp", ascii("RIFF0000WEBPVP8X0000\x02")],
+    ["image/png", ascii("....acTL....IDAT")],
+  ])("%s động → giữ nguyên dù lớn hơn 2000 px", async (type, bytes) => {
+    const drawImage = stubCanvas(4000, 2000);
+    const file = new File([bytes], "a", { type });
+    expect(await shrinkImage(file)).toBe(file);
+    expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it("JPEG nhỏ vẫn vẽ lại để bỏ vị trí chụp", async () => {
+    const drawImage = stubCanvas(100, 50);
+    expect(await shrinkImage(image("image/jpeg"))).not.toHaveProperty("name");
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 100, 50);
+  });
+});
+
 describe("uploadDescriptionImage", () => {
   it("gửi ảnh với chủ ở query, tên ở header, trả src", async () => {
     const fetchMock = stubFetch(201, { data: { src: "/api/files/images/d1" }, error: null });

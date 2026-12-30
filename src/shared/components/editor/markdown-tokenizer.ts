@@ -69,9 +69,11 @@ function foreignImagesToLinks(children: readonly Token[], Token: TokenConstructo
  * markdown-it chỉ bật những cú pháp editor giữ được. Bảng, HTML, `[1]: url`, thực thể, thụt 4 dấu cách… để nguyên là
  * chữ: mô tả cũ là chữ thuần, hiểu nhầm thành cú pháp thì mất nội dung.
  */
-export function createTokenizer(): InstanceType<typeof MarkdownIt> {
+export function createTokenizer({ literalBackslash = false } = {}): InstanceType<typeof MarkdownIt> {
   const md = new MarkdownIt({ html: false, breaks: true, linkify: true });
   md.disable(["table", "reference", "lheading", "code", "html_block", "html_inline", "autolink", "entity"]);
+  // Mô tả cũ có đường dẫn Windows: dấu `\` là chữ, không phải dấu thoát.
+  if (literalBackslash) md.disable("escape");
   md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
   md.validateLink = (url) => isSafeLinkHref(url) || isDescriptionImageSrc(url);
   md.normalizeLink = (url) => url;
@@ -79,7 +81,7 @@ export function createTokenizer(): InstanceType<typeof MarkdownIt> {
 
   // Hai luật gốc bỏ dấu cách đầu dòng sau ngắt dòng; ở đây giữ để chữ thụt lề hiện như cũ.
   md.inline.ruler.before("escape", "escaped_newline", (state, silent) => {
-    if (!state.src.startsWith("\\\n", state.pos)) return false;
+    if (literalBackslash || !state.src.startsWith("\\\n", state.pos)) return false;
     if (!silent) state.push("hardbreak", "br", 0);
     state.pos += 2;
     return true;

@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, Node } from "@tiptap/pm/model";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { descriptionSchema, docToMarkdown, markdownToDoc } from "./markdown";
 
 /** Bỏ các đoạn trống ở cuối: editor tự thêm một đoạn để gõ tiếp sau danh sách hay khối code. */
@@ -16,9 +17,20 @@ export function editorMarkdown(doc: Node): string {
   return docToMarkdown(Node.fromJSON(descriptionSchema, trimmed.toJSON())).trim();
 }
 
-/** Thay cả nội dung mà không tính là người dùng sửa, cũng không cho Ctrl+Z quay về bản trước. */
+/** Đổi nội dung thành `markdown`, chỉ thay đoạn khác nhau để hình đang tải không mất chỗ chờ. */
+export function replaceWithMarkdown(state: EditorState, markdown: string): Transaction {
+  const next = Node.fromJSON(state.schema, markdownToDoc(markdown).toJSON());
+  const start = state.doc.content.findDiffStart(next.content);
+  const end = state.doc.content.findDiffEnd(next.content);
+  if (start === null || !end) return state.tr;
+  // Đoạn lặp lại làm hai mép chồng lên nhau: đẩy mép cuối ra cho đủ.
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  const tr = state.tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap));
+  return tr.doc.eq(next) ? tr : state.tr.replaceWith(0, state.doc.content.size, next.content);
+}
+
+/** Thay nội dung mà không tính là người dùng sửa, cũng không cho Ctrl+Z quay về bản trước. */
 export function showMarkdown(editor: Editor, markdown: string): void {
-  const doc = Node.fromJSON(editor.schema, markdownToDoc(markdown).toJSON());
-  const { tr } = editor.state;
-  editor.view.dispatch(tr.replaceWith(0, tr.doc.content.size, doc.content).setMeta("addToHistory", false).setMeta("preventUpdate", true));
+  const tr = replaceWithMarkdown(editor.state, markdown);
+  editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta("preventUpdate", true));
 }

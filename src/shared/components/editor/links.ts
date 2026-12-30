@@ -1,6 +1,7 @@
 const SAFE_LINK = /^(?:https?:\/\/|mailto:|tel:)[^\s]/i;
-const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
-const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/;
+/** `localhost:3000` là máy chủ kèm cổng, không phải giao thức. */
+const HAS_SCHEME = /^(?:mailto:|tel:|[a-z][a-z0-9+.-]*:(?!\d))/i;
+const EMAIL = /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/;
 
 /** Link bấm được: chỉ http(s), mailto, tel; chặn `javascript:`, `data:`… */
 export function isSafeLinkHref(href: string): boolean {

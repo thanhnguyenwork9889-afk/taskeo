@@ -325,6 +325,8 @@ function createApiWorkspaceActions(client: QueryClient, callbacks: Callbacks, st
     async createDemoFile() {
       return actionFailure(MSG.demoOnly);
     },
+    readDescription: (owner, id) =>
+      owner === "task" ? findIn<Task>(client, W.tasks, id)?.description : findIn<Project>(client, W.projects, id)?.description,
   };
 }
 

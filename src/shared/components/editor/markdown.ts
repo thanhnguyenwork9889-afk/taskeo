@@ -1,13 +1,14 @@
 import { getSchema } from "@tiptap/core";
 import { Fragment, type Node, type Schema } from "@tiptap/pm/model";
 import { MarkdownParser } from "prosemirror-markdown";
+import { hasLiteralBackslash } from "@/shared/utils/description-text";
 import { editorExtensions } from "./extensions";
-import { serializeDoc } from "./markdown-serializer";
+import { normalizeDoc, serializeDoc } from "./markdown-serializer";
 import { createTokenizer } from "./markdown-tokenizer";
 
 export const descriptionSchema: Schema = getSchema(editorExtensions());
 
-const parser = new MarkdownParser(descriptionSchema, createTokenizer(), {
+const TOKENS: ConstructorParameters<typeof MarkdownParser>[2] = {
   paragraph: { block: "paragraph" },
   heading: { block: "heading", getAttrs: (token) => ({ level: Number(token.tag.slice(1)) }) },
   blockquote: { block: "blockquote" },
@@ -32,7 +33,10 @@ const parser = new MarkdownParser(descriptionSchema, createTokenizer(), {
   s: { mark: "strike" },
   link: { mark: "link", getAttrs: (token) => ({ href: token.attrGet("href"), title: token.attrGet("title") }) },
   code_inline: { mark: "code", noCloseToken: true },
-});
+};
+
+const parser = new MarkdownParser(descriptionSchema, createTokenizer(), TOKENS);
+const literalParser = new MarkdownParser(descriptionSchema, createTokenizer({ literalBackslash: true }), TOKENS);
 
 function wordCharacters(text: string): string {
   return (text.match(/[\p{L}\p{N}]/gu) ?? []).join("").toLowerCase();
@@ -55,7 +59,7 @@ function plainTextDoc(text: string): Node {
 export function markdownToDoc(source: string): Node {
   const text = source.replace(/\r\n?/g, "\n").replace(/\0/g, "");
   try {
-    const parsed = parser.parse(text);
+    const parsed = (hasLiteralBackslash(text) ? literalParser : parser).parse(text);
     parsed.check();
     if (wordCharacters(serializeDoc(parsed)) === wordCharacters(text)) return parsed;
   } catch {
@@ -64,8 +68,9 @@ export function markdownToDoc(source: string): Node {
   return plainTextDoc(text);
 }
 
-function visibleText(node: Node): string {
-  return node.textBetween(0, node.content.size, "", "").replace(/\s+/g, "");
+/** Chữ người dùng thấy, kể cả dấu cách giữa các chữ. */
+function visibleText(doc: Node): string {
+  return normalizeDoc(doc).textBetween(0, normalizeDoc(doc).content.size, "\n", "\n").replace(/[^\S\n]*\n\s*/g, "\n").trim();
 }
 
 function survivesRoundTrip(node: Node): boolean {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { clearTextDrafts, createTextDraftStore, draftKey, guardUnsavedDrafts, hasUnsavedText, pruneDrafts, textDrafts, trackImageUpload } from "../text-drafts";
+import { clearTextDrafts, createTextDraftStore, draftKey, guardUnsavedDrafts, hasUnsavedText, pruneDrafts, textDrafts, forgetImageUpload, trackImageUpload } from "../text-drafts";
 
 describe("createTextDraftStore", () => {
   it("đang lưu → lỗi thì giữ chữ, xong thì bỏ; mỗi lần đổi báo người nghe", () => {
@@ -82,17 +82,26 @@ describe("createTextDraftStore", () => {
     expect(hasUnsavedText()).toBe(false);
   });
 
-  it("hình đang tải lên tính là chưa lưu và chặn rời trang cho tới khi xong", () => {
+  it("hình đang tải lên hoặc tải hỏng tính là chưa lưu và chặn rời trang cho tới khi xong hoặc bị bỏ", () => {
     const leave = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     vi.stubGlobal("window", new EventTarget());
     const remove = guardUnsavedDrafts(textDrafts, window);
-    const finish = trackImageUpload("u1");
-    pruneDrafts("task", []);
+    const finish = trackImageUpload(draftKey("task", "t1", "description"), "u1");
+    pruneDrafts("task", ["t1"]);
     expect(hasUnsavedText()).toBe(true);
     expect(leave()).toBe(true);
-    finish();
+    finish("done");
     expect(hasUnsavedText()).toBe(false);
     expect(leave()).toBe(false);
+
+    trackImageUpload(draftKey("task", "t1", "description"), "u2")("failed");
+    expect(leave()).toBe(true);
+    forgetImageUpload(draftKey("task", "t1", "description"), "u2");
+    expect(leave()).toBe(false);
+
+    trackImageUpload(draftKey("task", "t1", "description"), "u3")("failed");
+    pruneDrafts("task", []);
+    expect(hasUnsavedText()).toBe(false);
     remove();
     vi.unstubAllGlobals();
   });

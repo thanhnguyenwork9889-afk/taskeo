@@ -163,6 +163,38 @@ const serializer = new MarkdownSerializer(
   { hardBreakNodeName: "hardBreak" },
 );
 
+const EMPHASIS = new Set(["bold", "italic", "strike"]);
+const ENDS_WITH_PUNCTUATION = /[\p{P}\p{S}]+$/u;
+const STARTS_WITH_PUNCTUATION = /^[\p{P}\p{S}]+/u;
+const WORD_START = /^[^\s\p{P}\p{S}]/u;
+const WORD_END = /[^\s\p{P}\p{S}]$/u;
+
+/** Tách phần dấu câu khớp `edge` khỏi `node` và bỏ ở phần đó các kiểu nhấn mạnh mà `neighbor` không có. */
+function releasePunctuation(node: Node, neighbor: Node, edge: RegExp): Node[] {
+  const lost = node.marks.filter((mark) => EMPHASIS.has(mark.type.name) && !mark.isInSet(neighbor.marks));
+  const text = node.text ?? "";
+  const punctuation = edge.exec(text);
+  if (lost.length === 0 || !punctuation) return [node];
+  const released = node.type.schema.text(punctuation[0], node.marks.filter((mark) => !lost.includes(mark)));
+  const rest = text.length > punctuation[0].length ? [node.type.schema.text(text.replace(edge, ""), node.marks)] : [];
+  return punctuation.index === 0 && edge === STARTS_WITH_PUNCTUATION ? [released, ...rest] : [...rest, released];
+}
+
+/**
+ * Markdown không cho dấu đóng `**` đứng giữa dấu câu và chữ (`**Lưu ý:**nộp`); thư viện sẽ tự chèn dấu cách. Đưa dấu
+ * câu ra ngoài phần đậm để không thêm chữ nào.
+ */
+function movePunctuationOut(nodes: readonly Node[]): Node[] {
+  return nodes.flatMap((node, i) => {
+    if (!isPlainText(node)) return [node];
+    const before = nodes[i - 1];
+    const after = nodes[i + 1];
+    const tail = after?.isText && WORD_START.test(after.text ?? "") ? releasePunctuation(node, after, ENDS_WITH_PUNCTUATION) : [node];
+    if (!before?.isText || !WORD_END.test(before.text ?? "")) return tail;
+    return [...releasePunctuation(tail[0], before, STARTS_WITH_PUNCTUATION), ...tail.slice(1)];
+  });
+}
+
 const isBlank = (node: Node) => node.type.name === "hardBreak" || (node.isText && !node.text?.trim());
 const isPlainText = (node: Node | undefined): node is Node =>
   node?.isText === true && !node.marks.some((mark) => mark.type.name === "code");
@@ -176,7 +208,7 @@ function trimTextblock(block: Node): Node {
   if (isPlainText(first)) nodes = [first.type.schema.text(first.text!.trimStart(), first.marks), ...nodes.slice(1)];
   const last = nodes[nodes.length - 1];
   if (isPlainText(last)) nodes = [...nodes.slice(0, -1), last.type.schema.text(last.text!.trimEnd(), last.marks)];
-  return block.copy(Fragment.fromArray(nodes));
+  return block.copy(Fragment.fromArray(movePunctuationOut(nodes)));
 }
 
 function normalize(node: Node): Node {
@@ -203,8 +235,13 @@ function needsLooseLists(doc: Node): boolean {
   return found;
 }
 
+/** Dạng mà Markdown giữ được trọn vẹn. */
+export function normalizeDoc(doc: Node): Node {
+  return withoutTrailingBlanks(normalize(doc));
+}
+
 export function serializeDoc(doc: Node): string {
-  const content = withoutTrailingBlanks(normalize(doc));
+  const content = normalizeDoc(doc);
   if (content.childCount === 0) return "";
   return serializer.serialize(content, { tightLists: !needsLooseLists(content) }).trimEnd();
 }

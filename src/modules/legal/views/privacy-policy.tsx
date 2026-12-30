@@ -3,8 +3,8 @@
 import { APP_NAME } from "@/core/app";
 import { ContactLink, ExternalLink, InternalLink, List, Section } from "./legal-parts";
 
-const EFFECTIVE_DATE = "2026-12-29";
-const EFFECTIVE_DATE_LABEL = "29/12/2026";
+const EFFECTIVE_DATE = "2026-12-30";
+const EFFECTIVE_DATE_LABEL = "30/12/2026";
 const PERMISSIONS_URL = "https://myaccount.google.com/permissions";
 const USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy";
 
@@ -15,7 +15,8 @@ function EnglishSummary() {
       <p>
         {APP_NAME} stores your Google name, email, avatar URL and account ID, encrypted Google tokens (AES-256-GCM),
         the data you create in the app, and identifiers linking it to Google (Drive folder and file IDs, attached file
-        names, calendar event IDs), in a Neon database; the app is hosted on Vercel. <code>drive.file</code> is
+        names, calendar event IDs), in a Neon database; the app is hosted on Vercel. Images you add to a description are
+        stored in your own Google Drive and pass through the app only when they are uploaded or shown. <code>drive.file</code> is
         requested at sign-in through a checkbox that is ticked by default, or later when you connect Drive.{" "}
         <code>calendar.readonly</code> and <code>calendar.events</code> are requested only when you connect the calendar
         features. Google data is used only to provide the features you see. There are no ads and no analytics tools, and
@@ -91,6 +92,11 @@ function DriveAccess() {
         <li>
           Tạo lối tắt tới file bạn chọn gắn vào không gian / dự án. Khi bạn bỏ gắn, chỉ lối tắt bị chuyển vào thùng
           rác; file gốc giữ nguyên.
+        </li>
+        <li>
+          Lưu hình bạn chèn vào mô tả công việc, dự án trong thư mục Drive của bạn, và đọc lại chính những hình đó để
+          hiển thị. Hình không được lưu trong cơ sở dữ liệu. Khi bạn bỏ hình khỏi mô tả hoặc xoá công việc, dự án, file
+          hình vẫn ở trên Drive của bạn.
         </li>
         <li>
           Đọc thông tin file để hiển thị (tên, loại, thời điểm sửa, liên kết, thư mục chứa). {APP_NAME} không tải hay đọc nội dung bên trong tài liệu.

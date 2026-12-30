@@ -25,15 +25,11 @@ function imageElement(src: string, alt: string): HTMLElement {
 
 /** Hình của app trong editor: hình web dán vào hay gõ bằng cú pháp Markdown đều không nhận. */
 export const DescriptionImage = Image.extend({
-  parseHTML: () => [
-    {
-      tag: "img[src]",
-      getAttrs: (element) => {
-        const src = ownImageSrc(element);
-        return src ? { src } : false;
-      },
-    },
-  ],
+  // Giá trị của thuộc tính lấy ở đây: Tiptap để nó đè lên kết quả `getAttrs`.
+  addAttributes() {
+    return { ...this.parent?.(), src: { default: null, parseHTML: ownImageSrc } };
+  },
+  parseHTML: () => [{ tag: "img[src]", getAttrs: (element) => (ownImageSrc(element) ? null : false) }],
   addInputRules: () => [],
   addNodeView: () => ({ node }) => ({ dom: imageElement(String(node.attrs.src), String(node.attrs.alt ?? "")) }),
 }).configure({ inline: true });

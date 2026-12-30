@@ -60,7 +60,7 @@ export function createTextDraftStore(): TextDraftStore {
   };
 }
 
-/** Khoá của hình đang tải lên: tính là chữ chưa lưu cho tới khi hình nằm trong mô tả. */
+/** Khoá của hình chưa vào mô tả, theo sau là khoá của ô: tính là chữ chưa lưu, kể cả khi tải hỏng. */
 const IMAGE_UPLOAD_PREFIX = "image-upload:";
 
 /** Còn bản nháp lưu hỏng hoặc hình đang tải lên thì rời trang phải hỏi lại. */
@@ -84,10 +84,16 @@ export function draftKey(owner: DraftOwner, id: string, field: "title" | "descri
   return `${owner}:${id}:${field}`;
 }
 
-/** Đánh dấu một hình đang tải lên; gọi hàm trả về khi tải xong hoặc hỏng. */
-export function trackImageUpload(uploadId: string): () => void {
-  const finish = textDrafts.begin(`${IMAGE_UPLOAD_PREFIX}${uploadId}`, "");
-  return () => finish("done");
+const imageUploadKey = (fieldKey: string, uploadId: string) => `${IMAGE_UPLOAD_PREFIX}${fieldKey}:${uploadId}`;
+
+/** Đánh dấu một hình đang tải lên; hàm trả về ghi kết quả, tải hỏng thì hình vẫn là chưa lưu. */
+export function trackImageUpload(fieldKey: string, uploadId: string): (outcome: "done" | "failed") => void {
+  return textDrafts.begin(imageUploadKey(fieldKey, uploadId), "");
+}
+
+/** Người dùng bỏ hình tải hỏng. */
+export function forgetImageUpload(fieldKey: string, uploadId: string): void {
+  textDrafts.discard(imageUploadKey(fieldKey, uploadId));
 }
 
 /**
@@ -96,7 +102,7 @@ export function trackImageUpload(uploadId: string): () => void {
 export function pruneDrafts(owner: DraftOwner, ids: readonly string[]): void {
   const alive = new Set(ids);
   textDrafts.retain((key) => {
-    const [keyOwner, id] = key.split(":");
+    const [keyOwner, id] = key.replace(IMAGE_UPLOAD_PREFIX, "").split(":");
     return keyOwner !== owner || alive.has(id);
   });
 }

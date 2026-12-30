@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Slice } from "@tiptap/pm/model";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearTextDrafts, hasUnsavedText } from "@/shared/utils/text-drafts";
@@ -30,24 +31,33 @@ interface Options extends Partial<RichTextFieldProps> {
 function setup({ initial = "", result = async () => ({ ok: true }), ...props }: Options = {}) {
   const save = vi.fn<(text: string) => Promise<TextSaveResult>>();
   let setValue: (value: string) => void = () => {};
+  // Bản mới nhất ở workspace, còn sống sau khi ô đóng.
+  const workspace = { description: initial as string | undefined };
   function Field() {
     const [value, set] = useState(initial);
     setValue = set;
     save.mockImplementation(async (text) => {
       const saved = await result();
-      if (saved.ok) set(text);
+      if (saved.ok) {
+        workspace.description = text;
+        set(text);
+      }
       return saved;
     });
     return (
       <>
-        <RichTextField label="Mô tả" draftKey="task:t1:description" maxLength={200} images={{ upload: async () => SRC }} {...props} value={value} save={save} />
+        <RichTextField label="Mô tả" draftKey="task:t1:description" maxLength={200} images={{ upload: async () => SRC }} latest={() => workspace.description} {...props} value={value} save={save} />
         <button type="button">Chỗ khác</button>
       </>
     );
   }
   const view = renderInShell(<Field />);
   const leave = () => act(async () => screen.getByRole("button", { name: "Chỗ khác" }).focus());
-  return { ...view, save, leave, setValue: (value: string) => act(() => setValue(value)) };
+  const setServerValue = (value: string) => {
+    workspace.description = value;
+    act(() => setValue(value));
+  };
+  return { ...view, save, leave, workspace, setValue: setServerValue };
 }
 
 function deferred<T>() {
@@ -115,6 +125,21 @@ describe("RichTextField · chữ và định dạng", () => {
     expect(editor).toHaveTextContent("hai gõ dở");
   });
 
+  it("gõ rồi trả lại như cũ, giữa lúc đó có bản mới → rời ô thì hiện bản mới, không lưu", async () => {
+    const { save, leave, setValue } = setup({ initial: "một" });
+    const editor = await findEditor();
+    await typeInEditor(editor, "!");
+    setValue("bản mới");
+    act(() => {
+      const { state, view } = editorOf(editor);
+      view.dispatch(state.tr.delete(state.selection.from - 1, state.selection.from));
+    });
+    expect(editor).toHaveTextContent("một");
+    await leave();
+    await waitFor(() => expect(editor).toHaveTextContent("bản mới"));
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("server từ chối → ô về bản đã lưu", async () => {
     const { leave } = setup({ initial: "gốc", result: async () => ({ ok: false, status: 403 }) });
     const editor = await findEditor();
@@ -133,6 +158,8 @@ describe("RichTextField · chữ và định dạng", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("quá dài nên chưa lưu");
     expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
     expect(screen.getByText("16/10 ký tự")).toBeInTheDocument();
+    expect(editor).toHaveAccessibleDescription(/16\/10 ký tự.*quá dài nên chưa lưu/);
+    expect(screen.getByText("Mô tả đã vượt giới hạn ký tự.")).toBeInTheDocument();
     expect(hasUnsavedText()).toBe(true);
 
     act(() => void editorOf(editor).commands.setContent("ngắn"));
@@ -169,6 +196,17 @@ describe("RichTextField · liên kết", () => {
     await leave();
     await waitFor(() => expect(save).toHaveBeenCalledWith("[trang](https://vidu.com)"));
     window.removeEventListener("keydown", outerEscape);
+  });
+
+  it("link dán vào chỉ mang địa chỉ, không mang class hay target lạ", async () => {
+    setup();
+    const editor = await findEditor();
+    fireEvent.paste(editor, clipboard([], { "text/html": '<p><a href="https://a.vn" class="fixed inset-0" target="_self" rel="opener">a</a></p>' }));
+    const link = within(editor).getByText("a");
+    expect(link).toHaveAttribute("href", "https://a.vn");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).not.toBe("opener");
+    expect(link).not.toHaveClass("fixed");
   });
 
   it("bấm link khi đang đọc → mở tab mới; khi đang sửa chỉ mở nếu giữ Ctrl", async () => {
@@ -219,12 +257,69 @@ describe("RichTextField · hình", () => {
     const editor = await findEditor();
     fireEvent.paste(editor, clipboard([png()]));
     expect(await screen.findByText(/Chưa chèn được hình sơ đồ.png. Drive đang lỗi./)).toBeInTheDocument();
+    expect(within(editor).getByText("Chưa chèn được hình sơ đồ.png")).toBeInTheDocument();
+    expect(hasUnsavedText()).toBe(true);
     await user.click(screen.getByRole("button", { name: "Tải lại hình sơ đồ.png" }));
+    expect(editor).toHaveFocus();
     expect(await within(editor).findByRole("img")).toHaveAttribute("src", SRC);
 
     fireEvent.paste(editor, clipboard([png("khác.png")]));
     await user.click(await screen.findByRole("button", { name: "Bỏ hình khác.png" }));
     expect(screen.queryByText(/khác.png/)).not.toBeInTheDocument();
+    expect(editor).toHaveFocus();
+    expect(hasUnsavedText()).toBe(false);
+  });
+
+  it("có bản mới khi hình đang tải → hình vào bản mới, không đè mất nó", async () => {
+    const pending = deferred<string>();
+    const { save, setValue } = setup({ initial: "một", images: { upload: () => pending.promise } });
+    const editor = await findEditor();
+    fireEvent.paste(editor, clipboard([png("a.png")]));
+    setValue("một và hai");
+    expect(editorOf(editor).getText()).toBe("một và hai");
+    await act(async () => pending.resolve(SRC));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0]).toContain(`![a](${SRC})`);
+    expect(save.mock.calls[0][0].replace(`![a](${SRC})`, "")).toBe("một và hai");
+  });
+
+  it("ô đã đóng, có bản mới → hình vào bản mới; bản ghi đã xoá → không lưu gì", async () => {
+    const pending = [deferred<string>(), deferred<string>()];
+    let next = 0;
+    const { save, unmount, workspace } = setup({ initial: "một", images: { upload: () => pending[next++].promise } });
+    fireEvent.paste(await findEditor(), clipboard([png("a.png"), png("b.png")]));
+    unmount();
+    workspace.description = "một\n\nhai";
+    await act(async () => pending[0].resolve(SRC));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0]).toMatch(/!\[a\]/);
+    expect(save.mock.calls[0][0]).toContain("hai");
+
+    workspace.description = undefined;
+    await act(async () => pending[1].resolve(SRC));
+    await waitFor(() => expect(hasUnsavedText()).toBe(false));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("kéo hình có sẵn sang chỗ khác → không tải lên lại; thả file từ ngoài thì tải", async () => {
+    const upload = vi.fn(async () => SRC);
+    setup({ initial: `![sơ đồ](${SRC})`, images: { upload } });
+    const { view } = editorOf(await findEditor());
+    vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: 1, inside: 0, affinity: 1 });
+    const drop = () => Object.assign(new Event("drop", { cancelable: true }), { dataTransfer: { files: [png()] }, clientX: 0, clientY: 0 }) as unknown as DragEvent;
+    expect(view.props.handleDrop?.call(undefined as never, view, drop(), Slice.empty, true)).toBe(false);
+    expect(upload).not.toHaveBeenCalled();
+    act(() => void view.props.handleDrop?.call(undefined as never, view, drop(), Slice.empty, false));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  });
+
+  it("dán hai hình trong khối mã → nằm sau khối, đúng thứ tự", async () => {
+    let count = 0;
+    const { save } = setup({ initial: "```\nmã\n```", images: { upload: async () => `/api/files/images/d${++count}` } });
+    const editor = await findEditor();
+    act(() => void editorOf(editor).commands.setTextSelection(2));
+    fireEvent.paste(editor, clipboard([png("a.png"), png("b.png")]));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith("```\nmã\n```\n\n![a](/api/files/images/d1)![b](/api/files/images/d2)"));
   });
 
   it("đóng ô khi hình đang tải → hình vẫn vào đúng chỗ và được lưu", async () => {
@@ -284,6 +379,8 @@ describe("RichTextField · hình", () => {
     fireEvent.paste(editor, clipboard([], { "text/html": `<p><img src="${window.location.origin}${SRC}2" alt="hai"></p>` }));
     const image = within(editor).getAllByRole("img").at(-1);
     if (!image) throw new Error("thiếu hình");
+    // Địa chỉ tuyệt đối phải về dạng của app, nếu không lần mở sau hình thành link.
+    expect(image).toHaveAttribute("src", `${SRC}2`);
     fireEvent.error(image);
     expect(editor).toHaveTextContent("Không xem được hình");
   });

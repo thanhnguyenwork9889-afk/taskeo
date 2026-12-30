@@ -1,7 +1,7 @@
 import { DESCRIPTION_IMAGE_MAX_BYTES } from "@/shared/utils/google/description-images";
 
 /** Cạnh dài tối đa: đủ nét để đọc ảnh chụp màn hình. */
-export const IMAGE_MAX_EDGE = 2000;
+const IMAGE_MAX_EDGE = 2000;
 const QUALITY = 0.85;
 
 /** Kích thước vừa trong `IMAGE_MAX_EDGE`, giữ tỉ lệ, không phóng to. */
@@ -30,16 +30,28 @@ function encode(bitmap: ImageBitmap, type: string): Promise<Blob | null> {
   return new Promise((resolve) => draw(bitmap, type).toBlob(resolve, type, QUALITY));
 }
 
+const HEADER_BYTES = 64 * 1024;
+
+/** GIF, WebP động, PNG động: vẽ lại sẽ chỉ còn một khung hình. */
+async function isAnimated(file: File): Promise<boolean> {
+  if (file.type === "image/gif") return true;
+  if (file.type === "image/jpeg") return false;
+  const header = new TextDecoder("latin1").decode(await file.slice(0, HEADER_BYTES).arrayBuffer());
+  if (file.type === "image/webp") return header.startsWith("VP8X", 12) && (header.charCodeAt(20) & 0b10) !== 0;
+  return header.split("IDAT")[0].includes("acTL");
+}
+
 /**
- * Thu nhỏ ảnh trước khi tải lên. Ảnh đã vừa thì giữ nguyên file; GIF không đụng vì vẽ lại sẽ mất chuyển động.
+ * Thu nhỏ ảnh trước khi tải lên. Ảnh đã vừa thì giữ nguyên file, ảnh động cũng vậy. Riêng JPEG luôn vẽ lại để bỏ vị trí
+ * chụp (GPS) mà điện thoại ghi trong file.
  * `null` = vẫn quá nặng. Ném lỗi khi trình duyệt không đọc được ảnh.
  */
 export async function shrinkImage(file: File): Promise<Blob | null> {
   const isSmallEnough = file.size <= DESCRIPTION_IMAGE_MAX_BYTES;
-  if (file.type === "image/gif") return isSmallEnough ? file : null;
+  if (await isAnimated(file)) return isSmallEnough ? file : null;
   const bitmap = await createImageBitmap(file);
   try {
-    if (isSmallEnough && Math.max(bitmap.width, bitmap.height) <= IMAGE_MAX_EDGE) return file;
+    if (file.type !== "image/jpeg" && isSmallEnough && Math.max(bitmap.width, bitmap.height) <= IMAGE_MAX_EDGE) return file;
     for (const type of [file.type, "image/jpeg"]) {
       const blob = await encode(bitmap, type);
       if (blob && blob.size <= DESCRIPTION_IMAGE_MAX_BYTES) return blob;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { IMAGE_UPLOAD_RATE_LIMIT } from "@/shared/constants/limits";
+import { IMAGE_READ_RATE_LIMIT, IMAGE_UPLOAD_RATE_LIMIT } from "@/shared/constants/limits";
 import { DESCRIPTION_IMAGE_MAX_BYTES } from "@/shared/utils/google/description-images";
 
 const mocks = vi.hoisted(() => ({ getApiUserId: vi.fn(), upload: vi.fn(), read: vi.fn() }));
@@ -95,6 +95,12 @@ describe("GET /api/files/images/[id]", () => {
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
     });
+  });
+
+  it("429 khi đọc quá nhanh", async () => {
+    mocks.read.mockResolvedValue({ ok: true, image: { type: "image/webp", bytes: BYTES } });
+    for (let i = 0; i < IMAGE_READ_RATE_LIMIT; i++) expect((await get()).status).toBe(200);
+    expect((await get()).status).toBe(429);
   });
 
   it("id sai dạng → 404, không gọi Google", async () => {

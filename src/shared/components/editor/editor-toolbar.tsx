@@ -49,37 +49,31 @@ interface EditorToolbarProps {
   onImagesUnavailable: () => void;
 }
 
-/** Thanh định dạng: một điểm dừng Tab, đi giữa các nút bằng phím mũi tên. */
-export function EditorToolbar({ editor, imagesUnavailable, onPickImages, onImagesUnavailable }: EditorToolbarProps) {
+/** Cả thanh là một điểm dừng Tab, đi giữa các nút bằng phím mũi tên. */
+function useRovingFocus() {
   const [current, setCurrent] = useState(0);
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const next = nextIndex(event.key, current);
+    if (next === null) return;
+    event.preventDefault();
+    setCurrent(next);
+    event.currentTarget.querySelectorAll("button")[next]?.focus();
+  };
+  return { onKeyDown, buttonProps: (index: number): RovingProps => ({ tabIndex: index === current ? 0 : -1, onFocus: () => setCurrent(index) }) };
+}
+
+/** Thanh định dạng của ô mô tả. */
+export function EditorToolbar({ editor, imagesUnavailable, onPickImages, onImagesUnavailable }: EditorToolbarProps) {
+  const { onKeyDown, buttonProps } = useRovingFocus();
   const [link, setLink] = useState<string | null>(null);
-  const bar = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({ formats: FORMATS.map((format) => format.isActive(e)), link: e.isActive("link") }),
   });
 
-  const move = (event: KeyboardEvent) => {
-    const next = nextIndex(event.key, current);
-    if (next === null) return;
-    event.preventDefault();
-    setCurrent(next);
-    bar.current?.querySelectorAll("button")[next]?.focus();
-  };
-
-  const pick = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []);
-    // Xoá lựa chọn để chọn lại đúng file đó vẫn có sự kiện.
-    event.target.value = "";
-    if (files.length > 0) onPickImages(files);
-  };
-
-  const buttonProps = (index: number) => ({ tabIndex: index === current ? 0 : -1, onFocus: () => setCurrent(index) });
-
   return (
     <>
-      <div ref={bar} role="toolbar" aria-label="Định dạng mô tả" onKeyDown={move} className="flex flex-wrap gap-0.5 border-b border-line p-1">
+      <div role="toolbar" aria-label="Định dạng mô tả" onKeyDown={onKeyDown} className="flex flex-wrap gap-0.5 border-b border-line p-1">
         {FORMATS.map((format, index) => (
           <ToolButton
             key={format.label}
@@ -98,29 +92,55 @@ export function EditorToolbar({ editor, imagesUnavailable, onPickImages, onImage
           onPress={() => setLink(link === null ? String(editor.getAttributes("link").href ?? "") : null)}
           {...buttonProps(LINK_INDEX)}
         />
-        <ToolButton
-          label="Chèn hình"
-          icon={ImagePlus}
-          unavailable={imagesUnavailable}
-          onPress={() => (imagesUnavailable ? onImagesUnavailable() : picker.current?.click())}
-          {...buttonProps(IMAGE_INDEX)}
-        />
-        <input ref={picker} type="file" hidden multiple accept={DESCRIPTION_IMAGE_TYPES.join(",")} onChange={pick} aria-label="Chọn hình" />
+        <ImageButton unavailable={imagesUnavailable} onPick={onPickImages} onUnavailable={onImagesUnavailable} {...buttonProps(IMAGE_INDEX)} />
       </div>
       {link !== null && <LinkPanel editor={editor} initialHref={link} onClose={() => setLink(null)} />}
     </>
   );
 }
 
-interface ToolButtonProps {
+interface RovingProps {
+  tabIndex: number;
+  onFocus: () => void;
+}
+
+interface ImageButtonProps extends RovingProps {
+  unavailable?: string;
+  onPick: (files: File[]) => void;
+  onUnavailable: () => void;
+}
+
+function ImageButton({ unavailable, onPick, onUnavailable, ...roving }: ImageButtonProps) {
+  const picker = useRef<HTMLInputElement>(null);
+
+  const pick = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    // Xoá lựa chọn để chọn lại đúng file đó vẫn có sự kiện.
+    event.target.value = "";
+    if (files.length > 0) onPick(files);
+  };
+
+  return (
+    <>
+      <ToolButton
+        label="Chèn hình"
+        icon={ImagePlus}
+        unavailable={unavailable}
+        onPress={() => (unavailable ? onUnavailable() : picker.current?.click())}
+        {...roving}
+      />
+      <input ref={picker} type="file" hidden multiple accept={DESCRIPTION_IMAGE_TYPES.join(",")} onChange={pick} aria-label="Chọn hình" />
+    </>
+  );
+}
+
+interface ToolButtonProps extends RovingProps {
   label: string;
   icon: LucideIcon;
   pressed?: boolean;
   expanded?: boolean;
   unavailable?: string;
   onPress: () => void;
-  tabIndex: number;
-  onFocus: () => void;
 }
 
 function ToolButton({ label, icon: Icon, pressed, expanded, unavailable, onPress, tabIndex, onFocus }: ToolButtonProps) {

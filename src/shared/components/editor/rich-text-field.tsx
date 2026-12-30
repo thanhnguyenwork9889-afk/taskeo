@@ -21,6 +21,8 @@ export interface RichTextFieldProps {
   maxLength: number;
   placeholder?: string;
   images: FieldImages;
+  /** Mô tả mới nhất, gọi được cả khi ô đã đóng (hình tải xong muộn); `undefined` = bản ghi không còn. */
+  latest: () => string | undefined;
   save: (markdown: string) => Promise<TextSaveResult>;
 }
 

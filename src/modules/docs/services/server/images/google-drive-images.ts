@@ -31,7 +31,7 @@ interface DriveMediaReader {
   get(params: drive_v3.Params$Resource$Files$Get, options: DownloadOptions): Promise<{ data: ArrayBuffer }>;
 }
 
-export const defaultImageDeps: DriveProvisionDeps = {
+const defaultImageDeps: DriveProvisionDeps = {
   hasDriveScope: defaultDeps.hasDriveScope,
   getDrive: (userId) => createDriveClient(userId, IMAGE_TRANSFER_TIMEOUT_MS),
 };
@@ -97,7 +97,10 @@ export interface DescriptionImage {
   bytes: Uint8Array<ArrayBuffer>;
 }
 
-/** Đọc ảnh do app tải lên; `value: null` khi file mất, ở thùng rác, không có dấu, quá lớn hoặc không còn là ảnh. */
+/**
+ * Đọc ảnh do app tải lên; `value: null` khi file mất, ở thùng rác, không có dấu, quá lớn hoặc không còn là ảnh.
+ * Đọc trọn (tối đa 4 MB) thay vì chuyển tiếp từng phần: phải thấy đúng chữ ký ảnh rồi mới trả gì cho trình duyệt.
+ */
 export async function readDriveImage(
   userId: string,
   fileId: string,

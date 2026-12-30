@@ -15,6 +15,7 @@ describe("mô tả cũ dạng chữ thuần", () => {
     ["gạch dưới bằng dấu =", "Tiêu đề\n===", 'doc(paragraph("Tiêu đề", hardBreak, "==="))'],
     ["thẻ HTML", "a <b>x</b> <script>alert(1)</script>", 'doc(paragraph("a <b>x</b> <script>alert(1)</script>"))'],
     ["thực thể HTML", "&lt; &nbsp;", 'doc(paragraph("&lt; &nbsp;"))'],
+    ["đường dẫn Windows", "\\\\server\\share \\.", 'doc(paragraph("\\\\\\\\server\\\\share \\\\."))'],
     ["ô việc ngoài danh sách", "[x] việc", 'doc(paragraph("[x] việc"))'],
   ])("giữ %s", (_name, source, expected) => {
     expect(markdownToDoc(source).toString()).toBe(expected);
@@ -59,6 +60,20 @@ describe("cú pháp hỗ trợ", () => {
   });
 });
 
+describe("dấu câu sát phần nhấn mạnh", () => {
+  const paragraph = (...content: JSONContent[]) => descriptionSchema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content }] });
+  const text = (value: string, ...marks: string[]): JSONContent => ({ type: "text", text: value, marks: marks.map((type) => ({ type })) });
+
+  it.each([
+    ["đuôi", paragraph(text("Đậm", "bold"), text(" và "), text("Lưu ý:", "bold"), text("nộp trước")), "**Đậm** và **Lưu ý**:nộp trước"],
+    ["đầu và đuôi", paragraph(text("a"), text('"trích"', "italic"), text("nhé")), 'a"*trích*"nhé'],
+    ["có dấu cách", paragraph(text("Lưu ý:", "bold"), text(" nộp")), "**Lưu ý:** nộp"],
+  ])("không thêm dấu cách nào: %s", (_name, doc, saved) => {
+    expect(docToMarkdown(doc)).toBe(saved);
+    expect(reopen(doc).textContent).toBe(doc.textContent);
+  });
+});
+
 describe("link và ảnh không an toàn", () => {
   it.each(["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x", "file:///c", "//evil.vn", "/api/x"])(
     "không tạo link %s, chữ vẫn còn",
@@ -84,7 +99,7 @@ describe("link và ảnh không an toàn", () => {
 
 const SEED = 7919;
 const DOCUMENTS = 1500;
-const WORDS = ["chữ", "Việt", "*", "_", "a*b*", "# x", "- y", "1. z", "2) z", "[a](b)", "`", "~~", "<b>", "&amp;", "\\", "  ", "!", "|", "> q", "+ p", "https://a.vn/x_y_z", "===", "---", "[ ] k"];
+const WORDS = ["chữ", "Việt", "*", "_", "a*b*", "# x", "- y", "1. z", "2) z", "[a](b)", "`", "~~", "<b>", "&amp;", "\\", "\\d", "  ", "!", "|", "> q", "+ p", "https://a.vn/x_y_z", "===", "---", "[ ] k"];
 const LEGACY = ["a", "chữ", "*", "_", "`", "~~", "|", "<b>", "[1]: http://x.vn", "\n", "\n\n", "    ", "- ", "1. ", "3) ", "#", " ", "> ", "![a](http://b.vn/c)", "[x] ", "](", "https://a.vn/b?c=1&d=2", "&amp;", "\\", "---", "```", "**", "|-|"];
 
 /** Bộ sinh ngẫu nhiên có hạt giống (mulberry32), để lần chạy nào cũng cùng dữ liệu. */
@@ -116,7 +131,7 @@ function createGenerator(random: (max: number) => number) {
       case 5: return { type: "orderedList", attrs: { start: 1 + random(12) }, content: times(3, () => item("listItem", depth)) };
       case 6: return { type: "taskList", content: times(3, () => item("taskItem", depth, { checked: random(2) === 1 })) };
       case 7: return { type: "blockquote", content: [paragraph(), block(depth + 1)] };
-      case 8: return { type: "codeBlock", content: [{ type: "text", text: pick(["a\n  *b*\n```\n", "\n\nx", "`"]) }] };
+      case 8: return { type: "codeBlock", content: [{ type: "text", text: pick(["a\n  *b*\n```\n", "\n\nx", "`", "C:\\new `x` \\d"]) }] };
       default: return paragraph();
     }
   }
@@ -132,7 +147,21 @@ function structure(doc: Node): string {
   return names.join().replace(/(?:,?paragraph)+$/, "");
 }
 
-const visible = (doc: Node) => doc.textBetween(0, doc.content.size, "", "").replace(/\s+/g, "");
+/** Chữ theo dòng, giữ dấu cách giữa các chữ; chỉ bỏ dấu cách ở mép dòng và dòng trống. */
+const visible = (doc: Node) =>
+  doc.textBetween(0, doc.content.size, "\n", "\n").split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+
+/** Chữ nằm trong link và trong code: hai định dạng không bao giờ được phép rơi. */
+function marked(doc: Node): string {
+  const found = { link: "", code: "" };
+  doc.descendants((node) => {
+    for (const mark of node.marks) {
+      if (mark.type.name === "link" && node.text?.trim()) found.link += `${mark.attrs.href} ${node.text.trim()};`;
+      if (mark.type.name === "code") found.code += node.text;
+    }
+  });
+  return JSON.stringify(found).replace(/\s/g, "");
+}
 
 describe("nội dung ngẫu nhiên", () => {
   const generator = createGenerator(createRandom(SEED));
@@ -144,6 +173,7 @@ describe("nội dung ngẫu nhiên", () => {
       const again = markdownToDoc(saved);
       expect(visible(again), saved).toBe(visible(doc));
       expect(structure(again), saved).toBe(structure(doc));
+      expect(marked(again), saved).toBe(marked(doc));
       expect(docToMarkdown(again)).toBe(saved);
     }
   });

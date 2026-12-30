@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FocusEvent } from "react";
+import { useId, useState, type FocusEvent } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor, Extensions } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
@@ -11,17 +11,16 @@ import { cx } from "@/shared/components/ui/styles";
 import { DescriptionImage } from "./description-image";
 import { EditorToolbar } from "./editor-toolbar";
 import { editorExtensions } from "./extensions";
-import { isAcceptedImage, pastedFiles } from "./image-files";
-import { addPlaceholder, ImagePlaceholders, removePlaceholder } from "./image-placeholders";
+import { pastedFiles } from "./image-files";
+import { ImagePlaceholders } from "./image-placeholders";
 import { ImageUploadList } from "./image-upload-list";
-import { imageUploads } from "./image-uploads";
 import { isSafeLinkHref } from "./links";
 import { serializeDoc } from "./markdown-serializer";
 import { RichTextSkeleton, type RichTextFieldProps } from "./rich-text-field";
 import { useEditorProps } from "./use-editor-props";
+import { useFieldImages } from "./use-field-images";
 import { useRichTextSave } from "./use-rich-text-save";
 
-const WRONG_TYPE_MESSAGE = "Chỉ chèn được hình PNG, JPEG, WebP hoặc GIF.";
 /** Gần tới giới hạn mới hiện số đếm. */
 const COUNTER_RATIO = 0.9;
 
@@ -66,40 +65,19 @@ export function RichTextEditor(props: RichTextFieldProps) {
   return editor ? <EditorField {...props} editor={editor} /> : <RichTextSkeleton />;
 }
 
-/** Chèn, tải lại và bỏ hình của một ô. */
-function useFieldImages(editor: Editor, { draftKey, images }: RichTextFieldProps) {
-  const { notify } = useUI();
-  const uploads = useSyncExternalStore(imageUploads.subscribe, () => imageUploads.list(draftKey), () => imageUploads.list(draftKey));
-
-  const add = (files: File[], at?: number) => {
-    if (images.unavailable) return notify(images.unavailable);
-    const accepted = files.filter(isAcceptedImage);
-    if (accepted.length < files.length) notify(WRONG_TYPE_MESSAGE);
-    for (const file of accepted) {
-      const id = imageUploads.start(draftKey, file, images.upload);
-      editor.view.dispatch(addPlaceholder(editor.state, { id, name: file.name, pos: at ?? editor.state.selection.to }));
-    }
-  };
-
-  const dismiss = (id: string) => {
-    imageUploads.dismiss(draftKey, id);
-    editor.view.dispatch(removePlaceholder(editor.state, id));
-  };
-
-  return { uploads, add, dismiss, retry: (id: string) => imageUploads.retry(draftKey, id, images.upload) };
-}
-
 function EditorField({ editor, ...props }: RichTextFieldProps & { editor: Editor }) {
-  const { label, value, draftKey, maxLength, save, images } = props;
+  const { label, value, draftKey, maxLength, latest, save, images } = props;
   const { notify } = useUI();
+  const lengthId = useId();
+  const errorId = useId();
   const { uploads, add, dismiss, retry } = useFieldImages(editor, props);
   const saving = useRichTextSave({
     editor,
     value,
     draftKey,
     maxLength,
+    latest,
     save,
-    uploadCount: uploads.filter((item) => item.status === "uploading").length,
     onUploadFailedAfterClose: (name, message) => notify(`Chưa chèn được hình ${name}. ${message} Mở lại mô tả để tải lại.`),
   });
 
@@ -121,17 +99,19 @@ function EditorField({ editor, ...props }: RichTextFieldProps & { editor: Editor
     <div onBlur={leave}>
       <div className={cx("overflow-hidden rounded-lg border bg-white focus-within:ring-2 focus-within:ring-brand", saving.failed ? "border-red-700" : "border-line-strong")}>
         <EditorToolbar editor={editor} imagesUnavailable={images.unavailable} onPickImages={add} onImagesUnavailable={() => add([])} />
-        <EditorBody editor={editor} label={label} invalid={saving.failed} onFiles={add} />
+        <EditorBody editor={editor} label={label} describedBy={`${lengthId} ${errorId}`} invalid={saving.failed} onFiles={add} />
       </div>
-      <LengthCounter editor={editor} maxLength={maxLength} />
+      <LengthCounter id={lengthId} editor={editor} maxLength={maxLength} />
       <ImageUploadList uploads={uploads} onRetry={retry} onDismiss={dismiss} />
-      {saving.failed && (
-        <SaveFailedNotice
-          message={saving.tooLong ? "Mô tả quá dài nên chưa lưu. Rút ngắn rồi rời ô để lưu." : "Chưa lưu được. Chữ bạn gõ vẫn còn trong ô."}
-          onRetry={saving.tooLong ? undefined : retrySave}
-          onDiscard={saving.canDiscard ? discard : undefined}
-        />
-      )}
+      <div id={errorId}>
+        {saving.failed && (
+          <SaveFailedNotice
+            message={saving.tooLong ? "Mô tả quá dài nên chưa lưu. Rút ngắn rồi rời ô để lưu." : "Chưa lưu được. Chữ bạn gõ vẫn còn trong ô."}
+            onRetry={saving.tooLong ? undefined : retrySave}
+            onDiscard={saving.canDiscard ? discard : undefined}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -139,16 +119,18 @@ function EditorField({ editor, ...props }: RichTextFieldProps & { editor: Editor
 interface EditorBodyProps {
   editor: Editor;
   label: string;
+  describedBy: string;
   invalid: boolean;
   onFiles: (files: File[], at?: number) => void;
 }
 
-function EditorBody({ editor, label, invalid, onFiles }: EditorBodyProps) {
+function EditorBody({ editor, label, describedBy, invalid, onFiles }: EditorBodyProps) {
   useEditorProps(editor, {
     attributes: {
       role: "textbox",
       "aria-multiline": "true",
       "aria-label": label,
+      "aria-describedby": describedBy,
       ...(invalid && { "aria-invalid": "true" }),
       class: "rich-text min-h-36 px-3 py-3",
     },
@@ -158,7 +140,9 @@ function EditorBody({ editor, label, invalid, onFiles }: EditorBodyProps) {
       if (files.length > 0) onFiles(files);
       return files.length > 0;
     },
-    handleDrop: (view, event) => {
+    handleDrop: (view, event, _slice, moved) => {
+      // Kéo hình có sẵn sang chỗ khác: trình duyệt vẫn kèm file, nhưng đó là di chuyển chứ không phải hình mới.
+      if (moved || view.dragging) return false;
       const files = Array.from(event.dataTransfer?.files ?? []);
       if (files.length === 0) return false;
       event.preventDefault();
@@ -169,12 +153,20 @@ function EditorBody({ editor, label, invalid, onFiles }: EditorBodyProps) {
   return <EditorContent editor={editor} />;
 }
 
-function LengthCounter({ editor, maxLength }: { editor: Editor; maxLength: number }) {
+function LengthCounter({ id, editor, maxLength }: { id: string; editor: Editor; maxLength: number }) {
   const length = useEditorState({ editor, selector: ({ editor: e }) => serializeDoc(e.state.doc).length });
-  if (length < maxLength * COUNTER_RATIO) return null;
+  const isTooLong = length > maxLength;
   return (
-    <p className={cx("mt-1 text-right text-xs", length > maxLength ? "text-red-700" : "text-muted")}>
-      {length.toLocaleString("vi-VN")}/{maxLength.toLocaleString("vi-VN")} ký tự
-    </p>
+    <div id={id}>
+      {length >= maxLength * COUNTER_RATIO && (
+        <p className={cx("mt-1 text-right text-xs", isTooLong ? "text-red-700" : "text-muted")}>
+          {length.toLocaleString("vi-VN")}/{maxLength.toLocaleString("vi-VN")} ký tự
+        </p>
+      )}
+      {/* Chỉ báo lúc vừa vượt: đọc số đếm sau từng phím thì quá ồn. */}
+      <p role="status" className="sr-only">
+        {isTooLong && "Mô tả đã vượt giới hạn ký tự."}
+      </p>
+    </div>
   );
 }

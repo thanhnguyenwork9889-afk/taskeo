@@ -47,7 +47,7 @@ async function resolveFolder(userId: string, { space, project }: ImageTarget): P
   return folderId ? { folderId } : null;
 }
 
-export interface UploadImageInput {
+interface UploadImageInput {
   owner: ImageOwner;
   name: string;
   bytes: Uint8Array;
