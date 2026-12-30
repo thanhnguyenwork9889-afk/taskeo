@@ -54,7 +54,6 @@ describe("DateDraftInput · dd/mm/yyyy", () => {
     const showPicker = vi.fn();
     picker.showPicker = showPicker;
 
-
     await userEvent.click(screen.getByRole("button", { name: "Mở lịch" }));
     expect(showPicker).toHaveBeenCalledTimes(1);
 
@@ -71,6 +70,15 @@ describe("DateDraftInput · dd/mm/yyyy", () => {
     expect(onCommit).not.toHaveBeenCalled();
     await userEvent.tab();
     expect(onCommit.mock.calls).toEqual([[null]]);
+  });
+
+  it("tiêu điểm ở ô lịch ẩn: phím không sửa được ngày, tiêu điểm về nút", () => {
+    const { container, onCommit } = setup("2027-04-30");
+    const picker = container.querySelector<HTMLInputElement>('input[type="date"]')!;
+    picker.focus();
+    expect(fireEvent.keyDown(picker, { key: "Backspace" })).toBe(false);
+    expect(screen.getByRole("button", { name: "Mở lịch" })).toHaveFocus();
+    expect(onCommit).not.toHaveBeenCalled();
   });
 
   it("showPicker bị chặn → rơi về click, không ném lỗi", async () => {

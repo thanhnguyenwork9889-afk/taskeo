@@ -37,6 +37,7 @@ interface CalendarPickerProps {
  */
 function CalendarPicker({ value, disabled, onPick }: CalendarPickerProps) {
   const picker = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const open = () => {
     const input = picker.current;
     if (!input) return;
@@ -49,13 +50,14 @@ function CalendarPicker({ value, disabled, onPick }: CalendarPickerProps) {
     }
   };
   return (
-    <span className="absolute right-0 top-1/2 h-11 w-11 -translate-y-1/2">
+    <span className="group absolute right-0 top-1/2 h-11 w-11 -translate-y-1/2 rounded-lg focus-within:ring-2 focus-within:ring-brand">
       <button
+        ref={button}
         type="button"
         aria-label="Mở lịch"
         disabled={disabled}
         onClick={open}
-        className={cx(control, "flex h-full w-full items-center justify-center text-muted hover:text-ink")}
+        className={cx(control, "flex h-full w-full items-center justify-center text-muted group-hover:text-ink")}
       >
         <CalendarDays className="h-4 w-4" aria-hidden />
       </button>
@@ -63,13 +65,22 @@ function CalendarPicker({ value, disabled, onPick }: CalendarPickerProps) {
         ref={picker}
         type="date"
         tabIndex={-1}
-        aria-hidden
+        aria-label="Chọn ngày trên lịch"
         disabled={disabled}
         onClick={open}
         min={`${DUE_YEAR_MIN}-01-01`}
         max={`${DUE_YEAR_MAX}-12-31`}
         value={value}
-        onChange={(event) => onPick(event.target.value)}
+        onChange={(event) => {
+          onPick(event.target.value);
+          button.current?.focus();
+        }}
+        onKeyDown={(event) => {
+          // Bấm chuột để tiêu điểm ở ô trong suốt: không cho phím sửa ngày mà người dùng không thấy.
+          if (event.key === "Tab") return;
+          event.preventDefault();
+          button.current?.focus();
+        }}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </span>

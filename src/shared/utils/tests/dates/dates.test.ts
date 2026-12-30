@@ -185,6 +185,12 @@ describe("định dạng dd/mm/yyyy", () => {
     expect(maskDayMonthYear("215/03/2027", "15/03/2027")).toBe("15/03/2027");
   });
 
+  it("dán ngày kèm chữ thừa vẫn giữ được ngày", () => {
+    for (const pasted of ["31/12/2027.", "31/12/2027 10:00", "Hạn: 31/12/2027.", "2027-12-31T00:00"]) {
+      expect(maskDayMonthYear(pasted, "")).toBe("31/12/2027");
+    }
+  });
+
   it("nhận chuỗi dán: 8 chữ số, dấu - hoặc ., và dạng YYYY-MM-DD", () => {
     expect(maskDayMonthYear("31122027", "")).toBe("31/12/2027");
     expect(maskDayMonthYear("31-12.2027", "")).toBe("31/12/2027");
