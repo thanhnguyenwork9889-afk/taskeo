@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
+import { descriptionToText } from "@/shared/utils/description-text";
 import { descriptionSchema, docToMarkdown, markdownToDoc } from "../markdown";
 
 const reopen = (doc: Node) => markdownToDoc(docToMarkdown(doc));
@@ -73,6 +74,28 @@ describe("dấu câu sát phần nhấn mạnh", () => {
   ])("không thêm dấu cách nào: %s", (_name, doc, saved) => {
     expect(docToMarkdown(doc)).toBe(saved);
     expect(reopen(doc).textContent).toBe(doc.textContent);
+  });
+});
+
+describe("định dạng viết tiếp trước dấu phẩy", () => {
+  it.each([
+    "**~~Huỷ buổi họp~~**~~, dời lịch~~",
+    "*~~việc cũ~~*~~; bỏ~~",
+    "[*mục A*](https://a.vn)*, mục B*",
+    "[~~mục A~~](https://a.vn)~~, mục B~~",
+  ])("%s lưu lại y nguyên", (source) => {
+    expect(docToMarkdown(markdownToDoc(source))).toBe(source);
+  });
+
+  it("có dấu cách ở giữa → chỉ dấu câu ra ngoài, chữ vẫn giữ định dạng", () => {
+    const strike = { type: "strike" };
+    const content = [
+      { type: "text", text: "cũ ", marks: [{ type: "bold" }, strike] },
+      { type: "text", text: ", bỏ", marks: [strike] },
+    ];
+    const saved = docToMarkdown(descriptionSchema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content }] }));
+    expect(saved).toBe("**~~cũ~~** , ~~bỏ~~");
+    expect(docToMarkdown(markdownToDoc(saved))).toBe(saved);
   });
 });
 
@@ -177,6 +200,7 @@ describe("nội dung ngẫu nhiên", () => {
       expect(structure(again), saved).toBe(structure(doc));
       expect(marked(again), saved).toBe(marked(doc));
       expect(docToMarkdown(again)).toBe(saved);
+      expect(descriptionToText(saved), saved).toBe(visible(doc).replace(/\s+/g, " "));
     }
   });
 

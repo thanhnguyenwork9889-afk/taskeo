@@ -1,4 +1,4 @@
-import { Fragment, type Mark, type Node } from "@tiptap/pm/model";
+import { Fragment, Mark, type Node } from "@tiptap/pm/model";
 import { MarkdownSerializer, type MarkdownSerializerState } from "prosemirror-markdown";
 import { isSafeLinkHref } from "./links";
 import { EMPTY_PARAGRAPH } from "./markdown-tokenizer";
@@ -171,6 +171,17 @@ const STARTS_WITH_CLOSING_PUNCTUATION = /^[\s,;)]*[,;)]/;
 const WORD_START = /^[^\s\p{P}\p{S}]/u;
 const WORD_END = /[^\s\p{P}\p{S}]$/u;
 
+/** Giữa hai nút có dấu cách và kiểu khác nhau: dấu nhấn mạnh chung cũng bị đóng rồi mở lại sau dấu cách. */
+function reopensAfterSpace(node: Node, before: Node | undefined): boolean {
+  if (!before?.isText || Mark.sameSet(node.marks, before.marks)) return false;
+  return /\s$/.test(before.text ?? "") || /^\s/.test(node.text ?? "");
+}
+
+/** Bỏ nhấn mạnh ở các dấu `,` `;` `)` đầu nút khi chúng sẽ đứng ngay sau một dấu mở đứng rời. */
+function releaseClosingPunctuation(node: Node, before: Node | undefined): Node[] {
+  return releasePunctuation(node, reopensAfterSpace(node, before) ? undefined : before, STARTS_WITH_CLOSING_PUNCTUATION);
+}
+
 /** Tách phần dấu câu khớp `edge` khỏi `node` và bỏ ở phần đó các kiểu nhấn mạnh mà `neighbor` không có. */
 function releasePunctuation(node: Node, neighbor: Node | undefined, edge: RegExp): Node[] {
   const lost = node.marks.filter((mark) => EMPHASIS.has(mark.type.name) && !mark.isInSet(neighbor?.marks ?? []));
@@ -186,9 +197,8 @@ function releasePunctuation(node: Node, neighbor: Node | undefined, edge: RegExp
  * Markdown không cho dấu đóng `**` đứng giữa dấu câu và chữ (`**Lưu ý:**nộp`); thư viện sẽ tự chèn dấu cách. Đưa dấu
  * câu ra ngoài phần đậm để không thêm chữ nào.
  */
-function movePunctuationOut(all: readonly Node[]): Node[] {
-  const nodes = all.flatMap((node, i) => (isPlainText(node) ? releasePunctuation(node, all[i - 1], STARTS_WITH_CLOSING_PUNCTUATION) : [node]));
-  return nodes.flatMap((node, i) => {
+function movePunctuationOut(nodes: readonly Node[]): Node[] {
+  const moved = nodes.flatMap((node, i) => {
     if (!isPlainText(node)) return [node];
     const before = nodes[i - 1];
     const after = nodes[i + 1];
@@ -196,6 +206,8 @@ function movePunctuationOut(all: readonly Node[]): Node[] {
     if (!before?.isText || !WORD_END.test(before.text ?? "")) return tail;
     return [...releasePunctuation(tail[0], before, STARTS_WITH_PUNCTUATION), ...tail.slice(1)];
   });
+  // Sau bước trên, nút đứng trước mới có kiểu cuối cùng để so.
+  return moved.flatMap((node, i) => (isPlainText(node) ? releaseClosingPunctuation(node, moved[i - 1]) : [node]));
 }
 
 const isBlank = (node: Node) => node.type.name === "hardBreak" || (node.isText && !node.text?.trim());

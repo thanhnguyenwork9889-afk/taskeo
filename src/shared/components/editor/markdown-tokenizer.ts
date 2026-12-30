@@ -65,16 +65,20 @@ function foreignImagesToLinks(children: readonly Token[], Token: TokenConstructo
   });
 }
 
-/** Dấu nhấn mạnh không mở được trước các dấu này: `SELECT *, count(*)` trong mô tả cũ là dấu sao thật. */
-const NOT_EMPHASIS_START = /[,;)]/;
+const PUNCTUATION_AFTER = /[,;)]/;
+const NOTHING_BEFORE = /^[\s(]?$/;
 
-/** Không mất định dạng nào: `serializeDoc` không bao giờ ghi phần nhấn mạnh mở đầu bằng các dấu trên. */
+/**
+ * Dấu sao đứng rời rồi tới `,` `;` `)` là dấu sao thật: `SELECT *, count(*)` trong mô tả cũ. `serializeDoc` không ghi
+ * phần nhấn mạnh nào như vậy; dấu mở lại ngay sau dấu đóng (`**a***, b*`) thì vẫn nhận.
+ */
 function refuseEmphasisBeforePunctuation(md: InstanceType<typeof MarkdownIt>): void {
   const State = md.inline.State;
   md.inline.State = class extends State {
     override scanDelims(start: number, canSplitWord: boolean) {
       const run = super.scanDelims(start, canSplitWord);
-      return NOT_EMPHASIS_START.test(this.src[start + run.length] ?? "") ? { ...run, can_open: false } : run;
+      const isLiteral = PUNCTUATION_AFTER.test(this.src[start + run.length] ?? "") && NOTHING_BEFORE.test(this.src[start - 1] ?? "");
+      return isLiteral ? { ...run, can_open: false } : run;
     }
   };
 }
