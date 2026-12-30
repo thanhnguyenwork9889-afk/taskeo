@@ -5,7 +5,7 @@ import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach/attach-doc-api
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, type RenderInShellOptions } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
 import { API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { DEMO_STATE, Drawer, openFilesTab, LINKED, LINKED_NO_URL, STORAGE_KEY, TASK_FILES_URL, driveFile, fakeServer, json } from "@/test/task-drawer";
 
@@ -24,7 +24,7 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 const DRIVE_READY: RenderInShellOptions = { isDemo: false, workspace: "api", driveConnected: true };
 const SELECT_NAME = "Liên kết tài liệu trong không gian";

@@ -7,6 +7,7 @@ import { toISODate } from "@/shared/utils/dates/dates";
 import { useSessionStart } from "@/modules/workspace";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/google/drive-notice";
+import { usePruneProjectDrafts } from "@/modules/projects";
 import { usePruneTaskDrafts } from "@/modules/tasks";
 import { MobileNav } from "./navigation/mobile-nav";
 import { RevokedGrantNotice } from "./revoked-grant-notice";
@@ -92,6 +93,7 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
   const { setQuery } = useUI();
   const { menuOpen, setMenuOpen, openMenu, closeDrawer } = useDrawer();
   usePruneTaskDrafts();
+  usePruneProjectDrafts();
 
   const closeMenu = useCallback(() => {
     setMenuOpen(false);

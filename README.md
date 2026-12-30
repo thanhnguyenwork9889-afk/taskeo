@@ -17,6 +17,7 @@ The interface is in Vietnamese; the code and documentation are in English.
 - **Today page** with a timeline of the day's events, tasks grouped into overdue, today, upcoming and undated, recent documents and a chart of tasks done in the last 7 days
 - **Task board** (Kanban, with finished tasks collapsed) and list view, filtered by space; documents filtered by type
 - **Google Drive**: a folder per space and project; create Docs and Sheets; attach existing files with Google Picker
+- **Rich descriptions** for tasks and projects: formatting, checklists, links and images (images are stored in your own Drive)
 - **Google Calendar**: day, week and month views, and optional sync of task due dates to your calendar
 - **Search** across tasks, projects, spaces and Drive file names with <kbd>Ctrl</kbd>+<kbd>K</kbd>
 - **Installable** as an app on phones and desktops (PWA)

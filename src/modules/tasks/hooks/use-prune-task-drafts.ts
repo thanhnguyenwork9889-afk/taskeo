@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { useWorkspace } from "@/modules/workspace";
-import { pruneTaskDrafts } from "../services/text/text-drafts";
+import { pruneDrafts } from "@/shared/utils/text-drafts";
 
 /** Dọn bản nháp của công việc đã mất, ở mọi trang (ngăn chi tiết có thể đang đóng). */
 export function usePruneTaskDrafts(): void {
   const { tasks } = useWorkspace();
-  useEffect(() => pruneTaskDrafts(tasks.map((task) => task.id)), [tasks]);
+  useEffect(() => pruneDrafts("task", tasks.map((task) => task.id)), [tasks]);
 }

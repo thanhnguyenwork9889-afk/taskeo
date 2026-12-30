@@ -64,6 +64,8 @@ export interface WorkspaceActions {
   setTaskCalendar(id: string, enabled: boolean): Promise<WorkspaceActionResult<Task>>;
   /** Chỉ demo (`capabilities.demoFiles`); configured trả `ok: false`. */
   createDemoFile(input: NewFileInput): Promise<WorkspaceActionResult<WorkspaceFile>>;
+  /** Mô tả đang có, đọc được cả khi component đã gỡ; `undefined` = bản ghi không còn. */
+  readDescription(owner: "task" | "project", id: string): string | undefined;
 }
 
 /** Khác biệt giao diện giữa hai chế độ. */

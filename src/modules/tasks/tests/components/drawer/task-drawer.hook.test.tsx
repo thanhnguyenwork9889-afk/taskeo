@@ -2,12 +2,13 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { WorkspaceState } from "@/shared/types";
-import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas";
+import { TASK_TITLE_MAX } from "@/shared/schemas";
 import { actionOk, DEMO_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "@/modules/workspace/store/workspace-context";
 import { demoWorkspaceActions } from "@/modules/workspace/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
+import { findEditor, typeInEditor } from "@/test/rich-text";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
 import { CONFIGURED, SWITCH_NAME, DEMO_STATE, Drawer, STORAGE_KEY, TASK, TASK_FILES_URL, fakeServer, json, openFilesTab, patchOk } from "@/test/task-drawer";
 
 vi.mock("next/navigation", () => nextNavigationMock());
@@ -25,7 +26,7 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 describe("TaskDrawer · configured", () => {
   it("đổi trạng thái gửi PATCH /api/tasks/<id> với body { status }", async () => {
@@ -74,7 +75,7 @@ describe("TaskDrawer · configured", () => {
     );
     const { notify } = renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
 
-    await userEvent.type(await screen.findByLabelText("Mô tả"), "Ghi chú");
+    await typeInEditor(await findEditor(), "Ghi chú");
     await userEvent.tab();
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith("Không có quyền"));
@@ -116,18 +117,18 @@ describe("TaskDrawer · configured", () => {
     const user = userEvent.setup();
     const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
 
-    const input = await screen.findByLabelText("Mô tả");
+    const input = await findEditor();
     network.offline = true;
-    await user.type(input, "Ghi chú dài");
+    await typeInEditor(input, "Ghi chú dài");
     await user.tab();
     expect(await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(input).toHaveValue("Ghi chú dài");
+    expect(input).toHaveTextContent("Ghi chú dài");
     expect(input).toHaveAttribute("aria-invalid", "true");
 
     network.offline = false;
     view.unmount();
     renderInShell(<Drawer id="t1" />, CONFIGURED);
-    expect(await screen.findByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+    expect(await findEditor()).toHaveTextContent("Ghi chú dài");
 
     const before = server.bodies("PATCH", "/api/tasks/t1").length;
     await user.click(screen.getByLabelText("Mô tả"));
@@ -137,7 +138,7 @@ describe("TaskDrawer · configured", () => {
     await user.click(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1").slice(before)).toEqual([{ description: "Ghi chú dài" }]));
     await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());
-    expect(screen.getByLabelText("Mô tả")).toHaveValue("Ghi chú dài");
+    expect(await findEditor()).toHaveTextContent("Ghi chú dài");
     expect(screen.getByLabelText("Mô tả")).toHaveFocus();
   });
 
@@ -149,10 +150,10 @@ describe("TaskDrawer · configured", () => {
     const user = userEvent.setup();
     const view = renderInShell(<Drawer id="t1" />, CONFIGURED);
 
-    const input = await screen.findByLabelText("Mô tả");
-    const saved = (input as HTMLTextAreaElement).value;
+    const input = await findEditor();
+    const saved = input.textContent ?? "";
     network.offline = true;
-    await user.type(input, "Bản nháp cũ");
+    await typeInEditor(input, "Bản nháp cũ");
     await user.tab();
     await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 });
     // Còn offline: chưa biết server đang có gì nên không mời "dùng bản đã lưu".
@@ -164,7 +165,7 @@ describe("TaskDrawer · configured", () => {
     const before = server.bodies("PATCH", "/api/tasks/t1").length;
     // Gõ thêm rồi mới bấm: rời ô sang nút không được lưu chữ đang gõ đè lên bản của server.
     const discard = await screen.findByRole("button", { name: "Dùng bản đã lưu" });
-    await user.type(screen.getByLabelText("Mô tả"), " sửa thêm");
+    await typeInEditor(await findEditor(), " sửa thêm");
     if (byKeyboard) {
       await user.tab();
       await user.tab();
@@ -174,7 +175,7 @@ describe("TaskDrawer · configured", () => {
       await user.click(discard);
     }
 
-    expect(screen.getByLabelText("Mô tả")).toHaveValue(saved);
+    expect((await findEditor()).textContent).toBe(saved);
     expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument();
     expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(before);
   });
@@ -184,22 +185,22 @@ describe("TaskDrawer · configured", () => {
     const user = userEvent.setup();
     renderInShell(<Drawer id="t1" />, CONFIGURED);
 
-    const input = await screen.findByLabelText("Mô tả");
+    const input = await findEditor();
     network.offline = true;
-    await user.type(input, "Một");
+    await typeInEditor(input, "Một");
     await user.tab();
-    await user.type(input, " hai");
+    await typeInEditor(input, " hai");
     expect(await screen.findByText(/Chưa lưu được/, {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(input).toHaveValue("Một hai");
+    expect(input).toHaveTextContent("Một hai");
 
     network.offline = false;
     await user.tab();
     expect(within(screen.getByText(/Chưa lưu được/)).getByRole("button", { name: "Thử lại" })).toHaveFocus();
-    expect(input).toHaveValue("Một hai");
+    expect(input).toHaveTextContent("Một hai");
     await user.tab();
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1").at(-1)).toEqual({ description: "Một hai" }));
     await waitFor(() => expect(screen.queryByText(/Chưa lưu được/)).not.toBeInTheDocument());
-    expect(input).toHaveValue("Một hai");
+    expect(input).toHaveTextContent("Một hai");
   });
 
   it("gõ tiếp vào ô Tên trong lúc PATCH đang chờ → kết quả về không đè chữ mới", async () => {
@@ -231,12 +232,11 @@ describe("TaskDrawer · configured", () => {
     const title = await screen.findByLabelText("Tên công việc");
     await userEvent.type(title, "   ");
     await userEvent.tab();
-    await userEvent.type(screen.getByLabelText("Mô tả"), "  ");
+    await typeInEditor(await findEditor(), "  ");
     await userEvent.tab();
 
     expect(title).toHaveValue("Viết kế hoạch");
     expect(title).toHaveAttribute("maxLength", String(TASK_TITLE_MAX));
-    expect(screen.getByLabelText("Mô tả")).toHaveAttribute("maxLength", String(TASK_DESCRIPTION_MAX));
     expect(server.fetchMock.mock.calls.filter(([, i]) => i?.method === "PATCH")).toHaveLength(0);
   });
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace } from "@/modules/workspace/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
 import { TaskKanban } from "../../../components/list/task-kanban";
 import { DEMO_STATE, STORAGE_KEY, TASK, fakeServer, patchOk } from "@/test/task-drawer";
 
@@ -23,7 +23,7 @@ beforeEach(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 function Kanban({ expandDone = false, onOpen = () => {} }: { expandDone?: boolean; onOpen?: (id: string) => void }) {
   const { tasks, spaces, projects } = useWorkspace();

@@ -6,7 +6,7 @@ import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "
 import { demoWorkspaceActions } from "@/modules/workspace/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
 import { CONFIGURED, SWITCH_NAME, DEMO_STATE, Drawer, type FakeDb, type Handler, LINKED, STORAGE_KEY, TASK, fakeServer, json, openFilesTab } from "@/test/task-drawer";
 
 vi.mock("next/navigation", () => nextNavigationMock());
@@ -24,7 +24,7 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 const CALENDAR_URL = "/api/tasks/t1/calendar";
 
