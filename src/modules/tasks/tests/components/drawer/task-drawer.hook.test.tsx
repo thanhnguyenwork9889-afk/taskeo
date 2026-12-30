@@ -8,7 +8,7 @@ import { demoWorkspaceActions } from "@/modules/workspace/store/workspace-store"
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
 import { clearTaskDrafts } from "../../../services/text/text-drafts";
-import { CONFIGURED, SWITCH_NAME, DEMO_STATE, Drawer, STORAGE_KEY, TASK, TASK_FILES_URL, fakeServer, json, patchOk } from "@/test/task-drawer";
+import { CONFIGURED, SWITCH_NAME, DEMO_STATE, Drawer, STORAGE_KEY, TASK, TASK_FILES_URL, fakeServer, json, openFilesTab, patchOk } from "@/test/task-drawer";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/docs/services/attach/google-picker", async (importActual) => {
@@ -278,11 +278,120 @@ describe("TaskDrawer · configured", () => {
     renderInShell(<Drawer id="t1" />, CONFIGURED);
 
     expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
+    await openFilesTab();
     expect(await screen.findByRole("heading", { name: /Tài liệu liên kết/ })).toBeInTheDocument();
     expect(await screen.findByText("Chưa gắn tài liệu nào.")).toBeInTheDocument();
     // Store demo có "Brief.docx" chưa gắn: ô của `LinkedFiles` không được lọt vào configured.
     expect(screen.queryByRole("option", { name: "Brief.docx" })).not.toBeInTheDocument();
     expect(server.calls("GET", (u) => u === TASK_FILES_URL)).toHaveLength(1);
+  });
+});
+
+describe("TaskDrawer · bố cục", () => {
+  it("tên không nhận xuống dòng: dán nhiều dòng thành một dòng, Enter là lưu", async () => {
+    const server = fakeServer((url, init) => patchOk(server.db)(url, init));
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText("Tên công việc");
+    await userEvent.clear(title);
+    await userEvent.click(title);
+    await userEvent.paste("Kế hoạch\r\n  quý 1");
+    expect(title).toHaveValue("Kế hoạch quý 1");
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ title: "Kế hoạch quý 1" }]));
+    expect(title).not.toHaveFocus();
+  });
+
+  it("dán nhiều dòng vào giữa tên: con trỏ ở ngay sau chỗ dán", async () => {
+    fakeServer(() => undefined);
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText<HTMLTextAreaElement>("Tên công việc");
+    await userEvent.click(title);
+    title.setSelectionRange(4, 4);
+    await userEvent.paste("bản\nmới ");
+
+    expect(title).toHaveValue("Viếtbản mới  kế hoạch");
+    expect(title.selectionStart).toBe("Viếtbản mới ".length);
+  });
+
+  it("trình duyệt thiếu field-sizing thì ô tên cao theo nội dung, bề rộng đổi thì đo lại", async () => {
+    const resized: (() => void)[] = [];
+    vi.stubGlobal("CSS", { supports: () => false });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi.spyOn(HTMLTextAreaElement.prototype, "offsetWidth", "get").mockReturnValue(600);
+    const height = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(96);
+    try {
+      fakeServer(() => undefined);
+      renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+      const title = await screen.findByLabelText("Tên công việc");
+      expect(title.style.height).toBe("96px");
+
+      height.mockReturnValue(160);
+      resized.forEach((notify) => notify());
+      expect(title.style.height).toBe("96px");
+      width.mockReturnValue(300);
+      resized.forEach((notify) => notify());
+      expect(title.style.height).toBe("160px");
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("Enter khi bộ gõ đang ghép chữ thì không rời ô tên", async () => {
+    fakeServer(() => undefined);
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const title = await screen.findByLabelText("Tên công việc");
+    title.focus();
+    fireEvent.keyDown(title, { key: "Enter", isComposing: true });
+
+    expect(title).toHaveFocus();
+  });
+
+  it("hiện không gian, dự án, mốc thời gian và nhãn quá hạn", async () => {
+    const server = fakeServer(() => undefined);
+    server.db.tasks = [{ ...TASK, projectId: "p1" as never, dueDate: "2026-11-30" }];
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const panel = within(await screen.findByRole("dialog", { name: "Chi tiết công việc" }));
+    expect(panel.getAllByText("Marketing").length).toBeGreaterThan(1);
+    expect(panel.getByText("Ngày tạo")).toBeInTheDocument();
+    expect(panel.getByText("Cập nhật lần cuối")).toBeInTheDocument();
+    expect(panel.queryByText("Hoàn thành lúc")).not.toBeInTheDocument();
+    expect(panel.getByText("Quá hạn")).toBeInTheDocument();
+  });
+
+  it("thẻ Hoạt động mở sẵn; mũi tên chuyển sang Tài liệu và vòng lại", async () => {
+    fakeServer(() => undefined);
+    renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
+
+    const activity = await screen.findByRole("tab", { name: /Hoạt động/ });
+    const files = screen.getByRole("tab", { name: /Tài liệu/ });
+    expect(activity).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: /Hoạt động/ })).toHaveTextContent("Chưa có thay đổi");
+
+    activity.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(files).toHaveFocus();
+    expect(screen.getByRole("tabpanel")).toHaveAccessibleName(/Tài liệu/);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(activity).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    expect(files).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(activity).toHaveFocus();
   });
 });
 
@@ -293,6 +402,7 @@ describe("TaskDrawer · demo", () => {
     await renderSuspendedInShell(<Drawer id="t1" />);
 
     expect(await screen.findByRole("switch", { name: "Đẩy hạn chót lên Google Calendar" })).toBeInTheDocument();
+    await openFilesTab();
     expect(screen.getByRole("heading", { name: /Tài liệu liên kết/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Liên kết tài liệu trong không gian")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();

@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
-import { control, cx, field } from "@/shared/components/ui/styles";
+import { control, cx } from "@/shared/components/ui/styles";
 import { taskTextDrafts as drafts } from "../../services/text/text-drafts";
 import { isRetryableSaveFailure } from "../../services/text/text-save";
 
 interface AutoSaveTextProps {
+  /** Tên ô cho trình đọc màn hình; phần nhìn thấy do nơi dùng tự đặt. */
   label: string;
-  labelClassName: string;
   inputClassName: string;
   /** Giá trị trong workspace; có thể là bản lạc quan của chính lần lưu đang chạy. */
   value: string;
@@ -17,9 +17,40 @@ interface AutoSaveTextProps {
   maxLength: number;
   /** Bắt buộc có chữ: rời ô khi trống thì không gửi, ô về giá trị đang hiện trước đó. */
   required?: boolean;
+  /** Được xuống dòng. Không bật thì chữ dài vẫn tự ngắt để thấy đủ, còn Enter là lưu. */
   multiline?: boolean;
   placeholder?: string;
   save: (value: string) => Promise<WorkspaceActionResult<unknown>>;
+}
+
+const toSingleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, " ");
+
+const lacksFieldSizing = () => typeof CSS !== "undefined" && !CSS.supports("field-sizing", "content");
+
+/** Trình duyệt chưa có `field-sizing` thì tự đặt chiều cao theo nội dung. */
+function fitHeight(node: HTMLTextAreaElement | null) {
+  if (!node || !lacksFieldSizing()) return;
+  // Ô co lại trong lúc đo làm khung cuộn bên ngoài nhảy: ghi nhớ rồi đặt lại vị trí cuộn.
+  const scrolled: [Element, number][] = [];
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    if (parent.scrollTop > 0) scrolled.push([parent, parent.scrollTop]);
+  }
+  node.style.height = "auto";
+  node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`;
+  for (const [parent, top] of scrolled) parent.scrollTop = top;
+}
+
+/** Bề rộng ô đổi (xoay máy, kéo cửa sổ) thì chữ ngắt dòng khác đi nên phải đo lại. */
+function observeWidth(node: HTMLTextAreaElement | null) {
+  if (!node || !lacksFieldSizing()) return;
+  let width = node.offsetWidth;
+  const observer = new ResizeObserver(() => {
+    if (node.offsetWidth === width) return;
+    width = node.offsetWidth;
+    fitHeight(node);
+  });
+  observer.observe(node);
+  return () => observer.disconnect();
 }
 
 /**
@@ -29,13 +60,28 @@ interface AutoSaveTextProps {
  * - Người dùng gõ tiếp trong lúc chờ → chữ đang gõ được giữ, lần rời ô sau sẽ lưu nó.
  */
 export function AutoSaveText({
-  label, labelClassName, inputClassName, value, draftKey, maxLength, required = false, multiline = false, placeholder, save,
+  label, inputClassName, value, draftKey, maxLength, required = false, multiline = false, placeholder, save,
 }: AutoSaveTextProps) {
-  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(draftKey), () => undefined);
   const [typed, setTyped] = useState<string | null>(null);
   const settled = draft?.text ?? value;
   const failed = draft?.status === "failed";
+  const text = typed ?? settled;
+
+  useLayoutEffect(() => fitHeight(input.current), [text]);
+  useEffect(() => observeWidth(input.current), []);
+
+  const change = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    const node = event.target;
+    if (!multiline && /[\r\n]/.test(node.value)) {
+      // Tự ghi vào ô trước React để con trỏ ở sau chỗ vừa dán, không nhảy về cuối.
+      const caret = toSingleLine(node.value.slice(0, node.selectionStart)).length;
+      node.value = toSingleLine(node.value);
+      node.setSelectionRange(caret, caret);
+    }
+    setTyped(node.value);
+  };
 
   const send = async (text: string) => {
     const finish = drafts.begin(draftKey, text);
@@ -73,19 +119,26 @@ export function AutoSaveText({
 
   const inputProps = {
     ref: input,
-    value: typed ?? settled,
+    value: text,
     maxLength,
     placeholder,
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setTyped(event.target.value),
+    rows: multiline ? undefined : 1,
+    onChange: change,
+    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      // Enter chốt chữ của bộ gõ tiếng Việt thì không phải lệnh lưu.
+      if (multiline || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.currentTarget.blur();
+    },
     "aria-invalid": failed || undefined,
-    className: cx(field, inputClassName),
+    className: cx("block resize-none [field-sizing:content]", inputClassName),
   };
 
   return (
     <div onBlur={leave}>
-      <label className={labelClassName}>
-        {label}
-        {multiline ? <textarea {...inputProps} /> : <input {...inputProps} />}
+      <label className="block">
+        <span className="sr-only">{label}</span>
+        <textarea {...inputProps} />
       </label>
       {failed && (
         // `preventDefault`: bấm nút không làm ô mất focus (Safari không cho nút nhận focus nên

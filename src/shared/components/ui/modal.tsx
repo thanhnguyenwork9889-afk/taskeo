@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
+import { ENABLED_FIELDS, FOCUSABLE, trapTab } from "@/shared/components/ui/focus-trap";
 import { control, cx } from "@/shared/components/ui/styles";
 
 interface ModalProps {
@@ -14,9 +15,6 @@ interface ModalProps {
   /** `false` → Esc, bấm ra ngoài và nút X không đóng (vd. khi đang gửi). */
   dismissible?: boolean;
 }
-
-const ENABLED_FIELDS = "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])";
-const FOCUSABLE = `button:not([disabled]), [href], ${ENABLED_FIELDS}, [tabindex]:not([tabindex='-1'])`;
 
 /** Hộp thoại có giữ focus bên trong, đóng bằng Esc hoặc bấm ra ngoài, trả focus khi đóng. */
 export function Modal({ title, onClose, children, size = "md", initialFocusRef, dismissible = true }: ModalProps) {
@@ -80,22 +78,4 @@ export function Modal({ title, onClose, children, size = "md", initialFocusRef, 
       </div>
     </div>
   );
-}
-
-/** Giữ Tab / Shift+Tab trong hộp thoại; không còn phần tử nào focus được thì chặn Tab thoát ra. */
-function trapTab(event: KeyboardEvent, root: HTMLElement | null) {
-  const nodes = root?.querySelectorAll<HTMLElement>(FOCUSABLE);
-  if (!nodes?.length) {
-    event.preventDefault();
-    return;
-  }
-  const firstNode = nodes[0];
-  const lastNode = nodes[nodes.length - 1];
-  if (event.shiftKey && document.activeElement === firstNode) {
-    event.preventDefault();
-    lastNode.focus();
-  } else if (!event.shiftKey && document.activeElement === lastNode) {
-    event.preventDefault();
-    firstNode.focus();
-  }
 }

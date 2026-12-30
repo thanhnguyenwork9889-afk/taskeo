@@ -1,3 +1,5 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { DriveFileItem, TaskFileItem, WorkspaceFile, WorkspaceState } from "@/shared/types";
 import { useWorkspace } from "@/modules/workspace";
@@ -150,6 +152,11 @@ export function Drawer({ id }: { id: string }) {
   const { tasks } = useWorkspace();
   const task = tasks.find((t) => t.id === id);
   return task ? <TaskDrawer task={task} onClose={() => {}} /> : <p>không có công việc</p>;
+}
+
+/** Tài liệu nằm ở thẻ thứ hai của cột phải, thẻ mở sẵn là Hoạt động. */
+export async function openFilesTab(): Promise<void> {
+  await userEvent.click(await screen.findByRole("tab", { name: /Tài liệu/ }));
 }
 
 export const SWITCH_NAME = "Đẩy hạn chót lên Google Calendar";
