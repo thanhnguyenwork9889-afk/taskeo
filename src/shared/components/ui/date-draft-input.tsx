@@ -1,21 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
-import { dueDateDraftCommit } from "@/shared/utils/dates/dates";
+import { useEffect, useRef, useState } from "react";
+import { DateField, type DateFieldProps } from "@/shared/components/ui/date-field";
+import { dueDateDraftCommit, isValidCalendarDate } from "@/shared/utils/dates/dates";
 import type { ISODate } from "@/shared/types";
 
-type NativeProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue" | "onChange" | "onBlur">;
+export const INVALID_DUE_DATE_MESSAGE = "Ngày không hợp lệ, hạn chót giữ nguyên.";
 
-interface DateDraftInputProps extends NativeProps {
+interface DateDraftInputProps extends Omit<DateFieldProps, "value" | "onValueChange" | "onDone"> {
   /** Giá trị đang lưu (server / store). Đổi từ ngoài (lưu xong, hoàn tác khi lỗi) thì bản nháp theo. */
   value: ISODate | null;
   /** Ghi một ngày hợp lệ hoặc `null` (xoá). Trả `false` khi ghi lỗi → bản nháp về lại `value`. */
   onCommit: (value: ISODate | null) => Promise<boolean> | void;
+  /** Rời ô với ngày sai / gõ dở: ô về ngày cũ, người gọi phải báo cho người dùng. */
+  onReject: (message: string) => void;
 }
 
-/** Ô `type="date"` có bản nháp. */
-export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps) {
-  const [draft, setDraft] = useState(value ?? "");
+/** `DateField` có bản nháp. */
+export function DateDraftInput({ value, onCommit, onReject, ...rest }: DateDraftInputProps) {
+  const [draft, setDraft] = useState<string>(value ?? "");
   const [synced, setSynced] = useState(value);
   const latest = useRef(value);
   useEffect(() => {
@@ -24,40 +27,36 @@ export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps
 
   if (synced !== value) {
     setSynced(value);
-    setDraft(value ?? "");
+    // Đang gõ dở thì không đè (ví dụ lời ghi trước vừa lỗi và hoàn tác); rời ô sẽ về `value`.
+    if (draft === "" || isValidCalendarDate(draft)) setDraft(value ?? "");
   }
 
   const inFlight = useRef<ISODate | null | undefined>(undefined);
 
-  const commit = async (next: string, incomplete = false) => {
-    const change = dueDateDraftCommit(next, latest.current, { incomplete });
+  const commit = async (next: string) => {
+    const change = dueDateDraftCommit(next, latest.current);
     if (!change || change.value === inFlight.current) return;
     inFlight.current = change.value;
     const ok = await onCommit(change.value);
     inFlight.current = undefined;
-    if (ok === false) setDraft(latest.current ?? "");
+    if (ok === false) setDraft((current) => (current === next ? (latest.current ?? "") : current));
   };
 
   return (
-    <input
+    <DateField
       {...rest}
-      type="date"
       value={draft}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        void commit(event.target.value, event.target.validity.badInput);
+      onValueChange={(next) => {
+        setDraft(next);
+        // Ô trống giữa chừng (bôi đen rồi gõ lại) chưa phải là xoá hạn: chờ `onDone`.
+        if (isValidCalendarDate(next)) void commit(next);
       }}
-      onBlur={(event) => {
-        const input = event.currentTarget;
-        const { value: next, validity } = input;
-        if (dueDateDraftCommit(next, latest.current, { incomplete: validity.badInput })) {
-          void commit(next);
-          return;
+      onDone={(next) => {
+        if (next === "" || isValidCalendarDate(next)) void commit(next);
+        else {
+          setDraft(latest.current ?? "");
+          onReject(INVALID_DUE_DATE_MESSAGE);
         }
-        // Ngày gõ dở: `value` là "" nên khi chưa có ngày đang lưu, `draft` cũng "" và React không chạm DOM —
-        // ô vẫn hiện ngày dở.
-        if (validity.badInput) input.value = "";
-        if (next !== (latest.current ?? "")) setDraft(latest.current ?? "");
       }}
     />
   );

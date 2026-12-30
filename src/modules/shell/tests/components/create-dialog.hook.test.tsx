@@ -62,12 +62,29 @@ describe("CreateDialog · configured", () => {
     renderCreate("task");
 
     await user.type(await screen.findByRole("textbox", { name: "Tên" }), "Nộp báo cáo");
-    await user.type(screen.getByLabelText("Hạn chót"), "2026-12-31");
+    await user.type(screen.getByLabelText("Hạn chót"), "31122026");
     await user.selectOptions(screen.getByLabelText("Ưu tiên"), "HIGH");
     await user.click(screen.getByRole("button", { name: "Tạo mới" }));
 
     await waitFor(() => expect(api.calls("POST", "/api/tasks")).toHaveLength(1));
     expect(api.calls("POST", "/api/tasks")[0]).toMatchObject({ title: "Nộp báo cáo", dueDate: "2026-12-31", priority: "HIGH" });
+  });
+
+  it("hạn chót gõ dở + Enter → ô bị đánh dấu sai, không gọi API; sửa ngày thì lỗi tắt", async () => {
+    const user = userEvent.setup();
+    const api = fakeWorkspaceApi(() => undefined);
+    renderCreate("task");
+
+    await user.type(await screen.findByRole("textbox", { name: "Tên" }), "Nộp báo cáo");
+    const due = screen.getByLabelText("Hạn chót");
+    await user.type(due, "5/4{Enter}");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Hạn chót không hợp lệ.");
+    expect(due).toHaveAttribute("aria-invalid", "true");
+    expect(api.calls("POST", "/api/tasks")).toHaveLength(0);
+
+    await user.type(due, "/2027");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("tạo dự án bị 409 → notify câu lỗi của API, hộp thoại còn mở, không điều hướng", async () => {

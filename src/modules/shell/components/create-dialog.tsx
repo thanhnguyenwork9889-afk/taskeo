@@ -8,7 +8,8 @@ import { DEFAULT_SPACE_ICON, PRIORITIES, PRIORITY_LABEL, SPACE_PALETTE } from "@
 import { useKeepForm } from "@/shared/hooks/use-keep-form";
 import { usePending } from "@/shared/hooks/use-pending";
 import type { DocKind, Priority, Project, Space } from "@/shared/types";
-import { DUE_YEAR_MAX, DUE_YEAR_MIN } from "@/shared/utils/dates/dates";
+import { DateField } from "@/shared/components/ui/date-field";
+import { isValidCalendarDate } from "@/shared/utils/dates/dates";
 import { SPACE_DESCRIPTION_MAX, SPACE_NAME_MAX } from "@/shared/schemas";
 import {
   type WorkspaceActionResult,
@@ -167,10 +168,12 @@ function useCreateSubmit(kind: StoreKind, values: CreateFormValues, { pending, r
     });
   };
 
-  const clearNameError = () => setError((current) => (current?.field === "name" ? null : current));
+  const clearError = (field: "name" | "form") => setError((current) => (current?.field === field ? null : current));
 
-  return { submit, error, clearNameError };
+  return { submit, error, clearError };
 }
+
+const FORM_ERROR_ID = "create-form-error";
 
 /** Chưa có không gian nào thì chỉ loại "space" có form; loại khác hiện lời mời tạo không gian. */
 function StoreCreateDialog({ request, onClose }: StoreCreateDialogProps) {
@@ -203,25 +206,39 @@ function StoreCreateForm({ request, submission, onClose }: StoreCreateFormProps)
   const form = useCreateForm(request, spaces, projects);
   const { values } = form;
   const { pending } = submission;
-  const { submit, error, clearNameError } = useCreateSubmit(request.kind, values, submission, onClose);
+  const { submit, error, clearError } = useCreateSubmit(request.kind, values, submission, onClose);
 
   const changeTitle = (title: string) => {
     form.setTitle(title);
-    clearNameError();
+    clearError("name");
   };
   // Trùng tên chỉ tính trong một không gian: đổi không gian thì lỗi cũ không còn đúng.
   const changeSpace = (id: string) => {
     form.changeSpace(id);
-    clearNameError();
+    clearError("name");
   };
+
+  const changeDueDate = (dueDate: string) => {
+    form.setDueDate(dueDate);
+    clearError("form");
+  };
+  const dueDateRejected = error?.field === "form" && values.dueDate !== "" && !isValidCalendarDate(values.dueDate);
 
   return (
     <form onSubmit={submit} className="space-y-5">
       <TitleField kind={request.kind} value={values.title} onChange={changeTitle} error={error?.field === "name" ? error.message : undefined} />
-      <KindFields kind={request.kind} form={form} spaces={spaces} projects={projects} onSpaceChange={changeSpace} />
+      <KindFields
+        kind={request.kind}
+        form={form}
+        spaces={spaces}
+        projects={projects}
+        onSpaceChange={changeSpace}
+        onDueDateChange={changeDueDate}
+        dueDateRejected={dueDateRejected}
+      />
       {isDemoStore && <p className="text-xs leading-5 text-muted">{NOTES[request.kind]}</p>}
       {error?.field === "form" && (
-        <p role="alert" className="text-sm text-overdue">
+        <p id={FORM_ERROR_ID} role="alert" className="text-sm text-overdue">
           {error.message}
         </p>
       )}
@@ -236,10 +253,12 @@ interface KindFieldsProps {
   spaces: Space[];
   projects: Project[];
   onSpaceChange: (id: string) => void;
+  onDueDateChange: (value: string) => void;
+  dueDateRejected: boolean;
 }
 
 /** Các ô riêng của từng loại, dưới ô Tên. */
-function KindFields({ kind, form, spaces, projects, onSpaceChange }: KindFieldsProps) {
+function KindFields({ kind, form, spaces, projects, onSpaceChange, onDueDateChange, dueDateRejected }: KindFieldsProps) {
   const { values } = form;
   return (
     <>
@@ -259,7 +278,13 @@ function KindFields({ kind, form, spaces, projects, onSpaceChange }: KindFieldsP
         />
       )}
       {kind === "task" && (
-        <TaskFields dueDate={values.dueDate} onDueDateChange={form.setDueDate} priority={values.priority} onPriorityChange={form.setPriority} />
+        <TaskFields
+          dueDate={values.dueDate}
+          onDueDateChange={onDueDateChange}
+          dueDateRejected={dueDateRejected}
+          priority={values.priority}
+          onPriorityChange={form.setPriority}
+        />
       )}
     </>
   );
@@ -327,23 +352,24 @@ function SpaceFields({ description, onDescriptionChange, style, onStyleChange }:
 interface TaskFieldsProps {
   dueDate: string;
   onDueDateChange: (value: string) => void;
+  dueDateRejected: boolean;
   priority: Priority;
   onPriorityChange: (value: Priority) => void;
 }
 
 /** Hạn chót (không bắt buộc) và ưu tiên của công việc mới. */
-function TaskFields({ dueDate, onDueDateChange, priority, onPriorityChange }: TaskFieldsProps) {
+function TaskFields({ dueDate, onDueDateChange, dueDateRejected, priority, onPriorityChange }: TaskFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <label className="block text-sm font-medium">
         Hạn chót
-        <input
-          type="date"
-          min={`${DUE_YEAR_MIN}-01-01`}
-          max={`${DUE_YEAR_MAX}-12-31`}
+        <DateField
           value={dueDate}
-          onChange={(event) => onDueDateChange(event.target.value)}
-          className={cx(field, "mt-2")}
+          onValueChange={onDueDateChange}
+          invalid={dueDateRejected}
+          aria-describedby={dueDateRejected ? FORM_ERROR_ID : undefined}
+          wrapperClassName="mt-2"
+          className={field}
         />
       </label>
       <label className="block text-sm font-medium">

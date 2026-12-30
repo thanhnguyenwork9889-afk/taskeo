@@ -245,13 +245,13 @@ describe("TaskDrawer · configured", () => {
     renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
 
     const due = await screen.findByLabelText("Hạn chót");
-    for (const value of ["0002-05-01", "0020-05-01", "0202-05-01"]) fireEvent.change(due, { target: { value } });
-    expect(due).toHaveValue("0202-05-01");
-    fireEvent.change(due, { target: { value: "2026-05-01" } });
+    for (const value of ["01/05/2", "01/05/20", "01/05/202"]) fireEvent.change(due, { target: { value } });
+    expect(due).toHaveValue("01/05/202");
+    fireEvent.change(due, { target: { value: "01/05/2026" } });
 
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ dueDate: "2026-05-01" }]));
     fireEvent.blur(due);
-    await waitFor(() => expect(screen.getByLabelText("Hạn chót")).toHaveValue("2026-05-01"));
+    await waitFor(() => expect(screen.getByLabelText("Hạn chót")).toHaveValue("01/05/2026"));
     expect(server.bodies("PATCH", "/api/tasks/t1")).toHaveLength(1);
   });
 
@@ -261,13 +261,14 @@ describe("TaskDrawer · configured", () => {
     renderInShell(<Drawer id="t1" />, { isDemo: false, workspace: "api" });
 
     const due = await screen.findByLabelText("Hạn chót");
-    await waitFor(() => expect(due).toHaveValue("2026-04-30"));
-    fireEvent.change(due, { target: { value: "0020-04-30" } });
+    await waitFor(() => expect(due).toHaveValue("30/04/2026"));
+    fireEvent.change(due, { target: { value: "30/04/20" } });
     fireEvent.blur(due);
-    expect(due).toHaveValue("2026-04-30");
+    expect(due).toHaveValue("30/04/2026");
     expect(server.fetchMock.mock.calls.filter(([, i]) => i?.method === "PATCH")).toHaveLength(0);
 
     fireEvent.change(due, { target: { value: "" } });
+    fireEvent.blur(due);
     await waitFor(() => expect(server.bodies("PATCH", "/api/tasks/t1")).toEqual([{ dueDate: null }]));
   });
 
