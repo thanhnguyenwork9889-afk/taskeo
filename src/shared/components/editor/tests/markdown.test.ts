@@ -16,6 +16,7 @@ describe("mô tả cũ dạng chữ thuần", () => {
     ["thẻ HTML", "a <b>x</b> <script>alert(1)</script>", 'doc(paragraph("a <b>x</b> <script>alert(1)</script>"))'],
     ["thực thể HTML", "&lt; &nbsp;", 'doc(paragraph("&lt; &nbsp;"))'],
     ["đường dẫn Windows", "\\\\server\\share \\.", 'doc(paragraph("\\\\\\\\server\\\\share \\\\."))'],
+    ["dấu sao trong câu lệnh", "SELECT *, count(*) from t", 'doc(paragraph("SELECT *, count(*) from t"))'],
     ["ô việc ngoài danh sách", "[x] việc", 'doc(paragraph("[x] việc"))'],
   ])("giữ %s", (_name, source, expected) => {
     expect(markdownToDoc(source).toString()).toBe(expected);
@@ -67,6 +68,7 @@ describe("dấu câu sát phần nhấn mạnh", () => {
   it.each([
     ["đuôi", paragraph(text("Đậm", "bold"), text(" và "), text("Lưu ý:", "bold"), text("nộp trước")), "**Đậm** và **Lưu ý**:nộp trước"],
     ["đầu và đuôi", paragraph(text("a"), text('"trích"', "italic"), text("nhé")), 'a"*trích*"nhé'],
+    ["mở đầu bằng dấu phẩy", paragraph(text("a "), text(", b", "italic"), text(" c")), "a , *b* c"],
     ["có dấu cách", paragraph(text("Lưu ý:", "bold"), text(" nộp")), "**Lưu ý:** nộp"],
   ])("không thêm dấu cách nào: %s", (_name, doc, saved) => {
     expect(docToMarkdown(doc)).toBe(saved);
@@ -99,8 +101,8 @@ describe("link và ảnh không an toàn", () => {
 
 const SEED = 7919;
 const DOCUMENTS = 1500;
-const WORDS = ["chữ", "Việt", "*", "_", "a*b*", "# x", "- y", "1. z", "2) z", "[a](b)", "`", "~~", "<b>", "&amp;", "\\", "\\d", "  ", "!", "|", "> q", "+ p", "https://a.vn/x_y_z", "===", "---", "[ ] k"];
-const LEGACY = ["a", "chữ", "*", "_", "`", "~~", "|", "<b>", "[1]: http://x.vn", "\n", "\n\n", "    ", "- ", "1. ", "3) ", "#", " ", "> ", "![a](http://b.vn/c)", "[x] ", "](", "https://a.vn/b?c=1&d=2", "&amp;", "\\", "---", "```", "**", "|-|"];
+const WORDS = ["chữ", "Việt", "*", "_", "a*b*", "# x", "- y", "1. z", "2) z", "[a](b)", "`", "~~", "<b>", "&amp;", "\\", "\\d", ", x", ") y", ".env,", "  ", "!", "|", "> q", "+ p", "https://a.vn/x_y_z", "===", "---", "[ ] k"];
+const LEGACY = ["a", "chữ", "*", "_", "`", "~~", "|", "<b>", "[1]: http://x.vn", "\n", "\n\n", "    ", "- ", "1. ", "3) ", "#", " ", "> ", "![a](http://b.vn/c)", "[x] ", "](", "https://a.vn/b?c=1&d=2", "&amp;", "\\", "---", "```", "**", "|-|", ", ", "(*)"];
 
 /** Bộ sinh ngẫu nhiên có hạt giống (mulberry32), để lần chạy nào cũng cùng dữ liệu. */
 function createRandom(seed: number): (max: number) => number {

@@ -166,25 +166,28 @@ const serializer = new MarkdownSerializer(
 const EMPHASIS = new Set(["bold", "italic", "strike"]);
 const ENDS_WITH_PUNCTUATION = /[\p{P}\p{S}]+$/u;
 const STARTS_WITH_PUNCTUATION = /^[\p{P}\p{S}]+/u;
+/** Dấu mà bộ đọc không cho phần nhấn mạnh mở đầu bằng, xem `markdown-tokenizer.ts`. */
+const STARTS_WITH_CLOSING_PUNCTUATION = /^[\s,;)]*[,;)]/;
 const WORD_START = /^[^\s\p{P}\p{S}]/u;
 const WORD_END = /[^\s\p{P}\p{S}]$/u;
 
 /** Tách phần dấu câu khớp `edge` khỏi `node` và bỏ ở phần đó các kiểu nhấn mạnh mà `neighbor` không có. */
-function releasePunctuation(node: Node, neighbor: Node, edge: RegExp): Node[] {
-  const lost = node.marks.filter((mark) => EMPHASIS.has(mark.type.name) && !mark.isInSet(neighbor.marks));
+function releasePunctuation(node: Node, neighbor: Node | undefined, edge: RegExp): Node[] {
+  const lost = node.marks.filter((mark) => EMPHASIS.has(mark.type.name) && !mark.isInSet(neighbor?.marks ?? []));
   const text = node.text ?? "";
   const punctuation = edge.exec(text);
   if (lost.length === 0 || !punctuation) return [node];
   const released = node.type.schema.text(punctuation[0], node.marks.filter((mark) => !lost.includes(mark)));
   const rest = text.length > punctuation[0].length ? [node.type.schema.text(text.replace(edge, ""), node.marks)] : [];
-  return punctuation.index === 0 && edge === STARTS_WITH_PUNCTUATION ? [released, ...rest] : [...rest, released];
+  return edge !== ENDS_WITH_PUNCTUATION ? [released, ...rest] : [...rest, released];
 }
 
 /**
  * Markdown không cho dấu đóng `**` đứng giữa dấu câu và chữ (`**Lưu ý:**nộp`); thư viện sẽ tự chèn dấu cách. Đưa dấu
  * câu ra ngoài phần đậm để không thêm chữ nào.
  */
-function movePunctuationOut(nodes: readonly Node[]): Node[] {
+function movePunctuationOut(all: readonly Node[]): Node[] {
+  const nodes = all.flatMap((node, i) => (isPlainText(node) ? releasePunctuation(node, all[i - 1], STARTS_WITH_CLOSING_PUNCTUATION) : [node]));
   return nodes.flatMap((node, i) => {
     if (!isPlainText(node)) return [node];
     const before = nodes[i - 1];

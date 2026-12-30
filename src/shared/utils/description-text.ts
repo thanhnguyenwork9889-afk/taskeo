@@ -57,7 +57,7 @@ export function descriptionToText(markdown: string): string {
     .replace(/!\[[^[\]\n]*\]\((?:<[^<>\n]*>|[^()\s]*)(?: "[^"\n]*")?\)/g, "")
     .replace(/\[([^[\]\n]*)\]\((?:<[^<>\n]*>|[^()\s]*)(?: "[^"\n]*")?\)/g, "$1")
     .replace(/\*\*|~~|`/g, "")
-    // Nội dung không mở bằng dấu câu, không đóng bằng `(`: `SELECT *, count(*)` là dấu sao thật.
-    .replace(/\*(?=[^\s,.;:)])([^*\n]*[^\s*(,])\*/g, "$1");
+    // Không mở bằng `,` `;` `)`, như bộ đọc của editor: `SELECT *, count(*)` là dấu sao thật.
+    .replace(/\*(?=[^\s,;)])([^*\n]*[^\s*])\*/g, "$1");
   return restore(plain).replace(/\s+/g, " ").trim();
 }

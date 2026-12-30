@@ -65,6 +65,20 @@ function foreignImagesToLinks(children: readonly Token[], Token: TokenConstructo
   });
 }
 
+/** Dấu nhấn mạnh không mở được trước các dấu này: `SELECT *, count(*)` trong mô tả cũ là dấu sao thật. */
+const NOT_EMPHASIS_START = /[,;)]/;
+
+/** Không mất định dạng nào: `serializeDoc` không bao giờ ghi phần nhấn mạnh mở đầu bằng các dấu trên. */
+function refuseEmphasisBeforePunctuation(md: InstanceType<typeof MarkdownIt>): void {
+  const State = md.inline.State;
+  md.inline.State = class extends State {
+    override scanDelims(start: number, canSplitWord: boolean) {
+      const run = super.scanDelims(start, canSplitWord);
+      return NOT_EMPHASIS_START.test(this.src[start + run.length] ?? "") ? { ...run, can_open: false } : run;
+    }
+  };
+}
+
 /**
  * markdown-it chỉ bật những cú pháp editor giữ được. Bảng, HTML, `[1]: url`, thực thể, thụt 4 dấu cách… để nguyên là
  * chữ: mô tả cũ là chữ thuần, hiểu nhầm thành cú pháp thì mất nội dung.
@@ -72,6 +86,7 @@ function foreignImagesToLinks(children: readonly Token[], Token: TokenConstructo
 export function createTokenizer({ literalBackslash = false } = {}): InstanceType<typeof MarkdownIt> {
   const md = new MarkdownIt({ html: false, breaks: true, linkify: true });
   md.disable(["table", "reference", "lheading", "code", "html_block", "html_inline", "autolink", "entity"]);
+  refuseEmphasisBeforePunctuation(md);
   // Mô tả cũ có đường dẫn Windows: dấu `\` là chữ, không phải dấu thoát.
   if (literalBackslash) md.disable("escape");
   md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });

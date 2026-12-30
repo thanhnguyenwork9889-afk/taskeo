@@ -50,22 +50,18 @@ function placeInClosedField({ draftKey, latest, store, ...closed }: ClosedField)
   };
 }
 
-/**
- * Tự lưu của editor, cùng quy tắc với `AutoSaveText`. Chỉ gửi khi nội dung thật sự bị sửa: mở ra xem không bao giờ
- * ghi lại mô tả cũ theo cách viết Markdown của app.
- */
-export function useRichTextSave({ editor, value, draftKey, maxLength, latest, save, onUploadFailedAfterClose }: RichTextSaveOptions) {
-  const { settled, failed, canDiscard, send, keep, discard: discardDraft } = useDraftSave({ draftKey, value, save });
-  const synced = useRef<Synced | null>(null);
+/** Hiện `settled` trong editor mỗi khi nó đổi, trừ lúc người dùng đang sửa dở; `recheck` xét lại sau khi hết sửa. */
+function useSyncedContent(editor: Editor, settled: string) {
+  const syncedRef = useRef<Synced | null>(null);
   const [rechecks, recheck] = useReducer((count: number) => count + 1, 0);
 
   const show = (markdown: string) => {
     showMarkdown(editor, markdown);
-    synced.current = { editor, doc: editor.state.doc, text: markdown };
+    syncedRef.current = { editor, doc: editor.state.doc, text: markdown };
   };
 
   const sync = useEffectEvent(() => {
-    const last = synced.current;
+    const last = syncedRef.current;
     if (last?.editor === editor) {
       const isEditing = !editor.state.doc.eq(last.doc);
       if (last.text === settled || isEditing) return;
@@ -75,23 +71,34 @@ export function useRichTextSave({ editor, value, draftKey, maxLength, latest, sa
   // Trước khi vẽ, để không thấy ô trống chớp qua.
   useLayoutEffect(() => sync(), [editor, settled, rechecks]);
 
+  return { syncedRef, show, recheck };
+}
+
+/**
+ * Tự lưu của editor, cùng quy tắc với `AutoSaveText`. Chỉ gửi khi nội dung thật sự bị sửa: mở ra xem không bao giờ
+ * ghi lại mô tả cũ theo cách viết Markdown của app.
+ */
+export function useRichTextSave({ editor, value, draftKey, maxLength, latest, save, onUploadFailedAfterClose }: RichTextSaveOptions) {
+  const { settled, failed, canDiscard, send, keep, discard: discardDraft } = useDraftSave({ draftKey, value, save });
+  const { syncedRef, show, recheck } = useSyncedContent(editor, settled);
+
   const store = (markdown: string) => {
     if (markdown.length > maxLength) keep(markdown);
     else void send(markdown);
   };
 
   const commit = ({ resend = false } = {}) => {
-    const last = synced.current;
+    const last = syncedRef.current;
     const { doc } = editor.state;
     if (!last) return;
     const markdown = editorMarkdown(doc);
     if (!resend && (doc.eq(last.doc) || markdown === editorMarkdown(last.doc))) {
-      synced.current = { ...last, doc };
+      syncedRef.current = { ...last, doc };
       // Sửa rồi trả lại như cũ: bản mới tới trong lúc gõ dở đã bị bỏ qua, giờ mới hiện được.
       recheck();
       return;
     }
-    synced.current = { editor, doc, text: markdown };
+    syncedRef.current = { editor, doc, text: markdown };
     store(markdown);
   };
 
@@ -102,7 +109,7 @@ export function useRichTextSave({ editor, value, draftKey, maxLength, latest, sa
 
   const close = useEffectEvent(() => {
     commit();
-    const text = synced.current?.text ?? settled;
+    const text = syncedRef.current?.text ?? settled;
     imageUploads.disconnect(draftKey, {
       place: placeInClosedField({ draftKey, state: editor.state, text, latest, store }),
       onFailure: onUploadFailedAfterClose,

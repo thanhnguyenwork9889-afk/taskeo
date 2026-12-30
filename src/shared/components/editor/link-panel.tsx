@@ -24,9 +24,7 @@ function applyLink(editor: Editor, href: string) {
   chain.extendMarkRange("link").setLink({ href }).run();
 }
 
-/** Ô nhập địa chỉ cho liên kết đang chọn, kèm đường mở liên kết bằng bàn phím. */
-export function LinkPanel({ editor, initialHref, onClose }: LinkPanelProps) {
-  const id = useId();
+function useLinkForm({ editor, initialHref, onClose }: LinkPanelProps) {
   const [text, setText] = useState(initialHref);
   const [invalid, setInvalid] = useState(false);
 
@@ -34,6 +32,11 @@ export function LinkPanel({ editor, initialHref, onClose }: LinkPanelProps) {
     // Không dùng lệnh `focus` của Tiptap: nó đợi khung hình sau, khi đó ô nhập đã mất và con trỏ rơi về <body>.
     editor.view.focus();
     onClose();
+  };
+
+  const change = (value: string) => {
+    setText(value);
+    setInvalid(false);
   };
 
   const submit = (event: FormEvent) => {
@@ -60,6 +63,14 @@ export function LinkPanel({ editor, initialHref, onClose }: LinkPanelProps) {
     close();
   };
 
+  return { text, invalid, change, submit, remove, onKeyDown };
+}
+
+/** Ô nhập địa chỉ cho liên kết đang chọn, kèm đường mở liên kết bằng bàn phím. */
+export function LinkPanel(props: LinkPanelProps) {
+  const id = useId();
+  const { text, invalid, change, submit, remove, onKeyDown } = useLinkForm(props);
+
   return (
     <form onSubmit={submit} onKeyDown={onKeyDown} noValidate className="border-b border-line bg-brand-faint px-3 py-2">
       <label htmlFor={id} className="text-xs font-medium text-muted">
@@ -73,10 +84,7 @@ export function LinkPanel({ editor, initialHref, onClose }: LinkPanelProps) {
           autoComplete="off"
           placeholder="https://"
           value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setInvalid(false);
-          }}
+          onChange={(event) => change(event.target.value)}
           aria-invalid={invalid}
           aria-describedby={invalid ? `${id}-error` : undefined}
           className={cx(field, "flex-1 basis-52")}
@@ -84,17 +92,7 @@ export function LinkPanel({ editor, initialHref, onClose }: LinkPanelProps) {
         <button type="submit" className={secondaryButton}>
           Gắn
         </button>
-        {initialHref && (
-          <>
-            <button type="button" onClick={remove} className={secondaryButton}>
-              Bỏ liên kết
-            </button>
-            <a href={initialHref} target="_blank" rel="noopener noreferrer" className={cx(control, "inline-flex items-center gap-2 px-2 text-sm font-medium text-brand-ink")}>
-              <ExternalLink className="h-4 w-4" aria-hidden />
-              Mở
-            </a>
-          </>
-        )}
+        {props.initialHref && <CurrentLinkActions href={props.initialHref} onRemove={remove} />}
       </div>
       {invalid && (
         <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-red-700">
@@ -102,5 +100,19 @@ export function LinkPanel({ editor, initialHref, onClose }: LinkPanelProps) {
         </p>
       )}
     </form>
+  );
+}
+
+function CurrentLinkActions({ href, onRemove }: { href: string; onRemove: () => void }) {
+  return (
+    <>
+      <button type="button" onClick={onRemove} className={secondaryButton}>
+        Bỏ liên kết
+      </button>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={cx(control, "inline-flex items-center gap-2 px-2 text-sm font-medium text-brand-ink")}>
+        <ExternalLink className="h-4 w-4" aria-hidden />
+        Mở
+      </a>
+    </>
   );
 }

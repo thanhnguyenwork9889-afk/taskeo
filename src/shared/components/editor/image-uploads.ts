@@ -41,6 +41,28 @@ function createUploadLists() {
   };
 }
 
+interface UploadJob {
+  key: string;
+  id: string;
+  file: File;
+  upload: UploadImage;
+}
+
+/** Tải một hình rồi giao cho ô; hỏng thì giữ trong danh sách để tải lại. */
+async function runUpload({ key, id, file, upload }: UploadJob, lists: ReturnType<typeof createUploadLists>, fieldOf: () => ImageField | undefined): Promise<"done" | "failed"> {
+  try {
+    const src = await upload(file);
+    lists.remove(key, id);
+    fieldOf()?.place(id, { src, alt: file.name.replace(/\.[^.]+$/, "") });
+    return "done";
+  } catch (error) {
+    const message = error instanceof Error && error.message ? error.message : FALLBACK_MESSAGE;
+    lists.replace(key, { id, file, status: "failed", message });
+    fieldOf()?.onFailure?.(file.name, message);
+    return "failed";
+  }
+}
+
 /** Hình đang tải theo ô. Nằm ngoài component để đóng ngăn giữa chừng không làm mất hình. */
 function createImageUploads() {
   const lists = createUploadLists();
@@ -49,22 +71,9 @@ function createImageUploads() {
   let lastId = 0;
 
   /** Lần lượt từng hình: ảnh lớn giải nén tốn nhiều bộ nhớ, và thư mục Drive chỉ được tạo một lần. */
-  const enqueue = (key: string, id: string, file: File, upload: UploadImage) => {
-    const finish = trackImageUpload(key, id);
-    const run = async () => {
-      try {
-        const src = await upload(file);
-        lists.remove(key, id);
-        fields.get(key)?.place(id, { src, alt: file.name.replace(/\.[^.]+$/, "") });
-        finish("done");
-      } catch (error) {
-        const message = error instanceof Error && error.message ? error.message : FALLBACK_MESSAGE;
-        lists.replace(key, { id, file, status: "failed", message });
-        fields.get(key)?.onFailure?.(file.name, message);
-        finish("failed");
-      }
-    };
-    queue = queue.then(run);
+  const enqueue = (job: UploadJob) => {
+    const finish = trackImageUpload(job.key, job.id);
+    queue = queue.then(async () => finish(await runUpload(job, lists, () => fields.get(job.key))));
   };
 
   return {
@@ -79,14 +88,14 @@ function createImageUploads() {
     start(key: string, file: File, upload: UploadImage): string {
       const id = `image-${++lastId}`;
       lists.add(key, { id, file, status: "uploading" });
-      enqueue(key, id, file, upload);
+      enqueue({ key, id, file, upload });
       return id;
     },
     retry(key: string, id: string, upload: UploadImage) {
       const target = lists.list(key).find((item) => item.id === id && item.status === "failed");
       if (!target) return;
       lists.replace(key, { id, file: target.file, status: "uploading" });
-      enqueue(key, id, target.file, upload);
+      enqueue({ key, id, file: target.file, upload });
     },
     dismiss(key: string, id: string) {
       lists.remove(key, id);

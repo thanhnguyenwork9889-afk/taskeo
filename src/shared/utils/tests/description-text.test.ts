@@ -13,6 +13,7 @@ describe("descriptionToText", () => {
     ["ký tự đã thoát", "2\\*3 \\[x\\] \\# a\\_b", "2*3 [x] # a_b"],
     ["phép nhân trong chữ cũ", "5 * 6 * 7, #tag, -5 độ", "5 * 6 * 7, #tag, -5 độ"],
     ["dấu sao trong câu lệnh cũ", "SELECT *, count(*) from t", "SELECT *, count(*) from t"],
+    ["chữ nghiêng có dấu câu ở mép", "*Tuy nhiên,* sau *.env* và *gọi (*", "Tuy nhiên, sau .env và gọi ("],
     ["đường dẫn Windows cũ", "\\\\server\\share \\.", "\\\\server\\share \\."],
     ["code có dấu \\ không làm hỏng ký tự đã thoát", "2\\*3 `\\d+`", "2*3 \\d+"],
     ["rỗng", "", ""],

@@ -42,16 +42,14 @@ async function isAnimated(file: File): Promise<boolean> {
 }
 
 /**
- * Thu nhỏ ảnh trước khi tải lên. Ảnh đã vừa thì giữ nguyên file, ảnh động cũng vậy. Riêng JPEG luôn vẽ lại để bỏ vị trí
- * chụp (GPS) mà điện thoại ghi trong file.
+ * Thu nhỏ ảnh trước khi tải lên. Ảnh vừa cỡ cũng vẽ lại, để bỏ vị trí chụp (GPS) ghi trong file; riêng ảnh động giữ
+ * nguyên file.
  * `null` = vẫn quá nặng. Ném lỗi khi trình duyệt không đọc được ảnh.
  */
 export async function shrinkImage(file: File): Promise<Blob | null> {
-  const isSmallEnough = file.size <= DESCRIPTION_IMAGE_MAX_BYTES;
-  if (await isAnimated(file)) return isSmallEnough ? file : null;
+  if (await isAnimated(file)) return file.size <= DESCRIPTION_IMAGE_MAX_BYTES ? file : null;
   const bitmap = await createImageBitmap(file);
   try {
-    if (file.type !== "image/jpeg" && isSmallEnough && Math.max(bitmap.width, bitmap.height) <= IMAGE_MAX_EDGE) return file;
     for (const type of [file.type, "image/jpeg"]) {
       const blob = await encode(bitmap, type);
       if (blob && blob.size <= DESCRIPTION_IMAGE_MAX_BYTES) return blob;

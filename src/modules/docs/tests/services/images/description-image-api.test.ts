@@ -40,9 +40,16 @@ describe("shrinkImage", () => {
     expect(fitWithin(300, 200)).toEqual({ width: 300, height: 200 });
   });
 
-  it("ảnh vừa → giữ nguyên file; ảnh to → vẽ lại 2000 px cùng loại", async () => {
-    const small = image("image/png");
-    expect(await shrinkImage(small)).toBe(small);
+  it.each(["image/png", "image/webp", "image/jpeg"])("%s vừa cỡ vẫn vẽ lại đúng kích thước, để bỏ vị trí chụp", async (type) => {
+    const drawImage = stubCanvas(100, 50);
+    const small = image(type);
+    const result = await shrinkImage(small);
+    expect(result).not.toBe(small);
+    expect(result?.type).toBe(type);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 100, 50);
+  });
+
+  it("ảnh to → vẽ lại 2000 px cùng loại", async () => {
     const drawImage = stubCanvas(4000, 2000);
     expect((await shrinkImage(image("image/png")))?.type).toBe("image/png");
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2000, 1000);
@@ -64,7 +71,7 @@ describe("shrinkImage", () => {
   });
 });
 
-describe("shrinkImage · ảnh động và JPEG", () => {
+describe("shrinkImage · ảnh động", () => {
   const ascii = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 
   it.each([
@@ -75,12 +82,6 @@ describe("shrinkImage · ảnh động và JPEG", () => {
     const file = new File([bytes], "a", { type });
     expect(await shrinkImage(file)).toBe(file);
     expect(drawImage).not.toHaveBeenCalled();
-  });
-
-  it("JPEG nhỏ vẫn vẽ lại để bỏ vị trí chụp", async () => {
-    const drawImage = stubCanvas(100, 50);
-    expect(await shrinkImage(image("image/jpeg"))).not.toHaveProperty("name");
-    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 100, 50);
   });
 });
 
