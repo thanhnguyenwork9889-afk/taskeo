@@ -110,6 +110,7 @@ interface ProjectHeaderProps {
 /** Header: tên, nút thao tác, hạn chót, tiến độ, số tài liệu (configured: số file Drive, "–" khi chưa có). */
 function ProjectHeader({ project, tasks, files, onDeletingChange }: ProjectHeaderProps) {
   const { updateProject } = useWorkspaceActions();
+  const { notify } = useUI();
   const done = tasks.filter((t) => t.status === "DONE").length;
   const percent = percentOf(done, tasks.length);
   return (
@@ -132,6 +133,7 @@ function ProjectHeader({ project, tasks, files, onDeletingChange }: ProjectHeade
           Hạn chót
           <DateDraftInput
             value={project.dueDate}
+            onReject={notify}
             onCommit={async (dueDate) => (await updateProject(project.id, { dueDate })).ok}
             wrapperClassName="w-44"
             className={field}

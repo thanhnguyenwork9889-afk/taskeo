@@ -26,6 +26,7 @@ interface TaskDrawerProps {
 export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
   const { projects, spaces, files, activities } = useWorkspace();
   const actions = useWorkspaceActions();
+  const { notify } = useUI();
   const capabilities = useWorkspaceCapabilities();
   const panel = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
@@ -147,6 +148,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
               Hạn chót
               <DateDraftInput
                 value={task.dueDate}
+                onReject={notify}
                 onCommit={(dueDate) => saveAndCheck({ dueDate }, taskUpdateMessage({ dueDate }))}
                 wrapperClassName="mt-2"
                 className={field}

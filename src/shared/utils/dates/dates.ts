@@ -72,14 +72,21 @@ export function parseDayMonthYear(text: string): ISODate | null {
   return isValidCalendarDate(date) ? date : null;
 }
 
+/** Đã gõ xong đoạn ngày hoặc tháng, chờ dấu "/". */
+const SEGMENT_DONE_PATTERN = /^(\d{2}|\d{1,2}\/\d{2})$/;
+
 /** Chuẩn hoá chữ vừa gõ / dán vào ô ngày; chỉ tự chèn "/" khi đang gõ tiếp ở cuối. */
 export function maskDayMonthYear(next: string, previous: string): string {
-  const text = next.replace(/[-.]/g, "/").replace(/[^\d/]/g, "").replace(/\/{2,}/g, "/");
+  const text = next.replace(/[-.]/g, "/").replace(/[^\d/]/g, "").replace(/\/{2,}$/, "/");
   if (isValidCalendarDate(next)) return formatFullDate(next);
   if (/^\d{8}$/.test(text)) return `${text.slice(0, 2)}/${text.slice(2, 4)}/${text.slice(4)}`;
   const appending = text.length > previous.length && text.startsWith(previous);
-  const segmentDone = /^(\d{2}|\d{1,2}\/\d{2})$/.test(text);
-  return appending && segmentDone ? `${text}/` : text.slice(0, "dd/mm/yyyy".length);
+  if (appending && SEGMENT_DONE_PATTERN.test(text)) return `${text}/`;
+  // Dấu "/" tự chèn đã bị xoá rồi gõ tiếp: chèn lại, nếu không chuỗi không bao giờ thành ngày.
+  const slashLost = appending && SEGMENT_DONE_PATTERN.test(previous) && text[previous.length] !== "/";
+  const fixed = slashLost ? `${previous}/${text.slice(previous.length)}` : text;
+  // Quá dài (chèn giữa chuỗi đã đủ): bỏ phím vừa gõ thay vì cắt mất năm.
+  return fixed.length > "dd/mm/yyyy".length ? previous : fixed;
 }
 
 export function formatDateTime(iso: string): string {

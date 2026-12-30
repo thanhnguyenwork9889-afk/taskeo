@@ -5,15 +5,19 @@ import { DateField, type DateFieldProps } from "@/shared/components/ui/date-fiel
 import { dueDateDraftCommit, isValidCalendarDate } from "@/shared/utils/dates/dates";
 import type { ISODate } from "@/shared/types";
 
+export const INVALID_DUE_DATE_MESSAGE = "Ngày không hợp lệ, hạn chót giữ nguyên.";
+
 interface DateDraftInputProps extends Omit<DateFieldProps, "value" | "onValueChange" | "onDone"> {
   /** Giá trị đang lưu (server / store). Đổi từ ngoài (lưu xong, hoàn tác khi lỗi) thì bản nháp theo. */
   value: ISODate | null;
   /** Ghi một ngày hợp lệ hoặc `null` (xoá). Trả `false` khi ghi lỗi → bản nháp về lại `value`. */
   onCommit: (value: ISODate | null) => Promise<boolean> | void;
+  /** Rời ô với ngày sai / gõ dở: ô về ngày cũ, người gọi phải báo cho người dùng. */
+  onReject: (message: string) => void;
 }
 
 /** `DateField` có bản nháp. */
-export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps) {
+export function DateDraftInput({ value, onCommit, onReject, ...rest }: DateDraftInputProps) {
   const [draft, setDraft] = useState<string>(value ?? "");
   const [synced, setSynced] = useState(value);
   const latest = useRef(value);
@@ -23,7 +27,8 @@ export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps
 
   if (synced !== value) {
     setSynced(value);
-    setDraft(value ?? "");
+    // Đang gõ dở thì không đè (ví dụ lời ghi trước vừa lỗi và hoàn tác); rời ô sẽ về `value`.
+    if (draft === "" || isValidCalendarDate(draft)) setDraft(value ?? "");
   }
 
   const inFlight = useRef<ISODate | null | undefined>(undefined);
@@ -34,7 +39,7 @@ export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps
     inFlight.current = change.value;
     const ok = await onCommit(change.value);
     inFlight.current = undefined;
-    if (ok === false) setDraft(latest.current ?? "");
+    if (ok === false) setDraft((current) => (current === next ? (latest.current ?? "") : current));
   };
 
   return (
@@ -48,7 +53,10 @@ export function DateDraftInput({ value, onCommit, ...rest }: DateDraftInputProps
       }}
       onDone={(next) => {
         if (next === "" || isValidCalendarDate(next)) void commit(next);
-        else setDraft(latest.current ?? "");
+        else {
+          setDraft(latest.current ?? "");
+          onReject(INVALID_DUE_DATE_MESSAGE);
+        }
       }}
     />
   );

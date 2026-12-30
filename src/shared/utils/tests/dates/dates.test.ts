@@ -170,6 +170,21 @@ describe("định dạng dd/mm/yyyy", () => {
     expect(maskDayMonthYear("31//", "31/")).toBe("31/");
   });
 
+  it("xoá dấu / tự chèn rồi gõ tiếp thì chèn lại", () => {
+    expect(maskDayMonthYear("311", "31")).toBe("31/1");
+    expect(maskDayMonthYear("31/122", "31/12")).toBe("31/12/2");
+    expect(maskDayMonthYear("5/122", "5/12")).toBe("5/12/2");
+  });
+
+  it("xoá tháng giữa chuỗi thì giữ hai dấu / để gõ lại", () => {
+    expect(maskDayMonthYear("15//2027", "15/03/2027")).toBe("15//2027");
+    expect(maskDayMonthYear("15/0/2027", "15//2027")).toBe("15/0/2027");
+  });
+
+  it("chèn thêm vào chuỗi đã đủ thì bỏ phím đó, không cắt mất năm", () => {
+    expect(maskDayMonthYear("215/03/2027", "15/03/2027")).toBe("15/03/2027");
+  });
+
   it("nhận chuỗi dán: 8 chữ số, dấu - hoặc ., và dạng YYYY-MM-DD", () => {
     expect(maskDayMonthYear("31122027", "")).toBe("31/12/2027");
     expect(maskDayMonthYear("31-12.2027", "")).toBe("31/12/2027");
