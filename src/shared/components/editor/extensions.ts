@@ -21,6 +21,6 @@ export function editorExtensions(): Extensions {
     Heading.extend({ content: "(text | image)*" }).configure({ levels: [1, 2, 3, 4, 5, 6] }),
     Image.configure({ inline: true }),
     TaskList,
-    TaskItem.configure({ nested: true }),
+    TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => `Đã xong: ${node.textContent || "việc chưa có tên"}` } }),
   ];
 }

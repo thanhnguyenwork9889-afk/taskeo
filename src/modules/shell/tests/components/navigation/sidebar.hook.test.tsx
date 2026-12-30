@@ -2,8 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signOutAction } from "@/modules/auth/services/actions";
-import { clearTaskDrafts, hasUnsavedTaskText } from "@/modules/tasks";
-import { taskDraftKey, taskTextDrafts } from "@/modules/tasks/services/text/text-drafts";
+import { clearTextDrafts, hasUnsavedText } from "@/shared/utils/text-drafts";
+import { draftKey, textDrafts } from "@/shared/utils/text-drafts";
 import { renderSuspendedInShell } from "@/test/render";
 import { Sidebar } from "../../../components/navigation/sidebar";
 import { SIGN_OUT_UNSAVED_QUESTION } from "../../../components/navigation/sign-out-form";
@@ -25,7 +25,7 @@ vi.mock("@/modules/auth/components/hard-navigate", () => ({ hardNavigate }));
 const sidebar = <Sidebar open onNavigate={() => {}} onCloseDrawer={() => {}} />;
 
 afterEach(() => {
-  clearTaskDrafts();
+  clearTextDrafts();
   vi.restoreAllMocks();
 });
 
@@ -43,17 +43,17 @@ describe("Sidebar · đăng xuất trên điện thoại", () => {
   it("còn chữ lưu hỏng → hỏi trước khi xoá phiên; Huỷ thì ở lại, đồng ý thì bỏ chữ rồi đăng xuất", async () => {
     vi.mocked(signOutAction).mockResolvedValue(undefined as never);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    taskTextDrafts.begin(taskDraftKey("description", "t1"), "chưa lưu")("failed");
+    textDrafts.begin(draftKey("task", "t1", "description"), "chưa lưu")("failed");
     await renderSuspendedInShell(sidebar, { isDemo: false });
 
     await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(SIGN_OUT_UNSAVED_QUESTION));
     expect(signOutAction).not.toHaveBeenCalled();
-    expect(hasUnsavedTaskText()).toBe(true);
+    expect(hasUnsavedText()).toBe(true);
 
     confirm.mockReturnValue(true);
     let unsavedAtNavigate: boolean | undefined;
-    hardNavigate.mockImplementation(() => (unsavedAtNavigate = hasUnsavedTaskText()));
+    hardNavigate.mockImplementation(() => (unsavedAtNavigate = hasUnsavedText()));
     await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
     await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith("/login"));
     expect(unsavedAtNavigate).toBe(false);

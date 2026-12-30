@@ -14,6 +14,8 @@ interface TextDraftStore {
   /** Có bản nháp nào, đang lưu hay đã hỏng. */
   hasAny(): boolean;
   hasFailed(): boolean;
+  /** Có bản nháp nào mang khoá bắt đầu bằng `prefix`. */
+  hasKey(prefix: string): boolean;
   /** Bỏ bản nháp; kết quả về muộn của nó cũng bị bỏ qua. */
   discard(key: string): void;
   /** Chỉ giữ bản nháp có khoá thoả `keep`. */
@@ -35,6 +37,7 @@ export function createTextDraftStore(): TextDraftStore {
     },
     hasAny: () => drafts.size > 0,
     hasFailed: () => [...drafts.values()].some((draft) => draft.status === "failed"),
+    hasKey: (prefix) => [...drafts.keys()].some((key) => key.startsWith(prefix)),
     discard(key) {
       if (drafts.delete(key)) notify();
     },
@@ -57,10 +60,13 @@ export function createTextDraftStore(): TextDraftStore {
   };
 }
 
-/** Còn bản nháp lưu hỏng thì rời trang phải hỏi lại. */
+/** Khoá của hình đang tải lên: tính là chữ chưa lưu cho tới khi hình nằm trong mô tả. */
+const IMAGE_UPLOAD_PREFIX = "image-upload:";
+
+/** Còn bản nháp lưu hỏng hoặc hình đang tải lên thì rời trang phải hỏi lại. */
 export function guardUnsavedDrafts(store: TextDraftStore, target: Window): () => void {
   const guard = (event: BeforeUnloadEvent) => {
-    if (!store.hasFailed()) return;
+    if (!store.hasFailed() && !store.hasKey(IMAGE_UPLOAD_PREFIX)) return;
     event.preventDefault();
     event.returnValue = true;
   };
@@ -68,31 +74,39 @@ export function guardUnsavedDrafts(store: TextDraftStore, target: Window): () =>
   return () => target.removeEventListener("beforeunload", guard);
 }
 
-/** Kho dùng chung của các ô chữ trong ngăn chi tiết công việc. */
-export const taskTextDrafts = createTextDraftStore();
-if (typeof window !== "undefined") guardUnsavedDrafts(taskTextDrafts, window);
+/** Kho dùng chung của mọi ô chữ tự lưu. */
+export const textDrafts = createTextDraftStore();
+if (typeof window !== "undefined") guardUnsavedDrafts(textDrafts, window);
 
-const TASK_TEXT_FIELDS = ["title", "description"] as const;
+type DraftOwner = "task" | "project";
 
-export function taskDraftKey(field: (typeof TASK_TEXT_FIELDS)[number], taskId: string): string {
-  return `${field}-${taskId}`;
+export function draftKey(owner: DraftOwner, id: string, field: "title" | "description"): string {
+  return `${owner}:${id}:${field}`;
+}
+
+/** Đánh dấu một hình đang tải lên; gọi hàm trả về khi tải xong hoặc hỏng. */
+export function trackImageUpload(uploadId: string): () => void {
+  const finish = textDrafts.begin(`${IMAGE_UPLOAD_PREFIX}${uploadId}`, "");
+  return () => finish("done");
 }
 
 /**
- * Bỏ bản nháp của công việc không còn trong `taskIds` (đã xoá ở đây hay ở thiết bị khác): không còn chỗ để
- * lưu.
+ * Bỏ bản nháp của bản ghi không còn trong `ids` (đã xoá ở đây hay ở thiết bị khác): không còn chỗ để lưu.
  */
-export function pruneTaskDrafts(taskIds: readonly string[]): void {
-  const keys = new Set(taskIds.flatMap((id) => TASK_TEXT_FIELDS.map((field) => taskDraftKey(field, id))));
-  taskTextDrafts.retain((key) => keys.has(key));
+export function pruneDrafts(owner: DraftOwner, ids: readonly string[]): void {
+  const alive = new Set(ids);
+  textDrafts.retain((key) => {
+    const [keyOwner, id] = key.split(":");
+    return keyOwner !== owner || alive.has(id);
+  });
 }
 
 /** Còn chữ lưu hỏng hoặc đang lưu dở: xoá phiên lúc này thì lần gửi còn xếp hàng nhận 401 và mất chữ. */
-export function hasUnsavedTaskText(): boolean {
-  return taskTextDrafts.hasAny();
+export function hasUnsavedText(): boolean {
+  return textDrafts.hasAny();
 }
 
 /** Bỏ mọi bản nháp: sau khi đăng xuất, để không chữ nào ở lại và không gì chặn việc tải lại trang. */
-export function clearTaskDrafts(): void {
-  taskTextDrafts.retain(() => false);
+export function clearTextDrafts(): void {
+  textDrafts.retain(() => false);
 }

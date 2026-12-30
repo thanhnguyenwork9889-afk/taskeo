@@ -6,15 +6,16 @@ import { SlideOver } from "@/shared/components/ui/slide-over";
 import { STATUS_LABEL, STATUS_STYLE, TASK_STATUSES } from "@/shared/constants/labels";
 import { taskUpdateMessage } from "@/shared/utils/tasks/task-update-message";
 import type { Task, TaskStatus } from "@/shared/types";
-import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from "@/shared/schemas";
+import { TASK_TITLE_MAX } from "@/shared/schemas";
 import { type TaskChanges, useWorkspace, useWorkspaceActions, useWorkspaceCapabilities, type WorkspaceActions } from "@/modules/workspace";
-import { control, cx, field, inlineField } from "@/shared/components/ui/styles";
-import { taskDraftKey } from "../../services/text/text-drafts";
+import { control, cx, inlineField } from "@/shared/components/ui/styles";
+import { draftKey } from "@/shared/utils/text-drafts";
 import { AutoSaveText } from "./auto-save-text";
 import { LinkedFiles } from "./linked-files";
 import { TaskActivityList } from "./task-activity-list";
 import { DetailGroup, TaskAttributes } from "./task-attributes";
 import { TaskDeleteDialog } from "./task-delete-dialog";
+import { TaskDescription } from "./task-description";
 import { TaskFilesSection } from "./task-files-section";
 import { TaskSideTabs } from "./task-side-tabs";
 
@@ -49,16 +50,7 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
         <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-7 px-5 py-6 md:px-8 lg:overflow-y-auto">
             <DetailGroup title="Mô tả">
-              <AutoSaveText
-                draftKey={taskDraftKey("description", task.id)}
-                label="Mô tả"
-                inputClassName={cx(field, "mt-3 min-h-36 py-3 leading-6")}
-                value={task.description}
-                maxLength={TASK_DESCRIPTION_MAX}
-                multiline
-                placeholder="Thêm ghi chú, ý tưởng hoặc yêu cầu..."
-                save={(description) => update({ description }, taskUpdateMessage({ description }))}
-              />
+              <TaskDescription task={task} save={(description) => update({ description }, taskUpdateMessage({ description }))} />
             </DetailGroup>
             <TaskAttributes task={task} save={save} />
           </div>
@@ -80,7 +72,7 @@ function TaskHeader({ task, update }: { task: Task; update: UpdateTask }) {
   return (
     <div className="shrink-0 border-b border-line px-5 py-4 md:px-8">
       <AutoSaveText
-        draftKey={taskDraftKey("title", task.id)}
+        draftKey={draftKey("task", task.id, "title")}
         label="Tên công việc"
         inputClassName={cx(inlineField, "-ml-3 max-h-40 py-1.5 text-2xl font-bold leading-8 tracking-tight")}
         value={task.title}

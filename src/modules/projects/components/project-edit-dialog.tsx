@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import {
   actionErrorPlacement,
   projectNameExists,
-  type ProjectChanges,
   WORKSPACE_ACTION_MESSAGE,
   useWorkspace,
   useWorkspaceActions,
@@ -12,62 +11,46 @@ import {
 import { useUI } from "@/shared/components/layout/ui-context";
 import { Modal } from "@/shared/components/ui/modal";
 import type { Project, WorkspaceState } from "@/shared/types";
-import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, updateProjectInputSchema } from "@/shared/schemas";
+import { PROJECT_NAME_MAX, updateProjectInputSchema } from "@/shared/schemas";
 import { usePending } from "@/shared/hooks/use-pending";
 import { control, cx, field, primaryButton } from "@/shared/components/ui/styles";
 
-type FieldErrors = Partial<Record<"name" | "description" | "form", string>>;
+type FieldErrors = Partial<Record<"name" | "form", string>>;
 
-interface Draft {
-  name: string;
-  description: string;
-}
-
-/** Tên luôn có để kiểm bắt buộc; mô tả chỉ có khi khác bản lúc mở hộp thoại. */
-function changesFrom(project: Project, draft: Draft): ProjectChanges {
-  const changes: ProjectChanges = { name: draft.name };
-  if (draft.description.trim() !== project.description) changes.description = draft.description;
-  return changes;
-}
-
-/** Hợp lệ thì bỏ tên nếu không đổi: PATCH chỉ mang trường người dùng đã sửa. */
-function validate(state: WorkspaceState, project: Project, changes: ProjectChanges): { data: ProjectChanges } | { errors: FieldErrors } {
-  const parsed = updateProjectInputSchema.safeParse(changes);
-  if (!parsed.success) {
-    const errors: FieldErrors = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path[0] === "name" || issue.path[0] === "description" ? issue.path[0] : "form";
-      errors[key] ??= issue.message;
-    }
-    return { errors };
-  }
-  const { name, ...rest } = parsed.data;
-  if (name === undefined || name === project.name) return { data: rest };
+/** Hợp lệ thì trả tên đã chuẩn hoá. */
+function validate(state: WorkspaceState, project: Project, input: string): { name: string } | { errors: FieldErrors } {
+  const parsed = updateProjectInputSchema.safeParse({ name: input });
+  if (!parsed.success) return { errors: { name: parsed.error.issues[0].message } };
+  const name = parsed.data.name ?? project.name;
   if (projectNameExists(state, project.spaceId, name, project.id)) return { errors: { name: WORKSPACE_ACTION_MESSAGE.duplicateProject } };
-  return { data: { name, ...rest } };
+  return { name };
 }
 
-/** Bản nháp, lỗi và thao tác lưu của hộp thoại sửa dự án. */
+/** Tên đang gõ, lỗi và thao tác lưu của hộp thoại sửa dự án. */
 function useProjectEdit(project: Project, onClose: () => void) {
   const state = useWorkspace();
   const { notify } = useUI();
   const actions = useWorkspaceActions();
   const { pending, run } = usePending();
   const [opened] = useState(project);
-  const [draft, setDraft] = useState<Draft>({ name: project.name, description: project.description });
+  const [name, setName] = useState(project.name);
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    const result = validate(state, opened, changesFrom(opened, draft));
+    const result = validate(state, opened, name);
     if ("errors" in result) {
       setErrors(result.errors);
       return;
     }
+    if (result.name === opened.name) {
+      onClose();
+      return;
+    }
     // Lỗi API: provider đã `notify`; 409 trùng tên gắn thêm vào ô Tên (`actionErrorPlacement`).
     void run(async (active) => {
-      const saved = await actions.updateProject(project.id, result.data);
+      const saved = await actions.updateProject(project.id, { name: result.name });
       if (!active()) return;
       if (!saved.ok) {
         const placement = actionErrorPlacement(saved);
@@ -79,23 +62,22 @@ function useProjectEdit(project: Project, onClose: () => void) {
     });
   };
 
-  const edit = (next: Partial<Draft>) => {
-    setDraft((current) => ({ ...current, ...next }));
+  const edit = (next: string) => {
+    setName(next);
     setErrors({});
   };
 
-  return { draft, errors, pending, edit, submit };
+  return { name, errors, pending, edit, submit };
 }
 
-/** Sửa tên và mô tả của dự án. */
+/** Đổi tên dự án; mô tả sửa ngay trên trang. */
 export function ProjectEditDialog({ project, onClose }: { project: Project; onClose: () => void }) {
-  const { draft, errors, pending, edit, submit } = useProjectEdit(project, onClose);
+  const { name, errors, pending, edit, submit } = useProjectEdit(project, onClose);
 
   return (
     <Modal title="Sửa dự án" onClose={onClose} dismissible={!pending}>
       <form onSubmit={submit} noValidate className="space-y-4">
-        <NameField value={draft.name} error={errors.name} onChange={(name) => edit({ name })} />
-        <DescriptionField value={draft.description} error={errors.description} onChange={(description) => edit({ description })} />
+        <NameField value={name} error={errors.name} onChange={edit} />
         {errors.form && (
           <p role="alert" className="text-sm text-red-700">
             {errors.form}
@@ -138,34 +120,6 @@ function NameField({ value, error, onChange }: FieldProps) {
       />
       {error && (
         <p id="project-edit-name-error" role="alert" className="mt-1.5 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function DescriptionField({ value, error, onChange }: FieldProps) {
-  return (
-    <div>
-      <label htmlFor="project-edit-description" className="block text-sm font-medium">
-        Mô tả
-      </label>
-      <textarea
-        id="project-edit-description"
-        rows={3}
-        maxLength={PROJECT_DESCRIPTION_MAX}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={Boolean(error)}
-        aria-describedby={cx("project-edit-description-count", error && "project-edit-description-error")}
-        className={cx(field, "mt-2 py-2")}
-      />
-      <p id="project-edit-description-count" className="mt-1 text-right text-xs text-muted">
-        {value.trim().length}/{PROJECT_DESCRIPTION_MAX}
-      </p>
-      {error && (
-        <p id="project-edit-description-error" role="alert" className="text-sm text-red-700">
           {error}
         </p>
       )}

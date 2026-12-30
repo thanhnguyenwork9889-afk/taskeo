@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTextDraftStore, clearTaskDrafts, guardUnsavedDrafts, hasUnsavedTaskText, pruneTaskDrafts, taskDraftKey, taskTextDrafts } from "../../../services/text/text-drafts";
+import { clearTextDrafts, createTextDraftStore, draftKey, guardUnsavedDrafts, hasUnsavedText, pruneDrafts, textDrafts, trackImageUpload } from "../text-drafts";
 
 describe("createTextDraftStore", () => {
   it("đang lưu → lỗi thì giữ chữ, xong thì bỏ; mỗi lần đổi báo người nghe", () => {
@@ -59,19 +59,42 @@ describe("createTextDraftStore", () => {
   });
 
   it("bỏ bản nháp của công việc không còn trong danh sách, giữ của việc khác", () => {
-    taskTextDrafts.begin(taskDraftKey("title", "t1"), "a")("failed");
-    taskTextDrafts.begin(taskDraftKey("description", "t2"), "b")("failed");
-    pruneTaskDrafts(["t2", "t3"]);
-    expect(taskTextDrafts.get(taskDraftKey("title", "t1"))).toBeUndefined();
-    expect(taskTextDrafts.get(taskDraftKey("description", "t2"))?.text).toBe("b");
-    expect(hasUnsavedTaskText()).toBe(true);
-    clearTaskDrafts();
-    expect(hasUnsavedTaskText()).toBe(false);
+    textDrafts.begin(draftKey("task", "t1", "title"), "a")("failed");
+    textDrafts.begin(draftKey("task", "t2", "description"), "b")("failed");
+    pruneDrafts("task", ["t2", "t3"]);
+    expect(textDrafts.get(draftKey("task", "t1", "title"))).toBeUndefined();
+    expect(textDrafts.get(draftKey("task", "t2", "description"))?.text).toBe("b");
+    expect(hasUnsavedText()).toBe(true);
+    clearTextDrafts();
+    expect(hasUnsavedText()).toBe(false);
 
-    const finish = taskTextDrafts.begin(taskDraftKey("title", "t1"), "đang gửi");
-    expect(hasUnsavedTaskText()).toBe(true);
+    const finish = textDrafts.begin(draftKey("task", "t1", "title"), "đang gửi");
+    expect(hasUnsavedText()).toBe(true);
     finish("done");
-    expect(hasUnsavedTaskText()).toBe(false);
+    expect(hasUnsavedText()).toBe(false);
+  });
+
+  it("dọn bản nháp công việc không đụng bản nháp dự án", () => {
+    textDrafts.begin(draftKey("project", "p1", "description"), "a")("failed");
+    pruneDrafts("task", []);
+    expect(hasUnsavedText()).toBe(true);
+    pruneDrafts("project", ["p2"]);
+    expect(hasUnsavedText()).toBe(false);
+  });
+
+  it("hình đang tải lên tính là chưa lưu và chặn rời trang cho tới khi xong", () => {
+    const leave = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    vi.stubGlobal("window", new EventTarget());
+    const remove = guardUnsavedDrafts(textDrafts, window);
+    const finish = trackImageUpload("u1");
+    pruneDrafts("task", []);
+    expect(hasUnsavedText()).toBe(true);
+    expect(leave()).toBe(true);
+    finish();
+    expect(hasUnsavedText()).toBe(false);
+    expect(leave()).toBe(false);
+    remove();
+    vi.unstubAllGlobals();
   });
 
   it("mỗi khoá một bản nháp", () => {

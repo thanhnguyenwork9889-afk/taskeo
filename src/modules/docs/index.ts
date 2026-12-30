@@ -8,6 +8,7 @@ export { FileRow } from "./components/files/file-row";
 export { ScopedDocCount } from "./components/files/scoped-doc-count";
 export { ScopedDriveFiles } from "./components/files/scoped-drive-files";
 export { SCOPED_FILES_SKELETON_ROWS } from "./services/files/scoped-drive-files-state";
+export { useDescriptionImages } from "./hooks/images/use-description-images";
 export { useDriveFileList, useDriveFiles } from "./hooks/files/use-drive-files";
 export { useDrivePicker } from "./hooks/attach/use-drive-picker";
 export type { DrivePickerPhase } from "./hooks/attach/use-drive-picker";
