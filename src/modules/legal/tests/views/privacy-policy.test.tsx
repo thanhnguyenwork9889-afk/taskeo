@@ -22,8 +22,8 @@ describe("PrivacyPolicy", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chính sách bảo mật");
     expect(text).toContain(APP_NAME);
-    expect(text).toContain("Ngày hiệu lực: 29/12/2026");
-    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-29");
+    expect(text).toContain("Ngày hiệu lực: 30/12/2026");
+    expect(document.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-30");
   });
 
   it.each(["drive.file", "calendar.readonly", "calendar.events"])("nêu scope %s", (scope) => {

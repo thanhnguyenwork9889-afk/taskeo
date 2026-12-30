@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRetryableSaveFailure } from "../../../services/text/text-save";
+import { isRetryableSaveFailure } from "../text-save";
 
 describe("isRetryableSaveFailure", () => {
   it.each([[undefined], [0], [200], [302], [401], [429], [500], [503]])("status %s → giữ chữ, cho thử lại", (status) => {

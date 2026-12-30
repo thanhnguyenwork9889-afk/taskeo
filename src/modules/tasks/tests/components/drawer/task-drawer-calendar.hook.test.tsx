@@ -6,8 +6,8 @@ import { API_CAPABILITIES, WorkspaceContext, type WorkspaceContextValue } from "
 import { demoWorkspaceActions } from "@/modules/workspace/store/workspace-store";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, renderSuspendedInShell } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
-import { CONFIGURED, SWITCH_NAME, DEMO_STATE, Drawer, type FakeDb, type Handler, LINKED, STORAGE_KEY, TASK, fakeServer, json } from "@/test/task-drawer";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
+import { CONFIGURED, SWITCH_NAME, DEMO_STATE, Drawer, type FakeDb, type Handler, LINKED, STORAGE_KEY, TASK, fakeServer, json, openFilesTab } from "@/test/task-drawer";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/docs/services/attach/google-picker", async (importActual) => {
@@ -24,7 +24,7 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 const CALENDAR_URL = "/api/tasks/t1/calendar";
 
@@ -175,6 +175,7 @@ describe("TaskDrawer · configured · key của section", () => {
       const server = fakeServer(() => undefined);
       server.db.taskFiles = [LINKED];
       renderInShell(<Drawer id="t1" />, { ...CONFIGURED, driveConnected: true });
+      await openFilesTab();
 
       expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
       expect(await screen.findByRole("switch", { name: SWITCH_NAME })).toBeInTheDocument();
@@ -198,6 +199,7 @@ describe("TaskDrawer · configured · key của section", () => {
       server.db.tasks = [{ ...TASK, dueDate: "2026-12-15" }, TASK_2];
       server.db.taskFiles = [LINKED];
       const { rerender } = renderInShell(<Drawer id="t1" />, { ...CONFIGURED, driveConnected: true });
+      await openFilesTab();
 
       await screen.findByRole("link", { name: LINKED.name });
       await userEvent.click(await screen.findByRole("switch", { name: SWITCH_NAME }));

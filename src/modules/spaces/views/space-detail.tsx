@@ -17,6 +17,7 @@ import { APP_NAME } from "@/core/app";
 import { groupBy, indexById } from "@/shared/utils/collections";
 import { useWorkspace } from "@/modules/workspace";
 import { card, control, cx, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
+import { descriptionToText } from "@/shared/utils/description-text";
 import { ProjectCard } from "../components/project-card";
 import { SpaceDeleteDialog } from "../components/space-delete-dialog";
 import { SpaceEditDialog } from "../components/space-edit-dialog";
@@ -240,7 +241,7 @@ function ProjectsPanel({ spaceId, projects, tasks, files }: SpaceContent) {
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       {projects
-        .filter((p) => matchesQuery(query, p.name, p.description))
+        .filter((p) => matchesQuery(query, p.name, descriptionToText(p.description)))
         .map((project) => {
           const items = tasksByProject.get(project.id) ?? [];
           const demoFileCount = files.filter((f) => f.projectId === project.id).length;

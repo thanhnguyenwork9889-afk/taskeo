@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
 import { WORKSPACE_WRITE_TIMEOUT_MS } from "@/shared/constants/timeouts";
 import { DEMO_STATE, Drawer, type FakeDb, type Handler, STORAGE_KEY, TASK, fakeServer, json } from "@/test/task-drawer";
 
@@ -22,7 +22,7 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 describe("TaskDrawer · xoá công việc", () => {
   function deleteOk(db: FakeDb, status = 204): Handler {
@@ -45,8 +45,8 @@ describe("TaskDrawer · xoá công việc", () => {
 
     const dialog = await openDialog();
     expect(dialog).not.toHaveTextContent("Google Calendar");
-    // Ngoài `aside` `sticky`, nếu không sidebar / thanh đáy đè lên hộp thoại.
-    expect(screen.getByRole("complementary", { name: "Chi tiết công việc" })).not.toContainElement(dialog);
+    // Ngoài ngăn trượt, nếu không lớp khác đè lên hộp thoại.
+    expect(screen.getByRole("dialog", { name: "Chi tiết công việc" })).not.toContainElement(dialog);
     expect(dialog).toHaveTextContent("Viết kế hoạch");
     expect(server.calls("DELETE", (url) => url === "/api/tasks/t1")).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Xoá công việc" }));
@@ -71,7 +71,7 @@ describe("TaskDrawer · xoá công việc", () => {
     const dialog = await openDialog();
     await userEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Xoá công việc?" })).not.toBeInTheDocument();
     expect(server.calls("DELETE", () => true)).toHaveLength(0);
   });
 

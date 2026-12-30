@@ -237,7 +237,15 @@ const demoTaskAndFileActions: Pick<WorkspaceActions, DemoTaskActionNames> = {
 };
 
 /** Thao tác của chế độ demo, ràng vào store toàn cục (một object cố định → tham chiếu ổn định). */
-export const demoWorkspaceActions: WorkspaceActions = { ...demoSpaceActions, ...demoProjectActions, ...demoTaskAndFileActions };
+export const demoWorkspaceActions: WorkspaceActions = {
+  ...demoSpaceActions,
+  ...demoProjectActions,
+  ...demoTaskAndFileActions,
+  readDescription(owner, id) {
+    const { tasks, projects } = getSnapshot();
+    return (owner === "task" ? tasks : projects).find((item) => item.id === id)?.description;
+  },
+};
 
 // ---------- "Bây giờ" của phiên: cố định để render ổn định, tự cập nhật lúc nửa đêm ----------
 

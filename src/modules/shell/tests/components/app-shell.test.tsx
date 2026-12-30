@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Activity, type ReactNode } from "react";
 import { act, render, screen, type RenderResult } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import { nextNavigationMock } from "@/test/next-navigation";
 import { AppShell } from "../../components/app-shell";
 import { PageGate } from "@/shared/components/layout/page-gate";
 import type { ViewerInfo } from "@/shared/components/layout/ui-context";
+import { SlideOver } from "@/shared/components/ui/slide-over";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 
@@ -40,6 +41,8 @@ const VIEWER: ViewerInfo = {
   calendarConnected: false,
   calendarEventsConnected: false,
 };
+
+const VIEWER_PROMISE = Promise.resolve(VIEWER);
 
 async function renderShell(children: ReactNode = <p>Nội dung trang</p>): Promise<RenderResult> {
   // `act` luôn gọi callback đồng bộ, nên biến chắc chắn đã được gán khi tới `return`.
@@ -166,6 +169,39 @@ describe("AppShell · không xếp lớp hai hộp thoại", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("dialog", { name: OTHER_DIALOG_NAME })).toBeInTheDocument();
     expect(searchDialog()).not.toBeInTheDocument();
+  });
+
+  it("ngăn chi tiết đang mở không chặn Ctrl+K", async () => {
+    await renderShell(
+      <SlideOver label="Chi tiết" closeLabel="Đóng" header="" footer="" onClose={() => {}}>
+        <p>Nội dung ngăn</p>
+      </SlideOver>,
+    );
+
+    await userEvent.keyboard("{Control>}k{/Control}");
+
+    expectSearchDialogOpen();
+  });
+
+  it("hộp thoại còn sót trong trang bị <Activity> ẩn không chặn Ctrl+K", async () => {
+    const page = (mode: "visible" | "hidden") => (
+      <AppShell viewerPromise={VIEWER_PROMISE}>
+        <PageGate>
+          <Activity mode={mode}>
+            <OpenDialogChild />
+          </Activity>
+        </PageGate>
+      </AppShell>
+    );
+    let view!: RenderResult;
+    await act(async () => {
+      view = render(page("visible"));
+    });
+    await act(async () => view.rerender(page("hidden")));
+
+    await userEvent.keyboard("{Control>}k{/Control}");
+
+    expectSearchDialogOpen();
   });
 
   it("vẫn preventDefault lúc không mở gì, để trình duyệt không kéo focus ra khỏi hộp thoại", async () => {

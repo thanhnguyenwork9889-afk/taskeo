@@ -7,6 +7,7 @@ import { toISODate } from "@/shared/utils/dates/dates";
 import { useSessionStart } from "@/modules/workspace";
 import { CreateDialog } from "./create-dialog";
 import { cleanedLocation, driveNoticeFromParams } from "@/shared/utils/google/drive-notice";
+import { usePruneProjectDrafts } from "@/modules/projects";
 import { usePruneTaskDrafts } from "@/modules/tasks";
 import { MobileNav } from "./navigation/mobile-nav";
 import { RevokedGrantNotice } from "./revoked-grant-notice";
@@ -17,6 +18,7 @@ import { SearchDialog, isSearchShortcut } from "@/modules/search";
 import { Sidebar } from "./navigation/sidebar";
 import { MobileHeader, Topbar } from "./navigation/topbar";
 import { UIContext, useUI, type CreateRequest, type UIContextValue, type ViewerInfo } from "@/shared/components/layout/ui-context";
+import { openDialogs } from "@/shared/components/ui/open-dialogs";
 import { WorkspaceGate } from "./workspace/workspace-gate";
 
 const TOAST_MS = 3500;
@@ -91,6 +93,7 @@ function ShellFrame({ children, createRequest, onCloseCreate, searchOpen, onClos
   const { setQuery } = useUI();
   const { menuOpen, setMenuOpen, openMenu, closeDrawer } = useDrawer();
   usePruneTaskDrafts();
+  usePruneProjectDrafts();
 
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
@@ -129,7 +132,8 @@ function useSearchHotkey(openSearch: () => void) {
     const onKey = (event: KeyboardEvent) => {
       if (!isSearchShortcut(event)) return;
       event.preventDefault();
-      if (document.querySelector('[role="dialog"]') !== null) return;
+      // Ngăn chi tiết công việc không chặn tìm kiếm: hộp tìm kiếm mở đè lên nó.
+      if (openDialogs().some((node) => !node.hasAttribute("data-slide-over"))) return;
       openSearch();
     };
     window.addEventListener("keydown", onKey);

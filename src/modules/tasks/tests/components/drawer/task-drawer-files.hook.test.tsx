@@ -5,9 +5,9 @@ import { PICKER_TOKEN_PATH } from "@/modules/docs/services/attach/attach-doc-api
 import { deferred, PICKER_TOKEN_BODY, resetFakePicker } from "@/test/fake-picker";
 import { nextNavigationMock } from "@/test/next-navigation";
 import { renderInShell, type RenderInShellOptions } from "@/test/render";
-import { clearTaskDrafts } from "../../../services/text/text-drafts";
+import { clearTextDrafts } from "@/shared/utils/text-drafts";
 import { API_READ_TIMEOUT_MS } from "@/shared/constants/timeouts";
-import { DEMO_STATE, Drawer, LINKED, LINKED_NO_URL, STORAGE_KEY, TASK_FILES_URL, driveFile, fakeServer, json } from "@/test/task-drawer";
+import { DEMO_STATE, Drawer, openFilesTab, LINKED, LINKED_NO_URL, STORAGE_KEY, TASK_FILES_URL, driveFile, fakeServer, json } from "@/test/task-drawer";
 
 vi.mock("next/navigation", () => nextNavigationMock());
 vi.mock("@/modules/docs/services/attach/google-picker", async (importActual) => {
@@ -24,7 +24,7 @@ beforeAll(() => {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
 });
 
-afterEach(clearTaskDrafts);
+afterEach(clearTextDrafts);
 
 const DRIVE_READY: RenderInShellOptions = { isDemo: false, workspace: "api", driveConnected: true };
 const SELECT_NAME = "Liên kết tài liệu trong không gian";
@@ -36,6 +36,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     server.db.taskFiles = [LINKED, LINKED_NO_URL];
     server.db.driveFiles = [driveFile(LINKED.driveFileId, LINKED.name), driveFile("drivefile_0003", "Lịch nội dung")];
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     const link = await screen.findByRole("link", { name: LINKED.name });
     expect(link).toHaveAttribute("href", LINKED.url);
@@ -55,6 +56,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     const server = fakeServer(() => undefined);
     server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
     const { notify } = renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     await screen.findByRole("option", { name: "Lịch nội dung" });
     await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "drivefile_0003");
@@ -73,6 +75,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
       { ...driveFile("shortcut_0009", "Lối tắt tới file đã xoá"), shortcut: true, url: LINKED.url, targetMissing: true },
     ];
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     await screen.findByText(LINKED.name);
     await screen.findByText("File gốc đã bị xoá");
@@ -86,6 +89,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     // Lối tắt có url hỏng nên `driveTargetId` trả null: UI không loại, quyết định thuộc về server.
     server.db.driveFiles = [{ ...driveFile("shortcut_0007", "Lối tắt lạ"), shortcut: true, url: "https://example.invalid/x" }];
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     await screen.findByRole("option", { name: "Lối tắt lạ" });
     await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "shortcut_0007");
@@ -97,6 +101,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     const server = fakeServer(() => undefined);
     server.db.taskFiles = [LINKED];
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     await userEvent.click(await screen.findByRole("button", { name: `Bỏ liên kết ${LINKED.name}` }));
 
@@ -108,6 +113,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     const server = fakeServer(() => undefined);
     server.db.taskFiles = [LINKED];
     renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
+    await openFilesTab();
 
     expect(await screen.findByRole("link", { name: LINKED.name })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kết nối Google Drive" })).toBeInTheDocument();
@@ -124,6 +130,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     const server = fakeServer(() => undefined);
     server.db.taskFilesStatus = 403;
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Zest Desk chưa có quyền với Google Drive");
@@ -155,6 +162,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
         String(input) === TASK_FILES_URL && (init.method ?? "GET") === "GET" ? hanging(init) : server.fetchMock(input, init),
       );
       renderInShell(<Drawer id="t1" />, { ...DRIVE_READY, driveConnected: false });
+      await openFilesTab();
 
       // Quá hạn phía client không thử lại → khối lỗi hiện ngay sau lần gọi đầu.
       const retry = await screen.findByRole("button", { name: "Thử lại" }, { timeout: 3000 });
@@ -175,6 +183,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     server.db.taskFiles = [LINKED];
     server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     await screen.findByRole("option", { name: "Lịch nội dung" });
     const section = screen.getByRole("heading", { name: /Tài liệu liên kết/ }).closest("section");
@@ -200,6 +209,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     const server = fakeServer((url, init) => (url === TASK_FILES_URL && init.method === "POST" ? post.promise : undefined));
     server.db.driveFiles = [driveFile("drivefile_0003", "Lịch nội dung")];
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     await screen.findByRole("option", { name: "Lịch nội dung" });
     await userEvent.selectOptions(screen.getByLabelText(SELECT_NAME), "drivefile_0003");
@@ -214,6 +224,7 @@ describe("TaskDrawer · configured · tài liệu liên kết", () => {
     const server = fakeServer(() => undefined);
     server.db.driveFilesStatus = 403;
     renderInShell(<Drawer id="t1" />, DRIVE_READY);
+    await openFilesTab();
 
     expect(await screen.findByText(/Không tải được danh sách tài liệu của không gian/)).toBeInTheDocument();
     expect(screen.queryByLabelText(SELECT_NAME)).not.toBeInTheDocument();

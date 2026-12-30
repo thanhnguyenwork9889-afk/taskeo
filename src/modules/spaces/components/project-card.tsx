@@ -7,6 +7,7 @@ import { formatFullDate } from "@/shared/utils/dates/dates";
 import { PROJECT_STATUS_STYLE } from "@/shared/constants/labels";
 import type { Project } from "@/shared/types";
 import { card, control, cx } from "@/shared/components/ui/styles";
+import { descriptionToText } from "@/shared/utils/description-text";
 
 interface ProjectCardProps {
   project: Project;
@@ -28,7 +29,7 @@ export function ProjectCard({ project, taskCount, doneCount, docCount }: Project
         <ProjectStatusBadge status={project.status} />
       </div>
       <h3 className="text-lg font-semibold tracking-tight">{project.name}</h3>
-      <p className="mb-6 mt-2 min-h-10 text-sm leading-5 text-muted">{project.description}</p>
+      <p className="mb-6 mt-2 line-clamp-3 min-h-10 text-sm leading-5 text-muted">{descriptionToText(project.description)}</p>
       <div className="mt-auto w-full">
         <div className="mb-2.5 flex items-center justify-between text-xs text-muted">
           <span>

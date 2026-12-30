@@ -16,6 +16,7 @@ import { useWorkspace, useWorkspaceActions } from "@/modules/workspace";
 import { card, control, cx, field, primaryButton, secondaryButton } from "@/shared/components/ui/styles";
 import { AttachDriveDialog } from "../components/attach-drive-dialog";
 import { ProjectDeleteDialog } from "../components/project-delete-dialog";
+import { ProjectDescription } from "../components/project-description";
 import { ProjectEditDialog } from "../components/project-edit-dialog";
 import { ProjectTasks } from "../components/project-tasks";
 
@@ -86,7 +87,10 @@ export function ProjectDetail() {
       <ProjectHeader project={project} tasks={items} files={projectFiles} onDeletingChange={onDeletingChange} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <ProjectTasks project={project} tasks={items} />
+        <div className="min-w-0 space-y-6">
+          <ProjectDescription project={project} />
+          <ProjectTasks project={project} tasks={items} />
+        </div>
         <aside className="min-w-0 space-y-4">
           <ProjectDocsSection project={project} files={projectFiles} />
           <div className="flex items-start gap-3 rounded-xl border border-line bg-brand-soft p-4">
@@ -122,7 +126,6 @@ function ProjectHeader({ project, tasks, files, onDeletingChange }: ProjectHeade
           </span>
           <div className="min-w-0">
             <h1 className="text-[28px] font-semibold tracking-tight">{project.name}</h1>
-            <p className="mt-2 text-sm leading-6 text-muted">{project.description}</p>
           </div>
         </div>
         <ProjectHeaderActions project={project} onDeletingChange={onDeletingChange} />

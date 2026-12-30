@@ -56,7 +56,7 @@ describe("ProjectEditDialog · configured", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("dữ liệu tải lại khi hộp thoại đang mở → chỉ gửi trường đã sửa, không ghi đè bản mới", async () => {
+  it("dữ liệu tải lại khi hộp thoại đang mở mà không sửa tên → Lưu chỉ đóng, không ghi đè bản mới", async () => {
     const user = userEvent.setup();
     const api = fakeWorkspaceApi((url, init) =>
       url === "/api/projects/p1" && init.method === "PATCH" ? json({ data: API_PROJECT, error: null }) : undefined,
@@ -76,12 +76,9 @@ describe("ProjectEditDialog · configured", () => {
     renderInShell(<Reloading />, { isDemo: false, workspace: "api" });
 
     await user.click(await screen.findByRole("button", { name: "Tải lại" }));
-    const description = screen.getByRole("textbox", { name: "Mô tả" });
-    await user.clear(description);
-    await user.type(description, "Mô tả mới");
     await user.click(screen.getByRole("button", { name: "Lưu" }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(api.calls("PATCH", "/api/projects/p1")).toEqual([{ description: "Mô tả mới" }]);
+    expect(api.calls("PATCH", "/api/projects/p1")).toEqual([]);
   });
 });

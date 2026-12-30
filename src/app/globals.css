@@ -20,6 +20,33 @@
   --color-overdue: #d01f2e;
   --color-done: #4c7a00;
   --color-accent-soft: #fff3ea;
+
+  /* Ngăn trượt từ phải (`SlideOver`). Thời gian đóng phải khớp `SLIDE_OUT_MS`. */
+  --animate-slide-in: slide-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-slide-out: slide-out 200ms ease-in forwards;
+  --animate-fade-in: fade-in 260ms ease-out;
+  --animate-fade-out: fade-out 200ms ease-in forwards;
+
+  @keyframes slide-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 /* Gradient nền: chữ đặt trên đó luôn là `text-ink` (chữ trắng không đủ tương phản). */
@@ -35,5 +62,82 @@
   body {
     background: var(--color-canvas);
     color: var(--color-ink);
+  }
+}
+
+/* Nội dung mô tả trong editor: Tailwind xoá sẵn kiểu của tiêu đề, danh sách, trích dẫn nên phải đặt lại. */
+@layer components {
+  .rich-text {
+    @apply text-sm leading-6 outline-none;
+    overflow-wrap: anywhere;
+
+    > * + * {
+      @apply mt-3;
+    }
+    h1,
+    h2 {
+      @apply text-lg font-semibold leading-7;
+    }
+    h3,
+    h4,
+    h5,
+    h6 {
+      @apply text-base font-semibold;
+    }
+    a {
+      @apply cursor-pointer text-brand underline;
+    }
+    ul:not([data-type="taskList"]) {
+      @apply list-disc pl-6;
+    }
+    ol {
+      @apply list-decimal pl-6;
+    }
+    ul[data-type="taskList"] li {
+      @apply flex items-start gap-2;
+
+      > label {
+        @apply relative flex h-6 shrink-0 items-center;
+      }
+      > label input {
+        @apply h-4 w-4 cursor-pointer accent-brand;
+      }
+      > div {
+        @apply min-w-0 flex-1;
+      }
+    }
+    blockquote {
+      @apply border-l-4 border-line-strong pl-4 text-muted;
+    }
+    code {
+      @apply rounded bg-brand-soft px-1 py-0.5 text-[13px];
+    }
+    pre {
+      @apply overflow-x-auto rounded-lg bg-brand-soft p-3;
+
+      code {
+        @apply bg-transparent p-0;
+      }
+    }
+    hr {
+      @apply border-line-strong;
+    }
+    img {
+      @apply inline-block h-auto max-h-[70vh] max-w-full rounded-lg border border-line;
+    }
+    .ProseMirror-selectednode img {
+      @apply ring-2 ring-brand;
+    }
+    p.is-editor-empty:first-child::before {
+      @apply pointer-events-none float-left h-0 text-muted;
+      content: attr(data-placeholder);
+    }
+  }
+  .rich-text-pending-image,
+  .rich-text-missing-image {
+    @apply mx-1 inline-block rounded-lg border border-dashed border-line-strong bg-brand-soft px-3 py-2 text-muted;
+  }
+  .rich-text-pending-image {
+    @apply animate-pulse motion-reduce:animate-none;
   }
 }
