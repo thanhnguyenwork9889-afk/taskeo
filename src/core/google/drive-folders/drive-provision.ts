@@ -32,14 +32,17 @@ export interface DriveProvisionDeps {
   totalTimeoutMs?: number;
 }
 
+/** Client Drive v3 theo user; `timeout` là hạn mỗi request HTTP. */
+export async function createDriveClient(userId: string, timeout: number): Promise<DriveFilesClient> {
+  const { getGoogleAuth } = await import("../oauth/client");
+  const auth = await getGoogleAuth(userId);
+  const { google } = await import("googleapis");
+  return google.drive({ version: "v3", auth, timeout, retry: false });
+}
+
 export const defaultDeps: DriveProvisionDeps = {
   hasDriveScope: (userId) => hasGoogleScope(userId, GOOGLE_SCOPES.drive),
-  async getDrive(userId) {
-    const { getGoogleAuth } = await import("../oauth/client");
-    const auth = await getGoogleAuth(userId);
-    const { google } = await import("googleapis");
-    return google.drive({ version: "v3", auth, timeout: DRIVE_REQUEST_TIMEOUT_MS, retry: false });
-  },
+  getDrive: (userId) => createDriveClient(userId, DRIVE_REQUEST_TIMEOUT_MS),
 };
 
 /**

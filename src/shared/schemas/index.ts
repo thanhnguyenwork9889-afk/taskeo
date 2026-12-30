@@ -28,6 +28,12 @@ export function isDriveUrl(value: string): boolean {
   }
 }
 
+/** Postgres không lưu / so được ký tự NUL trong cột text: chặn ở input thay vì để DB trả lỗi 500. */
+export function hasNoNul(value: string): boolean {
+  return !value.includes("\u0000");
+}
+const NUL_MESSAGE = "Không được chứa ký tự NUL";
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày phải có dạng YYYY-MM-DD");
 /** Độ dài tối đa (ký tự, sau khi trim) của tên / mô tả không gian; UI dùng cho `maxLength`. */
 export const SPACE_NAME_MAX = 200;
@@ -36,7 +42,8 @@ const name = z
   .string()
   .trim()
   .min(1, "Tên không được để trống")
-  .max(SPACE_NAME_MAX, `Tên tối đa ${SPACE_NAME_MAX} ký tự`);
+  .max(SPACE_NAME_MAX, `Tên tối đa ${SPACE_NAME_MAX} ký tự`)
+  .refine(hasNoNul, NUL_MESSAGE);
 
 export const taskStatusSchema = z.enum(TASK_STATUSES);
 export const prioritySchema = z.enum(PRIORITIES);
@@ -64,7 +71,12 @@ export const spaceSchema = z.object({
 // Input tạo / sửa không gian (API).
 const spaceInputFields = {
   name,
-  description: z.string().trim().max(SPACE_DESCRIPTION_MAX, `Mô tả tối đa ${SPACE_DESCRIPTION_MAX} ký tự`).optional(),
+  description: z
+    .string()
+    .trim()
+    .max(SPACE_DESCRIPTION_MAX, `Mô tả tối đa ${SPACE_DESCRIPTION_MAX} ký tự`)
+    .refine(hasNoNul, NUL_MESSAGE)
+    .optional(),
   color: spaceColorSchema.optional(),
   icon: spaceIconSchema.optional(),
 };
@@ -80,7 +92,7 @@ export type UpdateSpaceInput = z.infer<typeof updateSpaceInputSchema>;
 
 /** Độ dài tối đa (ký tự, sau khi trim) của tên / mô tả dự án; UI dùng cho `maxLength`. */
 export const PROJECT_NAME_MAX = 200;
-export const PROJECT_DESCRIPTION_MAX = 500;
+export const PROJECT_DESCRIPTION_MAX = 10_000;
 
 /** Khoảng năm nhận cho hạn dự án (Postgres không có năm 0; chặn ngày vô lý trước khi tới DB). */
 export const PROJECT_DUE_YEAR_MIN = DUE_YEAR_MIN;
@@ -102,12 +114,18 @@ const projectName = z
   .string()
   .trim()
   .min(1, "Tên không được để trống")
-  .max(PROJECT_NAME_MAX, `Tên tối đa ${PROJECT_NAME_MAX} ký tự`);
+  .max(PROJECT_NAME_MAX, `Tên tối đa ${PROJECT_NAME_MAX} ký tự`)
+  .refine(hasNoNul, NUL_MESSAGE);
 
 // Input tạo / sửa dự án (API).
 const projectInputFields = {
   name: projectName,
-  description: z.string().trim().max(PROJECT_DESCRIPTION_MAX, `Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự`).optional(),
+  description: z
+    .string()
+    .trim()
+    .max(PROJECT_DESCRIPTION_MAX, `Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự`)
+    .refine(hasNoNul, NUL_MESSAGE)
+    .optional(),
   status: projectStatusSchema.optional(),
   dueDate: projectDueDateSchema.optional(),
 };
@@ -124,18 +142,12 @@ export type UpdateProjectInput = z.infer<typeof updateProjectInputSchema>;
 /** Độ dài tối đa của id (cuid, id mẫu); `core/http/api-response.ts` dùng lại cho id trên URL. */
 export const ID_MAX_LENGTH = 64;
 
-/** Postgres không lưu / so được ký tự NUL trong cột text: chặn ở input thay vì để DB trả lỗi 500. */
-export function hasNoNul(value: string): boolean {
-  return !value.includes("\u0000");
-}
-const NUL_MESSAGE = "Không được chứa ký tự NUL";
-
 /** Id thực thể trong body / query của API: chuỗi 1–ID_MAX_LENGTH ký tự, không có NUL. */
 export const entityIdSchema = z.string().min(1).max(ID_MAX_LENGTH).refine(hasNoNul, NUL_MESSAGE);
 
 /** Độ dài tối đa (ký tự, sau khi trim) của tiêu đề / mô tả công việc; UI dùng cho `maxLength`. */
 export const TASK_TITLE_MAX = 200;
-export const TASK_DESCRIPTION_MAX = 5000;
+export const TASK_DESCRIPTION_MAX = 10_000;
 
 const taskTitle = z
   .string()
@@ -331,6 +343,16 @@ export function queryToObject(params: URLSearchParams, keys: readonly string[]):
   }
   return { ok: true, value };
 }
+
+export const IMAGE_OWNER_QUERY_KEYS = ["taskId", "projectId"] as const;
+
+/** Mô tả nhận ảnh thuộc đúng một công việc hoặc một dự án. */
+export const imageOwnerSchema = z.union([
+  z.strictObject({ taskId: entityIdSchema }),
+  z.strictObject({ projectId: entityIdSchema }),
+]);
+
+export type ImageOwner = z.infer<typeof imageOwnerSchema>;
 
 export const projectSchema = z.object({
   id: z.string(),

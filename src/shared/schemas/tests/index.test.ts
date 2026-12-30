@@ -143,9 +143,11 @@ describe("createSpaceInputSchema", () => {
   });
 
   it.each([
+    ["NUL in name", { name: "a\u0000b" }],
     ["empty name", { name: "" }],
     ["blank name", { name: "   " }],
     ["201-character name", { name: "a".repeat(201) }],
+    ["NUL in description", { name: "X", description: "a\u0000b" }],
     ["501-character description", { name: "X", description: "a".repeat(501) }],
     ["color outside palette", { name: "X", color: "#000000" }],
     ["unknown icon", { name: "X", icon: "rocket-ship" }],
@@ -236,7 +238,7 @@ describe("isValidCalendarDate", () => {
 describe("createProjectInputSchema", () => {
   it("exports the text limits", () => {
     expect(PROJECT_NAME_MAX).toBe(200);
-    expect(PROJECT_DESCRIPTION_MAX).toBe(500);
+    expect(PROJECT_DESCRIPTION_MAX).toBe(10_000);
   });
 
   it("accepts full valid input and trims text", () => {
@@ -263,10 +265,12 @@ describe("createProjectInputSchema", () => {
   });
 
   it.each([
+    ["NUL in name", { name: "a\u0000b" }],
     ["empty name", { name: "" }],
     ["blank name", { name: "   " }],
     ["201-character name", { name: "a".repeat(201) }],
-    ["501-character description", { name: "X", description: "a".repeat(501) }],
+    ["10001-character description", { name: "X", description: "a".repeat(10_001) }],
+    ["NUL in description", { name: "X", description: "a\u0000b" }],
     ["unknown status", { name: "X", status: "PAUSED" }],
     ["lowercase status", { name: "X", status: "active" }],
     ["malformed dueDate", { name: "X", dueDate: "01/12/2026" }],
@@ -315,7 +319,7 @@ describe("updateProjectInputSchema", () => {
   it("validates each field like the create schema", () => {
     expect(updateProjectInputSchema.safeParse({ name: "  " }).success).toBe(false);
     expect(updateProjectInputSchema.safeParse({ name: "a".repeat(201) }).success).toBe(false);
-    expect(updateProjectInputSchema.safeParse({ description: "a".repeat(501) }).success).toBe(false);
+    expect(updateProjectInputSchema.safeParse({ description: "a".repeat(10_001) }).success).toBe(false);
     expect(updateProjectInputSchema.safeParse({ status: "PAUSED" }).success).toBe(false);
     expect(updateProjectInputSchema.safeParse({ dueDate: "2026-02-31" }).success).toBe(false);
     expect(updateProjectInputSchema.safeParse({ description: "" }).success).toBe(true);
@@ -357,7 +361,7 @@ const TASK_EXTRA_KEYS: [string, unknown][] = [
 describe("createTaskInputSchema", () => {
   it("exports the text limits", () => {
     expect(TASK_TITLE_MAX).toBe(200);
-    expect(TASK_DESCRIPTION_MAX).toBe(5000);
+    expect(TASK_DESCRIPTION_MAX).toBe(10_000);
   });
 
   it("parses only a trimmed title without adding other fields", () => {
@@ -397,7 +401,7 @@ describe("createTaskInputSchema", () => {
     ["empty title", { title: "" }],
     ["blank title", { title: "   " }],
     ["201-character title", { title: "a".repeat(201) }],
-    ["5001-character description", { title: "X", description: "a".repeat(5001) }],
+    ["10001-character description", { title: "X", description: "a".repeat(10_001) }],
     ["unknown status", { title: "X", status: "FOO" }],
     ["lowercase status", { title: "X", status: "done" }],
     ["unknown priority", { title: "X", priority: "CRITICAL" }],
@@ -456,7 +460,7 @@ describe("updateTaskInputSchema", () => {
   it.each([
     ["blank title", { title: "  " }],
     ["201-character title", { title: "a".repeat(201) }],
-    ["5001-character description", { description: "a".repeat(5001) }],
+    ["10001-character description", { description: "a".repeat(10_001) }],
     ["unknown status", { status: "FOO" }],
     ["unknown priority", { priority: "CRITICAL" }],
     ["impossible dueDate", { dueDate: "2026-02-31" }],

@@ -1,5 +1,6 @@
 import MarkdownIt, { type Token } from "markdown-it";
-import { isDescriptionImageSrc, isSafeLinkHref } from "./links";
+import { isDescriptionImageSrc } from "@/shared/utils/google/description-images";
+import { isSafeLinkHref } from "./links";
 
 /** Dòng chỉ có `\`: đoạn trống mà người dùng cố ý để lại. */
 export const EMPTY_PARAGRAPH = "\\";
