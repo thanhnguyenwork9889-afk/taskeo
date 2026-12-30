@@ -20,6 +20,33 @@
   --color-overdue: #d01f2e;
   --color-done: #4c7a00;
   --color-accent-soft: #fff3ea;
+
+  /* Ngăn trượt từ phải (`SlideOver`). Thời gian đóng phải khớp `SLIDE_OUT_MS`. */
+  --animate-slide-in: slide-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-slide-out: slide-out 200ms ease-in forwards;
+  --animate-fade-in: fade-in 260ms ease-out;
+  --animate-fade-out: fade-out 200ms ease-in forwards;
+
+  @keyframes slide-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 /* Gradient nền: chữ đặt trên đó luôn là `text-ink` (chữ trắng không đủ tương phản). */

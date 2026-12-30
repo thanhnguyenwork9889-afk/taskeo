@@ -82,10 +82,10 @@ beforeAll(() => {
 
 async function deleteOpenTask() {
   await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
-  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xoá công việc" }));
+  await userEvent.click(within(screen.getByRole("dialog", { name: "Xoá công việc?" })).getByRole("button", { name: "Xoá công việc" }));
 }
 
-const drawer = () => screen.queryByRole("complementary", { name: "Chi tiết công việc" });
+const drawer = () => screen.queryByRole("dialog", { name: "Chi tiết công việc" });
 
 beforeEach(() => {
   location.search = "";
@@ -101,10 +101,10 @@ describe("TasksView · xoá công việc", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
     await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xoá công việc" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Xoá công việc?" })).getByRole("button", { name: "Xoá công việc" }));
 
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chi tiết công việc" })).not.toBeInTheDocument());
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chi tiết công việc" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("dialog", { name: "Xoá công việc?" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Công việc" })).toHaveFocus();
   });
 
@@ -114,13 +114,13 @@ describe("TasksView · xoá công việc", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: TASK.title }));
     await userEvent.click(screen.getByRole("button", { name: "Xoá công việc" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xoá công việc" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Xoá công việc?" })).getByRole("button", { name: "Xoá công việc" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: TASK.title })).not.toBeInTheDocument());
 
     await userEvent.click(screen.getByRole("button", { name: OTHER.title }));
     await activities.release();
 
-    expect(screen.getByRole("complementary", { name: "Chi tiết công việc" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Chi tiết công việc" })).toBeInTheDocument();
     expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
   });
 
@@ -129,7 +129,7 @@ describe("TasksView · xoá công việc", () => {
     location.search = "task=t1";
     const replaceState = vi.spyOn(window.history, "replaceState");
     await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
-    await screen.findByRole("complementary", { name: "Chi tiết công việc" });
+    await screen.findByRole("dialog", { name: "Chi tiết công việc" });
 
     await deleteOpenTask();
 
@@ -142,11 +142,11 @@ describe("TasksView · xoá công việc", () => {
     location.search = "task=t1&due=overdue";
     const replaceState = vi.spyOn(window.history, "replaceState");
     const { router } = await renderSuspendedInShell(<TasksView />, { isDemo: false, workspace: "api" });
-    await screen.findByRole("complementary", { name: "Chi tiết công việc" });
+    await screen.findByRole("dialog", { name: "Chi tiết công việc" });
 
     await userEvent.click(screen.getByRole("button", { name: "Đóng chi tiết" }));
 
-    expect(replaceState).toHaveBeenCalledWith(null, "", "/?due=overdue");
+    await waitFor(() => expect(replaceState).toHaveBeenCalledWith(null, "", "/?due=overdue"));
     expect(router.replace).not.toHaveBeenCalled();
     expect(drawer()).not.toBeInTheDocument();
   });
@@ -184,7 +184,7 @@ describe("TasksView · xoá công việc", () => {
 
     await userEvent.click(screen.getByRole("button", { name: OTHER.title }));
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Xoá công việc?" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Tên công việc")).toHaveValue(OTHER.title);
   });
 });

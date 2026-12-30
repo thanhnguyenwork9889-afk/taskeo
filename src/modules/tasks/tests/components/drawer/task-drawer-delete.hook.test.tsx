@@ -45,8 +45,8 @@ describe("TaskDrawer · xoá công việc", () => {
 
     const dialog = await openDialog();
     expect(dialog).not.toHaveTextContent("Google Calendar");
-    // Ngoài `aside` `sticky`, nếu không sidebar / thanh đáy đè lên hộp thoại.
-    expect(screen.getByRole("complementary", { name: "Chi tiết công việc" })).not.toContainElement(dialog);
+    // Ngoài ngăn trượt, nếu không lớp khác đè lên hộp thoại.
+    expect(screen.getByRole("dialog", { name: "Chi tiết công việc" })).not.toContainElement(dialog);
     expect(dialog).toHaveTextContent("Viết kế hoạch");
     expect(server.calls("DELETE", (url) => url === "/api/tasks/t1")).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Xoá công việc" }));
@@ -71,7 +71,7 @@ describe("TaskDrawer · xoá công việc", () => {
     const dialog = await openDialog();
     await userEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Xoá công việc?" })).not.toBeInTheDocument();
     expect(server.calls("DELETE", () => true)).toHaveLength(0);
   });
 

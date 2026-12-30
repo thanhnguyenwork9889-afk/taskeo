@@ -156,10 +156,8 @@ function TasksBoard({ initialDue }: { initialDue: TaskFilters["due"] }) {
         </button>
       </div>
 
-      <div className={cx("grid items-start gap-5", selected && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
-        <div className="min-w-0">{view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} expandDone={filters.status === "DONE"} />}</div>
-        {selected && <TaskDrawer key={selected.id} task={selected} onClose={close} />}
-      </div>
+      {view === "list" ? <TaskTable {...viewProps} /> : <TaskKanban {...viewProps} expandDone={filters.status === "DONE"} />}
+      {selected && <TaskDrawer key={selected.id} task={selected} onClose={close} />}
     </div>
   );
 }

@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FocusEvent, type KeyboardEvent } from "react";
 import type { WorkspaceActionResult } from "@/modules/workspace";
-import { control, cx, field } from "@/shared/components/ui/styles";
+import { control, cx } from "@/shared/components/ui/styles";
 import { taskTextDrafts as drafts } from "../../services/text/text-drafts";
 import { isRetryableSaveFailure } from "../../services/text/text-save";
 
 interface AutoSaveTextProps {
+  /** Tên ô cho trình đọc màn hình; phần nhìn thấy do nơi dùng tự đặt. */
   label: string;
-  labelClassName: string;
   inputClassName: string;
   /** Giá trị trong workspace; có thể là bản lạc quan của chính lần lưu đang chạy. */
   value: string;
@@ -17,6 +17,7 @@ interface AutoSaveTextProps {
   maxLength: number;
   /** Bắt buộc có chữ: rời ô khi trống thì không gửi, ô về giá trị đang hiện trước đó. */
   required?: boolean;
+  /** Được xuống dòng. Không bật thì chữ dài vẫn tự ngắt để thấy đủ, còn Enter là lưu. */
   multiline?: boolean;
   placeholder?: string;
   save: (value: string) => Promise<WorkspaceActionResult<unknown>>;
@@ -29,9 +30,9 @@ interface AutoSaveTextProps {
  * - Người dùng gõ tiếp trong lúc chờ → chữ đang gõ được giữ, lần rời ô sau sẽ lưu nó.
  */
 export function AutoSaveText({
-  label, labelClassName, inputClassName, value, draftKey, maxLength, required = false, multiline = false, placeholder, save,
+  label, inputClassName, value, draftKey, maxLength, required = false, multiline = false, placeholder, save,
 }: AutoSaveTextProps) {
-  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(draftKey), () => undefined);
   const [typed, setTyped] = useState<string | null>(null);
   const settled = draft?.text ?? value;
@@ -76,16 +77,24 @@ export function AutoSaveText({
     value: typed ?? settled,
     maxLength,
     placeholder,
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setTyped(event.target.value),
+    rows: multiline ? undefined : 1,
+    onChange: (event: ChangeEvent<HTMLTextAreaElement>) =>
+      setTyped(multiline ? event.target.value : event.target.value.replace(/\s*[\r\n]+\s*/g, " ")),
+    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      // Enter chốt chữ của bộ gõ tiếng Việt thì không phải lệnh lưu.
+      if (multiline || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.currentTarget.blur();
+    },
     "aria-invalid": failed || undefined,
-    className: cx(field, inputClassName),
+    className: cx("block resize-none [field-sizing:content]", inputClassName),
   };
 
   return (
     <div onBlur={leave}>
-      <label className={labelClassName}>
-        {label}
-        {multiline ? <textarea {...inputProps} /> : <input {...inputProps} />}
+      <label className="block">
+        <span className="sr-only">{label}</span>
+        <textarea {...inputProps} />
       </label>
       {failed && (
         // `preventDefault`: bấm nút không làm ô mất focus (Safari không cho nút nhận focus nên
